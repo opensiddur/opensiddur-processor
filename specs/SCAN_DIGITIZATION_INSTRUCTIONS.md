@@ -35,6 +35,9 @@ to other editions; apply the edition-specific decisions below only to this book.
 - Put the unique Archive leaf URL in every source `tei:pb/@facs`; put the printed
   label in `@n` when present. Do not infer labels from arithmetic or mistake a
   numbered citation for a page label. Keep metadata corrections reproducible.
+  For a genuinely unnumbered facing leaf, preserve its facsimile and pairing
+  without manufacturing a printed label. When the words appear to jump, check
+  the original PDF before recording a lacuna or blaming a derived image.
 - Images settle readings. OCR, familiar prayer wording and other editions are
   discovery aids, not substitutes for reading the page. Preserve pointing,
   abbreviations, punctuation, defective spelling, language and source order.
@@ -232,6 +235,10 @@ to other editions; apply the edition-specific decisions below only to this book.
   paragraphs. Test multiple output pages, both margins, and whether each link
   rectangle contains its visible symbol and clears the text. Distinguish the
   normal PDF link padding from an actual glyph collision.
+- Follow a generated PDF page reference to its named destination and verify it
+  lands at the passage. A correct displayed number is not sufficient: a label
+  can inherit an earlier heading's hyperlink even while printing the right
+  page. Test both an intervening page break and a repeated displayed folio.
 - A whole-text facsimile attribute does not necessarily supply a page marker to
   an independently transcluded subrange. Verify provenance within each borrowed
   range, preserve source anchors and text tails, and retain the donor's words,

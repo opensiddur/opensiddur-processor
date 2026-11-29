@@ -53,6 +53,26 @@ class MorningWitnessTests(unittest.TestCase):
         self.assertEqual(root.find('.//'+T+'biblScope').attrib,
                          {'unit': 'pages', 'from': '1', 'to': '1'})
 
+    def test_unnumbered_opening_keeps_its_scan_without_inventing_a_label(self):
+        unit = self.unit()
+        unit['languages']['en'][0]['fragments'][0]['printed_page'] = None
+        root = witness_document(unit, 'en')
+        pages = root.xpath("//t:pb[contains(@facs, '/page/n7.jpg')]", namespaces=NS)
+        self.assertGreaterEqual(len(pages), 1)
+        self.assertTrue(all('n' not in page.attrib for page in pages))
+
+    def test_one_reviewed_divine_name_preserves_the_literal_phrase(self):
+        unit = self.unit()
+        name = 'אֱלֹהֵי'
+        unit['title']['he'] = 'דוגמה'
+        text = name + ' הָרוּחוֹת'
+        unit['languages'] = {'he': [{'paragraph': 1, 'fragments': [
+            {'scan': 's8', 'printed_page': '1', 'text': text,
+             'divine_names': [name]}]}]}
+        root = witness_document(unit, 'he')
+        self.assertEqual(root.xpath('//*[local-name()="divineName"]/text()'), [name])
+        self.assertEqual(''.join(root.find(T+'text').itertext()).strip(), text)
+
     def test_provenance_keeps_the_marker_tail_and_is_idempotent(self):
         root = etree.fromstring(f'<p xmlns="{TEI}"><milestone unit="verse" '
                                'corresp="example"/>Words <hi>inside</hi> after.</p>')

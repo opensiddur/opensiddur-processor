@@ -335,15 +335,18 @@ def unit_document(unit, lang, draft, *, projects=None, identifier=IDENTIFIER,
         conditional.set(XML+'id', unit['stem']+'_condition')
         feature_structures(element(conditional, 'j:all'), conditions)
     current_page = None
+    opening_page_attributes = {
+        'ed': '1965',
+        'facs': page_image_url(identifier, int(opening['scan'][1:])-1, size=''),
+    }
+    if opening.get('printed_page') is not None:
+        opening_page_attributes['n'] = opening['printed_page']
     if unit.get('opening_page', {}).get(lang):
-        element(div, 'pb', ed='1965', n=opening['printed_page'],
-                facs=page_image_url(identifier, int(opening['scan'][1:])-1, size=''))
+        element(div, 'pb', **opening_page_attributes)
         current_page = opening['scan']
     if unit.get('head', {}).get(lang):
-        opening = unit['languages'][lang][0]['fragments'][0]
         if current_page != opening['scan'] and opening.get('page_start', True):
-            element(div, 'pb', ed='1965', n=opening['printed_page'],
-                    facs=page_image_url(identifier, int(opening['scan'][1:])-1, size=''))
+            element(div, 'pb', **opening_page_attributes)
         current_page = opening['scan']
         element(div, 'head', unit['head'][lang]).set(XML+'lang', lang)
     for instruction in unit_instructions(unit, lang):
@@ -797,6 +800,17 @@ def unit_document(unit, lang, draft, *, projects=None, identifier=IDENTIFIER,
                         words(content, part, text_language)
             elif fragment.get('quotations'):
                 quotation_words(content, fragment['text'], fragment['quotations'], text_language)
+            elif fragment.get('divine_names'):
+                # Explicit source decisions for names whose spelling alone
+                # does not distinguish a sacred use from an ordinary one.
+                text = fragment['text']
+                for name in fragment['divine_names']:
+                    if text_language != 'he' or not name or text.count(name) != 1:
+                        raise ValueError('Divine name must identify one Hebrew source span')
+                    before, _, text = text.partition(name)
+                    words(content, before, text_language)
+                    element(content, 'j:divineName', name)
+                words(content, text, text_language)
             else:
                 words(content, fragment['text'], text_language)
             if source_reference and index == len(segment['fragments']) - 1:
@@ -900,6 +914,8 @@ def unit_review_text(unit, lang):
             parts.append(fragment['text'])
             parts.extend('[quotation '+json.dumps(quotation, ensure_ascii=False, sort_keys=True)+']'
                          for quotation in fragment.get('quotations', []))
+            if fragment.get('divine_names'):
+                parts.extend('[divine name '+name+']' for name in fragment['divine_names'])
             if fragment.get('text_type'):
                 parts.append('['+fragment['text_type']+']')
                 if fragment.get('text_subtype'):

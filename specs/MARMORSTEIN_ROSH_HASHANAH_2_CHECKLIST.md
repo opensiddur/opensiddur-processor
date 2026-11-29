@@ -295,3 +295,14 @@ printed page 53, with the regional and Sunday alternatives.
       `batches/qedushta_s120_s137/acceptance.json`.
 
 Accepted coverage is 137 of 385. The next batch starts at scan 138.
+
+
+## Melekh Elyon and Kol Shin’anei Shaḥaq (scans 138–147)
+
+- [x] Transcribe ten physical leaves, independently collate all source readings, and close question 1043.
+- [x] Preserve the unnumbered English leaf, genuine source lacuna, and original misprint with sic/corr.
+- [x] Check bilingual stanza alignment, canonical identities, the Mainz order, and Ark rubrics.
+- [x] Validate eleven updated XML files and review the exact three PDF and three HTML artifacts.
+- [x] Bind the approvals and the separately tested PDF destination fix (#352) in the batch acceptance record.
+
+Accepted coverage is 147 of 385. Begin the next batch at scan 148.
