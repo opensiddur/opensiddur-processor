@@ -3867,7 +3867,9 @@ end
                   mode="emit" priority="10"/>
 
     <xsl:template match="tei:anchor[@type='page-label']" mode="emit" priority="10">
-        <xsl:text>\label{</xsl:text><xsl:value-of select="@n"/><xsl:text>}</xsl:text>
+        <!-- A label alone inherits the previous heading's hyperlink target.
+             Set the destination at the same position as the numbered label. -->
+        <xsl:text>\phantomsection\label{</xsl:text><xsl:value-of select="@n"/><xsl:text>}</xsl:text>
         <xsl:apply-templates select="node()" mode="emit"/>
     </xsl:template>
 
