@@ -1277,9 +1277,11 @@ class TestScanLinkCss(unittest.TestCase):
     def test_inline_has_no_margin(self):
         self.assertNotIn(".scan-link-margin", self._css(placement="inline"))
 
-    def test_margin_is_kept_inside_the_row_and_only_on_wide_screens(self):
+    def test_margin_is_kept_inside_the_row_at_every_width(self):
         css = self._css(placement="margin")
-        margin = css[css.index("@media (min-width: 40.001rem) { @supports (float: inline-start) { .os-book"):]
+        rule_start = "@supports (float: inline-start) { .os-book"
+        self.assertNotIn("@media (min-width: 40.001rem) { " + rule_start, css)
+        margin = next(rule for rule in css.splitlines() if rule.startswith(rule_start))
         self.assertIn(".par { padding-inline: 1.6rem; }", margin)
         self.assertIn(".col { position: relative; --scan-link-offset: -1.6rem; }", margin)
         self.assertIn(".scan-link-margin { float: inline-start; clear: inline-start; width: 1em; ", margin)
