@@ -19,6 +19,22 @@ selichot_nusach_lita_linear:
   # The first half Kaddish translates the lone לְעֵלָּא "far above", the Ten Days' reading;
   # every other printing translates it "above" (decided 2026-11-23).
   - {leaf: "First Day / 1", lang: en, segment: 71, sic: "far above", corr: "above"}
+  # עשה עמנו quotes Deuteronomy 30:6 "as it is written", but prints וְכָל נַפְשְׁךָ for the verse's
+  # וּבְכָל; the book's English translates the verse ("and with all your soul"). Corrected in
+  # every printing, so the repeats stay the same as the first (decided 2026-11-29).
+  - {leaf: "First Day / 7", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Second Day / 6", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Third Day / 6", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Fourth Day / 6", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Fifth Day / 6", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Sixth Day / 6", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Seventh Day / 6", lang: he, segment: 85, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Erev Rosh Hashana / 23", lang: he, segment: 95, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Fast of Gedaliah / 13", lang: he, segment: 109, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Second Day of the Ten Days of Penitence / 10", lang: he, segment: 109, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Third Day of the Ten Days of Penitence / 10", lang: he, segment: 121, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Fourth Day of the Ten Days of Penitence / 10", lang: he, segment: 151, sic: "וְכָל", corr: "וּבְכָל"}
+  - {leaf: "Fifth Day of the Ten Days of Penitence / 12", lang: he, segment: 74, sic: "וְכָל", corr: "וּבְכָל"}
 
 siddur_ashkenaz:
   # Psalm 122:7 ends without its sof pasuq before 122:8 (the weekday volume prints it), so
