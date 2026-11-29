@@ -103,8 +103,11 @@ silently fall back between those two ranges in the new sequence.
    Do not skip the opening material or begin at a familiar prayer later in the book.
 4. Record a primary image reading and a blind second image reading separately.
    Preferred reviewer is Claude Opus 5.5, medium effort; record the actual model,
-   setting and session. The user has authorized Claude reviews and Archive scan
-   sharing. Keep the first transcription and OCR away from the blind reviewer.
+   setting and session. If Claude is unavailable or refuses, use a GPT-6.2 Astra
+   model as the authorized alternative independent reader. Record the Claude
+   failure and the Astra model, effort, and image scope. No new model choice is
+   needed for this fallback. The user has authorized Claude reviews and Archive
+   scan sharing. Keep the first transcription and OCR away from the blind reader.
 5. Compare readings, enlarge disputed marks and ask numbered questions immediately
    before their complete snippets. Persist answers by occurrence and question ID;
    continue the established question sequence after 859 to avoid ambiguous references
