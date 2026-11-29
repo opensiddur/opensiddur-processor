@@ -562,6 +562,23 @@ class TestScriptureVerses(unittest.TestCase):
                                      "אַל תִּקְרֵי בָּנָיִךְ אֶלָּא בּוֹנָיִךְ:") if isinstance(i, TextBlock)]
         self.assertEqual(scripture_verses(block, index), {(0, 3): T + "bible:isaiah/54/13"})
 
+    def test_a_verse_after_a_citation_formula_of_its_own_phrase_is_found_at_its_own_words(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Anna Bekhoach: וְנֶאֱמַר is a phrase of its own before Leviticus 7:37, which the index holds
+        # first with that word in front (the weekday siddur's leviticus_7_37) and then as the Bible
+        # has it: the verse is found at the formula's phrase (not whole, there) and at its own words
+        # after it, which the formula opens anew
+        verse = "זֹאת הַתּוֹרָה לָעֹלָה לַמִּנְחָה וְלַחַטָּאת וְלָאָשָׁם וְלַמִּלּוּאִים וּלְזֶבַח הַשְּׁלָמִים"
+        urn = T + "bible:leviticus/7/37"
+        index = IncipitIndex()
+        index.add(urn, words(f"וְנֶאֱמַר {verse}"))
+        index.bible_words[urn] = tuple(words(verse))
+        index.index_keys(urn, words(verse))
+        index.verse_length_of[urn] = 9
+        (block,) = [i for i in items("<b>אָנָּא</b> בְּכֹחַ גְּדֻלַּת יְמִינְךָ תַּתִּיר צְרוּרָה", "וְנֶאֱמַר", f"{verse}:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(1, 0): urn, (2, 0): urn})
+
     def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
         from opensiddur.importer.sefaria.match import scripture_verses
         # A selichah's line ending with Psalm 102:18's first half: fewer than six words are left,

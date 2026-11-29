@@ -665,12 +665,16 @@ replacements:
 
 # Leaves the book says when to say only in a rubric at the end of the leaf before.
 leaves:
-  # "ביום טוב שחל בשבת ובשבת חול המועד מתחילים מזמור לדוד": Psalms 95-99 are not said when
-  # Shabbat is Yom Tov or Chol HaMoed, and Kabbalat Shabbat begins with Psalm 29. (Birnbaum's
-  # rule differs: when Friday is a festival it begins with Psalm 92, qabbalat_friday_festival.)
+  # "ביום טוב שחל בשבת ובשבת חול המועד מתחילים מזמור לדוד": Yedid Nefesh and Psalms 95-99 are
+  # not said when Shabbat is Yom Tov or Chol HaMoed, and Kabbalat Shabbat begins with Psalm 29.
+  # (Birnbaum's rule differs: when Friday is a festival it begins with Psalm 92,
+  # qabbalat_friday_festival.)
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Yedid Nefesh"
+    when: &qabbalat_psalms {none: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {chol-hamoed: true}}]}
   - work: siddur_ashkenaz
     leaf: "Shabbat / Kabbalat Shabbat / Psalm 95"
-    when: &qabbalat_psalms {none: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {chol-hamoed: true}}]}
+    when: *qabbalat_psalms
   - work: siddur_ashkenaz
     leaf: "Shabbat / Kabbalat Shabbat / Psalm 96"
     when: *qabbalat_psalms

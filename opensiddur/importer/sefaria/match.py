@@ -41,6 +41,7 @@ from opensiddur.common.validate_names import Spellings, load_spellings
 from opensiddur.importer.sefaria.blocks import Item, Rubric, TextBlock, is_phrase, split_block
 from opensiddur.importer.sefaria.equivalents import Equivalents
 from opensiddur.importer.sefaria.markup import (
+    CITATION_FORMULAS,
     VERSE_ENDINGS,
     is_numbered,
     is_pointed,
@@ -1850,15 +1851,17 @@ def _opened_inside(found: dict[tuple[int, int], str], places: list[tuple[tuple[i
     """The verses found, less those found inside the verse found before: the words after a full
     stop, or at a phrase that starts inside a verse, may open another verse too (Exodus 31:17's
     כִּי שֵׁשֶׁת יָמִים, Exodus 20:11's opening; Numbers 28:18's כָּל מְלֶאכֶת עֲבֹדָה לֹא תַעֲשׂוּ).
-    Except after a sof pasuq, a verse opens only once the words since the verse before reach
-    that verse's quotation, as far as the index holds it (Nehemiah 9:9, after the whole of 9:8)."""
+    Except after a sof pasuq or a citation formula (Anna Bekhoach's וְנֶאֱמַר, a phrase of its own
+    before Leviticus 7:37, which the place before it quotes with that word in front), a verse
+    opens only once the words since the verse before reach that verse's quotation, as far as the
+    index holds it (Nehemiah 9:9, after the whole of 9:8)."""
     order = {place: i for i, (place, _) in enumerate(places)}
     place_words = [words(text) for _, text in places]
     kept: dict[tuple[int, int], str] = {}
     previous: tuple[int, str] | None = None
     for place in sorted(found):
         at = order[place]
-        if previous is not None and not places[at - 1][1].rstrip().endswith(VERSE_ENDINGS):
+        if previous is not None and not _opens_anew(places[at - 1][1]):
             start, urn = previous
             quoted = quoted_words(urn, place_words[start:], index)
             covered = quoted if quoted is not None else len(index.own_opening(urn))
@@ -1867,6 +1870,17 @@ def _opened_inside(found: dict[tuple[int, int], str], places: list[tuple[tuple[i
         kept[place] = found[place]
         previous = (at, found[place])
     return kept
+
+
+def _opens_anew(before: str) -> bool:
+    """Whether a verse found at the place after the words ``before`` opens on its own, whatever
+    verse was found before it: after a sof pasuq, or after a citation formula (``verse_segments``
+    ends a place with either)."""
+    before = before.rstrip()
+    if before.endswith(VERSE_ENDINGS):
+        return True
+    last = words(before)
+    return bool(last) and last[-1] in CITATION_FORMULAS
 
 
 def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = None) -> dict[tuple[int, int], str]:

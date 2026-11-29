@@ -404,16 +404,24 @@ Each language's project is laid out as the house style lays out a siddur:
   quotes scripture (the Six Remembrances, Hodu, Ashrei's psalms) reuses the verses' URNs, once
   in a project. A verse milestone marks a whole verse: a partial or imprecise quotation (a
   selichah's line ending with a verse's first half) gets none, though a whole verse shorter than
-  an incipit (Psalm 91:16, five words) is marked wherever it is quoted whole. A quotation that
-  leaves the verse for words of its own before the index's words of it run out is partial, unless
-  its letters are the verse's divided otherwise (the WLC's יָאֵ־ר, Psalm 67:2); a quotation
-  `misquoted` names is imprecise. A verse that
+  an incipit (Psalm 91:16, five words) is marked wherever it is quoted whole. A quotation is
+  whole only when every word the index holds of the verse is quoted in its order, with no word
+  of the book's own among them or in place of one — a line a word or two short of the verse
+  (Proverbs 6:23 without תּוֹכְחוֹת מוּסָר), or ending it with another word (Psalm 119:165's מַדְוֶה
+  for מִכְשׁוֹל), is partial though the book's own words follow it; words are compared as
+  skeletons, so a siddur's spelling (מצוותיך) and letters divided otherwise (the WLC's יָאֵ־ר,
+  Psalm 67:2) are the verse's, and a verse longer than the index holds must be quoted to its
+  length. A quotation `misquoted` names is imprecise. A verse that
   opens in a phrase a variant leaves out and ends among the phrases it also leaves out is
   opened and closed inside their conditionals, so that printing holds no empty verse scope; one
   that runs on into a phrase the variant prints opens before the conditional. Where a variant's
   own words stand for the phrases it leaves out, lined otherwise and no longer than the verse
   (Uva Letziyyon's כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as one phrase; the Shema's שְׁמַע יִשְׂרָאֵל), the verse
-  opens before the variant's conditional, so that every printing's scope holds it whole. A verse
+  opens before the variant's conditional, so that every printing's scope holds it whole — only
+  where every printing's words from there on are the verse's: words of a printing's own before
+  it (the bedtime Shema's אֵל מֶלֶךְ נֶאֱמָן) are set first, in a conditional of their own, and the
+  verse opens after them; where a printing's stand-in words are not the verse's, the verse opens
+  at the first printing's phrase, inside its conditional (Numbers 15:37). A verse
   whose length the index knows runs on past a sof pasuq the book sets inside it when the next
   phrase goes on with the verse's own words (Psalm 146:10's הַלְלוּיָהּ as a phrase of its own); a
   verse can also open after a citation formula (שֶׁנֶּאֱמַר, ככתוב), with no sof pasuq before it. A text's variants

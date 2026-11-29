@@ -437,6 +437,63 @@ class TestVariantParts(unittest.TestCase):
         self.assertEqual([c.xpath("string(.//tei:binary/@value)", namespaces=NS) for c in conditionals],
                          ["true", "false", "false"])
 
+    def test_a_variants_own_words_before_the_verse_are_written_before_it_opens(self):
+        # the weekday Shema: the bedtime printing says אֵל מֶלֶךְ נֶאֱמָן before Deuteronomy 6:4, then
+        # lines the verse otherwise; its three words are not the verse's, so the verse opens after
+        # them, and every printing's scope still holds the whole verse and nothing else
+        (block,) = blocks([("שְׁמַע יִשְׂרָאֵל יְהֹוָה אֱלֹהֵינוּ", "Hear, Adonoy"), ("יְהֹוָה אֶחָד:", "is One")])
+        (shacharit,) = blocks([("שְׁמַע יִשְׂרָאֵל", "Hear"), ("יְהֹוָה אֱלֹהֵינוּ", "Adonoy"), ("יְהֹוָה אֶחָד:", "is One")])
+        (bedtime,) = blocks([("אֵל מֶלֶךְ נֶאֱמָן:", "God, faithful King"), ("שְׁמַע יִשְׂרָאֵל", "Hear"),
+                             ("יְהֹוָה אֱלֹהֵינוּ", "Adonoy"), ("יְהֹוָה אֶחָד:", "is One")])
+        verse = T + "bible:deuteronomy/6/4"
+        variants = (VariantPrinting("shacharit", shacharit, [3, 4, 2]),
+                    VariantPrinting("bedtime", bedtime, [5, 6, 7, 2], {5: T + "prayer:torah_tzivvah/el_melekh_neeman"}))
+        for lang in ("he", "en"):
+            body = parse(text_body(T + "prayer:shema", block, [1, 2], lang, Notes("note"), variants,
+                                   {(0, 0): verse}, {verse: 6}))
+            self.assertEqual(body.xpath(f"count(//tei:milestone[@corresp='{verse}'])", namespaces=NS), 1)
+            (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+            # one conditional before it: the bedtime printing's own words, closed before the verse
+            (before,) = opening.xpath("preceding-sibling::j:conditional", namespaces=NS)
+            self.assertEqual(before.xpath("string(.//tei:f/@name)", namespaces=NS), T.replace("text:", "") + "condition:prayer:shema/bedtime")
+            self.assertEqual(opening.xpath("count(preceding-sibling::j:endConditional)", namespaces=NS), 1)
+            xml = etree.tostring(body, encoding="unicode")
+            at = xml.index(f'corresp="{verse}"')
+            own = "נֶאֱמָן" if lang == "he" else "faithful King"
+            self.assertIn(own, xml[:at])
+            self.assertNotIn(own, xml[at:])
+            self.assertIn(T + "prayer:torah_tzivvah/el_melekh_neeman", xml[:at])
+            # the verse words of every printing follow, and the verse closes after the last
+            conditionals = opening.xpath("following-sibling::j:conditional", namespaces=NS)
+            self.assertEqual([c.xpath("string(.//tei:binary/@value)", namespaces=NS) for c in conditionals],
+                             ["true", "true", "false"])
+            (closing,) = body.xpath("//tei:milestone[@unit='verse'][not(@corresp)]", namespaces=NS)
+            self.assertEqual(closing.xpath("count(following-sibling::j:conditional)", namespaces=NS), 0)
+
+    def test_a_variants_words_before_a_phrase_it_prints_are_written_before_the_verse_it_opens(self):
+        # the Shabbat Shema: the bedtime printing's אֵל מֶלֶךְ נֶאֱמָן comes before the first phrase,
+        # which it prints; the baqqashot printing lines the verse otherwise, and the verse opens
+        # before its words -- after the bedtime's, which are not the verse's
+        (block,) = blocks([("שְׁמַע יִשְׂרָאֵל", "Hear"), ("יְהֹוָה אֱלֹהֵינוּ יְהֹוָה אֶחָד:", "Adonoy is One")])
+        (baqqashot,) = blocks([("שְׁמַע יִשְׂרָאֵל יְהֹוָה אֱלֹהֵינוּ", "Hear, Adonoy"), ("יְהֹוָה אֶחָד:", "is One")])
+        (bedtime,) = blocks([("אֵל מֶלֶךְ נֶאֱמָן:", "God, faithful King"), ("שְׁמַע יִשְׂרָאֵל", "Hear"),
+                             ("יְהֹוָה אֱלֹהֵינוּ", "Adonoy"), ("יְהֹוָה אֶחָד:", "is One")])
+        verse = T + "bible:deuteronomy/6/4"
+        variants = (VariantPrinting("baqqashot", baqqashot, [3, 4]), VariantPrinting("bedtime", bedtime, [5, 1, 6, 7]))
+        for lang in ("he", "en"):
+            body = parse(text_body(T + "prayer:shema", block, [1, 2], lang, Notes("note"), variants,
+                                   {(0, 0): verse}, {verse: 6}))
+            self.assertEqual(body.xpath(f"count(//tei:milestone[@corresp='{verse}'])", namespaces=NS), 1)
+            xml = etree.tostring(body, encoding="unicode")
+            at = xml.index(f'corresp="{verse}"')
+            own = "נֶאֱמָן" if lang == "he" else "faithful King"
+            self.assertIn(own, xml[:at])
+            self.assertNotIn(own, xml[at:])
+            (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+            self.assertEqual(opening.xpath("count(preceding-sibling::j:conditional)", namespaces=NS), 1)
+            self.assertEqual(opening.xpath("string(following-sibling::j:conditional[1]//tei:f/@name)", namespaces=NS),
+                             T.replace("text:", "") + "condition:prayer:shema/baqqashot")
+
     def test_a_verse_runs_on_past_a_sof_pasuq_into_the_phrase_that_ends_it(self):
         # Psalm 146:10: the book sets a sof pasuq after לְדֹר וָדֹר, and הַלְלוּיָהּ as a phrase of its own
         (block,) = blocks([("יִמְלֹךְ יְהֹוָה לְעוֹלָם", "Adonoy will reign"), ("אֱלֹהַיִךְ צִיּוֹן לְדֹר וָדֹר:", "your God"),
@@ -927,10 +984,12 @@ class TestLeafGates(unittest.TestCase):
                                ("You favor", "You have favored us", "Grant us"), conditions(),
                                text_gates={f"{T}prayer:t1": TextGate("w", f"{T}prayer:t1", motzaei,
                                                                      "On the night after Shabbat:")})
-        for lang, note in (("he", ""), ("en", "On the night after Shabbat:")):
+        # (the gate's note is the editors' English in both projects, as Birnbaum's Hebrew carries it)
+        for lang in ("he", "en"):
             xml = body(lang)
             self.assertEqual(self.gated(xml), [["t1"]], lang)
-            self.assertEqual(xml.xpath("string(//j:conditional/tei:note)", namespaces=NS), note)
+            self.assertEqual(xml.xpath("string(//j:conditional/tei:note)", namespaces=NS), "On the night after Shabbat:")
+            self.assertEqual(xml.xpath("string(//j:conditional/tei:note/@xml:lang)", namespaces=NS), "en")
 
     def test_an_instruction_label_stays_before_its_conditional(self):
         import dataclasses
@@ -1096,7 +1155,9 @@ class TestLeafGates(unittest.TestCase):
             # (the closing is after the gate)
             xml = etree.tostring(body, encoding="unicode")
             self.assertLess(xml.index("endConditional"), xml.index(T + "talmud:x"))
-            self.assertEqual(gate.xpath("count(tei:note)", namespaces=NS), 1 if lang == "en" else 0)
+            # the note is the editors' English in both projects, as Birnbaum's Hebrew carries it
+            self.assertEqual(gate.xpath("string(tei:note)", namespaces=NS), "The following chapter is omitted on festivals.")
+            self.assertEqual(gate.xpath("string(tei:note/@xml:lang)", namespaces=NS), "en")
         # ... and the editorial note stays
         self.assertEqual(body.xpath("string(//tei:note[@type='editorial'])", namespaces=NS), "Given from another book.")
 
@@ -1115,8 +1176,8 @@ class TestNodeGates(unittest.TestCase):
                 (conditional,) = xml.xpath("//j:conditional", namespaces=NS)
                 self.assertEqual(xml.xpath("//j:transclude[preceding-sibling::j:conditional]/@target",
                                            namespaces=NS), [T + "siddur:b"])
-                self.assertEqual(conditional.xpath("string(tei:note)", namespaces=NS),
-                                 "On Mondays:" if lang == "en" else "")
+                self.assertEqual(conditional.xpath("string(tei:note)", namespaces=NS), "On Mondays:")
+                self.assertEqual(conditional.xpath("string(tei:note/@xml:lang)", namespaces=NS), "en")
 
 
 class TestSourceBibl(unittest.TestCase):

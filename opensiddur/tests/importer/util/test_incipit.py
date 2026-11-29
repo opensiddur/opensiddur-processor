@@ -95,6 +95,20 @@ class TestLengths(unittest.TestCase):
         again = IncipitIndex.from_json(index.to_json())
         self.assertEqual(again.own_opening(verse), index.own_opening(verse))
 
+    def test_a_verse_a_prayer_book_holds_with_a_word_in_front_is_found_by_the_bibles_words_too(self):
+        # the Metsudah weekday siddur's Leviticus 7:37, a division of the verse's own that opens
+        # with its וְנֶאֱמַר, read before the WLC: the verse is found by either opening
+        verse = f"{T}bible:ps/1/1"
+        bible = (f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{SHORT} '
+                 f'{CLOSING}<tei:milestone unit="verse" corresp="{T}bible:ps/1/2"/>{LONG}</tei:p></tei:div>')
+        prayer = f'<tei:div corresp="{verse}"><tei:p>וְנֶאֱמַר {SHORT} {CLOSING}</tei:p></tei:div>'
+        index = self.projects(a_prayer=prayer, tanakh_wlc=bible)
+        self.assertEqual(index.own_opening(verse), tuple(words(f"{SHORT} {CLOSING}")))
+        self.assertEqual(index.lookup(words(f"{SHORT} {CLOSING}")), {verse})
+        self.assertEqual(index.lookup(words(f"וְנֶאֱמַר {SHORT} {CLOSING}")), {verse})
+        again = IncipitIndex.from_json(index.to_json())
+        self.assertEqual(again.lookup(words(f"{SHORT} {CLOSING}")), {verse})
+
     def test_a_verse_the_bible_holds_long_has_no_length_from_a_half_quoted_first(self):
         verse = f"{T}bible:ps/1/1"
         half = " ".join(LONG.split()[:6])

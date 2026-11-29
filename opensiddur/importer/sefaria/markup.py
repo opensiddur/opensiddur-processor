@@ -373,11 +373,12 @@ VERSE_ENDINGS = (":", "׃")
 VERSE_BREAKS = (*VERSE_ENDINGS, ".")
 
 
-#: The words a text quotes scripture with, as consonant skeletons (``util.incipit.words``): a verse
-#: can open after one of them, though no sof pasuq or full stop precedes it (אָמַר רַבִּי אֶלְעָזָר's
-#: שֶׁנֶּאֱמַר וְכָל בָּנַיִךְ, Isaiah 54:13 whole).
-CITATION_FORMULAS = frozenset({"שנאמר", "ונאמר", "כאמור", "ככתוב", "וככתוב", "שכתוב", "דכתיב", "כדכתיב", "וכתיב",
-                               "ואומר"})
+#: The words a text quotes scripture with, as consonant skeletons (``util.incipit.words``, which
+#: drops a word's inner vav and yod: כָּאָמוּר is ``כאמר``): a verse can open after one of them,
+#: though no sof pasuq or full stop precedes it (אָמַר רַבִּי אֶלְעָזָר's שֶׁנֶּאֱמַר וְכָל בָּנַיִךְ, Isaiah
+#: 54:13 whole). Not וְאוֹמֵר or וּכְתִיב, whose skeletons are those of scripture's own וְאָמַר
+#: (Isaiah 6:3), Kaddish's וְאִמְרוּ and the Amidah's וּכְתוֹב.
+CITATION_FORMULAS = frozenset({"שנאמר", "ונאמר", "כאמר", "ככתב", "וככתב", "שכתב", "דכתב", "כדכתב"})
 
 
 def verse_segments(nodes: tuple[Node, ...]) -> list[str]:

@@ -55,7 +55,6 @@ from opensiddur.importer.sefaria.match import (
     load_records,
     registry_urns,
     save_records,
-    quoted_words,
     scripture_verses,
     verse_places,
     verse_length,
@@ -226,17 +225,35 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
 def whole_quotation(urn: str, place_words: list[list[str]], index: IncipitIndex, equivalents: Equivalents,
                     leaf: str = "") -> bool:
     """Whether the words from a place (in ``leaf``) that opens like the verse ``urn`` quote it
-    whole: they neither end before the words the index holds of it run out nor leave it for words
-    of their own first (:func:`quoted_words`) -- or their letters are the verse's letters, divided
-    otherwise (the WLC's יָאֵ־ר in Psalm 67:2, a maqaf inside the word) -- and the table does not
-    call them a misquotation of it."""
+    whole: every word the index holds of the verse, in its order, with no word of their own among
+    them or in place of one (a selichah's line that stops before Proverbs 6:23's תּוֹכְחוֹת מוּסָר, or
+    ends Psalm 119:165 with מַדְוֶה for מִכְשׁוֹל, is not whole, though the book's own words follow
+    in the same place), and at least as many words as the verse has where it is longer than the
+    index holds (:func:`verse_length`). The words are compared as skeletons, so a siddur's spelling
+    (Psalm 119:151's מצוותיך) is the verse's; letters divided otherwise are too (the WLC's יָאֵ־ר in
+    Psalm 67:2, a maqaf inside the word). The table must not call them a misquotation of it."""
     quoted = [w for place in place_words for w in place]
     own = index.own_opening(urn)
-    if not "".join(quoted).startswith("".join(own)):
-        # (the text ends inside the verse: Jeremiah 14:7's first half, closing a selichah)
-        if len(quoted) < len(own) or quoted_words(urn, place_words, index) is not None:
-            return False
+    if not own or not _quotes_every_word(quoted, own):
+        return False
+    length = verse_length(urn, index)
+    if length is not None and len(quoted) < length:
+        return False  # (the text ends inside a verse longer than the index holds)
     return not equivalents.is_misquoted(urn, quoted, leaf)
+
+
+def _quotes_every_word(quoted: list[str], own: tuple[str, ...]) -> bool:
+    """Whether ``quoted`` opens with every word of ``own``, or with the same letters divided into
+    words otherwise; not with a word short, or one in place of another."""
+    if tuple(quoted[:len(own)]) == own:
+        return True
+    letters = "".join(own)
+    joined = ""
+    for word in quoted:
+        joined += word
+        if len(joined) >= len(letters):
+            return joined == letters
+    return False
 
 
 def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]]

@@ -132,6 +132,26 @@ class TestVerseSegments(unittest.TestCase):
         # (one that ends the phrase opens nothing)
         self.assertEqual(verse_segments(parse_segment("כְּמוֹ שֶׁכָּתוּב")), ["כְּמוֹ שֶׁכָּתוּב"])
 
+    def test_every_citation_formula_is_a_skeleton_the_words_compare_can_meet(self):
+        from opensiddur.importer.sefaria.markup import CITATION_FORMULAS
+        from opensiddur.importer.util.incipit import words
+
+        for formula in CITATION_FORMULAS:
+            with self.subTest(formula=formula):
+                self.assertEqual(words(formula), [formula])
+
+    def test_a_phrase_is_split_after_a_pointed_citation_formula_with_a_vav_or_yod(self):
+        from opensiddur.importer.sefaria.markup import parse_segment, verse_segments
+
+        # Yotzer Or's כָּאָמוּר before Psalm 136:7, Nachem's כַּכָּתוּב before Zechariah 2:9
+        self.assertEqual(verse_segments(parse_segment("מַעֲשֵׂה בְרֵאשִׁית: כָּאָמוּר לְעֹשֵׂה אוֹרִים גְּדֹלִים")),
+                         ["מַעֲשֵׂה בְרֵאשִׁית:", "כָּאָמוּר", "לְעֹשֵׂה אוֹרִים גְּדֹלִים"])
+        self.assertEqual(verse_segments(parse_segment("וְאֶת יְרוּשָׁלַיִם, כַּכָּתוּב וַאֲנִי אֶהְיֶה לָּהּ")),
+                         ["וְאֶת יְרוּשָׁלַיִם, כַּכָּתוּב", "וַאֲנִי אֶהְיֶה לָּהּ"])
+        # ... not after a word of scripture's own that the formulas' skeletons would meet
+        self.assertEqual(verse_segments(parse_segment("וְקָרָא זֶה אֶל זֶה וְאָמַר קָדוֹשׁ")), ["וְקָרָא זֶה אֶל זֶה וְאָמַר קָדוֹשׁ"])
+        self.assertEqual(verse_segments(parse_segment("וּכְתוֹב לְחַיִּים טוֹבִים")), ["וּכְתוֹב לְחַיִּים טוֹבִים"])
+
 
 if __name__ == "__main__":
     unittest.main()

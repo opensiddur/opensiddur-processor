@@ -1085,32 +1085,41 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     skip = opening[1] if opening else 0
     marked = {verse for (position, _), verse in verses.items() if position >= skip}
 
+    #: how many of a variant's pairs at an anchor are written already, before a verse opened
+    #: after them (``preopen``): (variant name, anchor) -> count
+    written: dict[tuple[str, int | None], int] = {}
+
+    def write_passage(variant: VariantPrinting, passage: list[tuple[Pair, int | None]]) -> None:
+        xml_id = writer.open_condition([(variant_urn(urn, variant.name), True)])
+        part_open = False
+        for pair, number in passage:
+            if number is None:
+                writer.rubric(pair)
+                continue
+            if number in variant.parts and variant.parts[number] not in marked:
+                # A text the collection names, inside this text: its URN on a
+                # milestone (the next part's ends it), its scope closed with the passage.
+                marked.add(variant.parts[number])
+                writer.end_phrase()
+                writer.parts.append(f'<tei:milestone unit="prayer" corresp="{attr(variant.parts[number])}"/>')
+                part_open = True
+            elif number in variant.parts and part_open:
+                # A part already marked ends the one before it, unmarked here.
+                writer.end_phrase()
+                writer.parts.append('<tei:milestone unit="prayer"/>')
+                part_open = False
+            writer.phrase(pair, number)
+        if part_open:
+            writer.end_phrase()
+            writer.parts.append('<tei:milestone unit="prayer"/>')
+        writer.close_condition(xml_id)
+
     def insert(anchor: int | None) -> None:
         for variant, by_anchor in passages:
             if anchor in by_anchor:
-                xml_id = writer.open_condition([(variant_urn(urn, variant.name), True)])
-                part_open = False
-                for pair, number in by_anchor[anchor]:
-                    if number is None:
-                        writer.rubric(pair)
-                        continue
-                    if number in variant.parts and variant.parts[number] not in marked:
-                        # A text the collection names, inside this text: its URN on a
-                        # milestone (the next part's ends it), its scope closed with the passage.
-                        marked.add(variant.parts[number])
-                        writer.end_phrase()
-                        writer.parts.append(f'<tei:milestone unit="prayer" corresp="{attr(variant.parts[number])}"/>')
-                        part_open = True
-                    elif number in variant.parts and part_open:
-                        # A part already marked ends the one before it, unmarked here.
-                        writer.end_phrase()
-                        writer.parts.append('<tei:milestone unit="prayer"/>')
-                        part_open = False
-                    writer.phrase(pair, number)
-                if part_open:
-                    writer.end_phrase()
-                    writer.parts.append('<tei:milestone unit="prayer"/>')
-                writer.close_condition(xml_id)
+                passage = by_anchor[anchor][written.pop((variant.name, anchor), 0):]
+                if passage:
+                    write_passage(variant, passage)
 
     def stands_for(variant: VariantPrinting, passage: list[tuple[Pair, int | None]], next_position: int,
                    length: int | None) -> bool:
@@ -1131,11 +1140,29 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
             left_out.extend(words(plain_text(base_pair.he)))
         return bool(own) and (length is None or len(own) <= length) and left_out[:len(own)] == own
 
+    def heads_before(variant: VariantPrinting, passage: list[tuple[Pair, int | None]], next_position: int,
+                     stands_in: bool, length: int | None) -> int | None:
+        """How many of the variant's pairs at an anchor come before the verse the next phrase
+        opens: for a variant that leaves that phrase out (``stands_in``), the fewest after which
+        its remaining words stand for the phrases it leaves out (none, where they do from its
+        first word; the bedtime Shema's אֵל מֶלֶךְ נֶאֱמָן before its שְׁמַע יִשְׂרָאֵל), or ``None`` where
+        they never do; for one that prints it, all of them."""
+        if not stands_in or all(number is None for _, number in passage):
+            return len(passage)
+        for k in range(len(passage)):
+            if passage[k][1] is not None and stands_for(variant, passage[k:], next_position, length):
+                return k
+        return None
+
     def preopen(anchor: int | None, next_position: int) -> str | None:
         """Open the verse the next phrase opens before the variants' own words set after
         ``anchor``, where those words stand for the phrases the variants leave out, lined
         otherwise, so that their printing's scope holds the verse too (the weekday Ashrei's Psalm
-        145:11, Uva Letziyyon's printing lining כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as one phrase)."""
+        145:11, Uva Letziyyon's printing lining כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as one phrase). Only where
+        every printing's words from the verse on are the verse's: a variant's words before it that
+        are not (the bedtime Shema's אֵל מֶלֶךְ נֶאֱמָן before Deuteronomy 6:4) are written first, in
+        a conditional of their own, and the verse opens after them; where a variant's words
+        stand in for the verse's phrases with words of its own among them, no verse opens here."""
         nonlocal verse_words, verse_length, verse_text
         if next_position < skip or next_position >= len(phrase_numbers) or writer.verse_open:
             return None
@@ -1143,10 +1170,23 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
         if verse is None:
             return None
         names = absent.get(phrase_numbers[next_position]) or []
-        if not any(variant.name in names and anchor in by_anchor
-                   and stands_for(variant, by_anchor[anchor], next_position, verse_lengths.get(verse))
-                   for variant, by_anchor in passages):
+        heads: list[tuple[VariantPrinting, list[tuple[Pair, int | None]], int]] = []
+        stood_in = False
+        for variant, by_anchor in passages:
+            if anchor not in by_anchor:
+                continue
+            stands_in = variant.name in names
+            k = heads_before(variant, by_anchor[anchor], next_position, stands_in, verse_lengths.get(verse))
+            if k is None:
+                return None
+            stood_in = stood_in or (stands_in and k < len(by_anchor[anchor]))
+            heads.append((variant, by_anchor[anchor], k))
+        if not stood_in:
             return None
+        for variant, passage, k in heads:
+            if k:
+                write_passage(variant, passage[:k])
+                written[(variant.name, anchor)] = k
         writer.end_phrase()
         writer.verse(verse)
         verse_words, verse_length, verse_text = 0, verse_lengths.get(verse), verse_texts.get(verse, ())
@@ -1261,6 +1301,13 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     return f'<tei:body><tei:div corresp="{attr(urn)}">{head}{transclusion}{paragraph}</tei:div></tei:body>'
 
 
+def gate_note(note: str) -> str:
+    """A gate's note (``conditions.yaml`` leaves and texts), as its conditional's instruction in
+    both projects: the editors' English, as Birnbaum's Hebrew project carries its gates' notes
+    ("The following chapter is omitted on festivals.", qabbalat_study), or nothing."""
+    return f'<tei:note type="instruction" xml:lang="en">{esc(note)}</tei:note>' if note else ""
+
+
 def _text_gate(text_gates: dict[str, Any], urn: str) -> Any:
     """The gate of a text, or of the text it is part of (Birnbaum's אתה חוננתנו holds the words
     the Metsudah text is, ``prayer:amidah/attah_chonantanu/text``)."""
@@ -1285,8 +1332,7 @@ def borrowed_body(urn: str, titles: tuple[str, str], borrowed: Any, lang: str,
         transclude = f'<j:transclude type="external" target="{attr(text)}"/>'
         gate = _text_gate(text_gates or {}, text)
         if gate is not None:
-            note = (f'<tei:note type="instruction" xml:lang="en">{esc(gate.note)}</tei:note>'
-                    if gate.note and lang == "en" else "")
+            note = gate_note(gate.note)
             transclude = (conditional_open(f"when_{n}", note, condition_xml(gate.when))
                           + f'{transclude}<j:endConditional target="#when_{n}"/>')
         parts.append(transclude)
@@ -1421,8 +1467,7 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
             text_gate = _text_gate(text_gates or {}, text_urns[id(item)])
             if text_gate is not None:
                 gates += 1
-                note = (f'<tei:note type="instruction" xml:lang="en">{esc(text_gate.note)}</tei:note>'
-                        if text_gate.note and lang == "en" else "")
+                note = gate_note(text_gate.note)
                 transclude = (conditional_open(f"when_{gates}", note, condition_xml(text_gate.when))
                               + f'{transclude}<j:endConditional target="#when_{gates}"/>')
             parts.append(transclude)
@@ -1451,8 +1496,7 @@ def _transclusions(children: list[str], lang: str, gates: dict[str, LeafGate] | 
         transclude = f'<j:transclude type="external" target="{attr(child)}"/>'
         gate = gates.get(child)
         if gate is not None:
-            note = (f'<tei:note type="instruction" xml:lang="en">{esc(gate.note)}</tei:note>'
-                    if gate.note and lang == "en" else "")
+            note = gate_note(gate.note)
             transclude = (f'<j:conditional xml:id="leaf_{n}">{note}{condition_xml(gate.when)}</j:conditional>'
                           f'{transclude}<j:endConditional target="#leaf_{n}"/>')
         parts.append(transclude)

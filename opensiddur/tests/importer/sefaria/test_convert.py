@@ -91,6 +91,55 @@ class TestWholeQuotation(unittest.TestCase):
         short = [words("אֱלֹהִים יְחָנֵּנוּ וִיבָרְכֵנוּ"), words("יָאֵר פָּנָיו אִתָּנוּ."), words("לָדַעַת בָּאָרֶץ דַּרְכֶּךָ")]
         self.assertFalse(whole_quotation(urn, short, index, Equivalents()))
 
+    def test_a_quotation_a_word_or_two_short_then_the_books_own_words_is_not_whole(self):
+        # Chayyim Arukhim stops before Proverbs 6:23's תּוֹכְחוֹת מוּסָר, and goes straight on in its own
+        # words; Shalom Tishpot ends Psalm 119:165 with מַדְוֶה where the verse has מִכְשׁוֹל
+        proverbs, psalm = T + "bible:proverbs/6/23", T + "bible:psalms/119/165"
+        index = IncipitIndex()
+        index.add(proverbs, words("כִּי נֵר מִצְוָה וְתוֹרָה אוֹר וְדֶרֶךְ חַיִּים תּוֹכְחוֹת מוּסָר"))
+        index.verse_length_of[proverbs] = 8
+        index.add(psalm, words("שָׁלוֹם רָב לְאֹהֲבֵי תוֹרָתֶךָ וְאֵין לָמוֹ מִכְשׁוֹל"))
+        index.verse_length_of[psalm] = 6
+        short = [words("כִּי נֵר מִצְוָה"), words("וְתוֹרָה אוֹר"), words("וְדֶרֶךְ חַיִּים:"), words("חַיִּים מִסֵּפֶר יִמָּחוּ"),
+                 words("וְיִכָּתְבוּ בְּסֵפֶר חַיִּים")]
+        self.assertFalse(whole_quotation(proverbs, short, index, Equivalents()))
+        otherwise = [words("שָׁלוֹם רָב"), words("לְאוֹהֲבֵי תוֹרָתֶךָ"), words("וְאֵין לָמוֹ מַדְוֶה."), words("מוֹשִׁיעַ אֶת עַמְּךָ")]
+        self.assertFalse(whole_quotation(psalm, otherwise, index, Equivalents()))
+        # ... though the whole verse, in the siddur's spelling, is
+        whole = [words("שָׁלוֹם רָב"), words("לְאוֹהֲבֵי תוֹרָתֶךָ"), words("וְאֵין לָמוֹ מִכְשׁוֹל:"), words("מוֹשִׁיעַ אֶת עַמְּךָ")]
+        self.assertTrue(whole_quotation(psalm, whole, index, Equivalents()))
+
+    def test_most_of_a_long_verse_then_words_of_its_own_in_one_place_is_not_whole(self):
+        # fifteen of a sixteen-word verse's words, then the book's own, in one place
+        urn = T + "bible:daniel/9/7"
+        verse = ("לְךָ אֲדֹנָי הַצְּדָקָה וְלָנוּ בֹּשֶׁת הַפָּנִים כַּיּוֹם הַזֶּה לְאִישׁ יְהוּדָה וּלְיוֹשְׁבֵי יְרוּשָׁלָיִם"
+                 " וּלְכָל יִשְׂרָאֵל הַקְּרֹבִים וְהָרְחֹקִים")
+        index = IncipitIndex()
+        index.add(urn, words(verse))
+        self.assertEqual(len(index.own_opening(urn)), 16)
+        fifteen = words(verse)[:15]
+        self.assertFalse(whole_quotation(urn, [fifteen + words("מַה נִּתְאוֹנֵן וּמַה נֹּאמַר")], index, Equivalents()))
+        self.assertTrue(whole_quotation(urn, [words(verse) + words("מַה נִּתְאוֹנֵן")], index, Equivalents()))
+
+    def test_a_verse_longer_than_the_index_holds_needs_its_whole_length(self):
+        # the index holds sixteen words of a verse of twenty; a quotation of eighteen is not whole
+        urn = T + "bible:daniel/9/7"
+        held = ["w%d" % n for n in range(16)]
+        index = IncipitIndex()
+        index.add(urn, held)
+        index.verse_length_of[urn] = 20
+        self.assertFalse(whole_quotation(urn, [held, ["a", "b"]], index, Equivalents()))
+        self.assertTrue(whole_quotation(urn, [held, ["a", "b", "c", "d"], ["e"]], index, Equivalents()))
+
+    def test_a_siddurs_spelling_of_a_verse_is_still_whole(self):
+        # Psalm 119:151, with מִצְווֹתֶיךָ for the WLC's מִצְוֺתֶיךָ
+        urn = T + "bible:psalms/119/151"
+        index = IncipitIndex()
+        index.add(urn, words("קָרוֹב אַתָּה יְהוָה וְכָל־מִצְוֺתֶיךָ אֱמֶת"))
+        index.verse_length_of[urn] = 6
+        phrases = [words("קָרוֹב אַתָּה יְהֹוָה"), words("וְכָל מִצְווֹתֶיךָ אֱמֶת:"), words("קֶדֶם יָדַעְתִּי")]
+        self.assertTrue(whole_quotation(urn, phrases, index, Equivalents()))
+
     def test_a_misquotation_the_table_names_is_not_whole(self):
         phrases = [words("בְּהִתְעַטֵּף עָלַי נַפְשִׁי אֶת יְהֹוָה זָכָרְתִּי"), words("וַתָּבוֹא אֵלֶיךָ תְּפִלָּתִי אֶל הֵיכַל קָדְשֶׁךָ")]
         table = Equivalents(misquoted=(Misquotation(tuple(words("בְּהִתְעַטֵּף עָלַי")), self.URN, "n", "L"),))
