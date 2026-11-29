@@ -282,3 +282,16 @@ Accepted coverage is 103 of 385 scans. The next batch starts at scan 104.
 
 Accepted coverage is 119 of 385 scans. The next batch starts at scan 120,
 printed page 53, with the regional and Sunday alternatives.
+
+
+## Day-two Qedushta and Silluq (scans 120–137)
+
+- [x] Complete primary and blind independent readings and reconcile questions 1039–1042.
+- [x] Verify uninterrupted Sunday and other-day sequences, local Frankfurt and
+      Metz customs, the printed refrains, and the return to a shared Silluq.
+- [x] Validate 43 XML documents, paired languages, canonical URNs and 18 routing cases.
+- [x] Independently review the exact PDFs and HTML in all three profiles.
+- [x] Record acceptance and immutable source and artifact hashes in
+      `batches/qedushta_s120_s137/acceptance.json`.
+
+Accepted coverage is 137 of 385. The next batch starts at scan 138.
