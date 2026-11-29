@@ -247,3 +247,18 @@ retains its existing settings selecting citation annotations from both editions.
 Night compiled XML remains byte-identical; PDF byte-identity is not claimed.
 Exporter PR349 is merged and integrated; remaining merge order is processor331,
 then projects110. No additional exporter fix is required for this batch.
+
+## Yotzer and Shema installment (scans 82–103)
+
+- [x] Complete the source and independent readings and settle all disputed marks.
+- [x] Validate 64 production XML files (59 new witnesses and five service
+      documents), including naming, feature, registry and reference checks.
+- [x] Independently verify alignment, liturgical order, conditional Ofan wording
+      and quorum, and confirm earlier morning and night material remains intact.
+- [x] Integrate merged exporter PR 350 and verify scoped scan links.
+- [x] Independently approve the final documentary Hebrew, documentary parallel
+      and expanded PDF and HTML exports.
+- [x] Record full acceptance, with exact source, XML and export hashes, in
+      `batches/yotzer_s82_s103/acceptance.json` in the source repository.
+
+Accepted coverage is 103 of 385 scans. The next batch starts at scan 104.
