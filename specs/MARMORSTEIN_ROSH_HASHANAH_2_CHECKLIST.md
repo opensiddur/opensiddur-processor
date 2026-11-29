@@ -262,3 +262,23 @@ then projects110. No additional exporter fix is required for this batch.
       `batches/yotzer_s82_s103/acceptance.json` in the source repository.
 
 Accepted coverage is 103 of 385 scans. The next batch starts at scan 104.
+
+## Silent Amidah and opening repetition installment (scans 104–119)
+
+- [x] Finish both source readings and adjudicate questions 1035–1038.
+- [x] Reuse existing prayer and poem identities, including the displaced tenth
+      stanza of Atiti. Preserve local ark and speaker instructions, including
+      the congregation cue after the ark closure on scan 116.
+- [x] Verify 38 bilingual witnesses and three structural files against the
+      schema, name, feature, URN, alignment and reference checks.
+- [x] Verify nine quorum/repetition combinations and standalone reuse without
+      locally selected printed role cues. Earlier morning words and the
+      accepted night compilations remain unchanged.
+- [x] Independently approve the exact final Hebrew, parallel and expanded PDF
+      and HTML files and account for all 40 in-scope PDF scan links.
+- [x] Record full acceptance in
+      `batches/amidah_repetition_s104_s119/acceptance.json` in the source
+      repository.
+
+Accepted coverage is 119 of 385 scans. The next batch starts at scan 120,
+printed page 53, with the regional and Sunday alternatives.
