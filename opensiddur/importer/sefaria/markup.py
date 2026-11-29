@@ -373,15 +373,25 @@ VERSE_ENDINGS = (":", "׃")
 VERSE_BREAKS = (*VERSE_ENDINGS, ".")
 
 
+#: The words a text quotes scripture with, as consonant skeletons (``util.incipit.words``): a verse
+#: can open after one of them, though no sof pasuq or full stop precedes it (אָמַר רַבִּי אֶלְעָזָר's
+#: שֶׁנֶּאֱמַר וְכָל בָּנַיִךְ, Isaiah 54:13 whole).
+CITATION_FORMULAS = frozenset({"שנאמר", "ונאמר", "כאמור", "ככתוב", "וככתוב", "שכתוב", "דכתיב", "כדכתיב", "וכתיב",
+                               "ואומר"})
+
+
 def verse_segments(nodes: tuple[Node, ...]) -> list[str]:
     """A Hebrew phrase's words (after its label), split after each sof pasuq or full stop that
-    more words follow: the places inside it where a verse of scripture can open. A phrase that
-    prints a run of verses (a whole psalm, in a paragraph volume) is one segment per verse."""
+    more words follow, and after a citation formula (:data:`CITATION_FORMULAS`): the places inside
+    it where a verse of scripture can open. A phrase that prints a run of verses (a whole psalm, in
+    a paragraph volume) is one segment per verse."""
+    from opensiddur.importer.util.incipit import words
+
     segments: list[str] = []
     current: list[str] = []
     for token in plain_text(leading_label(nodes)[1]).split():
         current.append(token)
-        if token.endswith(VERSE_BREAKS):
+        if token.endswith(VERSE_BREAKS) or words(token) and words(token)[-1] in CITATION_FORMULAS:
             segments.append(" ".join(current))
             current = []
     if current or not segments:

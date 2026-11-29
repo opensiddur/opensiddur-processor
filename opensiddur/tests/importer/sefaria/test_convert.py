@@ -7,9 +7,10 @@ from lxml import etree
 
 from opensiddur.common.validate_names import Spellings
 from opensiddur.importer.sefaria.conditions import Conditions, Insertion, LeafGate
-from opensiddur.importer.sefaria.convert import (ConvertError, LeafNameError, check_leaf_names, convert_work,
-                                                 load_structure, marked_verses, unknown_leaves)
-from opensiddur.importer.sefaria.equivalents import Borrowed, Choice, Equivalents, Join
+from opensiddur.importer.sefaria.convert import (ConvertError, LeafNameError, check_insertions, check_leaf_names,
+                                                 convert_work, english_title, load_structure, marked_verses,
+                                                 unknown_leaves, whole_quotation)
+from opensiddur.importer.sefaria.equivalents import Borrowed, Choice, Equivalents, Join, Misquotation
 from opensiddur.importer.util.incipit import IncipitIndex, words
 
 from .support import BLESSINGS, MORNING, STRUCTURE, WORK, make_source, write_structure, write_work_dir
@@ -48,6 +49,85 @@ class TestMarkedVerses(unittest.TestCase):
             exodus: [(False, "A", 1, (3, 0)), (False, "B", 7, (4, 0))],
         }
         self.assertEqual(marked_verses(quoted), {("B", 7): {(2, 0): psalm}, ("A", 1): {(3, 0): exodus}})
+
+
+class TestWholeQuotation(unittest.TestCase):
+    """A verse milestone marks a whole verse: a partial or imprecise quotation gets none."""
+    URN = T + "bible:jonah/2/8"
+    VERSE = "בְּהִתְעַטֵּף עָלַי נַפְשִׁי אֶת יְהֹוָה זָכָרְתִּי וַתָּבוֹא אֵלֶיךָ תְּפִלָּתִי אֶל הֵיכַל קָדְשֶׁךָ"
+
+    def index(self) -> IncipitIndex:
+        index = IncipitIndex()
+        index.add(self.URN, words(self.VERSE))
+        index.verse_length_of[self.URN] = 12
+        return index
+
+    def test_a_quotation_of_the_first_half_then_words_of_its_own_is_not_whole(self):
+        # a selichah's line (Aryeh Bayaar Damiti) ending with Jonah 2:8's first half
+        phrases = [words("בְּהִתְעַטֵּף עָלַי נַפְשִׁי"), words("אֶת יְהֹוָה זָכָרְתִּי"), words("חִנָּם לָהֶם נִמְכַּרְתִּי"),
+                   words("וּמִפְּנֵי חֲטָאַי")]
+        self.assertFalse(whole_quotation(self.URN, phrases, self.index(), Equivalents()))
+
+    def test_a_text_that_ends_inside_the_verse_is_not_whole(self):
+        # a selichah closing with Jeremiah 14:7's first half (Habbet Mishamayim)
+        phrases = [words("בְּהִתְעַטֵּף עָלַי נַפְשִׁי"), words("אֶת יְהֹוָה זָכָרְתִּי:")]
+        self.assertFalse(whole_quotation(self.URN, phrases, self.index(), Equivalents()))
+
+    def test_a_quotation_of_the_whole_verse_is_whole(self):
+        phrases = [words("בְּהִתְעַטֵּף עָלַי נַפְשִׁי אֶת יְהֹוָה זָכָרְתִּי"), words("וַתָּבוֹא אֵלֶיךָ תְּפִלָּתִי אֶל הֵיכַל קָדְשֶׁךָ"),
+                   words("חִנָּם לָהֶם נִמְכַּרְתִּי")]
+        self.assertTrue(whole_quotation(self.URN, phrases, self.index(), Equivalents()))
+
+    def test_a_verse_the_bible_divides_otherwise_is_still_whole(self):
+        # the WLC's Psalm 67:2 holds יָאֵ־ר as two words: the quotation's letters are the verse's
+        index = IncipitIndex()
+        urn = T + "bible:psalms/67/2"
+        index.add(urn, ["אלהם", "יחננ", "וברכנ", "יא", "ר", "פנ", "אתנ", "סלה"])
+        index.verse_length_of[urn] = 8
+        phrases = [words("אֱלֹהִים יְחָנֵּנוּ וִיבָרְכֵנוּ"), words("יָאֵר פָּנָיו"), words("אִתָּנוּ סֶלָה:"),
+                   words("לָדַעַת בָּאָרֶץ דַּרְכֶּךָ")]
+        self.assertTrue(whole_quotation(urn, phrases, index, Equivalents()))
+        # ... but one short of the verse's last word is not (Hosea 6:2 without לְפָנָיו)
+        short = [words("אֱלֹהִים יְחָנֵּנוּ וִיבָרְכֵנוּ"), words("יָאֵר פָּנָיו אִתָּנוּ."), words("לָדַעַת בָּאָרֶץ דַּרְכֶּךָ")]
+        self.assertFalse(whole_quotation(urn, short, index, Equivalents()))
+
+    def test_a_misquotation_the_table_names_is_not_whole(self):
+        phrases = [words("בְּהִתְעַטֵּף עָלַי נַפְשִׁי אֶת יְהֹוָה זָכָרְתִּי"), words("וַתָּבוֹא אֵלֶיךָ תְּפִלָּתִי אֶל הֵיכַל קָדְשֶׁךָ")]
+        table = Equivalents(misquoted=(Misquotation(tuple(words("בְּהִתְעַטֵּף עָלַי")), self.URN, "n", "L"),))
+        self.assertFalse(whole_quotation(self.URN, phrases, self.index(), table, "L"))
+        self.assertTrue(whole_quotation(self.URN, phrases, self.index(), table, "M"))
+
+
+class TestEnglishTitle(unittest.TestCase):
+    def test_the_leafs_title_then_the_first_english_unless_a_choice_titles_the_text(self):
+        from opensiddur.importer.sefaria.align import align_leaf
+        from opensiddur.importer.sefaria.blocks import TextBlock, divide
+        from opensiddur.importer.sefaria.source import Leaf
+
+        segments = [("<b>פִּטּוּם</b> הַקְּטֹרֶת הַצֳּרִי", "The composition of the incense consisted of balm, onycha, galbanum and frankincense."),
+                    ("<b>אָמַר</b> רַבִּי אֶלְעָזָר", "Rabbi Eliezer said on behalf of Rabbi Chanina: the disciples of the sages increase peace."),
+                    ("<b>תָּנָא</b> דְבֵי אֵלִיָּהוּ", "")]
+        leaf = Leaf(("Pitum HaKetoret",), (("Pitum HaKetoret", "פטום"),), tuple(h for h, _ in segments),
+                    tuple(e for _, e in segments))
+        texts = [i for i in divide(align_leaf(leaf).pairs) if isinstance(i, TextBlock)]
+        self.assertEqual(len(texts), 3)
+        self.assertEqual(english_title(leaf, texts[0]),
+                         "Pitum HaKetoret: The composition of the incense consisted of balm, onycha, ga")
+        # a text the leaf is not called after: the title its choice gives it (equivalents.yaml)
+        self.assertEqual(english_title(leaf, texts[1], "Rabbi Elazar said"), "Rabbi Elazar said")
+        self.assertEqual(english_title(leaf, texts[2]), "Pitum HaKetoret")
+
+
+class TestCheckInsertions(unittest.TestCase):
+    def test_an_insertion_into_a_text_the_leaf_does_not_write_is_an_error(self):
+        from opensiddur.importer.sefaria.conditions import ConditionsError
+
+        table = Conditions(insertions=(Insertion("L", T + "prayer:a", "x", "x", "y", "y", True, "note"),))
+        check_insertions(table, "L", {T + "prayer:a", T + "prayer:b"})
+        check_insertions(table, "M", {T + "prayer:b"})  # (another leaf's printing)
+        with self.assertRaises(ConditionsError) as caught:
+            check_insertions(table, "L", {T + "prayer:b"})  # a later printing: the text's file is written elsewhere
+        self.assertIn(T + "prayer:a", str(caught.exception))
 
 
 class TestVariants(unittest.TestCase):

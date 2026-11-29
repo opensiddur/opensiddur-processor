@@ -122,5 +122,16 @@ class TestParagraphMarkup(unittest.TestCase):
         self.assertEqual((plain_text(label), plain_text(words)), ("אומרים כאן", "עַל הַנִּסִּים וְעַל"))
 
 
+class TestVerseSegments(unittest.TestCase):
+    def test_a_phrase_is_split_after_a_sof_pasuq_a_full_stop_and_a_citation_formula(self):
+        from opensiddur.importer.sefaria.markup import parse_segment, verse_segments
+
+        nodes = parse_segment("אָמַר רַבִּי אֶלְעָזָר. תַּלְמִידֵי חֲכָמִים שֶׁנֶּאֱמַר וְכָל בָּנַֽיִךְ לִמּוּדֵי יְהֹוָה: אַל תִּקְרֵי")
+        self.assertEqual(verse_segments(nodes), ["אָמַר רַבִּי אֶלְעָזָר.", "תַּלְמִידֵי חֲכָמִים שֶׁנֶּאֱמַר",
+                                                 "וְכָל בָּנַֽיִךְ לִמּוּדֵי יְהֹוָה:", "אַל תִּקְרֵי"])
+        # (one that ends the phrase opens nothing)
+        self.assertEqual(verse_segments(parse_segment("כְּמוֹ שֶׁכָּתוּב")), ["כְּמוֹ שֶׁכָּתוּב"])
+
+
 if __name__ == "__main__":
     unittest.main()

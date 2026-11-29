@@ -17,6 +17,7 @@ from opensiddur.importer.sefaria.tei_builder import (
 )
 from opensiddur.importer.sefaria.markup import parse_segment
 from opensiddur.importer.util.hebrew import to_nfkd
+from opensiddur.importer.util.incipit import words
 
 from .support import AMIDAH, MORNING
 
@@ -384,6 +385,76 @@ class TestVariantParts(unittest.TestCase):
             (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
             # (not inside a conditional: the nearest one before it is closed)
             self.assertNotEqual(opening.xpath("local-name(preceding-sibling::j:*[1])", namespaces=NS), "conditional")
+
+
+    def test_a_verse_opens_before_the_variants_words_that_stand_for_its_phrases(self):
+        # the weekday Ashrei: Uva Letziyyon's printing lines כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as one phrase
+        # where the first printing has two; Psalm 145:11 opens before its words, so that its
+        # printing's scope holds the verse's first half too
+        (block,) = blocks([("וַחֲסִידֶיךָ יְבָרְכוּכָה:", "bless You"), ("כְּבוֹד מַלְכוּתְךָ", "The glory"),
+                           ("יֹאמֵרוּ", "they say"), ("וּגְבוּרָתְךָ יְדַבֵּרוּ:", "and your might")])
+        (later,) = blocks([("וַחֲסִידֶיךָ יְבָרְכוּכָה:", "bless You"), ("כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ", "The glory they say"),
+                           ("וּגְבוּרָתְךָ יְדַבֵּרוּ:", "and your might")])
+        before, verse = T + "bible:psalms/145/10", T + "bible:psalms/145/11"
+        variant = VariantPrinting("uva", later, [1, 5, 4])
+        for lang in ("he", "en"):
+            body = parse(text_body(T + "prayer:ashrei", block, [1, 2, 3, 4], lang, Notes("note"), (variant,),
+                                   {(0, 0): before, (1, 0): verse}, {before: 2, verse: 5}))
+            (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+            conditionals = opening.xpath("following-sibling::j:conditional", namespaces=NS)
+            self.assertEqual([c.xpath("string(.//tei:binary/@value)", namespaces=NS) for c in conditionals],
+                             ["true", "false", "false"])
+            self.assertEqual(opening.xpath("count(preceding-sibling::j:conditional)", namespaces=NS), 0)
+            # the verse is marked once, and closes after the phrase every printing has
+            self.assertEqual(body.xpath(f"count(//tei:milestone[@corresp='{verse}'])", namespaces=NS), 1)
+            (closing,) = body.xpath("//tei:milestone[@unit='verse'][not(@corresp)][last()]", namespaces=NS)
+            self.assertEqual(closing.xpath("count(following-sibling::j:endConditional)", namespaces=NS), 0)
+
+    def test_a_variants_phrase_longer_than_the_verse_does_not_open_it_before_its_words(self):
+        # Birkat Halevanah lines Psalm 150 as one phrase where the first printing has a phrase a
+        # verse: were 150:1 opened before it, its scope would hold the whole psalm there
+        (block,) = blocks([("הַלְלוּיָהּ הַלְלוּ אֵל בְּקָדְשׁוֹ:", "Praise"), ("הַלְלוּהוּ בִגְבוּרֹתָיו:", "Praise Him")])
+        (later,) = blocks([("הַלְלוּיָהּ הַלְלוּ אֵל בְּקָדְשׁוֹ: הַלְלוּהוּ בִגְבוּרֹתָיו:", "Praise; praise Him")])
+        first, second = T + "bible:psalms/150/1", T + "bible:psalms/150/2"
+        variant = VariantPrinting("levanah", later, [3])
+        body = parse(text_body(T + "poem:psalm_150", block, [1, 2], "he", Notes("note"), (variant,),
+                               {(0, 0): first, (1, 0): second}, {first: 4, second: 2}))
+        (opening,) = body.xpath(f"//tei:milestone[@corresp='{first}']", namespaces=NS)
+        self.assertEqual(opening.xpath("string(preceding-sibling::j:conditional[1]//tei:binary/@value)", namespaces=NS),
+                         "false")
+
+    def test_a_verse_the_text_opens_with_opens_before_a_variants_words_set_first(self):
+        # the Shema: Deuteronomy 6:4, which the baqqashot printing lines otherwise, before the first phrase
+        (block,) = blocks([("שְׁמַע יִשְׂרָאֵל", "Hear"), ("יְהֹוָה אֱלֹהֵינוּ יְהֹוָה אֶחָד:", "Adonoy is One")])
+        (later,) = blocks([("שְׁמַע יִשְׂרָאֵל יְהֹוָה אֱלֹהֵינוּ", "Hear, Adonoy"), ("יְהֹוָה אֶחָד:", "is One")])
+        verse = T + "bible:deuteronomy/6/4"
+        variant = VariantPrinting("baqqashot", later, [3, 4])
+        body = parse(text_body(T + "prayer:shema", block, [1, 2], "he", Notes("note"), (variant,),
+                               {(0, 0): verse}, {verse: 6}))
+        (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+        self.assertEqual(opening.xpath("count(preceding-sibling::j:conditional)", namespaces=NS), 0)
+        conditionals = opening.xpath("following-sibling::j:conditional", namespaces=NS)
+        self.assertEqual([c.xpath("string(.//tei:binary/@value)", namespaces=NS) for c in conditionals],
+                         ["true", "false", "false"])
+
+    def test_a_verse_runs_on_past_a_sof_pasuq_into_the_phrase_that_ends_it(self):
+        # Psalm 146:10: the book sets a sof pasuq after לְדֹר וָדֹר, and הַלְלוּיָהּ as a phrase of its own
+        (block,) = blocks([("יִמְלֹךְ יְהֹוָה לְעוֹלָם", "Adonoy will reign"), ("אֱלֹהַיִךְ צִיּוֹן לְדֹר וָדֹר:", "your God"),
+                           ("הַלְלוּיָהּ:", "Praise God"), ("וְאַתָּה קָדוֹשׁ", "You are holy")])
+        verse = T + "bible:psalms/146/10"
+        text = words("יִמְלֹךְ יְהֹוָה לְעוֹלָם אֱלֹהַיִךְ צִיּוֹן לְדֹר וָדֹר הַלְלוּ־יָהּ")
+        for lang in ("he", "en"):
+            body = parse(text_body(T + "prayer:qedushah", block, [1, 2, 3, 4], lang, Notes("note"),
+                                   verses={(0, 0): verse}, verse_lengths={verse: len(text)}, verse_texts={verse: text}))
+            (closing,) = body.xpath("//tei:milestone[@unit='verse'][not(@corresp)]", namespaces=NS)
+            self.assertEqual(closing.xpath("string(preceding-sibling::tei:milestone[@corresp][1]/@corresp)", namespaces=NS),
+                             T + "metsudah:qedushah/3")
+            # without the verse's words, the sof pasuq near its length ends it
+            body = parse(text_body(T + "prayer:qedushah", block, [1, 2, 3, 4], lang, Notes("note"),
+                                   verses={(0, 0): verse}, verse_lengths={verse: len(text)}))
+            (closing,) = body.xpath("//tei:milestone[@unit='verse'][not(@corresp)]", namespaces=NS)
+            self.assertEqual(closing.xpath("string(preceding-sibling::tei:milestone[@corresp][1]/@corresp)", namespaces=NS),
+                             T + "metsudah:qedushah/2")
 
 
 class TestConditionScopes(unittest.TestCase):
@@ -1004,6 +1075,31 @@ class TestLeafGates(unittest.TestCase):
         self.assertEqual(he.xpath("string(//tei:note[@type='editorial'])", namespaces=NS), "Given from another book.")
         self.assertEqual(he.xpath("string(//tei:head)", namespaces=NS), "כותרת")
 
+    def test_a_borrowed_text_is_gated_by_its_text_gate_and_the_heading_may_be_the_texts_own(self):
+        from opensiddur.importer.sefaria.conditions import TextGate
+        from opensiddur.importer.sefaria.equivalents import Borrowed
+        from opensiddur.importer.sefaria.tei_builder import borrowed_body
+
+        # Bameh Madlikin: the Mishnah chapter is omitted on a festival, as Birnbaum gates it; its
+        # closing is said either way, and the chapter's own file carries the heading
+        borrowed = Borrowed("w", "L", (T + "mishnah:shabbat/2", T + "talmud:x"), "Given from another book.",
+                            heading=False)
+        gates = {T + "mishnah:shabbat/2": TextGate("w", T + "mishnah:shabbat/2", {"holiday-aggregate": {"yom-tov": True}},
+                                                   "The following chapter is omitted on festivals.")}
+        for lang in ("he", "en"):
+            body = parse(borrowed_body(T + "siddur:x", ("Title", "כותרת"), borrowed, lang, gates))
+            self.assertEqual(body.xpath("count(//tei:head)", namespaces=NS), 0)
+            (gate,) = body.xpath("//j:conditional", namespaces=NS)
+            self.assertEqual(gate.xpath("string(following-sibling::j:transclude[1]/@target)", namespaces=NS),
+                             T + "mishnah:shabbat/2")
+            self.assertEqual(gate.xpath("count(following-sibling::j:endConditional)", namespaces=NS), 1)
+            # (the closing is after the gate)
+            xml = etree.tostring(body, encoding="unicode")
+            self.assertLess(xml.index("endConditional"), xml.index(T + "talmud:x"))
+            self.assertEqual(gate.xpath("count(tei:note)", namespaces=NS), 1 if lang == "en" else 0)
+        # ... and the editorial note stays
+        self.assertEqual(body.xpath("string(//tei:note[@type='editorial'])", namespaces=NS), "Given from another book.")
+
 
 class TestNodeGates(unittest.TestCase):
     def test_a_gated_child_is_transcluded_conditionally(self):
@@ -1091,6 +1187,37 @@ class TestInsertions(unittest.TestCase):
         # ... and only where that leaf prints the text
         other = text_body(T + "prayer:x", block, [1], "he", Notes("n"), conditions=table.in_leaf("M"))
         self.assertNotIn("<j:conditional", other)
+
+    def test_the_space_before_the_inserted_words_is_inside_the_conditional(self):
+        from opensiddur.importer.sefaria.conditions import Conditions, Insertion
+
+        # ... so that the printing without them reads וְלִבְרִית: as the book does, not וְלִבְרִית :
+        (block,) = blocks([("<b>בָּרוּךְ</b> אַתָּה לְאוֹת וְלִבְרִית:", "Blessed are You, for a sign and a covenant.")])
+        table = Conditions(insertions=(
+            Insertion("L", T + "prayer:x", "לְאוֹת וְלִבְרִית:", "for a sign and a covenant.", "וְרָאשֵׁי חֳדָשִׁים",
+                      "and New Moons", {"holiday": {"rosh-hodesh": True}}, "Added by the editors."),)).in_leaf("L")
+        he = text_body(T + "prayer:x", block, [1], "he", Notes("n"), conditions=table)
+        self.assertIn("וְלִבְרִית<j:conditional", he)
+        self.assertRegex(he, r"</tei:note> וְרָאשֵׁי חֳדָשִׁים<j:endConditional[^>]*/>:")
+        en = text_body(T + "prayer:x", block, [1], "en", Notes("n"), conditions=table)
+        self.assertIn("covenant<j:conditional", en)
+        self.assertRegex(en, r"</tei:note> and New Moons<j:endConditional[^>]*/>\.")
+
+    def test_an_insertion_no_phrase_takes_is_an_error(self):
+        from opensiddur.importer.sefaria.conditions import Conditions, ConditionsError, Insertion
+
+        (block,) = blocks([("<b>בָּרוּךְ</b> אַתָּה לְאוֹת וְלִבְרִית:", "Blessed are You, for a sign and a covenant.")])
+        table = Conditions(insertions=(
+            Insertion("L", T + "prayer:x", "לְאוֹת וְלִבְרִית.", "for a sign and a covenant.", "וְרָאשֵׁי חֳדָשִׁים",
+                      "and New Moons", {"holiday": {"rosh-hodesh": True}}, "Added by the editors."),)).in_leaf("L")
+        # (the Hebrew ``after`` ends with a full stop the book does not print)
+        with self.assertRaises(ConditionsError) as caught:
+            text_body(T + "prayer:x", block, [1], "he", Notes("n"), conditions=table)
+        self.assertIn("לְאוֹת וְלִבְרִית.", str(caught.exception))
+        # the English is taken
+        text_body(T + "prayer:x", block, [1], "en", Notes("n"), conditions=table)
+        # ... and in another leaf there is nothing to take
+        text_body(T + "prayer:x", block, [1], "he", Notes("n"), conditions=table.in_leaf("M"))
 
 
 if __name__ == "__main__":

@@ -58,7 +58,14 @@ from opensiddur.importer.sefaria.markup import (
     split_leading,
     verse_segments,
 )
-from opensiddur.importer.sefaria.conditions import Conditions, LeafGate, condition_xml, negated_xml
+from opensiddur.importer.sefaria.conditions import (
+    Conditions,
+    ConditionsError,
+    Insertion,
+    LeafGate,
+    condition_xml,
+    negated_xml,
+)
 from opensiddur.importer.sefaria.phrases import phrase_urn
 from opensiddur.importer.sefaria.works import Work
 from opensiddur.importer.util.hebrew import to_nfkd
@@ -498,6 +505,8 @@ class _TextWriter:
         #: where in ``parts`` the last phrase's words begin
         self.last_phrase_at: int | None = None
         self.last_phrase_words: list[str] = []  # the Hebrew words of that phrase, in either language
+        #: the editors' insertions (``Conditions.insertions``) a phrase has taken, by id
+        self.inserted: set[int] = set()
 
     def next_id(self, kind: str) -> str:
         if kind == "inline":
@@ -683,7 +692,10 @@ class _TextWriter:
     def _inserted(self, xml: str) -> str:
         """A phrase with the editors' insertions into its text (``Conditions.insertions``): each
         after the words it follows, as printed, a conditional on its condition, after the
-        editorial note of where it comes from. Not ``marked``: the book does not print it."""
+        editorial note of where it comes from. Not ``marked``: the book does not print it. The
+        space before the inserted words is inside the conditional, so that the printing without
+        them reads as the book does. An insertion no phrase takes is reported by
+        :meth:`missed_insertions`."""
         for insertion in self.table.insertions_for(self.urn) if self.table is not None else ():
             after = esc(insertion.after if self.lang == "he" else insertion.after_en)
             at = xml.find(after)
@@ -695,9 +707,16 @@ class _TextWriter:
             xml_id = self.next_id("inline")
             words_ = esc(insertion.hebrew if self.lang == "he" else insertion.english)
             space = "" if words_[:1] in ",.;:" else " "
-            xml = (f'{xml[:at]}{space}<j:conditional xml:id="{xml_id}">{condition_xml(insertion.when)}</j:conditional>'
-                   f'{editorial_note(insertion.note)}{words_}<j:endConditional target="#{xml_id}"/>{xml[at:]}')
+            xml = (f'{xml[:at]}<j:conditional xml:id="{xml_id}">{condition_xml(insertion.when)}</j:conditional>'
+                   f'{editorial_note(insertion.note)}{space}{words_}<j:endConditional target="#{xml_id}"/>{xml[at:]}')
+            self.inserted.add(id(insertion))
         return xml
+
+    def missed_insertions(self) -> list[Insertion]:
+        """The editors' insertions into this text, in this table's leaf, that no phrase took: the
+        words they follow (``after``, ``after_en``) are not printed as the table gives them."""
+        return [i for i in (self.table.insertions_for(self.urn) if self.table is not None else ())
+                if id(i) not in self.inserted]
 
     def _untranslated(self, xml: str, hebrew: str) -> str:
         """An English phrase, with the English the table gives (``Replacement.english``) of each
@@ -963,14 +982,21 @@ def variant_passages(variant: VariantPrinting, base: set[int]) -> dict[int | Non
 LENGTH_SLACK = 2
 
 
-def _verse_ended(text: str, verse_words: int, verse_length: int | None, following: Sequence[str] = ()) -> bool:
+def _verse_ended(text: str, verse_words: int, verse_length: int | None, following: Sequence[str] = (),
+                 verse_text: Sequence[str] = ()) -> bool:
     """Whether a verse ends after ``text`` (its last words; ``following``, the words after it in
-    the phrase). Where its length is known, at its length -- a colon before a quotation (Isaiah
-    6:3's וְאָמַר:) does not end it -- or at a sof pasuq near it; else at a sof pasuq."""
+    the phrase, or the next phrase's where it ends one). Where its length is known, at its length
+    -- a colon before a quotation (Isaiah 6:3's וְאָמַר:) does not end it -- or at a sof pasuq near
+    it; else at a sof pasuq. Not at a sof pasuq short of its length when the words after go on with
+    the verse's own (``verse_text``, as the index holds it): Psalm 146:10's הַלְלוּיָהּ, a phrase of
+    its own after the sof pasuq the book sets before it."""
     at_sof_pasuq = text.endswith(VERSE_ENDINGS)
     if verse_length is None:
         return at_sof_pasuq
     if at_sof_pasuq:
+        if verse_words < verse_length and following and verse_words < len(verse_text):
+            if words(following[0])[:1] == [verse_text[verse_words]]:
+                return False
         return verse_words >= verse_length - LENGTH_SLACK
     if verse_words < verse_length:
         return False
@@ -978,13 +1004,20 @@ def _verse_ended(text: str, verse_words: int, verse_length: int | None, followin
     return text.endswith(".") or not any(word.endswith(VERSE_ENDINGS) for word in following[:LENGTH_SLACK])
 
 
+def _next_phrase_tokens(block: TextBlock, at: int) -> list[str]:
+    """The words of the phrase straight after the pair at ``at``, if a phrase follows it."""
+    if at + 1 < len(block.pairs) and is_phrase(block.pairs[at + 1]):
+        return plain_text(block.pairs[at + 1].he).split()
+    return []
+
+
 def _ends_among_absent(block: TextBlock, at: int, phrase_numbers: list[int], position: int,
                        absent: dict[int, list[str]], names: list[str], verse_words: int,
-                       verse_length: int | None) -> bool:
+                       verse_length: int | None, verse_text: Sequence[str] = ()) -> bool:
     """Whether a verse open after the phrase at ``at`` (``verse_words`` words into it) ends among
     the phrases straight after it that the same variants (``names``) leave out: at its length, or
     at a sof pasuq, a rubric or the text's end where its length is not known."""
-    for pair in block.pairs[at + 1:]:
+    for k, pair in enumerate(block.pairs[at + 1:], start=at + 1):
         if not is_phrase(pair):
             if verse_length is None:
                 return True  # (a rubric ends a verse of unknown length)
@@ -994,10 +1027,11 @@ def _ends_among_absent(block: TextBlock, at: int, phrase_numbers: list[int], pos
             return False
         tokens = [token for segment in verse_segments(pair.he) for token in segment.split()]
         for index, token in enumerate(tokens):
-            if index and _verse_ended(tokens[index - 1], verse_words, verse_length, tokens[index:]):
+            if index and _verse_ended(tokens[index - 1], verse_words, verse_length, tokens[index:], verse_text):
                 return True
             verse_words += len(words(token))
-        if _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length):
+        if _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length, _next_phrase_tokens(block, k),
+                        verse_text):
             return True
     return True  # (the text ends inside the verse, which is closed with it)
 
@@ -1005,7 +1039,8 @@ def _ends_among_absent(block: TextBlock, at: int, phrase_numbers: list[int], pos
 def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, notes: Notes,
               variants: tuple[VariantPrinting, ...] = (), verses: dict[tuple[int, int], str] | None = None,
               verse_lengths: dict[str, int] | None = None, conditions: Conditions | None = None,
-              clashes: Collection[str] = frozenset(), opening: tuple[str, int] | None = None) -> str:
+              clashes: Collection[str] = frozenset(), opening: tuple[str, int] | None = None,
+              verse_texts: dict[str, Sequence[str]] | None = None) -> str:
     """A text's division: its heading, then its phrases and the rubrics among them.
 
     With ``variants``, the one text of every printing: the first printing's words, a phrase a
@@ -1015,19 +1050,30 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     ``verses`` (``match.scripture_verses``) gives the verse of scripture each place that opens
     one opens -- (phrase position, ``verse_segments`` segment): its ``bible:`` URN is set there,
     in both languages, and its scope closed where it ends -- at a sof pasuq, or by its length in
-    words where ``verse_lengths`` knows it -- across any rubric in between (one of unknown length,
-    no further than a rubric), and at the latest where the text ends. A verse that opens or ends inside a phrase is marked inside it: in Hebrew at the sof
-    pasuq, in English at the punctuation nearest the same place.
+    words where ``verse_lengths`` knows it (``verse_texts``, its words as the index holds them,
+    carry it past a sof pasuq the book sets inside it) -- across any rubric in between (one of
+    unknown length, no further than a rubric), and at the latest where the text ends. A verse
+    that opens or ends inside a phrase is marked inside it: in Hebrew at the sof pasuq, in
+    English at the punctuation nearest the same place. A verse that opens in a phrase variants
+    leave out, where a variant's own words stand instead, opens before those words, so that every
+    printing's scope holds the whole verse.
 
     With ``opening`` -- a text's URN and a number of phrases -- the text opens with that text,
     transcluded in place of its first phrases and the rubrics among them (the full Kaddish, with
-    the half Kaddish it opens with)."""
+    the half Kaddish it opens with).
+
+    Raises :class:`ConditionsError` for an insertion (``conditions.insertions``) into this text
+    that no phrase takes: its ``after`` words are not printed so."""
     verses = verses or {}
     verse_lengths = verse_lengths or {}
+    verse_texts = verse_texts or {}
     verse_words = 0
     verse_length: int | None = None
+    verse_text: Sequence[str] = ()
     #: the variants whose conditionals a verse was opened inside, when it was
     verse_inside: list[str] | None = None
+    #: a verse opened before a variant's own words, which stand for the phrase that opens it
+    preopened: str | None = None
     head = head_xml(block.head, lang, notes) if block.head is not None else ""
     writer = _TextWriter(urn, lang, notes, conditions, clashes)
     base = set(phrase_numbers)
@@ -1066,6 +1112,47 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
                     writer.parts.append('<tei:milestone unit="prayer"/>')
                 writer.close_condition(xml_id)
 
+    def stands_for(variant: VariantPrinting, passage: list[tuple[Pair, int | None]], next_position: int,
+                   length: int | None) -> bool:
+        """Whether the variant's own words in ``passage`` are the words of the phrases it leaves
+        out from ``next_position`` on, lined otherwise (Uva Letziyyon's כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as
+        one phrase; the Shabbat Shema's שְׁמַע יִשְׂרָאֵל יְהֹוָה אֱלֹהֵינוּ), and no more than the
+        verse's ``length`` -- not words of its own (the bedtime Shema's own וַיֹּאמֶר, which runs on
+        past the words it leaves out), nor a whole psalm lined as one phrase (Birkat Halevanah's
+        Psalm 150), whose verses the scope of the first could not tell apart."""
+        own = [w for pair, number in passage if number is not None for w in words(plain_text(pair.he))]
+        left_out: list[str] = []
+        base_pairs = iter(p for p in block.pairs if is_phrase(p))
+        for k, base_pair in enumerate(base_pairs):
+            if k < next_position:
+                continue
+            if variant.name not in (absent.get(phrase_numbers[k]) or []):
+                break
+            left_out.extend(words(plain_text(base_pair.he)))
+        return bool(own) and (length is None or len(own) <= length) and left_out[:len(own)] == own
+
+    def preopen(anchor: int | None, next_position: int) -> str | None:
+        """Open the verse the next phrase opens before the variants' own words set after
+        ``anchor``, where those words stand for the phrases the variants leave out, lined
+        otherwise, so that their printing's scope holds the verse too (the weekday Ashrei's Psalm
+        145:11, Uva Letziyyon's printing lining כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as one phrase)."""
+        nonlocal verse_words, verse_length, verse_text
+        if next_position < skip or next_position >= len(phrase_numbers) or writer.verse_open:
+            return None
+        verse = verses.get((next_position, 0))
+        if verse is None:
+            return None
+        names = absent.get(phrase_numbers[next_position]) or []
+        if not any(variant.name in names and anchor in by_anchor
+                   and stands_for(variant, by_anchor[anchor], next_position, verse_lengths.get(verse))
+                   for variant, by_anchor in passages):
+            return None
+        writer.end_phrase()
+        writer.verse(verse)
+        verse_words, verse_length, verse_text = 0, verse_lengths.get(verse), verse_texts.get(verse, ())
+        return verse
+
+    preopened = preopen(None, 0)
     insert(None)
     numbers = iter(phrase_numbers)
     position = -1
@@ -1084,8 +1171,11 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
             insert(number)  # (the transcluded text's own words: only after its last, a variant's)
             continue
         verse_here = verses.get((position, 0))
-        if verse_here is not None:
-            verse_words, verse_length = 0, verse_lengths.get(verse_here)
+        # (opened already, before the variants' words that stand for this phrase)
+        already = verse_here is not None and verse_here == preopened
+        preopened = None
+        if verse_here is not None and not already:
+            verse_words, verse_length, verse_text = 0, verse_lengths.get(verse_here), verse_texts.get(verse_here, ())
         # A verse that opens or ends inside the phrase: its milestone is set before the word. A
         # verse ends at its length (in the index's words), or, where that is not known, at a sof
         # pasuq; one opens at a sof pasuq or full stop (``verse_segments``).
@@ -1107,27 +1197,29 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
                 cuts.append((index, len(tokens), f'<tei:milestone unit="verse" corresp="{attr(opens[index])}"/>'))
                 verse_open = True
                 verse_words, verse_length = 0, verse_lengths.get(opens[index])
+                verse_text = verse_texts.get(opens[index], ())
             elif index and verse_open and _verse_ended(tokens[index - 1], verse_words, verse_length,
-                                                       tokens[index:]):
+                                                       tokens[index:], verse_text):
                 cuts.append((index, len(tokens), VERSE_END))
                 verse_open = False
             verse_words += len(words(token))
-        ended = _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length)
+        ended = _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length, _next_phrase_tokens(block, at),
+                             verse_text)
         # A phrase that variants leave out is conditional. A verse it opens and ends -- in it, or in
         # the phrases straight after it that the same variants leave out -- opens inside the
         # conditional, so it is not opened where they print their own words instead; one that
         # runs on into phrases they print opens before it, so that they still carry it.
         names = absent.get(number) or []
         absent_here = [(variant_urn(urn, name), False) for name in names]
-        inside = bool(absent_here) and verse_here is not None and (
+        inside = bool(absent_here) and verse_here is not None and not already and (
             bool(cuts or ended) or _ends_among_absent(block, at, phrase_numbers, position, absent, names,
-                                                      verse_words, verse_length))
+                                                      verse_words, verse_length, verse_text))
         if inside:
             verse_inside = names
         elif verse_here is not None:
             verse_inside = None
         xml_id = writer.open_condition(absent_here) if inside else None
-        if verse_here is not None:
+        if verse_here is not None and not already:
             if absent_here and not inside:
                 writer.end_phrase()  # (the phrase before ends before the verse, not inside it)
             writer.verse(verse_here)
@@ -1153,11 +1245,16 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
             writer.verse(None)
         if not writer.verse_open:
             verse_inside = None
+        preopened = preopen(number, position + 1)
         insert(number)
     writer.close_calendar(everything=True)
     if writer.verse_open:
         writer.end_phrase()
         writer.verse(None)  # (a verse the text ends inside)
+    if missed := writer.missed_insertions():
+        raise ConditionsError(
+            f"{urn}: in leaf {missed[0].leaf!r}, no phrase prints the words the insertion follows: "
+            + "; ".join(repr(i.after if lang == "he" else i.after_en) for i in missed))
     content = "\n".join(writer.parts)
     paragraph = f"<tei:p>{content}</tei:p>" if content else ""
     transclusion = f'<j:transclude type="external" target="{attr(opening[0])}"/>' if opening else ""
@@ -1175,13 +1272,25 @@ def _text_gate(text_gates: dict[str, Any], urn: str) -> Any:
     return None
 
 
-def borrowed_body(urn: str, titles: tuple[str, str], borrowed: Any, lang: str) -> str:
-    """A leaf given from another project's texts (``equivalents.yaml`` borrowed): its heading,
-    the editorial note saying whose they are, and a transclusion of each."""
+def borrowed_body(urn: str, titles: tuple[str, str], borrowed: Any, lang: str,
+                  text_gates: dict[str, Any] | None = None) -> str:
+    """A leaf given from another project's texts (``equivalents.yaml`` borrowed): its heading
+    (unless the texts carry their own, ``heading: false``), the editorial note saying whose they
+    are, and a transclusion of each -- gated by its text gate (``conditions.yaml`` texts), where
+    it has one: Bameh Madlikin's Mishnah chapter, omitted on a festival as Birnbaum omits it."""
     title = titles[1] if lang == "he" else titles[0]
-    head = f'<tei:head xml:lang="{lang}">{_text(title, lang)}</tei:head>' if title else ""
-    transclusions = "".join(f'<j:transclude type="external" target="{attr(text)}"/>' for text in borrowed.texts)
-    return (f'<tei:body><tei:div corresp="{attr(urn)}">{head}{editorial_note(borrowed.note)}{transclusions}'
+    head = f'<tei:head xml:lang="{lang}">{_text(title, lang)}</tei:head>' if title and borrowed.heading else ""
+    parts = []
+    for n, text in enumerate(borrowed.texts, start=1):
+        transclude = f'<j:transclude type="external" target="{attr(text)}"/>'
+        gate = _text_gate(text_gates or {}, text)
+        if gate is not None:
+            note = (f'<tei:note type="instruction" xml:lang="en">{esc(gate.note)}</tei:note>'
+                    if gate.note and lang == "en" else "")
+            transclude = (conditional_open(f"when_{n}", note, condition_xml(gate.when))
+                          + f'{transclude}<j:endConditional target="#when_{n}"/>')
+        parts.append(transclude)
+    return (f'<tei:body><tei:div corresp="{attr(urn)}">{head}{editorial_note(borrowed.note)}{"".join(parts)}'
             "</tei:div></tei:body>")
 
 

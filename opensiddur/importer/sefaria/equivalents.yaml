@@ -142,6 +142,8 @@ texts:
     ends: יהוה יברך את עמו בשלום
     urn: urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar
     note: "Birnbaum's text of its own, after תנא דבי אליהו; Bameh Madlikin closes with it too"
+    # (the leaf's title, Pitum HaKetoret, is not this text's: Birnbaum's title)
+    title: "Rabbi Elazar said"
   - opens: אבינו מלכנו עשה למען טבוחים על יחודך
     urn: urn:x-opensiddur:text:prayer:avinu_malkenu/aseh_tevuchim
     note: "not עשה למען הרוגים, which the line before it is"
@@ -686,3 +688,15 @@ borrowed:
     # Mishnah's Hebrew is public domain, and Sefaria's Torat Emet text of it agrees with
     # Birnbaum's but for spelling (compared 2026-11-27)
     note: "The Sefaria text of the Metsudah siddur omits Bameh Madlikin. Mishnah Shabbat, chapter 2, is given from Birnbaum's Ha-Siddur Ha-Shalem (1949); its closing, אמר רבי אלעזר, is the Metsudah text printed after Pitum HaKetoret."
+    # Birnbaum's chapter is headed במה מדליקין itself: the leaf's heading would print twice
+    heading: false
+
+# Words that open like a verse of scripture but are not it: an imprecise quotation, which gets no
+# verse milestone (a verse milestone marks a whole verse, quoted as the Bible has it).
+misquoted:
+  - opens: כי אכלו את יעקב ואת נוהו השמו
+    verse: urn:x-opensiddur:text:bible:psalms/79/7
+    leaf: "Erev Rosh Hashana"
+    # the Selichot's pizmon; Psalm 79:7 reads כִּי אָכַל, the plural is Jeremiah 10:25's (a
+    # conflation, as in many Haggadot), and the matcher cannot tell one word from a siddur's spelling
+    note: "Psalm 79:7 (כִּי אָכַל) conflated with Jeremiah 10:25 (כִּי אָכְלוּ): not the verse."

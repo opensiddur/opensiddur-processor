@@ -552,6 +552,16 @@ class TestScriptureVerses(unittest.TestCase):
                     if isinstance(i, TextBlock)]
         self.assertEqual(scripture_verses(block, index)[(0, 1)], T + "bible:psalms/91/16")
 
+    def test_a_verse_is_found_after_a_citation_formula(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Berakhot 64a: שֶׁנֶּאֱמַר, then Isaiah 54:13 whole, with no sof pasuq or full stop before it
+        verse = "וְכָל בָּנַיִךְ לִמּוּדֵי יְהֹוָה וְרַב שְׁלוֹם בָּנָיִךְ"
+        index = IncipitIndex()
+        index.add(T + "bible:isaiah/54/13", words(verse))
+        (block,) = [i for i in items(f"<b>אָמַר</b> רַבִּי אֶלְעָזָר. תַּלְמִידֵי חֲכָמִים מַרְבִּים שָׁלוֹם בָּעוֹלָם. שֶׁנֶּאֱמַר {verse}: "
+                                     "אַל תִּקְרֵי בָּנָיִךְ אֶלָּא בּוֹנָיִךְ:") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 3): T + "bible:isaiah/54/13"})
+
     def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
         from opensiddur.importer.sefaria.match import scripture_verses
         # A selichah's line ending with Psalm 102:18's first half: fewer than six words are left,

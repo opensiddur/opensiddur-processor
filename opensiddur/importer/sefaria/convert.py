@@ -43,7 +43,7 @@ from opensiddur.importer.sefaria.align import (Alignment, Pair, align_work, join
 from opensiddur.importer.sefaria.corrections import apply_corrections, load_corrections
 from opensiddur.importer.sefaria.blocks import Item, Rubric, TextBlock, divide, is_phrase
 from opensiddur.importer.sefaria.download import load_manifest
-from opensiddur.importer.sefaria.conditions import Conditions, load_conditions
+from opensiddur.importer.sefaria.conditions import Conditions, ConditionsError, load_conditions
 from opensiddur.importer.sefaria.equivalents import Borrowed, Equivalents, apply_joins, load_equivalents
 from opensiddur.importer.sefaria.markup import HebrewKind, plain_text
 from opensiddur.importer.sefaria.match import (
@@ -61,7 +61,7 @@ from opensiddur.importer.sefaria.match import (
     verse_length,
 )
 from opensiddur.importer.sefaria.phrases import clashing_paths, recorded_phrases, skeleton, text_path
-from opensiddur.importer.sefaria.source import PATH_SEPARATOR, WorkSource, load_work_source
+from opensiddur.importer.sefaria.source import PATH_SEPARATOR, Leaf, WorkSource, load_work_source
 from opensiddur.importer.sefaria.tei_builder import (
     Notes,
     SourceInfo,
@@ -133,6 +133,10 @@ class WorkPlan:
     openings: dict[str, str] = field(default_factory=dict)
     #: leaves given from another project's texts (``equivalents.yaml`` borrowed), by leaf
     borrowed: dict[str, Borrowed] = field(default_factory=dict)
+    #: the words of each marked verse, as the index holds them (a Bible's where one holds it)
+    verse_texts: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: the English titles the choices give their texts (``equivalents.yaml`` title), by URN
+    titles: dict[str, str] = field(default_factory=dict)
 
     def record(self, leaf_path: str, block: TextBlock) -> TextRecord:
         return self.decisions.records[(self.work.key, leaf_path, block.first_index)]
@@ -187,7 +191,9 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
     items = {leaf: placed_rubrics(leaf_items, conditions) for leaf, leaf_items in items.items()}
     # The verses each text the project writes quotes. A project carries a URN once, so a verse
     # quoted by two texts is marked in the first -- the first with English there, if any has, so
-    # that the English project does not mark it in a phrase the source leaves untranslated.
+    # that the English project does not mark it in a phrase the source leaves untranslated. A
+    # verse milestone marks a whole verse: a quotation that leaves the verse for words of its own
+    # (a selichah's line ending with a verse's first half), or misquotes it (``misquoted``), gets none.
     quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]] = {}
     for leaf, leaf_items in items.items():
         for block in leaf_items:
@@ -197,24 +203,40 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
             if record.kind not in ("existing", "new"):
                 continue
             phrases = block.phrases
+            places = verse_places(block)
+            order = {place: i for i, (place, _) in enumerate(places)}
+            place_words = [words(text) for _, text in places]
             for place, urn in sorted(scripture_verses(block, index, record.urn).items()):
                 if urn == record.urn or record.urn.startswith(urn + "/") or urn.startswith(record.urn + "/"):
                     continue  # the text is that verse (or chapter): its URN is already on the division
+                if not whole_quotation(urn, place_words[order[place]:], index, equivalents, leaf):
+                    continue
                 english = bool(plain_text(phrases[place[0]].en).strip())
                 quoted.setdefault(urn, []).append((english, leaf, block.first_index, place))
     verses = marked_verses(quoted)
     lengths = {urn: n for found in verses.values() for urn in found.values()
                if (n := verse_length(urn, index)) is not None}
-    for (leaf, first), found in verses.items():
-        block = next(b for b in items[leaf] if isinstance(b, TextBlock) and b.first_index == first)
-        places = verse_places(block)
-        order = {place: i for i, (place, _) in enumerate(places)}
-        place_words = [words(text) for _, text in places]
-        for place, urn in found.items():
-            if (count := quoted_words(urn, place_words[order[place]:], index)) is not None:
-                lengths[urn] = count
+    texts = {urn: index.own_opening(urn) for found in verses.values() for urn in found.values()
+             if urn in index.incipit_of}
     return WorkPlan(work, source, structure, alignments, items, decisions, verses, lengths,
-                    conditions, clashes, equivalents.openings(), equivalents.borrowed_for(work.key))
+                    conditions, clashes, equivalents.openings(), equivalents.borrowed_for(work.key), texts,
+                    equivalents.titles())
+
+
+def whole_quotation(urn: str, place_words: list[list[str]], index: IncipitIndex, equivalents: Equivalents,
+                    leaf: str = "") -> bool:
+    """Whether the words from a place (in ``leaf``) that opens like the verse ``urn`` quote it
+    whole: they neither end before the words the index holds of it run out nor leave it for words
+    of their own first (:func:`quoted_words`) -- or their letters are the verse's letters, divided
+    otherwise (the WLC's יָאֵ־ר in Psalm 67:2, a maqaf inside the word) -- and the table does not
+    call them a misquotation of it."""
+    quoted = [w for place in place_words for w in place]
+    own = index.own_opening(urn)
+    if not "".join(quoted).startswith("".join(own)):
+        # (the text ends inside the verse: Jeremiah 14:7's first half, closing a selichah)
+        if len(quoted) < len(own) or quoted_words(urn, place_words, index) is not None:
+            return False
+    return not equivalents.is_misquoted(urn, quoted, leaf)
 
 
 def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]]
@@ -414,6 +436,32 @@ def opening_transclusions(plan: WorkPlan, printings: dict[str, list[VariantPrint
     return found
 
 
+#: How much of a text's first English the title holds, after the leaf's title.
+TITLE_CHARACTERS = 60
+
+
+def english_title(leaf: Leaf, item: TextBlock, curated: str | None = None) -> str:
+    """A text's English title: the leaf's title, then the text's first English words -- or the
+    title the choice that names the text gives it (``equivalents.yaml`` ``title``), where the
+    leaf's would mislead (Berakhot 64a's אמר רבי אלעזר is printed after Pitum HaKetoret, and is
+    not it)."""
+    if curated:
+        return curated
+    english = next((plain_text(p.en) for p in item.phrases if plain_text(p.en)), "")
+    return f"{leaf.title_en}: {english[:TITLE_CHARACTERS]}".rstrip(": ")
+
+
+def check_insertions(conditions: Conditions, leaf: str, written: Collection[str]) -> None:
+    """Raise :class:`ConditionsError` for an insertion (``conditions.yaml``) into a text in
+    ``leaf`` whose file is not written from this leaf's printing of it: the text is first printed
+    elsewhere, so the insertion would be set nowhere."""
+    missed = [i for i in conditions.insertions if i.leaf == leaf and i.urn not in written]
+    if missed:
+        raise ConditionsError(f"leaf {leaf!r} does not print the first printing of "
+                              + ", ".join(sorted({i.urn for i in missed}))
+                              + ": its insertions would be set nowhere")
+
+
 def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     work = plan.work
     out = ProjectFiles()
@@ -442,6 +490,7 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
         text_urns: dict[int, str] = {}
         declarations: dict[int, list[tuple[str, bool]]] = {}
         leading: dict[int, Pair] = {}
+        written_here: set[str] = set()  # the texts whose files this leaf's printing writes
         for item in items:
             if not isinstance(item, TextBlock):
                 continue
@@ -470,15 +519,17 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             body = text_body(record.urn, item, numbers, lang, notes, tuple(variants),
                              plan.verses.get((leaf.path, item.first_index)), plan.verse_lengths,
                              plan.conditions.in_leaf(leaf.path), plan.clashes,
-                             transcluded.get(record.urn))
-            english = next((plain_text(p.en) for p in item.phrases if plain_text(p.en)), "")
-            title = record.incipit if lang == "he" else f"{leaf.title_en}: {english[:60]}".rstrip(": ")
+                             transcluded.get(record.urn), plan.verse_texts)
+            written_here.add(record.urn)
+            title = record.incipit if lang == "he" else english_title(leaf, item, plan.titles.get(record.urn))
             out.add(file_stem(record.urn, plan.clashes), document(document_header(work, lang, title), body, lang, notes))
+        check_insertions(plan.conditions, leaf.path, written_here)
         urn = siddur_urn(place)
         notes = Notes(prefix="note")
         if leaf.path in plan.borrowed:
             # (what Sefaria gives of it is set aside: the leaf is the other project's texts)
-            body = borrowed_body(urn, titles[leaf.path], plan.borrowed[leaf.path], lang)
+            body = borrowed_body(urn, titles[leaf.path], plan.borrowed[leaf.path], lang,
+                                 plan.conditions.text_gates(work.key, urn))
         else:
             body = leaf_body(urn, titles[leaf.path], items, text_urns, lang, notes, declarations,
                              plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn))

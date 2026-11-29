@@ -32,6 +32,21 @@ definitions:
       - override: {brit-milah: true}
       - override: {wedding: true}
       - override: {sheva-brachot: true}
+  # The night after a festival, by its Hebrew date (the evening already bears the next day's):
+  # Rosh Hashanah's second day, Yom Kippur, and the last day of each festival, in Israel and outside
+  # it (Birnbaum's arvit_chonantanu and qabbalat_bameh_festival).
+  after_festival: &after_festival
+    any:
+      - hebrew-date: {month: 7, day: 3}
+      - hebrew-date: {month: 7, day: 11}
+      - all:
+          - none: [{israel: {is-israel: false}}]
+          - any: [{hebrew-date: {month: 1, day: 16}}, {hebrew-date: {month: 1, day: 22}}, {hebrew-date: {month: 3, day: 7}},
+                  {hebrew-date: {month: 7, day: 16}}, {hebrew-date: {month: 7, day: 23}}]
+      - all:
+          - israel: {is-israel: false}
+          - any: [{hebrew-date: {month: 1, day: 17}}, {hebrew-date: {month: 1, day: 23}}, {hebrew-date: {month: 3, day: 8}},
+                  {hebrew-date: {month: 7, day: 17}}, {hebrew-date: {month: 7, day: 24}}]
   # At Minchah Tachanun is also omitted on the eve of those days ("it is also omitted at the
   # preceding Mincha"), and on Fridays (Birnbaum's minchah_tachanun, with the eve of Pesach Sheini).
   minchah_tachanun_omitted_days: &minchah_tachanun_omitted_days
@@ -827,16 +842,15 @@ texts:
     when:
       any:
         - day-of-week: {hebrew-day: 1}
-        - hebrew-date: {month: 7, day: 3}
-        - hebrew-date: {month: 7, day: 11}
-        - all:
-            - none: [{israel: {is-israel: false}}]
-            - any: [{hebrew-date: {month: 1, day: 16}}, {hebrew-date: {month: 1, day: 22}}, {hebrew-date: {month: 3, day: 7}},
-                    {hebrew-date: {month: 7, day: 16}}, {hebrew-date: {month: 7, day: 23}}]
-        - all:
-            - israel: {is-israel: false}
-            - any: [{hebrew-date: {month: 1, day: 17}}, {hebrew-date: {month: 1, day: 23}}, {hebrew-date: {month: 3, day: 8}},
-                    {hebrew-date: {month: 7, day: 17}}, {hebrew-date: {month: 7, day: 24}}]
+        - *after_festival
+  - work: siddur_ashkenaz
+    urn: urn:x-opensiddur:text:mishnah:shabbat/2
+    # Bameh Madlikin, borrowed from Birnbaum (equivalents.yaml): the chapter is omitted on a
+    # festival, and on the Friday night after one, as Birnbaum gates it (qabbalat_bameh_festival);
+    # its closing, אמר רבי אלעזר, is said either way
+    places: [urn:x-opensiddur:text:siddur:shabbat/qabbalat_shabbat/bameh_madliqin]
+    note: "The following chapter is omitted on festivals."
+    when: {none: [{holiday-aggregate: {yom-tov: true}}, *after_festival]}
   - work: siddur_ashkenaz
     urn: urn:x-opensiddur:text:prayer:amidah/hodaah/modim_derabbanan
     # its rubric is the text's heading

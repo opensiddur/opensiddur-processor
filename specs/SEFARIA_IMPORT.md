@@ -209,7 +209,8 @@ Each text's URN, in order of preference:
      `amidah/nachem_hashem_eloheinu`) carries that text's URN, part by part, on
      `tei:milestone unit="prayer"`.
 2. **A curated choice** (`equivalents.yaml`, found by a block's opening words, optionally in one
-   leaf, or any of a list of leaves): the URN the matcher cannot decide from the words alone. A text that does the same job
+   leaf, or any of a list of leaves — a section's path standing for every leaf under it,
+   `First Day` for `First Day / 1`, `First Day / 2`): the URN the matcher cannot decide from the words alone. A text that does the same job
    as one the collection names, and is mostly its words, is that text whatever rite prints it —
    Nusach Sefard's Kedushah (נקדישך, and כתר at Musaf) is Birnbaum's `amidah/qedushah`, its
    morning אהבת עולם is `ahavah_rabbah`, its separately printed מעין שלש openings are
@@ -241,6 +242,20 @@ Each text's URN, in order of preference:
    place's to declare: the larger text's file holds its first printing, so each place
    transcluding the larger text declares the smaller text's variants not printed (the
    Selichot's closing full Kaddish, with לְעֵלָּא מִן כָּל, on the Ten Days as on the other days).
+   A choice may give its text an English `title` for its file, where the leaf's title would
+   mislead: a text's English file is otherwise titled by its leaf and its first English words,
+   and אמר רבי אלעזר, printed after Pitum HaKetoret, is not Pitum HaKetoret.
+   Two more tables live beside the choices. `borrowed` gives a leaf the work's Sefaria versions
+   leave empty (or all but empty) from the texts another project holds, by work, leaf and the
+   texts' URNs, after an editorial note (`note`) saying whose they are: Bameh Madlikin, whose
+   Hebrew Sefaria omits, is Birnbaum's Mishnah Shabbat 2 and the Metsudah's own אמר רבי אלעזר;
+   what Sefaria gives of the leaf is set aside. Each borrowed text is gated by its text gate
+   (`conditions.yaml` texts, with the leaf's place), as a transcluded text would be; `heading:
+   false` leaves the book's heading off the leaf's division when the first text's own file
+   carries the same one. `misquoted` names words that open like a verse of scripture but are
+   not it (`opens`, the `verse`, a `note`): no verse milestone is set there (a selichah's כִּי
+   אָכְלוּ אֶת יַעֲקֹב, Psalm 79:7's כִּי אָכַל with Jeremiah 10:25's plural — a conflation the
+   matcher cannot tell from a siddur's spelling of a verse).
 3. **The next part of the same text.** Where the block before it (rubrics apart) is a part of a
    text, a block that one of its keys finds among that text's parts — and agrees with at least
    as well as with any other candidate — is that part: the Kedushah's קדוש קדוש קדוש is
@@ -389,10 +404,19 @@ Each language's project is laid out as the house style lays out a siddur:
   quotes scripture (the Six Remembrances, Hodu, Ashrei's psalms) reuses the verses' URNs, once
   in a project. A verse milestone marks a whole verse: a partial or imprecise quotation (a
   selichah's line ending with a verse's first half) gets none, though a whole verse shorter than
-  an incipit (Psalm 91:16, five words) is marked wherever it is quoted whole. A verse that
+  an incipit (Psalm 91:16, five words) is marked wherever it is quoted whole. A quotation that
+  leaves the verse for words of its own before the index's words of it run out is partial, unless
+  its letters are the verse's divided otherwise (the WLC's יָאֵ־ר, Psalm 67:2); a quotation
+  `misquoted` names is imprecise. A verse that
   opens in a phrase a variant leaves out and ends among the phrases it also leaves out is
   opened and closed inside their conditionals, so that printing holds no empty verse scope; one
-  that runs on into a phrase the variant prints opens before the conditional. A text's variants
+  that runs on into a phrase the variant prints opens before the conditional. Where a variant's
+  own words stand for the phrases it leaves out, lined otherwise and no longer than the verse
+  (Uva Letziyyon's כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ as one phrase; the Shema's שְׁמַע יִשְׂרָאֵל), the verse
+  opens before the variant's conditional, so that every printing's scope holds it whole. A verse
+  whose length the index knows runs on past a sof pasuq the book sets inside it when the next
+  phrase goes on with the verse's own words (Psalm 146:10's הַלְלוּיָהּ as a phrase of its own); a
+  verse can also open after a citation formula (שֶׁנֶּאֱמַר, ככתוב), with no sof pasuq before it. A text's variants
   are merged into its file (see URNs).
   An instruction that applies only where the text is printed is the place's, set before the
   transclusion, never in the text's file: the rubrics a text opens with, before its first words
@@ -442,6 +466,10 @@ become `j:conditional`, from a curated table:
   is always the place's: it opens there as it would between texts (each day's introduction
   and its psalm, cut apart). `instead_of_previous: true` makes the text before the rubric the alternative,
   conditional on the opposite ("A woman says:": שלא עשני אשה unless female, שעשני כרצונו if so).
+  Where the book says how many texts a rubric governs and prints no rubric after them to end a
+  section ("The following five prayers are said during the Ten Days of Penitence", Siddur
+  Ashkenaz's Avinu Malkenu, each line a text of its own), `count` gates that many texts, each
+  once. A rubric with `leaves` applies only in those leaves, where it is matched before the rest.
 - **Conditions follow Birnbaum.** A condition Birnbaum already encodes is written as Birnbaum
   writes it, so that the two books agree: the days Tachanun is omitted (Birnbaum's list, with
   Pesach Sheini, which this rite adds, and the `override` occasions — a mourner's house, a
@@ -457,6 +485,16 @@ become `j:conditional`, from a curated table:
   direction ("When the Holy Ark is opened"), where to turn ("On regular weekdays continue …"),
   or a choice among blessings no setting makes (what you see, smell or eat) — are listed under
   `directives`, and stay instructions.
+- **Insertions.** Words the book does not print, which the editors add to a text where one leaf
+  prints it (`insertions`: the `leaf`, the text's `urn`, the words they follow as printed in each
+  language — `after`, `after_en`, with the punctuation after them where it tells this printing
+  from another that goes on; the words are set before it — the `hebrew` and `english`, a
+  condition and an editorial `note` of where they come from): a conditional, not `marked`, with
+  the note inside it and the space before the words inside it too, so that the printing without
+  them reads as the book does (the Shabbat blessing for a forgotten Retzeh, with the Shabbat
+  siddur's Rosh Chodesh words on Shabbat Rosh Chodesh). An insertion that no phrase of its text
+  takes in that leaf — its `after` words are not printed so — or whose text is first printed in
+  another leaf, so that the leaf's printing writes no file for it, is an error, not a silent miss.
 - **Labels.** A Hebrew label before a phrase (`<small>לְר"ח:</small> רֹאשׁ הַחֹדֶשׁ הַזֶּה`, לפסח,
   לסכות, לר"ה, לש"ע וש"ת) makes the phrase conditional, the label its note.
 - **Inline alternatives.** A parenthesized alternative opening with an abbreviation the table
@@ -472,6 +510,14 @@ become `j:conditional`, from a curated table:
   rubrics found, and the rubrics that read like a condition ("On …", "During …", "From …",
   "A woman …", "The following … is said on …") but are in neither `rubrics` nor `directives`:
   they stay instructions until reviewed.
+
+Before any work is converted, the leaf names the curated tables use are checked against every
+work's leaves (`check_leaf_names`, in `convert` and `update` alike): a choice's or join's `leaf`
+must be a leaf or a section of one, and a borrowed leaf, a leaf gate's, a rubric's `leaves` or an
+insertion's `leaf` a leaf, matched whole. A name no work has (Sefaria's key `Korbanot (Israel)`
+is the leaf `(Israel:) Korbanot`) would otherwise never apply and say nothing; it is an error
+(`LeafNameError`), which `update` reports as "not converted" for every work. The check is skipped,
+with a warning, while any work's source is not downloaded, since all of its leaves would be unknown.
 
 Every file is validated (RelaxNG and Schematron) before it is written; a file an earlier run
 wrote that this run does not is removed. `--register` appends the new URNs — minted texts and
