@@ -597,6 +597,36 @@ class TestPageChanges(unittest.TestCase):
         body += pair(words('1'), words('10'))
         self.assertEqual(_marked(body), ['1', '10', '2', '1'])
 
+    def test_sliced_copy_does_not_borrow_the_other_copys_explicit_end(self):
+        j = 'http://jewishliturgy.org/ns/jlptei/2'
+        begin = f'<j:conditional xmlns:j="{j}" xml:id="optional"/>'
+        end = f'<j:endConditional xmlns:j="{j}" target="#optional"/>'
+        body = '<tei:p>' + _pb('1') + 'first</tei:p>'
+        body += '<tei:div>' + begin + '<tei:p>' + _pb('2') + 'sliced</tei:p></tei:div>'
+        body += '<tei:p>' + _pb('2') + 'required</tei:p>'
+        body += '<tei:div>' + begin + '<tei:p>' + _pb('2') + 'full</tei:p>' + end + '</tei:div>'
+        root = etree.fromstring(
+            f'<tei:TEI xmlns:tei="{TEI_NS}"><tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>',
+            parser=etree.XMLParser(collect_ids=False),
+        )
+        mark_scan_links(root)
+        self.assertEqual(_linked(root), ['1', '2', '2'])
+
+    def test_parallel_scope_preserves_skip_path_across_full_width_page_change(self):
+        j = 'http://jewishliturgy.org/ns/jlptei/2'
+        begin = f'<j:conditional xmlns:j="{j}" xml:id="optional"/>'
+        end = f'<j:endConditional xmlns:j="{j}" target="#optional"/>'
+
+        def column(content):
+            return ('<p:parallel><p:parallelItem role="secondary" p:project="en-project">'
+                    + content + '</p:parallelItem></p:parallel>')
+
+        body = '<p:transclude target="urn:book" p:project="en-project">'
+        body += '<tei:p>' + _pb('1') + 'first</tei:p>' + column(begin)
+        body += '<tei:p>' + _pb('2') + 'optional full width</tei:p>' + column(end)
+        body += '<tei:p>' + _pb('2') + 'required full width</tei:p></p:transclude>'
+        self.assertEqual(_marked(body), ['1', '2', '2'])
+
     def test_optional_rubric_cannot_hide_required_page_link(self):
         j = 'http://jewishliturgy.org/ns/jlptei/2'
         for condition in ('', f'<j:condition xmlns:j="{j}"/>'):
