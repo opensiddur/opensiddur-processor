@@ -49,7 +49,12 @@ from dataclasses import dataclass
 
 from lxml import etree
 
-from opensiddur.exporter.constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS, XML_NS
+from opensiddur.exporter.constants import (
+    JLPTEI_NAMESPACE,
+    PROCESSING_NAMESPACE,
+    TEI_NS,
+    XML_NS,
+)
 
 #: Set on each page break that links to its scan.
 SCAN_LINK = f"{{{PROCESSING_NAMESPACE}}}scan-link"
@@ -249,25 +254,44 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
     rubrics = {}
     opening = f"{{{JLPTEI_NAMESPACE}}}conditional"
     closing = f"{{{JLPTEI_NAMESPACE}}}endConditional"
+    xml_id = f"{{{XML_NS}}}id"
+    # Match occurrences, not just identifiers. A sliced copy can lack the
+    # end marker even when another copy of that same scope still has one.
+    pending = {}
+    pairs = {}
+    for node in root.iter(opening, closing):
+        if node.tag == opening and (identity := node.get(xml_id)):
+            pending.setdefault(identity, []).append(node)
+        elif node.tag == closing:
+            identity = (node.get("target") or "").removeprefix("#")
+            if candidates := pending.get(identity):
+                pairs[node] = candidates.pop()
+    explicitly_closed = set(pairs.values())
 
-    def merge(before):
-        nonlocal states
-        states = {key: states.get(key, frozenset({None}))
-                  | before.get(key, frozenset({None}))
-                  for key in states.keys() | before.keys()}
+    def lane(node, column):
+        group = _group(node)
+        project = ((column.get(_PROJECT) if column is not None else None)
+                   or (group.get(_PROJECT) if group is not None else None))
+        return project, column.get("role") if column is not None else "primary"
 
-    def close_from(index):
-        for _, _, before in reversed(scopes[index:]):
-            merge(before)
-        del scopes[index:]
+    def merge(before, scope_project=None):
+        for key in states.keys() | before.keys():
+            if scope_project is None or key[0] == scope_project:
+                states[key] = (states.get(key, frozenset({None}))
+                               | before.get(key, frozenset({None})))
+
+    def column_project(node):
+        column = next(node.iterancestors(_PARALLEL_ITEM), None)
+        return column.get(_PROJECT) if column is not None else None
 
     for event, node in etree.iterwalk(root, events=("start", "end")):
         if event == "end":
-            # A conditional without an end marker ends with its parent.
-            for index, (_, parent, _) in enumerate(scopes):
-                if parent is node:
-                    close_from(index)
-                    break
+            # Explicit pairs can span several compiled blocks or parallel rows.
+            for index in range(len(scopes) - 1, -1, -1):
+                start, parent, before = scopes[index]
+                if parent is node and start not in explicitly_closed:
+                    merge(before)
+                    del scopes[index]
             if node in rubrics:
                 merge(rubrics.pop(node))
             continue
@@ -275,22 +299,26 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
             # Even an instruction without j:condition can be hidden by settings.
             rubrics[node] = dict(states)
         if node.tag == opening:
-            scopes.append((node.get(f"{{{XML_NS}}}id"), node.getparent(), dict(states)))
+            scopes.append((node, node.getparent(), dict(states)))
         elif node.tag == closing:
-            target = (node.get("target") or "").removeprefix("#")
+            start = pairs.get(node)
             index = next((i for i in range(len(scopes)-1, -1, -1)
-                          if target and scopes[i][0] == target), None)
+                          if scopes[i][0] is start), None)
             if index is None:
                 states.clear()
             else:
-                close_from(index)
+                # The next scope may belong to the other column, not be nested here.
+                _, _, before = scopes.pop(index)
+                # Limit a parallel scope to its edition only when both ends
+                # identify it. Include that project's full-width passages.
+                project = column_project(node)
+                merge(before, project if project == column_project(start) else None)
         elif node.tag == _PB and node.get(SCAN_LINK):
             column = next(node.iterancestors(_PARALLEL_ITEM), None)
-            group = _group(node)
-            project = ((column.get(_PROJECT) if column is not None else None)
-                       or (group.get(_PROJECT) if group is not None else None))
-            role = column.get("role") if column is not None else None
-            key = (project, role, _parse(node).edition)
+            # Unpaired text continues the primary reading stream. Leaving its
+            # role unset would give it a fresh page state whenever a translation
+            # gap switches the layout between columns and full width.
+            key = (*lane(node, column), _parse(node).edition)
             page = node.get("facs")
             if states.get(key) == frozenset({page}):
                 del node.attrib[SCAN_LINK]

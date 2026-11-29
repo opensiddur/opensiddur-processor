@@ -23,12 +23,13 @@ nothing else. A macro the stylesheet relies on is therefore *defined* here, with
 
 from __future__ import annotations
 
-from typing import Optional
-
 from opensiddur.exporter.tex.escape import escape_tex
 from opensiddur.exporter.tex.scan_links import MARGIN_PLACEMENT_LUA
 from opensiddur.exporter.typography import (
+    HEBREW_FAMILY,
+    LATIN_FAMILY,
     Alignment,
+    Binding,
     ChapterStart,
     ColumnPosition,
     ConditionalBlock,
@@ -36,18 +37,15 @@ from opensiddur.exporter.typography import (
     FontStyle,
     FontVariant,
     FontWeight,
-    HEBREW_FAMILY,
-    Binding,
     InterleavedLineNumbers,
-    LATIN_FAMILY,
     LineNumberMargin,
     NamedSize,
     NoteAnchor,
     Numerals,
     Orientation,
     PaperType,
-    ScanLinkPlacement,
     ParallelLayout,
+    ScanLinkPlacement,
     Sides,
     TextStyle,
     TypographyConfig,
@@ -55,7 +53,6 @@ from opensiddur.exporter.typography import (
     resolve_font,
     right_bound_pages,
 )
-
 
 # ---------------------------------------------------------------------------
 # Size and style tokens
@@ -83,7 +80,7 @@ _SHAPE_COMMANDS = {FontStyle.NORMAL: r"\upshape", FontStyle.ITALIC: r"\itshape"}
 _VARIANT_COMMANDS = {FontVariant.NORMAL: "", FontVariant.SMALL_CAPS: r"\scshape"}
 
 
-def _size_command(size: Optional[str], line_spacing: float) -> str:
+def _size_command(size: str | None, line_spacing: float) -> str:
     """The TeX command that selects a size.
 
     A named size is one of the ten scale commands. An absolute length needs an
@@ -113,7 +110,7 @@ def _format_number(value: float) -> str:
     return text or "0"
 
 
-def _font_command(family: Optional[str]) -> str:
+def _font_command(family: str | None) -> str:
     """The command that selects a declared family.
 
     ``latin`` is the document's main font, so selecting it is just returning to
@@ -192,7 +189,7 @@ def _inline_aligned(style: TextStyle, content: str) -> str:
     return before + content + after
 
 
-def _vspace(length: Optional[str]) -> str:
+def _vspace(length: str | None) -> str:
     return rf"\vspace{{{length}}}" if length else ""
 
 
@@ -268,7 +265,7 @@ def documentclass_options(config: TypographyConfig) -> str:
 
 def _font_declaration(
     command: str, options: str, names: list[str],
-    entries: Optional[list[FontFace]] = None, selector: str = "",
+    entries: list[FontFace] | None = None, selector: str = "",
     *, at_compile_time: bool = False, optional: bool = False,
 ) -> list[str]:
     """Declare a font family, falling back through the chain if need be.
@@ -905,6 +902,14 @@ def _parallel_section(config: TypographyConfig, has_parallel: bool) -> list[str]
         # reledpar's own default sets the block against the right edge of the
         # type area, which can leave no right margin for the numbers at all.
         rf"\columnsposition{{{_COLUMN_POSITIONS[parallel.column_position]}}}",
+        # Match reledpar's actual column positioning and separator glue.
+        r"\makeatletter",
+        r"\newcommand{\OSBilingualRubric}[2]{\noindent\hbox dir TLT to \textwidth{"
+        r"\ifdefstring{\columns@position}{L}{}{\hfill}"
+        r"\parbox[t]{\Lcolwidth}{#1}\print@columnseparator"
+        r"\parbox[t]{\Rcolwidth}{#2}"
+        r"\ifdefstring{\columns@position}{R}{}{\hfill}}}",
+        r"\makeatother",
     ]
 
 
@@ -963,7 +968,7 @@ def _scan_links_section(config: TypographyConfig, uses_reledpar: bool) -> list[s
         rf"\newcommand{{\OSScanLinkSymbol}}{{{escape_tex(scan_links.symbol)}}}",
         # hidelinks in a group: no coloured box around the symbol, for this link only.
         r"\newcommand{\OSScanLink}[1]{\leavevmode{\hypersetup{hidelinks}"
-        r"\href{#1}{\OSScanLinkStyle{\OSScanLinkSymbol}}}}",
+        r"\hbox dir TLT{\href{#1}{\OSScanLinkStyle{\OSScanLinkSymbol}}}}}",
     ]
     if scan_links.placement is not ScanLinkPlacement.MARGIN:
         lines.append(r"\newcommand{\OSScanLinkMargin}[1]{\OSScanLink{#1}}")
@@ -987,7 +992,7 @@ def _scan_links_section(config: TypographyConfig, uses_reledpar: bool) -> list[s
         # The number of the page a place is on, as the output routine reads it to choose
         # the odd or even margins (and reledmac, inner from outer): the page counter at
         # shipout, not the absolute page, since a title page restarts the counter.
-        r"\zref@newprop{OSScanLinkPage}[1]{\number\c@page}",
+        r"\zref@newprop*{OSScanLinkPage}[1]{\number\c@page}",
         r"\zref@addprop{savepos}{OSScanLinkPage}",
         r"\zref@addprop{savepos}{abspage}",
         r"\newbox\OSScanLink@measure",

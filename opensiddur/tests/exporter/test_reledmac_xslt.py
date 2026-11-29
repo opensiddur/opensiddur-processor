@@ -20,12 +20,14 @@ not as floating ``\\footnote``s.
 
 import re
 import unittest
-from pathlib import Path
 
 from lxml import etree
 
-from opensiddur.tests.exporter.stylesheet_helpers import stylesheet_parameters, transform
 from opensiddur.exporter.marker_reconstruct import reconstruct_markered_document
+from opensiddur.tests.exporter.stylesheet_helpers import (
+    stylesheet_parameters,
+    transform,
+)
 
 
 def _transform(xml: str, **params) -> str:
@@ -2072,6 +2074,20 @@ class TestStructuralElements(unittest.TestCase):
         # the {section-title} code.
         self.assertIn(r"\InsertMark{OSheadAny}{{\textdir TLT\foreignlanguage{english}{Inner}}}", out)
 
+    def test_parenthesized_hebrew_heading_mark_is_one_run_without_the_rlm(self):
+        """Split at its parentheses, the title set each parenthesis in its own LTR wrap,
+        never mirrored, and the trailing right-to-left mark printed as a box in the
+        running head: לכה דודי)נוסח אחר⌧( (#338)."""
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+        <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
+          <tei:text><tei:body>
+            <tei:div><tei:head>לכה דודי (נוסח אחר)&#x200F;</tei:head><tei:p>טקסט</tei:p></tei:div>
+          </tei:body></tei:text>
+        </tei:TEI>"""
+        out = _transform(xml)
+        self.assertIn(r"\InsertMark{OSheadAny}{\texthebrew{לכה דודי (נוסח אחר)}}", out)
+        self.assertNotIn("\u200f", out)
+
     def test_mixed_script_heading_mark_carries_per_run_direction(self):
         """A running head can be placed in a slot of either direction, so the
         mark cannot assume one: Hebrew runs need \\texthebrew (direction *and*
@@ -3844,6 +3860,37 @@ class TestParallelParagraphSpacing(unittest.TestCase):
             self.assertEqual(1, side.count(r"\par\skipnumbering\OSKeepSep\par"))
             self.assertNotRegex(side, r"\\OSKeepSep\\par\s*\\pend")
 
+    def test_trailing_marker_only_split_paragraph_adds_no_blank_line(self):
+        primary = ('<tei:p p:part="last">שלום</tei:p><tei:p p:part="first">'
+                   '<tei:milestone unit="verse"/><tei:milestone unit="chapter"/>'
+                   '<tei:milestone unit="chapter" n="55"/></tei:p>')
+        alternate = primary.replace('שלום', 'Hello')
+        out = _transform(self._parallel(primary, alternate), layout="pairs")
+        for side in self._sides(out):
+            self.assertNotIn(r"\OSKeepSep", side)
+            self.assertIn(r"\InsertMark{OSchapter}", side)
+            self.assertIn('55', side)
+
+    def test_marker_tail_lookahead_stops_at_next_parallel_row(self):
+        first = ('<tei:p p:part="last">Hello</tei:p><tei:p p:part="first">'
+                 '<tei:milestone unit="verse"/><tei:milestone unit="chapter" n="55"/></tei:p>')
+        xml = self._parallel(first, first)
+        next_row = ('<p:parallel><p:parallelItem role="primary" xml:lang="he"><tei:p>Next</tei:p></p:parallelItem>'
+                    '<p:parallelItem role="parallel" xml:lang="en"><tei:p>Next</tei:p></p:parallelItem></p:parallel>')
+        xml = xml.replace('</tei:body>', next_row+'</tei:body>')
+        out = _transform(xml, layout="pairs")
+        for side in self._sides(out):
+            self.assertNotIn(r"\OSKeepSep", side)
+        self.assertIn('Hello', out)
+        self.assertIn('Next', out)
+
+    def test_a_real_paragraph_after_marker_prefix_keeps_its_separator(self):
+        primary = ('<tei:p>שלום</tei:p><tei:p><tei:milestone unit="chapter" n="55"/>'
+                   'עולם</tei:p>')
+        out = _transform(self._parallel(primary, primary), layout="pairs")
+        for side in self._sides(out):
+            self.assertEqual(side.count(r"\OSKeepSep"), 1)
+
     def test_parskip_is_zeroed_inside_both_columns(self):
         out = _transform(self.TWO_PARAGRAPHS, layout="pairs")
         for side in self._sides(out):
@@ -4742,7 +4789,7 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
                                       layout=layout, order=order)
                     self.assertEqual(1, body.count(r'\label{he-page}'))
                     self.assertEqual(1, body.count(r'\label{en-page}'))
-                    self.assertRegex(body, r'\\label\{he-page\}\s*\\label\{en-page\}')
+                    self.assertRegex(body, r'\\label\{he-page\}\s*\\phantomsection\\label\{en-page\}')
 
     def test_page_label_on_an_untranslated_side_survives_with_its_commentary(self):
         anchor = '<tei:anchor type="page-label" n="other-page"/>'
@@ -5393,6 +5440,7 @@ class TestScanLinks(unittest.TestCase):
 
     def test_source_page_link_survives_a_continuing_instruction(self):
         from lxml import etree
+
         from opensiddur.exporter.scan_links import mark_scan_links
         root = etree.fromstring(self._document(
             '<tei:note type="instruction">before '
@@ -5466,3 +5514,33 @@ class TestScanLinks(unittest.TestCase):
         left = out.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[0]
         right = out.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
         self.assertEqual(left.count(r"\pstart"), right.count(r"\pstart"))
+
+
+class TestSharedBilingualRubric(unittest.TestCase):
+    def test_bilingual_block_follows_the_neighboring_columns(self):
+        for order in ['primary_first', 'primary_last']:
+            with self.subTest(order=order):
+                xml = f'''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
+                  xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
+                  <tei:text><tei:body><tei:div>
+                    <tei:note type="description"><tei:foreign xml:lang="de-Hebr">חזן</tei:foreign><tei:foreign xml:lang="en">Reader</tei:foreign></tei:note>
+                    <p:parallel column-order="{order}">
+                      <p:parallelItem role="primary" xml:lang="he"><tei:p>עברית</tei:p></p:parallelItem>
+                      <p:parallelItem role="parallel" xml:lang="en"><tei:p>English</tei:p></p:parallelItem>
+                    </p:parallel></tei:div></tei:body></tei:text></tei:TEI>'''
+                tex = _transform(xml)
+                self.assertIn(r'\OSBilingualRubric{', tex)
+                row = tex.split(r'\OSBilingualRubric{', 1)[1]
+                self.assertEqual(row.index('חזן') < row.index('Reader'), order == 'primary_first')
+
+    def test_column_rubric_does_not_expand_to_a_page_wide_pair(self):
+        xml = '''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
+          xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
+          <tei:text><tei:body><p:parallel column-order="primary_first">
+            <p:parallelItem role="primary" xml:lang="he"><tei:div>
+              <tei:note type="instruction"><tei:foreign xml:lang="he">חזן</tei:foreign><tei:foreign xml:lang="en">Reader</tei:foreign></tei:note>
+              <tei:p>עברית</tei:p></tei:div></p:parallelItem>
+            <p:parallelItem role="parallel" xml:lang="en"><tei:p>English</tei:p></p:parallelItem>
+          </p:parallel></tei:body></tei:text></tei:TEI>'''
+        tex = _transform(xml)
+        self.assertNotIn(r'\OSBilingualRubric{', tex)

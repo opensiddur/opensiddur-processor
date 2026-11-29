@@ -9,7 +9,6 @@ from pypdf import PdfReader
 
 from opensiddur.tests.exporter.stylesheet_helpers import transform
 
-
 DOCUMENT = '''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
     xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="en">
   <tei:text><tei:front>
@@ -37,6 +36,37 @@ class PageAnchorPreambleTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which('lualatex'), 'requires LuaLaTeX')
 class PageAnchorPdfTests(unittest.TestCase):
+    def test_page_link_targets_the_passage_not_the_previous_heading(self):
+        before = '</tei:p></tei:div>\n    <tei:div><tei:head>Closing section</tei:head><tei:p>'
+        # The destination falls on a later page without an intervening heading.
+        # Its displayed number was already correct before the hyperlink fix.
+        middle = '</tei:p>' + '<tei:p>Body filler text.</tei:p>' * 125 + '<tei:p>'
+        tex = transform(DOCUMENT.replace(before, middle))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'book.tex').write_text(tex, encoding='utf-8')
+            for _ in range(3):
+                run = subprocess.run(
+                    ['lualatex', '-interaction=nonstopmode', '-halt-on-error', 'book.tex'],
+                    cwd=root, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stdout[-3000:])
+            reader = PdfReader(root/'book.pdf')
+            source = next(i for i, page in enumerate(reader.pages)
+                          if 'Opening words.' in page.extract_text())
+            target = next(i for i, page in enumerate(reader.pages)
+                          if 'Closing body words.' in page.extract_text())
+            self.assertLess(source, target)
+            links = []
+            for ref in reader.pages[source].get('/Annots', []):
+                annotation = ref.get_object()
+                destination = annotation.get('/Dest')
+                if destination is None and annotation.get('/A', {}).get('/S') == '/GoTo':
+                    destination = annotation['/A']['/D']
+                if isinstance(destination, str):
+                    links.append(reader.get_destination_page_number(
+                        reader.named_destinations[destination]))
+            self.assertEqual(links, [target, target])
+
     def test_repeated_folios_have_unique_physical_destinations_and_working_links(self):
         tex = transform(DOCUMENT, {'table_of_contents': {'enabled': True}})
         with tempfile.TemporaryDirectory() as directory:

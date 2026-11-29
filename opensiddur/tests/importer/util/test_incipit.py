@@ -7,7 +7,12 @@ from pathlib import Path
 
 from lxml import etree
 
-from opensiddur.importer.util.incipit import IncipitIndex, build_incipit_index, index_document, words
+from opensiddur.importer.util.incipit import (
+    IncipitIndex,
+    build_incipit_index,
+    index_document,
+    words,
+)
 
 T = "urn:x-opensiddur:text:"
 TEI = "http://www.tei-c.org/ns/1.0"

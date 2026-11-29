@@ -13,13 +13,14 @@ from lxml import etree
 from pydantic import ValidationError
 
 from opensiddur.common.xslt import xslt_transform_string
-from opensiddur.exporter.constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS
+from opensiddur.exporter import typography as typography_module
 from opensiddur.exporter.cli_common import SettingsError
-from opensiddur.exporter.html.css import typography_css, xslt_parameters
 from opensiddur.exporter.client_settings import is_reader_supplied
 from opensiddur.exporter.compiler import CompilerProcessor
 from opensiddur.exporter.conditional_settings import yaml_to_declaration_entries
+from opensiddur.exporter.constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS
 from opensiddur.exporter.derived_settings import STATIC_DEFAULTS
+from opensiddur.exporter.html.css import typography_css, xslt_parameters
 from opensiddur.exporter.html.html import (
     XSLT_FILE,
     always_basic,
@@ -30,14 +31,13 @@ from opensiddur.exporter.html.html import (
     feature_words,
     read_basic_settings,
     read_places,
-    settings_catalogue,
     scope_css,
+    settings_catalogue,
 )
 from opensiddur.exporter.html.markers import BookConditions, Feature, prepare
-from opensiddur.exporter.settings import ElectronicSettings, SettingsYaml
 from opensiddur.exporter.linear import get_linear_data, reset_linear_data
 from opensiddur.exporter.page_references import resolve_page_references
-from opensiddur.exporter import typography as typography_module
+from opensiddur.exporter.settings import ElectronicSettings, SettingsYaml
 from opensiddur.exporter.typography import TypographyConfig
 from opensiddur.tests.exporter.js_engine import require_node, run_js
 from opensiddur.tests.exporter.registry_helpers import unchecked_registry
@@ -209,6 +209,25 @@ class TestStructure(unittest.TestCase):
         primary, parallel = main.xpath("//h:div[contains(@class, 'par')]", namespaces=NS)[0]
         self.assertEqual(_classes(primary), ["col", "col-primary"])
         self.assertEqual(_classes(parallel), ["col", "col-parallel", "col-empty"])
+
+    def test_empty_parallel_carriers_do_not_make_blank_grids(self):
+        main = _render('<p:parallel column-order="primary_first" p:row="2">'
+                       '<p:parallelItem role="primary" xml:lang="he" p:project="one-he" p:file_name="a.xml"/>'
+                       '<p:parallelItem role="parallel" xml:lang="en" p:project="two-en" p:file_name="b.xml"/>'
+                       '</p:parallel>')
+        self.assertEqual(main.xpath("//h:div[contains(concat(' ', @class, ' '), ' par ')]", namespaces=NS), [])
+
+    def test_empty_looking_parallel_with_a_target_or_scope_is_preserved(self):
+        for attributes in ['xml:id="keep-target"', 'p:scopes="7"']:
+            with self.subTest(attributes=attributes):
+                main = _render('<p:parallel '+attributes+'><p:parallelItem role="primary"/>'
+                               '<p:parallelItem role="parallel"/></p:parallel>')
+                self.assertEqual(len(main.xpath("//h:div[contains(concat(' ', @class, ' '), ' par ')]", namespaces=NS)), 1)
+
+    def test_empty_looking_parallel_with_child_target_is_preserved(self):
+        main = _render('<p:parallel><p:parallelItem role="primary" corresp="urn:x:test:child-target"/>'
+                       '<p:parallelItem role="parallel"/></p:parallel>')
+        self.assertEqual(len(main.xpath("//*[@id='urn:x:test:child-target']")), 1)
 
     def test_notes_open_from_numbered_marks(self):
         main = _render('<tei:p>a<tei:note type="commentary">first</tei:note> b'

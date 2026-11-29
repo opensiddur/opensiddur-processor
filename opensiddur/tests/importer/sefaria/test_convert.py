@@ -7,13 +7,36 @@ from lxml import etree
 
 from opensiddur.common.validate_names import Spellings
 from opensiddur.importer.sefaria.conditions import Conditions, Insertion, LeafGate
-from opensiddur.importer.sefaria.convert import (ConvertError, LeafNameError, check_insertions, check_leaf_names,
-                                                 convert_work, english_title, load_structure, marked_verses,
-                                                 unknown_leaves, whole_quotation)
-from opensiddur.importer.sefaria.equivalents import Borrowed, Choice, Equivalents, Join, Misquotation
+from opensiddur.importer.sefaria.convert import (
+    ConvertError,
+    LeafNameError,
+    check_insertions,
+    check_leaf_names,
+    convert_work,
+    english_title,
+    load_structure,
+    marked_verses,
+    unknown_leaves,
+    whole_quotation,
+)
+from opensiddur.importer.sefaria.equivalents import (
+    Borrowed,
+    Choice,
+    Equivalents,
+    Join,
+    Misquotation,
+)
 from opensiddur.importer.util.incipit import IncipitIndex, words
 
-from .support import BLESSINGS, MORNING, STRUCTURE, WORK, make_source, write_structure, write_work_dir
+from .support import (
+    BLESSINGS,
+    MORNING,
+    STRUCTURE,
+    WORK,
+    make_source,
+    write_structure,
+    write_work_dir,
+)
 
 T = "urn:x-opensiddur:text:"
 NS = {"tei": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jlptei/2"}

@@ -7,7 +7,13 @@ from opensiddur.importer.sefaria.align import (
     align_work,
     split_leading_labels,
 )
-from opensiddur.importer.sefaria.blocks import Heading, Rubric, TextBlock, divide, split_block
+from opensiddur.importer.sefaria.blocks import (
+    Heading,
+    Rubric,
+    TextBlock,
+    divide,
+    split_block,
+)
 from opensiddur.importer.sefaria.markup import leading_label, plain_text
 from opensiddur.importer.sefaria.source import Leaf, segments_hash
 
