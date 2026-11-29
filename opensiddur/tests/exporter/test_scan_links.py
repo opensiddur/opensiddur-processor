@@ -562,6 +562,41 @@ class TestPageChanges(unittest.TestCase):
         body += '<tei:p>' + _pb('1') + 'last</tei:p>'
         self.assertEqual(_marked(body), ['1'])
 
+    def test_explicit_conditional_spans_compiled_blocks(self):
+        j = 'http://jewishliturgy.org/ns/jlptei/2'
+        for page, expected in [('1', ['1']), ('2', ['1', '2', '1'])]:
+            with self.subTest(optional_page=page):
+                body = '<tei:p>' + _pb('1') + 'first</tei:p>'
+                body += f'<tei:div><j:conditional xmlns:j="{j}" xml:id="optional"/></tei:div>'
+                body += '<tei:p>' + _pb(page) + 'optional words</tei:p>'
+                body += f'<tei:div><j:endConditional xmlns:j="{j}" target="#optional"/></tei:div>'
+                body += '<tei:p>' + _pb('1') + 'required words</tei:p>'
+                self.assertEqual(_marked(body), expected)
+
+    def test_interleaved_parallel_conditions_merge_only_their_own_column(self):
+        j = 'http://jewishliturgy.org/ns/jlptei/2'
+
+        def item(role, content):
+            return (f'<p:parallelItem role="{role}" p:project="{role}-project">'
+                    f'{content}</p:parallelItem>')
+
+        def pair(left, right):
+            return '<p:parallel>' + item('primary', left) + item('secondary', right) + '</p:parallel>'
+
+        def words(page):
+            return '<tei:p>' + _pb(page) + 'words</tei:p>'
+
+        def begin(i):
+            return f'<tei:div><j:conditional xmlns:j="{j}" xml:id="{i}"/></tei:div>'
+
+        def end(i):
+            return f'<j:endConditional xmlns:j="{j}" target="#{i}"/>'
+
+        body = pair(words('1'), words('10')) + pair(begin('left'), begin('right'))
+        body += pair(words('2'), words('10')) + pair(end('left'), end('right'))
+        body += pair(words('1'), words('10'))
+        self.assertEqual(_marked(body), ['1', '10', '2', '1'])
+
     def test_optional_rubric_cannot_hide_required_page_link(self):
         j = 'http://jewishliturgy.org/ns/jlptei/2'
         for condition in ('', f'<j:condition xmlns:j="{j}"/>'):

@@ -254,25 +254,29 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
     rubrics = {}
     opening = f"{{{JLPTEI_NAMESPACE}}}conditional"
     closing = f"{{{JLPTEI_NAMESPACE}}}endConditional"
+    explicit_ends = {(node.get("target") or "").removeprefix("#")
+                     for node in root.iter(closing)}
 
-    def merge(before):
-        nonlocal states
-        states = {key: states.get(key, frozenset({None}))
-                  | before.get(key, frozenset({None}))
-                  for key in states.keys() | before.keys()}
+    def lane(node, column):
+        group = _group(node)
+        project = ((column.get(_PROJECT) if column is not None else None)
+                   or (group.get(_PROJECT) if group is not None else None))
+        return project, column.get("role") if column is not None else "primary"
 
-    def close_from(index):
-        for _, _, before in reversed(scopes[index:]):
-            merge(before)
-        del scopes[index:]
+    def merge(before, column_lane=None):
+        for key in states.keys() | before.keys():
+            if column_lane is None or key[:2] == column_lane:
+                states[key] = (states.get(key, frozenset({None}))
+                               | before.get(key, frozenset({None})))
 
     for event, node in etree.iterwalk(root, events=("start", "end")):
         if event == "end":
-            # A conditional without an end marker ends with its parent.
-            for index, (_, parent, _) in enumerate(scopes):
-                if parent is node:
-                    close_from(index)
-                    break
+            # Explicit pairs can span several compiled blocks or parallel rows.
+            for index in range(len(scopes) - 1, -1, -1):
+                identity, parent, before, column_lane = scopes[index]
+                if parent is node and identity not in explicit_ends:
+                    merge(before, column_lane)
+                    del scopes[index]
             if node in rubrics:
                 merge(rubrics.pop(node))
             continue
@@ -280,7 +284,10 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
             # Even an instruction without j:condition can be hidden by settings.
             rubrics[node] = dict(states)
         if node.tag == opening:
-            scopes.append((node.get(f"{{{XML_NS}}}id"), node.getparent(), dict(states)))
+            column = next(node.iterancestors(_PARALLEL_ITEM), None)
+            column_lane = lane(node, column) if column is not None else None
+            scopes.append((node.get(f"{{{XML_NS}}}id"), node.getparent(),
+                           dict(states), column_lane))
         elif node.tag == closing:
             target = (node.get("target") or "").removeprefix("#")
             index = next((i for i in range(len(scopes)-1, -1, -1)
@@ -288,17 +295,15 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
             if index is None:
                 states.clear()
             else:
-                close_from(index)
+                # The next scope may belong to the other column, not be nested here.
+                _, _, before, column_lane = scopes.pop(index)
+                merge(before, column_lane)
         elif node.tag == _PB and node.get(SCAN_LINK):
             column = next(node.iterancestors(_PARALLEL_ITEM), None)
-            group = _group(node)
-            project = ((column.get(_PROJECT) if column is not None else None)
-                       or (group.get(_PROJECT) if group is not None else None))
             # Unpaired text continues the primary reading stream. Leaving its
             # role unset would give it a fresh page state whenever a translation
             # gap switches the layout between columns and full width.
-            role = column.get("role") if column is not None else "primary"
-            key = (project, role, _parse(node).edition)
+            key = (*lane(node, column), _parse(node).edition)
             page = node.get("facs")
             if states.get(key) == frozenset({page}):
                 del node.attrib[SCAN_LINK]
