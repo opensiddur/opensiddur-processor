@@ -306,3 +306,14 @@ Accepted coverage is 137 of 385. The next batch starts at scan 138.
 - [x] Bind the approvals and the separately tested PDF destination fix (#352) in the batch acceptance record.
 
 Accepted coverage is 147 of 385. Begin the next batch at scan 148.
+
+
+## Lael Orekh Din, Asher Mi Yaaseh and Qedushah (scans 148–162)
+
+- [x] Complete and collate the 15 leaves, independently adjudicating fine marks.
+- [x] Preserve the alternating acrostic, accurate quotation boundaries, Hebrew-only continuation, and true omissions.
+- [x] Test Frankfurt and explicitly participating communities without equating all German customs.
+- [x] Validate 13 individual XML documents and check all three exact PDF and HTML presentations independently.
+- [x] Bind the exact approvals, readings, and artifacts to the source acceptance record.
+
+Accepted coverage is 162 of 385. Begin the next batch at scan 163 with Uvekhen Tzaddiqim.
