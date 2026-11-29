@@ -137,6 +137,11 @@ texts:
   - opens: הרחמן הוא יחדש עלינו את השנה הזאת
     urn: urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/rh
     note: "Rosh Hashanah's, not Rosh Chodesh's (את החדש הזה), as Birnbaum names them"
+  - opens: אמר רבי אלעזר אמר רבי חנינא תלמידי חכמים
+    leaf: "Weekday / Shacharit / Concluding Prayers / (Israel:) Korbanot / Pitum HaKetoret"
+    ends: יהוה יברך את עמו בשלום
+    urn: urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar
+    note: "Birnbaum's text of its own, after תנא דבי אליהו; Bameh Madlikin closes with it too"
   - opens: אבינו מלכנו עשה למען טבוחים על יחודך
     urn: urn:x-opensiddur:text:prayer:avinu_malkenu/aseh_tevuchim
     note: "not עשה למען הרוגים, which the line before it is"
@@ -668,3 +673,16 @@ joins:
     leaf: ["Birkas Hamazon", "Birchas Hamazon / Birchas Hamazon"]
   - opens: דוי הסר וגם חרון
   - opens: ברוך אלהינו שהשמחה במעונו
+
+# Leaves the work's Sefaria versions leave empty, given from another project's texts by their URNs,
+# after an editorial note of whose they are. What Sefaria gives of the leaf is set aside.
+borrowed:
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Bameh Madlikin"
+    texts:
+      - urn:x-opensiddur:text:mishnah:shabbat/2
+      - urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar
+    # Sefaria's Metsudah Hebrew leaves the leaf empty and its English gives only the closing; the
+    # Mishnah's Hebrew is public domain, and Sefaria's Torat Emet text of it agrees with
+    # Birnbaum's but for spelling (compared 2026-11-27)
+    note: "The Sefaria text of the Metsudah siddur omits Bameh Madlikin. Mishnah Shabbat, chapter 2, is given from Birnbaum's Ha-Siddur Ha-Shalem (1949); its closing, אמר רבי אלעזר, is the Metsudah text printed after Pitum HaKetoret."

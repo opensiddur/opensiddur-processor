@@ -6,7 +6,10 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.validate_names import Spellings
-from opensiddur.importer.sefaria.convert import ConvertError, convert_work, load_structure, marked_verses
+from opensiddur.importer.sefaria.conditions import Conditions, Insertion, LeafGate
+from opensiddur.importer.sefaria.convert import (ConvertError, LeafNameError, check_leaf_names, convert_work,
+                                                 load_structure, marked_verses, unknown_leaves)
+from opensiddur.importer.sefaria.equivalents import Borrowed, Choice, Equivalents, Join
 from opensiddur.importer.util.incipit import IncipitIndex, words
 
 from .support import BLESSINGS, MORNING, STRUCTURE, WORK, make_source, write_structure, write_work_dir
@@ -347,6 +350,42 @@ class TestConditionsReachTheFiles(unittest.TestCase):
                              ["urn:x-opensiddur:text:prayer:zeh"])
             second = etree.parse(str(he / "siddur_chol_shacharit_again.xml"))
             self.assertEqual(second.xpath("//j:conditional", namespaces=NS), [])
+
+
+class TestLeafNames(unittest.TestCase):
+    LEAVES = ("Morning / Upon Arising", "Morning / Amidah", "Blessings")
+
+    def test_a_leaf_name_no_work_has_is_reported(self):
+        equivalents = Equivalents(
+            texts=(Choice(("א",), T + "prayer:a", leaf="Morning"),
+                   Choice(("א",), T + "prayer:a", leaf=("Blessings", "Morning / Missing"))),
+            joins=(Join(("ב",), leaf="Morning / Amidah"),),
+            borrowed=(Borrowed("w", "Morning", (T + "prayer:a",), "note"),))
+        conditions = Conditions(leaves=(LeafGate("w", "Morning / Amidah", True),),
+                                insertions=(Insertion("Korbanot (Israel)", T + "prayer:a", "x", "x", "y", "y",
+                                                      True, "note"),))
+        # A choice may name a section; a borrowed leaf and the conditions name leaves.
+        self.assertEqual(unknown_leaves(equivalents, conditions, self.LEAVES),
+                         ["Korbanot (Israel)", "Morning", "Morning / Missing"])
+        self.assertEqual(unknown_leaves(Equivalents(), Conditions(), self.LEAVES), [])
+
+    def test_the_tables_are_checked_against_the_downloaded_works(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = root / "sources"
+            equivalents = root / "equivalents.yaml"
+            equivalents.write_text(f"texts:\n  - opens: אבג\n    leaf: Morning / Upon Arising\n"
+                                   f"    urn: {T}prayer:a\n", encoding="utf-8")
+            conditions = root / "conditions.yaml"
+            conditions.write_text("{}\n", encoding="utf-8")
+            # Not downloaded: nothing to check against, and so no error.
+            check_leaf_names([WORK], sources, equivalents, conditions)
+            write_work_dir(sources / "sefaria" / WORK.key)
+            check_leaf_names([WORK], sources, equivalents, conditions)
+            equivalents.write_text(f"texts:\n  - opens: אבג\n    leaf: Upon Arising\n    urn: {T}prayer:a\n",
+                                   encoding="utf-8")
+            with self.assertRaisesRegex(LeafNameError, "Upon Arising"):
+                check_leaf_names([WORK], sources, equivalents, conditions)
 
 
 class TestConvertWork(unittest.TestCase):

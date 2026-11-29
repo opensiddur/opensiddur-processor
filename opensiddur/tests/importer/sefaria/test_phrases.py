@@ -20,6 +20,10 @@ class TestPhraseUrns(unittest.TestCase):
         self.assertEqual(phrase_urn(T + "prayer:amidah/avot", 3), T + "metsudah:amidah/avot/3")
         self.assertEqual(phrase_urn(T + "bible:psalms/145", 1), T + "metsudah:psalms/145/1")
         self.assertEqual(text_path(T + "poem:adon_olam@some-project"), "adon_olam")
+        # Rabbinic texts a volume prints (Pitum HaKetoret's אמר רבי אלעזר)
+        self.assertEqual(phrase_urn(T + "talmud:berakhot/64a/amar_rabbi_elazar", 2),
+                         T + "metsudah:berakhot/64a/amar_rabbi_elazar/2")
+        self.assertEqual(text_path(T + "mishnah:shabbat/2"), "shabbat/2")
 
     def test_a_run_of_verses_is_not_spelled_as_a_range(self):
         from opensiddur.exporter.urn import split_range

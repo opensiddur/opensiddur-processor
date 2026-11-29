@@ -30,7 +30,7 @@ NAMESPACE = "metsudah"
 PREFIX = f"{TEXT_PREFIX}{NAMESPACE}:"
 TEI = "http://www.tei-c.org/ns/1.0"
 #: Namespaces whose texts' phrases may be named, and so whose paths share ``metsudah:``.
-TEXT_NAMESPACES = ("prayer", "poem", "bible")
+TEXT_NAMESPACES = ("prayer", "poem", "bible", "mishnah", "talmud")
 #: Similarity (0..1, on the consonant skeleton) above which two printings of a phrase are the
 #: same phrase.
 SAME_PHRASE = 0.75

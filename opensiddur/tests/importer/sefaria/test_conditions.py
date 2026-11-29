@@ -220,13 +220,36 @@ class TestDirectivesAndLeaves(unittest.TestCase):
                       ).for_label("מדלגין")
         self.assertTrue(found.instruction)
 
+    def test_a_rubric_may_say_how_many_texts_it_governs(self):
+        found = table("rubrics:\n  - match: '^The following five'\n    when: {holiday: {purim: true}}\n"
+                      "    count: 5\n").for_rubric("The following five prayers")
+        self.assertEqual((found.count, found.section), (5, False))
+
+    def test_an_insertion_is_found_in_its_leaf_and_text(self):
+        conditions = table("""insertions:
+  - leaf: L
+    urn: urn:x-opensiddur:text:prayer:x
+    after: "לְאוֹת וְלִבְרִית:"
+    after_en: "for a sign and a covenant."
+    hebrew: "וְרָאשֵׁי חֳדָשִׁים"
+    english: "and New Moons"
+    when: {holiday: {rosh-hodesh: true}}
+    note: "Added by the editors."
+""")
+        (found,) = conditions.in_leaf("L").insertions_for("urn:x-opensiddur:text:prayer:x")
+        self.assertEqual((found.hebrew, found.english), ("וְרָאשֵׁי חֳדָשִׁים", "and New Moons"))
+        self.assertEqual(conditions.in_leaf("M").insertions_for("urn:x-opensiddur:text:prayer:x"), ())
+        self.assertEqual(conditions.in_leaf("L").insertions_for("urn:x-opensiddur:text:prayer:y"), ())
+
     def test_malformed_entries_are_errors(self):
         for bad in ("directives: ['(']\n",
                     "leaves:\n  - leaf: x\n    when: {holiday: {purim: true}}\n",
                     "leaves:\n  - work: w\n    leaf: x\n",
                     "texts:\n  - work: w\n    when: {holiday: {purim: true}}\n",
                     "texts:\n  - work: w\n    urn: x\n",
-                    "rubrics:\n  - match: x\n    when: {holiday: {purim: true}}\n    until: '('\n"):
+                    "rubrics:\n  - match: x\n    when: {holiday: {purim: true}}\n    until: '('\n",
+                    "insertions:\n  - leaf: L\n    urn: u\n    after: a\n    hebrew: h\n    english: e\n"
+                    "    note: n\n    when: {holiday: {purim: true}}\n"):
             with self.assertRaises(ConditionsError, msg=bad):
                 table(bad)
 

@@ -85,6 +85,10 @@ definitions:
     holiday-aggregate: {aseret-ymei-tshuva: true}
   public_fast: &public_fast
     any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tzom-tammuz: true}}]
+  # Avinu Malkenu's fast-day lines, said instead of the Ten Days' (חדש, כתבנו) only outside them:
+  # Tzom Gedaliah says the Ten Days' lines (Birnbaum's avinu_malkenu)
+  fast_not_ten_days: &fast_not_ten_days
+    all: [*public_fast, {none: [{holiday-aggregate: {aseret-ymei-tshuva: true}}]}]
   kohanim_bless: &kohanim_bless
     all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {practice: {birkat-kohanim: true}}]
 
@@ -97,6 +101,19 @@ rubrics:
     instead_of_previous: true
   - match: "^\\(?\\*?During the Ten Days of Penitence(,)? (add|say|continue here)\\b|^\\*?During the Ten Days of Penitence:|^\\(?\\*?Between Rosh Hashanah and Yom Kippur,? (add|substitute)\\b"
     when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
+  # Siddur Ashkenaz's Avinu Malkenu prints each line as a text of its own: the rubric governs as
+  # many as it says, each once
+  - match: "^The following five prayers are said during the Ten Days of Penitence"
+    leaves: &avinu_malkenu ["Weekday / Shacharit / Post Amidah / Avinu Malkenu", "Weekday / Minchah / Post Amidah / Avinu Malkenu"]
+    when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
+    count: 5
+  - match: "^The following five prayers are said on public fast-days"
+    leaves: *avinu_malkenu
+    when: *fast_not_ten_days
+    count: 5
+  - match: "^On public fast-days, say:"
+    leaves: *avinu_malkenu
+    when: *fast_not_ten_days
   - match: "^The following five prayers are said during the Ten Days of Penitence"
     when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
   - match: "^\\(?From ?the ?Musaf ?of the first day of Pesach until ?the ?Musaf ?of Shemini Atzeres|^\\(?On Pesach,? \\(?except (on the first day of Pesach in the silent Amidah\\)|for Shacharis of the first day),? (on )?Shavuos and Sukkos"
@@ -353,6 +370,11 @@ rubrics:
     when: {any: [*shabbat_or_yom_tov, {override: {wedding: true}}, {override: {sheva-brachot: true}}, {override: {brit-milah: true}}]}
   # As Birnbaum: the host blessings are a guest's; the three are exclusive.
   - match: "^When eating at your parents' table"
+    leaves: ["Berachot / Birkat HaMazon"]
+    # Siddur Ashkenaz: this is the hosts' blessing, its parents' words in parentheses, so any
+    # guest's (Birnbaum's festival_concluding_hosts); its "A guest says:" is Yehi Ratzon
+    when: {meal-context: {guest: true}}
+  - match: "^When eating at your parents' table"
     when: {all: [{meal-context: {guest: true}}, *parents_host]}
   - match: "^When eating at your own table"
     when: {none: [{meal-context: {guest: true}}]}
@@ -365,14 +387,19 @@ rubrics:
   # section: the linear volumes print a blessing's last words (וְהַזְּמַנִּים, …) as a text of
   # their own after it. (The instruction before them all stays an instruction: a directive.)
   # The Shabbat volume also prints the blessing for Rosh Chodesh on Shabbat, so there its Shabbat
-  # and Rosh Chodesh gates leave each other's day out; elsewhere both are said, the book having
-  # nothing else for that day.
+  # and Rosh Chodesh gates leave each other's day out. Siddur Ashkenaz prints no combined form:
+  # its Rosh Chodesh blessing leaves Shabbat out, and its Shabbat blessing takes the Shabbat
+  # volume's Rosh Chodesh words on that day (insertions). The weekday volume still says both.
   - match: "^If you forgot to say \\S+ on Shabbos:"
     leaves: ["Birchas Hamazon / Birchas Hamazon"]
     when: {all: [&forgot {meal-context: {forgot-insertion: true}}, {holiday-aggregate: {shabbat: true}}, {none: [{holiday-aggregate: {yom-tov: true}}, {holiday: {rosh-hodesh: true}}]}]}
     section: true
   - match: "^If you forgot to say \\S+ \\S+ on Rosh Chodesh:"
     leaves: ["Birchas Hamazon / Birchas Hamazon"]
+    when: {all: [*forgot, {holiday: {rosh-hodesh: true}}, {none: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {shabbat: true}}]}]}
+    section: true
+  - match: "^If you forgot to say \\S+ \\S+ on Rosh Chodesh:"
+    leaves: ["Berachot / Birkat HaMazon"]
     when: {all: [*forgot, {holiday: {rosh-hodesh: true}}, {none: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {shabbat: true}}]}]}
     section: true
   - match: "^If you forgot to say \\S+ on Shabbos:"
@@ -623,6 +650,24 @@ replacements:
 
 # Leaves the book says when to say only in a rubric at the end of the leaf before.
 leaves:
+  # "ביום טוב שחל בשבת ובשבת חול המועד מתחילים מזמור לדוד": Psalms 95-99 are not said when
+  # Shabbat is Yom Tov or Chol HaMoed, and Kabbalat Shabbat begins with Psalm 29. (Birnbaum's
+  # rule differs: when Friday is a festival it begins with Psalm 92, qabbalat_friday_festival.)
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Psalm 95"
+    when: &qabbalat_psalms {none: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {chol-hamoed: true}}]}
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Psalm 96"
+    when: *qabbalat_psalms
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Psalm 97"
+    when: *qabbalat_psalms
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Psalm 98"
+    when: *qabbalat_psalms
+  - work: siddur_ashkenaz
+    leaf: "Shabbat / Kabbalat Shabbat / Psalm 99"
+    when: *qabbalat_psalms
   - work: weekday_siddur_sefard_linear
     leaf: "The Morning Prayers / Reading of the Torah"
     when: *torah_reading_day
@@ -796,38 +841,6 @@ texts:
     urn: urn:x-opensiddur:text:prayer:amidah/hodaah/modim_derabbanan
     # its rubric is the text's heading
     when: *repetition
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/kotvenu_geullah
-    when: *ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/kotvenu_parnasah
-    when: *ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/kotvenu_zekhuyyot
-    when: *ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/kotvenu_selichah
-    when: *ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/barekh
-    # the fast's lines, said instead of the Ten Days' (חדש, כתבנו) only outside them: Tzom Gedaliah
-    # says the Ten Days' lines (Birnbaum's avinu_malkenu)
-    when: &fast_not_ten_days {all: [*public_fast, {none: [*ten_days]}]}
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/zokhrenu_chayyim
-    when: *fast_not_ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/zokhrenu_geullah
-    when: *fast_not_ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/zokhrenu_parnasah
-    when: *fast_not_ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/zokhrenu_zekhuyyot
-    when: *fast_not_ten_days
-  - work: siddur_ashkenaz
-    urn: urn:x-opensiddur:text:prayer:avinu_malkenu/zokhrenu_selichah
-    when: *fast_not_ten_days
 
 # Rubrics that read like conditions, reviewed: stage directions, where to turn, an explanation,
 # or a choice among blessings no setting makes (what you see, smell or eat). They stay
@@ -849,6 +862,10 @@ directives:
   - "^On Rosh Chodesh the Chazzan recites the half-Kaddish"
   - "^On regular weekdays,? continue"
   - "^On Rosh Chodesh and on Chol HaMoed the Chazzan recites the Whole Kaddish"
+  # Maariv's Kaddish: half on Motzaei Shabbat, before Vihi Noam and Ve'attah Kadosh. The book's
+  # directive stays; an expanded edition can arrange the Kaddish itself, since kaddish/shalem
+  # transcludes kaddish/chatzi
+  - "^On weekday nights, the Chazzan continues with Whole-Kaddish"
   - "^On Succos, the Hoshanos are said"
   - "^After eating foods of the five species of grain"
   - "^After partaking of all other foods and drinks"
@@ -889,3 +906,27 @@ translations:
     # Its translation of the same words in Attah Kadosh (as the user decided for עושה השלום).
     english: "Blessed are You, Adonoy, the King, the Holy One."
     note: "From the Metsudah English of this ending in Attah Kadosh; the English here does not translate it."
+
+# Words the book does not print, added by the editors to a text where one leaf prints it, after
+# the words given as printed (``after`` in Hebrew, ``after_en`` in English; with the punctuation
+# after them, to tell one printing from another that goes on, the words are set before it), under a
+# condition, after an editorial note of where they come from.
+insertions:
+  # Siddur Ashkenaz's blessing for a forgotten Retzeh on Shabbat, with the Rosh Chodesh words
+  # the Metsudah Shabbat siddur prints for Shabbat Rosh Chodesh
+  - leaf: "Berachot / Birkat HaMazon"
+    urn: urn:x-opensiddur:text:prayer:asher_natan_shabbatot
+    after: "לְאוֹת וְלִבְרִית:"
+    after_en: "for a sign and a covenant."
+    hebrew: "וְרָאשֵׁי חֳדָשִׁים לְזִכָּרוֹן"
+    english: "and Rosh Chodesh days for remembrance"
+    when: &shabbat_rosh_chodesh {all: [{holiday-aggregate: {shabbat: true}}, {holiday: {rosh-hodesh: true}}]}
+    note: "On Shabbat Rosh Chodesh, as the Metsudah Shabbat siddur prints this blessing; added by the editors."
+  - leaf: "Berachot / Birkat HaMazon"
+    urn: urn:x-opensiddur:text:prayer:asher_natan_shabbatot
+    after: "מְקַדֵּשׁ הַשַּׁבָּת:"
+    after_en: "Sanctifier of Shabbos."
+    hebrew: "וְיִשְׂרָאֵל וְרָאשֵׁי חֳדָשִׁים"
+    english: ", Israel and Rosh Chodesh"
+    when: *shabbat_rosh_chodesh
+    note: "On Shabbat Rosh Chodesh, as the Metsudah Shabbat siddur prints this blessing; added by the editors."

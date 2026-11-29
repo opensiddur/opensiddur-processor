@@ -337,6 +337,54 @@ class TestVariantParts(unittest.TestCase):
             self.assertEqual((etree.QName(before).localname, before.xpath("string(.//tei:binary/@value)", namespaces=NS)),
                              ("conditional", "false"))
 
+    def test_a_verse_spanning_phrases_variants_all_leave_out_opens_and_closes_inside_them(self):
+        # the Amidah's Psalm 19:15, three phrases the evening printing has none of: were the verse
+        # opened before the first conditional, the evening text would hold an empty verse scope
+        (block,) = blocks([("בַּשָּׁלוֹם:", "with peace"), ("יִהְיוּ לְרָצוֹן", "May they be"),
+                           ("אִמְרֵי פִי וְהֶגְיוֹן לִבִּי", "the words"), ("לְפָנֶיךָ יְהֹוָה צוּרִי וְגוֹאֲלִי:", "before You")])
+        (evening,) = blocks([("בַּשָּׁלוֹם:", "with peace")])
+        verse = T + "bible:psalms/19/15"
+        variant = VariantPrinting("evening", evening, [1])
+        for lang in ("he", "en"):
+            body = parse(text_body(T + "prayer:amidah/shalom", block, [1, 2, 3, 4], lang, Notes("note"), (variant,),
+                                   {(1, 0): verse}, {verse: 10}))
+            (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+            self.assertEqual(opening.xpath("local-name(preceding-sibling::j:*[1])", namespaces=NS), "conditional")
+            (closing,) = opening.xpath("following-sibling::tei:milestone[@unit='verse'][1][not(@corresp)]", namespaces=NS)
+            self.assertEqual(closing.xpath("local-name(following-sibling::j:*[1])", namespaces=NS), "endConditional")
+
+    def test_a_verse_opening_before_a_conditional_follows_the_phrase_before_it(self):
+        # the verse runs on past the phrase the variant leaves out: it opens before the conditional,
+        # and after the phrase before has ended, not inside it
+        (block,) = blocks([("בַּשָּׁלוֹם:", "with peace"), ("יִהְיוּ לְרָצוֹן", "May they be"),
+                           ("אִמְרֵי פִי וְהֶגְיוֹן לִבִּי לְפָנֶיךָ יְהֹוָה צוּרִי וְגוֹאֲלִי:", "the words")])
+        (evening,) = blocks([("בַּשָּׁלוֹם:", "with peace"),
+                             ("אִמְרֵי פִי וְהֶגְיוֹן לִבִּי לְפָנֶיךָ יְהֹוָה צוּרִי וְגוֹאֲלִי:", "the words")])
+        verse = T + "bible:psalms/19/15"
+        variant = VariantPrinting("evening", evening, [1, 3])
+        body = parse(text_body(T + "prayer:amidah/shalom", block, [1, 2, 3], "he", Notes("note"), (variant,),
+                               {(1, 0): verse}, {verse: 10}))
+        (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+        (before,) = opening.xpath("preceding-sibling::*[1]", namespaces=NS)
+        self.assertEqual((before.get("unit"), before.get("corresp")), ("phrase", None))
+        self.assertEqual(opening.xpath("local-name(following-sibling::*[1])", namespaces=NS), "conditional")
+
+    def test_a_verse_running_on_past_a_phrase_variants_leave_out_opens_before_it(self):
+        # the weekday Ashrei: Psalm 145:11 opens in words Uva Letziyyon's printing lines otherwise,
+        # and runs on into a phrase every printing has
+        (block,) = blocks([("כְּבוֹד מַלְכוּתְךָ", "The glory"), ("יֹאמֵרוּ", "they say"),
+                           ("וּגְבוּרָתְךָ יְדַבֵּרוּ:", "and your might")])
+        (later,) = blocks([("כְּבוֹד מַלְכוּתְךָ יֹאמֵרוּ", "The glory they say"),
+                           ("וּגְבוּרָתְךָ יְדַבֵּרוּ:", "and your might")])
+        verse = T + "bible:psalms/145/11"
+        variant = VariantPrinting("uva", later, [4, 3])
+        for lang in ("he", "en"):
+            body = parse(text_body(T + "prayer:ashrei", block, [1, 2, 3], lang, Notes("note"), (variant,),
+                                   {(0, 0): verse}, {verse: 5}))
+            (opening,) = body.xpath(f"//tei:milestone[@corresp='{verse}']", namespaces=NS)
+            # (not inside a conditional: the nearest one before it is closed)
+            self.assertNotEqual(opening.xpath("local-name(preceding-sibling::j:*[1])", namespaces=NS), "conditional")
+
 
 class TestConditionScopes(unittest.TestCase):
     """How far a condition reaches inside a text, and where its parts go."""
@@ -926,6 +974,36 @@ class TestLeafGates(unittest.TestCase):
         following = deliver_note.xpath("following-sibling::*[1]", namespaces=NS)[0]
         self.assertEqual((etree.QName(following).localname, following.get("target")), ("endConditional", "#when_1"))
 
+    def test_a_rubric_may_govern_as_many_texts_as_it_says(self):
+        from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+
+        # "The following two prayers are said on fast days", each line a text of its own
+        leaf = Leaf(("L",), (("L", "L"),), ("", "<b>זָכְרֵנוּ</b> לְחַיִּים", "<b>זָכְרֵנוּ</b> לִגְאֻלָּה",
+                                         "<b>הַצְמַח</b> לָנוּ"),
+                    ("<small>The following two prayers are said on fast days.</small>", "Remember us", "Remember us",
+                     "Cause to sprout"))
+        items = divide(align_leaf(leaf).pairs)
+        urns = {id(b): f"{T}prayer:t{n}" for n, b in enumerate(i for i in items if isinstance(i, TextBlock))}
+        table = Conditions(rubrics=(RubricCondition(re.compile("^The following two"), {"holiday": {"purim": True}},
+                                                    count=2),))
+        en = parse(leaf_body(T + "siddur:x", ("L", "L"), items, urns, "en", Notes("n"), conditions=table))
+        (gate,) = en.xpath("//j:conditional", namespaces=NS)
+        xml_id = gate.get(XML_ID)
+        inside = en.xpath(f"//j:transclude[following-sibling::j:endConditional[@target='#{xml_id}']]/@target",
+                          namespaces=NS)
+        self.assertEqual([t.rsplit(":", 1)[-1] for t in inside], ["t0", "t1"])
+
+    def test_a_borrowed_leaf_is_the_other_projects_texts_after_an_editorial_note(self):
+        from opensiddur.importer.sefaria.equivalents import Borrowed
+        from opensiddur.importer.sefaria.tei_builder import borrowed_body
+
+        borrowed = Borrowed("w", "L", (T + "mishnah:shabbat/2", T + "talmud:x"), "Given from another book.")
+        he = parse(borrowed_body(T + "siddur:x", ("Title", "כותרת"), borrowed, "he"))
+        self.assertEqual(he.xpath("//j:transclude/@target", namespaces=NS), [T + "mishnah:shabbat/2", T + "talmud:x"])
+        self.assertEqual(he.xpath("string(//tei:note[@type='editorial'])", namespaces=NS), "Given from another book.")
+        self.assertEqual(he.xpath("string(//tei:head)", namespaces=NS), "כותרת")
+
 
 class TestNodeGates(unittest.TestCase):
     def test_a_gated_child_is_transcluded_conditionally(self):
@@ -982,6 +1060,37 @@ class TestFileStem(unittest.TestCase):
         self.assertEqual(file_stem(T + "bible:psalms/3/2-9"), "psalms_3_2_9")
         self.assertEqual(file_stem(T + "poem:hamavdil", frozenset({"hamavdil"})), "poem_hamavdil")
         self.assertEqual(file_stem(T + "prayer:hamavdil", frozenset({"hamavdil"})), "hamavdil")
+
+
+class TestInsertions(unittest.TestCase):
+    """The editors' words, which the book does not print, added to a text where one leaf prints it."""
+
+    def test_words_are_inserted_after_the_printed_words_in_both_languages(self):
+        from opensiddur.importer.sefaria.conditions import Conditions, Insertion
+
+        (block,) = blocks([("<b>בָּרוּךְ</b> אַתָּה לְאוֹת וְלִבְרִית: מְקַדֵּשׁ הַשַּׁבָּת:",
+                            "Blessed are You, for a sign and a covenant. Sanctifier of Shabbos.")])
+        when = {"holiday": {"rosh-hodesh": True}}
+        table = Conditions(insertions=(
+            Insertion("L", T + "prayer:x", "לְאוֹת וְלִבְרִית:", "for a sign and a covenant.", "וְרָאשֵׁי חֳדָשִׁים",
+                      "and New Moons", when, "Added by the editors."),
+            Insertion("L", T + "prayer:x", "מְקַדֵּשׁ הַשַּׁבָּת:", "Sanctifier of Shabbos.", "וְיִשְׂרָאֵל",
+                      ", Israel", when, "Added by the editors."))).in_leaf("L")
+        for lang, first, second in (("he", "וְרָאשֵׁי חֳדָשִׁים", "וְיִשְׂרָאֵל"), ("en", "and New Moons", ", Israel")):
+            xml = text_body(T + "prayer:x", block, [1], lang, Notes("n"), conditions=table)
+            body = parse(xml)
+            gates = body.xpath("//j:conditional", namespaces=NS)
+            self.assertEqual(len(gates), 2)
+            self.assertEqual([g.get("type") for g in gates], [None, None])  # the book does not print them
+            self.assertEqual(len(body.xpath("//tei:note[@type='editorial']", namespaces=NS)), 2)
+            self.assertIn(f"{first}<j:endConditional", xml)
+            self.assertIn(f"{second}<j:endConditional", xml)
+        # ... before the punctuation that tells this printing from one that goes on
+        en = text_body(T + "prayer:x", block, [1], "en", Notes("n"), conditions=table)
+        self.assertIn("Sanctifier of Shabbos<j:conditional", en)
+        # ... and only where that leaf prints the text
+        other = text_body(T + "prayer:x", block, [1], "he", Notes("n"), conditions=table.in_leaf("M"))
+        self.assertNotIn("<j:conditional", other)
 
 
 if __name__ == "__main__":

@@ -179,6 +179,18 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
         download(works, client or Client(), sourcetexts_root)
     corrections = load_corrections(corrections_path) if corrections_path else load_corrections()
     decisions = load_decisions(decisions_path) if decisions_path else load_decisions()
+    leaf_error: str | None = None
+    if convert:
+        # The curated tables name leaves of every work, so they are checked once, over all of
+        # them (as ``convert.main`` does), before any work is converted.
+        from opensiddur.importer.sefaria.convert import LeafNameError, check_leaf_names
+        from opensiddur.importer.sefaria.works import load_works
+
+        try:
+            check_leaf_names(load_works().values(), sourcetexts_root)
+        except LeafNameError as exc:
+            logger.error("not converted: %s", exc)
+            leaf_error = f"{type(exc).__name__}: {exc}"
     all_changes: list[Changes] = []
     converted: dict[str, str] = {}
     for work in works:
@@ -189,6 +201,9 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
         if convert and changes.changed and not changes.needs_review:
             from opensiddur.importer.sefaria.convert import convert_work
 
+            if leaf_error is not None:
+                changes.error = leaf_error
+                continue
             try:
                 plan = convert_work(work, sourcetexts_root=sourcetexts_root, do_register=True,
                                     corrections_path=corrections_path, decisions_path=decisions_path)

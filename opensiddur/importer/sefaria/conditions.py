@@ -134,6 +134,9 @@ class RubricCondition:
     #: the leaves it applies in, if not every leaf (another meaning of the same words there): it
     #: is matched only in a table scoped to one of them (``Conditions.in_leaf``), before the rest
     leaves: tuple[str, ...] = ()
+    #: between texts, how many texts it governs, when the book says so ("The following five
+    #: prayers..."), with no rubric after them to end a section
+    count: int = 0
 
 
 @dataclass(frozen=True)
@@ -190,6 +193,22 @@ class Replacement:
 
 
 @dataclass(frozen=True)
+class Insertion:
+    """Words the book does not print, which the editors add to a text in one leaf, after words it
+    prints (``after``, as printed, in each language), under a condition, after an editorial note
+    of where they come from (a combined form the book leaves to the reader: the Shabbat blessing
+    for a forgotten Retzeh, on Shabbat Rosh Chodesh)."""
+    leaf: str
+    urn: str
+    after: str
+    after_en: str
+    hebrew: str
+    english: str
+    when: Any
+    note: str
+
+
+@dataclass(frozen=True)
 class Translation:
     """The English of a phrase the English leaves untranslated (``translations``), and the
     editorial note saying where it comes from."""
@@ -208,11 +227,21 @@ class Conditions:
     leaves: tuple[LeafGate, ...] = ()
     texts: tuple[TextGate, ...] = ()
     translations: tuple[Translation, ...] = ()
+    insertions: tuple[Insertion, ...] = ()
     #: the leaf the table is scoped to (``in_leaf``): its rubrics for that leaf apply
     leaf: str | None = None
 
+    def named_leaves(self) -> set[str]:
+        """Every leaf an entry names: each must be a leaf of a work, matched whole."""
+        return ({leaf for rubric in self.rubrics for leaf in rubric.leaves}
+                | {gate.leaf for gate in self.leaves} | {insertion.leaf for insertion in self.insertions})
+
     def in_leaf(self, leaf: str) -> Conditions:
         return dataclasses.replace(self, leaf=leaf)
+
+    def insertions_for(self, urn: str) -> tuple[Insertion, ...]:
+        """The editors' insertions into the text ``urn`` where it is printed in this table's leaf."""
+        return tuple(i for i in self.insertions if i.leaf == self.leaf and i.urn == urn)
 
     def is_directive(self, english: str) -> bool:
         text = _rubric_text(english)
@@ -285,7 +314,8 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
                                        tuple(words(str(entry.get("through") or ""))),
                                        bool(entry.get("until_included")),
                                        str(entry.get("source") or ""), str(entry.get("otherwise_source") or ""),
-                                       tuple(str(leaf) for leaf in entry.get("leaves") or ())))
+                                       tuple(str(leaf) for leaf in entry.get("leaves") or ()),
+                                       int(entry.get("count") or 0)))
     labels, inline = [], []
     for kind, found in (("labels", labels), ("inline", inline)):
         for n, entry in enumerate(data.get(kind) or (), start=1):
@@ -327,8 +357,16 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
         if not entry.get("hebrew") or not entry.get("english") or not entry.get("note"):
             raise ConditionsError(f"{path.name} translations #{n}: hebrew, english and a note are needed")
         translations.append(Translation(tuple(words(str(entry["hebrew"]))), str(entry["english"]), str(entry["note"])))
+    insertions = []
+    for n, entry in enumerate(data.get("insertions") or (), start=1):
+        where = f"{path.name} insertions #{n}"
+        needed = ("leaf", "urn", "after", "after_en", "hebrew", "english", "note")
+        if any(not entry.get(key) for key in needed):
+            raise ConditionsError(f"{where}: {', '.join(needed)} and a condition are needed")
+        condition_xml(entry.get("when"), where)
+        insertions.append(Insertion(*(str(entry[key]) for key in needed[:6]), entry["when"], str(entry["note"])))
     return Conditions(tuple(rubrics), tuple(labels), tuple(inline), tuple(replacements), directives,
-                      tuple(leaves), tuple(texts), translations=tuple(translations))
+                      tuple(leaves), tuple(texts), translations=tuple(translations), insertions=tuple(insertions))
 
 
 def _pattern(text: Any, where: str) -> re.Pattern[str]:

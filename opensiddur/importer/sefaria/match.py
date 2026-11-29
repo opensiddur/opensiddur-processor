@@ -143,6 +143,12 @@ def block_text(block: TextBlock) -> str:
     return " ".join(plain_text(pair.he) for pair in block.phrases)
 
 
+def contains_run(haystack: list[str], run: list[str]) -> bool:
+    """Whether ``run`` stands in ``haystack``, word for word."""
+    n = len(run)
+    return any(haystack[k:k + n] == run for k in range(len(haystack) - n + 1))
+
+
 def matching_words(pair) -> list[str]:
     """A phrase's words as matching compares them: without an alternative or insertion the
     book prints in parentheses (``(בעשי"ת הַשָּׁלוֹם)``), or the label the phrase opens with
@@ -1532,10 +1538,12 @@ class _Decider:
             # A text chosen by its last words ends with them, though its first printing's words
             # and more would make the rest a variant's own (the Shabbat Shema, then the reader's
             # יְהֹוָה אֱלֹהֵיכֶם אֱמֶת).
-            # (Not where its first printing runs on past them: what follows is the text's own, a
-            # shortened last line -- the full Kaddish's עוֹשֶׂה שָׁלוֹם after its יְהֵא שְׁלָמָא.)
+            # (Not where its first printing has the words after them too: they are the text's own,
+            # a shortened last line -- the full Kaddish's עוֹשֶׂה שָׁלוֹם after its יְהֵא שְׁלָמָא.)
             chosen_end = choice.end(phrase_words)
-            runs_on = urn in self.printed and len(phrase_skeletons(self.printed[urn].block)) > (chosen_end or 0)
+            tail = [w for p in phrase_words[chosen_end:] for w in p] if chosen_end is not None else []
+            runs_on = bool(tail) and urn in self.printed and contains_run(
+                words(block_text(self.printed[urn].block)), tail)
             if chosen_end is not None and not runs_on and (cut is None or chosen_end < cut):
                 cut = chosen_end
         if cut is not None:
@@ -1878,10 +1886,21 @@ def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = No
             following.extend(more)
             if len(following) >= VERSE_SEARCH_WORDS:
                 break
-        if len(following) < INCIPIT_WORDS:
+        if len(following) < SHORT_INCIPIT_WORDS:
             break
         verses = set()
-        for urn in index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()):
+        # Six words, not the four or five left at the end of a text: the index has every verse
+        # by its first four words, which a quotation of a verse's first half opens with too.
+        candidates = (set(index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()))
+                      if len(following) >= INCIPIT_WORDS else set())
+        if not candidates:
+            # A verse shorter than an incipit (Psalm 91:16, five words), whose collected opening is
+            # all of it: found by its own words, whatever follows them here (Vihi Noam says it twice).
+            # Only a whole verse, quoted whole: a Bible registers a verse's halves too
+            # (bible:psalms/102/18/a), and four words of a verse's first half are not the verse.
+            candidates = {urn for urn in index.by_incipit.get(tuple(following[:SHORT_INCIPIT_WORDS]), ())
+                          if _short_whole_verse(urn, following, index)}
+        for urn in candidates:
             namespace, path = _namespace_and_path(urn)
             if namespace != "bible" or len(path) < 3 or not confirmed(urn, following, index):
                 continue
@@ -1902,6 +1921,18 @@ def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = No
         if len(verses) == 1:
             found[places[start][0]] = verses.pop()
     return _opened_inside(found, places, index)
+
+
+def _short_whole_verse(urn: str, following: list[str], index: IncipitIndex) -> bool:
+    """Whether ``urn`` is a whole verse shorter than an incipit (not a half, ``.../18/a``, nor a run
+    of verses), which the index holds whole and ``following`` opens with, whole. A verse milestone
+    marks a whole verse: a partial quotation gets none."""
+    namespace, path = _namespace_and_path(urn)
+    if namespace != "bible" or len(path) != 3 or "-" in path[2]:
+        return False
+    own = index.own_opening(urn)
+    return (SHORT_INCIPIT_WORDS <= len(own) < INCIPIT_WORDS and verse_length(urn, index) == len(own)
+            and tuple(following[:len(own)]) == own)
 
 
 def _chapter_of(urn: str) -> str | None:

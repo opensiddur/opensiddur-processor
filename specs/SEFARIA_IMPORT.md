@@ -78,7 +78,7 @@ only. Seasonal and variant wording is in parentheses.
   `<title>-davis-<date>-he|en` ([NAMING_SCHEME.md](NAMING_SCHEME.md)), even where two works
   share a printed source (Weekday and Shabbat share one NLI record).
 - **Existing URNs first.** Above the phrase, every text reuses the collection's URN where the
-  collection has the text (`prayer:`, `poem:`, `bible:`; places in the book are `siddur:`).
+  collection has the text (`prayer:`, `poem:`, `bible:`, `mishnah:`, `talmud:`; places in the book are `siddur:`).
   Nothing is minted for a text the collection already names.
 - **Phrases align through `metsudah:`.** See
   [SIDDUR_URN_SCHEME.md](SIDDUR_URN_SCHEME.md#metsudah--the-phrases-of-the-metsudah-linear-layout).
@@ -387,7 +387,13 @@ Each language's project is laid out as the house style lays out a siddur:
   unit="verse"` with the verse's `bible:` URN is set before it, and closed after the phrase that
   ends the verse (sof pasuq or colon) unless another verse follows — so a liturgical text that
   quotes scripture (the Six Remembrances, Hodu, Ashrei's psalms) reuses the verses' URNs, once
-  in a project. A text's variants are merged into its file (see URNs).
+  in a project. A verse milestone marks a whole verse: a partial or imprecise quotation (a
+  selichah's line ending with a verse's first half) gets none, though a whole verse shorter than
+  an incipit (Psalm 91:16, five words) is marked wherever it is quoted whole. A verse that
+  opens in a phrase a variant leaves out and ends among the phrases it also leaves out is
+  opened and closed inside their conditionals, so that printing holds no empty verse scope; one
+  that runs on into a phrase the variant prints opens before the conditional. A text's variants
+  are merged into its file (see URNs).
   An instruction that applies only where the text is printed is the place's, set before the
   transclusion, never in the text's file: the rubrics a text opens with, before its first words
   ("The Chazzan recites the following half-Kaddish"), go to the structure file. A condition the

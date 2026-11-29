@@ -216,6 +216,21 @@ class TestUpdateWithChanges(unittest.TestCase):
         self.assertIn("Blessings (en 2)", first)
         self.assertIn("Converted: 2 text URN(s) decided again", second)
 
+    def test_a_stale_leaf_name_in_the_curated_tables_stops_every_conversion(self):
+        from opensiddur.importer.sefaria.convert import LeafNameError
+        self.change_text(WORK)
+        self.change_text(self.other)
+        with mock.patch("opensiddur.importer.sefaria.convert.check_leaf_names",
+                        side_effect=LeafNameError("leaf names in the curated tables that no work has:\nUpon Arising")), \
+                mock.patch(CONVERT) as convert:
+            changes, path = self.run_update([WORK, self.other])
+        convert.assert_not_called()
+        self.assertTrue(all(change.failed for change in changes))
+        self.assertIn("LeafNameError", changes[0].error)
+        text = path.read_text()
+        self.assertEqual(text.count("Not converted:"), 2)
+        self.assertIn("Upon Arising", text)
+
     def test_an_alignment_error_is_reported_too(self):
         self.change_text(WORK)
         with mock.patch(CONVERT, side_effect=AlignmentError("Blessings: not a run of trailing rubrics")):

@@ -19,3 +19,10 @@ selichot_nusach_lita_linear:
   # The first half Kaddish translates the lone לְעֵלָּא "far above", the Ten Days' reading;
   # every other printing translates it "above" (decided 2026-11-23).
   - {leaf: "First Day / 1", lang: en, segment: 71, sic: "far above", corr: "above"}
+
+siddur_ashkenaz:
+  # Psalm 122:7 ends without its sof pasuq before 122:8 (the weekday volume prints it), so
+  # 122:8 could not be found where it opens; Sefaria's text still lacks it (2026-11-27).
+  # The correction is the one word, so that 122:8's milestone falls after the choice, in both readings.
+  - {leaf: "Weekday / Shacharit / Concluding Prayers / (Israel:) Korbanot / Pitum HaKetoret", lang: he,
+     segment: 4, sic: "בְּאַרְמְּנוֹתָֽיךְ", corr: "בְּאַרְמְּנוֹתָֽיךְ:"}

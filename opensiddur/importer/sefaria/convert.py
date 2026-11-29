@@ -44,7 +44,7 @@ from opensiddur.importer.sefaria.corrections import apply_corrections, load_corr
 from opensiddur.importer.sefaria.blocks import Item, Rubric, TextBlock, divide, is_phrase
 from opensiddur.importer.sefaria.download import load_manifest
 from opensiddur.importer.sefaria.conditions import Conditions, load_conditions
-from opensiddur.importer.sefaria.equivalents import apply_joins, load_equivalents
+from opensiddur.importer.sefaria.equivalents import Borrowed, Equivalents, apply_joins, load_equivalents
 from opensiddur.importer.sefaria.markup import HebrewKind, plain_text
 from opensiddur.importer.sefaria.match import (
     URNS_PATH,
@@ -66,6 +66,7 @@ from opensiddur.importer.sefaria.tei_builder import (
     Notes,
     SourceInfo,
     VariantPrinting,
+    borrowed_body,
     document,
     document_header,
     file_stem,
@@ -130,6 +131,8 @@ class WorkPlan:
     clashes: frozenset[str] = frozenset()
     #: each text that opens with another, transcluded (``equivalents.yaml``): URN -> that URN
     openings: dict[str, str] = field(default_factory=dict)
+    #: leaves given from another project's texts (``equivalents.yaml`` borrowed), by leaf
+    borrowed: dict[str, Borrowed] = field(default_factory=dict)
 
     def record(self, leaf_path: str, block: TextBlock) -> TextRecord:
         return self.decisions.records[(self.work.key, leaf_path, block.first_index)]
@@ -211,7 +214,7 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
             if (count := quoted_words(urn, place_words[order[place]:], index)) is not None:
                 lengths[urn] = count
     return WorkPlan(work, source, structure, alignments, items, decisions, verses, lengths,
-                    conditions, clashes, equivalents.openings())
+                    conditions, clashes, equivalents.openings(), equivalents.borrowed_for(work.key))
 
 
 def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]]
@@ -473,8 +476,12 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             out.add(file_stem(record.urn, plan.clashes), document(document_header(work, lang, title), body, lang, notes))
         urn = siddur_urn(place)
         notes = Notes(prefix="note")
-        body = leaf_body(urn, titles[leaf.path], items, text_urns, lang, notes, declarations,
-                         plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn))
+        if leaf.path in plan.borrowed:
+            # (what Sefaria gives of it is set aside: the leaf is the other project's texts)
+            body = borrowed_body(urn, titles[leaf.path], plan.borrowed[leaf.path], lang)
+        else:
+            body = leaf_body(urn, titles[leaf.path], items, text_urns, lang, notes, declarations,
+                             plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn))
         title = titles[leaf.path][1 if lang == "he" else 0]
         out.add(file_stem(urn), document(document_header(work, lang, title), body, lang, notes))
     out.add("index", document(index_header(work, lang, info), index_body(work, children.get((), []), lang, gates), lang))
@@ -673,6 +680,39 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
     return plan
 
 
+class LeafNameError(ValueError):
+    """An entry in the curated tables names a leaf that no work has."""
+
+
+def unknown_leaves(equivalents: Equivalents, conditions: Conditions, leaves: Collection[str]) -> list[str]:
+    """The leaf names in the curated tables that are no work's leaf: a choice or join may name a
+    section (the leaves under it), anything else a leaf. An entry naming a leaf the importer does
+    not call so (Sefaria's key ``Korbanot (Israel)`` is the leaf ``(Israel:) Korbanot``) would
+    otherwise never apply, and say nothing."""
+    known = set(leaves)
+    sections = {path.rsplit(PATH_SEPARATOR, k)[0] for path in known for k in range(1, path.count(PATH_SEPARATOR) + 1)}
+    exact = {b.leaf for b in equivalents.borrowed} | conditions.named_leaves()
+    return sorted({name for name in equivalents.scopes() if name not in known and name not in sections}
+                  | {name for name in exact if name not in known})
+
+
+def check_leaf_names(works: Collection[Work], sourcetexts_root: Path | None = None,
+                     equivalents_path: Path | None = None, conditions_path: Path | None = None) -> None:
+    """Raise :class:`LeafNameError` for a leaf name in the curated tables that no work has. Not
+    checked unless every work's source is downloaded: a missing one's leaves would all be unknown."""
+    leaves: set[str] = set()
+    for work in works:
+        directory = work.data_directory(sourcetexts_root)
+        if not directory.is_dir():
+            logger.warning("%s is not downloaded; the curated tables' leaf names are not checked", work.key)
+            return
+        leaves |= {leaf.path for leaf in load_work_source(directory).leaves}
+    unknown = unknown_leaves(load_equivalents(equivalents_path) if equivalents_path else load_equivalents(),
+                             load_conditions(conditions_path) if conditions_path else load_conditions(), leaves)
+    if unknown:
+        raise LeafNameError("leaf names in the curated tables that no work has:\n" + "\n".join(unknown))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--work", action="append", help="a key from works.yaml; repeatable. Default: all")
@@ -681,6 +721,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--register", action="store_true", help="add new URNs to specs/urn_registry/")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    check_leaf_names(load_works().values(), args.sourcetexts_root)
     for work in select_works(args.work):
         plan = convert_work(work, sourcetexts_root=args.sourcetexts_root,
                             project_directory=args.project_directory, do_register=args.register)

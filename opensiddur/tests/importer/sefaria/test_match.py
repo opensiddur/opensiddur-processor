@@ -539,6 +539,76 @@ class TestScriptureVerses(unittest.TestCase):
         self.assertEqual(scripture_verses(block, index), {(0, 1): T + "bible:deuteronomy/25/17"})
 
 
+    def test_a_verse_shorter_than_an_incipit_is_found_by_its_own_words(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Psalm 91:16, five words, which Vihi Noam says twice: the six words after its opening are
+        # not the index's
+        before = "יִקְרָאֵנִי וְאֶעֱנֵהוּ עִמּוֹ אָנֹכִי בְצָרָה אֲחַלְּצֵהוּ וַאֲכַבְּדֵהוּ"
+        verse = "אֹרֶךְ יָמִים אַשְׂבִּיעֵהוּ וְאַרְאֵהוּ בִּישׁוּעָתִי"
+        index = IncipitIndex()
+        index.add(T + "bible:psalms/91/15", words(before))
+        index.add(T + "bible:psalms/91/16", words(verse))
+        (block,) = [i for i in items(f"<b>יִקְרָאֵנִי</b> {before.split(' ', 1)[1]}: {verse}: {verse}:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index)[(0, 1)], T + "bible:psalms/91/16")
+
+    def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # A selichah's line ending with Psalm 102:18's first half: fewer than six words are left,
+        # and the verse is longer than they are
+        # -- and the Bible registers the verse's first half as a scope of its own, four words, which
+        # is not the verse either
+        index = IncipitIndex()
+        index.add(T + "bible:psalms/102/18", words("פָּנָה אֶל תְּפִלַּת הָעַרְעָר וְלֹא בָזָה אֶת תְּפִלָּתָם"))
+        index.add(T + "bible:psalms/102/18/a", words("פָּנָה אֶל תְּפִלַּת הָעַרְעָר"))
+        index.verse_length_of[T + "bible:psalms/102/18"] = 8
+        (block,) = [i for i in items("<b>שְׁמַע</b> קוֹלֵנוּ וְרַחֵם עָלֵינוּ. פָּנָה אֶל תְּפִלַּת הָעַרְעָר")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {})
+
+    def test_a_verse_held_short_but_longer_in_the_bible_is_not_quoted_by_its_opening(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # The index holds five words of a verse (a prayer book quoted its first half first), and the
+        # Bible knows it longer: the five words are not the verse
+        index = IncipitIndex()
+        index.add(T + "bible:psalms/119/76", words("יְהִי נָא חַסְדְּךָ לְנַחֲמֵנִי"))
+        index.verse_length_of[T + "bible:psalms/119/76"] = 7
+        (block,) = [i for i in items("<b>עֲנֵנוּ</b> יְהֹוָה עֲנֵנוּ. יְהִי נָא חַסְדְּךָ לְנַחֲמֵנִי")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {})
+
+    def test_a_half_verse_quoted_short_does_not_misdirect_the_verses_after_it(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Numbers 29:12-13: between the verses, four words a Bible also holds as the first half of
+        # Leviticus 23:25. Were that taken for a verse, 29:13 and 29:36, worded alike, would no
+        # longer be told apart by the verse found before them.
+        first = "וּבַחֲמִשָּׁה עָשָׂר יוֹם לַחֹדֶשׁ הַשְּׁבִיעִי מִקְרָא קֹדֶשׁ יִהְיֶה לָכֶם"
+        half = "כָּל מְלֶאכֶת עֲבֹדָה לֹא תַעֲשׂוּ"
+        alike = "וְהִקְרַבְתֶּם עֹלָה אִשֵּׁה רֵיחַ נִיחֹחַ לַיהוָה פָּרִים בְּנֵי בָקָר"
+        index = IncipitIndex()
+        index.add(T + "bible:numbers/29/12", words(first))
+        index.add(T + "bible:leviticus/23/25", words(f"{half} וְהִקְרַבְתֶּם אִשֶּׁה לַיהוָה"))
+        index.add(T + "bible:leviticus/23/25/a", words(half))
+        index.verse_length_of[T + "bible:leviticus/23/25"] = 8
+        index.add(T + "bible:numbers/29/13", words(f"{alike} שְׁלֹשָׁה עָשָׂר אֵילִם שְׁנָיִם"))
+        index.add(T + "bible:numbers/29/36", words(f"{alike} אֶחָד אַיִל אֶחָד"))
+        (block,) = [i for i in items(f"<b>וּבַחֲמִשָּׁה</b> {first.split(' ', 1)[1]}: {half} וְחַגֹּתֶם חַג לַיהוָה "
+                                     f"שִׁבְעַת יָמִים: {alike} שְׁלֹשָׁה עָשָׂר:") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index, T + "bible:numbers/29/12-13"),
+                         {(0, 0): T + "bible:numbers/29/12", (0, 2): T + "bible:numbers/29/13"})
+
+    def test_a_half_verse_found_first_is_still_its_verse_from_a_full_incipit(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # six words of a verse's first half (a scope of its own) open the verse
+        first_half = "וַיְהִי בִּישֻׁרוּן מֶלֶךְ בְּהִתְאַסֵּף רָאשֵׁי עָם יַחַד"
+        index = IncipitIndex()
+        index.add(T + "bible:deuteronomy/33/5", words(f"{first_half} שִׁבְטֵי יִשְׂרָאֵל"))
+        index.add(T + "bible:deuteronomy/33/5/a", words(first_half))
+        (block,) = [i for i in items(f"<b>וַיְהִי</b> {first_half.split(' ', 1)[1]} שִׁבְטֵי יִשְׂרָאֵל:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 0): T + "bible:deuteronomy/33/5"})
+
+
     def test_a_full_stop_inside_a_verse_does_not_open_another(self):
         from opensiddur.importer.sefaria.match import scripture_verses
         # the words after the full stop open another verse too (Exodus 31:17, then 20:11's opening)

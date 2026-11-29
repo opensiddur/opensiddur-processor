@@ -606,6 +606,7 @@ class _TextWriter:
             xml = self.inline_conditions(self._carried(xml))
         else:
             xml = self._untranslated(xml, hebrew)
+        xml = self._inserted(xml)
         self.last_phrase_at = len(self.parts)
         self.last_phrase_words = words(hebrew)
         self.parts.append(xml)
@@ -678,6 +679,25 @@ class _TextWriter:
             return xml
         self.pending = self._unreplaced_at_end(out)
         return self._sources(out)
+
+    def _inserted(self, xml: str) -> str:
+        """A phrase with the editors' insertions into its text (``Conditions.insertions``): each
+        after the words it follows, as printed, a conditional on its condition, after the
+        editorial note of where it comes from. Not ``marked``: the book does not print it."""
+        for insertion in self.table.insertions_for(self.urn) if self.table is not None else ():
+            after = esc(insertion.after if self.lang == "he" else insertion.after_en)
+            at = xml.find(after)
+            if at < 0:
+                continue
+            # (``after`` may end with the punctuation that follows the words, to tell this printing
+            # from another that goes on: the insertion is set before it)
+            at += len(after) - (len(after) - len(after.rstrip(":.,;")))
+            xml_id = self.next_id("inline")
+            words_ = esc(insertion.hebrew if self.lang == "he" else insertion.english)
+            space = "" if words_[:1] in ",.;:" else " "
+            xml = (f'{xml[:at]}{space}<j:conditional xml:id="{xml_id}">{condition_xml(insertion.when)}</j:conditional>'
+                   f'{editorial_note(insertion.note)}{words_}<j:endConditional target="#{xml_id}"/>{xml[at:]}')
+        return xml
 
     def _untranslated(self, xml: str, hebrew: str) -> str:
         """An English phrase, with the English the table gives (``Replacement.english``) of each
@@ -958,6 +978,30 @@ def _verse_ended(text: str, verse_words: int, verse_length: int | None, followin
     return text.endswith(".") or not any(word.endswith(VERSE_ENDINGS) for word in following[:LENGTH_SLACK])
 
 
+def _ends_among_absent(block: TextBlock, at: int, phrase_numbers: list[int], position: int,
+                       absent: dict[int, list[str]], names: list[str], verse_words: int,
+                       verse_length: int | None) -> bool:
+    """Whether a verse open after the phrase at ``at`` (``verse_words`` words into it) ends among
+    the phrases straight after it that the same variants (``names``) leave out: at its length, or
+    at a sof pasuq, a rubric or the text's end where its length is not known."""
+    for pair in block.pairs[at + 1:]:
+        if not is_phrase(pair):
+            if verse_length is None:
+                return True  # (a rubric ends a verse of unknown length)
+            continue
+        position += 1
+        if position >= len(phrase_numbers) or (absent.get(phrase_numbers[position]) or []) != names:
+            return False
+        tokens = [token for segment in verse_segments(pair.he) for token in segment.split()]
+        for index, token in enumerate(tokens):
+            if index and _verse_ended(tokens[index - 1], verse_words, verse_length, tokens[index:]):
+                return True
+            verse_words += len(words(token))
+        if _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length):
+            return True
+    return True  # (the text ends inside the verse, which is closed with it)
+
+
 def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, notes: Notes,
               variants: tuple[VariantPrinting, ...] = (), verses: dict[tuple[int, int], str] | None = None,
               verse_lengths: dict[str, int] | None = None, conditions: Conditions | None = None,
@@ -982,6 +1026,8 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     verse_lengths = verse_lengths or {}
     verse_words = 0
     verse_length: int | None = None
+    #: the variants whose conditionals a verse was opened inside, when it was
+    verse_inside: list[str] | None = None
     head = head_xml(block.head, lang, notes) if block.head is not None else ""
     writer = _TextWriter(urn, lang, notes, conditions, clashes)
     base = set(phrase_numbers)
@@ -1037,13 +1083,9 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
         if position < skip:
             insert(number)  # (the transcluded text's own words: only after its last, a variant's)
             continue
-        # (a phrase that variants leave out is conditional, with a verse it opens: the verse is
-        # not opened where they print their own words instead)
-        xml_id = (writer.open_condition([(variant_urn(urn, name), False) for name in absent[number]])
-                  if absent.get(number) else None)
-        if (position, 0) in verses:
-            writer.verse(verses[(position, 0)])
-            verse_words, verse_length = 0, verse_lengths.get(verses[(position, 0)])
+        verse_here = verses.get((position, 0))
+        if verse_here is not None:
+            verse_words, verse_length = 0, verse_lengths.get(verse_here)
         # A verse that opens or ends inside the phrase: its milestone is set before the word. A
         # verse ends at its length (in the index's words), or, where that is not known, at a sof
         # pasuq; one opens at a sof pasuq or full stop (``verse_segments``).
@@ -1059,7 +1101,7 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
         # (the writer's state changes only once the phrase is written: writing it may first close
         # a condition, and with it a verse open before the phrase; and it changes before anything
         # after the phrase closes a condition, and with it a verse open after the phrase)
-        verse_open = writer.verse_open
+        verse_open = writer.verse_open or verse_here is not None
         for index, token in enumerate(tokens):
             if index and index in opens:
                 cuts.append((index, len(tokens), f'<tei:milestone unit="verse" corresp="{attr(opens[index])}"/>'))
@@ -1070,18 +1112,47 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
                 cuts.append((index, len(tokens), VERSE_END))
                 verse_open = False
             verse_words += len(words(token))
+        ended = _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length)
+        # A phrase that variants leave out is conditional. A verse it opens and ends -- in it, or in
+        # the phrases straight after it that the same variants leave out -- opens inside the
+        # conditional, so it is not opened where they print their own words instead; one that
+        # runs on into phrases they print opens before it, so that they still carry it.
+        names = absent.get(number) or []
+        absent_here = [(variant_urn(urn, name), False) for name in names]
+        inside = bool(absent_here) and verse_here is not None and (
+            bool(cuts or ended) or _ends_among_absent(block, at, phrase_numbers, position, absent, names,
+                                                      verse_words, verse_length))
+        if inside:
+            verse_inside = names
+        elif verse_here is not None:
+            verse_inside = None
+        xml_id = writer.open_condition(absent_here) if inside else None
+        if verse_here is not None:
+            if absent_here and not inside:
+                writer.end_phrase()  # (the phrase before ends before the verse, not inside it)
+            writer.verse(verse_here)
+        if absent_here and not inside:
+            xml_id = writer.open_condition(absent_here)
         writer.phrase(pair, number, cuts, verse_open if cuts else None)
+        if xml_id is not None and writer.verse_open and ended and verse_inside == names:
+            # (a verse opened inside the conditionals of the phrases these variants leave out
+            # closes inside them too)
+            writer.end_phrase()
+            writer.verse(None)
         if xml_id is not None:
             writer.close_condition(xml_id)
-        ended = _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length)
         # (a verse ended here is closed here, unless the next phrase, straight after, opens one,
         # whose milestone ends it: not across a heading or rubric between them, nor across a
         # variant's own words set after this phrase)
+        # (nor into a phrase variants leave out, whose verse milestone they do not print)
         straight_on = (at + 1 < len(block.pairs) and is_phrase(block.pairs[at + 1])
-                       and not any(number in by_anchor for _, by_anchor in passages))
+                       and not any(number in by_anchor for _, by_anchor in passages)
+                       and not (position + 1 < len(phrase_numbers) and absent.get(phrase_numbers[position + 1])))
         if writer.verse_open and ended and not ((position + 1, 0) in verses and straight_on):
             writer.end_phrase()
             writer.verse(None)
+        if not writer.verse_open:
+            verse_inside = None
         insert(number)
     writer.close_calendar(everything=True)
     if writer.verse_open:
@@ -1102,6 +1173,16 @@ def _text_gate(text_gates: dict[str, Any], urn: str) -> Any:
         head, _, tail = urn.rpartition("/")
         urn = head if tail and ":" in head[len(TEXT_PREFIX):] else ""
     return None
+
+
+def borrowed_body(urn: str, titles: tuple[str, str], borrowed: Any, lang: str) -> str:
+    """A leaf given from another project's texts (``equivalents.yaml`` borrowed): its heading,
+    the editorial note saying whose they are, and a transclusion of each."""
+    title = titles[1] if lang == "he" else titles[0]
+    head = f'<tei:head xml:lang="{lang}">{_text(title, lang)}</tei:head>' if title else ""
+    transclusions = "".join(f'<j:transclude type="external" target="{attr(text)}"/>' for text in borrowed.texts)
+    return (f'<tei:body><tei:div corresp="{attr(urn)}">{head}{editorial_note(borrowed.note)}{transclusions}'
+            "</tei:div></tei:body>")
 
 
 def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: dict[int, str],
@@ -1128,6 +1209,7 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
     section = False
     until = None
     until_included = False
+    count = 0
     #: where in ``parts`` the last transclusion is, while nothing has followed it
     previous: int | None = None
     texts = 0
@@ -1165,6 +1247,7 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                 gates += 1
                 gate, section, until, texts = f"when_{gates}", found.section, found.until, 0
                 until_included = found.until_included
+                count = getattr(found, "count", 0)
                 if getattr(found, "instruction", False):
                     xml = rubric_xml(pair, lang, notes)
                     if xml:
@@ -1236,8 +1319,8 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
             parts.append(transclude)
             previous = len(parts) - 1
             texts += 1
-            if gate is not None and not section:
-                close_gate()
+            if gate is not None and not section and texts >= max(count, 1):
+                close_gate()  # (the next text, or as many as the rubric says)
     close_gate()
     return f'<tei:body><tei:div corresp="{attr(urn)}">{"".join(parts)}</tei:div></tei:body>'
 

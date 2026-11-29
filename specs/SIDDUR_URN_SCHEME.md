@@ -420,7 +420,7 @@ line, each phrase beside its English. Setting the two side by side phrase by phr
 alignment key on every phrase, and the compiler aligns only on shared `@corresp` URNs.
 
 **The path is the enclosing text's**, not a book's: `<text path>` is the path of the
-`prayer:`, `poem:` or `bible:` URN of the text the phrase is in, with the namespace dropped.
+`prayer:`, `poem:`, `bible:`, `mishnah:` or `talmud:` URN of the text the phrase is in, with the namespace dropped.
 `metsudah:modeh_ani/2` is the second phrase of `prayer:modeh_ani`; `metsudah:psalms/145/4` the
 fourth phrase of `bible:psalms/145`. It never names a volume, so a text Metsudah prints in
 several volumes — Ashrei in the weekday and the Shabbat siddur and in both machzorim — has its

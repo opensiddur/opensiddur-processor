@@ -2,7 +2,8 @@
 
 ``equivalents.yaml`` holds two lists, each entry found by the opening words of a block (compared
 as :func:`util.incipit.words` compares them), optionally only in one leaf, or in any of a list
-of leaves (the same text where each volume prints it):
+of leaves (the same text where each volume prints it); a section's path stands for every leaf in it
+(``First Day`` for ``First Day / 1``, ``First Day / 2``):
 
 - ``texts``: the URN a block opening so is. A text that does the same job as one the collection
   names, and is mostly its words, is that text, whatever rite it is printed in (Sefard
@@ -25,6 +26,7 @@ import yaml
 
 from opensiddur.importer.sefaria.blocks import Heading, Item, Rubric, TextBlock
 from opensiddur.importer.sefaria.markup import plain_text
+from opensiddur.importer.sefaria.source import PATH_SEPARATOR
 from opensiddur.importer.util.incipit import TEXT_PREFIX, words
 
 EQUIVALENTS_FILE = Path(__file__).with_name("equivalents.yaml")
@@ -81,6 +83,16 @@ def _has(block_words: list[str], run: tuple[str, ...]) -> bool:
 
 
 @dataclass(frozen=True)
+class Borrowed:
+    """A leaf the work's Sefaria versions leave empty (or all but empty), given instead from the
+    texts another project holds, by their URNs, after an editorial note saying whose they are."""
+    work: str
+    leaf: str
+    texts: tuple[str, ...]
+    note: str
+
+
+@dataclass(frozen=True)
 class Join:
     opens: tuple[str, ...]
     leaf: str | tuple[str, ...] | None = None
@@ -97,6 +109,16 @@ class Join:
 class Equivalents:
     texts: tuple[Choice, ...] = ()
     joins: tuple[Join, ...] = ()
+    borrowed: tuple[Borrowed, ...] = ()
+
+    def scopes(self) -> set[str]:
+        """The leaves and sections the choices and joins are limited to."""
+        return {name for entry in (*self.texts, *self.joins) if entry.leaf is not None
+                for name in ((entry.leaf,) if isinstance(entry.leaf, str) else entry.leaf)}
+
+    def borrowed_for(self, work: str) -> dict[str, Borrowed]:
+        """The work's borrowed leaves, by leaf."""
+        return {b.leaf: b for b in self.borrowed if b.work == work}
 
     def choice(self, leaf: str, block_words: list[str]) -> Choice | None:
         """The choice a block matches with the longest opening; among those, the one whose text
@@ -117,7 +139,8 @@ class Equivalents:
 def _in_leaf(wanted: str | tuple[str, ...] | None, leaf: str) -> bool:
     if wanted is None:
         return True
-    return leaf == wanted if isinstance(wanted, str) else leaf in wanted
+    return any(leaf == name or leaf.startswith(name + PATH_SEPARATOR)
+               for name in ((wanted,) if isinstance(wanted, str) else wanted))
 
 
 def _leaf(entry: dict) -> str | tuple[str, ...] | None:
@@ -152,7 +175,16 @@ def load_equivalents(path: Path = EQUIVALENTS_FILE) -> Equivalents:
     joins = [Join(_opens(entry, f"{path.name} joins #{n}"), _leaf(entry), entry.get("note", ""),
                   tuple(words(str(entry.get("after", "")))))
              for n, entry in enumerate(data.get("joins") or (), start=1)]
-    return Equivalents(tuple(texts), tuple(joins))
+    borrowed = []
+    for n, entry in enumerate(data.get("borrowed") or (), start=1):
+        where = f"{path.name} borrowed #{n}"
+        texts_ = tuple(str(urn) for urn in entry.get("texts") or ())
+        if not entry.get("work") or not entry.get("leaf") or not texts_ or not entry.get("note"):
+            raise EquivalentsError(f"{where}: a work, a leaf, texts and a note are needed")
+        if not all(urn.startswith(TEXT_PREFIX) for urn in texts_):
+            raise EquivalentsError(f"{where}: texts are text URNs")
+        borrowed.append(Borrowed(str(entry["work"]), str(entry["leaf"]), texts_, str(entry["note"])))
+    return Equivalents(tuple(texts), tuple(joins), tuple(borrowed))
 
 
 def _block_words(block: TextBlock) -> list[str]:
