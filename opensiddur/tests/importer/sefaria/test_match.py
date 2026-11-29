@@ -565,15 +565,15 @@ class TestScriptureVerses(unittest.TestCase):
     def test_a_verse_after_a_citation_formula_of_its_own_phrase_is_found_at_its_own_words(self):
         from opensiddur.importer.sefaria.match import scripture_verses
         # Anna Bekhoach: וְנֶאֱמַר is a phrase of its own before Leviticus 7:37, which the index holds
-        # first with that word in front (the weekday siddur's leviticus_7_37) and then as the Bible
-        # has it: the verse is found at the formula's phrase (not whole, there) and at its own words
-        # after it, which the formula opens anew
+        # first with that word in front (the weekday siddur's leviticus_7_37); a Bible registers the
+        # verse's first half as a scope of its own: the verse is found at the formula's phrase (not
+        # whole, there) and, by its half, at its own words after it, which the formula opens anew
         verse = "זֹאת הַתּוֹרָה לָעֹלָה לַמִּנְחָה וְלַחַטָּאת וְלָאָשָׁם וְלַמִּלּוּאִים וּלְזֶבַח הַשְּׁלָמִים"
         urn = T + "bible:leviticus/7/37"
         index = IncipitIndex()
         index.add(urn, words(f"וְנֶאֱמַר {verse}"))
+        index.add(urn + "/a", words("זֹאת הַתּוֹרָה לָעֹלָה לַמִּנְחָה וְלַחַטָּאת וְלָאָשָׁם"))
         index.bible_words[urn] = tuple(words(verse))
-        index.index_keys(urn, words(verse))
         index.verse_length_of[urn] = 9
         (block,) = [i for i in items("<b>אָנָּא</b> בְּכֹחַ גְּדֻלַּת יְמִינְךָ תַּתִּיר צְרוּרָה", "וְנֶאֱמַר", f"{verse}:")
                     if isinstance(i, TextBlock)]

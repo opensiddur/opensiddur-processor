@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -186,19 +186,12 @@ class IncipitIndex:
         if not urn[len(TEXT_PREFIX):].startswith(INDEXED_NAMESPACES):
             return
         self.incipit_of[urn] = tuple(words[:COLLECTED_WORDS])
-        self.index_keys(urn, words)
-        self.children.setdefault(parent(urn), []).append(urn)
-
-    def index_keys(self, urn: str, words: Sequence[str]) -> None:
-        """Make ``urn`` findable by the opening ``words``: a text's collected opening, or a verse's
-        own words as a Bible holds them, where a prayer book that holds it otherwise (the Metsudah's
-        Leviticus 7:37, which opens with its וְנֶאֱמַר) was read first."""
-        words = list(words)
         for key in _keys(words):
             self.by_incipit.setdefault(key, set()).add(urn)
         key = tuple(words[:INCIPIT_WORDS])
         if len(key) > SHORT_INCIPIT_WORDS:
             self.by_incipit.setdefault(key[:SHORT_INCIPIT_WORDS], set()).add(urn)
+        self.children.setdefault(parent(urn), []).append(urn)
 
     def lookup(self, words: list[str]) -> set[str]:
         for key in _keys(words):
@@ -291,8 +284,6 @@ class IncipitIndex:
                           if "incipits" in data else {})
         index.milestone_scoped = set(data.get("milestone_scoped", ())) if "incipits" in data else set()
         index.bible_words = {urn: tuple(words) for urn, words in data.get("bible_words", {}).items()}
-        for urn, words in index.bible_words.items():
-            index.index_keys(urn, words)  # (found by the Bible's words too, as when it was built)
         index.verse_length_of = dict(data.get("verse_length_of", {}))
         index.open_with_parts()
         return index
@@ -333,7 +324,6 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
                 own_words = tuple(collected[:COLLECTED_WORDS if own is None else own])
                 if len(own_words) >= SHORT_INCIPIT_WORDS and own_words != index.own_opening(urn):
                     index.bible_words[urn] = own_words
-                    index.index_keys(urn, own_words)  # (found by the Bible's words too)
                 set_length(urn, own)
             return
         index.add(urn, collected)
@@ -566,8 +556,7 @@ def build_incipit_index(project_directory: Path = PROJECT_DIRECTORY,
 #: 12: a verse's own words and length are the Bible's, its length counted however long; a ketiv
 #:     is not indexed; a Bible's note anchors do not end words, and only the first of its
 #:     options is read.
-#: 13: a verse a prayer book holds otherwise is found by the Bible's words too.
-INDEX_VERSION = 13
+INDEX_VERSION = 12
 
 
 def index_signature(project_directory: Path, exclude: Collection[Path] = ()) -> str:
