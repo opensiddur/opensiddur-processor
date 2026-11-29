@@ -227,19 +227,23 @@ misframed screenshots and provisional manifests remain historical evidence.
 
 ## Closing Pesuqei deZimrah installment: scans64–81
 
-- [x] Scope18 physical pages from Yehi Khevod through Nishmat; Yishtabach on82 starts the next batch.
-- [x] Cache and fully decode originals, overlapping bands and fine-point strips outside Git.
-- [x] Identify shared Hebrew/English physical scans80–81; do not infer language from parity.
-- [x] Complete primary and blind independent image readings (user-selected Sol/medium fallback after Claude output blocks).
-- [ ] Close source adjudication: human questions1024 and1025 remain; source-closure reader is checking the complete batch.
-- [x] Preserve biblical citations as notes and English linkage cues as evidence in the prospective recipe.
-- [x] Audit174 actual correspondences using canonical Bible and registered-context/numeric-descendant rules; no new identities.
-- [x] Verify Hebrew-only150:6 repetition and KiVaSus, earlier translation gaps, and unchanged Night output prospectively.
-- [x] Implement and prospectively validate43 XML documents extending the existing Shacharit section.
-- [ ] Approve and write production XML only after current source and recipe approval hashes are bound.
-- [x] Independently approve current prospective code, guidelines, alignment and order; retain the two human source gates.
-- [x] Pass prospective schema, names, features, registry, reference,27-case settings matrix and37 affected-code tests plus16 subtests.
-- [ ] Independently approve frozen PDF/HTML with cross-batch and mixed-page provenance checks.
-- [ ] Record complete-scan acceptance before resuming82.
+- [x] Inventory18 physical pages through Nishmat, Shokhen Ad, Befi and Uvemaqhalot; identify both languages on scans80–81.
+- [x] Complete primary and blind independent image readings, with the user-selected Sol/medium fallback.
+- [x] Close human1024/1025 as printing blemishes; independently approve exact source and recipe hashes.
+- [x] Preserve biblical citation notes, source alternatives and English translation gaps; reuse174 actual canonical correspondences.
+- [x] Generate and validate43 production XML documents (40 witnesses and3 service spines); independently verify817 protected files.
+- [x] Independently approve code, guidelines, alignment, recitation order and conditions; pass37 focused tests plus16 subtests.
+- [x] Pass schema, names, features, registry and reference checks, plus27 server and27 browser settings cases.
+- [x] Freeze and independently approve six PDFs and four HTML exports; check all290 PDF pages mechanically and376 source links, with contact overviews and targeted visual samples.
+- [x] Close source-link, mixed-page provenance, Contents/bookmark and inherited bilingual-annotation checks without changing frozen exports.
+- [x] Regenerate global inventory metadata and independently verify all385 rows, unchanged facsimile URLs and unchanged367 other rows.
+- [x] Record complete-scan acceptance before advancing.
 
-Current accepted coverage is63/385. The64–81 source sweep is conditionally approved; human1024/1025 and final production/export acceptance remain.
+Current accepted coverage is81/385, with304 scans remaining. Resume at scan82
+(Yishtabach). Exact approvals, review scopes, preserved presentation limitations
+and artifact hashes live in `batches/pesuqei_close_s64_s81/acceptance.json` and
+`qa/accepted_artifacts.json` in the source repository. Hebrew documentary output
+retains its existing settings selecting citation annotations from both editions.
+Night compiled XML remains byte-identical; PDF byte-identity is not claimed.
+Exporter PR349 is merged and integrated; remaining merge order is processor331,
+then projects110. No additional exporter fix is required for this batch.
