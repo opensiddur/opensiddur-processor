@@ -4789,7 +4789,7 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
                                       layout=layout, order=order)
                     self.assertEqual(1, body.count(r'\label{he-page}'))
                     self.assertEqual(1, body.count(r'\label{en-page}'))
-                    self.assertRegex(body, r'\\label\{he-page\}\s*\\label\{en-page\}')
+                    self.assertRegex(body, r'\\label\{he-page\}\s*\\phantomsection\\label\{en-page\}')
 
     def test_page_label_on_an_untranslated_side_survives_with_its_commentary(self):
         anchor = '<tei:anchor type="page-label" n="other-page"/>'
