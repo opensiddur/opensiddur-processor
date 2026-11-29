@@ -317,3 +317,14 @@ Accepted coverage is 147 of 385. Begin the next batch at scan 148.
 - [x] Bind the exact approvals, readings, and artifacts to the source acceptance record.
 
 Accepted coverage is 162 of 385. Begin the next batch at scan 163 with Uvekhen Tzaddiqim.
+
+
+## Uvekhen Tzaddiqim through Haftarah (scans 163–189)
+
+- [x] Review all 27 leaves and preserve the Hebrew-only Amidah close (163–165).
+- [x] Complete 38 paired Avinu Malkenu petitions and encode the separately selectable Fürth order.
+- [x] Preserve the Frankfurt omission, two threefold recitations, five aliyot, Maftir, and the reading of Jeremiah 31:2–20 (printed English verses 1–19).
+- [x] Validate the source encoding and the exact final Hebrew documentary, parallel documentary, and expanded PDF and HTML.
+- [x] Bind the independently approved artifacts and the source/encoding evidence to the acceptance record.
+
+Accepted coverage is 189 of 385 scans. Start at scan 190 with Seder HaTeqiot.

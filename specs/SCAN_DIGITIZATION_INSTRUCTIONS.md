@@ -119,6 +119,15 @@ to other editions; apply the edition-specific decisions below only to this book.
   Keep speaker/how descriptions distinct from directives. In a shared expanded
   sequence, deduplicate identical same-language facing-page rubrics; preserve
   differing source roles. Omit scopes that have no counterpart content.
+- When parallel text resumes after an untranslated stretch, bind its headings
+  and opening rubrics to a paired structural transclusion. Loose material on
+  the other witness can otherwise print before the Hebrew-only stretch in the
+  PDF, even when HTML looks correct. Correspond multiple separately alignable
+  blessing or preface paragraphs at their actual boundaries, and check the
+  first row after Hebrew-only rubrics in both outputs.
+- For a fully evidenced main sequence and a named local alternative, a reader
+  setting can select the main order in the generic PDF while leaving the
+  alternate selectable in HTML. Verify the default route and the override.
 
 ## Page directions and expanded recitation
 
