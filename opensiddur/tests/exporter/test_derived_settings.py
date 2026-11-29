@@ -91,6 +91,24 @@ class TestDerivedSettingsFramework(unittest.TestCase):
                 self.assertIs(entry.value, True)
                 self.assertEqual(entry.source, "derived")
 
+    def test_performance_rubrics_default_to_absent(self):
+        recalculate_derived_settings(self.linear_data, trigger=SettingChangeTrigger.INIT)
+        default = get_active_setting_entry(
+            self.linear_data, "opensiddur:paratext", "performance-rubrics")
+        self.assertIs(default.value, False)
+        self.assertEqual(default.source, "derived")
+
+    def test_declared_performance_rubrics_win_over_default(self):
+        self.linear_data.conditional_settings.append(
+            self._entry(INIT_DECLARE_ID, "opensiddur:paratext", "performance-rubrics",
+                        True, source="init")
+        )
+        recalculate_derived_settings(self.linear_data, trigger=SettingChangeTrigger.INIT)
+        selected = get_active_setting_entry(
+            self.linear_data, "opensiddur:paratext", "performance-rubrics")
+        self.assertIs(selected.value, True)
+        self.assertEqual(selected.source, "init")
+
     def test_declared_paratext_wins_over_default(self):
         self.linear_data.conditional_settings.append(
             self._entry(INIT_DECLARE_ID, "opensiddur:paratext", "include", False, source="init")

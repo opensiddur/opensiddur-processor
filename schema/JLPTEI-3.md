@@ -1877,6 +1877,13 @@ settings. Both features **default to true**: a volume that declares nothing keep
 it, and one leaves it out by declaring `false`. An electronic book leaves both to its
 reader.
 
+The separate binary `opensiddur:paratext/performance-rubrics` defaults to
+`false`. Use it only for witness-specific role labels that fall within a
+reusable prayer or stanza and cannot move outside without altering its order
+or alignment. Gate the label alone, and declare the feature locally around
+the source's performance sequence. Other transclusions get the prayer
+without those labels. Ordinary service directions stay in the service spine.
+
 
 Which service a text belongs to is given by `opensiddur:service-time`. It is derived from the
 date and the time of day when a date, a time and a location are declared (`musaf` and `neila`
