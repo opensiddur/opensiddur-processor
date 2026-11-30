@@ -1884,6 +1884,14 @@ or alignment. Gate the label alone, and declare the feature locally around
 the source's performance sequence. Other transclusions get the prayer
 without those labels. Ordinary service directions stay in the service spine.
 
+```xml
+<tei:fs type="opensiddur:paratext">
+   <tei:f name="performance-rubrics">
+      <tei:binary value="true"/>
+   </tei:f>
+</tei:fs>
+```
+
 
 Which service a text belongs to is given by `opensiddur:service-time`. It is derived from the
 date and the time of day when a date, a time and a location are declared (`musaf` and `neila`
