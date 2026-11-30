@@ -235,7 +235,12 @@ Each text's URN, in order of preference:
      that rubric, not a second rubric: the first printing's goes under the negation of the
      printings that word it otherwise, each other wording after it under its printings, as a
      phrase's wordings do. Rubrics are compared with case, punctuation, pointing and the book's
-     own spelling variants (Chazan, Chazzan) set aside, so those are not wordings. The Hebrew
+     own spelling variants (Chazan, Chazzan) set aside, so those are not wordings. A printing
+     that leaves out the phrases just before its rubric is compared with the first printing's
+     rubrics before those phrases too, and a wording is placed where the first printing's
+     rubric is. Where a printing prints two shared phrases one after the other with no rubric
+     between, and the first printing prints an instruction there, that instruction goes under the
+     negation of the printing. The Hebrew
      file carries none of a later printing's English, and never prints a later rubric whose
      Hebrew the first printing prints there (its conditionals are numbered apart, `later_N`, so
      the two languages' shared ids agree); a rubric reworded in Hebrew too is conditional in

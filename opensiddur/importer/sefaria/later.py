@@ -128,6 +128,9 @@ class LaterEnglish:
     #: the shared phrase number a rubric comes before -> the key (``rubric_key``) of a rubric
     #: the first printing prints there -> the later printings' wordings of it
     rewordings: dict[int | None, dict[tuple[str, ...], list[LaterRubric]]] = field(default_factory=dict)
+    #: the shared phrase number a rubric the first printing prints comes before -> its key -> the
+    #: later printings that print the shared phrase before it and that one, with no rubric between
+    unprinted: dict[int, dict[tuple[str, ...], list[str]]] = field(default_factory=dict)
     #: the footnotes later printings set on the text's heading (``after`` unused)
     head_footnotes: list[LaterFootnote] = field(default_factory=list)
     #: the shared phrase number a rubric the first printing prints too comes before -> the
@@ -136,12 +139,19 @@ class LaterEnglish:
 
     def __bool__(self) -> bool:
         return bool(self.wordings or self.absorbed or self.footnotes or self.rubrics or self.head_footnotes
-                    or self.rubric_footnotes or self.rewordings)
+                    or self.rubric_footnotes or self.rewordings or self.unprinted)
 
     def rewordings_of(self, before: int | None, pair: Pair) -> list[LaterRubric]:
         """The later printings' wordings of ``pair``, a rubric the first printing prints before
         the shared phrase ``before``."""
         return self.rewordings.get(before, {}).get(rubric_key(pair.en), [])
+
+    def unprinted_at(self, before: int | None, pair: Pair) -> list[str]:
+        """The later printings that print no rubric where the first printing prints ``pair``,
+        before the shared phrase ``before`` (``unprinted``)."""
+        if before is None:
+            return []
+        return self.unprinted.get(before, {}).get(rubric_key(pair.en), [])
 
     def differing(self, number: int) -> list[str]:
         """The printings that word phrase ``number`` otherwise, or absorb it into an earlier one."""
@@ -257,6 +267,46 @@ def _rubrics_before(block: TextBlock, pairing: list[tuple[int, ...]]) -> dict[in
     return out
 
 
+def _omitted_before(pairing: Sequence[tuple[int, ...]], first_numbers: Sequence[int]) -> dict[int | None, list[int]]:
+    """For each shared phrase a printing's rubric may come before (as ``_rubrics_before`` keys
+    them; None: after the last), the first printing's phrase numbers just before it that the
+    printing does not print -- a variant's omitted phrases, in order. A rubric the printing
+    prints before the shared phrase stands where the first printing prints a rubric before any of
+    them, since those rubrics are written outside the omitted phrases' conditionals."""
+    out: dict[int | None, list[int]] = {}
+    last: int | None = None
+    for numbers in pairing:
+        if not numbers:
+            continue
+        out[numbers[0]] = [n for n in first_numbers if (last is None or n > last) and n < numbers[0]]
+        last = max(numbers) if last is None else max(last, *numbers)
+    out[None] = [n for n in first_numbers if last is None or n > last]
+    return out
+
+
+def _adjacent_to_previous(block: TextBlock, pairing: Sequence[tuple[int, ...]],
+                          first_numbers: Sequence[int]) -> list[int]:
+    """The shared phrase numbers before which the printing visibly prints no rubric: the pair
+    just before the phrase in the printing's block is the first printing's phrase just before
+    it, each standing for that one phrase alone (a repeat lined otherwise, or a variant's own
+    words between, are not this). A rubric the first printing prints before such a phrase is
+    not printed at this printing."""
+    before: dict[int, int] = {n: first_numbers[k - 1] for k, n in enumerate(first_numbers) if k}
+    out: list[int] = []
+    numbers = iter(pairing)
+    previous: tuple[int, ...] | None = None
+    for pair in block.pairs:
+        if not is_phrase(pair):
+            previous = None
+            continue
+        shared = next(numbers)
+        if (len(shared) == 1 and previous is not None and len(previous) == 1
+                and before.get(shared[0]) == previous[0]):
+            out.append(shared[0])
+        previous = shared
+    return out
+
+
 def _add(groups: dict, key, printing: str) -> None:
     groups.setdefault(key, []).append(printing)
 
@@ -278,7 +328,6 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
 
     by_number = dict(zip(first_numbers, first.phrases))
     first_rubric_pairs = _rubrics_before(first, [(n,) for n in first_numbers])
-    first_rubrics = {anchor: [rubric_key(p.en) for p in pairs] for anchor, pairs in first_rubric_pairs.items()}
     first_head_notes = {_note_words(n) for _, n in _footnotes(first.head.en)} if first.head is not None else set()
     wordings: dict[tuple[tuple[int, ...], tuple[str, ...]], list[str]] = {}
     wording_nodes: dict[tuple[tuple[int, ...], tuple[str, ...]], tuple[Node, ...]] = {}
@@ -294,6 +343,8 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     head_notes: dict[tuple[str, ...], list[str]] = {}
     head_note_nodes: dict[tuple[str, ...], Footnote] = {}
     rubric_notes: dict[tuple[int | None, tuple[str, ...]], list[str]] = {}
+    #: (anchor, the first printing's rubric's key) -> the printings that print no rubric there
+    unprinted: dict[tuple[int, tuple[str, ...]], list[str]] = {}
     rubric_note_nodes: dict[tuple[int | None, tuple[str, ...]], Footnote] = {}
     order: list[str] = []
     for printing in printings:
@@ -336,12 +387,18 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                     key = (number, after - start, text)
                     _add(footnotes, key, printing.name)
                     footnote_nodes.setdefault(key, note)
+        omitted = _omitted_before(pairing, first_numbers)
         for before, pairs in _rubrics_before(printing.block, pairing).items():
-            # The first printing's rubrics here that are not condition rubrics, each a wording
-            # one of this printing's rubrics may stand for, once.
-            # A rubric this printing also prints as it is is not a wording of another.
+            # The first printing's rubrics here -- before this shared phrase, or before any of
+            # the first printing's phrases just before it that this printing omits, which are
+            # written outside those phrases' conditionals -- each with the anchor it stands at.
+            # Those that are not condition rubrics are each a wording one of this printing's
+            # rubrics may stand for, once. A rubric this printing also prints as it is is not a
+            # wording of another.
+            anchors: list[int | None] = [*omitted.get(before, []), before]
+            here = [(anchor, p) for anchor in anchors for p in first_rubric_pairs.get(anchor, [])]
             own = {rubric_key(p.en) for p in pairs}
-            unclaimed = [p for p in first_rubric_pairs.get(before, [])
+            unclaimed = [(anchor, p) for anchor, p in here
                          if rubric_key(p.en) and rubric_key(p.en) not in own
                          and rubric_condition(table, p) is None]
             for pair in pairs:
@@ -349,31 +406,40 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                 if not text or rubric_condition(table, pair) is not None:
                     continue
                 hebrew = rubric_key(pair.he)
-                hebrew_printed[(before, text)] = bool(hebrew) and any(
-                    rubric_key(p.he) == hebrew for p in first_rubric_pairs.get(before, []))
-                if text in first_rubrics.get(before, []):
+                same = next(((anchor, p) for anchor, p in here if rubric_key(p.en) == text), None)
+                if same is not None:
                     # (the first printing's rubric, with a footnote of this printing's)
-                    same = next(p for p in first_rubric_pairs[before] if rubric_key(p.en) == text)
-                    had = {_note_words(n) for _, n in _footnotes(same.en)}
+                    anchor, same_pair = same
+                    had = {_note_words(n) for _, n in _footnotes(same_pair.en)}
                     for _, note in _footnotes(pair.en):
                         words_ = _note_words(note)
                         if words_ and words_ not in had:
-                            _add(rubric_notes, (before, words_), printing.name)
-                            rubric_note_nodes.setdefault((before, words_), note)
+                            _add(rubric_notes, (anchor, words_), printing.name)
+                            rubric_note_nodes.setdefault((anchor, words_), note)
                     continue
-                first_pair = max(unclaimed, key=lambda p: _overlap(rubric_key(p.en), text),
-                                 default=None)
+                anchor, first_pair = max(unclaimed, key=lambda item: _overlap(rubric_key(item[1].en), text),
+                                         default=(before, None))
                 if first_pair is not None and _overlap(rubric_key(first_pair.en), text) > 0:
-                    # Worded otherwise: a wording of the first printing's rubric here that
-                    # shares most words with it.
-                    unclaimed.remove(first_pair)
-                    key = (before, rubric_key(first_pair.en), text)
+                    # Worded otherwise: a wording of the first printing's rubric that shares
+                    # most words with it, anchored where the first printing's is.
+                    unclaimed.remove((anchor, first_pair))
+                    key = (anchor, rubric_key(first_pair.en), text)
                     _add(rewordings, key, printing.name)
                     rewording_pairs.setdefault(key, (first_pair, pair))
-                    continue
-                key = (before, text)
-                _add(rubrics, key, printing.name)
-                rubric_pairs.setdefault(key, pair)
+                else:
+                    anchor = before
+                    key = (before, text)
+                    _add(rubrics, key, printing.name)
+                    rubric_pairs.setdefault(key, pair)
+                hebrew_printed[(anchor, text)] = bool(hebrew) and any(
+                    rubric_key(p.he) == hebrew for p in first_rubric_pairs.get(anchor, []))
+        for anchor in _adjacent_to_previous(printing.block, pairing, first_numbers):
+            # The first printing's rubrics before a phrase this printing prints right after the
+            # phrase before it, with no rubric between: not printed at this printing (a
+            # condition rubric apart, which gates the first printing's phrases).
+            for p in first_rubric_pairs.get(anchor, []):
+                if rubric_key(p.en) and rubric_condition(table, p) is None:
+                    _add(unprinted, (anchor, rubric_key(p.en)), printing.name)
         head = printing.block.head
         if head is not None and first.head is not None and english_words(head.en) == english_words(first.head.en):
             for _, note in _footnotes(head.en):
@@ -397,6 +463,8 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     for key, names in rubrics.items():
         found.rubrics.setdefault(key[0], []).append(
             LaterRubric(rubric_pairs[key], tuple(names), same_hebrew=hebrew_printed[(key[0], key[1])]))
+    for key, names in unprinted.items():
+        found.unprinted.setdefault(key[0], {})[key[1]] = names
     for key, names in rewordings.items():
         first_pair, pair = rewording_pairs[key]
         found.rewordings.setdefault(key[0], {}).setdefault(key[1], []).append(
@@ -405,6 +473,7 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     involved |= {p for f in found.footnotes.values() for x in f for p in x.printings}
     involved |= {p for r in found.rubrics.values() for x in r for p in x.printings}
     involved |= {p for by_key in found.rewordings.values() for r in by_key.values() for x in r for p in x.printings}
+    involved |= {p for by_key in found.unprinted.values() for names in by_key.values() for p in names}
     involved |= {p for x in found.head_footnotes for p in x.printings}
     involved |= {p for r in found.rubric_footnotes.values() for x in r for p in x.printings}
     found.printings = [name for name in order if name in involved]

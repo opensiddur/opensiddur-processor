@@ -906,10 +906,11 @@ class _TextWriter:
         return (f'<j:conditional xml:id="{xml_id}"><j:none>{when}</j:none></j:conditional>'
                 f'{words_xml}<j:endConditional target="#{xml_id}"/>')
 
-    def rubric(self, pair: Pair, rewordings: Sequence[LaterRubric] = ()) -> None:
+    def rubric(self, pair: Pair, rewordings: Sequence[LaterRubric] = (), unprinted: Sequence[str] = ()) -> None:
         """A rubric of the text's own (its first printing's). ``rewordings`` are the later
-        printings' wordings of it (``later.LaterEnglish.rewordings``): it is then written under
-        the negation of the printings that reword it, each wording after it under its printings.
+        printings' wordings of it (``later.LaterEnglish.rewordings``), ``unprinted`` the later
+        printings that print no rubric where it stands (``LaterEnglish.unprinted``): it is then
+        written under the negation of those printings, each wording after it under its printings.
 
         A rubric is not the phrase before it. The phrase is closed in both languages, whichever
         the rubric is printed in, so that the two divide alike; a verse is not: the verses and
@@ -921,7 +922,7 @@ class _TextWriter:
         if found is None and current is not None and current[2] is None:
             # A rubric between a condition rubric and the first words it governs ("Chazzan:",
             # an explanation) leads into the passage: the conditional stays open.
-            xml = self._rubric_xml(pair, rewordings)
+            xml = self._rubric_xml(pair, rewordings, unprinted)
             if xml:
                 self.parts.append(xml)
             return
@@ -938,21 +939,22 @@ class _TextWriter:
             self.open_calendar(pair, found.when, getattr(found, "through", ()), otherwise,
                                getattr(found, "source", ""))
             return
-        xml = self._rubric_xml(pair, rewordings)
+        xml = self._rubric_xml(pair, rewordings, unprinted)
         if xml:
             self.parts.append(xml)
 
-    def _rubric_xml(self, pair: Pair, rewordings: Sequence[LaterRubric]) -> str:
+    def _rubric_xml(self, pair: Pair, rewordings: Sequence[LaterRubric], unprinted: Sequence[str] = ()) -> str:
         """A rubric in this language, with the later printings' wordings of it: the first
-        printing's under the negation of the printings that word it otherwise in this language,
-        each wording under its printings, whitespace between. In Hebrew, a wording whose Hebrew
-        is the first printing's is not a wording, and the rubric stays as printed."""
+        printing's under the negation of the printings that word it otherwise in this language
+        and of those that print no rubric there (``unprinted``), each wording under its
+        printings, whitespace between. In Hebrew, a wording whose Hebrew is the first printing's
+        is not a wording, and the rubric stays as printed."""
         xml = rubric_xml(pair, self.lang, self.notes)
         others = [r for r in rewordings if not (self.lang == "he" and r.same_hebrew)
                   and rubric_xml(r.pair, self.lang, self.notes)]
-        if not others:
+        if not others and not (unprinted and xml):
             return xml
-        names = list(dict.fromkeys(name for r in others for name in r.printings))
+        names = list(dict.fromkeys([*unprinted, *(name for r in others for name in r.printings)]))
         parts = [self._conditional(self._not_printed_at(names), xml)] if xml else []
         parts += [self._conditional(self._printed_at(r.printings), rubric_xml(r.pair, self.lang, self.notes))
                   for r in others]
@@ -1356,7 +1358,8 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
                     # (a verse of unknown length, which no sof pasuq ended: the rubric ends it)
                     writer.end_phrase()
                     writer.verse(None)
-                writer.rubric(pair, writer.later.rewordings_of(anchors[at], pair))
+                writer.rubric(pair, writer.later.rewordings_of(anchors[at], pair),
+                              writer.later.unprinted_at(anchors[at], pair))
             continue
         number = next(numbers)
         position += 1

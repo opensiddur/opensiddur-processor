@@ -139,6 +139,60 @@ class TestLaterEnglish(unittest.TestCase):
         self.assertEqual(list(found.rubrics), [3])
         self.assertEqual(found.rewordings, {})
 
+    def test_a_rubric_before_a_phrase_the_variant_omits_is_reworded_where_the_first_printings_is(self):
+        # the first printing's rubric comes before its second phrase; the variant omits that
+        # phrase, so its rubric comes before the third -- a wording of the first printing's,
+        # anchored where the first printing's is, not a rubric added before the third
+        long = ("", "<small>If you forgot to say this, and became aware before the blessing, say it then.</small>")
+        short = ("", "<small>If you forgot to say this, see page 000.</small>")
+        first = [FIRST[0], long, FIRST[1], FIRST[2]]
+        variant = [FIRST[0], short, FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(variant), [1, 3])])
+        self.assertEqual(found.rubrics, {})
+        (wording,) = found.rewordings_of(2, pairs(first)[1])
+        self.assertEqual((wording.printings, wording.rewords), (("p",), pairs(first)[1]))
+        self.assertEqual(plain_text(wording.pair.en), "If you forgot to say this, see page 000.")
+        self.assertFalse(wording.same_hebrew)
+        # the same rubric printed again before the third is not added either
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block([FIRST[0], long, FIRST[2]]), [1, 3])])
+        self.assertFalse(found)
+        # a variant omitting the first printing's last phrases: a rubric after its last is
+        # compared with the first printing's rubrics before those phrases too
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block([FIRST[0], short]), [1])])
+        self.assertEqual(found.rubrics, {})
+        self.assertEqual(list(found.rewordings), [2])
+
+    def test_a_rubric_before_an_omitted_phrase_in_hebrew_too_is_the_hebrew_there(self):
+        first = [FIRST[0], ("<small>אם שכח</small>", "<small>If you forgot, say it then.</small>"), FIRST[1], FIRST[2]]
+        variant = [FIRST[0], ("<small>אם שכח</small>", "<small>If you forgot, see page 000.</small>"), FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(variant), [1, 3])])
+        (wording,) = found.rewordings_of(2, pairs(first)[1])
+        self.assertTrue(wording.same_hebrew)
+
+    def test_a_rubric_the_printing_omits_between_shared_phrases_is_not_printed_there(self):
+        rubric = ("<small>הקהל</small>", "<small>The congregation says:</small>")
+        first = [FIRST[0], rubric, FIRST[1], FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(FIRST)), Printing("q", block(FIRST))])
+        self.assertTrue(found)
+        self.assertEqual(found.unprinted_at(2, pairs(first)[1]), ["p", "q"])
+        self.assertEqual(found.printings, ["p", "q"])
+        self.assertEqual((found.rubrics, found.rewordings), ({}, {}))
+        # a printing with a rubric of its own there prints one: not unprinted (a wording)
+        other = [FIRST[0], ("", "<small>The congregation responds:</small>"), FIRST[1], FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(other))])
+        self.assertEqual(found.unprinted, {})
+        self.assertEqual(list(found.rewordings), [2])
+        # a variant with words of its own between the two phrases does not show the rubric absent
+        own = [FIRST[0], ("מִלִּים אֲחֵרוֹת", "other words"), FIRST[1], FIRST[2]]
+        self.assertFalse(later_english(block(first), [1, 2, 3], [Printing("p", block(own), [1, 4, 2, 3])]))
+        # nor a repeat lining the two phrases as one paragraph
+        lined = [("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "Blessed are You, Adonoy our God, King of the universe"), FIRST[2]]
+        self.assertEqual(later_english(block(first), [1, 2, 3], [Printing("p", block(lined))]).unprinted, {})
+        # nor is a rubric before the printing's first phrase, or a condition rubric, unprinted
+        table = Conditions(rubrics=(RubricCondition(re.compile("^On Sunday:"), {"day-of-week": {"hebrew-day": 1}}),))
+        leading = [("", "<small>Stand.</small>"), FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
+        self.assertFalse(later_english(block(leading), [1, 2, 3], [Printing("p", block(FIRST))], table))
+
     def test_a_rubric_worded_otherwise_in_hebrew_too_is_a_hebrew_wording(self):
         two = [FIRST[0], ("<small>שתי שורות בלחש</small>", "<small>Two lines silently:</small>"), FIRST[1], FIRST[2]]
         three = [FIRST[0], ("<small>שלוש שורות בלחש</small>", "<small>Three lines silently:</small>"), FIRST[1], FIRST[2]]
@@ -359,6 +413,31 @@ class TestTextBodyLater(unittest.TestCase):
         self.assertEqual([n.xpath("string()") for n in he.xpath("//tei:body//tei:note", namespaces=NS)], ["יש להפסיק"])
         self.assertEqual(he.xpath("//j:conditional", namespaces=NS), [])
         self.assertEqual(he_xml.count('<tei:milestone unit="phrase"/>'), xml.count('<tei:milestone unit="phrase"/>'))
+
+    def test_a_rubric_a_printing_omits_is_under_the_negation_of_that_printing(self):
+        first = [FIRST[0], ("<small>הקהל</small>", "<small>The congregation says:</small>"), FIRST[1], FIRST[2]]
+        later = later_english(block(first), [1, 2, 3], [Printing("p", block(FIRST))])
+        for lang, words in (("en", "The congregation says:"), ("he", "הקהל")):
+            tree, xml = self.body(later, lang, segments=first)
+            (note,) = tree.xpath("//tei:body//tei:note", namespaces=NS)
+            self.assertEqual(note.xpath("string()"), words)
+            opener = note.getprevious()
+            self.assertEqual(opener.tag, f"{{{NS['j']}}}conditional")
+            self.assertEqual(opener.xpath(".//tei:f/@name", namespaces=NS), [C + "prayer:test_text/p"])
+            self.assertEqual(opener.xpath(".//tei:binary/@value", namespaces=NS), ["false"])
+            self.assertEqual(note.getnext().tag, f"{{{NS['j']}}}endConditional")
+            self.assertLess(xml.index('metsudah:test_text/1"'), xml.index(words))
+            self.assertLess(xml.index(words), xml.index('metsudah:test_text/2"'))
+        # with a wording of another printing's: one negation of both, then the wording
+        other = [FIRST[0], ("<small>הקהל</small>", "<small>The congregation responds:</small>"), FIRST[1], FIRST[2]]
+        later = later_english(block(first), [1, 2, 3], [Printing("p", block(FIRST)), Printing("q", block(other))])
+        tree, _ = self.body(later, segments=first)
+        notes = tree.xpath("//tei:body//tei:note", namespaces=NS)
+        self.assertEqual([n.xpath("string()") for n in notes], ["The congregation says:", "The congregation responds:"])
+        self.assertEqual(notes[0].getprevious().xpath(".//tei:f/@name", namespaces=NS),
+                         [C + "prayer:test_text/p", C + "prayer:test_text/q"])
+        self.assertEqual(notes[0].getprevious().xpath(".//tei:binary/@value", namespaces=NS), ["false", "false"])
+        self.assertEqual(notes[1].getprevious().xpath(".//tei:f/@name", namespaces=NS), [C + "prayer:test_text/q"])
 
     def test_a_rubric_reworded_in_hebrew_too_is_conditional_in_hebrew(self):
         two = [FIRST[0], ("<small>שתי שורות בלחש</small>", "<small>Two lines silently:</small>"), FIRST[1], FIRST[2]]
