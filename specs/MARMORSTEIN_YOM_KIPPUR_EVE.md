@@ -34,3 +34,26 @@ Nedarim from scan 7. Survey the continuation before setting the next batch
 boundary. Scope later rites and conditions from the printed directions, not
 from the Rosh ha-Shanah books. Keep review evidence under
 `sources/marmorstein_yom_kippur_eve/batches/` in sourcetexts.
+
+## Kapparot and Hattarat Nedarim (scans 5–9)
+
+- Scan 5 has no printed number. Scans 6–9 bear 2–5. All five belong to
+  the same Hebrew documentary sequence. Their English is instructional, not
+  a facing translation. Preserve the Hebrew terms embedded within those
+  instructions and the English footnote in the Hebrew witness. Preserve
+  running heads and duplicate folio positions in the reading evidence.
+- The seven selected verses from Psalms 107 and the two from Job 33
+  keep their canonical prayer-local milestones and biblical source boundaries.
+  The introductory `בני אדם` is outside the verse quotation.
+- The first rubric directs three readings of the verse series. The seven
+  fowl formulas are alternatives, not a continuation or seven recitations.
+  An unspecified `opensiddur:practice/kapparot-formula` yields all seven with
+  their source rubrics. Supplying a value shows only the corresponding formula.
+  Keep scan 6 only if it supplies the selected formula. The scan-5 footnote
+  belongs only to the self formula and is selected in both documentary outputs.
+- Hattarat Nedarim has one unbroken requester paragraph across three scans,
+  a reply recited three times, and a notice recited once. The printed text
+  contains no direction to another page. Mark the Aramaic clauses as
+  `arc-Hebr` without changing their writing direction.
+- The first Minḥah text begins at scan 10. Do not create a complete expanded
+  evening route from these preparatory passages alone.

@@ -1,11 +1,16 @@
 import unittest
 
+from lxml import etree
 from opensiddur.importer.marmorstein_yom_kippur_eve import (
     IDENTIFIER,
     PROJECTS,
     ROOT_URN,
 )
 from opensiddur.importer.marmorstein_yom_kippur_eve.build import opening_document
+from opensiddur.importer.marmorstein_yom_kippur_eve.preparation import (
+    flatten,
+    text_with_divine_names,
+)
 
 TEI = 'http://www.tei-c.org/ns/1.0'
 J = 'http://jewishliturgy.org/ns/jlptei/2'
@@ -43,3 +48,16 @@ class TestOpeningWitness(unittest.TestCase):
         layout = {'1': {'main': [0], 'bylines': [[0]], 'imprint': [2]}}
         with self.assertRaisesRegex(ValueError, 'cover each printed line once'):
             opening_document('en', [page], layout)
+
+
+class TestPreparationEncoding(unittest.TestCase):
+    def test_print_reflow_keeps_maqaf_but_does_not_merge_other_words(self):
+        block = {'lines': ['אָב־', 'בֵּן', 'גַּן']}
+        self.assertEqual('אָב־בֵּן גַּן', flatten(block))
+
+    def test_only_entire_divine_name_tokens_are_marked(self):
+        node = etree.Element(f'{{{TEI}}}p', nsmap=NS)
+        words = 'מִיּיָ אֶל־יְיָ לַייָ חַיִּים'
+        text_with_divine_names(node, words)
+        self.assertEqual(words, ''.join(node.itertext()))
+        self.assertEqual(['יְיָ', 'ייָ'], node.xpath('j:divineName/text()', namespaces=NS))

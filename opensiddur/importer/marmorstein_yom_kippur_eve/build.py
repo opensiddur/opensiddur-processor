@@ -1,8 +1,4 @@
-"""Build the opening documentary witnesses from adjudicated image readings.
-
-This builder writes a volume-specific index.xml. It never writes
-earlier volumes. The liturgical body is assembled separately after its source review.
-"""
+"""Build the documentary witnesses from adjudicated image readings."""
 import argparse
 import hashlib
 import json
@@ -24,6 +20,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
+from .preparation import BATCH, preparation_documents
 
 
 def source_lines(parent, lines, indices):
@@ -137,6 +134,18 @@ def main(argv=None):
     documents = {lang: opening_document(lang, reading['pages'], layouts) for lang in PROJECTS}
     targets = [(args.project_directory/PROJECTS[lang]/'index.xml', root)
                for lang, root in documents.items()]
+    preparation = source/BATCH/'resolved.json'
+    if preparation.is_file():
+        data = json.loads(preparation.read_text(encoding='utf-8'))
+        documents['he'].find(f'.//{{{TEI}}}edition').text = (
+            'Documentary transcription. Per-scan acceptance and review evidence are recorded '
+            'in sources/marmorstein_yom_kippur_eve/batches/.'
+        )
+        gate = json.loads((preparation.parent/'checklist.json').read_text(encoding='utf-8'))
+        if hashlib.sha256(preparation.read_bytes()).hexdigest() != gate['gates']['adjudication']['resolved_sha256']:
+            raise ValueError('Stale preparation-rite adjudication hash')
+        targets.extend((args.project_directory/PROJECTS['he']/name, root)
+                       for name, root in preparation_documents(documents['he'], data).items())
     for path in write_documents(targets, validator=validate):
         print(path)
     return 0
