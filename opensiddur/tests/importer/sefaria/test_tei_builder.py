@@ -5,7 +5,7 @@ from lxml import etree
 
 from opensiddur.importer.sefaria.align import align_leaf
 from opensiddur.importer.sefaria.blocks import TextBlock, divide
-from opensiddur.importer.sefaria.markup import parse_segment
+from opensiddur.importer.sefaria.markup import parse_segment, plain_text
 from opensiddur.importer.sefaria.source import Leaf
 from opensiddur.importer.sefaria.tei_builder import (
     Notes,
@@ -1066,6 +1066,34 @@ class TestLeafGates(unittest.TestCase):
         self.assertEqual(self.gated(en), [["t1"]])
         self.assertEqual(en.xpath("string(//j:conditional/tei:note)", namespaces=NS), "On Sunday:")
 
+
+    def test_a_condition_a_text_opens_with_inside_an_open_section_gate_is_nested_in_it(self):
+        # The Musaf Kedushah: "When the Chazzan repeats" gates the section; inside it, הָאֵל
+        # הַקָּדוֹשׁ opens with "Between Rosh Hashanah and Yom Kippur continue at the asterisk".
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        items, urns, _ = self.leaf(("", "<b>נַקְדִּישָׁךְ</b> וְנַעֲרִיצָךְ", "", "<b>הָאֵל</b> הַקָּדוֹשׁ", "<b>הַמֶּלֶךְ</b> הַקָּדוֹשׁ"),
+                                   ("<small>When the Chazzan repeats:</small>", "We will hallow",
+                                    "<small>On Sunday:</small>", "the holy God", "the holy King"), conditions())
+        blocks_ = [i for i in items if isinstance(i, TextBlock)]
+        sunday = [pair for i in items if not isinstance(i, TextBlock) for pair in i.pairs if "Sunday" in plain_text(pair.en)][0]
+        en = parse(leaf_body(T + "siddur:x", ("L", "L"), [i for i in items if i is not sunday and not (
+            not isinstance(i, TextBlock) and sunday in i.pairs)], urns, "en", Notes("n"),
+                             conditions=conditions(), leading={id(blocks_[1]): sunday}))
+        self.assertEqual(self.gated(en), [["t0", "t1", "t2"], ["t1"]])
+        self.assertEqual([g.xpath("string(tei:note)", namespaces=NS) for g in en.xpath("//j:conditional", namespaces=NS)],
+                         ["When the Chazzan repeats:", "On Sunday:"])
+        etree.fromstring(etree.tostring(en))  # well formed: the conditionals nest
+
+    def test_a_leading_rubric_the_table_does_not_know_is_an_error_not_dropped(self):
+        from opensiddur.importer.sefaria.conditions import ConditionsError
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        items, urns, _ = self.leaf(("<b>מִי</b> כָמוֹךָ", "", "<b>וְנֶאֱמָן</b> אַתָּה"),
+                                   ("Who is like You", "<small>Some say:</small>", "And You are faithful"), conditions())
+        blocks_ = [i for i in items if isinstance(i, TextBlock)]
+        rubric = next(i for i in items if not isinstance(i, TextBlock)).pairs[0]
+        with self.assertRaisesRegex(ConditionsError, "Some say"):
+            leaf_body(T + "siddur:x", ("L", "L"), blocks_, urns, "en", Notes("n"), conditions=conditions(),
+                      leading={id(blocks_[1]): rubric})
 
     def test_a_section_rubric_a_text_opens_with_gates_the_texts_after_it_to_its_end(self):
         # One day's introduction and psalm, cut apart, the day's rubric inside the first

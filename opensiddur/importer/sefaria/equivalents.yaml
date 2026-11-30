@@ -137,6 +137,11 @@ texts:
   - opens: הרחמן הוא יחדש עלינו את השנה הזאת
     urn: urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/rh
     note: "Rosh Hashanah's, not Rosh Chodesh's (את החדש הזה), as Birnbaum names them"
+  - opens: אלהנ ואלה אבתנ ברכנ בברכה המשלשת
+    leaf: ["Prayers for Yom Tov / Amidah for Yom Tov Maariv, Shacharis and Minchah", "Prayers for Yom Tov / Musaf for Yom Tov / Divine Sanctification"]
+    ends: ושם לך שלם
+    urn: urn:x-opensiddur:text:prayer:amidah/birkat_kohanim
+    note: "the Chazzan's Birkas Kohanim with its verses, as the Erev Shabbos Minchah prints it: not the end of הטוב שמך before it (a part of the Amidah, which the matcher does not cut a part of the same Amidah at), nor cut where the verses open"
   - opens: אמר רבי אלעזר אמר רבי חנינא תלמידי חכמים
     leaf: "Weekday / Shacharit / Concluding Prayers / (Israel:) Korbanot / Pitum HaKetoret"
     ends: יהוה יברך את עמו בשלום

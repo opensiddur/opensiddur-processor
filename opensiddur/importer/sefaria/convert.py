@@ -452,7 +452,10 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
     With ``transcluded`` (``opening_transclusions``) and ``first`` (``first_printings``), the
     opening of a text that transcludes the text it opens with is a printing of that text too
     (the half Kaddish inside Kaddish d'Rabbanan, whose footnotes are its own), named
-    :func:`opening_name`, keyed by the larger text's first printing."""
+    :func:`opening_name`, keyed by the larger text's first printing -- and each later printing
+    of the larger text is a printing of the smaller one as well, named as it is named for the
+    larger text (the Musaf's Kaddish d'Rabbanan, a variant, words the half Kaddish's Ten Days
+    of Penitence as Shabbos Shuva), keyed by its block."""
     found: dict[str, list[tuple[int, Printing]]] = {}
     names: dict[str, set[str]] = {}
     for urn, (opening, count) in (transcluded or {}).items():
@@ -491,6 +494,30 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
                     name = f"{name}_{item.first_index}"
                 taken.add(name)
                 found.setdefault(record.urn, []).append((id(item), Printing(name, item)))
+    # The later printings of a larger text print its opening -- the smaller text -- again, each
+    # with English of its own there, possibly.
+    for urn, (opening, count) in (transcluded or {}).items():
+        for block_id, printing in list(found.get(urn, [])):
+            pairs = []
+            seen = 0
+            numbers = iter(printing.numbers or [])
+            for pair in printing.block.pairs:
+                if is_phrase(pair):
+                    number = next(numbers, None) if printing.numbers is not None else seen + 1
+                    if number is None or number > count:
+                        break
+                    seen += 1
+                pairs.append(pair)
+            while pairs and not is_phrase(pairs[-1]):
+                pairs.pop()  # (a rubric after the opening leads into the larger text's own words)
+            if not pairs:
+                continue
+            name = printing.name
+            taken = names.setdefault(opening, set())
+            if name in taken:
+                name = f"{name}_{printing.block.first_index}"
+            taken.add(name)
+            found.setdefault(opening, []).append((block_id, Printing(name, TextBlock(None, pairs))))
     # (the opening of a larger text comes before the places that print the smaller one again;
     # the order is book order for the declarations' sake only)
     return found
@@ -667,8 +694,12 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     # (a repeat's or variant's own name, by block; the opening of a larger text is not a block)
     later_blocks = {id(item) for leaf_path, leaf_items in plan.items.items() for item in leaf_items
                     if isinstance(item, TextBlock) and plan.record(leaf_path, item).kind in ("repeat", "variant")}
-    printing_names = {block_id: printing.name for found in later_by_text.values() for block_id, printing in found
-                      if block_id in later_blocks}
+    text_of_block = {id(item): plan.record(leaf_path, item).urn for leaf_path, leaf_items in plan.items.items()
+                     for item in leaf_items if isinstance(item, TextBlock)}
+    # (a block's name as a printing of each text it prints: its own text's, and, for a later
+    # printing of a text that opens with another, that other's)
+    printing_names = {(urn, block_id): printing.name for urn, found in later_by_text.items()
+                      for block_id, printing in found if block_id in later_blocks or urn != text_of_block.get(block_id)}
 
     def printed_names(urn: str) -> list[str]:
         """The names of the text's printings a place declares: its variants, and the later
@@ -693,13 +724,14 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             if names := printed_names(record.urn):
                 # Which of the text's printings this place prints, and which it does not: its
                 # variants, and the later printings whose English the file keeps.
-                own = printing_names.get(id(item))
+                own = printing_names.get((record.urn, id(item)))
                 declarations[id(item)] = [(variant_urn(record.urn, name), name == own) for name in names]
             opening = transcluded.get(record.urn)
             if opening is not None and (names := printed_names(opening[0])):
                 # The text it opens with, transcluded in its file, is that text's first printing
-                # -- or the printing inside this text, where the file keeps English of its own.
-                mine = opening_name(record.urn)
+                # -- or the printing inside this text, where the file keeps English of its own:
+                # this block's, for a later printing of this text; the opening's, for its first.
+                mine = printing_names.get((opening[0], id(item)), opening_name(record.urn))
                 declarations.setdefault(id(item), []).extend(
                     (variant_urn(opening[0], name), name == mine) for name in names)
             # Its condition rubric gates it here, unless the text's own file opens with it.
@@ -838,9 +870,10 @@ def report(plan: WorkPlan, written: dict[str, int], pruned: dict[str, list[Path]
         lines += [f"- {leaf}: transclusion target(s) found in no project: {', '.join(sorted(set(urns)))}"
                   for leaf, urns in sorted(coverage.unresolved.items())]
         lines += ["", f"## Words the files transform rather than keep ({len(coverage.transformed)} runs)", "",
-                  "A condition rubric is its conditional's note in the table's words; one a later printing "
-                  "prints before a phrase its first printing does not gate is not written. Not an error. "
-                  "A later printing's other English is kept, conditional on the printing.", ""]
+                  "A condition rubric a later printing prints before a shared phrase is not written: the first "
+                  "printing's condition rubric, for the same condition, gates that phrase in the shared file, "
+                  "in its own words. Not an error. A later printing's other English is kept, conditional on "
+                  "the printing.", ""]
         lines += [f"- {m.describe()}" for m in coverage.transformed]
     trailing = [a for a in plan.alignments if a.policy == "trailing"]
     lines += ["", f"## Leaves aligned by the trailing rule ({len(trailing)})", ""]

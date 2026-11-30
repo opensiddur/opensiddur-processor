@@ -57,7 +57,7 @@ from opensiddur.importer.sefaria.conditions import (
     condition_xml,
     negated_xml,
 )
-from opensiddur.importer.sefaria.later import LaterEnglish
+from opensiddur.importer.sefaria.later import LaterEnglish, LaterRubric
 from opensiddur.importer.sefaria.markup import (
     VERSE_ENDINGS,
     Break,
@@ -698,16 +698,20 @@ class _TextWriter:
             wordings.append((self._printed_at(wording.printings), _split_at(body, markers)))
         out = [mark]
         for k in range(len(markers) + 1):
-            out.extend(self._conditional(condition, pieces[k]) for condition, pieces in wordings)
+            # (whitespace between the wordings' conditionals: a transclusion that declares none
+            # of the printings compiles every wording, and their words must not run together)
+            out.append("\n".join(c for c in (self._conditional(condition, pieces[k]) for condition, pieces in wordings) if c))
             if k < len(markers):
                 out.append(markers[k])
         return "".join(out)
 
     def later_rubrics(self, before: int | None) -> None:
         """The rubrics later printings print before the shared phrase ``before`` (None: after the
-        last), each inside a conditional on its printings. The phrase before is closed in both
-        languages, as a rubric closes it, whichever language prints it."""
-        found = self.later.rubrics.get(before, [])
+        last) that the first printing prints no rubric for, each inside a conditional on its
+        printings; in Hebrew, not one whose Hebrew the first printing prints there. The phrase
+        before is closed in both languages, as a rubric closes it, whichever language prints it.
+        A verse stays open across it, as across any rubric (:meth:`rubric`)."""
+        found = [r for r in self.later.rubrics.get(before, []) if not (self.lang == "he" and r.same_hebrew)]
         notes = self.later.rubric_footnotes.get(before, []) if self.lang != "he" else []
         if not found and not notes:
             return
@@ -902,18 +906,22 @@ class _TextWriter:
         return (f'<j:conditional xml:id="{xml_id}"><j:none>{when}</j:none></j:conditional>'
                 f'{words_xml}<j:endConditional target="#{xml_id}"/>')
 
-    def rubric(self, pair: Pair) -> None:
-        # A rubric is not the phrase before it. The phrase is closed in both languages, whichever
-        # the rubric is printed in, so that the two divide alike; a verse is not: the verses and
-        # the book's directions are hierarchies of their own (Psalm 148:13 runs on through the
-        # congregation's הודו על ארץ ושמים), and a verse ends by its length or sof pasuq.
+    def rubric(self, pair: Pair, rewordings: Sequence[LaterRubric] = ()) -> None:
+        """A rubric of the text's own (its first printing's). ``rewordings`` are the later
+        printings' wordings of it (``later.LaterEnglish.rewordings``): it is then written under
+        the negation of the printings that reword it, each wording after it under its printings.
+
+        A rubric is not the phrase before it. The phrase is closed in both languages, whichever
+        the rubric is printed in, so that the two divide alike; a verse is not: the verses and
+        the book's directions are hierarchies of their own (Psalm 148:13 runs on through the
+        congregation's הודו על ארץ ושמים), and a verse ends by its length or sof pasuq."""
         self.end_phrase()
         found = rubric_condition(self.table, pair)
         current = self.calendar
         if found is None and current is not None and current[2] is None:
             # A rubric between a condition rubric and the first words it governs ("Chazzan:",
             # an explanation) leads into the passage: the conditional stays open.
-            xml = rubric_xml(pair, self.lang, self.notes)
+            xml = self._rubric_xml(pair, rewordings)
             if xml:
                 self.parts.append(xml)
             return
@@ -930,9 +938,25 @@ class _TextWriter:
             self.open_calendar(pair, found.when, getattr(found, "through", ()), otherwise,
                                getattr(found, "source", ""))
             return
-        xml = rubric_xml(pair, self.lang, self.notes)
+        xml = self._rubric_xml(pair, rewordings)
         if xml:
             self.parts.append(xml)
+
+    def _rubric_xml(self, pair: Pair, rewordings: Sequence[LaterRubric]) -> str:
+        """A rubric in this language, with the later printings' wordings of it: the first
+        printing's under the negation of the printings that word it otherwise in this language,
+        each wording under its printings, whitespace between. In Hebrew, a wording whose Hebrew
+        is the first printing's is not a wording, and the rubric stays as printed."""
+        xml = rubric_xml(pair, self.lang, self.notes)
+        others = [r for r in rewordings if not (self.lang == "he" and r.same_hebrew)
+                  and rubric_xml(r.pair, self.lang, self.notes)]
+        if not others:
+            return xml
+        names = list(dict.fromkeys(name for r in others for name in r.printings))
+        parts = [self._conditional(self._not_printed_at(names), xml)] if xml else []
+        parts += [self._conditional(self._printed_at(r.printings), rubric_xml(r.pair, self.lang, self.notes))
+                  for r in others]
+        return "\n".join(parts)
 
     def _end_calendar(self) -> None:
         entry = self.calendars.pop()
@@ -1317,6 +1341,14 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     insert(None)
     numbers = iter(phrase_numbers)
     position = -1
+    # (the shared phrase each of the text's own rubrics comes before, as ``later.py`` keys them)
+    anchors: dict[int, int | None] = {}
+    following: int | None = None
+    for at in range(len(block.pairs) - 1, -1, -1):
+        if is_phrase(block.pairs[at]):
+            following = phrase_numbers[sum(is_phrase(p) for p in block.pairs[:at])]
+        else:
+            anchors[at] = following
     for at, pair in enumerate(block.pairs):
         if not is_phrase(pair):
             if position + 1 >= skip:
@@ -1324,7 +1356,7 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
                     # (a verse of unknown length, which no sof pasuq ended: the rubric ends it)
                     writer.end_phrase()
                     writer.verse(None)
-                writer.rubric(pair)
+                writer.rubric(pair, writer.later.rewordings_of(anchors[at], pair))
             continue
         number = next(numbers)
         position += 1
@@ -1591,11 +1623,16 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                 until_included = found.until_included
                 note = rubric_note(lead, lang, notes)
                 parts.append(conditional_open(gate, note, condition_xml(found.when)))
-            elif found is not None and gate is None:
+            elif found is not None:
+                # (inside a section's gate that is open, the conditionals nest: the condition the
+                # text opens with is never dropped)
                 gates += 1
                 note = rubric_note(lead, lang, notes)
                 transclude = (conditional_open(f"when_{gates}", note, condition_xml(found.when))
                               + f'{transclude}<j:endConditional target="#when_{gates}"/>')
+            elif lead is not None:
+                raise ConditionsError(f"{urn}: the condition rubric {plain_text(lead.en)!r} that "
+                                      f"{text_urns[id(item)]} opens with is not in the table, and would be dropped")
             text_gate = _text_gate(text_gates or {}, text_urns[id(item)])
             if text_gate is not None:
                 gates += 1

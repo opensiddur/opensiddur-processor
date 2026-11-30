@@ -225,16 +225,31 @@ Each text's URN, in order of preference:
      first printing's English file keeps its English conditional on its variant feature: another
      wording stands beside the first printing's inside the phrase's scope, the first under the
      negation of every printing that words it otherwise, each other wording under the printings
-     that share it (`j:any`); a footnote is anchored at the same word, its standoff note opening
-     with a `j:condition` on its printings; an instruction stands before the shared phrase it
-     comes before, inside a `j:conditional` on its printings. A repeat that lines a run of the
-     first printing's phrases as one paragraph and words it otherwise keeps its English in the
-     run's first phrase, the rest conditional on it being false. The Hebrew file carries none of
-     this (its conditionals are numbered apart, `later_N`, so the two languages' shared ids
-     agree), and the places declare these printings as they declare variants. A condition rubric
-     a later printing prints before a phrase the first printing does not gate is the one thing
-     not kept: it would govern phrases that are not conditional there, and the coverage check
-     lists it as transformed.
+     that share it (`j:any`), whitespace between them; a footnote is anchored at the same word
+     (words counted as the anchor counts them, by whitespace), its standoff note opening with a
+     `j:condition` on its printings; an instruction the first printing prints no rubric for
+     stands before the shared phrase it comes before, inside a `j:conditional` on its printings.
+     An instruction the first printing prints too, at the same place, worded otherwise ("The
+     following two lines are to be said silently" / "...three lines..."; "If you forgot to say
+     this, and became aware..." / "If you forgot to say this, see page 000") is a wording of
+     that rubric, not a second rubric: the first printing's goes under the negation of the
+     printings that word it otherwise, each other wording after it under its printings, as a
+     phrase's wordings do. Rubrics are compared with case, punctuation, pointing and the book's
+     own spelling variants (Chazan, Chazzan) set aside, so those are not wordings. The Hebrew
+     file carries none of a later printing's English, and never prints a later rubric whose
+     Hebrew the first printing prints there (its conditionals are numbered apart, `later_N`, so
+     the two languages' shared ids agree); a rubric reworded in Hebrew too is conditional in
+     both. A repeat that lines a run of the first printing's phrases as one paragraph and words
+     it otherwise keeps its English in the run's first phrase, the rest conditional on it being
+     false. The places declare these printings as they declare variants; a later printing of a
+     text that opens with another (a variant of Kaddish d'Rabbanan, with the half Kaddish) is a
+     printing of that other text too, under the same name, so the half Kaddish's file keeps the
+     English the variant words otherwise in its opening. A condition rubric a later printing
+     prints before a shared phrase is the one thing not kept: it would govern phrases that are
+     not conditional there. The coverage check lists it as transformed when the first printing
+     prints a condition rubric for the same condition before the same phrase (the shared
+     conditional gates the phrase where it is said, in the first printing's words); otherwise
+     the words are missing, an error, and the table or the rubric wants fixing.
      A long passage of its own stands inside the text, rather than ending it, when the book
      introduces it with a rubric and the rest of the text follows it in order; and a passage
      that is a text the collection names (Nachem is Birnbaum's
@@ -570,20 +585,27 @@ rubrics.
 **Nothing in no file** (`coverage.py`). After a work is written, every Hebrew and English segment
 of each placed leaf is looked for in the text reachable from the leaf's place file: its own
 words and those of every file it transcludes, followed through any project (Birnbaum's Mishnah
-chapter in a borrowed leaf), every branch of every conditional, `tei:sic` and `tei:corr` both,
-and the files' standoff notes (the footnotes). Words are compared as the matcher compares them
-(consonant skeletons for Hebrew, lower-case letters for English); each segment is aligned to the
-place in the stream where most of its words stand in order (anchored on its rarest word, a run
-the files move whole — a label to its note, a footnote to the standoff — found on its own), and
-a run of two or more words not there, or a whole segment, is reported with its work, leaf,
-segment and words. A Hebrew run in no file is an error: the conversion raises `CoverageError`
-after the files, the records and the report are written, so the loss is listed and the run
-fails (`update` reports the work as not converted). So is an English run, with one exception,
-listed apart and not an error: a condition rubric, which becomes its conditional's note in the
-table's words, or, printed by a later printing before a phrase the first printing does not gate,
-is not written. A later printing's other English is kept, conditional on the printing (URNs,
-above), and checked like any other. Leaves the structure table does not place, and
-borrowed leaves (whose Sefaria text is set aside), are not checked. The check runs alone with
+chapter in a borrowed leaf), `tei:sic` and `tei:corr` both, and the files' standoff notes (the
+footnotes). The stream is read as the printing the place declares: a `j:declare` of variant
+features around a transclusion holds while it is followed, and a conditional (or a note's
+`j:condition`) those features decide false is passed over, so that the place's own wording of a
+phrase stands in the stream and no other printing's, whose words would hide a missing run or
+break one in two; a condition the declarations do not decide (the calendar's) keeps every
+branch. Words are compared as the matcher compares them (consonant skeletons for Hebrew,
+lower-case letters for English); each segment is aligned to the place in the stream where most
+of its words stand in order (anchored on its rarest word, a run the files move whole — a label
+to its note, a footnote to the standoff — found on its own), and a run of two or more words not
+there, or a whole segment, is reported with its work, leaf, segment and words. A Hebrew run in
+no file is an error: the conversion raises `CoverageError` after the files, the records and the
+report are written, so the loss is listed and the run fails (`update` reports the work as not
+converted). So is an English run, with one exception, listed apart and not an error: the words
+of a condition rubric a later printing prints before a shared phrase, not written because the
+first printing prints a condition rubric for the same condition before the same phrase, whose
+conditional in the shared file gates the phrase where it is said. Only the rubric's own words
+are exempt, not the rest of its segment; a condition rubric the first printing does not gate so
+is missing, like any other words. A later printing's other English is kept, conditional on the
+printing (URNs, above), and checked like any other. Leaves the structure table does not place,
+and borrowed leaves (whose Sefaria text is set aside), are not checked. The check runs alone with
 
 ```bash
 uv run python -m opensiddur.importer.sefaria.coverage [--work KEY ...] [--transformed]

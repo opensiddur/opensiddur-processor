@@ -244,8 +244,8 @@ class TestLaterEnglish(unittest.TestCase):
     phrase worded otherwise, a footnote, a rubric. The first printing's file keeps it all,
     conditional on the printing, which each place declares (``later.py``)."""
 
-    def convert(self, again, conditions=""):
-        text = [MORNING[1], MORNING[2], ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have restored my soul")]
+    def convert(self, again, conditions="", first=None):
+        text = first or [MORNING[1], MORNING[2], ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have restored my soul")]
         tree = {"Morning": {"Upon Arising": text, "Again": again}, "Blessings": BLESSINGS}
         structure = {"Morning": "chol/shacharit", "Morning / Upon Arising": "chol/shacharit/upon_arising",
                      "Morning / Again": "chol/shacharit/again", "Blessings": "berakhot/test"}
@@ -309,15 +309,37 @@ class TestLaterEnglish(unittest.TestCase):
         for lang in ("he", "en"):
             self.assertEqual(self.read(lang, "siddur_chol_shacharit_again").xpath("//j:declare", namespaces=NS), [])
 
-    def test_only_condition_rubrics_are_transformed(self):
-        from opensiddur.importer.sefaria.coverage import transformed_segments
+    def test_a_repeats_condition_rubric_is_transformed_only_where_the_first_printing_gates_the_phrase(self):
+        from opensiddur.importer.sefaria.coverage import (
+            CoverageError,
+            transformed_segments,
+        )
 
-        again = [MORNING[1], MORNING[2], ("", "<small>On Rosh Chodesh add:</small>"),
-                 ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have given back my soul")]
-        plan = self.convert(again, "rubrics:\n  - match: '^On Rosh Chodesh add:'\n    when: {holiday: {rosh-hodesh: true}}\n")
-        # the condition rubric, and nothing else of the repeat's: its other English is kept
-        self.assertEqual(transformed_segments(plan), {"Morning / Upon Arising": set(), "Morning / Again": {("he", 3), ("en", 3)},
-                                                      "Blessings": set()})
+        table = ("rubrics:\n  - match: '^(On Rosh Chodesh add|Add on the new moon):'\n"
+                 "    when: {holiday: {rosh-hodesh: true}}\n")
+        restored = ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have restored my soul")
+        # The first printing gates nothing there: the repeat's condition rubric is not written,
+        # and the words of the book are in no file -- an error, not a transformation.
+        again = [MORNING[1], MORNING[2], ("", "<small>On Rosh Chodesh add:</small>"), restored]
+        with self.assertRaisesRegex(CoverageError, "Morning / Again / en 3"):
+            self.convert(again, table)
+        # The first printing prints a condition rubric for the same condition before the same
+        # phrase: the repeat's, worded otherwise, is transformed into it -- its own words only
+        # (the rest of its segment, were there any, would be checked like any other words).
+        first = [MORNING[1], MORNING[2], ("", "<small>On Rosh Chodesh add:</small>"), restored]
+        again = [MORNING[1], MORNING[2], ("", "<small>Add on the new moon:</small>"), restored]
+        plan = self.convert(again, table, first=first)
+        self.assertEqual(transformed_segments(plan),
+                         {"Morning / Again": {("en", 3): [("add", "on", "the", "new", "moon")]}})
+        report = (Path(self.projects["en"]).parent.parent / "out" / f"sefaria_{WORK.key}_report.md").read_text()
+        self.assertIn("Morning / Again / en 3: missing 'on the new moon'", report)  # ("add" is in the first printing's rubric)
+        # The repeat opens with the same condition, which gates its whole transclusion in the
+        # place: the rubric inside it is gated there too, and is transformed, not missing.
+        again = [("", "<small>On Rosh Chodesh add:</small>"), MORNING[1], MORNING[2],
+                 ("", "<small>Add on the new moon:</small>"), restored]
+        plan = self.convert(again, table)
+        self.assertEqual(transformed_segments(plan),
+                         {"Morning / Again": {("en", 4): [("add", "on", "the", "new", "moon")]}})
 
 
 class TestOpeningTransclusion(unittest.TestCase):
@@ -437,6 +459,27 @@ texts:
                 first = self.place(lang, "upon_arising")  # prints the half text
                 self.assertEqual(first.xpath("//j:declare//tei:f/@name", namespaces=NS), [condition])
                 self.assertEqual(first.xpath("//j:declare//tei:binary/@value", namespaces=NS), ["false"])
+
+    def test_a_later_printing_of_the_full_text_is_a_printing_of_the_half_text_too(self):
+        # The full text printed again, wording the half text's phrase otherwise inside its
+        # opening: the half text's file keeps that wording under the full text's later printing,
+        # which the place declares. (The coverage check inside would fail were it lost.)
+        again = [self.HALF[0], ("אֵין כְּמַלְכֵּנוּ אֵין כְּמוֹשִׁיעֵנוּ", "none like our Sovereign"), *self.OWN]
+        self.convert(self.HALF + self.OWN, half_again=again)
+        condition = "urn:x-opensiddur:condition:prayer:half_text/chol_shacharit_later"
+        half = etree.parse(str(self.projects["en"] / "half_text.xml"))
+        conditionals = half.xpath("//tei:body//j:conditional", namespaces=NS)
+        self.assertEqual([c.xpath(".//tei:f/@name", namespaces=NS) for c in conditionals], [[condition]] * 2)
+        self.assertEqual([c.xpath(".//tei:binary/@value", namespaces=NS) for c in conditionals], [["false"], ["true"]])
+        self.assertIn("none like our Sovereign", (self.projects["en"] / "half_text.xml").read_text())
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                later = self.place(lang, "later")  # prints the full text again
+                self.assertIn((condition, "true"), list(zip(later.xpath("//j:declare//tei:f/@name", namespaces=NS),
+                                                            later.xpath("//j:declare//tei:binary/@value", namespaces=NS))))
+                again_place = self.place(lang, "again")  # the full text's first printing
+                self.assertIn((condition, "false"), list(zip(again_place.xpath("//j:declare//tei:f/@name", namespaces=NS),
+                                                             again_place.xpath("//j:declare//tei:binary/@value", namespaces=NS))))
 
     def test_an_instruction_the_text_opens_with_is_the_places(self):
         # The text before runs on into the full text, unmarked: the block is cut where it opens,

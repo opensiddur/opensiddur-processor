@@ -162,6 +162,53 @@ class TestReader(unittest.TestCase):
         # matcher spells it)
         self.assertEqual(stream, tokens("ראש הש\"ץ אומר לַיהוה הָאָרֶץ ומלואה וכל ובכל נפשך הערה ארוכה שלוש ארבע במה מדליקין"))
 
+    def test_the_printing_the_place_declares_decides_the_variant_conditionals(self):
+        v = "urn:x-opensiddur:condition:prayer:gimel/"
+        write(self.he, "gimel.xml",
+              f'<tei:div corresp="{T}prayer:gimel"><tei:p>פתיחה '
+              # the first printing's wording, under the negation of the printings that word it otherwise
+              f'<j:conditional xml:id="later_1"><tei:fs type="opensiddur:variant"><tei:f name="{v}p"><tei:binary value="false"/></tei:f>'
+              f'<tei:f name="{v}q"><tei:binary value="false"/></tei:f></tei:fs></j:conditional>ראשון שני<j:endConditional target="#later_1"/> '
+              f'<j:conditional xml:id="later_2"><j:any><tei:fs type="opensiddur:variant"><tei:f name="{v}p"><tei:binary value="true"/></tei:f></tei:fs>'
+              f'<tei:fs type="opensiddur:variant"><tei:f name="{v}q"><tei:binary value="true"/></tei:f></tei:fs></j:any></j:conditional>'
+              f'אחר<tei:anchor xml:id="n2"/> לגמרי<j:endConditional target="#later_2"/> '
+              # a condition the declarations do not decide keeps its words
+              f'<j:conditional xml:id="when_3"><tei:fs type="opensiddur:holiday"><tei:f name="purim"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>'
+              f'בפורים<j:endConditional target="#when_3"/> סוף</tei:p></tei:div>',
+              f'<tei:standOff type="notes"><tei:note type="commentary" target="#n2"><j:condition><tei:fs type="opensiddur:variant">'
+              f'<tei:f name="{v}p"><tei:binary value="true"/></tei:f></tei:fs></j:condition><tei:p>הערה של פ</tei:p></tei:note></tei:standOff>')
+        def place(declared: str) -> list[str]:
+            fs = "".join(f'<tei:f name="{v}{n}"><tei:binary value="{str(n == declared).lower()}"/></tei:f>' for n in "pq")
+            write(self.he, "siddur_declared.xml",
+                  f'<tei:div corresp="{T}siddur:declared"><j:declare xml:id="d"><tei:fs type="opensiddur:variant">{fs}</tei:fs></j:declare>'
+                  f'<j:transclude type="external" target="{T}prayer:gimel"/><j:endDeclare target="#d"/> אחרי</tei:div>')
+            return Reader(Projects(self.root), [self.he]).stream(T + "siddur:declared")
+        # the place that prints p: p's wording, its footnote (the file's notes follow its text),
+        # not the first printing's words
+        self.assertEqual(place("p"), tokens("פתיחה אחר לגמרי בפורים סוף הערה של פ אחרי"))
+        # the place that prints q: q's wording, no footnote of p's
+        self.assertEqual(place("q"), tokens("פתיחה אחר לגמרי בפורים סוף אחרי"))
+        # the first printing's place declares neither: its own words
+        self.assertEqual(place("none"), tokens("פתיחה ראשון שני בפורים סוף אחרי"))
+        # a place that declares nothing reads every wording, as before
+        write(self.he, "siddur_undeclared.xml",
+              f'<tei:div corresp="{T}siddur:undeclared"><j:transclude type="external" target="{T}prayer:gimel"/></tei:div>')
+        self.assertEqual(Reader(Projects(self.root), [self.he]).stream(T + "siddur:undeclared"),
+                         tokens("פתיחה ראשון שני אחר לגמרי בפורים סוף הערה של פ"))
+
+    def test_the_declaration_ends_with_its_scope(self):
+        v = "urn:x-opensiddur:condition:prayer:gimel/"
+        write(self.he, "gimel.xml",
+              f'<tei:div corresp="{T}prayer:gimel"><tei:p><j:conditional xml:id="later_1"><tei:fs type="opensiddur:variant">'
+              f'<tei:f name="{v}p"><tei:binary value="false"/></tei:f></tei:fs></j:conditional>ראשון<j:endConditional target="#later_1"/>'
+              f'</tei:p></tei:div>')
+        write(self.he, "siddur_twice.xml",
+              f'<tei:div corresp="{T}siddur:twice"><j:declare xml:id="d"><tei:fs type="opensiddur:variant">'
+              f'<tei:f name="{v}p"><tei:binary value="true"/></tei:f></tei:fs></j:declare>'
+              f'<j:transclude type="external" target="{T}prayer:gimel"/><j:endDeclare target="#d"/>'
+              f'<j:transclude type="external" target="{T}prayer:gimel"/></tei:div>')
+        self.assertEqual(Reader(Projects(self.root), [self.he]).stream(T + "siddur:twice"), tokens("ראשון"))
+
     def test_a_target_in_no_project_is_reported(self):
         write(self.he, "siddur_lost.xml",
               f'<tei:div corresp="{T}siddur:lost"><j:transclude type="external" target="{T}prayer:nowhere"/></tei:div>')
@@ -226,12 +273,22 @@ class TestCheckWork(unittest.TestCase):
         self.assertEqual(unplaced.checked, {})
 
     def test_english_the_files_transform_is_reported_apart_hebrew_never(self):
-        transformed = {"L": {("he", 2), ("en", 2)}}
+        rubric = ("living", "and", "everlasting", "king")
+        transformed = {"L": {("he", 2): [("מלך", "ח", "וקם")], ("en", 2): [rubric]}}
         coverage = check_work(WORK, [self.leaf()], {"L": "place"}, set(), self.root, transformed=transformed)
         self.assertEqual([(m.lang, m.index) for m in coverage.missing], [("he", 2)])
         self.assertEqual([(m.lang, m.index) for m in coverage.transformed], [("en", 2)])
         self.assertNotIn("living", coverage.report(transformed=False))
         self.assertIn("living", coverage.report())
+
+    def test_only_the_transformed_rubrics_own_words_are_exempt(self):
+        # the segment holds the rubric and a phrase's words too: the phrase's words are missing
+        leaf = self.leaf(en=("I give thanks before You", "<i>Said standing:</i> living and everlasting King"))
+        transformed = {"L": {("en", 2): [("said", "standing")]}}
+        coverage = check_work(WORK, [leaf], {"L": "place"}, set(), self.root, transformed=transformed)
+        self.assertEqual([(m.lang, m.index, m.words) for m in coverage.transformed], [("en", 2, ("said", "standing"))])
+        self.assertEqual([(m.lang, m.index, m.words) for m in coverage.missing],
+                         [("he", 2, ("מלך", "ח", "וקם")), ("en", 2, ("living", "and", "everlasting", "king"))])
 
     def test_a_footnote_is_looked_for_in_the_standoff_notes(self):
         he = self.root / WORK.projects["en"]

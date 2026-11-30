@@ -109,12 +109,12 @@ definitions:
 
 rubrics:
   # -- Seasons ----------------------------------------------------------------------------------
-  - match: "^\\(?\\*?Between Rosh Hashanah and Yom Kippur,? substitute\\b"
+  - match: "^[(*]{0,2}Between Rosh Hashanah and Yom Kippur,? substitute\\b"
     # a substitute for the words before it, where the two end alike (הָאֵל הַקָּדוֹשׁ, then
     # "substitute:" הַמֶּלֶךְ הַקָּדוֹשׁ): those are said otherwise
     when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
     instead_of_previous: true
-  - match: "^\\(?\\*?During the Ten Days of Penitence(,)? (add|say|continue here)\\b|^\\*?During the Ten Days of Penitence:|^\\(?\\*?Between Rosh Hashanah and Yom Kippur,? (add|substitute)\\b"
+  - match: "^\\(?\\*?During the Ten Days of Penitence(,)? (add|say|continue here)\\b|^\\*?During the Ten Days of Penitence:|^[(*]{0,2}Between Rosh Hashanah and Yom Kippur,? (add|substitute|continue here)\\b"
     when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
   # Siddur Ashkenaz's Avinu Malkenu prints each line as a text of its own: the rubric governs as
   # many as it says, each once
@@ -370,6 +370,11 @@ rubrics:
     when: *kohanim_bless
   - match: "^When Kohanim are present, th?e Birkas Kohanim( \\(page 000\\))? is recited here, If no Kohanim are present"
     when: {all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {none: [{practice: {birkat-kohanim: true}}]}]}
+  - match: "^To be said by the Chazzan at Shacharis"
+    # the Chazzan's Birkas Kohanim in the festival Amidah, printed once for Maariv, Shacharis
+    # and Minchah: at Shacharis, in the repetition (Birnbaum's festival_amidah gates its reader's
+    # priestly blessing on a minyan, the repetition and the morning service alike)
+    when: {all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {service-time: {shaharit: true}}]}
   - match: "^The following blessing is said by the father of a Bar Mitzvah"
     when: {person: {bar-mitzvah-father: true}}
   - match: "^A woman says:"
@@ -859,6 +864,12 @@ texts:
     urn: urn:x-opensiddur:text:prayer:amidah/hodaah/modim_derabbanan
     # its rubric is the text's heading
     when: *repetition
+  - work: shabbat_siddur_sefard_linear
+    urn: urn:x-opensiddur:text:prayer:amidah/qedushah/hamelekh_haqadosh
+    # the Kedushah's closing at the asterisk in the Musaf repetition, which the book marks only
+    # by "*Blessed are You": said between Rosh Hashanah and Yom Kippur, when the rubric before
+    # הָאֵל הַקָּדוֹשׁ ("the Chazzan continues at the asterisk") skips that closing
+    when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
 
 # Rubrics that read like conditions, reviewed: stage directions, where to turn, an explanation,
 # or a choice among blessings no setting makes (what you see, smell or eat). They stay
