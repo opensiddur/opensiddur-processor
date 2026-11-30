@@ -338,3 +338,13 @@ Accepted coverage is 189 of 385 scans. Start at scan 190 with Seder HaTeqiot.
 - [x] Verify the exact final documentary Hebrew, documentary parallel, and expanded PDF and HTML.
 
 Accepted coverage is 223 of 385 scans. Start at scan 224 with Gevurot in the cantor’s repetition.
+
+
+## Musaf Gevurot through both Malkhuyot poem tracks (scans 224–263)
+
+- [x] Read and independently reconcile 40 physical scans, including the facing-language reversal on 254–261.
+- [x] Encode both canonical stanza tracks continuously and preserve actual translation gaps.
+- [x] Resolve the printed page 67 references, regional omissions and offering formula, and the cantor’s quiet and audible Aleinu.
+- [x] Verify canonical identity, schema, routes, and independently reviewed PDF and HTML outputs.
+
+Accepted coverage is 263 of 385 scans. Resume shared Malkhuyot on scan 264.

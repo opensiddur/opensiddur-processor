@@ -248,6 +248,8 @@ to other editions; apply the edition-specific decisions below only to this book.
   lands at the passage. A correct displayed number is not sufficient: a label
   can inherit an earlier heading's hyperlink even while printing the right
   page. Test both an intervening page break and a repeated displayed folio.
+  In right-to-left rubrics verify the number is visibly in digit order, not just
+  that clicking it goes to the correct page. Use a nonpalindromic two-digit number.
 - A whole-text facsimile attribute does not necessarily supply a page marker to
   an independently transcluded subrange. Verify provenance within each borrowed
   range, preserve source anchors and text tails, and retain the donor's words,
