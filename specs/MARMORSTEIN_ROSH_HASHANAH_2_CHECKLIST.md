@@ -328,3 +328,13 @@ Accepted coverage is 162 of 385. Begin the next batch at scan 163 with Uvekhen T
 - [x] Bind the independently approved artifacts and the source/encoding evidence to the acceptance record.
 
 Accepted coverage is 189 of 385 scans. Start at scan 190 with Seder HaTeqiot.
+
+
+## Seder HaTeqiot through the opening of the cantor’s Musaf (scans 190–223)
+
+- [x] Read and reconcile all 34 leaves, including mixed-language scans 194–195.
+- [x] Preserve the printed Shofar order and its Day 2 Shehecheyanu rule, return the Torah, and continue into private and communal Musaf.
+- [x] Reuse Day 1 and Biblical identities, preserving the source’s different readings and untranslated spans.
+- [x] Verify the exact final documentary Hebrew, documentary parallel, and expanded PDF and HTML.
+
+Accepted coverage is 223 of 385 scans. Start at scan 224 with Gevurot in the cantor’s repetition.

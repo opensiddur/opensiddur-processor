@@ -441,3 +441,19 @@ not `יְהוָֹה` merely because the dot appears above vav’s head. This doe
 authorize supplying an absent dot or normalizing a demonstrated source anomaly.
 When readers disagree, review mark presence and logical attachment separately,
 and preserve the occurrence-specific evidence for both decisions.
+
+
+## Same-setting comparisons and heading boundaries
+
+- A clearer impression of the same body setting can settle a damaged mark.
+  Establish that relationship from the surrounding glyph profiles, rule breaks
+  and line endings. A matching liturgical passage from different typesetting
+  does not establish what was printed. Record the exact comparison leaves and
+  the independent reader's evidence.
+- Keep the parent verse number with the half-verse text in one inline quotation
+  container where independently aligned call and response would otherwise
+  produce a separate number-only row. Keep their source and roles distinct.
+- Put paired headings in a discrete structural range before opening rubrics.
+  On narrow screens both headings must precede either column's preface.
+  Exercise actual date-aware branches in the browser with a fixed time and
+  place, separately from the volume's declared day and print defaults.
