@@ -215,6 +215,26 @@ Each text's URN, in order of preference:
      place that transcludes the text declares (`j:declare`) which of its variants it prints,
      so each compiles as its own printing; a transclusion elsewhere that declares nothing keeps
      every passage. A variant's own phrases are numbered after every number the text has used.
+   - **A later printing's English** (`later.py`). A repeat's or variant's Hebrew is the first
+     printing's, but the book's English there may not be: a phrase worded otherwise ("and say
+     Amen" for "and say Amein"), a footnote the first printing has no note for, an instruction
+     printed only there ("If you forgot to say this, see page 000" — kept as printed: a
+     cross-reference the book never filled in, but the book's words). Every later printing is
+     named as a variant is (its `siddur:` place; the opening of a larger text that transcludes
+     the text is a printing too, named by the larger text's path, `kaddish_derabbanan`), and the
+     first printing's English file keeps its English conditional on its variant feature: another
+     wording stands beside the first printing's inside the phrase's scope, the first under the
+     negation of every printing that words it otherwise, each other wording under the printings
+     that share it (`j:any`); a footnote is anchored at the same word, its standoff note opening
+     with a `j:condition` on its printings; an instruction stands before the shared phrase it
+     comes before, inside a `j:conditional` on its printings. A repeat that lines a run of the
+     first printing's phrases as one paragraph and words it otherwise keeps its English in the
+     run's first phrase, the rest conditional on it being false. The Hebrew file carries none of
+     this (its conditionals are numbered apart, `later_N`, so the two languages' shared ids
+     agree), and the places declare these printings as they declare variants. A condition rubric
+     a later printing prints before a phrase the first printing does not gate is the one thing
+     not kept: it would govern phrases that are not conditional there, and the coverage check
+     lists it as transformed.
      A long passage of its own stands inside the text, rather than ending it, when the book
      introduces it with a rubric and the rest of the text follows it in order; and a passage
      that is a text the collection names (Nachem is Birnbaum's
@@ -250,7 +270,8 @@ Each text's URN, in order of preference:
    variant of the larger text changes, the larger text's file transcludes it and holds only its
    own words after it — each larger Kaddish transcludes the volume's half Kaddish. The
    transcluded text stands for everything in the place it takes, so its first printing must
-   have the same rubrics there and the same English. Which of its variants is said is the
+   have the same rubrics there and the same English words; its footnotes there are kept in the
+   smaller text's file as a printing of it (`opening_name`, above). Which of its variants is said is the
    place's to declare: the larger text's file holds its first printing, so each place
    transcluding the larger text declares the smaller text's variants not printed (the
    Selichot's closing full Kaddish, with לְעֵלָּא מִן כָּל, on the Ten Days as on the other days).
@@ -557,11 +578,11 @@ the files move whole — a label to its note, a footnote to the standoff — fou
 a run of two or more words not there, or a whole segment, is reported with its work, leaf,
 segment and words. A Hebrew run in no file is an error: the conversion raises `CoverageError`
 after the files, the records and the report are written, so the loss is listed and the run
-fails (`update` reports the work as not converted). English runs the files transform are listed
-apart and are not errors: the English of a later printing (a repeat or variant, whose file is
-the first printing's, as is the opening a larger text transcludes) may be worded otherwise, a
-footnote or rubric printed only there is not written, and a condition rubric becomes its
-conditional's note in the table's words. Leaves the structure table does not place, and
+fails (`update` reports the work as not converted). So is an English run, with one exception,
+listed apart and not an error: a condition rubric, which becomes its conditional's note in the
+table's words, or, printed by a later printing before a phrase the first printing does not gate,
+is not written. A later printing's other English is kept, conditional on the printing (URNs,
+above), and checked like any other. Leaves the structure table does not place, and
 borrowed leaves (whose Sefaria text is set aside), are not checked. The check runs alone with
 
 ```bash

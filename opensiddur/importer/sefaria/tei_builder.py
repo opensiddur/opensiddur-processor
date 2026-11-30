@@ -57,6 +57,7 @@ from opensiddur.importer.sefaria.conditions import (
     condition_xml,
     negated_xml,
 )
+from opensiddur.importer.sefaria.later import LaterEnglish
 from opensiddur.importer.sefaria.markup import (
     VERSE_ENDINGS,
     Break,
@@ -116,14 +117,19 @@ def file_stem(urn: str, clashes: Collection[str] = frozenset()) -> str:
 
 @dataclass
 class Notes:
-    """The footnotes a file anchors, numbered within the file."""
+    """The footnotes a file anchors, numbered within the file. A note set only at some printings
+    of its text (``later.py``) carries the condition deciding where, as its ``j:condition``."""
 
     prefix: str
     entries: list[tuple[str, tuple[Node, ...]]] = field(default_factory=list)
+    #: note id -> the XML of its ``j:condition``'s content
+    conditions: dict[str, str] = field(default_factory=dict)
 
-    def anchor(self, note: Footnote) -> str:
+    def anchor(self, note: Footnote, condition: str | None = None) -> str:
         xml_id = f"{self.prefix}_{len(self.entries) + 1}"
         self.entries.append((xml_id, note.children))
+        if condition:
+            self.conditions[xml_id] = condition
         return f'<tei:anchor xml:id="{xml_id}"/>'
 
 
@@ -448,7 +454,8 @@ def standoff(notes: Notes, lang: str) -> str:
         return ""
     entries = "".join(
         f'<tei:note type="commentary" target="#{xml_id}" xml:lang="{lang}">'
-        f"<tei:p>{_trim(render(body, lang, None, in_note=True))}</tei:p></tei:note>"
+        + (f"<j:condition>{notes.conditions[xml_id]}</j:condition>" if xml_id in notes.conditions else "")
+        + f"<tei:p>{_trim(render(body, lang, None, in_note=True))}</tei:p></tei:note>"
         for xml_id, body in notes.entries
     )
     return f'<tei:standOff type="notes">{entries}</tei:standOff>'
@@ -488,8 +495,13 @@ class _TextWriter:
     parenthesis, the phrase that closes it."""
 
     def __init__(self, urn: str, lang: str, notes: Notes, conditions: Conditions | None = None,
-                 clashes: Collection[str] = frozenset()):
+                 clashes: Collection[str] = frozenset(), later: LaterEnglish | None = None):
         self.urn, self.lang, self.notes = urn, lang, notes
+        #: what the text's later printings print in English that its first printing does not
+        self.later = later or LaterEnglish()
+        #: the conditionals the later printings' English takes, numbered apart from the two
+        #: languages' shared conditionals: the Hebrew document has none of them
+        self.later_count = 0
         #: the paths more than one text namespace uses (``phrases.clashing_paths``)
         self.clashes = clashes
         self.table = conditions or Conditions()
@@ -612,8 +624,12 @@ class _TextWriter:
             self.end_phrase()
             xml_id = self.next_id("when")
             self.parts.append(conditional_open(xml_id, "", negated_xml(pair.otherwise)))
-        xml = phrase_xml(pair, self.lang, self.notes, phrase_urn(self.urn, number, self.clashes), label=labelled is None,
-                         cuts=cuts)
+        if self.lang != "he" and (number in self.later.wordings or number in self.later.absorbed
+                                  or number in self.later.footnotes):
+            xml = self._later_english(pair, number, cuts)
+        else:
+            xml = phrase_xml(pair, self.lang, self.notes, phrase_urn(self.urn, number, self.clashes),
+                             label=labelled is None, cuts=cuts)
         if (self.lang != "he" and self.table is not None and not plain_text(pair.en).strip()
                 and (supplied := self.table.translation(plain_text(leading_label(pair.he)[1]))) is not None):
             # (a phrase the English leaves untranslated, whose English the table gives)
@@ -641,6 +657,68 @@ class _TextWriter:
             self.close_calendar()
         elif self.calendars and self.calendars[-1][2] and ")" in hebrew:
             self.calendars[-1][3] = True  # its passage ended inside a variant's conditional
+
+    def _later_id(self) -> str:
+        self.later_count += 1
+        return f"later_{self.later_count}"
+
+    def _printed_at(self, names: Sequence[str]) -> str:
+        """The condition that one of the printings ``names`` is the one printed."""
+        features = [variant_fs([(variant_urn(self.urn, name), True)]) for name in names]
+        return features[0] if len(features) == 1 else f"<j:any>{''.join(features)}</j:any>"
+
+    def _not_printed_at(self, names: Sequence[str]) -> str:
+        """The condition that none of the printings ``names`` is the one printed."""
+        return variant_fs([(variant_urn(self.urn, name), False) for name in names])
+
+    def _conditional(self, condition: str, body: str) -> str:
+        if not body.strip():
+            return ""
+        xml_id = self._later_id()
+        return f'<j:conditional xml:id="{xml_id}">{condition}</j:conditional>{body}<j:endConditional target="#{xml_id}"/>'
+
+    def _later_english(self, pair: Pair, number: int, cuts: list[tuple[int, int, str]] | None) -> str:
+        """An English phrase its text's later printings word otherwise, set footnotes in, or absorb
+        into an earlier phrase (``later.py``): its milestone, then the first printing's words
+        conditional on none of those printings being the one printed, then each other wording
+        conditional on its printings. A verse milestone set inside the words (``cuts``) is set
+        once, between the wordings' pieces on either side of it; a later printing's footnote is
+        anchored after the word its marker follows, its note conditional on its printings."""
+        mark = f'<tei:milestone unit="phrase" corresp="{attr(phrase_urn(self.urn, number, self.clashes))}"/>'
+        first = phrase_xml(pair, self.lang, self.notes, None, cuts=cuts)
+        for note in self.later.footnotes.get(number, []):
+            first = _anchor_after(first, note.after, self.notes.anchor(note.note, self._printed_at(note.printings)))
+        differing = self.later.differing(number)
+        if not differing:
+            return mark + first
+        markers = [milestone for _, _, milestone in cuts or ()]
+        wordings = [(self._not_printed_at(differing), _split_at(first, markers))]
+        for wording in self.later.wordings.get(number, []):
+            body = phrase_xml(dataclasses.replace(pair, en=wording.en), self.lang, self.notes, None, cuts=cuts)
+            wordings.append((self._printed_at(wording.printings), _split_at(body, markers)))
+        out = [mark]
+        for k in range(len(markers) + 1):
+            out.extend(self._conditional(condition, pieces[k]) for condition, pieces in wordings)
+            if k < len(markers):
+                out.append(markers[k])
+        return "".join(out)
+
+    def later_rubrics(self, before: int | None) -> None:
+        """The rubrics later printings print before the shared phrase ``before`` (None: after the
+        last), each inside a conditional on its printings. The phrase before is closed in both
+        languages, as a rubric closes it, whichever language prints it."""
+        found = self.later.rubrics.get(before, [])
+        notes = self.later.rubric_footnotes.get(before, []) if self.lang != "he" else []
+        if not found and not notes:
+            return
+        self.end_phrase()
+        for rubric in found:
+            xml = rubric_xml(rubric.pair, self.lang, self.notes)
+            if xml:
+                self.parts.append(self._conditional(self._printed_at(rubric.printings), xml))
+        # (a footnote on a rubric the first printing prints here too: its anchor after the rubric)
+        for note in notes:
+            self.parts.append(self.notes.anchor(note.note, self._printed_at(note.printings)))
 
     def inline_conditions(self, xml: str) -> str:
         """A phrase's parenthesized alternatives that open with an abbreviation the table knows
@@ -922,6 +1000,34 @@ _INLINE = re.compile(r'(<j:conditional xml:id="(inline_\d+)" type="marked">.*?</
                      r'(.*?)(<j:endConditional target="#\2"/>)')
 
 
+def _split_at(xml: str, markers: Sequence[str]) -> list[str]:
+    """The pieces of an XML fragment on either side of each of ``markers`` in turn (each of which
+    ``_insert_cuts`` set in it once): one more piece than markers."""
+    pieces: list[str] = []
+    rest = xml
+    for marker in markers:
+        head, found, rest = rest.partition(marker)
+        pieces.append(head)
+        if not found:
+            rest = ""
+    pieces.append(rest)
+    return pieces
+
+
+def _anchor_after(xml: str, count: int, anchor: str) -> str:
+    """``anchor`` set after the first ``count`` words of an XML fragment's text (before the
+    whitespace that follows them), or at its end."""
+    if count <= 0:
+        return anchor + xml
+    starts, _ = _word_starts(xml)
+    if count - 1 >= len(starts):
+        return xml + anchor
+    at = starts[count - 1][1]
+    while at > 0 and xml[at - 1].isspace():
+        at -= 1
+    return xml[:at] + anchor + xml[at:]
+
+
 def _well_formed(xml: str) -> bool:
     try:
         etree.fromstring(f'<x xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
@@ -1046,7 +1152,7 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
               variants: tuple[VariantPrinting, ...] = (), verses: dict[tuple[int, int], str] | None = None,
               verse_lengths: dict[str, int] | None = None, conditions: Conditions | None = None,
               clashes: Collection[str] = frozenset(), opening: tuple[str, int] | None = None,
-              verse_texts: dict[str, Sequence[str]] | None = None) -> str:
+              verse_texts: dict[str, Sequence[str]] | None = None, later: LaterEnglish | None = None) -> str:
     """A text's division: its heading, then its phrases and the rubrics among them.
 
     With ``variants``, the one text of every printing: the first printing's words, a phrase a
@@ -1068,6 +1174,11 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     transcluded in place of its first phrases and the rubrics among them (the full Kaddish, with
     the half Kaddish it opens with).
 
+    With ``later`` (``later.later_english``), what the text's later printings print in English
+    that the first printing does not, conditional on the printing: a phrase's other wordings in
+    its scope, a footnote's anchor at its word (its note's ``j:condition`` in the standoff), and a
+    rubric before the shared phrase it comes before.
+
     Raises :class:`ConditionsError` for an insertion (``conditions.insertions``) into this text
     that no phrase takes: its ``after`` words are not printed so."""
     verses = verses or {}
@@ -1081,7 +1192,11 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     #: a verse opened before a variant's own words, which stand for the phrase that opens it
     preopened: str | None = None
     head = head_xml(block.head, lang, notes) if block.head is not None else ""
-    writer = _TextWriter(urn, lang, notes, conditions, clashes)
+    writer = _TextWriter(urn, lang, notes, conditions, clashes, later)
+    if head and lang != "he" and later is not None and later.head_footnotes:
+        # (a later printing's footnotes on the heading: anchored at its end)
+        anchors = "".join(notes.anchor(n.note, writer._printed_at(n.printings)) for n in later.head_footnotes)
+        head = head.replace("</tei:head>", anchors + "</tei:head>")
     base = set(phrase_numbers)
     passages = [(v, variant_passages(v, base)) for v in variants]
     absent = {n: [v.name for v in variants if n not in set(v.numbers)] for n in phrase_numbers}
@@ -1216,6 +1331,7 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
         if position < skip:
             insert(number)  # (the transcluded text's own words: only after its last, a variant's)
             continue
+        writer.later_rubrics(number)
         verse_here = verses.get((position, 0))
         # (opened already, before the variants' words that stand for this phrase)
         already = verse_here is not None and verse_here == preopened
@@ -1297,6 +1413,7 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     if writer.verse_open:
         writer.end_phrase()
         writer.verse(None)  # (a verse the text ends inside)
+    writer.later_rubrics(None)
     if missed := writer.missed_insertions():
         raise ConditionsError(
             f"{urn}: in leaf {missed[0].leaf!r}, no phrase prints the words the insertion follows: "

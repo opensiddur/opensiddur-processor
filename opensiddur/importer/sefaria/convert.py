@@ -67,6 +67,7 @@ from opensiddur.importer.sefaria.equivalents import (
     apply_joins,
     load_equivalents,
 )
+from opensiddur.importer.sefaria.later import LaterEnglish, Printing, later_english
 from opensiddur.importer.sefaria.markup import HebrewKind, plain_text
 from opensiddur.importer.sefaria.match import (
     URNS_PATH,
@@ -435,6 +436,89 @@ def first_printings(plan: WorkPlan) -> dict[str, TextBlock]:
     return found
 
 
+def opening_name(urn: str) -> str:
+    """The name of the printing of a text inside the text that opens with it, transcluding it
+    (``opening_transclusions``): the larger text's path (``kaddish_derabbanan``)."""
+    return file_stem(urn).replace("-", "_")
+
+
+def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | None = None,
+                    first: dict[str, TextBlock] | None = None) -> dict[str, list[tuple[int, Printing]]]:
+    """Each text's later printings -- its repeats and variants, in book order -- as
+    :class:`later.Printing`, by the block's ``id``. A variant is named as its record names it; a
+    repeat as a variant would be (``match.variant_name``: its ``siddur:`` place), made unique
+    among the text's printings by the block's first index.
+
+    With ``transcluded`` (``opening_transclusions``) and ``first`` (``first_printings``), the
+    opening of a text that transcludes the text it opens with is a printing of that text too
+    (the half Kaddish inside Kaddish d'Rabbanan, whose footnotes are its own), named
+    :func:`opening_name`, keyed by the larger text's first printing."""
+    found: dict[str, list[tuple[int, Printing]]] = {}
+    names: dict[str, set[str]] = {}
+    for urn, (opening, count) in (transcluded or {}).items():
+        block = (first or {}).get(urn)
+        if block is None:
+            continue
+        seen = 0
+        pairs = []
+        for pair in block.pairs:
+            if seen == count:
+                break
+            pairs.append(pair)
+            seen += is_phrase(pair)
+        name = opening_name(urn)
+        names.setdefault(opening, set()).add(name)
+        found.setdefault(opening, []).append((id(block), Printing(name, TextBlock(None, pairs))))
+    for leaf_path, items in plan.items.items():
+        for item in items:
+            if not isinstance(item, TextBlock):
+                continue
+            record = plan.record(leaf_path, item)
+            if record.kind == "variant" and record.variant:
+                names.setdefault(record.urn, set()).add(record.variant)
+    for leaf_path, items in plan.items.items():
+        for item in items:
+            if not isinstance(item, TextBlock):
+                continue
+            record = plan.record(leaf_path, item)
+            if record.kind == "variant" and record.variant:
+                found.setdefault(record.urn, []).append((id(item), Printing(record.variant, item, record.phrases or [])))
+            elif record.kind == "repeat":
+                place = plan.structure.get(leaf_path) or re.sub(r"[^a-z0-9]+", "_", leaf_path.lower()).strip("_")
+                name = place.replace("/", "_")
+                taken = names.setdefault(record.urn, set())
+                if name in taken:
+                    name = f"{name}_{item.first_index}"
+                taken.add(name)
+                found.setdefault(record.urn, []).append((id(item), Printing(name, item)))
+    # (the opening of a larger text comes before the places that print the smaller one again;
+    # the order is book order for the declarations' sake only)
+    return found
+
+
+def later_english_by_text(plan: WorkPlan, first: dict[str, TextBlock],
+                          printings: dict[str, list[tuple[int, Printing]]]) -> dict[str, LaterEnglish]:
+    """What each text's later printings print in English that its first printing does not
+    (``later.later_english``), by URN -- only the texts with any."""
+    found: dict[str, LaterEnglish] = {}
+    numbers: dict[str, list[int]] = {}
+    tables: dict[str, Conditions] = {}
+    for leaf_path, items in plan.items.items():
+        for item in items:
+            if isinstance(item, TextBlock):
+                record = plan.record(leaf_path, item)
+                if record.kind in ("existing", "new") and record.urn not in numbers:
+                    numbers[record.urn] = record.phrases or list(range(1, len(item.phrases) + 1))
+                    tables[record.urn] = plan.conditions.in_leaf(leaf_path)
+    for urn, later in printings.items():
+        if urn not in first:
+            continue
+        english = later_english(first[urn], numbers[urn], [p for _, p in later], tables[urn])
+        if english:
+            found[urn] = english
+    return found
+
+
 def _opening_words(block: TextBlock, count: int) -> list[tuple[str, tuple[str, ...]]]:
     """The words of ``block`` up to the end of its ``count``th phrase, rubrics and all: each
     pair's Hebrew skeleton and English words."""
@@ -578,6 +662,19 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     first = first_printings(plan)
     transcluded = opening_transclusions(plan, printings, first)
     labels = later_headings(plan, first)
+    later_by_text = later_printings(plan, transcluded, first)
+    later = later_english_by_text(plan, first, later_by_text)
+    # (a repeat's or variant's own name, by block; the opening of a larger text is not a block)
+    later_blocks = {id(item) for leaf_path, leaf_items in plan.items.items() for item in leaf_items
+                    if isinstance(item, TextBlock) and plan.record(leaf_path, item).kind in ("repeat", "variant")}
+    printing_names = {block_id: printing.name for found in later_by_text.values() for block_id, printing in found
+                      if block_id in later_blocks}
+
+    def printed_names(urn: str) -> list[str]:
+        """The names of the text's printings a place declares: its variants, and the later
+        printings with English of their own."""
+        names = [v.name for v in printings.get(urn, ())]
+        return names + [n for n in (later[urn].printings if urn in later else []) if n not in names]
     for leaf in plan.source.leaves:
         place = plan.structure.get(leaf.path)
         if not place:
@@ -593,15 +690,18 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             record = plan.record(leaf.path, item)
             text_urns[id(item)] = record.urn
             variants = printings.get(record.urn, ())
-            if variants:
-                # Which of the text's variants this place prints, and which it does not.
-                declarations[id(item)] = [(variant_urn(record.urn, v.name), v.name == record.variant)
-                                          for v in variants]
+            if names := printed_names(record.urn):
+                # Which of the text's printings this place prints, and which it does not: its
+                # variants, and the later printings whose English the file keeps.
+                own = printing_names.get(id(item))
+                declarations[id(item)] = [(variant_urn(record.urn, name), name == own) for name in names]
             opening = transcluded.get(record.urn)
-            if opening is not None and printings.get(opening[0]):
-                # The text it opens with, transcluded in its file, is that text's first printing.
+            if opening is not None and (names := printed_names(opening[0])):
+                # The text it opens with, transcluded in its file, is that text's first printing
+                # -- or the printing inside this text, where the file keeps English of its own.
+                mine = opening_name(record.urn)
                 declarations.setdefault(id(item), []).extend(
-                    (variant_urn(opening[0], v.name), False) for v in printings[opening[0]])
+                    (variant_urn(opening[0], name), name == mine) for name in names)
             # Its condition rubric gates it here, unless the text's own file opens with it.
             pair = leading_condition(plan, item)
             if pair is not None and _norm(plain_text(pair.en)) != opened.get(record.urn):
@@ -615,7 +715,7 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             body = text_body(record.urn, item, numbers, lang, notes, tuple(variants),
                              plan.verses.get((leaf.path, item.first_index)), plan.verse_lengths,
                              plan.conditions.in_leaf(leaf.path), plan.clashes,
-                             transcluded.get(record.urn), plan.verse_texts)
+                             transcluded.get(record.urn), plan.verse_texts, later.get(record.urn))
             written_here.add(record.urn)
             title = record.incipit if lang == "he" else english_title(leaf, item, plan.titles.get(record.urn))
             out.add(file_stem(record.urn, plan.clashes), document(document_header(work, lang, title), body, lang, notes))
@@ -738,9 +838,9 @@ def report(plan: WorkPlan, written: dict[str, int], pruned: dict[str, list[Path]
         lines += [f"- {leaf}: transclusion target(s) found in no project: {', '.join(sorted(set(urns)))}"
                   for leaf, urns in sorted(coverage.unresolved.items())]
         lines += ["", f"## Words the files transform rather than keep ({len(coverage.transformed)} runs)", "",
-                  "A repeat or variant transcludes the first printing's file: English worded otherwise "
-                  "there, a rubric or footnote printed only there, is not written; a condition rubric "
-                  "is its conditional's note in the table's words. Not an error.", ""]
+                  "A condition rubric is its conditional's note in the table's words; one a later printing "
+                  "prints before a phrase its first printing does not gate is not written. Not an error. "
+                  "A later printing's other English is kept, conditional on the printing.", ""]
         lines += [f"- {m.describe()}" for m in coverage.transformed]
     trailing = [a for a in plan.alignments if a.policy == "trailing"]
     lines += ["", f"## Leaves aligned by the trailing rule ({len(trailing)})", ""]
@@ -864,8 +964,7 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
         register(lines, registry_directory)
     elif lines:
         logger.warning("%d URN(s) are not registered; rerun with --register", len(lines))
-    coverage = check_plan(plan, project_directory,
-                          transcluded=opening_transclusions(plan, text_printings(plan), first_printings(plan)))
+    coverage = check_plan(plan, project_directory)
     output_directory.mkdir(parents=True, exist_ok=True)
     (output_directory / f"sefaria_{work.key}_report.md").write_text(
         report(plan, written, pruned, coverage), encoding="utf-8")

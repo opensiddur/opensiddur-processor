@@ -1,0 +1,272 @@
+"""What a later printing prints in English that its first printing does not (``later.py``), and
+how the first printing's file keeps it (``tei_builder.text_body``). Everything here is made up."""
+
+import re
+import unittest
+
+from lxml import etree
+
+from opensiddur.importer.sefaria.align import Pair
+from opensiddur.importer.sefaria.blocks import TextBlock
+from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+from opensiddur.importer.sefaria.later import (
+    LaterEnglish,
+    Printing,
+    english_words,
+    later_english,
+    pair_phrases,
+)
+from opensiddur.importer.sefaria.markup import parse_segment
+from opensiddur.importer.sefaria.tei_builder import (
+    Notes,
+    document,
+    document_header,
+    text_body,
+)
+
+from .support import WORK
+
+T = "urn:x-opensiddur:text:"
+C = "urn:x-opensiddur:condition:"
+NS = {"tei": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jlptei/2"}
+URN = T + "prayer:test_text"
+
+FIRST = [("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה", "Blessed are You, Adonoy"),
+         ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "our God, King of the universe"),
+         ("אֲשֶׁר קִדְּשָׁנוּ בְּמִצְוֹתָיו", "who sanctified us with His commandments")]
+
+
+def pairs(segments, start=1):
+    out = []
+    he_index = en_index = start
+    for he, en in segments:
+        he_nodes, en_nodes = parse_segment(he), parse_segment(en)
+        out.append(Pair(he_index if he_nodes else None, en_index if en_nodes else None, he_nodes, en_nodes))
+        he_index += bool(he_nodes)
+        en_index += bool(en_nodes)
+    return out
+
+
+def block(segments):
+    return TextBlock(None, pairs(segments))
+
+
+def parse(body: str, notes: Notes | None = None, lang: str = "en") -> etree._Element:
+    return etree.fromstring(document(document_header(WORK, lang, "t"), body, lang, notes).encode("utf-8"))
+
+
+class TestPairPhrases(unittest.TestCase):
+    def test_a_variants_shared_phrases_are_its_numbers_in_the_base(self):
+        later = block([FIRST[0], ("מִלִּים אֲחֵרוֹת", "other words"), FIRST[2]])
+        self.assertEqual(pair_phrases(Printing("p", later, [1, 4, 3]), block(FIRST), [1, 2, 3]), [(1,), (), (3,)])
+
+    def test_a_repeat_is_paired_phrase_by_phrase(self):
+        later = block(FIRST[:2])
+        self.assertEqual(pair_phrases(Printing("p", later), block(FIRST), [7, 8, 9]), [(7,), (8,)])
+
+    def test_a_repeat_lined_otherwise_spans_the_phrases_it_lines_as_one(self):
+        later = block([("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "Blessed are You, Adonoy our God, King of the universe"),
+                       FIRST[2]])
+        self.assertEqual(pair_phrases(Printing("p", later), block(FIRST), [1, 2, 3]), [(1, 2), (3,)])
+        # a phrase ending inside one of the first printing's overlaps both; one dividing a phrase
+        # of the first printing's shares it with its neighbour
+        odd = block([("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה אֱלֹהֵינוּ", "x"), ("מֶלֶךְ", "y"), ("הָעוֹלָם", "z")])
+        self.assertEqual(pair_phrases(Printing("p", odd), block(FIRST), [1, 2, 3]), [(1, 2), (2,), (2,)])
+        # words that are not the first printing's from its start: not paired
+        other = block([("<b>בָּרוּךְ</b> אַתָּה אֲדֹנָי", "x")])
+        self.assertIsNone(pair_phrases(Printing("p", other), block(FIRST), [1, 2, 3]))
+
+
+class TestLaterEnglish(unittest.TestCase):
+    def test_the_same_english_is_nothing(self):
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("again", block(FIRST))])
+        self.assertFalse(found)
+        self.assertEqual(found.printings, [])
+
+    def test_a_phrase_worded_otherwise_is_a_wording_of_its_printings(self):
+        other = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "our God, Sovereign of the universe"), FIRST[2]]
+        found = later_english(block(FIRST), [1, 2, 3],
+                              [Printing("second", block(other)), Printing("third", block(other)),
+                               Printing("fourth", block(FIRST))])
+        self.assertEqual(list(found.wordings), [2])
+        (wording,) = found.wordings[2]
+        self.assertEqual(wording.printings, ("second", "third"))
+        self.assertEqual(wording.numbers, (2,))
+        self.assertEqual(found.printings, ["second", "third"])  # the fourth prints nothing of its own
+        self.assertEqual(found.differing(2), ["second", "third"])
+
+    def test_a_phrase_the_later_printing_leaves_untranslated_is_nothing(self):
+        other = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", ""), FIRST[2]]
+        self.assertFalse(later_english(block(FIRST), [1, 2, 3], [Printing("p", block(other))]))
+
+    def test_a_footnote_in_a_phrase_worded_alike_is_kept_at_its_word(self):
+        noted = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם",
+                            'our God, King<sup class="footnote-marker">1</sup><i class="footnote">Of all.</i> of the universe'),
+                 FIRST[2]]
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("p", block(noted))])
+        self.assertFalse(found.wordings)
+        (note,) = found.footnotes[2]
+        self.assertEqual((note.after, note.printings), (3, ("p",)))
+        # a footnote the first printing has already is not added again
+        again = later_english(block(noted), [1, 2, 3], [Printing("p", block(noted))])
+        self.assertFalse(again)
+
+    def test_a_rubric_before_a_shared_phrase_is_kept_there(self):
+        ruled = [FIRST[0], ("", "<small>Said silently:</small>"), FIRST[1], FIRST[2], ("", "<small>(Kaddish.)</small>")]
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("p", block(ruled))])
+        self.assertEqual(sorted(found.rubrics, key=str), [2, None])
+        self.assertEqual(found.rubrics[2][0].printings, ("p",))
+        # one the first printing prints before the same phrase is not added again
+        self.assertFalse(later_english(block(ruled), [1, 2, 3], [Printing("p", block(ruled))]))
+
+    def test_a_condition_rubric_is_not_kept(self):
+        table = Conditions(rubrics=(RubricCondition(re.compile("^On Sunday:"), {"day-of-week": {"hebrew-day": 1}}),))
+        ruled = [FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
+        self.assertFalse(later_english(block(FIRST), [1, 2, 3], [Printing("p", block(ruled))], table))
+
+    def test_a_rubric_leading_into_a_variants_own_words_is_the_passages(self):
+        own = [FIRST[0], ("", "<small>Add:</small>"), ("מִלִּים אֲחֵרוֹת", "other words"), FIRST[1], FIRST[2]]
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("p", block(own), [1, 4, 2, 3])])
+        self.assertFalse(found)
+
+    def test_a_repeat_lined_otherwise_absorbs_the_runs_other_phrases(self):
+        later = block([("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "Blessed are You Adonoy, our God, Ruler of the universe"),
+                       FIRST[2]])
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("p", later)])
+        (wording,) = found.wordings[1]
+        self.assertEqual(wording.numbers, (1, 2))
+        self.assertEqual(found.absorbed, {2: ["p"]})
+        self.assertEqual(found.differing(2), ["p"])
+
+
+    def test_a_repeat_dividing_a_phrase_words_the_whole_phrase(self):
+        later = block([FIRST[0], ("אֱלֹהֵינוּ", "our God,"), ("מֶלֶךְ הָעוֹלָם", "Ruler of the universe"), FIRST[2]])
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("p", later)])
+        (wording,) = found.wordings[2]
+        self.assertEqual(wording.numbers, (2,))
+        self.assertEqual(english_words(wording.en), ("our", "god", "ruler", "of", "the", "universe"))
+        self.assertEqual(found.absorbed, {})
+
+    def test_a_footnote_on_the_heading_or_on_a_shared_rubric_is_kept(self):
+        head = ("<b>ברכה</b>", "<b>BLESSING</b>")
+        rubric = ("", "<small>Say:</small>")
+        first = TextBlock(pairs([head])[0], pairs([FIRST[0], rubric, FIRST[1], FIRST[2]], start=2))
+        later = TextBlock(
+            pairs([("<b>ברכה</b>", '<b>BLESSING</b><sup class="footnote-marker">1</sup><i class="footnote">On the heading.</i>')])[0],
+            pairs([FIRST[0], ("", '<small>Say:</small><sup class="footnote-marker">2</sup><i class="footnote">On the rubric.</i>'),
+                   FIRST[1], FIRST[2]], start=2))
+        found = later_english(first, [1, 2, 3], [Printing("p", later)])
+        self.assertEqual([(n.printings, english_words(n.note.children)) for n in found.head_footnotes],
+                         [(("p",), ("on", "the", "heading"))])
+        self.assertEqual({k: [english_words(n.note.children) for n in v] for k, v in found.rubric_footnotes.items()},
+                         {2: [("on", "the", "rubric")]})
+        self.assertFalse(found.rubrics)
+        self.assertTrue(found)
+        notes = Notes("note")
+        xml = text_body(URN, first, [1, 2, 3], "en", notes, (), later=found)
+        tree = parse(xml, notes)
+        self.assertIn('BLESSING<tei:anchor xml:id="note_1"/></tei:head>', xml)
+        self.assertIn('Say:</tei:note>\n<tei:anchor xml:id="note_2"/>', xml)
+        self.assertEqual([n.xpath("j:condition//tei:f/@name", namespaces=NS) for n in tree.xpath("//tei:standOff/tei:note", namespaces=NS)],
+                         [[C + "prayer:test_text/p"]] * 2)
+        # the Hebrew carries neither anchor
+        self.assertNotIn("tei:anchor", text_body(URN, first, [1, 2, 3], "he", Notes("note"), (), later=found))
+
+
+class TestTextBodyLater(unittest.TestCase):
+    def body(self, later: LaterEnglish, lang: str = "en", segments=FIRST, verses=None, lengths=None):
+        notes = Notes("note")
+        xml = text_body(URN, block(segments), [1, 2, 3], lang, notes, (), verses, lengths, None, later=later)
+        return parse(xml, notes, lang), xml
+
+    def test_a_wording_is_each_printings_under_the_phrases_milestone(self):
+        other = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "our God, Sovereign of the universe"), FIRST[2]]
+        later = later_english(block(FIRST), [1, 2, 3], [Printing("second", block(other)), Printing("third", block(other))])
+        tree, xml = self.body(later)
+        conditionals = tree.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual([c.get("{http://www.w3.org/XML/1998/namespace}id") for c in conditionals], ["later_1", "later_2"])
+        # the first printing's words: neither printing; the other wording: either
+        self.assertEqual(conditionals[0].xpath(".//tei:f/@name", namespaces=NS),
+                         [C + "prayer:test_text/second", C + "prayer:test_text/third"])
+        self.assertEqual(conditionals[0].xpath(".//tei:binary/@value", namespaces=NS), ["false", "false"])
+        self.assertEqual(len(conditionals[1].xpath("j:any/tei:fs", namespaces=NS)), 2)
+        text = re.sub(r"<[^>]*>", "|", xml)
+        self.assertIn("|our God, King of the universe|", text)
+        self.assertIn("|our God, Sovereign of the universe|", text)
+        # one milestone for the phrase, before both
+        self.assertEqual(xml.count(f'corresp="{T}metsudah:test_text/2"'), 1)
+        self.assertLess(xml.index('metsudah:test_text/2"'), xml.index('xml:id="later_1"'))
+        # the Hebrew document has no such conditional
+        he, _ = self.body(later, "he")
+        self.assertEqual(he.xpath("//j:conditional", namespaces=NS), [])
+
+    def test_a_single_printing_is_one_feature_structure(self):
+        other = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם", "our God, Sovereign of the universe"), FIRST[2]]
+        later = later_english(block(FIRST), [1, 2, 3], [Printing("second", block(other))])
+        tree, _ = self.body(later)
+        (alternative,) = tree.xpath("//j:conditional[@xml:id='later_2']", namespaces=NS)
+        self.assertEqual([c.tag for c in alternative], [f"{{{NS['tei']}}}fs"])
+
+    def test_a_footnote_is_anchored_at_its_word_and_its_note_conditional(self):
+        noted = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם",
+                            'our God, King<sup class="footnote-marker">1</sup><i class="footnote">Of all.</i> of the universe'),
+                 FIRST[2]]
+        later = later_english(block(FIRST), [1, 2, 3], [Printing("p", block(noted))])
+        tree, xml = self.body(later)
+        self.assertIn('our God, King<tei:anchor xml:id="note_1"/> of the universe', xml)
+        (note,) = tree.xpath("//tei:standOff/tei:note", namespaces=NS)
+        self.assertEqual(note[0].tag, f"{{{NS['j']}}}condition")
+        self.assertEqual(note.xpath("j:condition//tei:f/@name", namespaces=NS), [C + "prayer:test_text/p"])
+        self.assertEqual(note.xpath("j:condition//tei:binary/@value", namespaces=NS), ["true"])
+        self.assertEqual(note.findtext("tei:p", namespaces=NS), "Of all.")
+        self.assertEqual(tree.xpath("//j:conditional", namespaces=NS), [])  # the words are the same
+
+    def test_a_rubric_is_in_place_inside_a_conditional_on_its_printing(self):
+        ruled = [FIRST[0], ("", "<small>Said silently:</small>"), FIRST[1], FIRST[2], ("", "<small>(Kaddish.)</small>")]
+        later = later_english(block(FIRST), [1, 2, 3], [Printing("p", block(ruled))])
+        tree, xml = self.body(later)
+        notes = tree.xpath("//tei:body//tei:note", namespaces=NS)
+        self.assertEqual([n.text for n in notes], ["Said silently:", "(Kaddish.)"])
+        for note in notes:
+            opener = note.getprevious()
+            self.assertEqual(opener.tag, f"{{{NS['j']}}}conditional")
+            self.assertEqual(opener.xpath(".//tei:f/@name", namespaces=NS), [C + "prayer:test_text/p"])
+            self.assertEqual(note.getnext().tag, f"{{{NS['j']}}}endConditional")
+        # before the phrase it comes before, after the one before it
+        self.assertLess(xml.index('metsudah:test_text/1"'), xml.index("Said silently"))
+        self.assertLess(xml.index("Said silently"), xml.index('metsudah:test_text/2"'))
+        self.assertLess(xml.index('metsudah:test_text/3"'), xml.index("(Kaddish.)"))
+        # the Hebrew document, which prints no English rubric, closes the phrase as the English does
+        he, he_xml = self.body(later, "he")
+        self.assertEqual(he.xpath("//j:conditional", namespaces=NS), [])
+        self.assertEqual(he_xml.count('<tei:milestone unit="phrase"/>'), xml.count('<tei:milestone unit="phrase"/>'))
+
+    def test_an_absorbed_phrase_is_conditional_on_the_printing_being_false(self):
+        later_block = block([("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם",
+                              "Blessed are You Adonoy, our God, Ruler of the universe"), FIRST[2]])
+        later = later_english(block(FIRST), [1, 2, 3], [Printing("p", later_block)])
+        tree, xml = self.body(later)
+        # the run's English stands in the first phrase's scope; the second's is conditional on not p
+        self.assertLess(xml.index('metsudah:test_text/1"'), xml.index("Ruler of the universe"))
+        self.assertLess(xml.index("Ruler of the universe"), xml.index('metsudah:test_text/2"'))
+        second = tree.xpath("//j:conditional[@xml:id='later_3']", namespaces=NS)[0]
+        self.assertEqual(second.xpath(".//tei:binary/@value", namespaces=NS), ["false"])
+        self.assertIn('xml:id="later_3"', xml[xml.index('metsudah:test_text/2"'):])
+
+    def test_a_verse_milestone_inside_a_phrase_is_set_once_between_the_wordings_pieces(self):
+        segments = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם: אֲשֶׁר קִדְּשָׁנוּ", "our God, King of the universe. Who sanctified us"),
+                    FIRST[2]]
+        other = [FIRST[0], ("אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם: אֲשֶׁר קִדְּשָׁנוּ", "our God, Sovereign of the universe. He sanctified us"),
+                 FIRST[2]]
+        later = later_english(block(segments), [1, 2, 3], [Printing("p", block(other))])
+        verse = T + "bible:x/1/2"
+        tree, xml = self.body(later, segments=segments, verses={(1, 1): verse})
+        self.assertEqual(xml.count(f'corresp="{verse}"'), 1)
+        text = re.sub(r'<tei:milestone unit="verse" corresp="[^"]*"/>', "[", xml)
+        text = re.sub(r"<j:endConditional[^>]*/>", "}", re.sub(r"<j:conditional.*?</j:conditional>", "{", text))
+        text = re.sub(r"\s+", "", re.sub(r"<[^>]*>", "", text))
+        self.assertIn("{ourGod,Kingoftheuniverse.}{ourGod,Sovereignoftheuniverse.}[{Whosanctifiedus}{Hesanctifiedus}", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,12 +18,13 @@ encoding spells otherwise (a divine name, a word divided by a maqaf) is noise, t
 row are text.
 
 Leaves the structure table does not place, and leaves given from another project's texts
-(``equivalents.yaml`` borrowed, whose Sefaria text is set aside) are not checked. An English run
-the files transform is reported apart and is not an error: inside a later printing of a text --
-a repeat or variant, whose file is the first printing's -- the book's English may be worded
-otherwise, and a footnote or rubric printed only there is not written; a condition rubric becomes
-its conditional's note in the table's words. A Hebrew run is always an error: a later printing's
-Hebrew is its first printing's, or its own words are written as a variant's.
+(``equivalents.yaml`` borrowed, whose Sefaria text is set aside) are not checked. A Hebrew run is
+always an error: a later printing's Hebrew is its first printing's, or its own words are written
+as a variant's. So is an English run, with one exception, reported apart: a condition rubric
+(``conditions.yaml``) becomes its conditional's note in the table's words, and the words of one a
+later printing prints before a phrase its first printing does not gate are not written. A later
+printing's other English -- a phrase worded otherwise, a footnote, a rubric -- is kept in the
+first printing's file, conditional on the printing (``later.py``), and is checked like any other.
 
     uv run python -m opensiddur.importer.sefaria.coverage [--work KEY ...]
 
@@ -49,13 +50,12 @@ from opensiddur.common.constants import PROJECT_DIRECTORY
 from opensiddur.importer.sefaria.blocks import Rubric, TextBlock, is_phrase
 from opensiddur.importer.sefaria.markup import (
     Footnote,
-    HebrewKind,
     parse_segment,
     plain_text,
     walk,
 )
 from opensiddur.importer.sefaria.source import Leaf
-from opensiddur.importer.sefaria.tei_builder import siddur_urn
+from opensiddur.importer.sefaria.tei_builder import rubric_condition, siddur_urn
 from opensiddur.importer.sefaria.works import LANGUAGES, Work
 from opensiddur.importer.util.incipit import words
 
@@ -421,9 +421,8 @@ class CoverageError(RuntimeError):
 class Coverage:
     #: runs of words in no file: errors
     missing: list[Missing] = field(default_factory=list)
-    #: runs the files transform rather than keep: the English and footnotes of a later printing
-    #: of a text, which its first printing's file stands for, and a condition rubric the table
-    #: rewrites as its conditional's note. Reported, not errors
+    #: runs the files transform rather than keep: a condition rubric the table rewrites as its
+    #: conditional's note. Reported, not errors
     transformed: list[Missing] = field(default_factory=list)
     #: transclusion targets no project file sets, by leaf
     unresolved: dict[str, list[str]] = field(default_factory=dict)
@@ -435,62 +434,39 @@ class Coverage:
         for leaf, urns in sorted(self.unresolved.items()):
             lines.append(f"{leaf}: transclusion target(s) found in no project: " + ", ".join(sorted(set(urns))))
         if transformed and self.transformed:
-            lines.append(f"transformed, not kept: in later printings, or condition rubrics ({len(self.transformed)}):")
+            lines.append(f"transformed, not kept: condition rubrics ({len(self.transformed)}):")
             lines += [m.describe() for m in self.transformed]
         return "\n".join(lines)
 
 
-def transformed_segments(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | None = None
-                         ) -> dict[str, set[tuple[str, int]]]:
+def transformed_segments(plan: WorkPlan) -> dict[str, set[tuple[str, int]]]:
     """The segments of each leaf whose words the files transform rather than keep, as (language,
-    1-based index): a block decided a later printing of a text (a repeat or a variant) -- its
-    heading, phrases and the rubrics among them -- whose file is its first printing's; the
-    phrases a text's file transcludes the text it opens with in place of (``transcluded``: text
-    URN -> that text and how many phrases, ``convert.opening_transclusions``), with the rubrics
-    among them; and a condition rubric (``conditions.yaml``), which becomes its conditional's
-    note in the table's words."""
-    transcluded = transcluded or {}
+    1-based index): the condition rubrics (``conditions.yaml``, ``tei_builder.rubric_condition``),
+    each of which becomes its conditional's note in the table's words -- or, printed by a later
+    printing of a text before a phrase its first printing does not gate, is not written. Nothing
+    else: a later printing's own English is kept, conditional on the printing (``later.py``)."""
     found: dict[str, set[tuple[str, int]]] = {}
-
-    def add(leaf_path: str, pairs: Iterable) -> None:
-        where = found.setdefault(leaf_path, set())
-        for pair in pairs:
-            if pair.he_index is not None:
-                where.add(("he", pair.he_index))
-            if pair.en_index is not None:
-                where.add(("en", pair.en_index))
-
-    opened: set[str] = set()
     for leaf_path, items in plan.items.items():
+        table = plan.conditions.in_leaf(leaf_path)
+        where = found.setdefault(leaf_path, set())
         for item in items:
             pairs = item.pairs if isinstance(item, (TextBlock, Rubric)) else [item.pair]
-            add(leaf_path, [pair for pair in pairs if pair.he_kind is HebrewKind.EMPTY
-                            and plan.conditions.for_rubric(plain_text(pair.en)) is not None])
-            if not isinstance(item, TextBlock):
-                continue
-            record = plan.record(leaf_path, item)
-            if record.kind in ("repeat", "variant"):
-                add(leaf_path, ([item.head] if item.head is not None else []) + list(item.pairs))
-            elif record.urn in transcluded and record.urn not in opened:
-                opened.add(record.urn)  # (the first printing: the one whose file transcludes)
-                count = transcluded[record.urn][1]
-                seen = 0
-                for pair in item.pairs:
-                    if seen >= count:
-                        break
-                    add(leaf_path, [pair])
-                    seen += is_phrase(pair)
+            for pair in pairs:
+                if is_phrase(pair) or rubric_condition(table, pair) is None:
+                    continue
+                if pair.he_index is not None:
+                    where.add(("he", pair.he_index))
+                if pair.en_index is not None:
+                    where.add(("en", pair.en_index))
     return found
 
 
 def check_plan(plan: WorkPlan, project_directory: Path = PROJECT_DIRECTORY,
-               projects: Projects | None = None, *,
-               transcluded: dict[str, tuple[str, int]] | None = None) -> Coverage:
+               projects: Projects | None = None) -> Coverage:
     """:func:`check_work` for a work as planned: its leaves as placed, its borrowed leaves set
-    aside, and the segments the files transform told apart (:func:`transformed_segments`, with
-    ``transcluded`` from ``convert.opening_transclusions``)."""
+    aside, and the condition rubrics told apart (:func:`transformed_segments`)."""
     return check_work(plan.work, plan.source.leaves, plan.structure, set(plan.borrowed), project_directory,
-                      projects, transformed=transformed_segments(plan, transcluded))
+                      projects, transformed=transformed_segments(plan))
 
 
 def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | None],
@@ -501,8 +477,8 @@ def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | No
     None for an unplaced leaf) in the text reachable from the leaf's place file in each
     language's project. ``skipped`` names the leaves whose Sefaria text is set aside (borrowed);
     ``transformed``, by leaf, the (language, index) of the segments the files transform (the
-    English of a later printing, a condition rubric), whose English runs are reported apart
-    (``Coverage.transformed``), not as errors. A Hebrew run is always an error."""
+    condition rubrics), whose English runs are reported apart (``Coverage.transformed``), not as
+    errors. Every other run, Hebrew or English, is an error."""
     projects = projects or Projects(project_directory)
     transformed = transformed or {}
     coverage = Coverage()
@@ -534,12 +510,7 @@ def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | No
 
 
 def main(argv: list[str] | None = None) -> int:
-    from opensiddur.importer.sefaria.convert import (
-        first_printings,
-        opening_transclusions,
-        plan_for,
-        text_printings,
-    )
+    from opensiddur.importer.sefaria.convert import plan_for
     from opensiddur.importer.sefaria.works import select_works
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -547,15 +518,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     parser.add_argument("--transformed", action="store_true",
-                        help="also list the runs the files transform (a later printing's English and footnotes, "
-                             "condition rubrics), which are not errors")
+                        help="also list the runs the files transform (condition rubrics), which are not errors")
     args = parser.parse_args(argv)
     projects = Projects(args.project_directory)
     failed = False
     for work in select_works(args.work):
         plan = plan_for(work, sourcetexts_root=args.sourcetexts_root, project_directory=args.project_directory)
-        coverage = check_plan(plan, args.project_directory, projects, transcluded=opening_transclusions(
-            plan, text_printings(plan), first_printings(plan)))
+        coverage = check_plan(plan, args.project_directory, projects)
         print(f"{work.key}: {coverage.checked['he']} Hebrew and {coverage.checked['en']} English segments checked; "
               f"{len(coverage.missing)} missing run(s); {len(coverage.transformed)} transformed")
         if coverage.missing or coverage.unresolved or (args.transformed and coverage.transformed):

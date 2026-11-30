@@ -239,6 +239,87 @@ class TestVariants(unittest.TestCase):
             self.assertEqual(first.xpath("//j:declare//tei:binary/@value", namespaces=NS), ["false"])
 
 
+class TestLaterEnglish(unittest.TestCase):
+    """A text printed twice, the second time with the same Hebrew and English of its own: a
+    phrase worded otherwise, a footnote, a rubric. The first printing's file keeps it all,
+    conditional on the printing, which each place declares (``later.py``)."""
+
+    def convert(self, again, conditions=""):
+        text = [MORNING[1], MORNING[2], ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have restored my soul")]
+        tree = {"Morning": {"Upon Arising": text, "Again": again}, "Blessings": BLESSINGS}
+        structure = {"Morning": "chol/shacharit", "Morning / Upon Arising": "chol/shacharit/upon_arising",
+                     "Morning / Again": "chol/shacharit/again", "Blessings": "berakhot/test"}
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        write_work_dir(root / "sources" / "sefaria" / WORK.key, tree)
+        (root / "project").mkdir()
+        (root / "registry").mkdir()
+        (root / "decisions.yaml").write_text("{}\n")
+        (root / "conditions.yaml").write_text(conditions, encoding="utf-8")
+        plan = convert_work(WORK, sourcetexts_root=root / "sources", project_directory=root / "project",
+                            registry_directory=root / "registry", urns_path=root / "urns.jsonl",
+                            index=IncipitIndex(), output_directory=root / "out",
+                            structure_path=write_structure(root / "s.yaml", structure),
+                            decisions_path=root / "decisions.yaml", spellings=Spellings(frozenset(), {}),
+                            works={WORK.key: WORK}, equivalents_path=root / "equivalents.yaml",
+                            conditions_path=root / "conditions.yaml")
+        self.projects = {lang: root / "project" / WORK.projects[lang] for lang in ("he", "en")}
+        (record,) = [r for r in plan.decisions.records.values() if r.kind == "repeat"]
+        self.urn = record.urn
+        self.condition = "urn:x-opensiddur:condition:" + record.urn.split(":", 3)[3] + "/chol_shacharit_again"
+        return plan
+
+    def read(self, lang, stem):
+        return etree.parse(str(self.projects[lang] / f"{stem}.xml"))
+
+    def test_a_repeats_own_english_is_kept_and_declared_in_both_languages(self):
+        again = [MORNING[1], ("מֶֽלֶךְ חַי וְקַיָּם", "living and eternal Sovereign"),
+                 ("", "<small><i>Then say:</i></small>"),
+                 ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", 'for You have restored<sup class="footnote-marker">1</sup>'
+                                                 '<i class="footnote">Returned on waking.</i> my soul')]
+        self.convert(again)  # (the coverage check inside would fail were any of it lost)
+        stem = self.urn.rsplit(":", 1)[1]
+        en = self.read("en", stem)
+        conditionals = en.xpath("//tei:body//j:conditional", namespaces=NS)
+        self.assertEqual([c.xpath(".//tei:f/@name", namespaces=NS) for c in conditionals], [[self.condition]] * 3)
+        self.assertEqual([c.xpath(".//tei:binary/@value", namespaces=NS) for c in conditionals],
+                         [["false"], ["true"], ["true"]])
+        self.assertEqual([n.xpath("string()") for n in en.xpath("//tei:body//tei:note", namespaces=NS)], ["Then say:"])
+        # the first printing's own footnote is unconditional; the repeat's is conditional on it
+        notes = en.xpath("//tei:standOff/tei:note", namespaces=NS)
+        self.assertEqual([n.xpath("string(tei:p)", namespaces=NS) for n in notes], ["God lives.", "Returned on waking."])
+        self.assertEqual([n.xpath("j:condition//tei:f/@name", namespaces=NS) for n in notes], [[], [self.condition]])
+        # the Hebrew file is as it was: the repeat's Hebrew is the first printing's
+        he = self.read("he", stem)
+        self.assertEqual(he.xpath("//j:conditional", namespaces=NS), [])
+        # each place declares the printing, in both languages
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                again_place = self.read(lang, "siddur_chol_shacharit_again")
+                self.assertEqual(again_place.xpath("//j:declare//tei:f/@name", namespaces=NS), [self.condition])
+                self.assertEqual(again_place.xpath("//j:declare//tei:binary/@value", namespaces=NS), ["true"])
+                first_place = self.read(lang, "siddur_chol_shacharit_upon_arising")
+                self.assertEqual(first_place.xpath("//j:declare//tei:f/@name", namespaces=NS), [self.condition])
+                self.assertEqual(first_place.xpath("//j:declare//tei:binary/@value", namespaces=NS), ["false"])
+
+    def test_a_repeat_with_the_same_english_declares_nothing(self):
+        text = [MORNING[1], MORNING[2], ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have restored my soul")]
+        self.convert(text)
+        for lang in ("he", "en"):
+            self.assertEqual(self.read(lang, "siddur_chol_shacharit_again").xpath("//j:declare", namespaces=NS), [])
+
+    def test_only_condition_rubrics_are_transformed(self):
+        from opensiddur.importer.sefaria.coverage import transformed_segments
+
+        again = [MORNING[1], MORNING[2], ("", "<small>On Rosh Chodesh add:</small>"),
+                 ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have given back my soul")]
+        plan = self.convert(again, "rubrics:\n  - match: '^On Rosh Chodesh add:'\n    when: {holiday: {rosh-hodesh: true}}\n")
+        # the condition rubric, and nothing else of the repeat's: its other English is kept
+        self.assertEqual(transformed_segments(plan), {"Morning / Upon Arising": set(), "Morning / Again": {("he", 3), ("en", 3)},
+                                                      "Blessings": set()})
+
+
 class TestOpeningTransclusion(unittest.TestCase):
     """A text that opens with another the volume prints (the full Kaddish, with the half
     Kaddish): its file transcludes that text and holds only its own words."""
@@ -334,6 +415,28 @@ texts:
                 self.assertEqual(declare.xpath(".//tei:f/@name", namespaces=NS),
                                  ["urn:x-opensiddur:condition:prayer:half_text/chol_shacharit_later"])
                 self.assertEqual(declare.xpath(".//tei:binary/@value", namespaces=NS), ["false"])
+
+    def test_a_footnote_in_the_opening_is_the_half_texts_conditional_on_the_full_text(self):
+        # The full text's opening phrases are the half text's file; a footnote the full text sets
+        # there is kept in that file, set only inside the full text.
+        noted = [(self.HALF[0][0], 'None like our God<sup class="footnote-marker">1</sup><i class="footnote">Said thrice.</i>'),
+                 self.HALF[1], *self.OWN]
+        texts = self.convert(noted)
+        condition = "urn:x-opensiddur:condition:prayer:half_text/full_text"
+        self.assertEqual(texts["en"].xpath("//j:transclude/@target", namespaces=NS), [T + "prayer:half_text"])
+        half = etree.parse(str(self.projects["en"] / "half_text.xml"))
+        (note,) = half.xpath("//tei:standOff/tei:note", namespaces=NS)
+        self.assertEqual(note.xpath("j:condition//tei:f/@name", namespaces=NS), [condition])
+        self.assertEqual(note.xpath("string(tei:p)", namespaces=NS), "Said thrice.")
+        self.assertIn('None like our God<tei:anchor xml:id="note_1"/>', (self.projects["en"] / "half_text.xml").read_text())
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                again = self.place(lang, "again")  # prints the full text
+                self.assertEqual(again.xpath("//j:declare//tei:f/@name", namespaces=NS), [condition])
+                self.assertEqual(again.xpath("//j:declare//tei:binary/@value", namespaces=NS), ["true"])
+                first = self.place(lang, "upon_arising")  # prints the half text
+                self.assertEqual(first.xpath("//j:declare//tei:f/@name", namespaces=NS), [condition])
+                self.assertEqual(first.xpath("//j:declare//tei:binary/@value", namespaces=NS), ["false"])
 
     def test_an_instruction_the_text_opens_with_is_the_places(self):
         # The text before runs on into the full text, unmarked: the block is cut where it opens,

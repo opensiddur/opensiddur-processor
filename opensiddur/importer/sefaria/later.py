@@ -1,0 +1,314 @@
+"""What a later printing of a text prints in English that its first printing does not.
+
+A text printed more than once is written once, from its first printing; a later printing -- a
+repeat, or a variant with Hebrew words of its own -- transcludes that file. The book's English at
+the later printing may still differ: a phrase worded otherwise, a footnote the first printing has
+no note for, an instruction printed only there ("If you forgot to say this see page 000"). None of
+that is Hebrew, so none of it is a variant of the text as ``match.py`` decides them; it is kept in
+the first printing's English file all the same, each piece conditional on the printing that has it
+(``tei_builder.text_body``):
+
+- a phrase worded otherwise: the first printing's words under the negation of every printing that
+  words it otherwise, each other wording under the printings that share it (``wordings``);
+- a footnote in a phrase whose words are the same: anchored at the same word, its standoff note
+  beginning with a ``j:condition`` on its printings (``footnotes``);
+- a rubric before a shared phrase, or after the last: in place, inside a ``j:conditional`` on its
+  printings (``rubrics``). A condition rubric (``conditions.yaml``) is not: it would govern the
+  first printing's phrases, which are not conditional there, and stays reported as transformed;
+- a footnote on the text's heading, or on a rubric the first printing prints too: anchored
+  after the heading, or where the rubric stands (``head_footnotes``, ``rubric_footnotes``);
+- a repeat that lines the text otherwise (a paragraph where the first printing went phrase by
+  phrase, or phrase by phrase where it went in paragraphs) and words it otherwise: its English
+  for the run of phrases it lines otherwise stands in the scope of the run's first phrase, and
+  the run's other phrases' English is conditional on it being false (``absorbed``).
+
+Each printing is named as a variant is (``match.variant_name``: its ``siddur:`` place), its
+feature ``tei_builder.variant_urn``; the place that prints it declares it true, every other place
+that transcludes the text declares it false, so each compiles as its own printing.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+
+from opensiddur.importer.sefaria.align import Pair
+from opensiddur.importer.sefaria.blocks import TextBlock, is_phrase
+from opensiddur.importer.sefaria.conditions import Conditions
+from opensiddur.importer.sefaria.markup import Footnote, Node, Styled, Text, plain_text
+from opensiddur.importer.sefaria.phrases import skeleton
+
+
+def english_words(nodes: Iterable[Node]) -> tuple[str, ...]:
+    """A segment's English as compared, footnotes apart: runs of letters and digits, lower-cased,
+    Hebrew words inside it as the matcher's skeletons (as ``coverage.tokens`` compares)."""
+    from opensiddur.importer.sefaria.coverage import tokens
+
+    return tuple(tokens(plain_text(nodes)))
+
+
+@dataclass(frozen=True)
+class Printing:
+    """A later printing of a text: a repeat or a variant (``match.py``), named as its variant
+    feature is. ``numbers`` are a variant's phrase numbers (its record's); None for a repeat."""
+
+    name: str
+    block: TextBlock
+    numbers: Sequence[int] | None = None
+
+
+@dataclass(frozen=True)
+class Wording:
+    """English a later printing words otherwise for one phrase of the first printing (or, lined
+    otherwise, a run of phrases, ``numbers``): the printings that word it so, and the words."""
+
+    printings: tuple[str, ...]
+    en: tuple[Node, ...]
+    numbers: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class LaterFootnote:
+    """A footnote a later printing sets in a phrase worded as the first printing's: after how many
+    of the phrase's English words its marker stands, the note, and the printings that set it."""
+
+    after: int
+    note: Footnote
+    printings: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class LaterRubric:
+    """A rubric a later printing prints before a shared phrase, and the printings that print it."""
+
+    pair: Pair
+    printings: tuple[str, ...]
+
+
+@dataclass
+class LaterEnglish:
+    """Everything the later printings of one text print in English that its first printing does
+    not, by the first printing's phrase numbers."""
+
+    #: the printings with any such content, in book order
+    printings: list[str] = field(default_factory=list)
+    #: first phrase number -> the other wordings of that phrase (the first printing's is not one)
+    wordings: dict[int, list[Wording]] = field(default_factory=dict)
+    #: phrase number -> the printings whose English for it stands in an earlier phrase's scope
+    absorbed: dict[int, list[str]] = field(default_factory=dict)
+    #: phrase number -> the footnotes later printings set in it
+    footnotes: dict[int, list[LaterFootnote]] = field(default_factory=dict)
+    #: the shared phrase number a rubric comes before (None: after the last) -> the rubrics
+    rubrics: dict[int | None, list[LaterRubric]] = field(default_factory=dict)
+    #: the footnotes later printings set on the text's heading (``after`` unused)
+    head_footnotes: list[LaterFootnote] = field(default_factory=list)
+    #: the shared phrase number a rubric the first printing prints too comes before -> the
+    #: footnotes later printings set on it, which the first printing does not
+    rubric_footnotes: dict[int | None, list[LaterFootnote]] = field(default_factory=dict)
+
+    def __bool__(self) -> bool:
+        return bool(self.wordings or self.absorbed or self.footnotes or self.rubrics or self.head_footnotes
+                    or self.rubric_footnotes)
+
+    def differing(self, number: int) -> list[str]:
+        """The printings that word phrase ``number`` otherwise, or absorb it into an earlier one."""
+        found = [p for w in self.wordings.get(number, []) for p in w.printings]
+        found += self.absorbed.get(number, [])
+        return list(dict.fromkeys(found))
+
+
+def _footnotes(nodes: Iterable[Node], before: int = 0) -> list[tuple[int, Footnote]]:
+    """Each footnote in the nodes, with how many English words stand before its marker."""
+    found: list[tuple[int, Footnote]] = []
+    count = before
+    for node in nodes:
+        if isinstance(node, Footnote):
+            found.append((count, node))
+        elif isinstance(node, Styled):
+            inner = _footnotes(node.children, count)
+            found.extend(inner)
+            count += len(english_words(node.children))
+        else:
+            count += len(english_words((node,)))
+    return found
+
+
+def _note_words(note: Footnote) -> tuple[str, ...]:
+    return english_words(note.children)
+
+
+def pair_phrases(printing: Printing, first: TextBlock, first_numbers: Sequence[int]) -> list[tuple[int, ...]] | None:
+    """For each phrase of the printing's block, the first printing's phrase numbers it stands for:
+    one, for a phrase both print; none, for a variant's own phrase; for a repeat that lines the
+    words otherwise (``match.regrouped_length``), every phrase of the first printing its words
+    overlap -- several, where it lines a run as one; one shared with its neighbours, where it
+    divides a phrase. None when a repeat's words are not the first printing's from its start."""
+    phrases = printing.block.phrases
+    if printing.numbers is not None:
+        base = set(first_numbers)
+        return [(n,) if n in base else () for n in printing.numbers]
+    own = [skeleton(plain_text(p.he)).split() for p in phrases]
+    theirs = [skeleton(plain_text(p.he)).split() for p in first.phrases]
+    if [" ".join(w) for w in theirs[:len(own)]] == [" ".join(w) for w in own]:
+        return [(n,) for n in first_numbers[:len(own)]]
+    flat_own = [w for p in own for w in p]
+    flat_theirs = [w for p in theirs for w in p]
+    if not flat_own or flat_theirs[:len(flat_own)] != flat_own:
+        return None
+    ranges: list[tuple[int, int, int]] = []
+    at = 0
+    for number, phrase in zip(first_numbers, theirs):
+        ranges.append((at, at + len(phrase), number))
+        at += len(phrase)
+    out: list[tuple[int, ...]] = []
+    at = 0
+    for phrase in own:
+        end = at + len(phrase)
+        out.append(tuple(number for c, d, number in ranges if c < end and at < d))
+        at = end
+    return out
+
+
+def _groups(pairs: Sequence[Pair], pairing: Sequence[tuple[int, ...]]) -> list[tuple[list[Pair], tuple[int, ...]]]:
+    """The block's shared phrases, grouped with their neighbours where they stand for the same
+    phrases of the first printing (a repeat lined otherwise): each group's pairs, and the first
+    printing's numbers they stand for, in order."""
+    groups: list[tuple[list[Pair], list[int]]] = []
+    for pair, numbers in zip(pairs, pairing):
+        if not numbers:
+            continue
+        if groups and set(groups[-1][1]) & set(numbers):
+            groups[-1][0].append(pair)
+            groups[-1][1].extend(n for n in numbers if n not in groups[-1][1])
+        else:
+            groups.append(([pair], list(numbers)))
+    return [(pairs_, tuple(numbers)) for pairs_, numbers in groups]
+
+
+def _joined(pairs: Sequence[Pair]) -> tuple[Node, ...]:
+    """The English of several pairs as one, a space between."""
+    out: list[Node] = []
+    for pair in pairs:
+        if out and pair.en:
+            out.append(Text(" "))
+        out.extend(pair.en)
+    return tuple(out)
+
+
+def _rubrics_before(block: TextBlock, pairing: list[tuple[int, ...]]) -> dict[int | None, list[Pair]]:
+    """The block's rubrics, by the shared phrase they come before (None: after the last). A rubric
+    before a variant's own phrase leads into its passage, which ``tei_builder`` writes with it."""
+    out: dict[int | None, list[Pair]] = {}
+    pending: list[Pair] = []
+    numbers = iter(pairing)
+    for pair in block.pairs:
+        if not is_phrase(pair):
+            pending.append(pair)
+            continue
+        shared = next(numbers)
+        if shared:
+            out.setdefault(shared[0], []).extend(pending)
+        pending = []
+    if pending:
+        out.setdefault(None, []).extend(pending)
+    return out
+
+
+def _add(groups: dict, key, printing: str) -> None:
+    groups.setdefault(key, []).append(printing)
+
+
+def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Iterable[Printing],
+                  conditions: Conditions | None = None) -> LaterEnglish:
+    """What ``printings`` (the text's later printings, in book order) print in English that
+    ``first`` (its first printing, its phrases numbered ``first_numbers``) does not. A footnote the
+    first printing has (the same words, in the same phrase) is not added again; a rubric it prints
+    before the same phrase is not either; a condition rubric is never."""
+    table = conditions or Conditions()
+    from opensiddur.importer.sefaria.tei_builder import rubric_condition
+
+    by_number = dict(zip(first_numbers, first.phrases))
+    first_rubric_pairs = _rubrics_before(first, [(n,) for n in first_numbers])
+    first_rubrics = {anchor: [english_words(p.en) for p in pairs] for anchor, pairs in first_rubric_pairs.items()}
+    first_head_notes = {_note_words(n) for _, n in _footnotes(first.head.en)} if first.head is not None else set()
+    wordings: dict[tuple[tuple[int, ...], tuple[str, ...]], list[str]] = {}
+    wording_nodes: dict[tuple[tuple[int, ...], tuple[str, ...]], tuple[Node, ...]] = {}
+    footnotes: dict[tuple[int, int, tuple[str, ...]], list[str]] = {}
+    footnote_nodes: dict[tuple[int, int, tuple[str, ...]], Footnote] = {}
+    rubrics: dict[tuple[int | None, tuple[str, ...]], list[str]] = {}
+    rubric_pairs: dict[tuple[int | None, tuple[str, ...]], Pair] = {}
+    head_notes: dict[tuple[str, ...], list[str]] = {}
+    head_note_nodes: dict[tuple[str, ...], Footnote] = {}
+    rubric_notes: dict[tuple[int | None, tuple[str, ...]], list[str]] = {}
+    rubric_note_nodes: dict[tuple[int | None, tuple[str, ...]], Footnote] = {}
+    order: list[str] = []
+    for printing in printings:
+        pairing = pair_phrases(printing, first, first_numbers)
+        if pairing is None:
+            continue
+        for pairs, numbers in _groups(printing.block.phrases, pairing):
+            en = _joined(pairs)
+            mine = english_words(en)
+            theirs = tuple(w for n in numbers for w in english_words(by_number[n].en))
+            if mine != theirs and mine:
+                key = (numbers, mine)
+                _add(wordings, key, printing.name)
+                wording_nodes.setdefault(key, en)
+                continue
+            if len(numbers) != 1 or len(pairs) != 1 or mine != theirs:
+                continue
+            had = {_note_words(n) for _, n in _footnotes(by_number[numbers[0]].en)}
+            for after, note in _footnotes(pairs[0].en):
+                text = _note_words(note)
+                if text and text not in had:
+                    key = (numbers[0], after, text)
+                    _add(footnotes, key, printing.name)
+                    footnote_nodes.setdefault(key, note)
+        for before, pairs in _rubrics_before(printing.block, pairing).items():
+            for pair in pairs:
+                text = english_words(pair.en)
+                if not text or rubric_condition(table, pair) is not None:
+                    continue
+                if text in first_rubrics.get(before, []):
+                    # (the first printing's rubric, with a footnote of this printing's)
+                    same = next(p for p in first_rubric_pairs[before] if english_words(p.en) == text)
+                    had = {_note_words(n) for _, n in _footnotes(same.en)}
+                    for _, note in _footnotes(pair.en):
+                        words_ = _note_words(note)
+                        if words_ and words_ not in had:
+                            _add(rubric_notes, (before, words_), printing.name)
+                            rubric_note_nodes.setdefault((before, words_), note)
+                    continue
+                key = (before, text)
+                _add(rubrics, key, printing.name)
+                rubric_pairs.setdefault(key, pair)
+        head = printing.block.head
+        if head is not None and first.head is not None and english_words(head.en) == english_words(first.head.en):
+            for _, note in _footnotes(head.en):
+                words_ = _note_words(note)
+                if words_ and words_ not in first_head_notes:
+                    _add(head_notes, words_, printing.name)
+                    head_note_nodes.setdefault(words_, note)
+        order.append(printing.name)
+    found = LaterEnglish()
+    for key, names in head_notes.items():
+        found.head_footnotes.append(LaterFootnote(0, head_note_nodes[key], tuple(names)))
+    for key, names in rubric_notes.items():
+        found.rubric_footnotes.setdefault(key[0], []).append(LaterFootnote(0, rubric_note_nodes[key], tuple(names)))
+    for key, names in wordings.items():
+        numbers = key[0]
+        found.wordings.setdefault(numbers[0], []).append(Wording(tuple(names), wording_nodes[key], numbers))
+        for n in numbers[1:]:
+            found.absorbed.setdefault(n, []).extend(names)
+    for key, names in footnotes.items():
+        found.footnotes.setdefault(key[0], []).append(LaterFootnote(key[1], footnote_nodes[key], tuple(names)))
+    for key, names in rubrics.items():
+        found.rubrics.setdefault(key[0], []).append(LaterRubric(rubric_pairs[key], tuple(names)))
+    involved = {p for w in found.wordings.values() for x in w for p in x.printings}
+    involved |= {p for f in found.footnotes.values() for x in f for p in x.printings}
+    involved |= {p for r in found.rubrics.values() for x in r for p in x.printings}
+    involved |= {p for x in found.head_footnotes for p in x.printings}
+    involved |= {p for r in found.rubric_footnotes.values() for x in r for p in x.printings}
+    found.printings = [name for name in order if name in involved]
+    return found
+
