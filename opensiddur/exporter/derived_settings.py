@@ -54,7 +54,7 @@ STATIC_DEFAULTS: dict[str, dict[str, Any]] = {
     # Purim is the 14th of Adar unless a volume, for a walled city, says the 15th.
     FS_PURIM_OBSERVANCE: {"day": 14},
     # A book's prefaces and title pages are kept unless a volume leaves them out.
-    FS_PARATEXT: {"include": True, "title-page": True},
+    FS_PARATEXT: {"include": True, "title-page": True, "performance-rubrics": False},
 }
 
 

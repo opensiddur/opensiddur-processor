@@ -232,6 +232,7 @@ opensiddur:paratext:
   features:
     include: binary
     title-page: binary
+    performance-rubrics: binary
 
 opensiddur:hallel:
   common: true
