@@ -248,3 +248,20 @@ projects. Preserve raw reader codepoints in immutable evidence and record this
 character-level normalization. Preserve the printed wording; an unmatched
 English quotation mark confirmed from the image is an explicit `sic/corr`
 choice, with the source omission retained in the apparatus.
+
+## Final appendices and volume acceptance
+
+Scans 357–385 complete the second-day source. Scans 357–380 have their own
+printed folios 1–24. The final five leaves are unnumbered. Same-setting
+comparison with Day One provided a transcription baseline, not an authority
+for differences between copies. Use Day Two facsimiles, keep the grouped
+Shir HaYiḥud and separately selectable expanded appendices, and retain the
+closing English instruction as a rubric in the Hebrew witness. The expanded
+Kaddish uses a bounded opening occurrence, inserts the prayer after study,
+and resumes with Yehe Shelama and Oseh Shalom. No facing translation is added.
+
+The independent image, encoding, and presentation approvals and the exact
+artifact hashes are recorded in the sourcetexts batch
+`marmorstein_rosh_hashanah_2/batches/appendices_s357_s385`. The source ledger
+records all 385 leaves accepted. The Day One projects and all prior accepted
+Day Two body readings are unchanged.
