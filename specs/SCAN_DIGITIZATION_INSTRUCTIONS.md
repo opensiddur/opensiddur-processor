@@ -2,8 +2,9 @@
 
 Read this guide before transcribing, reviewing, regenerating or exporting a
 scanned edition. It collects operational lessons from the complete
-Heidenheim–Marmorstein first-day Rosh ha-Shanah volume. Apply the general rules
-to other editions; apply the edition-specific decisions below only to this book.
+Heidenheim–Marmorstein Rosh ha-Shanah volumes for Days One and Two. Apply the
+general rules to other editions and the edition-specific decisions only to the
+witnesses they describe.
 
 ## Required references and durable decisions
 
@@ -13,10 +14,11 @@ to other editions; apply the edition-specific decisions below only to this book.
   [URN scheme](SIDDUR_URN_SCHEME.md). Schema validation alone does not establish
   adherence to the prose guidelines or fidelity to the scan.
 - Consult the book's specification and current source acceptance records before
-  continuing. For this book, use
-  [MARMORSTEIN_ROSH_HASHANAH_1.md](MARMORSTEIN_ROSH_HASHANAH_1.md) and
-  `sourcetexts/sources/marmorstein_rosh_hashanah_1/`. Historical progress entries
-  explain decisions; the latest acceptance record determines current coverage.
+  continuing. For Heidenheim–Marmorstein, use the [Day One specification](MARMORSTEIN_ROSH_HASHANAH_1.md)
+  or [Day Two specification](MARMORSTEIN_ROSH_HASHANAH_2.md) and the corresponding
+  source records under `sourcetexts/sources/`. The [Day Two checklist](MARMORSTEIN_ROSH_HASHANAH_2_CHECKLIST.md) supplies
+  a batch-gate template. Historical entries explain decisions, but the latest
+  acceptance record determines current coverage.
 - Persist readings, corrections, alignment decisions, unresolved questions and
   adjudications in versioned source evidence. Keep large image caches outside
   Git. Do not leave decisions solely in chat or temporary QA scripts.
@@ -38,6 +40,20 @@ to other editions; apply the edition-specific decisions below only to this book.
   For a genuinely unnumbered facing leaf, preserve its facsimile and pairing
   without manufacturing a printed label. When the words appear to jump, check
   the original PDF before recording a lacuna or blaming a derived image.
+  Regenerate the page inventory from source metadata and versioned corrections.
+  On a batch update, compare all out-of-scope rows, including printed labels,
+  pairings and facsimile URLs. If regeneration drops previously verified metadata,
+  preserve it in the corrections input rather than patching the generated map.
+- Determine language and facing alignment from each physical opening, including
+  mixed-language leaves and runs that reverse the usual facing order. A rubric in
+  another language within one witness is not a parallel translation. Mark that
+  rubric and any embedded change of script explicitly, such as a Hebrew term
+  inside an English instruction, and check the rendered reading direction.
+- Distinguish running heads, marginal signatures and instructions from body
+  headings. A running head can identify a section without being a printed body
+  heading. Credit any heading supplied for expanded navigation as editorial.
+  A publisher's web page may reproduce matter from a different volume. Use it
+  for bibliography or comparison, not as a witness to what this scan contains.
 - Images settle readings. OCR, familiar prayer wording and other editions are
   discovery aids, not substitutes for reading the page. Preserve pointing,
   abbreviations, punctuation, defective spelling, language and source order.
@@ -103,14 +119,21 @@ to other editions; apply the edition-specific decisions below only to this book.
 - Keep place-specific role directions, variants and settings in the service or
   structural occurrence, rather than embedding them in reusable prayer words.
   Review both an abbreviation and its expansion, including combined speakers.
-- Use edition-qualified URNs for transclusions; project/file pointers used in
-  bibliography are not transclusion targets. Check actual resolved ranges,
+  If a witness-specific label cannot move outside a reusable stanza without
+  harming order or alignment, gate just the label with the locally declared
+  `opensiddur:paratext/performance-rubrics` feature. It defaults to false. Check
+  both the source performance and standalone reuse without the label.
+- Use edition-qualified URNs for documentary transclusions. Project/file pointers
+  used in bibliography are not transclusion targets. Check actual resolved ranges,
   including the path-depth fallback for units outside the containment table;
   do not infer a prayer-part's endpoint solely from its next same-unit marker.
 - Use `half-verse` and `verse-part` for registered subverses, with their own
   terminators. Repeated or adapted quotations may retain bounded `seg/@source`
   attribution without advertising another canonical verse witness. A prayer-part
   identity must retain its established introduction as well as the quoted words.
+  A verse correspondence does not require a printed verse numeral: omit
+  `tei:milestone/@n` where it would display a number that the source does not
+  print. Treat a printed Psalm identifier as a citation, not a verse number.
 - Derive or verify bibliographic end pages through nested quotations and optional
   spans. A span beginning with a page marker needs the following page's `facs`,
   even when selected without its preceding source paragraph.
@@ -128,6 +151,11 @@ to other editions; apply the edition-specific decisions below only to this book.
 - For a fully evidenced main sequence and a named local alternative, a reader
   setting can select the main order in the generic PDF while leaving the
   alternate selectable in HTML. Verify the default route and the override.
+- If an undated combined book needs different witnesses for the same canonical
+  prayer in different services, one global priority list cannot select both.
+  Use separately selectable entry points with their own witness priorities.
+  Check each shipped profile, especially older translation gaps, and retain the
+  bibliography of any deliberately borrowed material.
 
 ## Page directions and expanded recitation
 
@@ -151,6 +179,11 @@ to other editions; apply the edition-specific decisions below only to this book.
   positions. Repeated occurrences have unique structural identities but reuse
   the prayer's canonical identity. Confirm a direction's extent; familiar
   continuations or the abbreviation וכו׳ do not prove additional verses belong.
+  An insertion printed after a complete prayer may belong inside it. Keep the
+  printed sequence and cues in the documentary witness. In the expanded
+  sequence, transclude the bounded opening, the insertion and the continuation
+  exactly once, keeping role cues with the passages they govern. Verify all
+  range endpoints resolve in the intended witness, not in another edition.
 - Use the smallest coherent source ranges that exclude obsolete navigation.
   Preserve documentary text while exposing boundaries needed by the expansion.
 - Encode complete alternative piyyutim continuously, one file per work, even
@@ -163,6 +196,9 @@ to other editions; apply the edition-specific decisions below only to this book.
 - Do not declare a false calendar date or kind of day merely to select wording.
   Check preparation before sunset, twilight and the incoming festival separately.
   Headings and common rubrics must share the union of their content's gates.
+  Gate the whole headed section when a false setting would otherwise leave an
+  empty heading or Contents entry. Distinguish an explicit local omission or
+  opt-in from the parent rite, and apply it only to the occurrence it governs.
 - Check the entire selected service, including Torah service and Musaf. Avoid
   duplicate passages when a rite condition moves a block to another position.
 - Treat parentheses by their evidenced function: variants, optional additions
@@ -173,7 +209,13 @@ to other editions; apply the edition-specific decisions below only to this book.
 - Have a second reader read the images independently before seeing the first
   transcription, OCR or suggested replacement from another edition. Record the
   actual model, effort, image scope and raw response. If a required reviewer is
-  unavailable, request a replacement rather than silently substituting one.
+  unavailable, use a previously authorized independent fallback or ask the user
+  to select one. Preserve the failed or incomplete raw response and record the
+  actual fallback model, effort, reason and exact leaves reassigned. A response
+  missing requested marks is not a completed pointing review.
+  If only the output format is malformed, preserve the raw response and document
+  how the surviving readings were recovered. Re-read any missing or ambiguous
+  part rather than quietly accepting or filling it from the primary text.
 - After blind reading, review encoding-guideline adherence, canonical identities,
   alignment and expanded order independently as well. Provide the applicable
   guidelines and record their versions. A confident second reading does not
@@ -285,13 +327,25 @@ to other editions; apply the edition-specific decisions below only to this book.
 - Inspect documentary Hebrew, documentary parallel and expanded PDF/HTML.
   Verify actual links, direction, columns, notes, bookmarks and conditional
   alternatives. Record visual sampling separately from mechanical all-page QA.
+  Check the resolved witness and its actual source links and bibliography
+  separately. A bibliography entry inherited from the shared expanded project
+  index does not prove that the selected route borrowed that witness. Record
+  incidental entries without dropping any source the route actually uses.
+  Open the electronic Contents panel and follow a nested entry. A heading in
+  the DOM or a correct PDF outline does not establish that the menu exposes it
+  or that its link lands correctly. Repeat with the relevant reader settings.
 - Freeze complete reports and artifact hashes before final independent export
   review. A still-running test log or screenshots from an earlier artifact do
   not certify the current output. Re-render after relevant changes.
 - Record processor/project commits and input/settings hashes before running
   acceptance checks, then verify unchanged inputs afterward. Keep reviewed
-  inputs frozen during independent review. For a metadata-only follow-up,
-  preserve explicit before/after equivalence evidence and review its scope.
+  inputs frozen during independent review. For a metadata-only or structural
+  follow-up, preserve explicit before/after equivalence evidence and review its
+  scope. Compare unaffected compiled text and routes separately from layout.
+  Identical recited words do not certify changed PDF or HTML bytes.
+  Name the exact review scope when full and standalone profiles finish at
+  different times. Approve and bind each artifact separately, then check that
+  the combined receipts cover every required profile before accepting the batch.
 - After interrupted LaTeX builds, restore or rebuild a consistent auxiliary
   cache and rerun until references settle. PDF existence alone proves nothing.
 - Report accepted coverage from current evidence, including blanks. Distinguish
@@ -336,6 +390,21 @@ specification and source records retain their detailed evidence and exceptions.
 - Avinu Malkenu belongs under Shacharit, with its non-Shabbat condition. Group
   all seven Shir ha-Yichud day sections under one file/bookmark parent; keep
   Shir ha-Kavod a sibling rather than another day of that hymn.
+- Day Two uses its own expanded evening and supplement entry points. Keep its
+  Minḥah and Shabbat Teshuvah supplement in their proper contexts, and test both
+  Shabbat Teshuvah Torah routes with the correct date and quorum. For second-day
+  shofar, the printed Shehecheyanu rule depends on whether the first day was
+  Shabbat. In the Musaf repetition, preserve the complementary Sunday
+  Ansikhah Malki and non-Sunday Ahallelah Elohai tracks.
+- Day Two's standalone expanded appendices select Daily Psalms by Hebrew weekday
+  and gate priestly material and study Kaddish by their respective practice and
+  quorum. Do not append those supplements automatically to previously accepted
+  services. In the final Kaddish, the study insertion comes after the opening
+  and before Yehe Shelama and Oseh Shalom. Its English instruction belongs to
+  the Hebrew documentary witness, not to a facing English translation.
+- For this edition, normalize the printed two-dot verse ending to ASCII `:` in
+  generated text. Keep raw reader characters in the source evidence and record
+  the normalization separately from textual corrections.
 
 ## Engineering and closeout
 
@@ -344,6 +413,9 @@ specification and source records retain their detailed evidence and exceptions.
 - Keep exporter fixes in separate focused PRs. For dependent registry/schema
   and project changes, follow the paired-branch merge order in AGENTS.md and
   rerun project validation after the processor dependency reaches main.
+  For new common settings, add a fenced XML example in JLPTEI-3 and run the
+  feature-registry documentation tests. Mentioning the feature in prose alone
+  does not satisfy the registry check.
 - Keep release submodule pins out of unrelated changes. Before archiving a
   managed worktree, preserve untracked QA scripts, needed ignored outputs and
   any unique submodule commits; distinguish changed pointers from changed files.
@@ -451,7 +523,15 @@ and preserve the occurrence-specific evidence for both decisions.
   Establish that relationship from the surrounding glyph profiles, rule breaks
   and line endings. A matching liturgical passage from different typesetting
   does not establish what was printed. Record the exact comparison leaves and
-  the independent reader's evidence.
+  the independent reader's evidence. Even if an entire run shares the same
+  setting, compare each target leaf for copy-level differences in pointing,
+  punctuation, letters, marginalia and folios. Use the target copy's facsimile
+  and exact reading. Do not treat an incomplete image download or contact sheet
+  as evidence that a final leaf is blank.
+- Track page changes inside continuing notes separately from body-page changes.
+  A footnote spanning two scans can misassign surrounding body words in a
+  flattened comparison. Verify both the physical body progression and the
+  note's own continuation before reporting an omission or changing its facsimile.
 - Keep the parent verse number with the half-verse text in one inline quotation
   container where independently aligned call and response would otherwise
   produce a separate number-only row. Keep their source and roles distinct.
