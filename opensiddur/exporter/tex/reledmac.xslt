@@ -3874,7 +3874,8 @@ end
     </xsl:template>
 
     <xsl:template match="tei:ref[@type='page']" mode="emit" priority="10">
-        <xsl:text>\pageref{</xsl:text><xsl:value-of select="@target"/><xsl:text>}</xsl:text>
+        <!-- TeX sets an unscoped multi-digit folio backwards inside RTL rubrics. -->
+        <xsl:text>{\textdir TLT\relax\pageref{</xsl:text><xsl:value-of select="@target"/><xsl:text>}}</xsl:text>
     </xsl:template>
 
     <!-- A reference's words are set in its role (styles.reference); a page reference's are
