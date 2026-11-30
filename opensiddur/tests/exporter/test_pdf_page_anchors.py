@@ -67,6 +67,36 @@ class PageAnchorPdfTests(unittest.TestCase):
                         reader.named_destinations[destination]))
             self.assertEqual(links, [target, target])
 
+    @unittest.skipUnless(shutil.which('pdftotext'), 'requires Poppler')
+    def test_rtl_page_reference_displays_digits_in_reading_order(self):
+        document = """<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
+          <tei:text><tei:body><tei:div>
+            <tei:p><tei:note type="instruction" xml:lang="de-Hebr">זייטע
+              <tei:ref type="page" target="closing"/> דא.</tei:note>תחילה.</tei:p>
+            <tei:p><tei:anchor type="page-label" n="closing"/>סיום.</tei:p>
+          </tei:div></tei:body></tei:text>
+        </tei:TEI>"""
+        tex = transform(document).replace(
+            r'\pstart', r'\setcounter{page}{35}\pstart', 1)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'book.tex').write_text(tex, encoding='utf-8')
+            for _ in range(2):
+                run = subprocess.run(
+                    ['lualatex', '-interaction=nonstopmode', '-halt-on-error', 'book.tex'],
+                    cwd=root, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stdout[-3000:])
+            extracted = subprocess.check_output(
+                ['pdftotext', '-layout', 'book.pdf', '-'], cwd=root, text=True)
+            text = extracted.translate(dict.fromkeys(map(ord, '\u202a\u202b\u202c\u202d\u202e')))
+            self.assertRegex(text, r'זייטע\s*35\s*דא')
+            self.assertNotRegex(text, r'זייטע\s*53\s*דא')
+            reader = PdfReader(root/'book.pdf')
+            link, = reader.pages[0]['/Annots']
+            name = link.get_object()['/A']['/D']
+            self.assertEqual(reader.get_destination_page_number(
+                reader.named_destinations[name]), 0)
+
     def test_repeated_folios_have_unique_physical_destinations_and_working_links(self):
         tex = transform(DOCUMENT, {'table_of_contents': {'enabled': True}})
         with tempfile.TemporaryDirectory() as directory:
