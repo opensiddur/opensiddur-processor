@@ -307,6 +307,18 @@ def _adjacent_to_previous(block: TextBlock, pairing: Sequence[tuple[int, ...]],
     return out
 
 
+def _omitted_at(pairing: Sequence[tuple[int, ...]], first_numbers: Sequence[int], printing: Printing) -> list[int]:
+    """The first printing's phrase numbers a variant leaves out -- between two phrases it shares
+    (with or without words of its own between) or after the last. Each is conditional on the
+    variant being false, so a rubric the first printing prints before it, written outside that
+    conditional, would stand at the variant with no phrase after it. A repeat leaves none out:
+    it transcludes the first printing's file whole."""
+    if printing.numbers is None:
+        return []
+    printed = {n for numbers in pairing for n in numbers}
+    return [n for n in first_numbers if n not in printed]
+
+
 def _add(groups: dict, key, printing: str) -> None:
     groups.setdefault(key, []).append(printing)
 
@@ -388,6 +400,9 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                     _add(footnotes, key, printing.name)
                     footnote_nodes.setdefault(key, note)
         omitted = _omitted_before(pairing, first_numbers)
+        #: the first printing's rubrics this printing prints, as they are or worded otherwise:
+        #: (anchor, the rubric's key)
+        claimed: set[tuple[int | None, tuple[str, ...]]] = set()
         for before, pairs in _rubrics_before(printing.block, pairing).items():
             # The first printing's rubrics here -- before this shared phrase, or before any of
             # the first printing's phrases just before it that this printing omits, which are
@@ -410,6 +425,7 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                 if same is not None:
                     # (the first printing's rubric, with a footnote of this printing's)
                     anchor, same_pair = same
+                    claimed.add((anchor, text))
                     had = {_note_words(n) for _, n in _footnotes(same_pair.en)}
                     for _, note in _footnotes(pair.en):
                         words_ = _note_words(note)
@@ -423,6 +439,7 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                     # Worded otherwise: a wording of the first printing's rubric that shares
                     # most words with it, anchored where the first printing's is.
                     unclaimed.remove((anchor, first_pair))
+                    claimed.add((anchor, rubric_key(first_pair.en)))
                     key = (anchor, rubric_key(first_pair.en), text)
                     _add(rewordings, key, printing.name)
                     rewording_pairs.setdefault(key, (first_pair, pair))
@@ -433,13 +450,19 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                     rubric_pairs.setdefault(key, pair)
                 hebrew_printed[(anchor, text)] = bool(hebrew) and any(
                     rubric_key(p.he) == hebrew for p in first_rubric_pairs.get(anchor, []))
-        for anchor in _adjacent_to_previous(printing.block, pairing, first_numbers):
-            # The first printing's rubrics before a phrase this printing prints right after the
-            # phrase before it, with no rubric between: not printed at this printing (a
-            # condition rubric apart, which gates the first printing's phrases).
+        # The first printing's rubrics before a phrase this printing prints right after the
+        # phrase before it, with no rubric between, and those before a phrase a variant leaves
+        # out (written outside the phrase's conditional, they would stand there all the same):
+        # not printed at this printing, unless it prints one of them, as it is or worded
+        # otherwise, before the next phrase it shares (``claimed``) -- a condition rubric
+        # apart, which gates the first printing's phrases.
+        absent = [*_adjacent_to_previous(printing.block, pairing, first_numbers),
+                  *_omitted_at(pairing, first_numbers, printing)]
+        for anchor in absent:
             for p in first_rubric_pairs.get(anchor, []):
-                if rubric_key(p.en) and rubric_condition(table, p) is None:
-                    _add(unprinted, (anchor, rubric_key(p.en)), printing.name)
+                text = rubric_key(p.en)
+                if text and rubric_condition(table, p) is None and (anchor, text) not in claimed:
+                    _add(unprinted, (anchor, text), printing.name)
         head = printing.block.head
         if head is not None and first.head is not None and english_words(head.en) == english_words(first.head.en):
             for _, note in _footnotes(head.en):

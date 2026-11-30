@@ -240,7 +240,10 @@ Each text's URN, in order of preference:
      rubrics before those phrases too, and a wording is placed where the first printing's
      rubric is. Where a printing prints two shared phrases one after the other with no rubric
      between, and the first printing prints an instruction there, that instruction goes under the
-     negation of the printing. The Hebrew
+     negation of the printing; so does an instruction the first printing prints before a phrase a
+     variant leaves out (between two phrases it shares, with or without words of its own between,
+     or after the last it shares), written as it is outside that phrase's conditional, unless the
+     variant prints it, or a wording of it, before the next phrase it shares. The Hebrew
      file carries none of a later printing's English, and never prints a later rubric whose
      Hebrew the first printing prints there (its conditionals are numbered apart, `later_N`, so
      the two languages' shared ids agree); a rubric reworded in Hebrew too is conditional in

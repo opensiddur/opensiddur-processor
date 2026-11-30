@@ -193,6 +193,55 @@ class TestLaterEnglish(unittest.TestCase):
         leading = [("", "<small>Stand.</small>"), FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
         self.assertFalse(later_english(block(leading), [1, 2, 3], [Printing("p", block(FIRST))], table))
 
+    def test_a_rubric_before_a_phrase_a_variant_leaves_out_at_its_end_is_not_printed_there(self):
+        # The first printing: 1, 2, a rubric, 3. The variant prints 1 and 2 and ends: the rubric,
+        # written outside phrase 3's conditional, would stand after 2 with nothing to lead into.
+        rubric = ("<small>הקהל</small>", "<small>The congregation says:</small>")
+        first = [FIRST[0], FIRST[1], rubric, FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(FIRST[:2]), [1, 2])])
+        self.assertEqual(found.unprinted_at(3, pairs(first)[2]), ["p"])
+        self.assertEqual(found.printings, ["p"])
+        self.assertEqual((found.rubrics, found.rewordings), ({}, {}))
+        # so too when the variant ends with words of its own instead
+        own = [FIRST[0], FIRST[1], ("מִלִּים אֲחֵרוֹת", "other words")]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(own), [1, 2, 4])])
+        self.assertEqual(found.unprinted_at(3, pairs(first)[2]), ["p"])
+        # and when a rubric of its own leads into those words (which its passage keeps)
+        led = [FIRST[0], FIRST[1], ("", "<small>The congregation says:</small>"), ("מִלִּים אֲחֵרוֹת", "other words")]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(led), [1, 2, 4])])
+        self.assertEqual(found.unprinted_at(3, pairs(first)[2]), ["p"])
+        # a repeat shorter than the first printing transcludes the whole file: nothing is absent
+        self.assertFalse(later_english(block(first), [1, 2, 3], [Printing("p", block(FIRST[:2]))]))
+
+    def test_a_rubric_before_a_phrase_a_variant_leaves_out_between_shared_phrases_is_not_printed_there(self):
+        # The first printing: 1, a rubric, 2, 3. The variant prints 1 and 3.
+        rubric = ("<small>הקהל</small>", "<small>The congregation says:</small>")
+        first = [FIRST[0], rubric, FIRST[1], FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block([FIRST[0], FIRST[2]]), [1, 3])])
+        self.assertEqual(found.unprinted_at(2, pairs(first)[1]), ["p"])
+        self.assertEqual((found.rubrics, found.rewordings), ({}, {}))
+        # with words of its own in the gap, likewise
+        own = [FIRST[0], ("מִלִּים אֲחֵרוֹת", "other words"), FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(own), [1, 4, 3])])
+        self.assertEqual(found.unprinted_at(2, pairs(first)[1]), ["p"])
+        # but a variant that prints the rubric before the next shared phrase prints it, as it is...
+        same = [FIRST[0], ("<small>הקהל</small>", "<small>The Congregation says:</small>"), FIRST[2]]
+        self.assertFalse(later_english(block(first), [1, 2, 3], [Printing("p", block(same), [1, 3])]))
+        # ...or worded otherwise, which is a wording of it, not its absence
+        reworded = [FIRST[0], ("", "<small>The congregation responds:</small>"), FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(reworded), [1, 3])])
+        self.assertEqual(found.unprinted, {})
+        self.assertEqual(len(found.rewordings_of(2, pairs(first)[1])), 1)
+        # a rubric of the variant's own there that is not a wording of it leaves it unprinted
+        other = [FIRST[0], ("", "<small>Stand.</small>"), FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(other), [1, 3])])
+        self.assertEqual(found.unprinted_at(2, pairs(first)[1]), ["p"])
+        self.assertEqual(list(found.rubrics), [3])
+        # a condition rubric is never unprinted: it gates the first printing's phrases
+        table = Conditions(rubrics=(RubricCondition(re.compile("^On Sunday:"), {"day-of-week": {"hebrew-day": 1}}),))
+        ruled = [FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
+        self.assertFalse(later_english(block(ruled), [1, 2, 3], [Printing("p", block([FIRST[0], FIRST[2]]), [1, 3])], table))
+
     def test_a_rubric_worded_otherwise_in_hebrew_too_is_a_hebrew_wording(self):
         two = [FIRST[0], ("<small>שתי שורות בלחש</small>", "<small>Two lines silently:</small>"), FIRST[1], FIRST[2]]
         three = [FIRST[0], ("<small>שלוש שורות בלחש</small>", "<small>Three lines silently:</small>"), FIRST[1], FIRST[2]]
