@@ -59,6 +59,7 @@ from opensiddur.importer.sefaria.conditions import (
     load_conditions,
 )
 from opensiddur.importer.sefaria.corrections import apply_corrections, load_corrections
+from opensiddur.importer.sefaria.coverage import Coverage, CoverageError, check_plan
 from opensiddur.importer.sefaria.download import load_manifest
 from opensiddur.importer.sefaria.equivalents import (
     Borrowed,
@@ -75,6 +76,7 @@ from opensiddur.importer.sefaria.match import (
     excluded_projects,
     load_records,
     registry_urns,
+    repeat_covers,
     save_records,
     scripture_verses,
     verse_length,
@@ -515,6 +517,46 @@ def check_insertions(conditions: Conditions, leaf: str, written: Collection[str]
                               + ": its insertions would be set nowhere")
 
 
+def check_repeats(plan: WorkPlan) -> None:
+    """Raise :class:`ConvertError` for a block decided a repeat whose first printing does not
+    begin with its words (:func:`match.repeat_covers`): its transclusion would stand for words
+    it does not hold, and the rest of the block would be written nowhere. The decisions
+    (``match.decide_work``) keep no such record and decide such a block again; this is the
+    check before anything is written."""
+    first = first_printings(plan)
+    bad: list[str] = []
+    for leaf_path, items in plan.items.items():
+        for item in items:
+            if isinstance(item, TextBlock):
+                record = plan.record(leaf_path, item)
+                if record.kind == "repeat" and (
+                        record.urn not in first or not repeat_covers(item, first[record.urn])):
+                    bad.append(f"{leaf_path} @{item.first_index}: {record.urn} ({len(item.phrases)} phrases)")
+    if bad:
+        raise ConvertError("a repeat does not cover its block; its words after the first printing's "
+                           "would be in no file:\n" + "\n".join(bad))
+
+
+def later_headings(plan: WorkPlan, first: dict[str, TextBlock]) -> dict[int, Pair]:
+    """The heading a later printing of a text (a repeat or variant, whose file is the first
+    printing's) is printed under, where the first printing has no heading or another one: the
+    place's label before its transclusion (Psalm 67 headed תהלים סז before the counting of the
+    Omer, where its first printing, in Kiddush Levanah, ran on from the text before), by block
+    ``id``. A heading the first printing shares is the text's own, in its file."""
+    found: dict[int, Pair] = {}
+    for leaf_path, items in plan.items.items():
+        for item in items:
+            if isinstance(item, TextBlock) and item.head is not None:
+                record = plan.record(leaf_path, item)
+                if record.kind not in ("repeat", "variant"):
+                    continue
+                printing = first.get(record.urn)
+                if printing is None or printing.head is None or (
+                        skeleton(plain_text(printing.head.he)) != skeleton(plain_text(item.head.he))):
+                    found[id(item)] = item.head
+    return found
+
+
 def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     work = plan.work
     out = ProjectFiles()
@@ -535,6 +577,7 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     opened = first_printing_rubrics(plan)
     first = first_printings(plan)
     transcluded = opening_transclusions(plan, printings, first)
+    labels = later_headings(plan, first)
     for leaf in plan.source.leaves:
         place = plan.structure.get(leaf.path)
         if not place:
@@ -585,7 +628,8 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
                                  plan.conditions.text_gates(work.key, urn))
         else:
             body = leaf_body(urn, titles[leaf.path], items, text_urns, lang, notes, declarations,
-                             plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn))
+                             plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn),
+                             labels)
         title = titles[leaf.path][1 if lang == "he" else 0]
         out.add(file_stem(urn), document(document_header(work, lang, title), body, lang, notes))
     out.add("index", document(index_header(work, lang, info), index_body(work, children.get((), []), lang, gates), lang))
@@ -679,11 +723,25 @@ def register(lines: list[dict[str, object]], registry_directory: Path) -> int:
     return len(lines)
 
 
-def report(plan: WorkPlan, written: dict[str, int], pruned: dict[str, list[Path]]) -> str:
+def report(plan: WorkPlan, written: dict[str, int], pruned: dict[str, list[Path]],
+           coverage: Coverage | None = None) -> str:
     lines = [f"# Sefaria import: {plan.work.key}", ""]
     for lang, count in written.items():
         lines.append(f"- {plan.work.projects[lang]}: {count} files written, "
                      f"{len(pruned[lang])} stale removed")
+    if coverage is not None:
+        lines += ["", f"## Words of the source in no file ({len(coverage.missing)} runs)", "",
+                  f"Every Hebrew and English segment of each placed leaf ({coverage.checked['he']} Hebrew, "
+                  f"{coverage.checked['en']} English) was looked for in the text reachable from the leaf's "
+                  "place file. A run listed here is an error.", ""]
+        lines += [f"- {m.describe()}" for m in coverage.missing]
+        lines += [f"- {leaf}: transclusion target(s) found in no project: {', '.join(sorted(set(urns)))}"
+                  for leaf, urns in sorted(coverage.unresolved.items())]
+        lines += ["", f"## Words the files transform rather than keep ({len(coverage.transformed)} runs)", "",
+                  "A repeat or variant transcludes the first printing's file: English worded otherwise "
+                  "there, a rubric or footnote printed only there, is not written; a condition rubric "
+                  "is its conditional's note in the table's words. Not an error.", ""]
+        lines += [f"- {m.describe()}" for m in coverage.transformed]
     trailing = [a for a in plan.alignments if a.policy == "trailing"]
     lines += ["", f"## Leaves aligned by the trailing rule ({len(trailing)})", ""]
     for a in trailing:
@@ -728,22 +786,22 @@ def condition_rubrics(plan: WorkPlan) -> tuple[dict[str, int], dict[str, int]]:
     return matched, unmatched
 
 
-def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
-                 project_directory: Path = PROJECT_DIRECTORY,
-                 registry_directory: Path = REGISTRY_DIRECTORY,
-                 urns_path: Path = URNS_PATH, do_register: bool = False,
-                 index: IncipitIndex | None = None,
-                 output_directory: Path = OUTPUT_DIRECTORY,
-                 structure_path: Path | None = None,
-                 decisions_path: Path | None = None,
-                 spellings: Spellings | None = None,
-                 works: dict[str, Work] | None = None,
-                 equivalents_path: Path | None = None,
-                 conditions_path: Path | None = None,
-                 corrections_path: Path | None = None) -> WorkPlan:
+def plan_for(work: Work, *, sourcetexts_root: Path | None = None,
+             project_directory: Path = PROJECT_DIRECTORY,
+             registry_directory: Path = REGISTRY_DIRECTORY,
+             urns_path: Path = URNS_PATH,
+             index: IncipitIndex | None = None,
+             structure_path: Path | None = None,
+             decisions_path: Path | None = None,
+             spellings: Spellings | None = None,
+             works: dict[str, Work] | None = None,
+             equivalents_path: Path | None = None,
+             conditions_path: Path | None = None,
+             corrections_path: Path | None = None) -> WorkPlan:
+    """Everything decided about a work, as :func:`convert_work` decides it, writing nothing: the
+    records as decided are in the plan, not in ``urns_path``."""
     directory = work.data_directory(sourcetexts_root)
     source = load_work_source(directory)
-    info = source_info(work, directory)
     records = load_records(urns_path)
     taken = registry_urns(registry_directory) | {r.urn for r in records.values()}
     own = {project_directory / work.projects[lang] for lang in LANGUAGES}
@@ -766,6 +824,34 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
                                                   if (project_directory / work.projects["he"]).exists() else []))
     check_phrase_paths({k: r for k, r in plan.decisions.records.items()
                         if r.kind in ("existing", "new") and r.work == work.key}, plan.clashes)
+    return plan
+
+
+def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
+                 project_directory: Path = PROJECT_DIRECTORY,
+                 registry_directory: Path = REGISTRY_DIRECTORY,
+                 urns_path: Path = URNS_PATH, do_register: bool = False,
+                 index: IncipitIndex | None = None,
+                 output_directory: Path = OUTPUT_DIRECTORY,
+                 structure_path: Path | None = None,
+                 decisions_path: Path | None = None,
+                 spellings: Spellings | None = None,
+                 works: dict[str, Work] | None = None,
+                 equivalents_path: Path | None = None,
+                 conditions_path: Path | None = None,
+                 corrections_path: Path | None = None) -> WorkPlan:
+    """Decide and write a work's two projects, record the decisions, and check that every word
+    of the source is in a file reachable from its leaf's place (``coverage.check_plan``): words
+    in no file are a :class:`CoverageError`, after the files, the records and the report (which
+    lists them) are written, so that the run fails rather than the loss going unnoticed."""
+    directory = work.data_directory(sourcetexts_root)
+    info = source_info(work, directory)
+    plan = plan_for(work, sourcetexts_root=sourcetexts_root, project_directory=project_directory,
+                    registry_directory=registry_directory, urns_path=urns_path, index=index,
+                    structure_path=structure_path, decisions_path=decisions_path, spellings=spellings,
+                    works=works, equivalents_path=equivalents_path, conditions_path=conditions_path,
+                    corrections_path=corrections_path)
+    check_repeats(plan)
     written: dict[str, int] = {}
     pruned: dict[str, list[Path]] = {}
     for lang in LANGUAGES:
@@ -778,9 +864,14 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
         register(lines, registry_directory)
     elif lines:
         logger.warning("%d URN(s) are not registered; rerun with --register", len(lines))
+    coverage = check_plan(plan, project_directory,
+                          transcluded=opening_transclusions(plan, text_printings(plan), first_printings(plan)))
     output_directory.mkdir(parents=True, exist_ok=True)
     (output_directory / f"sefaria_{work.key}_report.md").write_text(
-        report(plan, written, pruned), encoding="utf-8")
+        report(plan, written, pruned, coverage), encoding="utf-8")
+    if coverage.missing or coverage.unresolved:
+        raise CoverageError(f"{work.key}: words of the source are in no file reachable from their leaf's place "
+                            f"({len(coverage.missing)} run(s)):\n" + coverage.report(transformed=False))
     return plan
 
 

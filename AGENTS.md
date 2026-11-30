@@ -143,6 +143,7 @@ schema nodes are placed in the book's `siddur:` order by `structure/<work>.yaml`
 ```bash
 uv run python -m opensiddur.importer.sefaria.download [--work KEY]    # bucket -> sourcetexts/sources/sefaria/<work>/; no-op when unchanged
 uv run python -m opensiddur.importer.sefaria.convert --register       # align, divide, decide URNs, write both projects; report in output/
+uv run python -m opensiddur.importer.sefaria.coverage                 # every word of the source in a file reachable from its leaf's place (convert runs it too)
 uv run python -m opensiddur.importer.sefaria.update                   # monthly: download, classify changed leaves, convert unless review is needed
 ```
 URN decisions are recorded in `specs/sefaria/metsudah_urns.jsonl` (sticky: correct a line and rerun);

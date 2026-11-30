@@ -1085,3 +1085,73 @@ class TestParagraphLabels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRepeatCoverage(unittest.TestCase):
+    """A repeat stands for every word of its block, or the rest is decided as its own text."""
+
+    def test_repeat_covers(self):
+        from opensiddur.importer.sefaria.match import repeat_covers
+
+        (first,) = [i for i in items(*MODEH) if isinstance(i, TextBlock)]
+        (same,) = [i for i in items(*MODEH) if isinstance(i, TextBlock)]
+        (longer,) = [i for i in items(*MODEH, *UNKNOWN[1:]) if isinstance(i, TextBlock)]
+        (shorter,) = [i for i in items(*MODEH[:2]) if isinstance(i, TextBlock)]
+        (regrouped,) = [i for i in items(" ".join(MODEH)) if isinstance(i, TextBlock)]
+        self.assertTrue(repeat_covers(same, first))
+        self.assertTrue(repeat_covers(regrouped, first))
+        self.assertTrue(repeat_covers(shorter, first))  # (the transclusion holds more, loses nothing)
+        self.assertFalse(repeat_covers(longer, first))
+
+    def test_a_stale_repeat_record_over_a_longer_block_lapses_and_the_rest_is_decided(self):
+        # An earlier run (older code) recorded the whole of B's block as a repeat of A's text,
+        # though it runs on into another text. The record is current by its hash, but does not
+        # cover its block: it lapses, and the block is cut where the first printing ends.
+        later = items(*MODEH, *UNKNOWN[1:])
+        first = decide([("A", items(*MODEH)), ("B", later)])
+        (stale,) = [r for r in first.records.values() if r.leaf == "B" and r.kind == "repeat"]
+        (rest,) = [r for r in first.records.values() if r.leaf == "B" and r.kind == "new"]
+        whole = TextBlock(None, [p for i in items(*MODEH, *UNKNOWN[1:]) if isinstance(i, TextBlock) for p in i.pairs])
+        from opensiddur.importer.sefaria.match import block_hash
+
+        records = {k: r for k, r in first.records.items() if r.key != rest.key}
+        records[stale.key] = TextRecord(stale.work, stale.leaf, stale.block, stale.urn, "repeat", stale.incipit,
+                                        block_hash(whole), stale.evidence)
+        again_items = items(*MODEH, *UNKNOWN[1:])
+        again = decide([("A", items(*MODEH)), ("B", again_items)], records=records)
+        kinds = [(r.leaf, r.kind, r.block) for r in sorted(again.records.values(), key=lambda r: (r.leaf, r.block))]
+        self.assertEqual(kinds, [("A", "new", 1), ("B", "repeat", 1), ("B", "new", 5)])
+        self.assertEqual([r.key for r in again.lapsed], [stale.key])
+        self.assertEqual(len([i for i in again_items if isinstance(i, TextBlock)]), 2)
+
+    def test_a_repeat_kept_before_its_first_printing_is_cut_is_decided_again(self):
+        # A and B print the text and more, alike; C prints the text alone and cuts A. B, kept as
+        # a repeat of the whole of A before the cut, no longer covers its block: it is decided
+        # again, a repeat and a text of its own.
+        first = decide([("A", items(*MODEH, *UNKNOWN[1:])), ("B", items(*MODEH, *UNKNOWN[1:]))])
+        self.assertEqual(sorted(r.kind for r in first.records.values()), ["new", "repeat"])
+        b_items = items(*MODEH, *UNKNOWN[1:])
+        again = decide([("A", items(*MODEH, *UNKNOWN[1:])), ("B", b_items), ("C", items(*MODEH))],
+                       records=dict(first.records))
+        by_leaf = {}
+        for r in again.records.values():
+            by_leaf.setdefault(r.leaf, []).append((r.block, r.kind))
+        self.assertEqual(sorted(by_leaf["A"]), [(1, "new"), (5, "new")])
+        self.assertEqual(sorted(by_leaf["B"]), [(1, "repeat"), (5, "repeat")])
+        self.assertEqual(by_leaf["C"], [(1, "repeat")])
+        self.assertEqual(len([i for i in b_items if isinstance(i, TextBlock)]), 2)
+        self.assertEqual(sorted((r.leaf, r.block) for r in again.lapsed), [("B", 1)])
+
+    def test_a_variant_record_that_numbers_fewer_phrases_than_its_block_lapses(self):
+        later = items(*MODEH[:2], "מִלָּה אַחֶרֶת לְגַמְרֵי כָּאן", *MODEH[2:])
+        first = decide([("A", items(*MODEH)), ("B", later)])
+        (variant,) = [r for r in first.records.values() if r.kind == "variant"]
+        records = dict(first.records)
+        records[variant.key] = TextRecord(variant.work, variant.leaf, variant.block, variant.urn, "variant",
+                                          variant.incipit, variant.as_of, variant.evidence, variant.phrases[:-1],
+                                          variant.variant)
+        again = decide([("A", items(*MODEH)), ("B", items(*MODEH[:2], "מִלָּה אַחֶרֶת לְגַמְרֵי כָּאן", *MODEH[2:]))],
+                       records=records)
+        (decided,) = [r for r in again.decided if r.leaf == "B"]
+        self.assertEqual(decided.kind, "variant")
+        self.assertEqual(len(decided.phrases), 5)

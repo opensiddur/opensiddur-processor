@@ -900,6 +900,10 @@ INSERTION_REST = 0.15
 #: leaves out a passage (Nachem at Minchah of Tisha b'Av) is still the text.
 VARIANT_COVERAGE = 0.5
 
+#: How many times the repeats are checked again after a work is decided: each pass may cut a
+#: first printing, and so uncover another repeat.
+RECHECK_ROUNDS = 10
+
 
 def regrouped_length(block_phrases: list[str], earlier: list[str]) -> int | None:
     """How many of a block's phrases hold exactly the words of ``earlier`` (phrase skeletons),
@@ -915,6 +919,21 @@ def regrouped_length(block_phrases: list[str], earlier: list[str]) -> int | None
         if seen != wanted[:len(seen)]:
             return None
     return None
+
+
+def repeat_covers(block: TextBlock, first: TextBlock) -> bool:
+    """Whether transcluding ``first`` (a text's first printing) in place of ``block`` (a later
+    printing decided a repeat of it) loses none of the block's words: the first printing's words
+    begin with the block's -- the same phrases, the same words lined otherwise, or fewer of them
+    (a first printing a later one could not cut, which then prints more). A block that runs on
+    past its first printing is not covered: what follows would be in no file."""
+    seen = " ".join(phrase_skeletons(block)).split()
+    wanted = " ".join(phrase_skeletons(first)).split()
+    return bool(seen) and wanted[:len(seen)] == seen
+
+
+class DecisionError(RuntimeError):
+    """A decision would leave words of the book in no text: a repeat that does not cover its block."""
 
 
 def repeat_length(block_phrases: list[str], earlier: list[str], coverage: float = REPEAT_COVERAGE,
@@ -1195,6 +1214,7 @@ class _Decider:
                 self.starts.setdefault(leaf, set()).add(block)
 
     def run(self, leaves: Iterable[tuple[str, list[Item]]]) -> Decisions:
+        leaves = list(leaves)
         for leaf_path, blocks in leaves:
             i = 0
             while i < len(blocks):
@@ -1203,9 +1223,47 @@ class _Decider:
                 if isinstance(blocks[i], TextBlock) and id(blocks[i]) not in self.done:
                     self.decide(leaf_path, blocks, i)
                 i += 1
+        self.recheck_repeats(leaves)
         for key in sorted(self.stale_keys):
             self.outcome.lapsed.append(self.outcome.records.pop(key))
         return self.outcome
+
+    def recheck_repeats(self, leaves: list[tuple[str, list[Item]]]) -> None:
+        """Decide again every repeat whose first printing no longer begins with its words: one
+        kept before a later printing cut its first printing (:meth:`cut_earlier`), so that what
+        the transclusion no longer holds is decided as a text of its own. Deciding again may cut
+        a first printing in turn, so the pass runs until nothing changes; a repeat still not
+        covered then (a cut that would fall inside one of the book's segments) is an error, not
+        words silently left in no file."""
+        for _ in range(RECHECK_ROUNDS):
+            changed = False
+            for leaf_path, blocks in leaves:
+                i = 0
+                while i < len(blocks):
+                    block = blocks[i]
+                    if isinstance(block, TextBlock):
+                        record = self.outcome.records.get(self.key(leaf_path, block))
+                        if record is None:
+                            # (a block a cut made, not decided yet; deciding it may cut a first
+                            # printing in turn)
+                            changed = True
+                            self.decide(leaf_path, blocks, i)
+                        elif record.kind == "repeat" and not self.covers(record, block):
+                            changed = True
+                            self.done.discard(id(block))
+                            self.decide(leaf_path, blocks, i)
+                    i += 1
+            if not changed:
+                break
+        uncovered = [(leaf_path, block, record) for leaf_path, blocks in leaves for block in blocks
+                     if isinstance(block, TextBlock)
+                     and (record := self.outcome.records.get(self.key(leaf_path, block))) is not None
+                     and record.kind == "repeat" and not self.covers(record, block)]
+        if uncovered:
+            raise DecisionError("a repeat does not cover its block; the words after its first printing's "
+                                "would be in no file:\n" + "\n".join(
+                                    f"{leaf_path} @{block.first_index}: {record.urn} ({len(block.phrases)} phrases)"
+                                    for leaf_path, block, record in uncovered))
 
     # -- bookkeeping -----------------------------------------------------------------------
 
@@ -1222,6 +1280,19 @@ class _Decider:
     def note_numbers(self, urn: str, phrases: list[int]) -> None:
         if phrases:
             self.numbers_used[urn] = max(self.numbers_used.get(urn, 0), max(phrases))
+
+    def covers(self, record: TextRecord, block: TextBlock) -> bool:
+        """Whether a current record still stands for every word of its block: a repeat's first
+        printing begins with the block's words (:func:`repeat_covers`), a variant numbers every
+        phrase of the block. A record that does not (a block that ran on past its first printing
+        when it was decided, or whose first printing has since been cut) lapses, and the block is
+        decided again, so that the rest is a text of its own rather than words in no file."""
+        if record.kind == "repeat":
+            printing = self.printed.get(record.urn)
+            return printing is not None and repeat_covers(block, printing.block)
+        if record.kind == "variant":
+            return record.phrases is not None and len(record.phrases) == len(block.phrases)
+        return True
 
     def keep(self, record: TextRecord, leaf: str, blocks: list[Item], block: TextBlock) -> None:
         """Take a current record into account without deciding anew."""
@@ -1332,10 +1403,12 @@ class _Decider:
         text = block_text(block)
         record = self.records.get(key)
         if record is not None and record.as_of == block_hash(block) and (
-                record.urn not in self.printed if record.kind in ("existing", "new") else record.urn in self.printed):
-            # A repeat or variant is current only while its first printing is; a first printing,
-            # only while no block before it now prints the text (a text cut off earlier in the
-            # book, Psalm 67 in Kiddush Levanah before the counting of the Omer).
+                record.urn not in self.printed if record.kind in ("existing", "new") else record.urn in self.printed
+        ) and self.covers(record, block):
+            # A repeat or variant is current only while its first printing is, and while it
+            # covers its block; a first printing, only while no block before it now prints the
+            # text (a text cut off earlier in the book, Psalm 67 in Kiddush Levanah before the
+            # counting of the Omer).
             self.keep(record, leaf, blocks, block)
             return
         if record is not None and record.kind in ("existing", "new") and record.urn not in self.printed and (
@@ -1564,7 +1637,8 @@ class _Decider:
             skeletons = phrase_skeletons(block)
             key = self.key(leaf, block)
             record = self.records.get(key)
-            if record is not None and record.as_of == block_hash(block) and record.urn == urn:
+            if (record is not None and record.as_of == block_hash(block) and record.urn == urn
+                    and self.covers(record, block)):
                 self.keep(record, leaf, blocks, block)
                 return
         if urn is None:
@@ -1778,6 +1852,7 @@ class _Decider:
             incipit=previous.incipit, as_of=block_hash(first),
             evidence=previous.evidence + [f"cut before phrase {length + 1}, where a later printing ends"],
             phrases=previous.phrases[:length] if previous.phrases else None))
+        self.done.add(id(first))
         printing.block = first
         self.decide_anew(printing.leaf, printing.blocks, i + 1, self.records.get(
             self.key(printing.leaf, printing.blocks[i + 1])))

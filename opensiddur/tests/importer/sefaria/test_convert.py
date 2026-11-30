@@ -12,6 +12,7 @@ from opensiddur.importer.sefaria.convert import (
     LeafNameError,
     check_insertions,
     check_leaf_names,
+    check_repeats,
     convert_work,
     english_title,
     load_structure,
@@ -626,6 +627,126 @@ class TestConvertWork(unittest.TestCase):
         (he / "left_over.xml").write_text("<x/>")
         self.convert()
         self.assertFalse((he / "left_over.xml").exists())
+
+
+class TestWordsInNoFile(unittest.TestCase):
+    """No word of the source may end up in no file: a repeat covers its block, or the rest is a
+    text of its own; what is written is checked against the source; a later printing's heading
+    is the place's label."""
+
+    REPEATED = [
+        ("<b>מוֹדֶה אֲנִי</b> לְפָנֶֽיךָ", "I give thanks to You"),
+        ("מֶֽלֶךְ חַי וְקַיָּם", "living and everlasting King"),
+    ]
+    # the second leaf prints the text again and runs on, unmarked, into words of its own
+    MORE = [("שֶׁאֵין לוֹ מָקוֹר בָּאוֹסֶף", "that has no source"), ("וְעוֹד מִלִּים רַבּוֹת", "and many more words")]
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.sources = root / "sources"
+        self.projects = root / "project"
+        self.projects.mkdir()
+        self.registry = root / "registry"
+        self.registry.mkdir()
+        (self.registry / "prayer.jsonl").write_text("")
+        self.urns = root / "urns.jsonl"
+        self.output = root / "out"
+        for name in ("decisions.yaml", "equivalents.yaml", "conditions.yaml", "corrections.yaml"):
+            (root / name).write_text("{}\n" if name == "decisions.yaml" else "")
+        self.tree = {"First": self.REPEATED, "Second": self.REPEATED + self.MORE}
+        write_work_dir(self.sources / "sefaria" / WORK.key, self.tree)
+        self.structure = write_structure(root / "structure.yaml", {"First": "a/first", "Second": "a/second"})
+
+    def convert(self):
+        root = Path(self.tmp.name)
+        return convert_work(WORK, sourcetexts_root=self.sources, project_directory=self.projects,
+                            registry_directory=self.registry, urns_path=self.urns, index=IncipitIndex(),
+                            output_directory=self.output, structure_path=self.structure,
+                            decisions_path=root / "decisions.yaml", spellings=Spellings(frozenset(), {}),
+                            works={WORK.key: WORK}, equivalents_path=root / "equivalents.yaml",
+                            conditions_path=root / "conditions.yaml", corrections_path=root / "corrections.yaml")
+
+    def records(self):
+        return [json.loads(line) for line in self.urns.read_text().splitlines()]
+
+    def test_a_stale_repeat_record_over_a_longer_block_is_decided_again_and_nothing_is_lost(self):
+        plan = self.convert()
+        kinds = sorted((r["leaf"], r["block"], r["kind"]) for r in self.records())
+        self.assertEqual(kinds, [("First", 1, "new"), ("Second", 1, "repeat"), ("Second", 3, "new")])
+        # An older run recorded the whole of the second leaf's block as a repeat: current by its
+        # hash (the words have not changed), yet it does not cover the block.
+        from opensiddur.importer.sefaria.blocks import TextBlock
+        from opensiddur.importer.sefaria.match import block_hash
+
+        whole = TextBlock(None, [p for i in plan.items["Second"] if isinstance(i, TextBlock) for p in i.pairs])
+        stale = [r for r in self.records() if r["leaf"] != "Second"]
+        repeat = next(r for r in self.records() if r["leaf"] == "Second" and r["block"] == 1)
+        stale.append(dict(repeat, as_of=block_hash(whole), evidence=["an old decision"]))
+        self.urns.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in stale))
+        for project in self.projects.iterdir():  # the files the old run would have left
+            for path in project.glob("sheein_*.xml"):
+                path.unlink()
+        plan = self.convert()
+        self.assertEqual(sorted((r["leaf"], r["block"], r["kind"]) for r in self.records()), kinds)
+        self.assertEqual([(r.leaf, r.block) for r in plan.decisions.lapsed], [("Second", 1)])
+        second = etree.parse(str(self.projects / WORK.projects["he"] / "siddur_a_second.xml"))
+        self.assertEqual(len(second.xpath("//j:transclude", namespaces=NS)), 2)
+        report = (self.output / f"sefaria_{WORK.key}_report.md").read_text()
+        self.assertIn("## Words of the source in no file (0 runs)", report)
+
+    def test_check_repeats_refuses_a_repeat_that_does_not_cover_its_block(self):
+        plan = self.convert()
+        from opensiddur.importer.sefaria.blocks import TextBlock
+
+        first, rest = [i for i in plan.items["Second"] if isinstance(i, TextBlock)]
+        # make the rest a repeat of the first text: its words are not the first printing's
+        record = plan.record("Second", rest)
+        plan.decisions.records[record.key] = record.__class__(
+            record.work, record.leaf, record.block, plan.record("Second", first).urn, "repeat",
+            record.incipit, record.as_of, record.evidence)
+        with self.assertRaisesRegex(ConvertError, "does not cover its block"):
+            check_repeats(plan)
+
+    def test_words_in_no_file_fail_the_conversion_after_the_report(self):
+        from unittest import mock
+
+        from opensiddur.importer.sefaria.coverage import (
+            Coverage,
+            CoverageError,
+            Missing,
+        )
+
+        found = Coverage(missing=[Missing(WORK.key, "Second", "he", 3, "text", ("a", "b"), ("a", "b"))])
+        with mock.patch("opensiddur.importer.sefaria.convert.check_plan", return_value=found):
+            with self.assertRaisesRegex(CoverageError, "Second / he 3"):
+                self.convert()
+        report = (self.output / f"sefaria_{WORK.key}_report.md").read_text()
+        self.assertIn("## Words of the source in no file (1 runs)", report)
+        self.assertIn("Second / he 3: missing 'a b'", report)
+        self.assertTrue(self.urns.exists())  # the decisions are kept for the review
+
+    def test_a_later_printings_heading_is_the_places_label(self):
+        self.tree = {"First": self.REPEATED,
+                     "Second": [("<b>תהלים סז</b>", "<b>Psalm 67</b>")] + self.REPEATED}
+        write_work_dir(self.sources / "sefaria" / WORK.key, self.tree)
+        self.convert()
+        for lang, text in (("he", "תהלים סז"), ("en", "Psalm 67")):
+            with self.subTest(lang=lang):
+                second = etree.parse(str(self.projects / WORK.projects[lang] / "siddur_a_second.xml"))
+                labels = second.xpath("//tei:body/tei:div/tei:label/text()", namespaces=NS)
+                self.assertEqual(labels, [text])
+                self.assertEqual(second.xpath("//tei:body/tei:div/*[last()]", namespaces=NS)[0].tag,
+                                 f"{{{NS['j']}}}transclude")
+        # the heading the first printing shares is the text's own: no label
+        self.tree = {"First": [("<b>תהלים סז</b>", "<b>Psalm 67</b>")] + self.REPEATED,
+                     "Second": [("<b>תהלים סז</b>", "<b>Psalm 67</b>")] + self.REPEATED}
+        write_work_dir(self.sources / "sefaria" / WORK.key, self.tree)
+        self.urns.write_text("")
+        self.convert()
+        second = etree.parse(str(self.projects / WORK.projects["he"] / "siddur_a_second.xml"))
+        self.assertEqual(second.xpath("//tei:body/tei:div/tei:label", namespaces=NS), [])
 
 
 if __name__ == "__main__":

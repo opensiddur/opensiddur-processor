@@ -57,12 +57,14 @@ from opensiddur.importer.sefaria.corrections import (
     SegmentCorrection,
     load_corrections,
 )
+from opensiddur.importer.sefaria.coverage import CoverageError
 from opensiddur.importer.sefaria.download import (
     MANIFEST_NAME,
     Client,
     download,
     load_manifest,
 )
+from opensiddur.importer.sefaria.match import DecisionError
 from opensiddur.importer.sefaria.works import Work, select_works
 
 logger = logging.getLogger(__name__)
@@ -212,7 +214,7 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
                            corrections=corrections.get(work.key), decisions=decisions.get(work.key))
         all_changes.append(changes)
         if convert and changes.changed and not changes.needs_review:
-            from opensiddur.importer.sefaria.convert import convert_work
+            from opensiddur.importer.sefaria.convert import ConvertError, convert_work
 
             if leaf_error is not None:
                 changes.error = leaf_error
@@ -220,7 +222,7 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
             try:
                 plan = convert_work(work, sourcetexts_root=sourcetexts_root, do_register=True,
                                     corrections_path=corrections_path, decisions_path=decisions_path)
-            except (CorrectionError, AlignmentError) as exc:
+            except (CorrectionError, AlignmentError, ConvertError, CoverageError, DecisionError) as exc:
                 logger.error("%s: not converted: %s", work.key, exc)
                 changes.error = f"{type(exc).__name__}: {exc}"
                 continue

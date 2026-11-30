@@ -1351,10 +1351,14 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
               declarations: dict[int, list[tuple[str, bool]]] | None = None,
               conditions: Conditions | None = None,
               leading: dict[int, Pair] | None = None,
-              text_gates: dict[str, Any] | None = None) -> str:
+              text_gates: dict[str, Any] | None = None,
+              labels: dict[int, Pair] | None = None) -> str:
     """A leaf's structure division: its heading, then its rubrics, headings and texts.
     ``text_urns`` maps each text block (by ``id``) to its URN; ``declarations``, to the
-    variants of its text that are and are not printed here, declared around its transclusion.
+    variants of its text that are and are not printed here, declared around its transclusion;
+    ``labels``, for a later printing of a text, to the heading the book prints it under here,
+    which its file (the first printing's) does not have: a ``tei:label`` before its transclusion,
+    as a heading with no text of its own is written.
 
     A condition rubric (``conditions``) between texts gates the next text's transclusion --
     or, for a rubric that governs a section, everything to the next heading -- its words the
@@ -1363,6 +1367,7 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
     ``text_gates`` (``conditions.yaml`` texts) gates each transclusion of a text by its URN."""
     leading = leading or {}
     declarations = declarations or {}
+    labels = labels or {}
     table = conditions or Conditions()
     declared = 0
     gates = 0
@@ -1456,6 +1461,10 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                         parts.append(xml)
             if ends and until_included:
                 close_gate()
+            if id(item) in labels:
+                label = head_xml(labels[id(item)], lang, notes, element="label")
+                if label:
+                    parts.append(label)
             if found is not None and found.section:
                 # A condition over a section (one day's introduction and psalm) gates every text
                 # to its end, as the same rubric between texts does.

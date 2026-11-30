@@ -191,7 +191,19 @@ Each text's URN, in order of preference:
    - **A repeat** prints exactly the first printing's words, phrase for phrase, and transcludes
      it. Exactly its words lined otherwise are a repeat too, cut after the phrase they end in
      (`regrouped_length`): the Selichot prints the close of the service phrase by phrase on its
-     first day and in untranslated paragraphs on the days after.
+     first day and in untranslated paragraphs on the days after. A repeat stands for every word
+     of its block (`repeat_covers`: the first printing's words begin with the block's), or the
+     block is cut where the first printing ends and the rest decided as its own text — a block
+     that runs on past the text it repeats into a text the book does not mark (the Selichot's
+     עֲשֵׂה עִמָּנוּ after זְכוֹר לָנוּ בְּרִית רִאשׁוֹנִים on days 2–7) would otherwise be written
+     nowhere, since a repeat writes no file of its own. A recorded repeat whose first printing no
+     longer begins with its words lapses and is decided again (`_Decider.covers`), whether it was
+     decided so under older code or its first printing has since been cut by a later printing
+     (`recheck_repeats`, after every leaf is decided); one that still cannot be covered is a
+     `DecisionError`, and `convert.check_repeats` refuses to write a plan with one. A heading a
+     later printing is printed under that its first printing does not share is the place's
+     `tei:label` before its transclusion (`later_headings`; Psalm 67's תהלים סז before the
+     counting of the Omer).
    - **A variant** is mostly the same with words of its own — a passage added (Nachem in
      Minchah's Boneh Yerushalayim on Tisha b'Av), left out, or worded otherwise. It keeps the
      text's URN, and the one text file holds every printing: the first printing's words, a
@@ -531,7 +543,36 @@ Every file is validated (RelaxNG and Schematron) before it is written; a file an
 wrote that this run does not is removed. `--register` appends the new URNs — minted texts and
 `siddur:` places with their parents — to `specs/urn_registry/`. The run's report,
 `output/sefaria_<work>_report.md`, lists the leaves aligned by the trailing rule, the URNs
-decided, the decisions that lapsed and the condition rubrics.
+decided, the decisions that lapsed, the words of the source in no file (below) and the condition
+rubrics.
+
+**Nothing in no file** (`coverage.py`). After a work is written, every Hebrew and English segment
+of each placed leaf is looked for in the text reachable from the leaf's place file: its own
+words and those of every file it transcludes, followed through any project (Birnbaum's Mishnah
+chapter in a borrowed leaf), every branch of every conditional, `tei:sic` and `tei:corr` both,
+and the files' standoff notes (the footnotes). Words are compared as the matcher compares them
+(consonant skeletons for Hebrew, lower-case letters for English); each segment is aligned to the
+place in the stream where most of its words stand in order (anchored on its rarest word, a run
+the files move whole — a label to its note, a footnote to the standoff — found on its own), and
+a run of two or more words not there, or a whole segment, is reported with its work, leaf,
+segment and words. A Hebrew run in no file is an error: the conversion raises `CoverageError`
+after the files, the records and the report are written, so the loss is listed and the run
+fails (`update` reports the work as not converted). English runs the files transform are listed
+apart and are not errors: the English of a later printing (a repeat or variant, whose file is
+the first printing's, as is the opening a larger text transcludes) may be worded otherwise, a
+footnote or rubric printed only there is not written, and a condition rubric becomes its
+conditional's note in the table's words. Leaves the structure table does not place, and
+borrowed leaves (whose Sefaria text is set aside), are not checked. The check runs alone with
+
+```bash
+uv run python -m opensiddur.importer.sefaria.coverage [--work KEY ...] [--transformed]
+```
+
+which decides each work as the conversion would, writing nothing, and checks the written
+projects. It found the עֲשֵׂה עִמָּנוּ case above and, on the same days, שֹׁמֵעַ תְּפִלָּה running on
+into צֶדֶק וּמִשְׁפָּט and the confession's introduction running on into the אָשַׁמְנוּ texts; in the
+Shabbat siddur, יְהִי רָצוֹן running on into וְעָרְבָה — every one a repeat recorded under older
+code over a block that held more than its first printing.
 
 Book settings: `settings/<he project>/linear.yaml` in opensiddur-projects sets the English
 beside the Hebrew.
