@@ -146,6 +146,18 @@ class TestLaterEnglish(unittest.TestCase):
         (wording,) = found.rewordings_of(2, pairs(two)[1])
         self.assertFalse(wording.same_hebrew)
 
+    def test_a_rubric_the_printing_prints_as_it_is_is_not_reworded(self):
+        # two rubrics before one phrase: the later printing keeps the first and prints a new one
+        # sharing no words with the second; neither of the first printing's is a wording of it
+        first = [FIRST[0], ("", "<small>The Chazzan says the following aloud:</small>"), ("", "<small>Stand.</small>"),
+                 FIRST[1], FIRST[2]]
+        again = [FIRST[0], ("", "<small>The Chazzan says the following aloud:</small>"),
+                 ("", "<small>The congregation rises and says the following:</small>"), FIRST[1], FIRST[2]]
+        found = later_english(block(first), [1, 2, 3], [Printing("p", block(again))])
+        self.assertEqual(found.rewordings, {})
+        (rubric,) = found.rubrics[2]
+        self.assertEqual(plain_text(rubric.pair.en), "The congregation rises and says the following:")
+
     def test_a_rubric_spelt_otherwise_is_the_same_rubric(self):
         # case, punctuation, pointing and the book's spellings (Chazan, Chazzan) are not wordings
         first = [FIRST[0], ("<small>הש\"ץ חוזר</small>", "<small>The chazan repeats:</small>"), FIRST[1], FIRST[2]]

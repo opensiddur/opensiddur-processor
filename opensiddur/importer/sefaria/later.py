@@ -339,8 +339,11 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
         for before, pairs in _rubrics_before(printing.block, pairing).items():
             # The first printing's rubrics here that are not condition rubrics, each a wording
             # one of this printing's rubrics may stand for, once.
+            # A rubric this printing also prints as it is is not a wording of another.
+            own = {rubric_key(p.en) for p in pairs}
             unclaimed = [p for p in first_rubric_pairs.get(before, [])
-                         if rubric_key(p.en) and rubric_condition(table, p) is None]
+                         if rubric_key(p.en) and rubric_key(p.en) not in own
+                         and rubric_condition(table, p) is None]
             for pair in pairs:
                 text = rubric_key(pair.en)
                 if not text or rubric_condition(table, pair) is not None:
@@ -358,10 +361,11 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                             _add(rubric_notes, (before, words_), printing.name)
                             rubric_note_nodes.setdefault((before, words_), note)
                     continue
-                if unclaimed:
+                first_pair = max(unclaimed, key=lambda p: _overlap(rubric_key(p.en), text),
+                                 default=None)
+                if first_pair is not None and _overlap(rubric_key(first_pair.en), text) > 0:
                     # Worded otherwise: a wording of the first printing's rubric here that
                     # shares most words with it.
-                    first_pair = max(unclaimed, key=lambda p: _overlap(rubric_key(p.en), text))
                     unclaimed.remove(first_pair)
                     key = (before, rubric_key(first_pair.en), text)
                     _add(rewordings, key, printing.name)
