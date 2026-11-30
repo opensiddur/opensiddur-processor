@@ -1,0 +1,36 @@
+# Digitize Heidenheim–Marmorstein: Eve of Atonement
+
+Volume III, not the separately printed Yom Kippur daytime volume. Use the
+[scan digitization guide](SCAN_DIGITIZATION_INSTRUCTIONS.md), the
+[encoding guidelines](../schema/JLPTEI-3.md), and the existing URN registry.
+Keep all 216 physical scan numbers in the inventory. The printed page label is
+an independent value and may be absent. Use the [Internet Archive scan](https://archive.org/details/mahzor-larvit-yom-kipur-jenny-marmorstein-1965)
+and [Open Siddur source record](https://opensiddur.org/?p=68916). The latter
+identifies a CC0 dedication and names Wolf Heidenheim (arrangement), Jenny
+Marmorstein (English translation), and Aharon N. Varady (digital imaging and
+document preparation). Do not import the first-volume translator's preface
+from the website.
+
+Keep separate documentary projects
+`prayerbook_for_the_eve_of_atonement-heidenheim-1965-he` and
+`prayerbook_for_the_eve_of_atonement-marmorstein-1965-en`, using the volume
+context `siddur:yom_kippur/eve`. Reuse canonical identities for individual
+prayers and Scripture. Add a separate entry in the existing expanded maḥzor
+when enough service text is accepted to verify a coherent recitation route.
+Do not create translations for Hebrew-only passages. Mark mixed-language
+instructions by actual language and logical direction.
+
+## Batch acceptance
+
+Advance in complete, coherent source batches. Record verified image scope,
+primary and blind second readings, adjudication, independent encoding,
+alignment and recitation review, mechanical checks, and approval of frozen PDF
+and HTML output. Non-applicable gates need an explicit reason. Do not advance
+the accepted count on the basis of drafts or excerpts.
+
+Start with scans 1–4 (cover, Hebrew and English title pages, copyright and
+imprint). Scan 5 begins the printed Kapparot section, followed by Hattarat
+Nedarim from scan 7. Survey the continuation before setting the next batch
+boundary. Scope later rites and conditions from the printed directions, not
+from the Rosh ha-Shanah books. Keep review evidence under
+`sources/marmorstein_yom_kippur_eve/batches/` in sourcetexts.
