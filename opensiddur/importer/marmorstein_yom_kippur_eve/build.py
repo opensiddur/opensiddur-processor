@@ -20,6 +20,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
+from .evening import BATCH_EVENING, evening_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
 
@@ -162,6 +163,17 @@ def main(argv=None):
             )
             targets.extend((args.project_directory/PROJECTS[lang]/name, doc)
                            for name, doc in minchah_documents(root, lang, data).items())
+    evening = source / BATCH_EVENING / 'resolved.json'
+    if evening.is_file():
+        gate = json.loads((evening.parent / 'checklist.json').read_text(encoding='utf-8'))
+        if hashlib.sha256(evening.read_bytes()).hexdigest() != gate['gates']['adjudication']['resolved_sha256']:
+            raise ValueError('Stale Kol Nidrei adjudication hash')
+        data = json.loads(evening.read_text(encoding='utf-8'))
+        if data.get('status') != 'adjudicated' or data.get('pending'):
+            raise ValueError('Evening source adjudication is incomplete')
+        for lang, root in documents.items():
+            targets.extend((args.project_directory / PROJECTS[lang] / name, doc)
+                           for name, doc in evening_documents(root, lang, data).items())
     for path in write_documents(targets, validator=validate):
         print(path)
     return 0
