@@ -26,6 +26,7 @@ from .supplications import accepted_data as supplications_data, supplication_doc
 from .selichot_opening import accepted_data as selichot_data, selichot_documents
 from .selichot_poems import accepted_data as selichot_poems_data, selichot_poem_documents
 from .selichot_following import accepted_data as following_data, selichot_following_documents
+from .confession import accepted_data as confession_data, confession_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
 
@@ -181,6 +182,7 @@ def main(argv=None):
         selichot = selichot_data(source)
         poems = selichot_poems_data(source)
         following = following_data(source)
+        confession = confession_data(source)
         for lang, root in documents.items():
             docs = evening_documents(root, lang, data)
             if amidah is not None:
@@ -193,6 +195,8 @@ def main(argv=None):
                 docs.update(selichot_poem_documents(root, lang, poems, docs['maariv.xml']))
             if following is not None:
                 docs.update(selichot_following_documents(root, lang, following, docs['maariv.xml']))
+            if confession is not None:
+                docs.update(confession_documents(root, lang, confession, docs['maariv.xml']))
             targets.extend((args.project_directory / PROJECTS[lang] / name, doc)
                            for name, doc in docs.items())
     for path in write_documents(targets, validator=validate):

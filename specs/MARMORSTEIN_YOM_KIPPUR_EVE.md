@@ -153,3 +153,28 @@ pairs there are read row by row, not as alternative community columns.
 The printed Frankfurt forward direction remains an optional page reference
 until printed page 63 and its confession are available, so the partial
 exports do not show a dangling link.
+
+## Ana Tavo through closing the ark, scans 124–151
+
+Printed pages 63–76 begin with the confession. The Frankfurt navigation
+from printed p. 62 now resolves to Ana Tavo in both documentary formats.
+The marked Hebrew incipit אָֽנָּא is an independent option, not a manufactured
+extra word in the English. Atah Mevin is the entire optional acrostic across
+the two spreads. Read it continuously, even though the last portion prints
+below the main text on p. 65, and resume at Shimekha Me-olam. The note on
+the form תיקר is anchored at its precise source word and cites II Kings 1:13.
+
+All 44 Al Chet lines retain their paired wording and the refrains in printed
+positions. The Frankfurt and some communities order on p. 68 is independent
+of earlier rite choices. Both routes share the court penalties and the
+known/unknown confession. The printed abbreviated Frankfurt refrain remains
+a cue, without an added English translation.
+
+The p. 71 Sabbath instruction retains its liturgical action and omits only
+the unresolved parenthetical page number in partial outputs. The weekday-only
+block runs from El Raḥum Shimekha through closing the Ark after Avinu Malkenu.
+Anenu retains all 35 bilingual petition pairs, including the English page turn
+within 'suppress anger'. Mi Sheanah uses the traditional canonical identity.
+Avinu Malkenu retains 38 canonical stanza correspondences. The operations
+opening and closing the Ark are outside its reusable prayer scope. The next
+batch begins Kaddish Titkabbal on scan 152 (printed p. 77).
