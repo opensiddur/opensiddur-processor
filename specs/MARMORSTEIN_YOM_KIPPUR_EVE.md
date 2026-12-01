@@ -178,3 +178,19 @@ within 'suppress anger'. Mi Sheanah uses the traditional canonical identity.
 Avinu Malkenu retains 38 canonical stanza correspondences. The operations
 opening and closing the Ark are outside its reusable prayer scope. The next
 batch begins Kaddish Titkabbal on scan 152 (printed p. 77).
+
+## Conclusion of Ma'ariv and the hymns, scans 152–175
+
+The source p. 71 Sabbath direction now resolves to the complete Kaddish
+unit on printed p. 77, including its two opening verses. Aleinu and the
+closing hymns keep actual bilingual page starts, which do not always
+divide the same clause. The mourners' Kaddish is a printed cue only.
+The final German rubric has no English counterpart.
+
+The seven Shir HaYiḥud poems form one Hebrew-only anthology, with
+independently optional lines and anchored alternate readings. Shir HaKavod
+is its own sibling. Printed folios 82, 83, and 84 are physically scanned
+as PDF pages 162, 161, and 160. The documentary output restores their
+logical order without changing their Archive backlinks. The Hebrew-only
+appendix has no synthetic translation or empty facing column.
+Keter Malkhut begins at scan 176 (printed p. 98).
