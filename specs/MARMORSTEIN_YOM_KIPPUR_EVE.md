@@ -98,3 +98,17 @@ the English from the main sequence. Keep one bounded biblical verse
 identity across speaker or physical splits. The translation of Psalms
 55:15 and 95:5 shares one printed paragraph; both are present.
 Next scan 80 opens Haneshamah Lakh. Expanded Ma’ariv remains incomplete.
+
+## Opening Seliḥot, scans 80–87
+
+
+Printed pages 41–44 begin with Haneshamah Lakh and the acrostic on
+God enthroned above the cherubim. The customary and Frankfurt routes
+are each continuous, even though the edition places them side by side
+in opposite columns on the two facing pages. With no rite selected
+the documentary profile shows the common opening, both complete
+routes in order, then their shared close at Daniel 9:18b–19. Selecting
+one route removes the other and the now-unneeded Frankfurt rubric.
+Both routes link to their physical leaf changes. Speaker labels in
+reusable prayers are gated by the performance-rubrics setting.
+Scan 88 opens Selaḥ Na. Expanded Ma’ariv remains incomplete.

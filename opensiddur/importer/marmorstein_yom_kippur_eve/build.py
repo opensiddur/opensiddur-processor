@@ -23,6 +23,7 @@ from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
 from .evening import BATCH_EVENING, evening_documents
 from .arvit_amidah import accepted_data as amidah_data, amidah_documents
 from .supplications import accepted_data as supplications_data, supplication_documents
+from .selichot_opening import accepted_data as selichot_data, selichot_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
 
@@ -175,12 +176,15 @@ def main(argv=None):
             raise ValueError('Evening source adjudication is incomplete')
         amidah = amidah_data(source)
         supplications = supplications_data(source)
+        selichot = selichot_data(source)
         for lang, root in documents.items():
             docs = evening_documents(root, lang, data)
             if amidah is not None:
                 docs.update(amidah_documents(root, lang, amidah, docs['maariv.xml']))
             if supplications is not None:
                 docs.update(supplication_documents(root, lang, supplications, docs['maariv.xml']))
+            if selichot is not None:
+                docs.update(selichot_documents(root, lang, selichot, docs['maariv.xml']))
             targets.extend((args.project_directory / PROJECTS[lang] / name, doc)
                            for name, doc in docs.items())
     for path in write_documents(targets, validator=validate):
