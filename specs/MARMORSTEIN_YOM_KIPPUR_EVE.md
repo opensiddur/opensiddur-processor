@@ -65,3 +65,20 @@ Scans 10–29 contain Minḥah. Scans 30–31 contain the separately headed read
 ## Kol Nidrei and opening Ma’ariv, scans 32–43
 
 Scans 32–43 contain the opening permission, Kol Nidrei, Barekhu and its congregation inset, the Shema and its blessings, and the half Kaddish before the Amidah. The Hebrew-only permission and the two untranslated asides do not borrow English. The documentary source retains the English repeat instructions and the footnote attached to “All vows,”. Veshamru includes Exodus 31:16–17 only on Shabbat, followed in either calendar branch by Leviticus 16:30. El Melekh Neeman is selected for individual recitation; its removal never suppresses the Shema’s scan link. The half Kaddish in this evening occurrence links to the canonical Kaddish and does not replace the previously approved Birnbaum borrowing in expanded Minḥah. The expanded evening service is not published from this partial sequence. Next batch begins with the Amidah on scan 44.
+
+## Evening Amidah and Shabbat conclusion, scans 44–65
+
+
+The private Amidah, confession, personal concluding prayers, and Vayekhulu
+with Me’ein Sheva are nested under the existing Ma’ariv spine. Printed
+pages 23–33 have two distinct physical witnesses per page label. Reuse
+canonical prayer and source quotation identities, with unique aligned
+placement IDs for recurring passages. Preserve real paragraph continuations
+and verse bounds across facing leaves. Shabbat insertions and the final
+Shabbat section resolve together; on a known weekday neither is printed.
+Both documentary Frankfurt alternatives retain their printed labels in
+the undecided route, but each decided route includes only its own
+penalties and one shared refrain. The Hebrew-only Frankfurt cue has no
+invented English. The prior expanded Minḥah is unchanged. The new
+expanded Ma’ariv route is not published from a partial sequence. The next
+supplications begin at physical scan 66.

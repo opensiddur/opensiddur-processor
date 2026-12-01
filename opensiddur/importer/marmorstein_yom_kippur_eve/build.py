@@ -21,6 +21,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
 from .evening import BATCH_EVENING, evening_documents
+from .arvit_amidah import accepted_data as amidah_data, amidah_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
 
@@ -171,9 +172,13 @@ def main(argv=None):
         data = json.loads(evening.read_text(encoding='utf-8'))
         if data.get('status') != 'adjudicated' or data.get('pending'):
             raise ValueError('Evening source adjudication is incomplete')
+        amidah = amidah_data(source)
         for lang, root in documents.items():
+            docs = evening_documents(root, lang, data)
+            if amidah is not None:
+                docs.update(amidah_documents(root, lang, amidah, docs['maariv.xml']))
             targets.extend((args.project_directory / PROJECTS[lang] / name, doc)
-                           for name, doc in evening_documents(root, lang, data).items())
+                           for name, doc in docs.items())
     for path in write_documents(targets, validator=validate):
         print(path)
     return 0
