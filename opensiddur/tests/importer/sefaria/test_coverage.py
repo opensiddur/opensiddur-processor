@@ -274,19 +274,21 @@ class TestCheckWork(unittest.TestCase):
 
     def test_english_the_files_transform_is_reported_apart_hebrew_never(self):
         rubric = ("living", "and", "everlasting", "king")
-        transformed = {"L": {("he", 2): [("מלך", "ח", "וקם")], ("en", 2): [rubric]}}
+        transformed = {"L": {("he", 2): [(("מלך", "ח", "וקם"), "wording")], ("en", 2): [(rubric, "wording")]}}
         coverage = check_work(WORK, [self.leaf()], {"L": "place"}, set(), self.root, transformed=transformed)
         self.assertEqual([(m.lang, m.index) for m in coverage.missing], [("he", 2)])
-        self.assertEqual([(m.lang, m.index) for m in coverage.transformed], [("en", 2)])
+        self.assertEqual([(m.lang, m.index, m.reason) for m in coverage.transformed], [("en", 2, "wording")])
         self.assertNotIn("living", coverage.report(transformed=False))
         self.assertIn("living", coverage.report())
+        self.assertIn("[wording]", coverage.report())
 
     def test_only_the_transformed_rubrics_own_words_are_exempt(self):
         # the segment holds the rubric and a phrase's words too: the phrase's words are missing
         leaf = self.leaf(en=("I give thanks before You", "<i>Said standing:</i> living and everlasting King"))
-        transformed = {"L": {("en", 2): [("said", "standing")]}}
+        transformed = {"L": {("en", 2): [(("said", "standing"), "navigation")]}}
         coverage = check_work(WORK, [leaf], {"L": "place"}, set(), self.root, transformed=transformed)
-        self.assertEqual([(m.lang, m.index, m.words) for m in coverage.transformed], [("en", 2, ("said", "standing"))])
+        self.assertEqual([(m.lang, m.index, m.words, m.reason) for m in coverage.transformed],
+                         [("en", 2, ("said", "standing"), "navigation")])
         self.assertEqual([(m.lang, m.index, m.words) for m in coverage.missing],
                          [("he", 2, ("מלך", "ח", "וקם")), ("en", 2, ("living", "and", "everlasting", "king"))])
 
@@ -320,3 +322,25 @@ class TestMissing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestParts(unittest.TestCase):
+    """A leaf written in parts (``conditions.yaml`` inside) is read from each part's place."""
+
+    def test_the_parts_places_are_read_in_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for lang, first, second in (("he", "מוֹדֶה אֲנִי לְפָנֶיךָ", "מֶלֶךְ חַי וְקַיָּם"),
+                                        ("en", "I give thanks before You", "living and everlasting King")):
+                project = root / WORK.projects[lang]
+                write(project, "siddur_place_avodah.xml",
+                      f'<tei:div corresp="{T}siddur:place/avodah"><tei:p>{first}</tei:p></tei:div>', lang=lang)
+                write(project, "siddur_place.xml",
+                      f'<tei:div corresp="{T}siddur:place"><tei:p>{second}</tei:p></tei:div>', lang=lang)
+            leaf = Leaf(("L",), (("L", "ל"),), ("<b>מוֹדֶה אֲנִי</b> לְפָנֶיךָ", "מֶלֶךְ חַי וְקַיָּם"),
+                        ("I give thanks before You", "living and everlasting King"))
+            whole = check_work(WORK, [leaf], {"L": "place"}, set(), root)
+            self.assertEqual([(m.lang, m.index) for m in whole.missing], [("he", 1), ("en", 1)])
+            parts = check_work(WORK, [leaf], {"L": "place"}, set(), root,
+                               places={"L": [T + "siddur:place/avodah", T + "siddur:place"]})
+            self.assertEqual(parts.missing, [])

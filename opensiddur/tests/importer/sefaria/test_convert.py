@@ -330,7 +330,7 @@ class TestLaterEnglish(unittest.TestCase):
         again = [MORNING[1], MORNING[2], ("", "<small>Add on the new moon:</small>"), restored]
         plan = self.convert(again, table, first=first)
         self.assertEqual(transformed_segments(plan),
-                         {"Morning / Again": {("en", 3): [("add", "on", "the", "new", "moon")]}})
+                         {"Morning / Again": {("en", 3): [(("add", "on", "the", "new", "moon"), "wording")]}})
         report = (Path(self.projects["en"]).parent.parent / "out" / f"sefaria_{WORK.key}_report.md").read_text()
         self.assertIn("Morning / Again / en 3: missing 'on the new moon'", report)  # ("add" is in the first printing's rubric)
         # The repeat opens with the same condition, which gates its whole transclusion in the
@@ -339,7 +339,27 @@ class TestLaterEnglish(unittest.TestCase):
                  ("", "<small>Add on the new moon:</small>"), restored]
         plan = self.convert(again, table)
         self.assertEqual(transformed_segments(plan),
-                         {"Morning / Again": {("en", 4): [("add", "on", "the", "new", "moon")]}})
+                         {"Morning / Again": {("en", 4): [(("add", "on", "the", "new", "moon"), "wording")]}})
+
+    def test_a_later_printings_condition_rubric_saying_something_else_is_its_own_label(self):
+        from opensiddur.importer.sefaria.coverage import transformed_segments
+
+        # Two entries for the same condition: the later printing's rubric says something else,
+        # and is kept as its label inside the conditional's note, not transformed.
+        table = ("rubrics:\n  - match: '^On Rosh Chodesh add:'\n    when: {holiday: {rosh-hodesh: true}}\n"
+                 "  - match: '^At Musaf on the new month, the Chazzan adds:'\n    when: {holiday: {rosh-hodesh: true}}\n")
+        restored = ("שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי", "for You have restored my soul")
+        first = [MORNING[1], MORNING[2], ("", "<small>On Rosh Chodesh add:</small>"), restored]
+        again = [MORNING[1], MORNING[2], ("", "<small>At Musaf on the new month, the Chazzan adds:</small>"), restored]
+        plan = self.convert(again, table, first=first)  # (coverage passes: the label is in the note)
+        self.assertEqual(transformed_segments(plan), {})
+        en = self.read("en", self.urn.rsplit(":", 1)[1])
+        (note,) = en.xpath("//j:conditional[tei:fs/@type='opensiddur:holiday']/tei:note", namespaces=NS)
+        labels = note.xpath("j:conditional", namespaces=NS)
+        self.assertEqual([c.xpath(".//tei:binary/@value", namespaces=NS) for c in labels], [["false"], ["true"]])
+        self.assertEqual([c.xpath(".//tei:f/@name", namespaces=NS) for c in labels], [[self.condition]] * 2)
+        self.assertEqual(" ".join(note.xpath("string()").split()),
+                         "On Rosh Chodesh add: At Musaf on the new month, the Chazzan adds:")
 
 
 class TestOpeningTransclusion(unittest.TestCase):
@@ -897,3 +917,149 @@ class TestWordsInNoFile(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestInsideAndAsterisks(unittest.TestCase):
+    """A leaf said inside another leaf's order (``conditions.yaml`` inside), navigation rubrics,
+    and the check that no asterisk survives."""
+
+    HOST = [("<b>רְצֵה</b> יְהֹוָה אֱלֹהֵינוּ בְּעַמְּךָ", "Be pleased, Adonoy our God, with Your people"),
+            ("", "<small>During the repetition the Kohanim advance to the Ark and say the following, page 000.</small>"),
+            ("<b>וְתֶחֱזֶינָה</b> עֵינֵינוּ בְּשׁוּבְךָ לְצִיּוֹן", "May our eyes behold Your return to Zion"),
+            ("<b>הַטוֹב</b> שִׁמְךָ וּלְךָ נָאֶה לְהוֹדוֹת", "The Beneficent is Your name and to You it is fitting to give thanks"),
+            ("", "<small>When Kohanim are present, the Birkas Kohanim is recited here. If not, the Chazzan recites:</small>"),
+            ("<b>אֱלֹהֵינוּ</b> וֵאלֹהֵי אֲבוֹתֵינוּ בָּרְכֵנוּ", "Our God and God of our fathers, bless us"),
+            ("<b>שִׂים</b> שָׁלוֹם טוֹבָה וּבְרָכָה", "Grant peace, goodness and blessing")]
+    KOHANIM = [("", "<small>Even though the kohanim are commanded to bless every day, they bless at Musaf.</small>"),
+               ("", "<small>After the Chazzan's recital of Retzeh, the following is recited:</small>"),
+               ("<b>וְתֵעָרֵב</b> לְפָנֶיךָ עֲתִירָתֵנוּ כְּעוֹלָה", "May our prayer be sweet before You as a burnt-offering"),
+               ("", "<small>The following prayer is said silently by the Kohanim.</small>"),
+               ("<b>יְהִי רָצוֹן</b> מִלְּפָנֶיךָ שֶׁתְּהֵא הַבְּרָכָה", "May it be Your will that this blessing"),
+               ("<b>יְבָרֶכְךָ</b> יְהֹוָה וְיִשְׁמְרֶךָ", "May Adonoy bless you and guard you")]
+    TABLE = """
+definitions:
+  bless: &bless {all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {practice: {birkat-kohanim: true}}]}
+rubrics:
+  - match: "^When Kohanim are present, the Birkas Kohanim is recited here"
+    when: {all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {none: [{practice: {birkat-kohanim: true}}]}]}
+paratext:
+  when: {paratext: {include: true}}
+  rubrics: ["^Even though the kohanim"]
+directives: ["^After the Chazzan's recital of"]
+inside:
+  - work: test_siddur
+    leaf: "Festival / Kohanim"
+    into: "Festival / Musaf"
+    when: *bless
+    parts:
+      - place: regalim/kohanim/avodah
+        rubric: "^During the repetition the Kohanim advance"
+        instead_of: urn:x-opensiddur:text:prayer:vetechezeinah
+        otherwise_note: "When the Kohanim do not bless the congregation:"
+      - opens: "^The following prayer is said silently by the Kohanim"
+        after: urn:x-opensiddur:text:prayer:hatov
+        note: "When the Kohanim bless the congregation:"
+"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.index = IncipitIndex()
+        for urn, segments in (("vetechezeinah", self.HOST[2:3]), ("hatov", self.HOST[3:4])):
+            self.index.add(T + "prayer:" + urn, words(" ".join(h for h, _ in segments)))
+
+    def convert(self, tree, structure, table=""):
+        root = self.root
+        write_work_dir(root / "sources" / "sefaria" / WORK.key, tree)
+        (root / "project").mkdir(exist_ok=True)
+        (root / "registry").mkdir(exist_ok=True)
+        (root / "decisions.yaml").write_text("{}\n")
+        (root / "conditions.yaml").write_text(table, encoding="utf-8")
+        return convert_work(WORK, sourcetexts_root=root / "sources", project_directory=root / "project",
+                            registry_directory=root / "registry", urns_path=root / "urns.jsonl",
+                            index=self.index, output_directory=root / "out", do_register=True,
+                            structure_path=write_structure(root / "s.yaml", structure),
+                            decisions_path=root / "decisions.yaml", spellings=Spellings(frozenset(), {}),
+                            works={WORK.key: WORK}, equivalents_path=root / "equivalents.yaml",
+                            conditions_path=root / "conditions.yaml")
+
+    def read(self, lang, stem):
+        return etree.parse(str(self.root / "project" / WORK.projects[lang] / f"{stem}.xml"))
+
+    def test_a_leaf_said_inside_another_is_written_in_parts_and_set_in_place(self):
+        tree = {"Festival": {"Musaf": self.HOST, "Kohanim": self.KOHANIM}}
+        structure = {"Festival": "regalim", "Festival / Musaf": "regalim/musaf", "Festival / Kohanim": "regalim/kohanim"}
+        plan = self.convert(tree, structure, self.TABLE)  # (the coverage check inside passes: nothing is lost)
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                # the parent transcludes the host leaf only
+                self.assertEqual(self.read(lang, "siddur_regalim").xpath("//j:transclude/@target", namespaces=NS),
+                                 [T + "siddur:regalim/musaf"])
+                host = self.read(lang, "siddur_regalim_musaf")
+                targets = host.xpath("//j:transclude/@target", namespaces=NS)
+                self.assertEqual(targets[1], T + "siddur:regalim/kohanim/avodah")
+                self.assertEqual(targets[2], T + "prayer:vetechezeinah")
+                self.assertEqual(targets[3], T + "prayer:hatov")
+                self.assertEqual(targets[4], T + "siddur:regalim/kohanim")
+                conditionals = host.xpath("//j:conditional", namespaces=NS)
+                self.assertEqual([c.xpath("boolean(.//j:none)", namespaces=NS) for c in conditionals],
+                                 [False, True, False, True])  # the part, vetechezeinah, the part, the Chazzan's blessing
+                self.assertEqual([c.xpath("count(.//tei:f[@name='birkat-kohanim'])", namespaces=NS) for c in conditionals],
+                                 [1.0] * 4)
+                # the parts: the first without the leaf's heading, the second with it
+                avodah = self.read(lang, "siddur_regalim_kohanim_avodah")
+                self.assertEqual(avodah.xpath("//tei:head", namespaces=NS), [])
+                self.assertEqual(avodah.xpath("//j:transclude/@target", namespaces=NS)[-1:], [T + "prayer:vetearev_lefanekha_atiratenu"])
+                rest = self.read(lang, "siddur_regalim_kohanim")
+                self.assertEqual(len(rest.xpath("//tei:head", namespaces=NS)), 1)
+                self.assertEqual(len(rest.xpath("//j:transclude", namespaces=NS)), 2)
+                self.assertFalse((self.root / "project" / WORK.projects[lang] / "siddur_regalim_kohanim.xml").read_text().count("Even though") and lang == "he")
+        en = self.read("en", "siddur_regalim_musaf")
+        notes = [" ".join(n.xpath("string()").split()) for n in en.xpath("//j:conditional/tei:note", namespaces=NS)]
+        self.assertEqual(notes[0][:40], "During the repetition the Kohanim advanc")
+        self.assertEqual(notes[1:3], ["When the Kohanim do not bless the congregation:", "When the Kohanim bless the congregation:"])
+        self.assertEqual(en.xpath("//tei:div/tei:note", namespaces=NS), [])  # the book's rubric stands only as the note
+        avodah = self.read("en", "siddur_regalim_kohanim_avodah")
+        (paratext,) = avodah.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual(paratext.xpath(".//tei:f/@name", namespaces=NS), ["include"])
+        self.assertIn("Even though", avodah.xpath("string(//j:conditional/following-sibling::tei:note[1])", namespaces=NS))
+        self.assertEqual(plan.structure["Festival / Kohanim"], "regalim/kohanim")
+        siddur = [json.loads(line)["urn"] for line in (self.root / "registry" / "siddur.jsonl").read_text().splitlines()]
+        self.assertIn(T + "siddur:regalim/kohanim/avodah", siddur)
+        self.assertIn(T + "siddur:regalim/kohanim", siddur)
+
+    def test_a_navigation_rubric_is_transformed_and_listed_with_its_reason(self):
+        from opensiddur.importer.sefaria.coverage import transformed_segments
+        text = [("<b>אַתָּה קָדוֹשׁ</b> וְשִׁמְךָ קָדוֹשׁ", "You are holy and Your name is holy"),
+                ("", "<small>During the Ten Days of Penitence, continue at the asterisk (*) below</small>"),
+                ("הָאֵל הַקָּדוֹשׁ", "the holy Almighty"),
+                ("", "<small>*During the Ten Days of Penitence:</small>"),
+                ("הַמֶּלֶךְ הַקָּדוֹשׁ", "the holy King")]
+        table = ("rubrics:\n  - match: '^During the Ten Days of Penitence, continue at the asterisk'\n"
+                 "    when: {none: [{holiday-aggregate: {aseret-ymei-tshuva: true}}]}\n    navigation: true\n"
+                 "  - match: '^During the Ten Days of Penitence:'\n    when: {holiday-aggregate: {aseret-ymei-tshuva: true}}\n")
+        plan = self.convert({"Amidah": text}, {"Amidah": "chol/amidah"}, table)
+        self.assertEqual(transformed_segments(plan), {"Amidah": {("en", 2): [
+            (("during", "the", "ten", "days", "of", "penitence", "continue", "at", "the", "asterisk", "below"), "navigation")]}})
+        report = (self.root / "out" / f"sefaria_{WORK.key}_report.md").read_text()
+        # (the words the Ten Days' own label shares are found there; the rest is listed, with the reason)
+        self.assertIn("en 2: missing 'continue at' [navigation]", report)
+        self.assertIn("en 2: missing 'asterisk below' [navigation]", report)
+        (stem,) = [p.stem for p in (self.root / "project" / WORK.projects["en"]).glob("*.xml") if p.stem.startswith("attah")]
+        en = self.read("en", stem)
+        conditionals = en.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual([c.xpath("boolean(tei:note)", namespaces=NS) for c in conditionals], [False, True])
+        self.assertEqual(en.xpath("normalize-space(//j:conditional[2]/tei:note)", namespaces=NS), "During the Ten Days of Penitence:")
+        for path in (self.root / "project").rglob("*.xml"):
+            self.assertNotIn("*", path.read_text(encoding="utf-8"), path.name)
+
+    def test_an_asterisk_in_a_file_about_to_be_written_fails_unless_kept(self):
+        from opensiddur.importer.sefaria.conditions import Conditions
+        from opensiddur.importer.sefaria.convert import ProjectFiles, check_asterisks
+        files = ProjectFiles({"a": "<tei:p>fine</tei:p>", "b": "<tei:p>a line\n*Blessed are You</tei:p>"})
+        with self.assertRaisesRegex(ConvertError, r"test-en/b.xml: \*Blessed are You"):
+            check_asterisks(files, Conditions(), "test-en")
+        import re as _re
+        check_asterisks(files, Conditions(kept_asterisks=(_re.compile(r"^\*Blessed"),)), "test-en")
+        check_asterisks(ProjectFiles({"a": "<tei:p>fine</tei:p>"}), Conditions(), "test-en")

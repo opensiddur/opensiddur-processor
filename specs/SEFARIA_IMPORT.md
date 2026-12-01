@@ -253,11 +253,26 @@ Each text's URN, in order of preference:
      text that opens with another (a variant of Kaddish d'Rabbanan, with the half Kaddish) is a
      printing of that other text too, under the same name, so the half Kaddish's file keeps the
      English the variant words otherwise in its opening. A condition rubric a later printing
-     prints before a shared phrase is the one thing not kept: it would govern phrases that are
-     not conditional there. The coverage check lists it as transformed when the first printing
-     prints a condition rubric for the same condition before the same phrase (the shared
-     conditional gates the phrase where it is said, in the first printing's words); otherwise
-     the words are missing, an error, and the table or the rubric wants fixing.
+     prints before a shared phrase is never a rubric of its own: it would govern phrases that
+     are not conditional there. Where the first printing prints a condition rubric for the same
+     condition before the same phrase, the shared conditional gates the phrase where it is
+     said, and the later printing's rubric is one of two things. One matched by the same entry
+     of `conditions.yaml` says what the first printing's says, worded otherwise ("During the Ten
+     Days of Penitence, add:" / "(Between Rosh Hashanah and Yom Kippur, add:"): one copy, the
+     first printing's label, and the coverage check lists the later one as transformed
+     (`wording`). One matched by another entry for the same condition says something else (the
+     weekday's "From the Musaf of Shemini Atzeres until the Musaf of the first day of Pesach you
+     should say:" against the festival Amidah's "(From Mincha of Shemini Atzeres until after
+     Shacharis on the first day of Pesach say:", which names that Amidah's own services): each
+     printing keeps its own label. The conditional's note then holds both, the first printing's
+     under the negation of the printings that label it otherwise and each other label under its
+     printings, as a phrase's wordings stand in its scope — the conditional note may hold
+     conditionals (`schema/JLPTEI-3.md`, conditional notes), so the label that is set is the
+     printing's own, and is still the note of the conditional it labels, dropped once the
+     condition is decided. So an entry of the table is a label: its alternatives are the
+     wordings of one rubric, and a rubric that says something else is an entry of its own with
+     the same `when`. A later printing's condition rubric the first printing does not gate at
+     all is missing, an error, and the table or the rubric wants fixing.
      A long passage of its own stands inside the text, rather than ending it, when the book
      introduces it with a rubric and the rest of the text follows it in order; and a passage
      that is a text the collection names (Nachem is Birnbaum's
@@ -501,6 +516,46 @@ Each language's project is laid out as the house style lays out a siddur:
 | `<span>` | `tei:foreign xml:lang="he"` |
 | `<br>` | a space |
 | footnote | `tei:anchor` + `tei:note type="commentary"` in `tei:standOff type="notes"` |
+| `*` | dropped: a position asterisk, or a reference asterisk and its note (below) |
+
+**Asterisks** (`align.pair_reference_notes`, `markup.strip_asterisks`). The book uses asterisks
+to navigate and to point: "During the Ten Days of Penitence, continue at the asterisk (*) below"
+... "*During the Ten Days of Penitence:"; "dew and rain for a blessing*" ... "* If you forgot to
+say this...". The files' conditionals and anchored notes do that instead, so no asterisk is
+written in any file: text, note or title. A *position* asterisk at the start of a label or a text
+("*Blessed are You", "(*Between Rosh Hashanah and Yom Kippur, substitute:)") is taken out; the
+label stays. A *reference* asterisk at the end of a phrase pairs with the first rubric opening
+with an asterisk within ten pairs after it (the note the book prints after the blessing): the
+note is anchored at the word, in each language that prints it, as an instruction in the standoff
+(`tei:note type="instruction"`, as Birnbaum anchors an instruction), and the pair that held it is
+dropped. A later printing of the text that prints the phrase without the note (the weekday
+Minchah, which prints "If you forgot to say this, see page 000" instead) does not set it: the
+note's `j:condition` is the negation of those printings, as a later printing's own footnote is
+conditional on its printings (a `j:conditional` around the anchor: an instruction is not
+conditioned with `j:condition`). A reference note that `conditions.yaml` holds as a condition
+rubric introduces a passage said at the word: the weekday Shacharit's "*One may add the following
+prayer for sustenance, at this point" after שומע תפלה, whose asterisk stands at ושמע תפלתנו. The
+note and the phrases after it, up to the next rubric or heading, move to just after the word
+(the note a `paragraph_label`, so that inside one text its conditional governs that passage
+alone); the book's layout put them after the blessing, the order of prayer puts them at the
+word. The matcher then divides the blessing as Birnbaum does — `amidah/tefillah/opening` to
+ושמע תפלתנו (a choice in `equivalents.yaml` that `ends` there, so that every volume divides the
+blessing alike: the Shabbat siddur's Erev Shabbos Minchah runs on into Aneinu, Motzaei Shabbat
+into the seal), the prayer for sustenance a text of its own (`attah_hu_adonai_haelohim_hazzan`,
+`equivalents.yaml`), `amidah/tefillah/seal` from כי אתה שומע — and the place gates the prayer's
+transclusion by the rubric's condition, `opensiddur:practice/parnasah-petition`, an optional
+insertion with the book's instruction as its label; the Minchah and Maariv printings, which print
+nothing of it, do not transclude it. An asterisk with no partner (a note whose word Sefaria
+prints without its asterisk, Maariv's "* If you forgot"; "*(The above blessings are recited by
+every person called to the Torah.)", which names what it refers to) is taken out and the rubric
+stays where it is. A *navigation* rubric — one that only says where to continue (`navigation: true` in
+`conditions.yaml`) — is its conditional, and the conditional takes no note: the Ten Days' own
+label ("During the Ten Days of Penitence:") labels the other branch, and the ordinary closing's
+conditional is silent, as the presentation rule has it (marked where the book marks it, a note
+where the book labels it, silent otherwise). Sefaria's own marks in a node's title ("Tzitzit
+(**Includes Yehi Ratzon)", "קדיש יתום (**)") are dropped from the title. Before any file is written,
+`convert.check_asterisks` fails the conversion for an asterisk in any file, unless the line is
+listed in `kept_asterisks`.
 
 **Conditions** (`conditions.yaml`, `conditions.py`). The book's calendar and other conditions
 become `j:conditional`, from a curated table:
@@ -545,6 +600,29 @@ become `j:conditional`, from a curated table:
 - **Leaves.** A leaf the book says when to say only at the end of the leaf before ("On days
   when the Torah is not read continue with Ashrei") is gated where its parent transcludes it:
   `leaves`, by work and leaf path.
+- **Paratext.** The book's essays printed as rubrics between texts (the two paragraphs opening
+  the Birkas Kohanim section, on why the Kohanim bless only at the festival Musaf) are set only
+  under `opensiddur:paratext/include` (`paratext`: the condition and the rubrics' patterns), as
+  the introductions among the leaves are gated.
+- **Leaves said inside another leaf.** The Shabbat siddur prints the Kohanim's blessing as a
+  section of its own after the festival Musaf ("When Kohanim are present, the Birkas Kohanim
+  (page 000) is recited here, If no Kohanim are present, the Chazan recites the following"):
+  the book's layout, not the order of prayer. `inside` places such a leaf as Birnbaum's
+  `festival_musaf_amidah` does: its parent does not transclude it, and each of its `parts` — from
+  the rubric that `opens` it, the first from the leaf's start — is a place of its own (`place`,
+  Birnbaum's `regalim/birkat_kohanim/avodah` for the congregation's ותערב with the Chazzan's
+  closing of Retzeh; the leaf's own place for the rest) transcluded from the other leaf (`into`)
+  under `when` (the Kohanim bless: a minyan, the repetition, `practice/birkat-kohanim`) — where
+  the book's `rubric` stands in that leaf ("During the repetition of the Shemoneh Esreh, the
+  Kohanim advance to the Ark and the entire congregation says ותערב לפניך"), which becomes the
+  conditional's note, or `after` a text (הטוב שמך), with the editors' `note` ("When the Kohanim
+  bless the congregation:", Birnbaum's). What a part stands in for (`instead_of`: ותחזינה, whose
+  closing the Kohanim's ותערב replaces) is conditional on the opposite, with `otherwise_note`.
+  The Chazzan's own blessing keeps its rubric's condition, the same with `birkat-kohanim`
+  negated, so the two never print together. The Kohanim's own יהי רצון, which the book prints in
+  the same run as ותערב, is opened as a text of its own by an alignment decision (`opens`) so
+  that the second part can begin with the rubric before it. The coverage check reads a leaf
+  written in parts from each part's place in order.
 - **Directives.** Rubrics that read like a condition but are reviewed and are not — a stage
   direction ("When the Holy Ark is opened"), where to turn ("On regular weekdays continue …"),
   or a choice among blessings no setting makes (what you see, smell or eat) — are listed under
@@ -584,7 +662,11 @@ is the leaf `(Israel:) Korbanot`) would otherwise never apply and say nothing; i
 with a warning, while any work's source is not downloaded, since all of its leaves would be unknown.
 
 Every file is validated (RelaxNG and Schematron) before it is written; a file an earlier run
-wrote that this run does not is removed. `--register` appends the new URNs — minted texts and
+wrote that this run does not is removed. The pretty-printer keeps the whitespace inside `tei:p`,
+`tei:head`, `tei:note` and `tei:label` whatever they hold (`convert.MIXED_CONTENT`,
+`prettify_xml(keep_blank_text_in=...)`): a paragraph whose every phrase is in small type has no
+text of its own, and the parser's rule would otherwise drop the newline between two phrases and
+run their words together (Aneinu in the Shabbat siddur). `--register` appends the new URNs — minted texts and
 `siddur:` places with their parents — to `specs/urn_registry/`. The run's report,
 `output/sefaria_<work>_report.md`, lists the leaves aligned by the trailing rule, the URNs
 decided, the decisions that lapsed, the words of the source in no file (below) and the condition
@@ -606,14 +688,19 @@ to its note, a footnote to the standoff — found on its own), and a run of two 
 there, or a whole segment, is reported with its work, leaf, segment and words. A Hebrew run in
 no file is an error: the conversion raises `CoverageError` after the files, the records and the
 report are written, so the loss is listed and the run fails (`update` reports the work as not
-converted). So is an English run, with one exception, listed apart and not an error: the words
-of a condition rubric a later printing prints before a shared phrase, not written because the
-first printing prints a condition rubric for the same condition before the same phrase, whose
-conditional in the shared file gates the phrase where it is said. Only the rubric's own words
-are exempt, not the rest of its segment; a condition rubric the first printing does not gate so
-is missing, like any other words. A later printing's other English is kept, conditional on the
-printing (URNs, above), and checked like any other. Leaves the structure table does not place,
-and borrowed leaves (whose Sefaria text is set aside), are not checked. The check runs alone with
+converted). So is an English run, with two exceptions, listed apart with their reason and not errors:
+`wording`, the words of a condition rubric a later printing prints before a shared phrase, not
+written because the first printing prints a condition rubric for the same condition before the
+same phrase, matched by the same entry of `conditions.yaml` (the same label, worded otherwise),
+whose conditional in the shared file gates the phrase where it is said; and `navigation`, the
+words of a rubric that only says where to continue (`navigation: true`), whose conditional does
+that and takes no note. Only the rubric's own words are exempt, not the rest of its segment; a
+condition rubric the first printing does not gate so is missing, like any other words, and so
+is a later printing's condition rubric for the same condition that says something else, if it
+were not kept as the printing's own label (URNs, above). A later printing's other English is
+kept, conditional on the printing, and checked like any other. Leaves the structure table does
+not place, and borrowed leaves (whose Sefaria text is set aside), are not checked. The check
+runs alone with
 
 ```bash
 uv run python -m opensiddur.importer.sefaria.coverage [--work KEY ...] [--transformed]

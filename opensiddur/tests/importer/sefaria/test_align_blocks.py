@@ -403,3 +403,67 @@ class TestJoinChapters(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAsterisks(unittest.TestCase):
+    """The book's asterisks: none is kept. A reference asterisk ties a word to a note, which is
+    anchored at the word; a position asterisk marks where to continue, which the conditionals do."""
+
+    def test_position_asterisks_are_stripped_from_labels_and_texts(self):
+        from opensiddur.importer.sefaria.markup import parse_segment, strip_asterisks
+        for raw, expected in [("*Blessed are You, Adonoy,", "Blessed are You, Adonoy,"),
+                              ("<small>(*Between Rosh Hashanah and Yom Kippur, substitute:)</small>",
+                               "(Between Rosh Hashanah and Yom Kippur, substitute:)"),
+                              ("<small><i>*During the Ten Days of Penitence:</i></small>", "During the Ten Days of Penitence:"),
+                              ("טַל וּמָטָר לִבְרָכָה*", "טַל וּמָטָר לִבְרָכָה"),
+                              ("a mid*dle one", "a mid*dle one")]:
+            nodes, _, _ = strip_asterisks(parse_segment(raw))
+            self.assertEqual(plain_text(nodes), expected, raw)
+
+    def test_a_reference_asterisk_anchors_its_note_at_the_word(self):
+        from opensiddur.importer.sefaria.markup import Footnote
+        segments = [("<b>בָּרֵךְ</b> עָלֵינוּ", "Bless for us"),
+                    ("טַל וּמָטָר לִבְרָכָה*", "dew and rain for a blessing*"),
+                    ("עַל פְּנֵי הָאֲדָמָה", "upon the face of the earth"),
+                    ("", "<small>* If you forgot to say this, say it now.</small>"),
+                    ("<b>תְּקַע</b> בְּשׁוֹפָר", "Sound the shofar")]
+        found = pairs_of(segments)
+        self.assertEqual([(p.he_index, p.en_index) for p in found], [(1, 1), (2, 2), (3, 3), (5, 5)])
+        phrase = found[1]
+        self.assertEqual(plain_text(phrase.he), "טַל וּמָטָר לִבְרָכָה")
+        self.assertEqual(plain_text(phrase.en), "dew and rain for a blessing")
+        (note,) = [n for n in phrase.en if isinstance(n, Footnote)]
+        self.assertEqual((note.kind, plain_text(note.children)), ("instruction", "If you forgot to say this, say it now."))
+        self.assertEqual([n for n in phrase.he if isinstance(n, Footnote)], [])  # the Hebrew prints no note
+
+    def test_a_note_in_both_languages_is_anchored_in_both(self):
+        from opensiddur.importer.sefaria.markup import Footnote
+        segments = [("<b>בָּרֵךְ</b> עָלֵינוּ", "Bless for us"),
+                    ("טַל וּמָטָר לִבְרָכָה", "dew and rain for a blessing*"),
+                    ("<small>אם שכח לומר טל ומטר אומרו</small>", "<i>* If you forgot to say this, say it now.</i>")]
+        found = pairs_of(segments)
+        self.assertEqual(len(found), 2)
+        self.assertEqual([n.kind for n in found[1].he if isinstance(n, Footnote)], ["instruction"])
+        self.assertEqual([plain_text(n.children) for n in found[1].en if isinstance(n, Footnote)],
+                         ["If you forgot to say this, say it now."])
+
+    def test_an_asterisk_with_no_partner_is_stripped_and_the_rubric_stays(self):
+        segments = [("<b>בָּרֵךְ</b> עָלֵינוּ", "Bless for us"),
+                    ("", "<small>*(The above blessings are said by everyone.)</small>"),
+                    ("<b>תְּקַע</b> בְּשׁוֹפָר", "Sound the shofar*"),
+                    ("", "<small>(*Between Rosh Hashanah and Yom Kippur, substitute:)</small>"),
+                    ("<b>הַמֶּלֶךְ</b> הַקָּדוֹשׁ", "*the holy King")]
+        found = pairs_of(segments)
+        self.assertEqual(len(found), 5)
+        self.assertEqual([plain_text(p.en) for p in found],
+                         ["Bless for us", "(The above blessings are said by everyone.)", "Sound the shofar",
+                          "(Between Rosh Hashanah and Yom Kippur, substitute:)", "the holy King"])
+
+    def test_a_note_too_far_from_its_asterisk_is_not_its(self):
+        from opensiddur.importer.sefaria.align import REFERENCE_WINDOW
+        segments = [("<b>בָּרֵךְ</b> עָלֵינוּ", "Bless for us*")]
+        segments += [(f"מִלָּה {k}", f"word {k}") for k in range(REFERENCE_WINDOW + 1)]
+        segments += [("", "<small>* A note far away.</small>")]
+        found = pairs_of(segments)
+        self.assertEqual(len(found), len(segments))
+        self.assertEqual(plain_text(found[-1].en), "A note far away.")

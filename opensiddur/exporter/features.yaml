@@ -347,6 +347,9 @@ opensiddur:practice:
     # the Amidah's last blessing closes עושה השלום in the Ten Days, not המברך את עמו ישראל בשלום
     # (Siddur Ashkenaz prints it in parentheses as a custom; Birnbaum says it always)
     oseh-hashalom-aseret-ymei-tshuva: binary
+    # the private prayer for sustenance (אתה הוא יהוה האלהים הזן ומפרנס) some add in שמע קולנו
+    # after ושמע תפלתנו, which the Metsudah weekday siddur prints as optional
+    parnasah-petition: binary
 
 opensiddur:service-context:
   common: false

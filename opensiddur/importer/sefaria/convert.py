@@ -56,6 +56,7 @@ from opensiddur.importer.sefaria.blocks import (
 from opensiddur.importer.sefaria.conditions import (
     Conditions,
     ConditionsError,
+    Inside,
     load_conditions,
 )
 from opensiddur.importer.sefaria.corrections import apply_corrections, load_corrections
@@ -96,6 +97,7 @@ from opensiddur.importer.sefaria.source import (
     load_work_source,
 )
 from opensiddur.importer.sefaria.tei_builder import (
+    Inserted,
     Notes,
     SourceInfo,
     VariantPrinting,
@@ -191,12 +193,14 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
               registered: set[str] | None = None,
               conditions_path: Path | None = None,
               corrections_path: Path | None = None) -> WorkPlan:
+    conditions = load_conditions(conditions_path) if conditions_path else load_conditions()
     alignments = align_work(work.key, source.leaves,
-                            load_decisions(decisions_path) if decisions_path else load_decisions())
+                            load_decisions(decisions_path) if decisions_path else load_decisions(),
+                            lambda text: conditions.for_rubric(text) is not None)
     corrections = load_corrections(corrections_path) if corrections_path else load_corrections()
     alignments = apply_corrections(alignments, corrections.get(work.key, []))
     if work.layout == "paragraph":
-        labels = load_conditions(conditions_path) if conditions_path else load_conditions()
+        labels = conditions
         def ending(text: str):
             found = labels.for_label(text)
             return found.when if found is not None and found.ending else None
@@ -213,7 +217,6 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
     structure = load_structure(work, source, structure_path)
     clashes = clashing_paths(taken if registered is None else registered)
     equivalents = load_equivalents(equivalents_path) if equivalents_path else load_equivalents()
-    conditions = load_conditions(conditions_path) if conditions_path else load_conditions()
 
     def is_condition_label(pair: Pair) -> bool:
         return conditions.for_label(plain_text(pair.he)) is not None
@@ -484,8 +487,10 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
             if not isinstance(item, TextBlock):
                 continue
             record = plan.record(leaf_path, item)
+            table = plan.conditions.in_leaf(leaf_path)
             if record.kind == "variant" and record.variant:
-                found.setdefault(record.urn, []).append((id(item), Printing(record.variant, item, record.phrases or [])))
+                found.setdefault(record.urn, []).append(
+                    (id(item), Printing(record.variant, item, record.phrases or [], table)))
             elif record.kind == "repeat":
                 place = plan.structure.get(leaf_path) or re.sub(r"[^a-z0-9]+", "_", leaf_path.lower()).strip("_")
                 name = place.replace("/", "_")
@@ -493,7 +498,7 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
                 if name in taken:
                     name = f"{name}_{item.first_index}"
                 taken.add(name)
-                found.setdefault(record.urn, []).append((id(item), Printing(name, item)))
+                found.setdefault(record.urn, []).append((id(item), Printing(name, item, conditions=table)))
     # The later printings of a larger text print its opening -- the smaller text -- again, each
     # with English of its own there, possibly.
     for urn, (opening, count) in (transcluded or {}).items():
@@ -517,7 +522,7 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
             if name in taken:
                 name = f"{name}_{printing.block.first_index}"
             taken.add(name)
-            found.setdefault(opening, []).append((block_id, Printing(name, TextBlock(None, pairs))))
+            found.setdefault(opening, []).append((block_id, Printing(name, TextBlock(None, pairs), conditions=printing.conditions)))
     # (the opening of a larger text comes before the places that print the smaller one again;
     # the order is book order for the declarations' sake only)
     return found
@@ -676,12 +681,16 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     titles.update({leaf.path: leaf.titles[-1] for leaf in plan.source.leaves})
     gates = {siddur_urn(plan.structure[leaf.path]): gate for leaf in plan.source.leaves
              if plan.structure.get(leaf.path) and (gate := plan.conditions.leaf_gate(work.key, leaf.path))}
+    # (a leaf said inside another leaf's order is transcluded from there, not from its parent)
+    places = leaf_places(plan)
+    inside = {siddur_urn(plan.structure[entry.leaf]) for entry in plan.conditions.inside
+              if entry.work == work.key and plan.structure.get(entry.leaf)}
     for node in plan.source.nodes:
         place = plan.structure.get(node.path)
         if not place:
             continue
         urn = siddur_urn(place)
-        body = node_body(urn, titles[node.path], children.get(node.keys, []), lang, gates)
+        body = node_body(urn, titles[node.path], [c for c in children.get(node.keys, []) if c not in inside], lang, gates)
         title = titles[node.path][1 if lang == "he" else 0]
         out.add(file_stem(urn), document(document_header(work, lang, title), body, lang))
     printings = text_printings(plan)
@@ -753,19 +762,89 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             out.add(file_stem(record.urn, plan.clashes), document(document_header(work, lang, title), body, lang, notes))
         check_insertions(plan.conditions, leaf.path, written_here)
         urn = siddur_urn(place)
-        notes = Notes(prefix="note")
+        title = titles[leaf.path][1 if lang == "he" else 0]
         if leaf.path in plan.borrowed:
             # (what Sefaria gives of it is set aside: the leaf is the other project's texts)
+            notes = Notes(prefix="note")
             body = borrowed_body(urn, titles[leaf.path], plan.borrowed[leaf.path], lang,
                                  plan.conditions.text_gates(work.key, urn))
-        else:
-            body = leaf_body(urn, titles[leaf.path], items, text_urns, lang, notes, declarations,
+            out.add(file_stem(urn), document(document_header(work, lang, title), body, lang, notes))
+            continue
+        inserted = [Inserted(places[entry.leaf][k], entry.when, part)
+                    for entry in plan.conditions.inside_into(work.key, leaf.path)
+                    for k, part in enumerate(entry.parts)]
+        # (a leaf said inside another leaf's order is written in parts, each a place of its own)
+        entry = plan.conditions.inside_leaf(work.key, leaf.path)
+        parts = split_items(items, entry) if entry is not None else [items]
+        for part_urn, part_items in zip(places[leaf.path], parts):
+            notes = Notes(prefix="note")
+            body = leaf_body(part_urn, titles[leaf.path], part_items, text_urns, lang, notes, declarations,
                              plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn),
-                             labels)
-        title = titles[leaf.path][1 if lang == "he" else 0]
-        out.add(file_stem(urn), document(document_header(work, lang, title), body, lang, notes))
+                             labels, inserted, heading=part_urn == urn)
+            out.add(file_stem(part_urn), document(document_header(work, lang, title), body, lang, notes))
     out.add("index", document(index_header(work, lang, info), index_body(work, children.get((), []), lang, gates), lang))
     return out
+
+
+def leaf_places(plan: WorkPlan) -> dict[str, list[str]]:
+    """The ``siddur:`` URN of each placed leaf's place file -- or, for a leaf said inside another
+    leaf's order (``conditions.yaml`` inside), of each of its parts' places, in order."""
+    found: dict[str, list[str]] = {}
+    for leaf in plan.source.leaves:
+        place = plan.structure.get(leaf.path)
+        if not place:
+            continue
+        entry = plan.conditions.inside_leaf(plan.work.key, leaf.path)
+        if entry is None:
+            found[leaf.path] = [siddur_urn(place)]
+        else:
+            found[leaf.path] = [siddur_urn(part.place or place) for part in entry.parts]
+    return found
+
+
+def split_items(items: list[Item], entry: Inside) -> list[list[Item]]:
+    """A leaf's items divided into the parts said inside another leaf's order: each part from
+    the rubric that opens it (``InsidePart.opens``), the first from the leaf's start. The rubric
+    that opens a part must stand among the leaf's rubrics between texts."""
+    parts: list[list[Item]] = [[]]
+    for item in items:
+        if isinstance(item, Rubric):
+            pairs = list(item.pairs)
+            while pairs:
+                k = len(parts)
+                if k < len(entry.parts):
+                    pattern = entry.parts[k].opens
+                    at = next((j for j, pair in enumerate(pairs)
+                               if pattern.search(" ".join(plain_text(pair.en).split()))), None)
+                    if at is not None:
+                        if at:
+                            parts[-1].append(Rubric(pairs[:at]))
+                        parts.append([])
+                        pairs = pairs[at:]
+                        # (the opening rubric itself begins the new part)
+                        parts[-1].append(Rubric([pairs[0]]))
+                        pairs = pairs[1:]
+                        continue
+                parts[-1].append(Rubric(pairs))
+                pairs = []
+        else:
+            parts[-1].append(item)
+    if len(parts) != len(entry.parts):
+        raise ConditionsError(f"{entry.leaf}: {len(parts)} part(s) found where inside names {len(entry.parts)}: "
+                              "a rubric that opens a part is not among the leaf's rubrics")
+    return parts
+
+
+def check_asterisks(files: ProjectFiles, conditions: Conditions, project: str) -> None:
+    """Raise :class:`ConvertError` for an asterisk in a file about to be written, unless the
+    table keeps it (``kept_asterisks``): the book's asterisks mark where to continue and what a
+    note refers to, which the files' conditionals and anchored notes do instead."""
+    found = [f"{project}/{stem}.xml: {line.strip()[:100]}"
+             for stem, xml in files.files.items() for line in xml.splitlines()
+             if "*" in line and not conditions.keeps_asterisk(line)]
+    if found:
+        raise ConvertError("an asterisk survives in a file (strip it in the conversion, or list the line in "
+                           "conditions.yaml kept_asterisks):\n" + "\n".join(found))
 
 
 def source_info(work: Work, directory: Path) -> SourceInfo:
@@ -789,10 +868,17 @@ def source_info(work: Work, directory: Path) -> SourceInfo:
     )
 
 
+#: The elements whose whitespace the written files keep however they are filled: a paragraph
+#: of phrases every one of which is in small type (``<tei:hi rend="small">``) has no text of its
+#: own, and the pretty-printer would otherwise drop the newline between them and run the words
+#: of two phrases together.
+MIXED_CONTENT = ("p", "head", "note", "label")
+
+
 def write_project(files: ProjectFiles, project_dir: Path) -> list[Path]:
     project_dir.mkdir(parents=True, exist_ok=True)
     for stem, xml in files.files.items():
-        validate_and_write(xml, stem, project_dir)
+        validate_and_write(xml, stem, project_dir, keep_blank_text_in=MIXED_CONTENT)
     return prune_stale_files(project_dir, set(files.files))
 
 
@@ -823,7 +909,9 @@ def registry_lines(plan: WorkPlan, existing: set[str]) -> list[dict[str, object]
             seen.add(str(line["urn"]))
             lines.append(line)
 
-    for path, place in plan.structure.items():
+    inside = [part.place for entry in plan.conditions.inside if entry.work == plan.work.key
+              for part in entry.parts if part.place]
+    for path, place in [*plan.structure.items(), *((None, place) for place in inside)]:
         if not place:
             continue
         parts = place.split("/")
@@ -831,7 +919,7 @@ def registry_lines(plan: WorkPlan, existing: set[str]) -> list[dict[str, object]
             add({"urn": siddur_urn("/".join(parts[:depth])), "status": "canonical",
                  **({"parent": siddur_urn("/".join(parts[:depth - 1]))} if depth > 1 else {}),
                  "label_en": " / ".join(parts[:depth]).replace("_", " ")})
-        en, he = titles[path]
+        en, he = titles.get(path, (" / ".join(parts).replace("_", " "), ""))
         line: dict[str, object] = {"urn": siddur_urn(place), "status": "canonical"}
         if len(parts) > 1:
             line["parent"] = siddur_urn("/".join(parts[:-1]))
@@ -870,10 +958,12 @@ def report(plan: WorkPlan, written: dict[str, int], pruned: dict[str, list[Path]
         lines += [f"- {leaf}: transclusion target(s) found in no project: {', '.join(sorted(set(urns)))}"
                   for leaf, urns in sorted(coverage.unresolved.items())]
         lines += ["", f"## Words the files transform rather than keep ({len(coverage.transformed)} runs)", "",
-                  "A condition rubric a later printing prints before a shared phrase is not written: the first "
-                  "printing's condition rubric, for the same condition, gates that phrase in the shared file, "
-                  "in its own words. Not an error. A later printing's other English is kept, conditional on "
-                  "the printing.", ""]
+                  "[wording] A condition rubric a later printing prints before a shared phrase, saying what the "
+                  "first printing's says there (the same entry of conditions.yaml), is not written: the first "
+                  "printing's gates that phrase in the shared file, in its own words. [navigation] A rubric that "
+                  "says where to continue (\"continue at the asterisk\") is not written: its conditional does that. "
+                  "Not errors. A later printing's other English is kept, conditional on the printing; a later "
+                  "printing's condition rubric that says something else is its label inside the conditional's note.", ""]
         lines += [f"- {m.describe()}" for m in coverage.transformed]
     trailing = [a for a in plan.alignments if a.policy == "trailing"]
     lines += ["", f"## Leaves aligned by the trailing rule ({len(trailing)})", ""]
@@ -989,6 +1079,7 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
     pruned: dict[str, list[Path]] = {}
     for lang in LANGUAGES:
         files = build_project(plan, lang, info)
+        check_asterisks(files, plan.conditions, work.projects[lang])
         pruned[lang] = write_project(files, project_directory / work.projects[lang])
         written[lang] = len(files.files)
     save_records(plan.decisions.records, urns_path)

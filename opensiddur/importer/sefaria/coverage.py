@@ -53,7 +53,7 @@ from typing import TYPE_CHECKING
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY
-from opensiddur.importer.sefaria.blocks import Rubric, TextBlock
+from opensiddur.importer.sefaria.blocks import Rubric, TextBlock, is_phrase
 from opensiddur.importer.sefaria.markup import (
     Footnote,
     parse_segment,
@@ -154,10 +154,14 @@ class Missing:
     words: tuple[str, ...]
     #: the segment's words, for the report
     segment: tuple[str, ...]
+    #: why the files transform the run rather than keep it (``Coverage.transformed``): a
+    #: ``navigation`` rubric, or the ``wording`` of a condition rubric; empty for a missing run
+    reason: str = ""
 
     def describe(self) -> str:
         where = f"{self.lang} {self.index}" + (f" ({self.kind})" if self.kind != "text" else "")
-        return f"{self.work} / {self.leaf} / {where}: missing {' '.join(self.words)!r}"
+        why = f" [{self.reason}]" if self.reason else ""
+        return f"{self.work} / {self.leaf} / {where}: missing {' '.join(self.words)!r}{why}"
 
 
 # --------------------------------------------------------------------------------------------
@@ -505,9 +509,10 @@ class CoverageError(RuntimeError):
 class Coverage:
     #: runs of words in no file: errors
     missing: list[Missing] = field(default_factory=list)
-    #: runs the files transform rather than keep: a later printing's condition rubric, whose
-    #: phrase the first printing's own condition rubric gates in the shared file. Reported, not
-    #: errors
+    #: runs the files transform rather than keep, each with its reason: a later printing's
+    #: condition rubric that says what the first printing's says (``wording``), whose phrase the
+    #: first printing's gates in the shared file; a rubric that says where to continue
+    #: (``navigation``), which its conditional does. Reported, not errors
     transformed: list[Missing] = field(default_factory=list)
     #: transclusion targets no project file sets, by leaf
     unresolved: dict[str, list[str]] = field(default_factory=dict)
@@ -519,29 +524,40 @@ class Coverage:
         for leaf, urns in sorted(self.unresolved.items()):
             lines.append(f"{leaf}: transclusion target(s) found in no project: " + ", ".join(sorted(set(urns))))
         if transformed and self.transformed:
-            lines.append(f"transformed, not kept: a later printing's condition rubrics, gated by the first "
-                         f"printing's ({len(self.transformed)}):")
+            lines.append(f"transformed, not kept ({len(self.transformed)}): [wording] a later printing's condition "
+                         "rubric saying what the first printing's says, which gates the phrase; [navigation] a "
+                         "rubric saying where to continue, which its conditional does:")
             lines += [m.describe() for m in self.transformed]
         return "\n".join(lines)
 
 
-#: By leaf, then by (language, 1-based segment index): the words of each condition rubric in
-#: that segment that the files transform rather than keep.
-Transformed = dict[str, dict[tuple[str, int], list[tuple[str, ...]]]]
+#: By leaf, then by (language, 1-based segment index): the words of each rubric in that segment
+#: that the files transform rather than keep, with the reason (``Missing.reason``).
+Transformed = dict[str, dict[tuple[str, int], list[tuple[tuple[str, ...], str]]]]
 
 
 def transformed_segments(plan: WorkPlan) -> Transformed:
     """The words the files transform rather than keep, by leaf and (language, 1-based segment
-    index): each condition rubric (``conditions.yaml``, ``tei_builder.rubric_condition``) a
-    later printing of a text prints before a shared phrase, where the first printing prints a
-    condition rubric for the same condition before the same phrase -- or where the condition
-    rubric the printing opens with, which gates its whole transclusion in the place, is for the
-    same condition (the festival Amidah's "(On Shabbos, add:" before Retzeh Vimnuchatenu, and
-    again inside it). The later printing's is not written (``later.py``); the conditional that
-    is written gates the phrase where it is said. Nothing else: a later printing's other English
-    is kept, conditional on the printing; the condition rubric a text opens with gates its
-    transclusion in the place, in its own words; and a condition rubric a later printing prints
-    where nothing gates the phrase is missing, like any other words."""
+    index), each with its reason:
+
+    - ``wording``: a condition rubric (``conditions.yaml``, ``tei_builder.rubric_condition``) a
+      later printing of a text prints before a shared phrase, where the first printing prints a
+      condition rubric for the same condition before the same phrase, matched by the same entry
+      of the table -- the same label, worded otherwise -- or where the condition rubric the
+      printing opens with, which gates its whole transclusion in the place, is that entry (the
+      festival Amidah's "(On Shabbos, add:" before Retzeh Vimnuchatenu, and again inside it). The
+      later printing's is not written (``later.py``); the conditional that is written gates the
+      phrase where it is said, in the first printing's words. A rubric for the same condition
+      matched by another entry says something else, and is kept as the printing's label inside
+      the conditional's note, so it is not here.
+    - ``navigation``: a rubric that says where to continue ("continue at the asterisk (*)
+      below"; ``navigation: true``), wherever it is printed: its conditional does that, and takes
+      no note.
+
+    Nothing else: a later printing's other English is kept, conditional on the printing; the
+    condition rubric a text opens with gates its transclusion in the place, in its own words;
+    and a condition rubric a later printing prints where nothing gates the phrase is missing,
+    like any other words."""
     from opensiddur.importer.sefaria.convert import (
         first_printings,
         later_printings,
@@ -551,11 +567,25 @@ def transformed_segments(plan: WorkPlan) -> Transformed:
     )
     from opensiddur.importer.sefaria.later import _rubrics_before, pair_phrases
 
+    found: Transformed = {}
+
+    def add(leaf_path: str, pair, reason: str) -> None:
+        if pair.en_index is not None and (words_ := tokens(plain_text(pair.en))):
+            found.setdefault(leaf_path, {}).setdefault(("en", pair.en_index), []).append((tuple(words_), reason))
+
+    for leaf_path, items in plan.items.items():
+        table = plan.conditions.in_leaf(leaf_path)
+        for item in items:
+            for pair in (item.pairs if isinstance(item, (Rubric, TextBlock)) else ()):
+                if is_phrase(pair):
+                    continue
+                condition = rubric_condition(table, pair)
+                if condition is not None and getattr(condition, "navigation", False):
+                    add(leaf_path, pair, "navigation")
     leaf_of = {id(item): leaf_path for leaf_path, items in plan.items.items() for item in items
                if isinstance(item, TextBlock)}
     first = first_printings(plan)
     printings = later_printings(plan, opening_transclusions(plan, text_printings(plan), first), first)
-    found: Transformed = {}
     for urn, later in printings.items():
         block = first.get(urn)
         if block is None or id(block) not in leaf_of:
@@ -563,7 +593,7 @@ def transformed_segments(plan: WorkPlan) -> Transformed:
         first_leaf = leaf_of[id(block)]
         numbers = plan.record(first_leaf, block).phrases or list(range(1, len(block.phrases) + 1))
         first_table = plan.conditions.in_leaf(first_leaf)
-        gates = {anchor: [c.when for p in pairs if (c := rubric_condition(first_table, p)) is not None]
+        gates = {anchor: [c for p in pairs if (c := rubric_condition(first_table, p)) is not None]
                  for anchor, pairs in _rubrics_before(block, [(n,) for n in numbers]).items()}
         for _, printing in later:
             leaf_path = leaf_of.get(id(printing.block))
@@ -572,23 +602,33 @@ def transformed_segments(plan: WorkPlan) -> Transformed:
                 continue
             table = plan.conditions.in_leaf(leaf_path)
             opens_with = leading_condition(plan, printing.block)
-            whole = rubric_condition(table, opens_with).when if opens_with is not None else None
+            whole = rubric_condition(table, opens_with) if opens_with is not None else None
             if whole is None:
                 # (or the condition rubric between texts just before it, which gates it the same way)
                 items = plan.items[leaf_path]
                 at = next((k for k, item in enumerate(items) if item is printing.block), 0)
                 if at and isinstance(items[at - 1], Rubric):
-                    whole = next((c.when for pair in reversed(items[at - 1].pairs)
+                    whole = next((c for pair in reversed(items[at - 1].pairs)
                                   if (c := rubric_condition(table, pair)) is not None), None)
             for anchor, pairs in _rubrics_before(printing.block, pairing).items():
                 for pair in pairs:
                     condition = rubric_condition(table, pair)
-                    if pair is opens_with or condition is None or (
-                            condition.when not in gates.get(anchor, []) and condition.when != whole):
+                    if pair is opens_with or condition is None or getattr(condition, "navigation", False):
                         continue
-                    if pair.en_index is not None and (words_ := tokens(plain_text(pair.en))):
-                        found.setdefault(leaf_path, {}).setdefault(("en", pair.en_index), []).append(tuple(words_))
+                    if any(_same_label(condition, c) for c in [*gates.get(anchor, []), *([whole] if whole else [])]):
+                        add(leaf_path, pair, "wording")
     return found
+
+
+def _same_label(condition, other) -> bool:
+    """Whether two condition rubrics are one label: for the same condition, and matched by one
+    entry of the table (``RubricCondition.same_entry``); a Hebrew label (``LabelCondition``) by
+    its condition alone."""
+    if condition.when != other.when:
+        return False
+    if hasattr(condition, "same_entry"):
+        return condition.same_entry(other)
+    return True
 
 
 def _within(run: tuple[str, ...], words_: tuple[str, ...]) -> bool:
@@ -596,21 +636,21 @@ def _within(run: tuple[str, ...], words_: tuple[str, ...]) -> bool:
     return any(words_[k:k + len(run)] == run for k in range(len(words_) - len(run) + 1))
 
 
-def _split_run(run: tuple[str, ...], rubrics: Collection[tuple[str, ...]],
-               segment_length: int) -> list[tuple[tuple[str, ...], bool]]:
+def _split_run(run: tuple[str, ...], rubrics: Collection[tuple[tuple[str, ...], str]],
+               segment_length: int) -> list[tuple[tuple[str, ...], str]]:
     """A missing run divided at the bounds of the transformed rubrics' words: each piece, and
-    whether it is a rubric's (transformed) or not (missing). The rubric's words are the longest
-    stretches of the run that stand in a rubric word for word; what is left is reported by the
-    rule for runs (``MIN_RUN`` words, or the whole segment)."""
-    inside = [False] * len(run)
-    for words_ in rubrics:
+    the reason it is transformed, or an empty string for a missing piece. The rubric's words are
+    the longest stretches of the run that stand in a rubric word for word; what is left is
+    reported by the rule for runs (``MIN_RUN`` words, or the whole segment)."""
+    inside = [""] * len(run)
+    for words_, reason in rubrics:
         for start in range(len(run)):
             end = start
             while end < len(run) and _within(run[start:end + 1], words_):
                 end += 1
             if end > start:
-                inside[start:end] = [True] * (end - start)
-    pieces: list[tuple[tuple[str, ...], bool]] = []
+                inside[start:end] = [reason] * (end - start)
+    pieces: list[tuple[tuple[str, ...], str]] = []
     k = 0
     while k < len(run):
         end = k
@@ -627,23 +667,29 @@ def check_plan(plan: WorkPlan, project_directory: Path = PROJECT_DIRECTORY,
                projects: Projects | None = None) -> Coverage:
     """:func:`check_work` for a work as planned: its leaves as placed, its borrowed leaves set
     aside, and the condition rubrics told apart (:func:`transformed_segments`)."""
+    from opensiddur.importer.sefaria.convert import leaf_places
+
     return check_work(plan.work, plan.source.leaves, plan.structure, set(plan.borrowed), project_directory,
-                      projects, transformed=transformed_segments(plan))
+                      projects, transformed=transformed_segments(plan), places=leaf_places(plan))
 
 
 def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | None],
                skipped: Collection[str], project_directory: Path = PROJECT_DIRECTORY,
                projects: Projects | None = None, *,
-               transformed: Transformed | None = None) -> Coverage:
+               transformed: Transformed | None = None,
+               places: dict[str, list[str]] | None = None) -> Coverage:
     """Look for every segment of every placed leaf (``structure``: leaf path -> ``siddur:`` path,
     None for an unplaced leaf) in the text reachable from the leaf's place file in each
-    language's project. ``skipped`` names the leaves whose Sefaria text is set aside (borrowed);
-    ``transformed`` (:func:`transformed_segments`), by leaf and (language, index), the words of
-    the condition rubrics in that segment the files transform: an English run inside one of
-    them is reported apart (``Coverage.transformed``), not as an error. Every other run,
-    Hebrew or English -- the other words of such a segment too -- is an error."""
+    language's project -- or, for a leaf written in parts (``places``: leaf path -> the URNs of
+    its parts' places, ``convert.leaf_places``), from those files in order. ``skipped`` names the
+    leaves whose Sefaria text is set aside (borrowed); ``transformed``
+    (:func:`transformed_segments`), by leaf and (language, index), the words of the rubrics in
+    that segment the files transform, with the reason: an English run inside one of them is
+    reported apart (``Coverage.transformed``), not as an error. Every other run, Hebrew or
+    English -- the other words of such a segment too -- is an error."""
     projects = projects or Projects(project_directory)
     transformed = transformed or {}
+    places = places or {}
     coverage = Coverage()
     own = {lang: project_directory / work.projects[lang] for lang in LANGUAGES}
     for leaf in leaves:
@@ -656,7 +702,8 @@ def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | No
             if not any(s.lang == lang for s in segments):
                 continue
             reader = Reader(projects, [own[lang], *(p for p in own.values() if p != own[lang])])
-            streams[lang] = Stream(reader.stream(siddur_urn(place)))
+            streams[lang] = Stream([w for urn in places.get(leaf.path) or [siddur_urn(place)]
+                                    for w in reader.stream(urn)])
             if reader.unresolved:
                 coverage.unresolved.setdefault(leaf.path, []).extend(reader.unresolved)
         in_transformed = transformed.get(leaf.path, {})
@@ -665,9 +712,10 @@ def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | No
             matched = streams[segment.lang].align(segment.words)
             rubrics = in_transformed.get((segment.lang, segment.index), ()) if segment.lang == "en" else ()
             for run in missing_runs(segment, matched):
-                for piece, inside in _split_run(run, rubrics, len(segment.words)):
-                    found = Missing(work.key, leaf.path, segment.lang, segment.index, segment.kind, piece, segment.words)
-                    (coverage.transformed if inside else coverage.missing).append(found)
+                for piece, reason in _split_run(run, rubrics, len(segment.words)):
+                    found = Missing(work.key, leaf.path, segment.lang, segment.index, segment.kind, piece,
+                                    segment.words, reason)
+                    (coverage.transformed if reason else coverage.missing).append(found)
     return coverage
 
 

@@ -548,3 +548,56 @@ class TestTextBodyLater(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestConditionRubricsAtLaterPrintings(unittest.TestCase):
+    """A later printing's condition rubric before a shared phrase the first printing gates for
+    the same condition: the same label worded otherwise is not kept; one that says something
+    else is the printing's label of that conditional."""
+
+    GATED = [FIRST[0], ("", "<small>On Rosh Chodesh add:</small>"), FIRST[1], FIRST[2]]
+
+    def table(self):
+        rosh_chodesh = {"holiday": {"rosh-hodesh": True}}
+        return Conditions(rubrics=(
+            RubricCondition(re.compile("^(On Rosh Chodesh add|Add on the new moon):"), rosh_chodesh),
+            RubricCondition(re.compile("^On the new month, at Musaf, say:"), rosh_chodesh),
+            RubricCondition(re.compile("^On Sunday:"), {"day-of-week": {"hebrew-day": 1}})))
+
+    def test_the_same_label_worded_otherwise_is_nothing(self):
+        later = [FIRST[0], ("", "<small>Add on the new moon:</small>"), FIRST[1], FIRST[2]]
+        found = later_english(block(self.GATED), [1, 2, 3], [Printing("again", block(later))], self.table())
+        self.assertFalse(found)
+
+    def test_a_label_saying_something_else_is_a_wording_of_the_conditional(self):
+        later = [FIRST[0], ("", "<small>On the new month, at Musaf, say:</small>"), FIRST[1], FIRST[2]]
+        found = later_english(block(self.GATED), [1, 2, 3], [Printing("musaf", block(later))], self.table())
+        self.assertTrue(found)
+        first_pair = block(self.GATED).pairs[1]
+        (wording,) = found.rewordings_of(2, first_pair)
+        self.assertEqual((wording.printings, plain_text(wording.pair.en)), (("musaf",), "On the new month, at Musaf, say:"))
+        self.assertEqual(plain_text(wording.rewords.en), "On Rosh Chodesh add:")
+        self.assertEqual(found.printings, ["musaf"])
+
+    def test_a_rubric_for_another_condition_or_none_is_not_a_wording(self):
+        later = [FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
+        found = later_english(block(self.GATED), [1, 2, 3], [Printing("again", block(later))], self.table())
+        self.assertEqual(found.rewordings, {})
+        # the printing's own leaf table decides what its rubric is
+        own = Conditions(rubrics=(RubricCondition(re.compile("^On Sunday:"), {"holiday": {"rosh-hodesh": True}}),))
+        found = later_english(block(self.GATED), [1, 2, 3], [Printing("again", block(later), conditions=own)], self.table())
+        self.assertEqual(list(found.rewordings), [2])
+
+    def test_a_reference_note_a_later_printing_leaves_out_is_unprinted_there(self):
+        from opensiddur.importer.sefaria.markup import Footnote, Text
+        first = block(FIRST)
+        noted = first.pairs[1]
+        first.pairs[1] = Pair(noted.he_index, noted.en_index, noted.he,
+                              noted.en + (Footnote("*", (Text("If you forgot, say it now."),), "instruction"),))
+        again = block(FIRST)
+        found = later_english(first, [1, 2, 3], [Printing("again", again)])
+        self.assertEqual(found.unprinted_footnotes, {2: {("if", "you", "forgot", "say", "it", "now"): ["again"]}})
+        self.assertEqual(found.printings, ["again"])
+        # a printing that prints the note too is not listed
+        with_note = TextBlock(None, list(first.pairs))
+        self.assertFalse(later_english(first, [1, 2, 3], [Printing("again", with_note)]))

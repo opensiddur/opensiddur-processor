@@ -16,6 +16,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -75,11 +76,16 @@ class WorkSource:
     index: dict[str, Any]
 
 
+#: Sefaria's own mark in a node's title: a parenthesis opening with asterisks ("Tzitzit (**Includes
+#: Yehi Ratzon)", "קדיש יתום (**)"), not the book's.
+_TITLE_MARK = re.compile(r"\s*\(\*+[^)]*\)")
+
+
 def _primary_title(node: dict[str, Any], lang: str) -> str:
     for title in node.get("titles", []):
         if title.get("lang") == lang and title.get("primary"):
-            return title["text"]
-    return node.get("title" if lang == "en" else "heTitle", "")
+            return _TITLE_MARK.sub("", title["text"]).strip()
+    return _TITLE_MARK.sub("", node.get("title" if lang == "en" else "heTitle", "")).strip()
 
 
 def _child(text: Any, key: str, title: str = "") -> Any:

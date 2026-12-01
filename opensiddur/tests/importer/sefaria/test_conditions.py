@@ -260,3 +260,71 @@ class TestDirectivesAndLeaves(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestNewTables(unittest.TestCase):
+    def load(self, text):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "conditions.yaml"
+            path.write_text(text, encoding="utf-8")
+            return load_conditions(path)
+
+    def test_a_navigation_rubric_takes_no_note(self):
+        table = self.load("rubrics:\n  - match: '^continue at the asterisk'\n    when: {holiday: {rosh-hodesh: true}}\n"
+                          "    navigation: true\n  - match: '^On Sunday:'\n    when: {day-of-week: {hebrew-day: 1}}\n")
+        self.assertTrue(table.for_rubric("continue at the asterisk (*) below").navigation)
+        self.assertFalse(table.for_rubric("On Sunday:").navigation)
+
+    def test_entries_are_labels(self):
+        table = self.load("rubrics:\n  - match: '^(On Rosh Chodesh add|Add on the new moon):'\n"
+                          "    when: {holiday: {rosh-hodesh: true}}\n"
+                          "  - match: '^On the new month say:'\n    when: {holiday: {rosh-hodesh: true}}\n")
+        first = table.for_rubric("On Rosh Chodesh add:")
+        self.assertTrue(first.same_entry(table.for_rubric("Add on the new moon:")))
+        self.assertFalse(first.same_entry(table.for_rubric("On the new month say:")))
+        self.assertEqual(first.when, table.for_rubric("On the new month say:").when)
+
+    def test_paratext_rubrics_are_reviewed_and_need_a_condition(self):
+        table = self.load("paratext:\n  when: {paratext: {include: true}}\n  rubrics: ['^Even though the kohanim']\n")
+        self.assertTrue(table.is_paratext("Even though the kohanim are commanded"))
+        self.assertTrue(table.is_directive("Even though the kohanim are commanded"))
+        self.assertFalse(table.is_paratext("On Sunday:"))
+        self.assertEqual(table.paratext_when, {"paratext": {"include": True}})
+        with self.assertRaisesRegex(ConditionsError, "paratext: a condition"):
+            self.load("paratext:\n  rubrics: ['^Even though']\n")
+
+    INSIDE = ("inside:\n  - work: w\n    leaf: 'A / Kohanim'\n    into: 'A / Musaf'\n"
+              "    when: {practice: {birkat-kohanim: true}}\n    parts:\n"
+              "      - place: a/kohanim/avodah\n        rubric: '^The Kohanim advance'\n"
+              "        instead_of: urn:x-opensiddur:text:prayer:b\n        otherwise_note: 'Otherwise:'\n"
+              "      - opens: '^The following prayer'\n        after: urn:x-opensiddur:text:prayer:c\n"
+              "        note: 'When the Kohanim bless:'\n")
+
+    def test_a_leaf_said_inside_another_is_found_from_either_leaf(self):
+        table = self.load(self.INSIDE)
+        entry = table.inside_leaf("w", "A / Kohanim")
+        self.assertEqual((entry.into, entry.when), ("A / Musaf", {"practice": {"birkat-kohanim": True}}))
+        self.assertEqual(table.inside_into("w", "A / Musaf"), [entry])
+        self.assertEqual(table.inside_into("w", "A / Kohanim"), [])
+        self.assertIsNone(table.inside_leaf("other", "A / Kohanim"))
+        first, second = entry.parts
+        self.assertEqual((first.place, first.instead_of, first.otherwise_note), ("a/kohanim/avodah", "urn:x-opensiddur:text:prayer:b", "Otherwise:"))
+        self.assertIsNone(first.opens)
+        self.assertTrue(first.rubric.search("The Kohanim advance to the Ark"))
+        self.assertEqual((second.place, second.after, second.note), (None, "urn:x-opensiddur:text:prayer:c", "When the Kohanim bless:"))
+        self.assertTrue(second.opens.search("The following prayer is said"))
+        self.assertEqual(table.named_leaves(), {"A / Kohanim", "A / Musaf"})
+
+    def test_malformed_inside_entries_are_errors(self):
+        with self.assertRaisesRegex(ConditionsError, "either a rubric or a text"):
+            self.load(self.INSIDE.replace("        rubric: '^The Kohanim advance'\n", ""))
+        with self.assertRaisesRegex(ConditionsError, "the rubric that opens it"):
+            self.load(self.INSIDE.replace("      - opens: '^The following prayer'\n", "      - note: x\n"))
+        with self.assertRaisesRegex(ConditionsError, "exactly one part takes the leaf's own place"):
+            self.load(self.INSIDE.replace("      - opens:", "      - place: a/other\n        opens:"))
+
+    def test_kept_asterisks(self):
+        table = self.load("kept_asterisks: ['footnote-marker']\n")
+        self.assertTrue(table.keeps_asterisk('<tei:note n="*" class="footnote-marker">'))
+        self.assertFalse(table.keeps_asterisk("*Blessed are You"))
+        self.assertFalse(self.load("").keeps_asterisk("anything *"))

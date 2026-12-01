@@ -57,6 +57,26 @@ texts:
     urn: urn:x-opensiddur:text:prayer:vehu_rachum_arokh
     note: "the long Vehu Rachum of Monday and Thursday mornings"
 
+  # -- The Kohanim's blessing at the festival Musaf -----------------------------------------------
+  - opens: ותערב לפניך עתירתנו כעולה וכקרבן
+    ends: כימי עולם וכשנים קדמוניות
+    urn: urn:x-opensiddur:text:prayer:vetearev_lefanekha_atiratenu
+    note: "the congregation's ותערב when the Kohanim bless (Heidenheim's, which opens ותערב עליך); the Chazzan's closing after it, שאותך לבדך ביראה נעבוד, is a blessing of its own (amidah/sheotekha_levadekha), as Birnbaum and Heidenheim divide them"
+  - opens: עם קדושך כאמור
+    urn: urn:x-opensiddur:text:prayer:amidah/am_qedoshekha_kaamur
+    note: "the congregation's response to the Chazzan's כהנים (Heidenheim's); three words, under the lookup's shortest incipit"
+
+  # -- Shema Koleinu ------------------------------------------------------------------------------
+  - opens: אב הרחמן שמע קולנו יהוה אלהינו
+    ends: ושמע תפלתנו
+    urn: urn:x-opensiddur:text:prayer:amidah/tefillah/opening
+    note: "Nusach Sefard's Shema Koleinu to ושמע תפלתנו, Birnbaum's opening part; what the book prints after it there (Aneinu on a fast day, the prayer for sustenance, the closing כי אתה שומע, amidah/tefillah/seal) is a text of its own, so that every volume divides the blessing alike"
+
+  # -- The private prayer for sustenance -------------------------------------------------------------
+  - opens: אתה הוא יהוה האלהים הזן ומפרנס ומכלכל
+    urn: urn:x-opensiddur:text:prayer:attah_hu_adonai_haelohim_hazzan
+    note: "the prayer for sustenance some add in שמע קולנו (the weekday Shacharit prints it after the blessing, with a reference asterisk at ושמע תפלתנו): a text of its own, named by five words, since אתה הוא יהוה opens many texts"
+
   # -- The Metsudah Siddur Ashkenaz (Sefaria's Siddur Ashkenaz) ------------------------------
   - opens: אני מאמין באמונה שלמה שהבורא יתברך שמו הוא יחיד
     leaf: "Weekday / Shacharit / Post Service / Thirteen Principles of Jewish Faith"

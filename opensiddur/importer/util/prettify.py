@@ -3,6 +3,7 @@ XML prettification utilities for formatting XML strings with proper indentation.
 """
 import argparse
 import sys
+from collections.abc import Collection
 
 from lxml import etree as lxml_etree
 
@@ -10,7 +11,8 @@ from lxml import etree as lxml_etree
 def prettify_xml(xml_string: str,
                 remove_xml_declaration: bool=False,
                 encoding: str="utf-8",
-                keep_blank_text: bool=False) -> str:
+                keep_blank_text: bool=False,
+                keep_blank_text_in: Collection[str] = ()) -> str:
     """
     Prettify an XML string with proper indentation and formatting.
     Uses lxml if available (preserves namespace prefixes), falls back to minidom.
@@ -23,6 +25,12 @@ def prettify_xml(xml_string: str,
             the document can be re-indented, which also removes the space between two
             adjacent inline elements; a caller whose input has no whitespace between block
             elements can keep it and still be indented.
+        keep_blank_text_in (Collection[str]): local names of elements (``p``, ``note``) whose
+            whitespace-only text is kept whether or not they hold other text. The parser's
+            rule keeps the blanks of an element with text of its own (mixed content) and
+            drops the rest, so a paragraph whose every word is inside an inline element
+            (``<tei:hi>`` phrases, a milestone between them) would lose the space between
+            them, and the words would run together.
     
     Returns:
         str: The prettified XML string
@@ -32,8 +40,10 @@ def prettify_xml(xml_string: str,
     """
     try:
         # lxml preserves namespace prefixes
-        parser = lxml_etree.XMLParser(remove_blank_text=not keep_blank_text)
+        parser = lxml_etree.XMLParser(remove_blank_text=not keep_blank_text and not keep_blank_text_in)
         root = lxml_etree.fromstring(xml_string.encode(encoding), parser)
+        if keep_blank_text_in and not keep_blank_text:
+            _remove_ignorable_blanks(root, frozenset(keep_blank_text_in))
         
         pretty_xml = lxml_etree.tostring(
             root,
@@ -52,6 +62,23 @@ def prettify_xml(xml_string: str,
     except lxml_etree.ParseError:
         # Re-raise ParseError with original error
         raise
+
+
+def _remove_ignorable_blanks(root: lxml_etree._Element, mixed: frozenset[str]) -> None:
+    """Drop whitespace-only text from every element but one that has text of its own (the
+    parser's own rule for ``remove_blank_text``) or whose local name is in ``mixed``."""
+    for element in root.iter():
+        if not isinstance(element.tag, str):
+            continue
+        has_text = bool(element.text and element.text.strip()) or any(
+            child.tail and child.tail.strip() for child in element)
+        if has_text or lxml_etree.QName(element).localname in mixed:
+            continue
+        if element.text is not None and not element.text.strip():
+            element.text = None
+        for child in element:
+            if child.tail is not None and not child.tail.strip():
+                child.tail = None
 
 
 def main(): # pragma: no cover

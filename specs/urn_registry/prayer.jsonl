@@ -195,7 +195,7 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/yatricha_lefalayg_mipeleg", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יַטְרִֽיחַ לְפַלֵּג מִפֶּֽלֶג"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/yehi_ratzon", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יְהִי רָצוֹן"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/yehi_ratzon_milefaneykha", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יְהִי רָצוֹן מִלְּפָנֶֽיךָ,"}
-{"urn": "urn:x-opensiddur:text:prayer:amidah/yehi_ratzon_shel_haqahal", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יהי רצון של הקהל"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/yehi_ratzon_shetehi_haberakhah_hazot", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יהי רצון שתהי הברכה הזאת"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/yerushalayim", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "kind": "berakhah", "label_en": "Blessing for Jerusalem"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/yevarekhkha_yevarekhkha_hashem", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יְבָרֶכְךָ יְבָרֶכְךָ יְיָ"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/yihyu_leratzon_imray", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "label_he": "יִהְיוּ לְרָצוֹן אִמְרֵי"}
@@ -23553,3 +23553,4 @@
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani/quotation/psalms/5/8", "status": "context", "parent": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "kind": "quotation", "label_en": "Bounded Biblical quotation within MahTovu", "references": ["urn:x-opensiddur:text:bible:psalms/5/8"]}
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani/quotation/psalms/95", "status": "context", "parent": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "kind": "quotation", "label_en": "Bounded Biblical quotation within MahTovu", "references": ["urn:x-opensiddur:text:bible:psalms/95/6"]}
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani/quotation/psalms/95/6", "status": "context", "parent": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "kind": "quotation", "label_en": "Bounded Biblical quotation within MahTovu", "references": ["urn:x-opensiddur:text:bible:psalms/95/6"]}
+{"urn": "urn:x-opensiddur:text:prayer:attah_hu_adonai_haelohim_hazzan", "status": "canonical", "label_he": "אַתָּה הוּא יְהֺוָה הָאֱלֹהִים הַזָּן וּמְפַרְנֵס", "label_en": "attah hu adonai haelohim hazzan"}

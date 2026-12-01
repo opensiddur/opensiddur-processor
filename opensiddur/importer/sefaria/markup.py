@@ -70,6 +70,10 @@ class Correction:
 class Footnote:
     marker: str
     children: tuple[Node, ...]
+    #: the note's kind in the standoff: ``commentary`` (the book's numbered footnotes), or
+    #: ``instruction`` for a rubric the book ties to a word with a reference asterisk
+    #: (``align.pair_reference_notes``)
+    kind: str = "commentary"
 
 
 Node = Text | Styled | Break | Footnote | Correction
@@ -133,6 +137,61 @@ def parse_segment(segment: str) -> tuple[Node, ...]:
         return ()
     root = html.fragment_fromstring(segment, create_parent="div")
     return _children(root)
+
+
+#: A position or reference asterisk at the start of a segment (``*Blessed are You``, ``(*Between
+#: Rosh Hashanah``, ``*During the Ten Days``, ``* If you forgot``) and at its end (``for a
+#: blessing*``). The book uses them to mark where to continue and what a note refers to; the
+#: files' conditionals and anchored notes do that, so none is kept.
+_LEADING_ASTERISK = re.compile(r"^(\s*\(?)\*+\s?")
+_TRAILING_ASTERISK = re.compile(r"\*+(\s*)$")
+
+
+def strip_asterisks(nodes: tuple[Node, ...]) -> tuple[tuple[Node, ...], bool, bool]:
+    """``nodes`` without a position or reference asterisk at the segment's start or end, and
+    whether each was there. Only the first and the last words are looked at: an asterisk in
+    the middle of a segment is left as it is (the write check reports it)."""
+    first = _edge_text(nodes, last=False)
+    last = _edge_text(nodes, last=True)
+    leading = first is not None and _LEADING_ASTERISK.search(first.text) is not None
+    trailing = last is not None and _TRAILING_ASTERISK.search(last.text) is not None
+    if not leading and not trailing:
+        return nodes, False, False
+
+    def edit(node: Node) -> Node:
+        if node is first and leading:
+            node = Text(_LEADING_ASTERISK.sub(r"\1", node.text))
+        if node is last and trailing:
+            node = Text(_TRAILING_ASTERISK.sub(r"\1", node.text))
+        return node
+
+    return _map_text(nodes, edit), leading, trailing
+
+
+def _edge_text(nodes: tuple[Node, ...], *, last: bool) -> Text | None:
+    """The first (or last) text node with a word in it, at any depth of styling, if it comes
+    before (after) every other word."""
+    content = [n for n in nodes if not isinstance(n, Break) and not (isinstance(n, Text) and not n.text.strip())]
+    if not content:
+        return None
+    node = content[-1 if last else 0]
+    if isinstance(node, Text):
+        return node
+    if isinstance(node, Styled):
+        return _edge_text(node.children, last=last)
+    return None
+
+
+def _map_text(nodes: tuple[Node, ...], edit) -> tuple[Node, ...]:
+    out: list[Node] = []
+    for node in nodes:
+        if isinstance(node, Text):
+            out.append(edit(node))
+        elif isinstance(node, Styled):
+            out.append(Styled(node.style, _map_text(node.children, edit)))
+        else:
+            out.append(node)
+    return tuple(out)
 
 
 def walk(nodes: Iterable[Node], *, footnotes: bool = False) -> Iterator[Node]:

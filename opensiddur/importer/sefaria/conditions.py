@@ -31,6 +31,22 @@ alternatives, as ``j:conditional``.
   Besefer Chayyim that prints the custom's other closing).
 - ``translations``: the English of a phrase the English leaves empty (the Ten Days' ending of
   Ledor Vador), set in the English project after an editorial note (``note``) saying whose it is.
+- ``paratext``: the book's essays printed as rubrics between texts (``rubrics``, patterns), set
+  only under ``when`` (the reader asking for the book's paratext), as the introductions among the
+  leaves are.
+- ``inside``: a leaf the book prints as a section of its own that is said inside another leaf's
+  order (the Kohanim's blessing, inside the festival Musaf repetition): its parent does not
+  transclude it; each of its ``parts`` (from the rubric that ``opens`` it; the first from the
+  leaf's start) is a place of its own (``place``, or the leaf's) transcluded from the other leaf
+  (``into``) under ``when`` -- where the book's ``rubric`` stands, which becomes the conditional's
+  note, or ``after`` a text, with an editorial ``note`` -- and what it stands in for
+  (``instead_of``) is conditional on the opposite, with ``otherwise_note``.
+- ``kept_asterisks``: the lines of the written files that may keep an asterisk (patterns). The
+  book's asterisks mark where to continue and what a note refers to; the files' conditionals and
+  anchored notes do that instead, and a conversion that writes any other asterisk fails.
+
+A rubric entry with ``navigation: true`` says where to continue ("During the Ten Days of
+Penitence, continue at the asterisk (*) below"): its conditional does that, and takes no note.
 
 A rubric entry may say how far it governs: by default the next text (between texts) or the
 passage to the next rubric (inside one); with ``section: true``, everything to the next heading,
@@ -137,6 +153,13 @@ class RubricCondition:
     #: between texts, how many texts it governs, when the book says so ("The following five
     #: prayers..."), with no rubric after them to end a section
     count: int = 0
+    #: the rubric says where to continue, which the conditional does: it takes no note
+    navigation: bool = False
+
+    def same_entry(self, other: Any) -> bool:
+        """Whether ``other`` is this entry: two rubrics matched by one entry are wordings of one
+        label; two entries for the same condition say different things."""
+        return isinstance(other, RubricCondition) and other.pattern.pattern == self.pattern.pattern
 
 
 @dataclass(frozen=True)
@@ -209,6 +232,33 @@ class Insertion:
 
 
 @dataclass(frozen=True)
+class InsidePart:
+    """One part of a leaf said inside another leaf's order (``inside``)."""
+
+    #: the ``siddur:`` path of the part's place; None: the leaf's own
+    place: str | None
+    #: the rubric that opens the part (None: the leaf's first)
+    opens: re.Pattern[str] | None
+    #: the other leaf's rubric at whose place the part is said, which becomes the note
+    rubric: re.Pattern[str] | None
+    #: or the text (URN) it is said after, with the editors' note
+    after: str
+    note: str
+    #: the text (URN) said instead of it, conditional on the opposite, with its note
+    instead_of: str
+    otherwise_note: str
+
+
+@dataclass(frozen=True)
+class Inside:
+    work: str
+    leaf: str
+    into: str
+    when: Any
+    parts: tuple[InsidePart, ...]
+
+
+@dataclass(frozen=True)
 class Translation:
     """The English of a phrase the English leaves untranslated (``translations``), and the
     editorial note saying where it comes from."""
@@ -230,11 +280,31 @@ class Conditions:
     insertions: tuple[Insertion, ...] = ()
     #: the leaf the table is scoped to (``in_leaf``): its rubrics for that leaf apply
     leaf: str | None = None
+    paratext: tuple[re.Pattern[str], ...] = ()
+    paratext_when: Any = None
+    inside: tuple[Inside, ...] = ()
+    kept_asterisks: tuple[re.Pattern[str], ...] = ()
 
     def named_leaves(self) -> set[str]:
         """Every leaf an entry names: each must be a leaf of a work, matched whole."""
         return ({leaf for rubric in self.rubrics for leaf in rubric.leaves}
-                | {gate.leaf for gate in self.leaves} | {insertion.leaf for insertion in self.insertions})
+                | {gate.leaf for gate in self.leaves} | {insertion.leaf for insertion in self.insertions}
+                | {name for entry in self.inside for name in (entry.leaf, entry.into)})
+
+    def is_paratext(self, english: str) -> bool:
+        text = _rubric_text(english)
+        return any(p.search(text) for p in self.paratext)
+
+    def keeps_asterisk(self, line: str) -> bool:
+        return any(p.search(line) for p in self.kept_asterisks)
+
+    def inside_leaf(self, work: str, leaf: str) -> Inside | None:
+        """The entry for a leaf said inside another leaf's order."""
+        return next((i for i in self.inside if i.work == work and i.leaf == leaf), None)
+
+    def inside_into(self, work: str, leaf: str) -> list[Inside]:
+        """The entries for the leaves said inside ``leaf``."""
+        return [i for i in self.inside if i.work == work and i.into == leaf]
 
     def in_leaf(self, leaf: str) -> Conditions:
         return dataclasses.replace(self, leaf=leaf)
@@ -245,7 +315,7 @@ class Conditions:
 
     def is_directive(self, english: str) -> bool:
         text = _rubric_text(english)
-        return any(p.search(text) for p in self.directives)
+        return any(p.search(text) for p in self.directives) or self.is_paratext(english)
 
     def leaf_gate(self, work: str, leaf: str) -> LeafGate | None:
         return next((g for g in self.leaves if g.work == work and g.leaf == leaf), None)
@@ -315,7 +385,7 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
                                        bool(entry.get("until_included")),
                                        str(entry.get("source") or ""), str(entry.get("otherwise_source") or ""),
                                        tuple(str(leaf) for leaf in entry.get("leaves") or ()),
-                                       int(entry.get("count") or 0)))
+                                       int(entry.get("count") or 0), bool(entry.get("navigation"))))
     labels, inline = [], []
     for kind, found in (("labels", labels), ("inline", inline)):
         for n, entry in enumerate(data.get(kind) or (), start=1):
@@ -365,8 +435,41 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
             raise ConditionsError(f"{where}: {', '.join(needed)} and a condition are needed")
         condition_xml(entry.get("when"), where)
         insertions.append(Insertion(*(str(entry[key]) for key in needed[:6]), entry["when"], str(entry["note"])))
+    paratext = data.get("paratext") or {}
+    paratext_when = paratext.get("when")
+    if paratext_when is not None:
+        condition_xml(paratext_when, f"{path.name} paratext")
+    paratext_rubrics = tuple(_pattern(m, f"{path.name} paratext #{n}")
+                             for n, m in enumerate(paratext.get("rubrics") or (), start=1))
+    if paratext_rubrics and paratext_when is None:
+        raise ConditionsError(f"{path.name} paratext: a condition (when) is needed")
+    inside = []
+    for n, entry in enumerate(data.get("inside") or (), start=1):
+        where = f"{path.name} inside #{n}"
+        if not entry.get("work") or not entry.get("leaf") or not entry.get("into") or not entry.get("parts"):
+            raise ConditionsError(f"{where}: a work, a leaf, into and parts are needed")
+        condition_xml(entry.get("when"), where)
+        parts = []
+        own = 0
+        for k, part in enumerate(entry["parts"], start=1):
+            if bool(part.get("rubric")) == bool(part.get("after")):
+                raise ConditionsError(f"{where} part {k}: either a rubric or a text (after) is needed")
+            if k > 1 and not part.get("opens"):
+                raise ConditionsError(f"{where} part {k}: the rubric that opens it is needed")
+            own += not part.get("place")
+            parts.append(InsidePart(str(part["place"]) if part.get("place") else None,
+                                    _pattern(part["opens"], where) if part.get("opens") else None,
+                                    _pattern(part["rubric"], where) if part.get("rubric") else None,
+                                    str(part.get("after") or ""), str(part.get("note") or ""),
+                                    str(part.get("instead_of") or ""), str(part.get("otherwise_note") or "")))
+        if own != 1:
+            raise ConditionsError(f"{where}: exactly one part takes the leaf's own place (no place)")
+        inside.append(Inside(str(entry["work"]), str(entry["leaf"]), str(entry["into"]), entry["when"], tuple(parts)))
+    kept = tuple(_pattern(m, f"{path.name} kept_asterisks #{n}")
+                 for n, m in enumerate(data.get("kept_asterisks") or (), start=1))
     return Conditions(tuple(rubrics), tuple(labels), tuple(inline), tuple(replacements), directives,
-                      tuple(leaves), tuple(texts), translations=tuple(translations), insertions=tuple(insertions))
+                      tuple(leaves), tuple(texts), translations=tuple(translations), insertions=tuple(insertions),
+                      paratext=paratext_rubrics, paratext_when=paratext_when, inside=tuple(inside), kept_asterisks=kept)
 
 
 def _pattern(text: Any, where: str) -> re.Pattern[str]:

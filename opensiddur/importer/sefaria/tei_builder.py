@@ -53,6 +53,7 @@ from opensiddur.importer.sefaria.conditions import (
     Conditions,
     ConditionsError,
     Insertion,
+    InsidePart,
     LeafGate,
     condition_xml,
     negated_xml,
@@ -124,13 +125,30 @@ class Notes:
     entries: list[tuple[str, tuple[Node, ...]]] = field(default_factory=list)
     #: note id -> the XML of its ``j:condition``'s content
     conditions: dict[str, str] = field(default_factory=dict)
+    #: note id -> its kind (``Footnote.kind``), where not ``commentary``
+    kinds: dict[str, str] = field(default_factory=dict)
+    #: the condition a footnote anchored next takes, by its words (``later.english_words``):
+    #: the first printing's instruction footnote, where later printings leave it out
+    pending: dict[tuple[str, ...], str] = field(default_factory=dict)
 
     def anchor(self, note: Footnote, condition: str | None = None) -> str:
+        """The note's anchor. A commentary note set only under ``condition`` carries it as its
+        ``j:condition``; an instruction (or description) is conditioned with ``j:conditional``
+        around its anchor instead, as the schema has it."""
         xml_id = f"{self.prefix}_{len(self.entries) + 1}"
         self.entries.append((xml_id, note.children))
-        if condition:
+        if condition is None and self.pending:
+            from opensiddur.importer.sefaria.later import english_words
+
+            condition = self.pending.pop(english_words(note.children), None)
+        anchor = f'<tei:anchor xml:id="{xml_id}"/>'
+        if note.kind != "commentary":
+            self.kinds[xml_id] = note.kind
+            if condition:
+                return f'<j:conditional xml:id="{xml_id}_when">{condition}</j:conditional>{anchor}<j:endConditional target="#{xml_id}_when"/>'
+        elif condition:
             self.conditions[xml_id] = condition
-        return f'<tei:anchor xml:id="{xml_id}"/>'
+        return anchor
 
 
 def _text(text: str, lang: str) -> str:
@@ -453,7 +471,7 @@ def standoff(notes: Notes, lang: str) -> str:
     if not notes.entries:
         return ""
     entries = "".join(
-        f'<tei:note type="commentary" target="#{xml_id}" xml:lang="{lang}">'
+        f'<tei:note type="{notes.kinds.get(xml_id, "commentary")}" target="#{xml_id}" xml:lang="{lang}">'
         + (f"<j:condition>{notes.conditions[xml_id]}</j:condition>" if xml_id in notes.conditions else "")
         + f"<tei:p>{_trim(render(body, lang, None, in_note=True))}</tei:p></tei:note>"
         for xml_id, body in notes.entries
@@ -542,11 +560,16 @@ class _TextWriter:
         return None
 
     def open_calendar(self, pair: Pair, when, through: tuple[str, ...] = (),
-                      otherwise: tuple[int, int, str, Any, str] | None = None, source: str = "") -> None:
+                      otherwise: tuple[int, int, str, Any, str] | None = None, source: str = "",
+                      rewordings: Sequence[LaterRubric] = (), *, navigation: bool = False) -> None:
         self.close_calendar()
         xml_id = self.next_id("when")
         # The rubric is the conditional's note: in Hebrew, its label (<small>בשבועות:</small>).
-        note = rubric_note(pair, self.lang, self.notes)
+        # A rubric that only says where to continue (``navigation``) is the conditional itself,
+        # and takes no note. A later printing's label for the same condition that says something
+        # else (``rewordings``) stands beside the first printing's inside the note, each
+        # conditional on its printings, as the wordings of a phrase do.
+        note = "" if navigation else self._condition_note(pair, rewordings)
         self.parts.append(conditional_open(xml_id, note, condition_xml(when)))
         # [id, depth, parenthesized, to close, the words that end it, the words so far,
         #  the paragraph a paragraph's label governs: the first after it, "next" until known,
@@ -624,6 +647,10 @@ class _TextWriter:
             self.end_phrase()
             xml_id = self.next_id("when")
             self.parts.append(conditional_open(xml_id, "", negated_xml(pair.otherwise)))
+        if self.lang != "he" and number in self.later.unprinted_footnotes:
+            # (an instruction the first printing anchors here that later printings leave out)
+            self.notes.pending = {words_: self._not_printed_at(names)
+                                  for words_, names in self.later.unprinted_footnotes[number].items()}
         if self.lang != "he" and (number in self.later.wordings or number in self.later.absorbed
                                   or number in self.later.footnotes):
             xml = self._later_english(pair, number, cuts)
@@ -639,6 +666,7 @@ class _TextWriter:
         else:
             xml = self._untranslated(xml, hebrew)
         xml = self._inserted(xml)
+        self.notes.pending = {}
         self.last_phrase_at = len(self.parts)
         self.last_phrase_words = words(hebrew)
         self.parts.append(xml)
@@ -657,6 +685,26 @@ class _TextWriter:
             self.close_calendar()
         elif self.calendars and self.calendars[-1][2] and ")" in hebrew:
             self.calendars[-1][3] = True  # its passage ended inside a variant's conditional
+
+    def _condition_note(self, pair: Pair, rewordings: Sequence[LaterRubric]) -> str:
+        """A condition rubric as its conditional's note, with the later printings' labels for
+        the same condition (``LaterEnglish.rewordings`` of a condition rubric): the first
+        printing's under the negation of the printings that label it otherwise, each other label
+        under its printings, inside the one note (the conditional note may hold conditionals:
+        ``schema/JLPTEI-3.md``)."""
+        others = [r for r in rewordings if self.lang != "he" and rubric_xml(r.pair, self.lang, None)]
+        if not others:
+            return rubric_note(pair, self.lang, self.notes)
+        nodes = pair.he if self.lang == "he" else pair.en
+        names = list(dict.fromkeys(name for r in others for name in r.printings))
+        anchors = "".join(self.notes.anchor(n) for n in footnotes_in(nodes))
+        bodies = [self._conditional(self._not_printed_at(names), _trim(render(nodes, self.lang, None, in_note=True)))]
+        for r in others:
+            condition = self._printed_at(r.printings)
+            bodies.append(self._conditional(condition, _trim(render(r.pair.en, self.lang, None, in_note=True))))
+            anchors += "".join(self.notes.anchor(n, condition) for n in footnotes_in(r.pair.en))
+        body = "\n".join(b for b in bodies if b)
+        return f'<tei:note type="instruction" xml:lang="{self.lang}">{body}</tei:note>{anchors}'
 
     def _later_id(self) -> str:
         self.later_count += 1
@@ -937,7 +985,8 @@ class _TextWriter:
                 if last := self.last_phrase_words:
                     otherwise = (at, len(self.parts), last[-1], found.when, getattr(found, "otherwise_source", ""))
             self.open_calendar(pair, found.when, getattr(found, "through", ()), otherwise,
-                               getattr(found, "source", ""))
+                               getattr(found, "source", ""), rewordings,
+                               navigation=getattr(found, "navigation", False))
             return
         xml = self._rubric_xml(pair, rewordings, unprinted)
         if xml:
@@ -1498,13 +1547,24 @@ def borrowed_body(urn: str, titles: tuple[str, str], borrowed: Any, lang: str,
             "</tei:div></tei:body>")
 
 
+@dataclass(frozen=True)
+class Inserted:
+    """A part of another leaf said inside this one (``conditions.yaml`` inside): its place's
+    URN, the condition, and where it goes (``InsidePart``)."""
+
+    urn: str
+    when: Any
+    part: InsidePart
+
+
 def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: dict[int, str],
               lang: str, notes: Notes,
               declarations: dict[int, list[tuple[str, bool]]] | None = None,
               conditions: Conditions | None = None,
               leading: dict[int, Pair] | None = None,
               text_gates: dict[str, Any] | None = None,
-              labels: dict[int, Pair] | None = None) -> str:
+              labels: dict[int, Pair] | None = None,
+              inserted: Sequence[Inserted] = (), *, heading: bool = True) -> str:
     """A leaf's structure division: its heading, then its rubrics, headings and texts.
     ``text_urns`` maps each text block (by ``id``) to its URN; ``declarations``, to the
     variants of its text that are and are not printed here, declared around its transclusion;
@@ -1516,7 +1576,16 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
     or, for a rubric that governs a section, everything to the next heading -- its words the
     conditional's note. ``leading`` gives, for a text printed before (whose own file is the first
     printing's), the condition rubric it opens with, which then gates its transclusion here.
-    ``text_gates`` (``conditions.yaml`` texts) gates each transclusion of a text by its URN."""
+    ``text_gates`` (``conditions.yaml`` texts) gates each transclusion of a text by its URN.
+
+    ``inserted`` are the parts of another leaf said inside this one (``conditions.yaml``
+    inside): each is transcluded under its condition where the book's rubric for it stands
+    (``rubric``, which becomes the conditional's note) or after a text (``after``, with the
+    editors' note), and the text it stands in for (``instead_of``) is conditional on the
+    opposite, as Birnbaum's festival Musaf sets the Kohanim's blessing. A rubric the table holds
+    as paratext (an essay) is set only under the paratext condition; a navigation rubric's
+    conditional takes no note. Without ``heading``, the leaf's title is left off (a part of a
+    leaf that is not the one at the leaf's own place)."""
     leading = leading or {}
     declarations = declarations or {}
     labels = labels or {}
@@ -1532,13 +1601,19 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
     previous: int | None = None
     texts = 0
     title = titles[1] if lang == "he" else titles[0]
-    parts = [f'<tei:head xml:lang="{lang}">{_text(title, lang)}</tei:head>'] if title else []
+    parts = [f'<tei:head xml:lang="{lang}">{_text(title, lang)}</tei:head>'] if title and heading else []
 
     def close_gate() -> None:
         nonlocal gate
         if gate is not None:
             parts.append(f'<j:endConditional target="#{gate}"/>')
             gate = None
+
+    def insert(entry: Inserted, note: str) -> None:
+        nonlocal gates
+        gates += 1
+        parts.append(conditional_open(f"when_{gates}", note, condition_xml(entry.when))
+                     + f'<j:transclude type="external" target="{attr(entry.urn)}"/><j:endConditional target="#when_{gates}"/>')
 
     for item in items:
         if isinstance(item, Rubric):
@@ -1549,7 +1624,17 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                         until.search(" ".join(plain_text(pair.en).split())))
                     if ends and not until_included:
                         close_gate()  # the rubric the section's condition runs to
+                    at_rubric = next((e for e in inserted if e.part.rubric is not None
+                                      and e.part.rubric.search(" ".join(plain_text(pair.en).split()))), None)
+                    if at_rubric is not None:
+                        # The book's rubric for the part said here is its conditional's note.
+                        insert(at_rubric, rubric_note(pair, lang, notes))
+                        continue
                     xml = rubric_xml(pair, lang, notes)
+                    if xml and table.is_paratext(plain_text(pair.en)):
+                        gates += 1
+                        xml = (f'<j:conditional xml:id="when_{gates}">{condition_xml(table.paratext_when)}</j:conditional>'
+                               f'{xml}<j:endConditional target="#when_{gates}"/>')
                     if xml:
                         parts.append(xml)
                     if ends and until_included:
@@ -1570,6 +1655,8 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                     xml = rubric_xml(pair, lang, notes)
                     if xml:
                         parts.append(xml)
+                    note = ""
+                elif getattr(found, "navigation", False):
                     note = ""
                 else:
                     note = rubric_note(pair, lang, notes)
@@ -1624,13 +1711,13 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                 gates += 1
                 gate, section, until, texts = f"when_{gates}", found.section, found.until, 0
                 until_included = found.until_included
-                note = rubric_note(lead, lang, notes)
+                note = "" if getattr(found, "navigation", False) else rubric_note(lead, lang, notes)
                 parts.append(conditional_open(gate, note, condition_xml(found.when)))
             elif found is not None:
                 # (inside a section's gate that is open, the conditionals nest: the condition the
                 # text opens with is never dropped)
                 gates += 1
-                note = rubric_note(lead, lang, notes)
+                note = "" if getattr(found, "navigation", False) else rubric_note(lead, lang, notes)
                 transclude = (conditional_open(f"when_{gates}", note, condition_xml(found.when))
                               + f'{transclude}<j:endConditional target="#when_{gates}"/>')
             elif lead is not None:
@@ -1642,9 +1729,18 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                 note = gate_note(text_gate.note)
                 transclude = (conditional_open(f"when_{gates}", note, condition_xml(text_gate.when))
                               + f'{transclude}<j:endConditional target="#when_{gates}"/>')
+            instead = next((e for e in inserted if e.part.instead_of == text_urns[id(item)]), None)
+            if instead is not None:
+                # (said when the inserted part is not: Birnbaum's festival_musaf_ordinary_retzeh)
+                gates += 1
+                transclude = (conditional_open(f"when_{gates}", gate_note(instead.part.otherwise_note), negated_xml(instead.when))
+                              + f'{transclude}<j:endConditional target="#when_{gates}"/>')
             parts.append(transclude)
             previous = len(parts) - 1
             texts += 1
+            for entry in inserted:
+                if entry.part.after == text_urns[id(item)]:
+                    insert(entry, gate_note(entry.part.note))
             if gate is not None and not section and texts >= max(count, 1):
                 close_gate()  # (the next text, or as many as the rubric says)
     close_gate()

@@ -7,6 +7,7 @@ holds an invalid file.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 
 from opensiddur.importer.util.prettify import prettify_xml
@@ -48,12 +49,14 @@ def xml_id_ref(project_id: str, file_stem: str, fragment: str) -> str:
 
 
 def validate_and_write(
-    tei_content: str, file_name: str, project_dir: Path, *, keep_blank_text: bool = False
+    tei_content: str, file_name: str, project_dir: Path, *, keep_blank_text: bool = False,
+    keep_blank_text_in: Collection[str] = (),
 ) -> Path:
     """Validate, write, and validate again on disk. See :func:`prettify_xml` for
-    ``keep_blank_text``."""
+    ``keep_blank_text`` and ``keep_blank_text_in``."""
     out_path = project_dir / f"{file_name}.xml"
-    pretty_xml = prettify_xml(tei_content, remove_xml_declaration=True, keep_blank_text=keep_blank_text)
+    pretty_xml = prettify_xml(tei_content, remove_xml_declaration=True, keep_blank_text=keep_blank_text,
+                              keep_blank_text_in=keep_blank_text_in)
     is_valid, errors = validate(pretty_xml)
     if not is_valid:
         raise RuntimeError(f"JLPTEI validation failed for {file_name}: {errors}")

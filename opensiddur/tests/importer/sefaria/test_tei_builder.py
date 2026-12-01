@@ -22,6 +22,7 @@ from opensiddur.importer.util.incipit import words
 from .support import AMIDAH, MORNING
 
 T = "urn:x-opensiddur:text:"
+C = "urn:x-opensiddur:condition:"
 NS = {"tei": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jlptei/2"}
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 
@@ -1340,3 +1341,228 @@ class TestInsertions(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLabelsAndNotes(unittest.TestCase):
+    """Condition rubrics as labels: a navigation rubric's conditional takes no note; a later
+    printing's label saying something else stands inside the note, conditional on the printing;
+    a reference asterisk's note is an instruction in the standoff, conditional on the printings
+    that print it."""
+
+    URN = T + "prayer:amidah/qedushat_hashem"
+
+    def table(self):
+        import re as _re
+
+        from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+        ten_days = {"holiday-aggregate": {"aseret-ymei-tshuva": True}}
+        return Conditions(rubrics=(
+            RubricCondition(_re.compile("^continue at the asterisk"), {"none": [ten_days]}, navigation=True),
+            RubricCondition(_re.compile("^(During the Ten Days|Between Rosh Hashanah and Yom Kippur):"), ten_days),
+            RubricCondition(_re.compile("^The Chazzan, in the Ten Days:"), ten_days)))
+
+    def test_a_navigation_rubric_is_a_conditional_without_a_note(self):
+        segments = [("<b>אַתָּה קָדוֹשׁ</b>", "You are holy"),
+                    ("", "<small>continue at the asterisk (*) below</small>"),
+                    ("הָאֵל הַקָּדוֹשׁ", "the holy Almighty"),
+                    ("", "<small>*During the Ten Days:</small>"),
+                    ("הַמֶּלֶךְ הַקָּדוֹשׁ", "the holy King")]
+        (block,) = blocks(segments)
+        en = parse(text_body(self.URN, block, [1, 2, 3], "en", Notes("note"), conditions=self.table()))
+        conditionals = en.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual([c.xpath("boolean(tei:note)", namespaces=NS) for c in conditionals], [False, True])
+        self.assertEqual(en.xpath("normalize-space(//j:conditional[2]/tei:note)", namespaces=NS), "During the Ten Days:")
+        self.assertNotIn("*", etree.tostring(en, encoding="unicode"))
+
+    def test_a_later_printings_label_stands_inside_the_note_conditional_on_the_printing(self):
+        from opensiddur.importer.sefaria.later import Printing, later_english
+        first = [("<b>אַתָּה קָדוֹשׁ</b>", "You are holy"),
+                 ("", "<small>During the Ten Days:</small>"),
+                 ("הַמֶּלֶךְ הַקָּדוֹשׁ", "the holy King")]
+        musaf = [first[0], ("", "<small>The Chazzan, in the Ten Days:</small>"), first[2]]
+        (block,) = blocks(first)
+        (again,) = blocks(musaf)
+        later = later_english(block, [1, 2], [Printing("musaf", again)], self.table())
+        notes = Notes("note")
+        en = parse(text_body(self.URN, block, [1, 2], "en", notes, conditions=self.table(), later=later))
+        (note,) = en.xpath("//j:conditional/tei:note", namespaces=NS)
+        inner = note.xpath("j:conditional", namespaces=NS)
+        self.assertEqual(len(inner), 2)
+        self.assertEqual([c.xpath(".//tei:binary/@value", namespaces=NS) for c in inner], [["false"], ["true"]])
+        self.assertEqual(inner[0].xpath(".//tei:f/@name", namespaces=NS), [C + "prayer:amidah/qedushat_hashem/musaf"])
+        self.assertEqual(" ".join(note.xpath("string()").split()),
+                         "During the Ten Days: The Chazzan, in the Ten Days:")
+        self.assertEqual(len(note.xpath("j:endConditional", namespaces=NS)), 2)
+        # the Hebrew, which prints no rubric, is unchanged
+        he = parse(text_body(self.URN, block, [1, 2], "he", Notes("note"), conditions=self.table(), later=later))
+        self.assertEqual(he.xpath("//j:conditional/tei:note", namespaces=NS), [])
+
+    def test_a_reference_note_is_an_instruction_in_the_standoff(self):
+        from opensiddur.importer.sefaria.later import Printing, later_english
+        from opensiddur.importer.sefaria.tei_builder import standoff
+        first = [("<b>בָּרֵךְ</b> עָלֵינוּ", "Bless for us"),
+                 ("טַל וּמָטָר לִבְרָכָה*", "dew and rain for a blessing*"),
+                 ("עַל פְּנֵי הָאֲדָמָה", "upon the face of the earth"),
+                 ("", "<small>* If you forgot to say this, say it now.</small>")]
+        (block,) = blocks(first)
+        (again,) = blocks(first[:3])
+        later = later_english(block, [1, 2, 3], [Printing("minchah", again)])
+        notes = Notes("note")
+        body = text_body(T + "prayer:amidah/shanim", block, [1, 2, 3], "en", notes, later=later)
+        en = parse(body + standoff(notes, "en"))
+        (anchor,) = en.xpath("//tei:anchor", namespaces=NS)
+        self.assertIn("for a blessing", anchor.xpath("string(preceding-sibling::text()[1])"))
+        (note,) = en.xpath("//tei:standOff/tei:note", namespaces=NS)
+        self.assertEqual(note.get("type"), "instruction")
+        self.assertEqual(note.xpath("string(tei:p)", namespaces=NS), "If you forgot to say this, say it now.")
+        # an instruction is conditioned with a conditional around its anchor, not a j:condition
+        self.assertEqual(note.xpath("j:condition", namespaces=NS), [])
+        (conditional,) = anchor.xpath("preceding-sibling::j:conditional[1]", namespaces=NS)
+        self.assertEqual(conditional.xpath(".//tei:f/@name", namespaces=NS), [C + "prayer:amidah/shanim/minchah"])
+        self.assertEqual(conditional.xpath(".//tei:binary/@value", namespaces=NS), ["false"])
+        self.assertEqual(anchor.xpath("local-name(following-sibling::*[1])"), "endConditional")
+        # with no later printing leaving it out, the anchor is unconditional
+        notes = Notes("note")
+        body = text_body(T + "prayer:amidah/shanim", block, [1, 2, 3], "en", notes)
+        self.assertNotIn("j:condition", standoff(notes, "en"))
+        self.assertIn('type="instruction"', standoff(notes, "en"))
+        self.assertNotIn("j:conditional", body)
+
+
+class TestLeafBodyInside(unittest.TestCase):
+    """A leaf said inside another leaf's order (``conditions.yaml`` inside), and paratext."""
+
+    def items(self, segments):
+        from opensiddur.importer.sefaria.align import align_leaf
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in segments), tuple(e for _, e in segments))
+        return divide(align_leaf(leaf).pairs)
+
+    def test_parts_are_set_where_the_rubric_stands_and_after_a_text_instead_of_another(self):
+        import re as _re
+
+        from opensiddur.importer.sefaria.conditions import Conditions, InsidePart
+        from opensiddur.importer.sefaria.tei_builder import Inserted, leaf_body
+        segments = [("<b>רְצֵה</b> יְהֹוָה", "Be pleased"),
+                    ("", "<small>During the repetition the Kohanim advance to the Ark.</small>"),
+                    ("<b>וְתֶחֱזֶינָה</b> עֵינֵינוּ", "May our eyes see"),
+                    ("<b>הַטוֹב</b> שִׁמְךָ", "The Beneficent is Your name"),
+                    ("<b>שִׂים</b> שָׁלוֹם", "Grant peace")]
+        items = self.items(segments)
+        texts = [i for i in items if isinstance(i, TextBlock)]
+        urns = {id(t): T + f"prayer:{n}" for t, n in zip(texts, ["retzeh", "vetechezeinah", "hatov", "shalom"])}
+        when = {"practice": {"birkat-kohanim": True}}
+        inserted = [
+            Inserted(T + "siddur:regalim/birkat_kohanim/avodah", when,
+                     InsidePart("regalim/birkat_kohanim/avodah", None, _re.compile("^During the repetition the Kohanim"),
+                                "", "", T + "prayer:vetechezeinah", "When the Kohanim do not bless:")),
+            Inserted(T + "siddur:regalim/birkat_kohanim", when,
+                     InsidePart(None, _re.compile("^The following"), None, T + "prayer:hatov", "When the Kohanim bless:", "", "")),
+        ]
+        body = parse(leaf_body(T + "siddur:regalim/musaf", ("Musaf", "מוסף"), items, urns, "en", Notes("note"),
+                               conditions=Conditions(), inserted=inserted))
+        self.assertEqual(body.xpath("//j:transclude/@target", namespaces=NS), [
+            T + "prayer:retzeh", T + "siddur:regalim/birkat_kohanim/avodah", T + "prayer:vetechezeinah",
+            T + "prayer:hatov", T + "siddur:regalim/birkat_kohanim", T + "prayer:shalom"])
+        conditionals = body.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual([" ".join(c.xpath("string(tei:note)", namespaces=NS).split()) for c in conditionals], [
+            "During the repetition the Kohanim advance to the Ark.", "When the Kohanim do not bless:", "When the Kohanim bless:"])
+        self.assertEqual([c.xpath("boolean(j:none)", namespaces=NS) for c in conditionals], [False, True, False])
+        self.assertEqual([c.xpath(".//tei:f/@name", namespaces=NS) for c in conditionals], [["birkat-kohanim"]] * 3)
+        # the rubric is the first conditional's note, and stands nowhere else
+        self.assertEqual(body.xpath("//tei:div/tei:note", namespaces=NS), [])
+        self.assertEqual(len(body.xpath("//j:endConditional", namespaces=NS)), 3)
+
+    def test_paratext_is_gated_and_a_part_without_the_leafs_place_has_no_heading(self):
+        import re as _re
+
+        from opensiddur.importer.sefaria.conditions import Conditions
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        segments = [("", "<small>Even though the kohanim are commanded to bless every day, they bless at Musaf.</small>"),
+                    ("", "<small>The Kohanim say:</small>"),
+                    ("<b>וְתֵעָרֵב</b> לְפָנֶיךָ", "May our prayer be sweet")]
+        items = self.items(segments)
+        (text,) = [i for i in items if isinstance(i, TextBlock)]
+        table = Conditions(paratext=(_re.compile("^Even though the kohanim"),), paratext_when={"paratext": {"include": True}})
+        body = parse(leaf_body(T + "siddur:regalim/birkat_kohanim/avodah", ("Birkas Kohanim", "ברכת כהנים"), items,
+                               {id(text): T + "prayer:vetearev"}, "en", Notes("note"), conditions=table, heading=False))
+        self.assertEqual(body.xpath("//tei:head", namespaces=NS), [])
+        (conditional,) = body.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual(conditional.xpath(".//tei:f/@name", namespaces=NS), ["include"])
+        self.assertEqual(conditional.xpath("boolean(tei:note)", namespaces=NS), False)
+        self.assertIn("Even though", conditional.xpath("string(following-sibling::tei:note[1])", namespaces=NS))
+        self.assertEqual(conditional.xpath("local-name(following-sibling::*[2])"), "endConditional")
+        self.assertEqual(body.xpath("normalize-space(//tei:div/tei:note[2])", namespaces=NS), "The Kohanim say:")
+        with_heading = parse(leaf_body(T + "siddur:regalim/birkat_kohanim", ("Birkas Kohanim", "ברכת כהנים"), items,
+                                       {id(text): T + "prayer:vetearev"}, "en", Notes("note"), conditions=table))
+        self.assertEqual(with_heading.xpath("normalize-space(//tei:head)", namespaces=NS), "Birkas Kohanim")
+
+
+class TestNavigationInThePlace(unittest.TestCase):
+    def test_a_navigation_rubric_a_text_opens_with_gates_it_silently_in_the_place(self):
+        import re as _re
+
+        from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        ten_days = {"holiday-aggregate": {"aseret-ymei-tshuva": True}}
+        table = Conditions(rubrics=(
+            RubricCondition(_re.compile("continues? at the asterisk"), {"none": [ten_days]}, navigation=True),))
+        segments = [("", "<small>Between Rosh Hashanah and Yom Kippur continue at the asterisk (*) below.</small>"),
+                    ("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה הָאֵל הַקָּדוֹשׁ", "Blessed are You, the holy Almighty")]
+        from opensiddur.importer.sefaria.align import align_leaf
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in segments), tuple(e for _, e in segments))
+        rubric, phrase = align_leaf(leaf).pairs
+        text = TextBlock(None, [rubric, phrase])  # (a text that opens with its condition rubric)
+        lead = rubric
+        body = parse(leaf_body(T + "siddur:musaf/amidah", ("Amidah", "עמידה"), [text],
+                               {id(text): T + "prayer:hael_haqadosh"}, "en", Notes("note"), conditions=table,
+                               leading={id(text): lead}))
+        (conditional,) = body.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual(conditional.xpath("tei:note", namespaces=NS), [])
+        self.assertTrue(conditional.xpath("boolean(j:none)", namespaces=NS))
+        self.assertNotIn("*", etree.tostring(body, encoding="unicode"))
+
+
+class TestMovedOptionalPassage(unittest.TestCase):
+    """A reference note the table holds as a condition, moved with the passage it introduces to
+    the word the asterisk marks: an optional insertion whose label is the rubric. (In the book
+    the matcher then cuts the text there, and the passage is a text of its own, gated in the
+    place; inside one text the label governs its paragraph alone.)"""
+
+    URN = T + "prayer:amidah/tefillah/opening"
+    SEGMENTS = [("<b>שְׁמַע</b> קוֹלֵנוּ", "Hear our voice"),
+                ("וּשְׁמַע תְּפִלָתֵֽנוּ*", "and hear our prayer*"),
+                ("כִּי אַתָּה שׁוֹמֵֽעַ", "for You hear"),
+                ("שׁוֹמֵֽעַ תְּפִלָּה:", "Who hears prayers."),
+                ("", "<small>*One may add the following prayer for sustenance, at this point</small>"),
+                ("<small>אַתָּה הוּא הַזָּן וּמְפַרְנֵס</small>", "")]
+
+    def table(self):
+        import re as _re
+
+        from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+        return Conditions(rubrics=(RubricCondition(_re.compile("^One may add the following prayer for sustenance"),
+                                                   {"practice": {"parnasah-petition": True}}),))
+
+    def block(self, segments):
+        from opensiddur.importer.sefaria.align import align_leaf
+        table = self.table()
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in segments), tuple(e for _, e in segments))
+        (block,) = [i for i in divide(align_leaf(leaf, None, lambda t: table.for_rubric(t) is not None).pairs)
+                    if isinstance(i, TextBlock)]
+        return block
+
+    def test_the_passage_moves_to_the_word_as_a_paragraph_the_rubric_governs(self):
+        block = self.block(self.SEGMENTS)
+        self.assertEqual([plain_text(p.he) for p in block.pairs],
+                         ["שְׁמַע קוֹלֵנוּ", "וּשְׁמַע תְּפִלָתֵֽנוּ", "", "אַתָּה הוּא הַזָּן וּמְפַרְנֵס", "כִּי אַתָּה שׁוֹמֵֽעַ", "שׁוֹמֵֽעַ תְּפִלָּה:"])
+        self.assertTrue(block.pairs[2].paragraph_label)
+        self.assertEqual(plain_text(block.pairs[2].en), "One may add the following prayer for sustenance, at this point")
+        he = parse(text_body(self.URN, block, [1, 2, 3, 4, 5], "he", Notes("note"), conditions=self.table()))
+        (conditional,) = he.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual(conditional.xpath(".//tei:f/@name", namespaces=NS), ["parnasah-petition"])
+        end = he.xpath("//j:endConditional", namespaces=NS)[0]
+        # the conditional holds the moved paragraph (phrase 3) only, and closes before phrase 4
+        inside = conditional.xpath("following-sibling::tei:milestone[@unit='phrase'][@corresp]", namespaces=NS)
+        self.assertEqual(inside[0].get("corresp"), T + "metsudah:amidah/tefillah/opening/3")
+        self.assertEqual(end.xpath("following-sibling::tei:milestone[@corresp][1]/@corresp", namespaces=NS),
+                         [T + "metsudah:amidah/tefillah/opening/4"])

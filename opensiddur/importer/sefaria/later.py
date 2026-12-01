@@ -43,7 +43,14 @@ from dataclasses import dataclass, field
 from opensiddur.importer.sefaria.align import Pair
 from opensiddur.importer.sefaria.blocks import TextBlock, is_phrase
 from opensiddur.importer.sefaria.conditions import Conditions
-from opensiddur.importer.sefaria.markup import Footnote, Node, Styled, Text, plain_text
+from opensiddur.importer.sefaria.markup import (
+    Footnote,
+    HebrewKind,
+    Node,
+    Styled,
+    Text,
+    plain_text,
+)
 from opensiddur.importer.sefaria.phrases import skeleton
 
 
@@ -74,6 +81,9 @@ class Printing:
     name: str
     block: TextBlock
     numbers: Sequence[int] | None = None
+    #: the conditions table scoped to the printing's leaf (``Conditions.in_leaf``); None: the
+    #: first printing's
+    conditions: Conditions | None = None
 
 
 @dataclass(frozen=True)
@@ -136,10 +146,13 @@ class LaterEnglish:
     #: the shared phrase number a rubric the first printing prints too comes before -> the
     #: footnotes later printings set on it, which the first printing does not
     rubric_footnotes: dict[int | None, list[LaterFootnote]] = field(default_factory=dict)
+    #: phrase number -> the words of an instruction footnote the first printing anchors there
+    #: (a reference asterisk's note) -> the later printings that print the phrase without it
+    unprinted_footnotes: dict[int, dict[tuple[str, ...], list[str]]] = field(default_factory=dict)
 
     def __bool__(self) -> bool:
         return bool(self.wordings or self.absorbed or self.footnotes or self.rubrics or self.head_footnotes
-                    or self.rubric_footnotes or self.rewordings or self.unprinted)
+                    or self.rubric_footnotes or self.rewordings or self.unprinted or self.unprinted_footnotes)
 
     def rewordings_of(self, before: int | None, pair: Pair) -> list[LaterRubric]:
         """The later printings' wordings of ``pair``, a rubric the first printing prints before
@@ -359,15 +372,26 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     unprinted: dict[tuple[int, tuple[str, ...]], list[str]] = {}
     rubric_note_nodes: dict[tuple[int | None, tuple[str, ...]], Footnote] = {}
     order: list[str] = []
+    #: (phrase number, an instruction footnote's words) -> the printings that print the phrase
+    #: without it
+    unprinted_notes: dict[tuple[int, tuple[str, ...]], list[str]] = {}
     for printing in printings:
         pairing = pair_phrases(printing, first, first_numbers)
         if pairing is None:
             continue
+        own_table = printing.conditions or table
         groups = _groups(printing.block.phrases, pairing)
         for k, (pairs, numbers) in enumerate(groups):
             en = _joined(pairs)
             mine = english_words(en)
             theirs = tuple(w for n in numbers for w in english_words(by_number[n].en))
+            # (an instruction the first printing anchors at a word -- a reference asterisk's
+            # note -- that this printing does not print there: not set at this printing)
+            printed_notes = {_note_words(n) for _, n in _footnotes(en)}
+            for number in numbers:
+                for _, note in _footnotes(by_number[number].en):
+                    if note.kind == "instruction" and (words_ := _note_words(note)) not in printed_notes:
+                        _add(unprinted_notes, (number, words_), printing.name)
             if k == len(groups) - 1 and len(mine) > len(theirs) and mine[:len(theirs)] == theirs:
                 # (the last group's words run on past the first printing's, in one phrase: the
                 # first printing's English, then words that are not its; a footnote in its words
@@ -418,7 +442,24 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                          and rubric_condition(table, p) is None]
             for pair in pairs:
                 text = rubric_key(pair.en)
-                if not text or rubric_condition(table, pair) is not None:
+                if not text:
+                    continue
+                condition = rubric_condition(own_table, pair)
+                if condition is not None:
+                    # A condition rubric: the first printing's for the same condition at this
+                    # place gates the phrase. One matched by the same entry says what it says,
+                    # worded otherwise, and is not kept; one matched by another entry says
+                    # something else, and is this printing's label of that conditional.
+                    if pair.he_kind is not HebrewKind.EMPTY:
+                        continue
+                    gates = [(anchor, p, c) for anchor, p in here
+                             if (c := rubric_condition(table, p)) is not None and c.when == condition.when]
+                    if gates and not any(condition.same_entry(c) for _, _, c in gates):
+                        anchor, first_pair, _ = gates[0]
+                        key = (anchor, rubric_key(first_pair.en), text)
+                        _add(rewordings, key, printing.name)
+                        rewording_pairs.setdefault(key, (first_pair, pair))
+                        hebrew_printed[(anchor, text)] = False
                     continue
                 hebrew = rubric_key(pair.he)
                 same = next(((anchor, p) for anchor, p in here if rubric_key(p.en) == text), None)
@@ -488,6 +529,8 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
             LaterRubric(rubric_pairs[key], tuple(names), same_hebrew=hebrew_printed[(key[0], key[1])]))
     for key, names in unprinted.items():
         found.unprinted.setdefault(key[0], {})[key[1]] = names
+    for key, names in unprinted_notes.items():
+        found.unprinted_footnotes.setdefault(key[0], {})[key[1]] = names
     for key, names in rewordings.items():
         first_pair, pair = rewording_pairs[key]
         found.rewordings.setdefault(key[0], {}).setdefault(key[1], []).append(
@@ -499,6 +542,7 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     involved |= {p for by_key in found.unprinted.values() for names in by_key.values() for p in names}
     involved |= {p for x in found.head_footnotes for p in x.printings}
     involved |= {p for r in found.rubric_footnotes.values() for x in r for p in x.printings}
+    involved |= {p for by_words in found.unprinted_footnotes.values() for names in by_words.values() for p in names}
     found.printings = [name for name in order if name in involved]
     return found
 

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -35,6 +35,7 @@ import yaml
 from opensiddur.importer.sefaria.markup import (
     Break,
     EnglishKind,
+    Footnote,
     HebrewKind,
     Node,
     Styled,
@@ -46,6 +47,7 @@ from opensiddur.importer.sefaria.markup import (
     parse_segment,
     plain_text,
     split_leading,
+    strip_asterisks,
 )
 from opensiddur.importer.sefaria.source import PATH_SEPARATOR, Leaf, segments_hash
 from opensiddur.importer.util.incipit import words
@@ -153,6 +155,66 @@ def _merge(leaf: Leaf, he_only: frozenset[int], en_only: frozenset[int]) -> Iter
             e += 1
 
 
+#: How many pairs after a phrase ending with a reference asterisk its note may come.
+REFERENCE_WINDOW = 10
+
+
+def pair_reference_notes(pairs: Iterable[Pair], is_condition: Callable[[str], bool] = lambda text: False
+                         ) -> tuple[Pair, ...]:
+    """The pairs with the book's asterisks taken out (``markup.strip_asterisks``). A reference
+    asterisk ties a word to a note printed after the text ("dew and rain for a blessing*" ... "*
+    If you forgot to say this..."): the note, the first rubric opening with an asterisk within
+    :data:`REFERENCE_WINDOW` pairs, is anchored at the word as an instruction footnote
+    (``Footnote`` of kind ``instruction``), in each language that prints it, and the pair that
+    held it is dropped. A note that ``is_condition`` (its English is a condition rubric of
+    ``conditions.yaml``: "*One may add the following prayer for sustenance, at this point")
+    introduces a passage said at the word: the note and the phrases after it, up to the next
+    rubric or heading, move to just after the word, the note a ``paragraph_label`` whose
+    conditional governs that passage alone. A position asterisk at the start of a label or a
+    text ("*Blessed are You", "(*Between Rosh Hashanah...") is taken out; so is an asterisk with
+    no partner."""
+    from opensiddur.importer.sefaria.blocks import (
+        is_phrase,  # blocks imports this module
+        is_rubric,
+    )
+
+    out: list[Pair] = []
+    #: where in ``out`` the last phrase ending with an asterisk is, and how many pairs ago
+    pending: tuple[int, int] | None = None
+    #: where in ``out`` a moved passage goes on, while its phrases follow the note
+    moving: int | None = None
+    for pair in pairs:
+        he, _, he_trailing = strip_asterisks(pair.he)
+        en, en_leading, en_trailing = strip_asterisks(pair.en)
+        stripped = dataclasses.replace(pair, he=he, en=en)
+        if moving is not None:
+            if is_phrase(stripped) and stripped.he_kind is not HebrewKind.BOLD_OPENING:
+                out.insert(moving, stripped)
+                moving += 1
+                continue
+            moving = None
+        if pending is not None and pending[1] >= REFERENCE_WINDOW:
+            pending = None
+        if en_leading and pending is not None and is_rubric(stripped) and not plain_text(en).lstrip().startswith("("):
+            at = pending[0]
+            pending = None
+            if is_condition(plain_text(en)):
+                out.insert(at + 1, dataclasses.replace(stripped, paragraph_label=True))
+                moving = at + 2
+                continue
+            phrase = out[at]
+            note_en = (Footnote("*", en, "instruction"),) if plain_text(en) else ()
+            note_he = (Footnote("*", he, "instruction"),) if plain_text(he) else ()
+            out[at] = dataclasses.replace(phrase, en=phrase.en + note_en, he=phrase.he + note_he)
+            continue
+        if pending is not None:
+            pending = (pending[0], pending[1] + 1)
+        out.append(stripped)
+        if (he_trailing or en_trailing) and is_phrase(stripped):
+            pending = (len(out) - 1, 0)
+    return tuple(out)
+
+
 def _trailing(leaf: Leaf) -> tuple[frozenset[int], frozenset[int]] | None:
     """The trailing extras, when they are of a kind that can stand alone without review."""
     he_count, en_count = len(leaf.he), len(leaf.en)
@@ -167,7 +229,11 @@ def _trailing(leaf: Leaf) -> tuple[frozenset[int], frozenset[int]] | None:
     return None
 
 
-def align_leaf(leaf: Leaf, decision: LeafDecision | None = None) -> Alignment:
+def align_leaf(leaf: Leaf, decision: LeafDecision | None = None,
+               is_condition: Callable[[str], bool] = lambda text: False) -> Alignment:
+    """The leaf's pairs (``_merge``), with the book's asterisks resolved
+    (:func:`pair_reference_notes`; ``is_condition`` says which English rubrics are condition
+    rubrics of ``conditions.yaml``)."""
     if decision is not None:
         if (decision.he_hash, decision.en_hash) != (segments_hash(leaf.he), segments_hash(leaf.en)):
             raise AlignmentError(
@@ -176,28 +242,29 @@ def align_leaf(leaf: Leaf, decision: LeafDecision | None = None) -> Alignment:
         for index in decision.opens:
             if not 1 <= index <= len(leaf.he):
                 raise AlignmentError(f"{leaf.path}: opens names segment {index} of {len(leaf.he)}")
-        return Alignment(leaf, tuple(_merge(leaf, decision.he_only, decision.en_only)), "decision",
-                         decision.opens)
+        return Alignment(leaf, pair_reference_notes(_merge(leaf, decision.he_only, decision.en_only), is_condition),
+                         "decision", decision.opens)
     if len(leaf.he) == len(leaf.en):
-        return Alignment(leaf, tuple(_merge(leaf, frozenset(), frozenset())), "equal")
+        return Alignment(leaf, pair_reference_notes(_merge(leaf, frozenset(), frozenset()), is_condition), "equal")
     trailing = _trailing(leaf)
     if trailing is None:
         raise AlignmentError(
             f"{leaf.path}: {len(leaf.he)} Hebrew and {len(leaf.en)} English segments, and the "
             "difference is not a run of trailing rubrics or untranslated Hebrew; record a decision "
             f"in {DECISIONS_FILE.name}")
-    return Alignment(leaf, tuple(_merge(leaf, *trailing)), "trailing")
+    return Alignment(leaf, pair_reference_notes(_merge(leaf, *trailing), is_condition), "trailing")
 
 
 def align_work(work_key: str, leaves: tuple[Leaf, ...],
-               decisions: dict[str, dict[str, LeafDecision]] | None = None) -> list[Alignment]:
+               decisions: dict[str, dict[str, LeafDecision]] | None = None,
+               is_condition: Callable[[str], bool] = lambda text: False) -> list[Alignment]:
     """Every leaf's alignment; all the leaves that cannot be aligned are reported together."""
     work_decisions = (decisions or {}).get(work_key, {})
     alignments: list[Alignment] = []
     errors: list[str] = []
     for leaf in leaves:
         try:
-            alignments.append(align_leaf(leaf, work_decisions.get(leaf.path)))
+            alignments.append(align_leaf(leaf, work_decisions.get(leaf.path), is_condition))
         except AlignmentError as exc:
             errors.append(str(exc))
     unknown = set(work_decisions) - {leaf.path for leaf in leaves}

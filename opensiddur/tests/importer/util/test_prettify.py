@@ -194,3 +194,16 @@ class TestPrettifyXML(unittest.TestCase):
 if __name__ == '__main__':
     unittest.main()
 
+
+
+class TestKeepBlankTextIn(unittest.TestCase):
+    def test_blanks_are_kept_in_the_named_elements_and_dropped_elsewhere(self):
+        # The parser's rule drops the blanks before the first text of a paragraph (its heuristic
+        # runs as it reads), so two inline phrases run together when bare text follows them.
+        xml = ('<a xmlns:tei="http://www.tei-c.org/ns/1.0">\n<tei:div>\n<tei:p><tei:hi>one</tei:hi>\n<tei:hi>two</tei:hi>\n'
+               'bare three</tei:p>\n</tei:div>\n</a>')
+        self.assertIn("<tei:hi>one</tei:hi><tei:hi>two</tei:hi>\nbare three", prettify_xml(xml))
+        kept = prettify_xml(xml, keep_blank_text_in=("p",))
+        self.assertIn("<tei:hi>one</tei:hi>\n<tei:hi>two</tei:hi>\nbare three", kept)
+        # the division is still indented: its blanks were ignorable
+        self.assertIn("<tei:div>\n    <tei:p>", kept)

@@ -131,11 +131,23 @@ rubrics:
     when: *fast_not_ten_days
   - match: "^The following five prayers are said during the Ten Days of Penitence"
     when: {holiday-aggregate: {aseret-ymei-tshuva: true}}
-  - match: "^\\(?From ?the ?Musaf ?of the first day of Pesach until ?the ?Musaf ?of Shemini Atzeres|^\\(?On Pesach,? \\(?except (on the first day of Pesach in the silent Amidah\\)|for Shacharis of the first day),? (on )?Shavuos and Sukkos"
+  # Each entry is one label: the rubrics it matches say the same thing, worded otherwise, and a
+  # later printing's is not written where the first printing's gates the phrase. The festival
+  # Amidah's and Musaf's Tal/Geshem rubrics say something else (which festival services say
+  # which), so they are entries of their own, and each printing keeps its own label.
+  - match: "^\\(?From ?the ?Musaf ?of the first day of Pesach until ?the ?Musaf ?of Shemini Atzeres"
     # (Sefaria's English sometimes runs "theMusafof" together)
-    when: {holiday-aggregate: {geshem: false}}
-  - match: "^\\(?From ?the ?Musaf ?of Shemini Atzeres until ?the ?Musaf ?of the first day of Pesach|^\\(?From Mincha of Shemini Atzeres until after Shacharis on the first day of Pesach|^\\(?On Shemini Atzeres, Simchas Torah and on the first day of Pesach"
-    when: {holiday-aggregate: {geshem: true}}
+    when: &tal {holiday-aggregate: {geshem: false}}
+  - match: "^\\(?On Pesach except for Shacharis of the first day,? on Shavuos and Sukkos"
+    when: *tal
+  - match: "^\\(?On Pesach \\(except on the first day of Pesach in the silent Amidah\\),? Shavuos and Sukkos"
+    when: *tal
+  - match: "^\\(?From ?the ?Musaf ?of Shemini Atzeres until ?the ?Musaf ?of the first day of Pesach"
+    when: &geshem {holiday-aggregate: {geshem: true}}
+  - match: "^\\(?From Mincha of Shemini Atzeres until after Shacharis on the first day of Pesach"
+    when: *geshem
+  - match: "^\\(?On Shemini Atzeres, Simchas Torah and on the first day of Pesach"
+    when: *geshem
   - match: "^From the evening service \\[Maariv\\] on December 4"
     when: {holiday-aggregate: {tal-umatar: true}}
   - match: "^From the first (day|say) of Pesach until the evening service \\[Maariv\\] on December 4"
@@ -148,8 +160,10 @@ rubrics:
     when: *elul_to_shemini_atzeret
     section: true
   - match: "^During the Ten Days of Penitence, continue at the asterisk|^Between Rosh Hashanah and Yom Kippur (the Chazzan )?continues? at the asterisk"
-    # the ordinary closing it skips (הָאֵל הַקָּדוֹשׁ), to the rubric at the asterisk
+    # the ordinary closing it skips (הָאֵל הַקָּדוֹשׁ), to the rubric at the asterisk: the
+    # conditional does the navigating, and the rubric is not written
     when: {none: [{holiday-aggregate: {aseret-ymei-tshuva: true}}]}
+    navigation: true
   - match: "^During the Ten Days of Penitence, Avinu Malkeinu is recited here"
     when: {any: [{holiday-aggregate: {aseret-ymei-tshuva: true}}, {holiday-aggregate: {minor-fast: true}}, {holiday: {tzom-tammuz: true}}]}
 
@@ -375,6 +389,10 @@ rubrics:
     # and Minchah: at Shacharis, in the repetition (Birnbaum's festival_amidah gates its reader's
     # priestly blessing on a minyan, the repetition and the morning service alike)
     when: {all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {service-time: {shaharit: true}}]}
+  - match: "^One may add the following prayer for sustenance,? at this point"
+    # the weekday Shacharit's private prayer for sustenance, which the book prints after the
+    # blessing with a reference asterisk at ושמע תפלתנו: said there, by those who add it
+    when: {practice: {parnasah-petition: true}}
   - match: "^The following blessing is said by the father of a Bar Mitzvah"
     when: {person: {bar-mitzvah-father: true}}
   - match: "^A woman says:"
@@ -915,7 +933,6 @@ directives:
   - "^On Shabbos and Yom Tov, you are forbidden to go more than"
   - "^When Yom Tov occurs on Thursday and Friday, an eiruv tavshilin"
   - "^After the Shemoneh Esrei has been said, the entire congregation repeats"
-  - "^During the Musaf Service of the Festivals, however"
   - "^During the repetion of the Shemoneh Esreh, the Kohanim advance"
   - "^After the Chazzan's recital of"
   - "^After the Kohanim (pronounce|conclude)"
@@ -927,6 +944,42 @@ directives:
   - "^When Yom Tov occurs on weekdays see pages"
   - "^On Friday night, וַיְכֻלוּ , page 000"
   - "^On the first day of Pesach, the prayer for dew, page 000"
+
+# The book's essays printed as rubrics between texts: set only when the reader asks for the book's
+# paratext, as the introductions among the leaves are (the Birkas Kohanim section's two
+# paragraphs on why the Kohanim bless only at the festival Musaf).
+paratext:
+  when: {paratext: {include: true}}
+  rubrics:
+    - "^Even though the kohanim are commanded to bless Israel every day"
+    - "^During the Musaf Service of the Festivals, however"
+
+# Leaves the book prints as a section of their own that are said inside another leaf's order. The
+# Shabbat siddur prints the Kohanim's blessing after the festival Musaf ("When Kohanim are present,
+# the Birkas Kohanim (page 000) is recited here"): that is the book's layout, not the order of
+# prayer. As Birnbaum's festival_musaf_amidah sets it, the Kohanim's blessing goes inside the
+# repetition when the Kohanim bless (the condition of the Chazzan's own blessing, negated): the
+# congregation's ותערב with the Chazzan's closing of Retzeh in place of ותחזינה, where the book's
+# rubric says so; the Kohanim's prayer, their blessing and what accompanies it after הטוב שמך,
+# instead of the Chazzan's blessing. The parent (regalim/musaf) does not transclude the leaf.
+inside:
+  - work: shabbat_siddur_sefard_linear
+    leaf: "Prayers for Yom Tov / Musaf for Yom Tov / Birkas Kohanim"
+    into: "Prayers for Yom Tov / Musaf for Yom Tov / Divine Sanctification"
+    when: *kohanim_bless
+    parts:
+      - place: regalim/birkat_kohanim/avodah  # Birnbaum's name for the same part
+        rubric: "^During the repetion of the Shemoneh Esreh, the Kohanim advance to the Ark"
+        instead_of: urn:x-opensiddur:text:prayer:amidah/avodah/vetechezeinah
+        otherwise_note: "When the Kohanim do not bless the congregation:"
+      - opens: "^The following prayer is said silently by the Kohanim"
+        after: urn:x-opensiddur:text:prayer:amidah/hodaah/hatov_shimkha
+        note: "When the Kohanim bless the congregation:"
+
+# Lines of the written files that may keep an asterisk. The book's asterisks mark where to
+# continue and what a note refers to; the files' conditionals and anchored notes do that, so none
+# is kept, and a conversion that writes one fails.
+kept_asterisks: []
 
 # The English of phrases the English leaves empty, after an editorial note of whose it is.
 translations:

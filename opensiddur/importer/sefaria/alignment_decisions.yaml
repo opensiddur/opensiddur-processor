@@ -22,8 +22,8 @@ shabbat_siddur_sefard_linear:
     note: "Atkinu, Asader Lis'udasa, Chai Hashem, Psalm 23, Im Tashiv, Veshamru, Zachor and the blessing, none of them in bold"
   "Prayers for Yom Tov / Musaf for Yom Tov / Birkas Kohanim":
     as_of: {he: b7a5d9bedb109443915fed4d63d499a985595f9cee976d77567c088aeee5d324, en: daca66f69613d438bdaa5398cdfc1f298c37d3a60907fac69e459f8068d1dbb5}
-    opens: [44, 48, 82, 88, 122, 130, 165, 172]
-    note: "the Kohanim's verses, word by word, with Ribbono shel Olam (for dreams) after each, then Adir Bamarom and Ribbono shel Olam Asinu, none of them in bold"
+    opens: [20, 44, 48, 82, 88, 122, 130, 165, 172]
+    note: "the Kohanim's own prayer (Yehi Ratzon) after the Chazzan's closing of Retzeh, the Kohanim's verses, word by word, with Ribbono shel Olam (for dreams) after each, then Adir Bamarom and Ribbono shel Olam Asinu, none of them in bold"
   "Hallel":
     as_of: {he: 197ef441f9f714e9420e6a05c9511d7765129be6c748abab6ebe1b7a1e654ca8, en: 010cdc6c15a51ab91e24e887f016219af264f634d72afc8f206afd12995894ed}
     opens: [248, 265, 273]

@@ -64,3 +64,16 @@ class TestReadWorkSource(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTitleMarks(unittest.TestCase):
+    def test_sefarias_own_marks_are_dropped_from_titles(self):
+        tree = {"Tzitzit (**Includes Yehi Ratzon)": [("<b>א</b> ב", "a b")]}
+        index = make_index(tree)
+        for title in index["schema"]["nodes"][0]["titles"]:
+            if title["lang"] == "he":
+                title["text"] = "קדיש יתום (**)"
+        source = read_work_source(index, make_version(tree, "he"), make_version(tree, "en"))
+        (leaf,) = source.leaves
+        self.assertEqual(leaf.titles[-1], ("Tzitzit", "קדיש יתום"))
+        self.assertEqual(leaf.keys, ("Tzitzit (**Includes Yehi Ratzon)",))  # the key is Sefaria's, unchanged
