@@ -48,3 +48,20 @@ def test_unresolved_body_cannot_pass_import_gate(tmp_path):
     (p/'resolved.json').write_bytes(raw+b' ')
     with pytest.raises(ValueError,match='Stale'):
         accepted_data(tmp_path)
+
+
+def test_rabbinic_kaddish_wraps_the_insertion_and_not_the_common_ending():
+    from opensiddur.importer.marmorstein_yom_kippur_eve.crown import _rabbinic_insertion
+
+    parent = etree.Element(T+'div')
+    _rabbinic_insertion(parent, {'he': [{'text': 'עַל יִשְׂרָאֵל (ולכון) שְׁלָמָא (וְאַרְעָא)'}]})
+    ending = etree.SubElement(parent, T+'p')
+    ending.text = 'יְהֵא שְׁלָמָא רַבָּא'
+    gate, paragraph, end, common = list(parent)
+    assert gate.find(T+'fs/'+T+'f').get('name').endswith('/include_al_yisrael')
+    assert paragraph.get('source').endswith('/derabbanan/al_yisrael')
+    assert [n.get('name').rsplit('/', 1)[-1] for n in paragraph.iter(T+'f')] == [
+        'optional_congregation', 'optional_earth']
+    assert end.get('target') == '#eve_final_rabbinic_kaddish'
+    assert common is ending
+    assert '*' not in ''.join(parent.itertext())

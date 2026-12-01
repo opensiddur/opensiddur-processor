@@ -5,7 +5,6 @@ import re
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 
-from . import PROJECTS
 from .arvit_amidah import _end, _open
 from .closing import ENDING, _row
 from .evening import _evening_words
@@ -118,6 +117,32 @@ def _attach_text(root, parent, pieces, stream, path, lang):
         _flow(root, parent, chunk, stream, path + '/end', lang)
 
 
+
+def _rabbinic_insertion(parent, row):
+    gate = 'eve_final_rabbinic_kaddish'
+    feature = 'variant/urn:x-opensiddur:condition:prayer:kaddish/derabbanan/include_al_yisrael'
+    _open(parent, feature, gate, 'After Torah study (Kaddish de-Rabbanan):', 'en')
+    p = element(parent, 'p', corresp=PREFIX+KADDISH+'/rabbinic_insertion',
+                source=PREFIX+'prayer:kaddish/derabbanan/al_yisrael')
+    p.set(XML+'lang', 'arc')
+    options = ('optional_congregation', 'optional_earth')
+    parts = re.split(r'(\([^()]+\))', row['he'][0]['text'])
+    if len(parts) != 5:
+        raise ValueError('Unexpected parentheticals in the final rabbinic Kaddish')
+    for i, part in enumerate(parts):
+        if i % 2:
+            option = options[i//2]
+            condition = 'variant/urn:x-opensiddur:condition:prayer:kaddish/derabbanan/al_yisrael/'+option
+            ident = 'eve_kaddish_'+option
+            _open(p, condition, ident, None, 'arc')
+            p[-1].set('type', 'marked')
+            _evening_words(p, part[1:-1], 'he')
+            _end(p, ident)
+        else:
+            _evening_words(p, part, 'he')
+    _end(parent, gate)
+
+
 def crown_documents(index, lang, data, maariv):
     _validate(data)
     spine = maariv.find(T+'text/'+T+'body/'+T+'div')
@@ -181,53 +206,18 @@ def crown_documents(index, lang, data, maariv):
         head=element(div,'head')
         stream.mark(head,216)
         _evening_words(head,data['kaddish_title'],lang)
-        supplement = None
-        for j,row in enumerate(data['kaddish'],1):
-            if j==3:
-                scope(div,'prayer', PREFIX+'prayer:kaddish/yatom')
-            if j==8:
-                scope(div,'prayer')
-                supplement = element(div,'div',corresp=PREFIX+KADDISH+'/rabbinic_insertion')
-                supplement.set(XML+'id','eve_rabbinic_kaddish_insertion')
-            parent = supplement if supplement is not None else div
-            context=KADDISH+f'/row{j:02}'
-            if row.get('rabbinic_insertion'):
-                p=element(parent,'p',source=PREFIX+'prayer:kaddish/derabbanan/al_yisrael')
-                p.set(XML+'lang','arc')
-                text=row['he'][0]['text']
-                opts=('optional_congregation','optional_earth')
-                for i,word in enumerate(re.split(r'(\([^()]+\))',text)):
-                    if i%2:
-                        opt=opts[i//2]
-                        cond='variant/urn:x-opensiddur:condition:prayer:kaddish/derabbanan/al_yisrael/'+opt
-                        ident='eve_kaddish_'+opt
-                        _open(p,cond,ident,None,'arc')
-                        p[-1].set('type','marked')
-                        _evening_words(p,word[1:-1],'he')
-                        _end(p,ident)
-                    else:
-                        _evening_words(p,word,'he')
-            else:
-                _row(root,parent,row,stream,context,lang,'p',align=True)
-                if j==8:
-                    note=parent[-1].find('.//'+T+'note')
-                    before,phrase,after=(note.text or '').partition('קדיש דרבנן')
-                    if not phrase:
-                        raise ValueError('The printed Hebrew phrase in the English rubric is missing')
-                    note.text=before
-                    hb=element(note,'foreign',phrase)
-                    hb.set(XML+'lang','he')
-                    hb.tail=after
-                if row.get('insertion_mark'):
-                    p=parent[-1]
-                    content=p.find(T+'seg')
-                    if content is None:
-                        content=p
-                    beginning=content.text
-                    content.text=None
-                    mark=element(content,'ref','*',target=PREFIX+KADDISH+'/rabbinic_insertion@'+PROJECTS['he'])
-                    content.remove(mark)
-                    content.insert(0,mark)
-                    mark.tail=' '+(beginning or '')
+        rows = data['kaddish']
+        insertion, = (row for row in rows if row.get('rabbinic_insertion'))
+        for j, row in enumerate(rows, 1):
+            if j == 3:
+                scope(div, 'prayer', PREFIX+'prayer:kaddish/yatom')
+            if j == 8:
+                # The last three source rows record the detached directions and text.
+                # They remain in the source evidence, not in the recitation sequence.
+                scope(div, 'prayer')
+                break
+            if row.get('insertion_mark'):
+                _rabbinic_insertion(div, insertion)
+            _row(root, div, row, stream, KADDISH+f'/row{j:02}', lang, 'p', align=True)
         docs['evening_appendix_kaddish.xml'] = root
     return docs

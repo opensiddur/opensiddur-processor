@@ -208,7 +208,11 @@ have chapter and verse correspondences in both witnesses. The marked clause
 about not being burnt shares one option with its facing translation.
 
 Scan 216 is a separate unnumbered Hebrew leaf and retains its own Archive
-backlink. The English insertion direction is printed mixed-language
-paratext, not a facing translation. The asterisk links from Yehe Shelama to
-the rabbinic-Kaddish insertion; its two printed options remain independent.
+backlink. The source evidence preserves the English direction and the printed
+asterisk. The compiled sequence instead places Al Yisrael before Yehe Shelama,
+under the variant `urn:x-opensiddur:condition:prayer:kaddish/derabbanan/include_al_yisrael`.
+An undecided setting shows the insertion with an after-Torah-study rubric.
+An explicit true setting includes it without the rubric; false omits it.
+The two printed options inside Al Yisrael remain independent. Both
+Rosh Hashanah volumes use the same condition for their matching appendices.
 The documentary volume accounts for all 216 leaves.
