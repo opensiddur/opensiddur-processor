@@ -73,7 +73,7 @@ def _footnote(root, paragraph, note, ident):
     _evening_words(standoff, note['text'], note.get('lang', 'he'))
 
 
-def _flow(root, parent, pieces, stream, context, lang, *, first_note=None):
+def _flow(root, parent, pieces, stream, context, lang, *, first_note=None, page_before_role=False):
     """Keep paragraph, biblical correspondence and source page boundaries independent."""
     chapter = verse = None
     span = parent
@@ -101,6 +101,8 @@ def _flow(root, parent, pieces, stream, context, lang, *, first_note=None):
         elif not ref:
             span = parent
         if piece.get('role'):
+            if page_before_role:
+                stream.mark(parent, piece['scan'])
             _description(parent, piece, lang, 'role_' + context.replace('/', '_').replace(':', '_') + f'_{i}')
         stream.mark(span, piece['scan'])
         if piece.get('cue'):

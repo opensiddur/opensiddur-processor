@@ -131,3 +131,25 @@ abbreviations on scan 102 are חו״ק (חזן וקהל). The preceding p. 51
 page direction links to Taaleh Arukhah at printed p. 52. The later
 optional p. 54 link is hidden in partial exports until its destination
 is included. Scan 106 begins Zekhor Raḥamekha.
+
+## Zekhor Raḥamekha through Ki Anu Ammekha, scans 106–123
+
+Printed pages 54–62 preserve this edition’s Zekhor sequence as a local
+realization of the registered prayer. The previous optional reference to
+printed page 54 now reaches its physical PDF page and HTML anchor.
+Otekha Edrosh reuses the work and its 24 registered stanza ranges. The
+speaker changes fall inside even-numbered stanzas. The three starred
+references to El Melekh Yoshev are annotations at their three separate
+insertion points, not three interpolations of unprinted words.
+
+The covenant petitions retain eight units in each of two documented orders.
+The first Frankfurt wording also admits an independent community selection,
+without turning on the later Frankfurt-only substitution. On page 61 the
+same Shabbat addition occurs in both branches and is marked in both
+languages. An undecided rendering sets it off, Shabbat prints it without
+brackets, and a definite weekday omits it. The printed and fear addition
+on page 62 has its own independent setting. The six cantor-congregation
+pairs there are read row by row, not as alternative community columns.
+The printed Frankfurt forward direction remains an optional page reference
+until printed page 63 and its confession are available, so the partial
+exports do not show a dangling link.
