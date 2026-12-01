@@ -3869,6 +3869,13 @@ end
     <xsl:template match="tei:anchor[@type='page-label']" mode="emit" priority="10">
         <!-- A label alone inherits the previous heading's hyperlink target.
              Set the destination at the same position as the numbered label. -->
+        <!-- In reledpar a vertical-mode destination can be shipped on the
+             preceding page even though the first line moves to the next one.
+             Bind prose destinations to their line. A structural marker outside
+             a paragraph must remain vertical (it has no line to start). -->
+        <xsl:if test="ancestor::tei:p or ancestor::tei:ab or ancestor::tei:l">
+            <xsl:text>\leavevmode</xsl:text>
+        </xsl:if>
         <xsl:text>\phantomsection\label{</xsl:text><xsl:value-of select="@n"/><xsl:text>}</xsl:text>
         <xsl:apply-templates select="node()" mode="emit"/>
     </xsl:template>
