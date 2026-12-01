@@ -112,3 +112,22 @@ one route removes the other and the now-unneeded Frankfurt rubric.
 Both routes link to their physical leaf changes. Speaker labels in
 reusable prayers are gated by the performance-rubrics setting.
 Scan 88 opens Selaḥ Na. Expanded Ma’ariv remains incomplete.
+
+## Selaḥ Na through Ve-Atah Adonai, scans 88–105
+
+Printed pages 45–53 preserve the Selaḥ Na acrostic and Binyamin Baal
+Shem’s Aqedah poem as distinct works. The Numbers 14 prayer familiar
+as Selaḥ Na is a different identity. Two regional Psalm sequences
+present customary and Frankfurt columns in continuous order. Frankfurt
+Psalm 118:8 is not translated in this witness. The independent layout
+review confirmed that the Hebrew-only line does not attach to the
+neighboring English verse. Both settings retain the common conclusions.
+
+The Amnam Ashmeinu opening through vav and continuation through yod
+are separately selectable, with a prerequisite on the opening. Only
+the portion actually printed is encoded. The terminal Taaleh Arukhah
+stanza is printed in the main sequence. Both tiny joint speaker
+abbreviations on scan 102 are חו״ק (חזן וקהל). The preceding p. 51
+page direction links to Taaleh Arukhah at printed p. 52. The later
+optional p. 54 link is hidden in partial exports until its destination
+is included. Scan 106 begins Zekhor Raḥamekha.
