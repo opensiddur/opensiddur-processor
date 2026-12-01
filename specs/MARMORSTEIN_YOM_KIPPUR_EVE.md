@@ -194,3 +194,21 @@ as PDF pages 162, 161, and 160. The documentary output restores their
 logical order without changing their Archive backlinks. The Hebrew-only
 appendix has no synthetic translation or empty facing column.
 Keter Malkhut begins at scan 176 (printed p. 98).
+
+## Keter Malkhut and the final Kaddish leaf, scans 176–216
+
+The complete Keter Malkhut occupies twenty facing folios, printed pp. 98–117.
+It has a shared edition-independent poem identity with independent sources in
+each language. The Davis excerpt is not used as its textual witness. Local
+stanza frames align the poem across unequal printed folio breaks. The six
+verse lines of the prelude and all five printed notes are preserved. Hebrew
+and English source-page breaks follow their respective printed positions,
+also where a printed English wrap falls within a word. Scripture excerpts
+have chapter and verse correspondences in both witnesses. The marked clause
+about not being burnt shares one option with its facing translation.
+
+Scan 216 is a separate unnumbered Hebrew leaf and retains its own Archive
+backlink. The English insertion direction is printed mixed-language
+paratext, not a facing translation. The asterisk links from Yehe Shelama to
+the rabbinic-Kaddish insertion; its two printed options remain independent.
+The documentary volume accounts for all 216 leaves.
