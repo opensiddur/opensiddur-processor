@@ -82,3 +82,19 @@ penalties and one shared refrain. The Hebrew-only Frankfurt cue has no
 invented English. The prior expanded Minḥah is unchanged. The new
 expanded Ma’ariv route is not published from a partial sequence. The next
 supplications begin at physical scan 66.
+
+## Opening supplications after the Amidah, scans 66–79
+
+
+Printed pages 34–40 pair the four Yaaleh Taḥanunenu stanzas and the
+main responsive Shomea Tefillah anthology. The source records that Worms
+and its dependent communities omit the poem; it does not establish a
+blanket German or calendar exclusion. The older Frankfurt printed book
+is the bibliographic source of the Hebrew alternative, not evidence of a
+present-day rite selector. Preserve its seven small-type bands as
+documentary notes and its complete order as a reusable Hebrew-only file.
+Do not treat the lower bands as repeated reading directions or copy
+the English from the main sequence. Keep one bounded biblical verse
+identity across speaker or physical splits. The translation of Psalms
+55:15 and 95:5 shares one printed paragraph; both are present.
+Next scan 80 opens Haneshamah Lakh. Expanded Ma’ariv remains incomplete.
