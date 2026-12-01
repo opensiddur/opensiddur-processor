@@ -20,6 +20,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
+from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
 
 
@@ -146,6 +147,21 @@ def main(argv=None):
             raise ValueError('Stale preparation-rite adjudication hash')
         targets.extend((args.project_directory/PROJECTS['he']/name, root)
                        for name, root in preparation_documents(documents['he'], data).items())
+    minchah = source/BATCH_MINCHAH/'resolved.json'
+    if minchah.is_file():
+        gate = json.loads((minchah.parent/'checklist.json').read_text(encoding='utf-8'))
+        if hashlib.sha256(minchah.read_bytes()).hexdigest() != gate['gates']['adjudication']['resolved_sha256']:
+            raise ValueError('Stale Minchah adjudication hash')
+        data = json.loads(minchah.read_text(encoding='utf-8'))
+        if data.get('status')!='adjudicated' or data.get('pending'):
+            raise ValueError('Minchah source adjudication is incomplete')
+        for lang, root in documents.items():
+            root.find(f'.//{{{TEI}}}edition').text = (
+                'Documentary transcription. Per-scan review evidence is recorded in '
+                'sources/marmorstein_yom_kippur_eve/batches/.'
+            )
+            targets.extend((args.project_directory/PROJECTS[lang]/name, doc)
+                           for name, doc in minchah_documents(root, lang, data).items())
     for path in write_documents(targets, validator=validate):
         print(path)
     return 0

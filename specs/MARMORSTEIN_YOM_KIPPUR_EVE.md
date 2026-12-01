@@ -57,3 +57,7 @@ from the Rosh ha-Shanah books. Keep review evidence under
   `arc-Hebr` without changing their writing direction.
 - The first Minḥah text begins at scan 10. Do not create a complete expanded
   evening route from these preparatory passages alone.
+
+## Minḥah and reader's prayers, scans 10–31
+
+Scans 10–29 contain Minḥah. Scans 30–31 contain the separately headed reader's prayers, not the Minḥah repetition. The documentary witness presents the lower Frankfurt band after the shared upper text of printed page 14. Expanded Minḥah inserts it before the shared capital penalties when Frankfurt is selected, while the individual route omits both Kaddishim and the repetition. The reader's public repetition ends with the blessing עושה השלום and omits the confession. Kaddish and Aleinu, which the source names but does not print here, use Birnbaum's Hebrew witness. No English prayer or direction has been supplied where it is absent from the source. Source readings, paired scan evidence, and exact PDF and HTML review are under the scan 10–31 batch.
