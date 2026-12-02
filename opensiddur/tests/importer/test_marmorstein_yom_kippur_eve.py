@@ -62,3 +62,24 @@ class TestPreparationEncoding(unittest.TestCase):
         text_with_divine_names(node, words)
         self.assertEqual(words, ''.join(node.itertext()))
         self.assertEqual(['יְיָ', 'ייָ'], node.xpath('j:divineName/text()', namespaces=NS))
+
+
+
+def test_normalize_document_names_preserves_text_and_standardizes_references():
+    from pathlib import Path
+
+    from lxml import etree
+
+    from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
+        normalize_document_names,
+    )
+
+    root = etree.fromstring(
+        b'<div corresp="urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_amekha">'
+        b'<ptr target="evening_ki_anu_amekha.xml"/>amekha</div>'
+    )
+    [(path, result)] = normalize_document_names([(Path("evening_ki_anu_amekha.xml"), root)])
+    assert path.name == "evening_ki_anu_ammekha.xml"
+    assert result.get("corresp").endswith("/ki_anu_ammekha")
+    assert result[0].get("target") == "evening_ki_anu_ammekha.xml"
+    assert result[0].tail == "amekha"

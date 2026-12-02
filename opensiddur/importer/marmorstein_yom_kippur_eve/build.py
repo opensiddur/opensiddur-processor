@@ -7,6 +7,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.common.validate_names import load_spellings, respell, respell_urns
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -137,6 +138,23 @@ def opening_document(lang, pages, layouts):
     return root
 
 
+def normalize_document_names(targets):
+    """Apply standard spellings to generated URNs and file references."""
+    normalized = []
+    spellings = load_spellings()
+    for path, root in targets:
+        path = path.with_name(respell(path.name, spellings))
+        for node in root.iter():
+            for key, value in node.attrib.items():
+                if 'urn:x-opensiddur:' in value:
+                    value = respell_urns(value, spellings)
+                if '.xml' in value:
+                    value = respell(value, spellings)
+                node.set(key, value)
+        normalized.append((path, root))
+    return normalized
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-root', type=Path, default=SOURCETEXTS_ROOT)
@@ -215,7 +233,7 @@ def main(argv=None):
                 docs.update(crown_documents(root, lang, crown, docs['maariv.xml']))
             targets.extend((args.project_directory / PROJECTS[lang] / name, doc)
                            for name, doc in docs.items())
-    for path in write_documents(targets, validator=validate):
+    for path in write_documents(normalize_document_names(targets), validator=validate):
         print(path)
     return 0
 
