@@ -680,8 +680,9 @@ become `j:conditional`, from a curated table:
   are said where it stands (`says`, a list of URNs). After Geulah the book prints "(On Fast Days,
   the Chazzan says 'Answer us' and concludes, 'Blessed are . . . Who responds at times of
   trouble.')" (the Siddur Ashkenaz: בתענית ציבור אומר כאן הש"ץ עננו), and Aneinu only inside Shema
-  Koleinu. The rubric is a condition rubric — a minor fast at Shacharis or Minchah, or Tisha b'Av
-  at Minchah, in the repetition with a minyan (Birnbaum's `geullah` and `minchah_reader_aneinu`)
+  Koleinu. The rubric is a condition rubric — any public fast, Tisha b'Av included, at Shacharis or
+  Minchah, in the repetition with a minyan (as in Birnbaum's `geullah` and `minchah_reader_aneinu`,
+  except that Birnbaum's note excludes Tisha b'Av at Shacharis, which Metsudah's rubric does not)
   — whose conditional holds a transclusion of each text it says that the volume prints
   (`amidah/aneinu/opening` and `amidah/aneinu/seal`), its words the note; it gates nothing else.
   The Siddur Ashkenaz prints no seal, so its conditional holds Aneinu alone, after the rubric as an

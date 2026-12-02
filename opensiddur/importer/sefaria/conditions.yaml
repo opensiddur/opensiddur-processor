@@ -109,11 +109,14 @@ definitions:
   fast_minchah: &fast_minchah
     all: [{any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tisha-bav: true}}]}, {service-time: {minha: true}}]
   # The Chazzan's Aneinu, a blessing of its own between Geulah and Refaenu in the repetition with a
-  # minyan: on a minor fast at Shacharis and Minchah (Birnbaum's geullah, cond_geullah_aneinu), and
-  # on Tisha b'Av at Minchah (minchah_reader_aneinu). Never at Maariv, which has no repetition.
+  # minyan: on every public fast, Tisha b'Av included, at Shacharis and Minchah. Metsudah's rubric
+  # says only "On Fast Days", as does Shulchan Aruch OC 566:1. (Birnbaum differs: its note excludes
+  # Tisha b'Av at Shacharis, and its own encoding, cond_geullah_aneinu, follows it.) Never at
+  # Maariv, which has no repetition.
   reader_aneinu: &reader_aneinu
     all:
-      - any: [{all: [{holiday-aggregate: {minor-fast: true}}, {service-time: {shaharit: true}}]}, *fast_minchah]
+      - any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tisha-bav: true}}]
+      - any: [{service-time: {shaharit: true}}, {service-time: {minha: true}}]
       - recitation: {repetition: true}
       - quorum: {minyan: true}
   kohanim_bless: &kohanim_bless
