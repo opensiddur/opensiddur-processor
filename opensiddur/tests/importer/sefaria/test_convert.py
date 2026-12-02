@@ -111,9 +111,11 @@ class TestScriptureRanges(unittest.TestCase):
 
     def test_the_ends_are_split_as_the_resolver_splits_a_range(self):
         from opensiddur.importer.sefaria.convert import range_ends
-        self.assertEqual(range_ends(T + "bible:numbers/6/22-27"), {T + "bible:numbers/6/22", T + "bible:numbers/6/27"})
-        self.assertEqual(range_ends(T + "bible:numbers/6"), set())
-        self.assertEqual(range_ends(T + "prayer:shema-yisrael"), set())
+        self.assertEqual(range_ends(T + "bible:numbers/6/22-27"), (T + "bible:numbers/6/22", T + "bible:numbers/6/27"))
+        # in the text's order, not the string order (…/12 sorts before …/9)
+        self.assertEqual(range_ends(T + "bible:psalms/115/9-12"), (T + "bible:psalms/115/9", T + "bible:psalms/115/12"))
+        self.assertEqual(range_ends(T + "bible:numbers/6"), ())
+        self.assertEqual(range_ends(T + "prayer:shema-yisrael"), ())
 
 
 class TestWholeQuotation(unittest.TestCase):

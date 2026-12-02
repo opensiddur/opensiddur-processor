@@ -292,11 +292,15 @@ rubrics:
     when: {all: [*fast_minchah, {recitation: {repetition: false}}]}
   # After Geulah: the Chazzan's Aneinu, which the book prints once, inside Shema Koleinu, is said
   # here, with its seal (Birnbaum's geullah and minchah_reader_aneinu). At Shacharis and Minchah;
-  # Maariv reprints the rubric ("which is on page 000"), where it never applies. A volume that
-  # prints no seal (the Siddur Ashkenaz) transcludes Aneinu alone, the rubric naming the seal.
+  # Maariv reprints the rubric ("which is on page 000"), where it never applies (not_at). A volume
+  # that prints no seal (the Siddur Ashkenaz) transcludes Aneinu alone, after the rubric as an
+  # instruction, which names the seal.
   - match: "^\\(On Fast Days, the Chazzan says .Answer us."
     when: *reader_aneinu
     says: [urn:x-opensiddur:text:prayer:amidah/aneinu/opening, urn:x-opensiddur:text:prayer:amidah/aneinu/seal]
+    # Maariv and Motza'ei Shabbat reprint the rubric; the places declare no service, so its
+    # condition is undecided in an undated book: there it is only the book's instruction.
+    not_at: [urn:x-opensiddur:text:siddur:chol/arvit/shemoneh_esreh, urn:x-opensiddur:text:siddur:shabbat/conclusion/amidah]
   # Inside Shema Koleinu: the silent prayer continues with כי אתה שומע (amidah/tefillah/seal),
   # as the place does; the Chazzan's seal after it is said after Geulah (the rubric above).
   - match: "^Continue: .for You hear the prayers\\.. The Chazz?an, however, concludes:"

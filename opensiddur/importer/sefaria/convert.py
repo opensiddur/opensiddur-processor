@@ -279,7 +279,7 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
     # A run's end verse no place holds (Song of Songs 3:8, opening inside the Siddur Ashkenaz's
     # paragraph with no sof pasuq before it) and no other text marks: marked where it opens.
     marked = {urn for found in verses.values() for urn in found.values()}
-    pending = {key: tuple(sorted(u for u in range_ends(urn) if u not in marked)) for key, urn in runs.items()}
+    pending = {key: tuple(u for u in range_ends(urn) if u not in marked) for key, urn in runs.items()}  # (start first)
     pending = {key: found for key, found in pending.items() if found}
     wanted = marked | {u for found in pending.values() for u in found}
     lengths = {urn: n for urn in wanted if (n := verse_length(urn, index)) is not None}
@@ -341,16 +341,17 @@ def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]
     return verses
 
 
-def range_ends(urn: str) -> set[str]:
+def range_ends(urn: str) -> tuple[str, ...]:
     """The verses that begin and end the run of verses ``urn`` names (``bible:numbers/6/22-27``:
-    6:22 and 6:27), as the resolver splits a range (``urn.split_range``); empty for any other URN."""
+    6:22 and 6:27), in the text's order, as the resolver splits a range (``urn.split_range``);
+    empty for any other URN."""
     if not urn.startswith(TEXT_PREFIX + "bible:"):
-        return set()
+        return ()
     try:
         found = split_range(urn)
     except ValueError:
-        return set()
-    return set(found) if found else set()
+        return ()
+    return tuple(dict.fromkeys(found)) if found else ()
 
 
 TEI_NS = "http://www.tei-c.org/ns/1.0"

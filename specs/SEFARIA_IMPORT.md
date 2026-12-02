@@ -683,10 +683,12 @@ become `j:conditional`, from a curated table:
   Koleinu. The rubric is a condition rubric — a minor fast at Shacharis or Minchah, or Tisha b'Av
   at Minchah, in the repetition with a minyan (Birnbaum's `geullah` and `minchah_reader_aneinu`)
   — whose conditional holds a transclusion of each text it says that the volume prints
-  (`amidah/aneinu/opening` and `amidah/aneinu/seal`; the Siddur Ashkenaz prints no seal, so
-  Aneinu alone, the rubric naming the seal), its words the note; it gates nothing else. Weekday
-  Maariv and Motzaei Shabbat reprint the rubric ("which is on page 000"): the same condition is
-  never true at Maariv, so the book's words are kept and never shown there. A text a rubric says
+  (`amidah/aneinu/opening` and `amidah/aneinu/seal`), its words the note; it gates nothing else.
+  The Siddur Ashkenaz prints no seal, so its conditional holds Aneinu alone, after the rubric as an
+  instruction: a condition note is dropped once true, and the instruction is then all that names
+  the seal. Weekday Maariv and Motzaei Shabbat reprint the rubric ("which is on page 000"). Those
+  places declare no service, so in an undated book the condition is undecided there; they are
+  listed in `not_at`, where the conditional holds only the rubric, as an instruction. A text a rubric says
   is transcluded without the rubric it opens with where it is printed, so its own file is
   unconditional and each place gates it (`first_printing_rubrics`). Inside Shema Koleinu, "On
   Fast days during Mincha, the following petition is added here:" gates Aneinu on the fast at

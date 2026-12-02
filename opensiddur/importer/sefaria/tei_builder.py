@@ -1687,15 +1687,24 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                     continue
                 close_gate()
                 if getattr(found, "says", ()):
-                    said = [u for u in found.says if printed is None or u in printed]
-                    if not said:
+                    here = urn not in getattr(found, "not_at", ())
+                    said = [u for u in found.says if here and (printed is None or u in printed)]
+                    if here and not said:
                         raise ConditionsError(f"{urn}: the rubric {plain_text(pair.en)!r} says texts the volume "
                                               f"does not print: {', '.join(found.says)}")
+                    if len(said) == len(found.says):
+                        note, said_xml = rubric_note(pair, lang, notes), ""
+                    else:
+                        # (a condition note is dropped once true: the words saying what is not
+                        # transcluded are an instruction, under the condition)
+                        note, said_xml = "", rubric_xml(pair, lang, notes)
+                    previous = None
+                    if not said and not said_xml:
+                        continue  # (a reprint in a language that prints no rubric: nothing to write)
                     gates += 1
-                    parts.append(conditional_open(f"when_{gates}", rubric_note(pair, lang, notes), condition_xml(found.when))
+                    parts.append(conditional_open(f"when_{gates}", note, condition_xml(found.when)) + said_xml
                                  + "".join(f'<j:transclude type="external" target="{attr(u)}"/>' for u in said)
                                  + f'<j:endConditional target="#when_{gates}"/>')
-                    previous = None
                     continue
                 if getattr(found, "moved", False):
                     moved_next = True  # (said where a rubric says it; the rubric is navigation)
@@ -1761,6 +1770,9 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                 close_gate()
             if moved_next or getattr(found, "moved", False):
                 moved_next = False
+                if text_urns[id(item)] not in table.said_texts():
+                    raise ConditionsError(f"{urn}: a moved rubric opens {text_urns[id(item)]}, which no rubric "
+                                          "says, and it would be dropped")
                 continue  # said where a rubric says it (``says``), not where the book prints it
             if id(item) in labels:
                 label = head_xml(labels[id(item)], lang, notes, element="label")

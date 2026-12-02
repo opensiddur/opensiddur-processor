@@ -51,7 +51,12 @@ Penitence, continue at the asterisk (*) below"): its conditional does that, and 
 A rubric between texts may name texts the book prints elsewhere that are said where it stands
 (``says``: "On Fast Days, the Chazzan says 'Answer us' and concludes, 'Blessed are . . . Who
 responds at times of trouble.'", after Geulah): its conditional holds their transclusions -- those
-the volume prints -- with its words as the note, and gates nothing else. A rubric with ``moved:
+the volume prints -- with its words as the note, and gates nothing else. Where the volume prints
+only some of them (the Siddur Ashkenaz prints no seal of Aneinu), or at a place ``not_at`` names
+(Maariv, which reprints the rubric but has no repetition, and does not say which service it is),
+its words are an instruction inside the conditional instead, with the texts printed (none, at a
+``not_at`` place): a condition note is dropped once true, and the instruction is then all that
+says the rest. A rubric with ``moved:
 true`` opens a text printed where the book's layout puts it but said where a ``says`` rubric
 names it ("Continue: 'for You hear the prayers.' The Chazzan, however, concludes:", before the
 Chazzan's seal inside Shema Koleinu): it is a navigation rubric, and neither it nor the text's
@@ -171,6 +176,9 @@ class RubricCondition:
     #: the text the rubric opens is said where a rubric that ``says`` it stands, not here: neither
     #: the rubric (a navigation rubric) nor the text's transclusion is written here
     moved: bool = False
+    #: the places (structure URNs) where a ``says`` rubric is printed but its texts are not said
+    #: there (the reprint at Maariv): its words are an instruction, under its condition
+    not_at: tuple[str, ...] = ()
 
     def same_entry(self, other: Any) -> bool:
         """Whether ``other`` is this entry: two rubrics matched by one entry are wordings of one
@@ -407,7 +415,10 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
                                        tuple(str(leaf) for leaf in entry.get("leaves") or ()),
                                        int(entry.get("count") or 0),
                                        bool(entry.get("navigation")) or bool(entry.get("moved")),
-                                       _urns(entry.get("says"), where), bool(entry.get("moved"))))
+                                       _urns(entry.get("says"), where), bool(entry.get("moved")),
+                                       _urns(entry.get("not_at"), where, "not_at", "urn:x-opensiddur:text:siddur:")))
+        if rubrics[-1].not_at and not rubrics[-1].says:
+            raise ConditionsError(f"{where}: not_at is for a rubric that says texts")
         if rubrics[-1].says and (section or rubrics[-1].instead_of_previous or rubrics[-1].count
                                  or rubrics[-1].through or rubrics[-1].navigation):
             raise ConditionsError(f"{where}: a rubric that says texts governs only them")
@@ -497,12 +508,12 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
                       paratext=paratext_rubrics, paratext_when=paratext_when, inside=tuple(inside), kept_asterisks=kept)
 
 
-def _urns(value: Any, where: str) -> tuple[str, ...]:
+def _urns(value: Any, where: str, key: str = "says",
+          prefix: str = "urn:x-opensiddur:text:") -> tuple[str, ...]:
     if value is None:
         return ()
-    if not isinstance(value, list) or not all(isinstance(v, str) and v.startswith("urn:x-opensiddur:text:")
-                                              for v in value):
-        raise ConditionsError(f"{where}: says takes a list of text URNs")
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.startswith(prefix) for v in value):
+        raise ConditionsError(f"{where}: {key} takes a list of URNs beginning {prefix}")
     return tuple(value)
 
 

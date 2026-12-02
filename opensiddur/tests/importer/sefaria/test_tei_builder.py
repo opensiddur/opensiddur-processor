@@ -1700,6 +1700,43 @@ class TestTheChazzansAneinu(unittest.TestCase):
         fast = {"holiday-aggregate/minor-fast": True, "service-time/minha": True, "quorum/minyan": True,
                 "recitation/repetition": True}
         self.assertEqual(said(body, Settings(**fast)), [GEULLAH, ANEINU, REFUAH, TEFILLAH_OPENING, TEFILLAH_SEAL])
+        # The rubric, which names the seal the volume does not print, is an instruction inside the
+        # conditional: as its note it would be dropped exactly when Aneinu is said.
+        first = body.xpath("//j:conditional", namespaces=NS)[0]
+        self.assertFalse(first.xpath("tei:note", namespaces=NS))
+        instruction = first.xpath("following-sibling::*[1][self::tei:note[@type='instruction']]", namespaces=NS)
+        self.assertIn("Who responds at times of trouble", "".join(instruction[0].itertext()))
+
+    def test_where_the_rubric_is_only_reprinted_it_says_nothing(self):
+        # Maariv reprints the rubric, and declares no service: an undated book must not say Aneinu
+        import dataclasses
+
+        from opensiddur.importer.sefaria.conditions import Conditions
+        table = aneinu_table()
+        rubrics = tuple(dataclasses.replace(r, not_at=(T + "siddur:x",)) if r.says else r for r in table.rubrics)
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        segments = MINCHAH_LEAF[:3]
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in segments), tuple(e for _, e in segments))
+        items = divide(align_leaf(leaf).pairs)
+        texts = [i for i in items if isinstance(i, TextBlock)]
+        urns = {id(b): u for b, u in zip(texts, (GEULLAH, REFUAH))}
+        body = parse(leaf_body(T + "siddur:x", ("L", "L"), items, urns, "en", Notes("n"),
+                               conditions=Conditions(rubrics=rubrics), printed=set(self.URNS)))
+        self.assertEqual([t.get("target") for t in body.xpath("//j:transclude", namespaces=NS)], [GEULLAH, REFUAH])
+        conditional = body.xpath("//j:conditional", namespaces=NS)[0]
+        self.assertFalse(conditional.xpath("tei:note", namespaces=NS))
+        self.assertIn("the Chazzan says", "".join(body.xpath("//tei:note[@type='instruction']", namespaces=NS)[0].itertext()))
+
+    def test_a_moved_rubric_before_a_text_no_rubric_says_is_an_error(self):
+        from opensiddur.importer.sefaria.conditions import Conditions, ConditionsError
+        table = Conditions(rubrics=tuple(r for r in aneinu_table().rubrics if not r.says))
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in MINCHAH_LEAF), tuple(e for _, e in MINCHAH_LEAF))
+        items = divide(align_leaf(leaf).pairs)
+        texts = [i for i in items if isinstance(i, TextBlock)]
+        urns = {id(b): u for b, u in zip(texts, self.URNS)}
+        with self.assertRaisesRegex(ConditionsError, "moved rubric"):
+            leaf_body(T + "siddur:x", ("L", "L"), items, urns, "en", Notes("n"), conditions=table)
 
     def test_the_seal_its_rubric_opens_is_said_after_geulah_alone(self):
         # The rubric before the seal opens the seal's block (``leading``), as the weekday siddur

@@ -274,10 +274,6 @@ class TestInlineText(CompilerGuardTestCase):
             "a one b")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestRetainedConditionalNotes(CompilerGuardTestCase):
     def test_markers_inside_a_retained_conditionals_note_get_ids_of_their_own_each_time(self):
         """A conditional's note may hold a conditional (a printing's own label): a text transcluded
@@ -300,3 +296,7 @@ class TestRetainedConditionalNotes(CompilerGuardTestCase):
         targets = compiled.xpath("//j:endConditional/@target", namespaces={"j": J})
         for xml_id in ids:
             self.assertIn(f"#{xml_id}", targets)
+
+
+if __name__ == "__main__":
+    unittest.main()
