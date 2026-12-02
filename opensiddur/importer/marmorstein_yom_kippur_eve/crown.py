@@ -1,14 +1,14 @@
 """Generate the documentary Royal Crown and the separate final Kaddish leaf."""
-from hashlib import sha256
 import json
 import re
+from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 
 from .arvit_amidah import _end, _open
 from .closing import ENDING, _row
 from .evening import _evening_words
-from .minchah import PREFIX, T, _ScanStream, _cross_reference, _module
+from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
 from .preparation import scope
 from .selichot_poems import _flow, _footnote
 

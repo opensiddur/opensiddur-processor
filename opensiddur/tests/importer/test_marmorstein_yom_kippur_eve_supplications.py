@@ -1,8 +1,13 @@
 import hashlib
 import json
+
 import pytest
 
-from opensiddur.importer.marmorstein_yom_kippur_eve.supplications import BATCH_SUPPLICATIONS, accepted_data, _verify
+from opensiddur.importer.marmorstein_yom_kippur_eve.supplications import (
+    BATCH_SUPPLICATIONS,
+    _verify,
+    accepted_data,
+)
 
 
 def test_completion_gate_requires_exact_payload(tmp_path):

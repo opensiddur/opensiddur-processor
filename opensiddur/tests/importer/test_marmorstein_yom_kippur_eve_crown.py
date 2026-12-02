@@ -1,9 +1,15 @@
-from hashlib import sha256
 import json
+from hashlib import sha256
+
 import pytest
 from lxml import etree
 
-from opensiddur.importer.marmorstein_yom_kippur_eve.crown import BATCH, _CrownStream, _validate, accepted_data
+from opensiddur.importer.marmorstein_yom_kippur_eve.crown import (
+    BATCH,
+    _CrownStream,
+    _validate,
+    accepted_data,
+)
 from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import T
 
 

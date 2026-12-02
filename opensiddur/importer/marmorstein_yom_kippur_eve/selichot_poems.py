@@ -1,6 +1,6 @@
 """Build the documentary Selaḥ Na through Ve-Atah Adonai from scans 88–105."""
-from hashlib import sha256
 import json
+from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 from opensiddur.importer.scan.navigation import append_instruction
@@ -8,7 +8,7 @@ from opensiddur.importer.scan.navigation import append_instruction
 from . import PROJECTS
 from .arvit_amidah import _end, _open
 from .evening import MAARIV, _evening_words
-from .minchah import PREFIX, T, _ScanStream, _cross_reference, _module
+from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
 from .preparation import scope
 from .supplications import _note, _wording
 

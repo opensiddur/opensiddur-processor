@@ -1,11 +1,11 @@
 """Generate the paired Yaaleh and main verses, plus the older Hebrew verse order."""
-from hashlib import sha256
 import json
-import re
+from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
+
 from .evening import MAARIV, _evening_words
-from .minchah import PREFIX,T,_cross_reference,_module,_ScanStream
+from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
 from .preparation import scope
 
 BATCH_SUPPLICATIONS='batches/arvit_supplications_s66_s79'

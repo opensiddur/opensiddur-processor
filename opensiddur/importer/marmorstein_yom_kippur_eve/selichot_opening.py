@@ -1,10 +1,10 @@
 """Reconstruct the first Seliḥot and both printed alternatives on scans 80–87."""
-from hashlib import sha256
 import json
+from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 
-from .arvit_amidah import _open, _end
+from .arvit_amidah import _end, _open
 from .evening import MAARIV, _evening_words
 from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
 from .preparation import scope

@@ -1,6 +1,7 @@
 import unittest
 
 from lxml import etree
+
 from opensiddur.importer.marmorstein_yom_kippur_eve import (
     IDENTIFIER,
     PROJECTS,

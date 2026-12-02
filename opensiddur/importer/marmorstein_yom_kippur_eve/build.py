@@ -20,17 +20,25 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
+from .arvit_amidah import accepted_data as amidah_data
+from .arvit_amidah import amidah_documents
+from .closing import accepted_data as closing_data
+from .closing import closing_documents
+from .confession import accepted_data as confession_data
+from .confession import confession_documents
+from .crown import accepted_data as crown_data
+from .crown import crown_documents
 from .evening import BATCH_EVENING, evening_documents
-from .arvit_amidah import accepted_data as amidah_data, amidah_documents
-from .supplications import accepted_data as supplications_data, supplication_documents
-from .selichot_opening import accepted_data as selichot_data, selichot_documents
-from .selichot_poems import accepted_data as selichot_poems_data, selichot_poem_documents
-from .selichot_following import accepted_data as following_data, selichot_following_documents
-from .confession import accepted_data as confession_data, confession_documents
-from .closing import accepted_data as closing_data, closing_documents
-from .crown import accepted_data as crown_data, crown_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
+from .selichot_following import accepted_data as following_data
+from .selichot_following import selichot_following_documents
+from .selichot_opening import accepted_data as selichot_data
+from .selichot_opening import selichot_documents
+from .selichot_poems import accepted_data as selichot_poems_data
+from .selichot_poems import selichot_poem_documents
+from .supplications import accepted_data as supplications_data
+from .supplications import supplication_documents
 
 
 def source_lines(parent, lines, indices):

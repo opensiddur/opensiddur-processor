@@ -1,11 +1,11 @@
 from lxml import etree
+
 from opensiddur.importer.marmorstein_yom_kippur_eve.evening import (
     T,
     _condition,
     _evening_words,
     _render_row,
 )
-
 from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import _ScanStream
 
 

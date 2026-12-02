@@ -1,5 +1,5 @@
-from hashlib import sha256
 import json
+from hashlib import sha256
 
 import pytest
 
@@ -54,8 +54,9 @@ def test_do_not_accept_unadjudicated_or_changed_batch(tmp_path):
 
 def test_quoted_response_keeps_role_inside_hebrew_column():
     from lxml import etree
+
     from opensiddur.importer.marmorstein_yom_kippur_eve.closing import _row
-    from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import _ScanStream, T
+    from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import T, _ScanStream
 
     parent = etree.Element(T + 'div')
     row = {'he': [{'scan': 152, 'text': 'יְהִי שֵׁם יְיָ מְבֹרָךְ', 'lang': 'he',

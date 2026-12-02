@@ -1,12 +1,12 @@
 """Assemble the documentary end of Ma'ariv and the Hebrew-only hymns."""
-from hashlib import sha256
 import json
+from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, element
 
 from .arvit_amidah import _end, _open
 from .evening import MAARIV
-from .minchah import PREFIX, T, _ScanStream, _cross_reference, _module
+from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
 from .preparation import scope
 from .selichot_poems import _description, _flow, _footnote
 

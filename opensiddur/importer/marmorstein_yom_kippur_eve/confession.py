@@ -1,14 +1,14 @@
 """Build the confession and closing supplications of the documentary Ma’ariv."""
-from hashlib import sha256
 import json
+from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 from opensiddur.importer.scan.navigation import append_instruction
 
 from . import PROJECTS
-from .arvit_amidah import _end, _open, SHABBAT
+from .arvit_amidah import SHABBAT, _end, _open
 from .evening import MAARIV, _condition, _evening_words
-from .minchah import PREFIX, T, _ScanStream, _cross_reference, _module
+from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
 from .preparation import scope
 from .selichot_poems import _flow, _footnote
 from .supplications import _note

@@ -110,7 +110,7 @@ def _verify_coverage(data):
 def amidah_documents(index, lang, data, maariv_root):
     _verify_coverage(data)
     docs = {}
-    spine = maariv_root.find(f'.//{{http://www.tei-c.org/ns/1.0}}body/{{http://www.tei-c.org/ns/1.0}}div')
+    spine = maariv_root.find('.//{http://www.tei-c.org/ns/1.0}body/{http://www.tei-c.org/ns/1.0}div')
     edition = maariv_root.find('.//{http://www.tei-c.org/ns/1.0}edition')
     edition.text = ('Eve of Atonement service, from Kol Nidrei through the silent Amidah and '
                     'the Shabbat concluding blessing.')
