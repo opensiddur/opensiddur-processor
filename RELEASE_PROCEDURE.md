@@ -166,6 +166,15 @@ book that fails is not attached at all. Its job is red, but the release is still
 Its `book-log-<book>-<variant>-vYYYYMMDD` artifact has the compiler and LaTeX output, under
 `html/` and `pdf/`.
 
+To let downloads PR checks run without maintainer approval, make the same
+`OPENSIDDUR_IMPORT_TOKEN` used by the monthly opensiddur.org import available to
+opensiddur-projects as a repository secret or an organization secret granted to that
+repository. Its fine-grained PAT needs Contents and Pull requests write access to
+opensiddur-projects. The caller passes it explicitly to the reusable workflow, which
+uses it for the downloads branch push and PR operations. Release publishing still uses
+`GITHUB_TOKEN`. If the secret is absent, the downloads step falls back to `GITHUB_TOKEN`
+and its PR checks require maintainer approval.
+
 The first code release that can build books is v0.7.0: v0.6.0 and earlier refuse the
 `requires_processor:` key.
 
