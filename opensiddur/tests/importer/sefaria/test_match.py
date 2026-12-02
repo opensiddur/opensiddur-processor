@@ -1054,6 +1054,48 @@ class TestKaddishParts(unittest.TestCase):
         self.assertEqual((shema.urn, len(shema.phrases)), (T + "prayer:shema", 3))
         self.assertNotEqual(reader.urn, T + "prayer:shema")
 
+    def test_a_lapsed_first_printing_running_on_past_its_chosen_end_is_decided_again(self):
+        from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
+
+        # Shema Koleinu's first printing, chosen to end at ושמע תפלתנו; its record lapsed (a
+        # record for the fast-day Aneinu after it was dropped, so the block now holds both). The
+        # text keeps its URN but not the Aneinu: the block is divided again at the choice's end.
+        table = Equivalents(texts=(Choice(tuple(words("שְׁמַע קוֹלֵנוּ")), T + "prayer:amidah/tefillah/opening",
+                                          ends=tuple(words("וּשְׁמַע תְּפִלָּתֵנוּ"))),
+                                   Choice(tuple(words("עֲנֵנוּ יְהֹוָה עֲנֵנוּ")), T + "prayer:amidah/aneinu/opening"),))
+        lines = ["<b>שְׁמַע קוֹלֵנוּ</b> יְהֹוָה אֱלֹהֵינוּ", "חוּס וְרַחֵם עָלֵינוּ וּשְׁמַע תְּפִלָּתֵנוּ",
+                 "עֲנֵנוּ יְהֹוָה עֲנֵנוּ בְּיוֹם צוֹם תַּעֲנִיתֵנוּ", "כִּי בְצָרָה גְדוֹלָה אֲנָחְנוּ"]
+        blocks = items(*lines)
+        (block,) = [b for b in blocks if isinstance(b, TextBlock)]
+        stale = TextRecord(work="w", leaf="L", block=block.first_index, urn=T + "prayer:amidah/tefillah/opening",
+                           kind="existing", incipit="שְׁמַע קוֹלֵנוּ יְהֹוָה אֱלֹהֵינוּ חוּס וְרַחֵם", as_of="0" * 16,
+                           evidence=["chosen in equivalents.yaml"])
+        outcome = decide_work("w", [("L", blocks)], IncipitIndex(), {("w", "L", block.first_index): stale}, set(),
+                              spellings=NO_SPELLINGS, equivalents=table, registered=set())
+        self.assertEqual([(r.urn.rsplit(":", 1)[-1], len(r.phrases or [1, 2])) for r in outcome.decided],
+                         [("amidah/tefillah/opening", 2), ("amidah/aneinu/opening", 2)])
+        self.assertEqual([r.urn.rsplit(":", 1)[-1] for r in outcome.lapsed], ["amidah/tefillah/opening"])
+
+    def test_a_lapsed_new_text_cut_before_a_chosen_text_keeps_its_minted_name(self):
+        from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
+
+        # Tzidkatekha, then the full Kaddish unmarked, decided as one text under older code:
+        # when its record lapses, the Kaddish is cut off and the text keeps the name it was
+        # minted under -- though that name is taken (by itself), not a longer one.
+        table = Equivalents(texts=(Choice(tuple(words("יִתְגַּדַּל וְיִתְקַדַּשׁ")), T + "prayer:kaddish/shalem",
+                                          ends=tuple(words("וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן"))),))
+        lines = ["<b>צִדְקָתְךָ</b> כְּהַרְרֵי אֵל מִשְׁפָּטֶיךָ תְּהוֹם רַבָּה", "צִדְקָתְךָ צֶדֶק לְעוֹלָם וְתוֹרָתְךָ אֱמֶת",
+                 "יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ רַבָּא", "תִּתְקַבַּל צְלוֹתְהוֹן", "יְהֵא שְׁלָמָא רַבָּא וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן"]
+        blocks = items(*lines)
+        (block,) = [b for b in blocks if isinstance(b, TextBlock)]
+        stale = TextRecord(work="w", leaf="L", block=block.first_index, urn=T + "prayer:tzidqatekha_keharrei_el",
+                           kind="new", incipit="צִדְקָתְךָ כְּהַרְרֵי אֵל מִשְׁפָּטֶיךָ תְּהוֹם רַבָּה", as_of="0" * 16, evidence=[])
+        outcome = decide_work("w", [("L", blocks)], IncipitIndex(), {("w", "L", block.first_index): stale},
+                              {T + "prayer:tzidqatekha_keharrei_el"}, spellings=NO_SPELLINGS, equivalents=table, registered=set())
+        self.assertEqual([r.urn.rsplit(":", 1)[-1] for r in outcome.decided], ["tzidqatekha_keharrei_el", "kaddish/shalem"])
+        self.assertEqual(outcome.decided[0].kind, "new")
+        self.assertIn("the words changed; the URN of the earlier decision is kept", outcome.decided[0].evidence)
+
     def test_a_text_chosen_by_its_last_words_keeps_a_shortened_line_its_first_printing_has(self):
         from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
 

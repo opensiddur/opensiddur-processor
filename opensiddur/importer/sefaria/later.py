@@ -39,6 +39,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from opensiddur.importer.sefaria.align import Pair
 from opensiddur.importer.sefaria.blocks import TextBlock, is_phrase
@@ -119,6 +120,18 @@ class LaterRubric:
     same_hebrew: bool = False
 
 
+@dataclass(frozen=True)
+class LaterGate:
+    """A navigation rubric a later printing prints before a shared phrase ("Continue: 'The sprout
+    of David'", after Nachem's seal at Minchah on Tisha b'Av, before Boneh Yerushalayim's own):
+    the shared phrases after it, to the next rubric, are conditional at that printing on its
+    condition -- said unless this is one of its printings and the condition is false."""
+
+    pair: Pair
+    printings: tuple[str, ...]
+    when: Any
+
+
 @dataclass
 class LaterEnglish:
     """Everything the later printings of one text print in English that its first printing does
@@ -149,10 +162,19 @@ class LaterEnglish:
     #: phrase number -> the words of an instruction footnote the first printing anchors there
     #: (a reference asterisk's note) -> the later printings that print the phrase without it
     unprinted_footnotes: dict[int, dict[tuple[str, ...], list[str]]] = field(default_factory=dict)
+    #: the same for the Hebrew: a note the book ties to a word in both languages is anchored in
+    #: both, and a printing that prints the note as a rubric instead leaves it out in both
+    unprinted_hebrew_footnotes: dict[int, dict[tuple[str, ...], list[str]]] = field(default_factory=dict)
+    #: the shared phrase number a later printing's navigation rubric comes before -> those gates
+    gates: dict[int, list[LaterGate]] = field(default_factory=dict)
 
     def __bool__(self) -> bool:
         return bool(self.wordings or self.absorbed or self.footnotes or self.rubrics or self.head_footnotes
-                    or self.rubric_footnotes or self.rewordings or self.unprinted or self.unprinted_footnotes)
+                    or self.rubric_footnotes or self.rewordings or self.unprinted or self.unprinted_footnotes
+                    or self.unprinted_hebrew_footnotes or self.gates)
+
+    def unprinted_footnotes_in(self, lang: str) -> dict[int, dict[tuple[str, ...], list[str]]]:
+        return self.unprinted_hebrew_footnotes if lang == "he" else self.unprinted_footnotes
 
     def rewordings_of(self, before: int | None, pair: Pair) -> list[LaterRubric]:
         """The later printings' wordings of ``pair``, a rubric the first printing prints before
@@ -251,13 +273,14 @@ def _groups(pairs: Sequence[Pair], pairing: Sequence[tuple[int, ...]]) -> list[t
     return [(pairs_, tuple(numbers)) for pairs_, numbers in groups]
 
 
-def _joined(pairs: Sequence[Pair]) -> tuple[Node, ...]:
-    """The English of several pairs as one, a space between."""
+def _joined(pairs: Sequence[Pair], lang: str = "en") -> tuple[Node, ...]:
+    """The English (or, with ``lang`` "he", the Hebrew) of several pairs as one, a space between."""
     out: list[Node] = []
     for pair in pairs:
-        if out and pair.en:
+        nodes = pair.he if lang == "he" else pair.en
+        if out and nodes:
             out.append(Text(" "))
-        out.extend(pair.en)
+        out.extend(nodes)
     return tuple(out)
 
 
@@ -375,6 +398,10 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     #: (phrase number, an instruction footnote's words) -> the printings that print the phrase
     #: without it
     unprinted_notes: dict[tuple[int, tuple[str, ...]], list[str]] = {}
+    unprinted_hebrew_notes: dict[tuple[int, tuple[str, ...]], list[str]] = {}
+    #: (the shared phrase a navigation rubric comes before, its key) -> its printings
+    gates: dict[tuple[int, tuple[str, ...]], list[str]] = {}
+    gate_pairs: dict[tuple[int, tuple[str, ...]], tuple[Pair, Any]] = {}
     for printing in printings:
         pairing = pair_phrases(printing, first, first_numbers)
         if pairing is None:
@@ -392,6 +419,13 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                 for _, note in _footnotes(by_number[number].en):
                     if note.kind == "instruction" and (words_ := _note_words(note)) not in printed_notes:
                         _add(unprinted_notes, (number, words_), printing.name)
+            # ... and the Hebrew's, where the book prints the note in Hebrew too (the Ashkenaz
+            # siddur's אם שכח לומר טל ומטר, a rubric at Maariv, where the word has no asterisk)
+            printed_hebrew_notes = {_note_words(n) for _, n in _footnotes(_joined(pairs, "he"))}
+            for number in numbers:
+                for _, note in _footnotes(by_number[number].he):
+                    if note.kind == "instruction" and (words_ := _note_words(note)) not in printed_hebrew_notes:
+                        _add(unprinted_hebrew_notes, (number, words_), printing.name)
             if k == len(groups) - 1 and len(mine) > len(theirs) and mine[:len(theirs)] == theirs:
                 # (the last group's words run on past the first printing's, in one phrase: the
                 # first printing's English, then words that are not its; a footnote in its words
@@ -452,10 +486,18 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
                     # something else, and is this printing's label of that conditional.
                     if pair.he_kind is not HebrewKind.EMPTY:
                         continue
-                    gates = [(anchor, p, c) for anchor, p in here
+                    gated = [(anchor, p, c) for anchor, p in here
                              if (c := rubric_condition(table, p)) is not None and c.when == condition.when]
-                    if gates and not any(condition.same_entry(c) for _, _, c in gates):
-                        anchor, first_pair, _ = gates[0]
+                    if not gated and getattr(condition, "navigation", False) and before is not None:
+                        # A navigation rubric of this printing's own before shared phrases the
+                        # first printing says unconditionally: at this printing, they are said
+                        # only when its condition holds (the ordinary seal of Boneh Yerushalayim
+                        # after Nachem's, "Continue: 'The sprout of David'").
+                        _add(gates, (before, text), printing.name)
+                        gate_pairs.setdefault((before, text), (pair, condition.when))
+                        continue
+                    if gated and not any(condition.same_entry(c) for _, _, c in gated):
+                        anchor, first_pair, _ = gated[0]
                         key = (anchor, rubric_key(first_pair.en), text)
                         _add(rewordings, key, printing.name)
                         rewording_pairs.setdefault(key, (first_pair, pair))
@@ -531,6 +573,11 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
         found.unprinted.setdefault(key[0], {})[key[1]] = names
     for key, names in unprinted_notes.items():
         found.unprinted_footnotes.setdefault(key[0], {})[key[1]] = names
+    for key, names in unprinted_hebrew_notes.items():
+        found.unprinted_hebrew_footnotes.setdefault(key[0], {})[key[1]] = names
+    for key, names in gates.items():
+        pair, when = gate_pairs[key]
+        found.gates.setdefault(key[0], []).append(LaterGate(pair, tuple(names), when))
     for key, names in rewordings.items():
         first_pair, pair = rewording_pairs[key]
         found.rewordings.setdefault(key[0], {}).setdefault(key[1], []).append(
@@ -543,6 +590,8 @@ def later_english(first: TextBlock, first_numbers: Sequence[int], printings: Ite
     involved |= {p for x in found.head_footnotes for p in x.printings}
     involved |= {p for r in found.rubric_footnotes.values() for x in r for p in x.printings}
     involved |= {p for by_words in found.unprinted_footnotes.values() for names in by_words.values() for p in names}
+    involved |= {p for by_words in found.unprinted_hebrew_footnotes.values() for names in by_words.values() for p in names}
+    involved |= {p for gates_ in found.gates.values() for g in gates_ for p in g.printings}
     found.printings = [name for name in order if name in involved]
     return found
 

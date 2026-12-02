@@ -207,6 +207,34 @@ class TestTextBody(unittest.TestCase):
         text = " ".join(re.sub(r"<[^>]*>", "", re.sub(r"<j:conditional.*?</j:conditional>", "{", text)).split())
         self.assertEqual(text, "פְּתִיחָה אַחַת { [ אַחַת שְׁתַּיִם ] } שָׁלֹשׁ: [אַרְבַּע חָמֵשׁ: ] וְעוֹד דָּבָר")
 
+    def test_a_rubric_inside_a_passage_through_ends_does_not_end_it(self):
+        from opensiddur.importer.sefaria.align import Pair
+        from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+
+        def pair(i, he, en):
+            return Pair(i, i, parse_segment(he), parse_segment(en))
+
+        # Lecha Dodi: the festivals skip the stanzas to ימין ושמאל, "Refrain:" rubrics among them
+        yom_tov = {"none": [{"holiday-aggregate": {"yom-tov": True}}]}
+        block = TextBlock(None, [pair(1, "<b>לְכָה דוֹדִי</b> לִקְרַאת כַּלָּה", "Come my Beloved"),
+                                 Pair(None, 2, (), parse_segment("<small>On Yom Tov skip to יָמִין וּשְׂמֹאל</small>")),
+                                 pair(2, "מִקְדַּשׁ מֶלֶךְ עִיר מְלוּכָה", "Sanctuary of the King"),
+                                 Pair(None, 4, (), parse_segment("<small>Refrain:</small>")),
+                                 pair(3, "לְכָה דוֹדִי לִקְרַאת כַּלָּה", "Come my Beloved"),
+                                 pair(4, "יָמִין וּשְׂמֹאל תִּפְרוֹצִי", "Right and left")])
+        for through, closes_after in ((words("לכה דודי לקראת כלה"), 3), ((), 2)):
+            with self.subTest(through=through):
+                table = Conditions(rubrics=(RubricCondition(re.compile("^On Yom Tov skip to"), yom_tov, through=tuple(through)),))
+                # (the English document: the Hebrew prints no rubric where the English does)
+                xml = text_body(T + "poem:x", block, [1, 2, 3, 4], "en", Notes("note"), (), None, None, table)
+                text = re.sub(r"<j:endConditional[^>]*/>", "}", re.sub(r"<j:conditional.*?</j:conditional>", "{", xml))
+                text = " ".join(re.sub(r"<[^>]*>", "", text).split())
+                # with ``through``, "Refrain:" and the refrain are inside the passage; without it,
+                # the rubric ends the passage (and the refrain is said on Yom Tov)
+                expected = {3: "Come my Beloved { Sanctuary of the King Refrain: Come my Beloved } Right and left",
+                            2: "Come my Beloved { Sanctuary of the King } Refrain: Come my Beloved Right and left"}
+                self.assertEqual(text, expected[closes_after])
+
     def _parenthesized_marks(self, phrase, verses):
         from opensiddur.importer.sefaria.align import Pair
         from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition

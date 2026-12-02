@@ -1413,7 +1413,7 @@ class _Decider:
             return
         if record is not None and record.kind in ("existing", "new") and record.urn not in self.printed and (
                 similarity(skeleton(record.incipit), skeleton(" ".join(text.split()[:INCIPIT_WORDS])))
-                >= SAME_PHRASE) and not self.runs_on(record.urn, block):
+                >= SAME_PHRASE) and not self.runs_on(record.urn, block, leaf):
             # The words changed, but it is still the text it was: it keeps its URN, and its
             # phrases their numbers.
             skeletons = phrase_skeletons(block)
@@ -1428,12 +1428,19 @@ class _Decider:
             return
         self.decide_anew(leaf, blocks, i, record)
 
-    def runs_on(self, urn: str, block: TextBlock) -> bool:
+    def runs_on(self, urn: str, block: TextBlock, leaf: str = "") -> bool:
         """Whether a block runs on past the text ``urn`` into another (a chapter ends, a text the
-        collection names opens): its words changed because it was divided otherwise, not
-        because the text did, and it is decided again (and cut)."""
+        collection names opens, a text ``equivalents.yaml`` chooses by its last words opens or
+        ends): its words changed because it was divided otherwise, not because the text did, and
+        it is decided again (and cut)."""
         phrase_words = [matching_words(pair) for pair in block.phrases]
         namespace, path = _namespace_and_path(urn)
+        if namespace != "bible":
+            if self.later_choice(leaf, phrase_words) is not None:
+                return True  # (Tzidkatekha, then the full Kaddish unmarked)
+            choice = self.equivalents.choice(leaf, [w for phrase in phrase_words for w in phrase])
+            if choice is not None and choice.ends and choice.end(phrase_words) is not None:
+                return True  # (Shema Koleinu to ושמע תפלתנו, then the fast-day Aneinu)
         if namespace == "bible" and len(path) == 2:
             return _chapter_end(urn, phrase_words, self.index) is not None
         if namespace == "bible":
@@ -1650,6 +1657,13 @@ class _Decider:
             if known is not None:
                 urn = known
                 evidence.append(f"agrees with {known}, worded otherwise: the same poem")
+            elif (record is not None and record.kind == "new" and record.urn not in self.printed
+                  and similarity(skeleton(record.incipit), skeleton(" ".join(text.split()[:INCIPIT_WORDS]))) >= SAME_PHRASE):
+                # The text it was, divided otherwise (Tzidkatekha, cut before the Kaddish that ran
+                # on in its block): it keeps the name it was minted under.
+                urn = record.urn
+                kind = "new"
+                evidence.append("the words changed; the URN of the earlier decision is kept")
             else:
                 urn = mint(text, self.taken, self.spellings,
                            self.numbered_namespace if numbered else NEW_NAMESPACE)

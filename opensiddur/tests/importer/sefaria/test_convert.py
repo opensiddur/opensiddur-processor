@@ -17,6 +17,7 @@ from opensiddur.importer.sefaria.convert import (
     english_title,
     load_structure,
     marked_verses,
+    passage_ending_rubrics,
     unknown_leaves,
     whole_quotation,
 )
@@ -1020,10 +1021,18 @@ inside:
         self.assertEqual(notes[0][:40], "During the repetition the Kohanim advanc")
         self.assertEqual(notes[1:3], ["When the Kohanim do not bless the congregation:", "When the Kohanim bless the congregation:"])
         self.assertEqual(en.xpath("//tei:div/tei:note", namespaces=NS), [])  # the book's rubric stands only as the note
+        # The essay opening the book's Birkas Kohanim section is the leaf's paratext: it goes with
+        # the part at the leaf's own place, under its heading, not inside the repetition where the
+        # first part (ותערב, after Retzeh) is said.
         avodah = self.read("en", "siddur_regalim_kohanim_avodah")
-        (paratext,) = avodah.xpath("//j:conditional", namespaces=NS)
+        self.assertEqual(avodah.xpath("//j:conditional", namespaces=NS), [])
+        self.assertNotIn("Even though", avodah.xpath("string(//tei:div)", namespaces=NS))
+        rest = self.read("en", "siddur_regalim_kohanim")
+        (paratext,) = rest.xpath("//j:conditional", namespaces=NS)
         self.assertEqual(paratext.xpath(".//tei:f/@name", namespaces=NS), ["include"])
-        self.assertIn("Even though", avodah.xpath("string(//j:conditional/following-sibling::tei:note[1])", namespaces=NS))
+        self.assertIn("Even though", rest.xpath("string(//j:conditional/following-sibling::tei:note[1])", namespaces=NS))
+        self.assertEqual(rest.xpath("//tei:div/*[1]", namespaces=NS)[0].tag, f"{{{NS['tei']}}}head")
+        self.assertEqual(rest.xpath("//tei:div/*[2]", namespaces=NS)[0].tag, f"{{{NS['j']}}}conditional")
         self.assertEqual(plan.structure["Festival / Kohanim"], "regalim/kohanim")
         siddur = [json.loads(line)["urn"] for line in (self.root / "registry" / "siddur.jsonl").read_text().splitlines()]
         self.assertIn(T + "siddur:regalim/kohanim/avodah", siddur)
@@ -1063,3 +1072,76 @@ inside:
         import re as _re
         check_asterisks(files, Conditions(kept_asterisks=(_re.compile(r"^\*Blessed"),)), "test-en")
         check_asterisks(ProjectFiles({"a": "<tei:p>fine</tei:p>"}), Conditions(), "test-en")
+
+
+class TestPassageEndingRubrics(unittest.TestCase):
+    """A directive rubric between a condition's passage and the rest of a text closes the
+    passage, so the rest is said unconditionally: the Chazzan's fast-day seal of Aneinu, after
+    "Continue: ... The Chazzan, however, concludes:", would be said at every Minchah. Such a
+    rubric is listed for review unless the table holds it."""
+
+    import re as _re
+
+    from opensiddur.importer.sefaria.conditions import RubricCondition as _Rubric
+
+    FAST = {"holiday-aggregate": {"minor-fast": True}}
+    TEXT = [("<b>שְׁמַע קוֹלֵנוּ</b> יְהֹוָה אֱלֹהֵינוּ", "Hear our voice"),
+            ("", "<small>On Fast days during Mincha, the following petition is added here:</small>"),
+            ("עֲנֵנוּ יְהֹוָה עֲנֵנוּ", "Answer us, Adonoy, answer us"),
+            ("בְּכָל עֵת צָרָה וְצוּקָה:", "in all times of trouble and distress."),
+            ("", "<small>Continue: “for You hear the prayers.” The Chazzan, however, concludes:</small>"),
+            ("בָּרוּךְ אַתָּה יְהֹוָה הָעוֹנֶה בְּעֵת צָרָה:", "Blessed are You, Adonoy, Who answers in time of trouble."),
+            ("כִּי אַתָּה שׁוֹמֵעַ תְּפִלַּת עַמְּךָ", "for You hear the prayers of Your people")]
+
+    def items(self, segments):
+        from opensiddur.importer.sefaria.align import align_leaf
+        from opensiddur.importer.sefaria.blocks import divide
+        from opensiddur.importer.sefaria.source import Leaf
+        he, en = zip(*segments)
+        return divide(align_leaf(Leaf(("L",), (("L", "L"),), tuple(he), tuple(en))).pairs)
+
+    def table(self, *rubrics, directives=()):
+        return Conditions(rubrics=tuple(self._Rubric(self._re.compile(m), when) for m, when in rubrics),
+                          directives=tuple(self._re.compile(d) for d in directives))
+
+    def test_a_rubric_ending_a_conditional_passage_before_more_words_is_listed(self):
+        table = self.table(("^On Fast days during Mincha", self.FAST))
+        self.assertEqual(passage_ending_rubrics(self.items(self.TEXT), table),
+                         ["Continue: “for You hear the prayers.” The Chazzan, however, concludes:"])
+
+    def test_a_rubric_the_table_holds_is_not_listed(self):
+        # a condition rubric gates the words after it; a reviewed directive is not a condition
+        chazzan = ("^Continue: .for You hear the prayers.. The Chazzan, however, concludes:",
+                   {"all": [self.FAST, {"recitation": {"repetition": True}}]})
+        self.assertEqual(passage_ending_rubrics(self.items(self.TEXT), self.table(("^On Fast days during Mincha", self.FAST), chazzan)), [])
+        self.assertEqual(passage_ending_rubrics(self.items(self.TEXT), self.table(("^On Fast days during Mincha", self.FAST),
+                                                                                  directives=("^Continue:",))), [])
+
+    def test_a_rubric_inside_a_passage_through_ends_is_not_listed(self):
+        # Lecha Dodi's "Refrain:" among the stanzas the festivals skip, which run through the
+        # refrain before ימין ושמאל
+        text = [("<b>לְכָה דוֹדִי</b> לִקְרַאת כַּלָּה", "Come my Beloved"),
+                ("", "<small>On Yom Tov skip to יָמִין וּשְׂמֹאל</small>"),
+                ("מִקְדַּשׁ מֶלֶךְ עִיר מְלוּכָה", "Sanctuary of the King"),
+                ("", "<small>Refrain:</small>"),
+                ("לְכָה דוֹדִי לִקְרַאת כַּלָּה", "Come my Beloved"),
+                ("", "<small>Refrain:</small>"),
+                ("יָמִין וּשְׂמֹאל תִּפְרוֹצִי", "Right and left")]
+        skip = {"none": [{"holiday-aggregate": {"yom-tov": True}}]}
+        without = self.table(("^On Yom Tov skip to", skip))
+        self.assertEqual(passage_ending_rubrics(self.items(text), without), ["Refrain:"])
+        with_through = Conditions(rubrics=(self._Rubric(self._re.compile("^On Yom Tov skip to"), skip,
+                                                        through=tuple(words("לכה דודי לקראת כלה"))),))
+        # the first "Refrain:" is inside the passage; the second comes after it ended at its
+        # last words, and closes nothing
+        self.assertEqual(passage_ending_rubrics(self.items(text), with_through), [])
+
+    def test_a_rubric_after_the_last_phrase_or_before_the_passage_is_not_listed(self):
+        table = self.table(("^On Fast days during Mincha", self.FAST))
+        # the rubric ends the text: nothing after it is left ungated
+        self.assertEqual(passage_ending_rubrics(self.items(self.TEXT[:5]), table), [])
+        # a rubric between the condition and the first words it governs leads into the passage
+        led = [*self.TEXT[:2], ("", "<small>Chazzan:</small>"), *self.TEXT[2:4]]
+        self.assertEqual(passage_ending_rubrics(self.items(led), table), [])
+        # a rubric with no condition before it closes no passage
+        self.assertEqual(passage_ending_rubrics(self.items([self.TEXT[0], *self.TEXT[4:]]), table), [])

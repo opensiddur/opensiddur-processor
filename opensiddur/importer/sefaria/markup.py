@@ -383,6 +383,16 @@ def split_leading(nodes: tuple[Node, ...], styles: set[str], *, hebrew: bool) ->
             break
     while end > position and not isinstance(nodes[end - 1], Styled):
         end -= 1
+    while not hebrew and end > position and plain_text(nodes[position:end]).rstrip().endswith(("[", "(")):
+        # An English instruction with a name set in roman inside brackets (<i>From the evening
+        # service [</i>Maariv<i>] on December 4 ... we say the following line.</i>): it runs on
+        # through the run that closes the bracket.
+        close = "]" if plain_text(nodes[position:end]).rstrip().endswith("[") else ")"
+        closing = next((k + 1 for k in range(end, len(nodes)) if isinstance(nodes[k], Styled)
+                        and nodes[k].style in styles and close in plain_text(nodes[k].children)), None)
+        if closing is None or not all(isinstance(n, (Text, Break)) for n in nodes[end:closing - 1]):
+            break
+        end = closing
     if not hebrew and end > position and not plain_text(nodes[position:end]).rstrip().endswith(":"):
         # An English instruction with names set in roman inside it (<i>From the Musaf of </i>
         # Shemini Atzeres<i> until ... you should say:</i>): it runs to its first italic words

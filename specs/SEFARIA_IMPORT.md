@@ -56,7 +56,11 @@ print before the words it governs (`<small>בחורף:</small> מַשִּׁיב 
 linear volumes print it, carrying the English's leading italic run if there is one
 (`align.split_leading_labels`). A label set apart so (`Pair.paragraph_label`) governs the rest of
 its own paragraph only — its conditional ends where the next segment begins — and does not mark
-where a new text may start; the matcher reads the paragraph's words without it. An instruction
+where a new text may start; the matcher reads the paragraph's words without it. The English's
+leading run takes in a name set in roman inside it, up to the italic words that end with a colon
+(`<i>From the Musaf of </i>Shemini Atzeres<i> until ... you should say:</i>`), or that close a
+bracket the run opened (`<i>From the evening service [</i>Maariv<i>] on December 4 ... the
+following line.</i>`), so the instruction is whole and the words after it are the phrase. An instruction
 in small print that quotes the words it names in pointed bold (`... אומרים הקהל <b>וִיהִי נֹֽעַם</b>`)
 is a label, not text. The Ashkenaz versions fill only the weekday services, Friday night and
 Birkat HaMazon; the rest of the index is empty for them and left unplaced.
@@ -254,7 +258,12 @@ Each text's URN, in order of preference:
      printing of that other text too, under the same name, so the half Kaddish's file keeps the
      English the variant words otherwise in its opening. A condition rubric a later printing
      prints before a shared phrase is never a rubric of its own: it would govern phrases that
-     are not conditional there. Where the first printing prints a condition rubric for the same
+     are not conditional there — except a navigation rubric, which gates the shared phrases
+     after it at that printing alone: they are conditional on the printing not being the one
+     printed or the rubric's condition holding (`j:any`), with no note, in both languages
+     (`later.LaterGate`; "Continue: 'The sprout of David'" after Nachem's seal at Minchah on
+     Tisha b'Av, so that Boneh Yerushalayim's own seal is skipped there, as Birnbaum gates
+     `yerushalayim/seal`). Where the first printing prints a condition rubric for the same
      condition before the same phrase, the shared conditional gates the phrase where it is
      said, and the later printing's rubric is one of two things. One matched by the same entry
      of `conditions.yaml` says what the first printing's says, worded otherwise ("During the Ten
@@ -446,10 +455,19 @@ the text, so a text a later rule cuts off earlier in the book (Psalm 67 in Kiddu
 before the counting of the Omer) makes the later record a later printing. A cut is recorded by
 the record of the text after it, and replayed from it — after any new blessing before it.
 When a text's words change, its record lapses and is reported; the text keeps its URN (and its
-phrases their numbers) when its opening still agrees, and is decided again otherwise.
+phrases their numbers) when its opening still agrees, and is decided again otherwise — or when the
+block now runs on past the text into another: a chapter's end, a text the collection names, or a
+text a choice names by its last words (`ends`), its own or one it runs on into (the block was
+divided otherwise, not the text changed; Shema Koleinu after the fast-day Aneinu's record is
+dropped, Tzidkatekha after its Kaddish's). A minted text decided again so, which nothing else
+names, keeps the name it was minted under rather than a longer one (its own name is taken).
 
 Phrase numbers are 1, 2, 3… unless an earlier volume named the text's phrases: then the
-record carries the numbers `map_phrases` gives (`phrases`).
+record carries the numbers `map_phrases` gives (`phrases`): the best order-keeping pairing of the
+same phrases, and among equally good pairings the one that keeps a shared run together — a phrase
+that recurs (ברוך אתה יהוה before Nachem's seal and again before Boneh Yerushalayim's own) is the
+first printing's where the first printing's next phrase follows it, not at its first occurrence,
+so the first printing's seal is not split around the variant's.
 
 ### 5. Convert (`convert.py`, `tei_builder.py`)
 
@@ -532,7 +550,10 @@ dropped. A later printing of the text that prints the phrase without the note (t
 Minchah, which prints "If you forgot to say this, see page 000" instead) does not set it: the
 note's `j:condition` is the negation of those printings, as a later printing's own footnote is
 conditional on its printings (a `j:conditional` around the anchor: an instruction is not
-conditioned with `j:condition`). A reference note that `conditions.yaml` holds as a condition
+conditioned with `j:condition`) — in each language that anchors the note: the Ashkenaz siddur's
+Hebrew אם שכח לומר טל ומטר is anchored at Shacharit and Minchah and a rubric at Maariv, where the
+word has no asterisk, so the Hebrew anchor too is conditional on Maariv being false, and Maariv
+prints the note once (`LaterEnglish.unprinted_hebrew_footnotes`). A reference note that `conditions.yaml` holds as a condition
 rubric introduces a passage said at the word: the weekday Shacharit's "*One may add the following
 prayer for sustenance, at this point" after שומע תפלה, whose asterisk stands at ושמע תפלתנו. The
 note and the phrases after it, up to the next rubric or heading, move to just after the word
@@ -545,7 +566,13 @@ into the seal), the prayer for sustenance a text of its own (`attah_hu_adonai_ha
 `equivalents.yaml`), `amidah/tefillah/seal` from כי אתה שומע — and the place gates the prayer's
 transclusion by the rubric's condition, `opensiddur:practice/parnasah-petition`, an optional
 insertion with the book's instruction as its label; the Minchah and Maariv printings, which print
-nothing of it, do not transclude it. An asterisk with no partner (a note whose word Sefaria
+nothing of it, do not transclude it. The fast-day Aneinu the Sefard siddurim print inside the
+blessing is divided as Birnbaum's Minchah is: `amidah/aneinu/opening` to וצוקה (a choice that
+`ends` there), then the Chazzan's seal ברוך…העונה לעמו ישראל בעת צרה as `amidah/aneinu/seal` (a
+choice), opened by the book's rubric "Continue: 'for You hear the prayers.' The Chazzan, however,
+concludes:" — a condition rubric, the fast at Minchah with the repetition and a minyan (Birnbaum's
+gate), the whole rubric its note — then `amidah/tefillah/seal`; so the silent Amidah on a fast
+says Aneinu and one seal, and an ordinary Minchah neither. An asterisk with no partner (a note whose word Sefaria
 prints without its asterisk, Maariv's "* If you forgot"; "*(The above blessings are recited by
 every person called to the Torah.)", which names what it refers to) is taken out and the rubric
 stays where it is. A *navigation* rubric — one that only says where to continue (`navigation: true` in
@@ -570,7 +597,15 @@ become `j:conditional`, from a curated table:
   variant's passage it is in; the conditionals nest with the variants'. A rubric between the
   condition and the first words it governs ("Chazzan:", an explanation) is inside it. `through`
   ends the passage with the phrase whose words end so (מודים דרבנן, printed inside the Hodaah,
-  `through: ברוך אל ההודאות`). Between texts it gates the next text's transclusion in the
+  `through: ברוך אל ההודאות`; the run may span phrases), and a rubric inside such a passage does
+  not end it (Lecha Dodi's "Refrain:" among the stanzas the festivals skip, through the refrain
+  before ימין ושמאל). Any other rubric ends the passage, and the phrases after it are said
+  unconditionally: where the book means otherwise, the rubric is a condition rubric the table
+  wants (the Chazzan's fast-day seal of Aneinu). The report lists, with the condition-like
+  rubrics, every rubric in neither table that ends a condition's passage inside a text with
+  phrases after it (`convert.passage_ending_rubrics`); each is reviewed into `rubrics` or
+  `directives` (the notes after a seasonal insertion on what to do if it was forgotten, which end
+  the insertion's passage and say nothing about the words after them). Between texts it gates the next text's transclusion in the
   structure file — or, marked `section: true` (the Kedushah, "When the Chazzan repeats the
   Shemoneh Esrei"), everything to the next heading, or, with `until`, to the rubric that matches
   it, past any heading (Tachanun, to "The Chazzan recites the following Kaddish"); either ends
@@ -621,8 +656,11 @@ become `j:conditional`, from a curated table:
   The Chazzan's own blessing keeps its rubric's condition, the same with `birkat-kohanim`
   negated, so the two never print together. The Kohanim's own יהי רצון, which the book prints in
   the same run as ותערב, is opened as a text of its own by an alignment decision (`opens`) so
-  that the second part can begin with the rubric before it. The coverage check reads a leaf
-  written in parts from each part's place in order.
+  that the second part can begin with the rubric before it. The leaf's paratext (the essay on why
+  the Kohanim bless only at the festival Musaf, which the book prints at the leaf's start) goes
+  with the part at the leaf's own place, under the leaf's heading, before the Kohanim's blessing —
+  not inside the Chazzan's repetition between Retzeh and ותערב, where the first part is said. The
+  coverage check reads a leaf written in parts from each part's place in order.
 - **Directives.** Rubrics that read like a condition but are reviewed and are not — a stage
   direction ("When the Holy Ark is opened"), where to turn ("On regular weekdays continue …"),
   or a choice among blessings no setting makes (what you see, smell or eat) — are listed under

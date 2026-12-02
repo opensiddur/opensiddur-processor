@@ -72,6 +72,16 @@ texts:
     urn: urn:x-opensiddur:text:prayer:amidah/tefillah/opening
     note: "Nusach Sefard's Shema Koleinu to ושמע תפלתנו, Birnbaum's opening part; what the book prints after it there (Aneinu on a fast day, the prayer for sustenance, the closing כי אתה שומע, amidah/tefillah/seal) is a text of its own, so that every volume divides the blessing alike"
 
+  # -- The fast-day Aneinu inside Shema Koleinu ---------------------------------------------------------
+  - opens: עננו יהוה עננו ביום צום תעניתנו
+    ends: בכל עת צרה וצוקה
+    urn: urn:x-opensiddur:text:prayer:amidah/aneinu/opening
+    note: "the fast-day Aneinu the Sefard siddurim print inside Shema Koleinu, to וצוקה, as Birnbaum divides amidah/aneinu; the Chazzan's seal after it is a text of its own"
+  - opens: ברוך אתה יהוה העונה לעמו ישראל בעת צרה
+    ends: בעת צרה
+    urn: urn:x-opensiddur:text:prayer:amidah/aneinu/seal
+    note: "the Chazzan's seal of Aneinu in the repetition, Birnbaum's amidah/aneinu/seal (which words it העונה בעת צרה); what follows it is amidah/tefillah/seal"
+
   # -- The private prayer for sustenance -------------------------------------------------------------
   - opens: אתה הוא יהוה האלהים הזן ומפרנס ומכלכל
     urn: urn:x-opensiddur:text:prayer:attah_hu_adonai_haelohim_hazzan

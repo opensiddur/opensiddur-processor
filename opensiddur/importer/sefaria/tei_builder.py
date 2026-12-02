@@ -561,16 +561,18 @@ class _TextWriter:
 
     def open_calendar(self, pair: Pair, when, through: tuple[str, ...] = (),
                       otherwise: tuple[int, int, str, Any, str] | None = None, source: str = "",
-                      rewordings: Sequence[LaterRubric] = (), *, navigation: bool = False) -> None:
+                      rewordings: Sequence[LaterRubric] = (), *, navigation: bool = False,
+                      condition: str | None = None) -> None:
         self.close_calendar()
         xml_id = self.next_id("when")
         # The rubric is the conditional's note: in Hebrew, its label (<small>בשבועות:</small>).
         # A rubric that only says where to continue (``navigation``) is the conditional itself,
         # and takes no note. A later printing's label for the same condition that says something
         # else (``rewordings``) stands beside the first printing's inside the note, each
-        # conditional on its printings, as the wordings of a phrase do.
+        # conditional on its printings, as the wordings of a phrase do. ``condition`` is the
+        # conditional's content where it is not ``when`` alone (a later printing's gate).
         note = "" if navigation else self._condition_note(pair, rewordings)
-        self.parts.append(conditional_open(xml_id, note, condition_xml(when)))
+        self.parts.append(conditional_open(xml_id, note, condition or condition_xml(when)))
         # [id, depth, parenthesized, to close, the words that end it, the words so far,
         #  the paragraph a paragraph's label governs: the first after it, "next" until known,
         #  the phrase before said instead of the passage, if it ends alike (``_said_otherwise``),
@@ -647,10 +649,11 @@ class _TextWriter:
             self.end_phrase()
             xml_id = self.next_id("when")
             self.parts.append(conditional_open(xml_id, "", negated_xml(pair.otherwise)))
-        if self.lang != "he" and number in self.later.unprinted_footnotes:
-            # (an instruction the first printing anchors here that later printings leave out)
+        if number in (unprinted := self.later.unprinted_footnotes_in(self.lang)):
+            # (an instruction the first printing anchors here, in this language, that later
+            # printings leave out)
             self.notes.pending = {words_: self._not_printed_at(names)
-                                  for words_, names in self.later.unprinted_footnotes[number].items()}
+                                  for words_, names in unprinted[number].items()}
         if self.lang != "he" and (number in self.later.wordings or number in self.later.absorbed
                                   or number in self.later.footnotes):
             xml = self._later_english(pair, number, cuts)
@@ -761,7 +764,8 @@ class _TextWriter:
         A verse stays open across it, as across any rubric (:meth:`rubric`)."""
         found = [r for r in self.later.rubrics.get(before, []) if not (self.lang == "he" and r.same_hebrew)]
         notes = self.later.rubric_footnotes.get(before, []) if self.lang != "he" else []
-        if not found and not notes:
+        gates = self.later.gates.get(before, []) if before is not None else []
+        if not found and not notes and not gates:
             return
         self.end_phrase()
         for rubric in found:
@@ -771,6 +775,12 @@ class _TextWriter:
         # (a footnote on a rubric the first printing prints here too: its anchor after the rubric)
         for note in notes:
             self.parts.append(self.notes.anchor(note.note, self._printed_at(note.printings)))
+        for gate in gates:
+            # A later printing's navigation rubric: the shared phrases after it, to the next
+            # rubric, are said unless this is one of its printings and its condition is false
+            # (``later.LaterGate``). The conditional takes no note, in both languages alike.
+            self.open_calendar(gate.pair, gate.when, navigation=True,
+                               condition=f"<j:any>{self._not_printed_at(gate.printings)}{condition_xml(gate.when)}</j:any>")
 
     def inline_conditions(self, xml: str) -> str:
         """A phrase's parenthesized alternatives that open with an abbreviation the table knows
@@ -967,9 +977,11 @@ class _TextWriter:
         self.end_phrase()
         found = rubric_condition(self.table, pair)
         current = self.calendar
-        if found is None and current is not None and current[2] is None:
+        if found is None and current is not None and (current[2] is None or current[4]):
             # A rubric between a condition rubric and the first words it governs ("Chazzan:",
-            # an explanation) leads into the passage: the conditional stays open.
+            # an explanation) leads into the passage: the conditional stays open. So does one
+            # inside a passage the table ends with its last words (``through``: Lecha Dodi's
+            # "Refrain:" among the stanzas the festivals skip).
             xml = self._rubric_xml(pair, rewordings, unprinted)
             if xml:
                 self.parts.append(xml)

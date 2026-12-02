@@ -579,6 +579,46 @@ class TestConditionRubricsAtLaterPrintings(unittest.TestCase):
         self.assertEqual(plain_text(wording.rewords.en), "On Rosh Chodesh add:")
         self.assertEqual(found.printings, ["musaf"])
 
+    def test_a_later_printings_navigation_rubric_gates_the_shared_phrases_after_it(self):
+        from opensiddur.importer.sefaria.later import LaterGate
+        # Nachem inside Boneh Yerushalayim at Minchah: the variant's own seal, then "Continue:
+        # 'The sprout of David'", then the first printing's seal, which Tisha b'Av skips.
+        skip = {"none": [{"holiday": {"tisha-bav": True}}]}
+        table = Conditions(rubrics=(RubricCondition(re.compile("^Continue: .The sprout of David"), skip, navigation=True),
+                                    RubricCondition(re.compile("^On Sunday:"), {"day-of-week": {"hebrew-day": 1}})))
+        later = [FIRST[0], ("נַחֵם יְהֹוָה אֱלֹהֵינוּ", "Console, Adonoy our God"),
+                 ("", "<small>Continue: “The sprout of David</small>"), FIRST[1], FIRST[2]]
+        found = later_english(block(FIRST), [1, 2, 3], [Printing("minchah", block(later), numbers=[1, 4, 2, 3])], table)
+        self.assertEqual(list(found.gates), [2])
+        (gate,) = found.gates[2]
+        self.assertIsInstance(gate, LaterGate)
+        self.assertEqual((gate.printings, gate.when), (("minchah",), skip))
+        self.assertEqual(found.rubrics, {})  # not a rubric of its own
+        self.assertEqual(found.printings, ["minchah"])
+        # a condition rubric that is not navigation is not a gate (and the first printing does
+        # not gate the phrase: the coverage check reports it)
+        other = [FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
+        self.assertEqual(later_english(block(FIRST), [1, 2, 3], [Printing("p", block(other))], table).gates, {})
+        # the files: the shared phrases after it, to the end, conditional on the printing not
+        # being the one printed or the condition holding, in both languages, with no note
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                notes = Notes("note")
+                xml = text_body(URN, block(FIRST), [1, 2, 3], lang, notes, (), None, None, table, later=found)
+                tree = parse(xml, notes, lang)
+                (gate_xml,) = tree.xpath("//j:conditional[@xml:id='when_1']", namespaces=NS)
+                self.assertEqual(gate_xml.xpath("tei:note", namespaces=NS), [])
+                (any_,) = gate_xml.xpath("j:any", namespaces=NS)
+                self.assertEqual(any_.xpath("tei:fs[@type='opensiddur:variant']/tei:f/@name", namespaces=NS),
+                                 [C + "prayer:test_text/minchah"])
+                self.assertEqual(any_.xpath("tei:fs[@type='opensiddur:variant']//tei:binary/@value", namespaces=NS), ["false"])
+                self.assertEqual(any_.xpath("j:none/tei:fs/tei:f/@name", namespaces=NS), ["tisha-bav"])
+                text = re.sub(r"<j:endConditional[^>]*/>", "}", re.sub(r"<j:conditional.*?</j:conditional>", "{", xml))
+                text = " ".join(re.sub(r"<[^>]*>", "", text).split())
+                expected = {"he": "בָּרוּךְ אַתָּה יְהֹוָה { אֱלֹהֵינוּ מֶלֶךְ הָעוֹלָם אֲשֶׁר קִדְּשָׁנוּ בְּמִצְוֹתָיו }",
+                            "en": "Blessed are You, Adonoy { our God, King of the universe who sanctified us with His commandments }"}
+                self.assertEqual(text, expected[lang])
+
     def test_a_rubric_for_another_condition_or_none_is_not_a_wording(self):
         later = [FIRST[0], ("", "<small>On Sunday:</small>"), FIRST[1], FIRST[2]]
         found = later_english(block(self.GATED), [1, 2, 3], [Printing("again", block(later))], self.table())
@@ -601,3 +641,31 @@ class TestConditionRubricsAtLaterPrintings(unittest.TestCase):
         # a printing that prints the note too is not listed
         with_note = TextBlock(None, list(first.pairs))
         self.assertFalse(later_english(first, [1, 2, 3], [Printing("again", with_note)]))
+        # the Hebrew's note is unprinted on its own: the book prints it in both languages at the
+        # word, and at Maariv as a rubric in both
+        self.assertEqual(found.unprinted_hebrew_footnotes, {})
+
+    def test_a_hebrew_reference_note_a_later_printing_leaves_out_is_unprinted_there(self):
+        from opensiddur.importer.sefaria.markup import Footnote, Text
+        first = block(FIRST)
+        noted = first.pairs[1]
+        first.pairs[1] = Pair(noted.he_index, noted.en_index,
+                              noted.he + (Footnote("*", (Text("אם שכח לומר יאמר עכשיו"),), "instruction"),),
+                              noted.en + (Footnote("*", (Text("If you forgot, say it now."),), "instruction"),))
+        found = later_english(first, [1, 2, 3], [Printing("again", block(FIRST))])
+        self.assertEqual(list(found.unprinted_hebrew_footnotes), [2])
+        self.assertEqual(list(found.unprinted_hebrew_footnotes[2].values()), [["again"]])
+        self.assertEqual(found.unprinted_footnotes_in("he"), found.unprinted_hebrew_footnotes)
+        self.assertEqual(found.unprinted_footnotes_in("en"), found.unprinted_footnotes)
+        self.assertEqual(found.printings, ["again"])
+        # the Hebrew file anchors the note under the negation of that printing, as the English does
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                notes = Notes("note")
+                xml = text_body(URN, first, [1, 2, 3], lang, notes, (), None, None, None, later=found)
+                tree = parse(xml, notes, lang)
+                (gate,) = tree.xpath("//j:conditional[@xml:id='note_1_when']", namespaces=NS)
+                self.assertEqual(gate.xpath(".//tei:f/@name", namespaces=NS), [C + "prayer:test_text/again"])
+                self.assertEqual(gate.xpath(".//tei:binary/@value", namespaces=NS), ["false"])
+                self.assertEqual(len(tree.xpath("//tei:anchor[@xml:id='note_1']", namespaces=NS)), 1)
+                self.assertEqual(tree.xpath("//tei:standOff/tei:note/@type", namespaces=NS), ["instruction"])

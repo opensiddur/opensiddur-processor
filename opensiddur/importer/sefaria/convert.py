@@ -29,7 +29,7 @@ import json
 import logging
 import re
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -775,7 +775,7 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
                     for k, part in enumerate(entry.parts)]
         # (a leaf said inside another leaf's order is written in parts, each a place of its own)
         entry = plan.conditions.inside_leaf(work.key, leaf.path)
-        parts = split_items(items, entry) if entry is not None else [items]
+        parts = split_items(items, entry, plan.conditions) if entry is not None else [items]
         for part_urn, part_items in zip(places[leaf.path], parts):
             notes = Notes(prefix="note")
             body = leaf_body(part_urn, titles[leaf.path], part_items, text_urns, lang, notes, declarations,
@@ -802,10 +802,38 @@ def leaf_places(plan: WorkPlan) -> dict[str, list[str]]:
     return found
 
 
-def split_items(items: list[Item], entry: Inside) -> list[list[Item]]:
+def split_items(items: list[Item], entry: Inside, conditions: Conditions | None = None) -> list[list[Item]]:
     """A leaf's items divided into the parts said inside another leaf's order: each part from
     the rubric that opens it (``InsidePart.opens``), the first from the leaf's start. The rubric
-    that opens a part must stand among the leaf's rubrics between texts."""
+    that opens a part must stand among the leaf's rubrics between texts. The leaf's paratext
+    (``conditions`` paratext: the essay opening the Birkas Kohanim section) goes with the part at
+    the leaf's own place, under the leaf's heading, wherever the leaf prints it -- not inside the
+    repetition where the first part is said."""
+    parts = _split_items(items, entry)
+    own = next((k for k, part in enumerate(entry.parts) if part.place is None), None)
+    if conditions is None or own is None:
+        return parts
+    paratext: list[Pair] = []
+    for k, part in enumerate(parts):
+        if k == own:
+            continue
+        kept: list[Item] = []
+        for item in part:
+            if isinstance(item, Rubric):
+                essays = [pair for pair in item.pairs if conditions.is_paratext(plain_text(pair.en))]
+                paratext.extend(essays)
+                rest = [pair for pair in item.pairs if pair not in essays]
+                if rest:
+                    kept.append(Rubric(rest))
+            else:
+                kept.append(item)
+        parts[k] = kept
+    if paratext:
+        parts[own] = [Rubric(paratext), *parts[own]]
+    return parts
+
+
+def _split_items(items: list[Item], entry: Inside) -> list[list[Item]]:
     parts: list[list[Item]] = [[]]
     for item in items:
         if isinstance(item, Rubric):
@@ -1006,7 +1034,53 @@ def condition_rubrics(plan: WorkPlan) -> tuple[dict[str, int], dict[str, int]]:
                 matched[text[:120]] = matched.get(text[:120], 0) + 1
             elif CONDITION_LIKE.match(text) and not plan.conditions.is_directive(text):
                 unmatched[text[:120]] = unmatched.get(text[:120], 0) + 1
+    for leaf, items in plan.items.items():
+        for text in passage_ending_rubrics(items, plan.conditions.in_leaf(leaf)):
+            unmatched[text[:120]] = unmatched.get(text[:120], 0) + 1
     return matched, unmatched
+
+
+def passage_ending_rubrics(items: Sequence[Item], conditions: Conditions) -> list[str]:
+    """The English rubrics inside a leaf's texts that end a condition rubric's passage early --
+    a rubric the table holds as neither a condition nor a directive, after a condition rubric (or
+    a paragraph's label) and the phrases it governs, with more of the text's phrases after it.
+    The label's conditional closes at such a rubric, so what follows is said unconditionally;
+    where the book means it otherwise (the Chazzan's fast-day seal of Aneinu, "The Chazzan,
+    however, concludes:"), the rubric is a condition rubric the table wants. Each is reviewed:
+    into ``rubrics`` when it says when the words after it are said, into ``directives`` when it
+    does not."""
+    from opensiddur.importer.sefaria.tei_builder import rubric_condition
+
+    found: list[str] = []
+    for item in items:
+        if not isinstance(item, TextBlock):
+            continue
+        governed = 0  # phrases since a condition opened a passage
+        open_passage = False
+        through: tuple[str, ...] = ()  # the words the passage runs through (``through``), if any
+        seen: list[str] = []
+        for k, pair in enumerate(item.pairs):
+            if is_phrase(pair):
+                governed += open_passage
+                seen.extend(words(plain_text(pair.he)))
+                if through and tuple(seen[-len(through):]) == through:
+                    open_passage, through = False, ()
+                continue
+            if pair.he_kind is not HebrewKind.EMPTY and not pair.paragraph_label:
+                continue
+            text = " ".join(plain_text(pair.en).split())
+            condition = rubric_condition(conditions, pair)
+            if condition is not None or pair.paragraph_label:
+                open_passage, governed, seen = True, 0, []
+                through = tuple(getattr(condition, "through", ()) or ())
+                continue
+            if through:
+                continue  # (inside a passage that runs through its last words: not ended here)
+            if (open_passage and governed and text and not conditions.is_directive(text)
+                    and any(is_phrase(p) for p in item.pairs[k + 1:])):
+                found.append(text)
+            open_passage, governed = False, 0
+    return found
 
 
 def plan_for(work: Work, *, sourcetexts_root: Path | None = None,

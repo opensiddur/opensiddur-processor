@@ -237,8 +237,11 @@ rubrics:
     when: {all: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {motzaei-shabbat: true}}]}
     # as Birnbaum's festival Kiddush conditions its Havdalah
   - match: "^On Yom Tov and Chol Hamoed skip to"
-    # the stanzas before the one named, which the festivals leave out
+    # the stanzas before the one named (ימין ושמאל), which the festivals leave out, with the
+    # refrains among them: the passage runs through the refrain before it, past the "Refrain:"
+    # rubrics
     when: {none: [{holiday-aggregate: {yom-tov: true}}, {holiday-aggregate: {chol-hamoed: true}}]}
+    through: כמשוש חתן על כלה לכה דודי לקראת כלה פני שבת נקבלה
   - match: "^On weekdays say:"
     when: {none: [*shabbat_or_yom_tov]}
     through: "מַגְדִּיל יְשׁוּעוֹת מַלְכּוֹ"  # (Grace: what follows is said every day)
@@ -255,11 +258,28 @@ rubrics:
   - match: "^During Maariv the following is said by some in place of"
     when: {service-time: {maariv: true}}
 
+  # The festival Haftarah blessing's Shabbat words, in the Shabbat siddur: the one phrase after
+  # the rubric (the English closes the book's parenthesis there)
+  - match: "^\\(?If a Yom Tov occurs on Shabbos,? add:"
+    when: {holiday-aggregate: {shabbat: true}}
+    through: ועל יום השבת הזה
+
   # -- Fasts ------------------------------------------------------------------------------------
   - match: "^During Mincha services on the Ninth of Av"
-    when: {all: [{holiday: {tisha-bav: true}}, {service-time: {minha: true}}]}
+    when: &tisha_bav_minchah {all: [{holiday: {tisha-bav: true}}, {service-time: {minha: true}}]}
+  # After Nachem's own seal (מנחם ציון ובונה ירושלים): skip Boneh Yerushalayim's seal, as Birnbaum
+  # gates yerushalayim/seal. The rubric is a later printing's before the shared seal, so it gates
+  # the seal at that printing only (``later.LaterGate``).
+  - match: "^Continue: .The sprout of David"
+    when: {none: [*tisha_bav_minchah]}
+    navigation: true
   - match: "^On Fast days during Mincha"
-    when: {all: [{any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tisha-bav: true}}]}, {service-time: {minha: true}}]}
+    when: &fast_minchah {all: [{any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tisha-bav: true}}]}, {service-time: {minha: true}}]}
+  # The Chazzan's own seal of Aneinu (amidah/aneinu/seal), after it inside Shema Koleinu: said in
+  # the repetition with a minyan, as Birnbaum's minchah_reader_aneinu gates it; everyone else
+  # continues with כי אתה שומע (amidah/tefillah/seal). The whole rubric is the conditional's note.
+  - match: "^Continue: .for You hear the prayers\\.. The Chazz?an, however, concludes:"
+    when: {all: [*fast_minchah, {recitation: {repetition: true}}, {quorum: {minyan: true}}]}
   - match: "^On public fast-days, say:|^The following five prayers are said on public fast-days"
     when: {holiday-aggregate: {minor-fast: true}}
   - match: "^Birkas Kohanim is said by the Chazzan on public fast-days"
@@ -894,6 +914,9 @@ texts:
 # instructions.
 directives:
   - "^The following blessings are said in the event you forgot to say"
+  # The notes after a seasonal insertion on what to do if it was forgotten: they end the
+  # insertion's passage and say nothing about the words after them
+  - "^If you (forgot|forget|neglected) to say this"
   - "^After washing your hands, say:"
   - "^When wrapping the strap around the middle finger"
   - "^When reciting Shemoneh Esrei, you must adhere"

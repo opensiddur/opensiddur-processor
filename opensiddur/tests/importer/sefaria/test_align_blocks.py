@@ -113,6 +113,18 @@ class TestSplitLeadingLabels(unittest.TestCase):
         self.assertEqual([plain_text(p.en) for p in pairs],
                          ["From the Musaf of Shemini Atzeres until the Musaf you should say:", "Causer of the dew"])
 
+    def test_an_english_instruction_with_a_bracketed_roman_name_inside_it_is_whole(self):
+        # (Siddur Ashkenaz's Maariv prints the label and the words in one paragraph, the
+        # instruction ending with a stop, not a colon)
+        pairs = self.split("<small>בימות הגשמים:</small> טַל וּמָטָר לִבְרָכָה",
+                           "<i>From the evening service [</i>Maariv<i>] on December 4, we say the following line.</i> dew and rain for a blessing")
+        self.assertEqual([plain_text(p.en) for p in pairs],
+                         ["From the evening service [Maariv] on December 4, we say the following line.", "dew and rain for a blessing"])
+        # an open bracket the italics never close is left as it was
+        pairs = self.split("<small>בימות הגשמים:</small> טַל וּמָטָר לִבְרָכָה",
+                           "<i>From the evening service [</i>Maariv on December 4 dew and rain for a blessing")
+        self.assertEqual(plain_text(pairs[0].en), "From the evening service [")
+
     def test_an_english_instruction_stops_before_a_second_instruction(self):
         pairs = self.split("<small>בחורף:</small> מַשִּׁיב הָרֽוּחַ",
                            "<i>From the Musaf of </i>Shemini Atzeres<i> you should say:</i> Causer of the wind."
