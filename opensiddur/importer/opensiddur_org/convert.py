@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from opensiddur.common.constants import OUTPUT_DIRECTORY, PROJECT_DIRECTORY
+from opensiddur.common.progress import progress
 from opensiddur.common.urn_registry import REGISTRY_DIRECTORY
 from opensiddur.exporter.validate_urn_references import (
     validate_project_contributor_references,
@@ -384,7 +385,8 @@ def convert_posts(
     # be read is reported, and stops only a run that asked for it.
     every_plan: dict[int, PostPlan] = {}
     selected = select_posts(data_dir, posts=posts, categories=categories)
-    for post_id in select_posts(data_dir, posts=None, categories=None):
+    for post_id in progress(select_posts(data_dir, posts=None, categories=None),
+                            "Planning exported posts", unit="post", logger=logger):
         try:
             every_plan[post_id] = plan_post(load_post(data_dir / "posts" / f"{post_id}.json"), context)
         except Exception:
@@ -402,7 +404,7 @@ def convert_posts(
         candidates_path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
         print(f"{len(lines)} contributor candidate(s) written to {candidates_path}")
 
-    for plan in plans:
+    for plan in progress(plans, "Converting posts", unit="post", logger=logger):
         post_id = plan.post.post_id
         if not plan.standard:
             run.skipped[post_id] = "; ".join(plan.reasons)
