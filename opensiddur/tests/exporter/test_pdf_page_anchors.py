@@ -1,4 +1,5 @@
 """Page destinations must survive printed folio resets without collisions."""
+import re
 import shutil
 import subprocess
 import tempfile
@@ -96,6 +97,48 @@ class PageAnchorPdfTests(unittest.TestCase):
             name = link.get_object()['/A']['/D']
             self.assertEqual(reader.get_destination_page_number(
                 reader.named_destinations[name]), 0)
+
+    def test_a_parallel_paragraphs_page_anchor_follows_its_first_line(self):
+        rows = []
+        for i in range(1, 61):
+            plain = 'Plain text crosses two synchronized columns whenever a page winds down. '
+            links = ''
+            if i == 1:
+                links = ' See ' + ' '.join(
+                    f'<tei:ref type="page" target="row-{n:02}"/>' for n in range(2, 61)) + '.'
+            rows.append(f'''<p:parallel column-order="primary_first">
+              <p:parallelItem role="primary" xml:lang="he">
+                <tei:p>הטקסט מסודר בשורות מקבילות והקוראים יכולים למצוא כל פסקה.</tei:p>
+              </p:parallelItem>
+              <p:parallelItem role="parallel" xml:lang="en">
+                <tei:p><tei:anchor type="page-label" n="row-{i:02}"/>
+                  WordsTarget{i:02}. {plain * (1 + i % 4)}{links}</tei:p>
+              </p:parallelItem></p:parallel>''')
+        xml = ('''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
+                    xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
+                  <tei:text><tei:body>''' + ''.join(rows) + '</tei:body></tei:text></tei:TEI>')
+        tex = transform(xml, layout='pairs')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'book.tex').write_text(tex, encoding='utf-8')
+            for _ in range(2):
+                run = subprocess.run(
+                    ['lualatex', '-interaction=nonstopmode', '-halt-on-error', 'book.tex'],
+                    cwd=root, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stdout[-3000:])
+            book = PdfReader(root / 'book.pdf')
+            expected = {i: n for n, page in enumerate(book.pages)
+                        for i in re.findall(r'WordsTarget(\d{2})\.', page.extract_text())}
+            labels = re.findall(
+                r'\\newlabel\{row-(\d{2})\}\{\{\}\{(\d+)\}\{\}\{(section\*\.\d+)\}',
+                (root / 'book.aux').read_text(encoding='utf-8'))
+            self.assertEqual(len(labels), 60)
+            self.assertEqual(len(expected), 60)
+            self.assertGreater(len(set(expected.values())), 1)
+            for row, folio, destination in labels:
+                page = expected[row]
+                self.assertEqual(folio, book.page_labels[page], row)
+                self.assertEqual(book.get_destination_page_number(book.named_destinations[destination]), page, row)
 
     def test_repeated_folios_have_unique_physical_destinations_and_working_links(self):
         tex = transform(DOCUMENT, {'table_of_contents': {'enabled': True}})

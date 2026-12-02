@@ -23533,3 +23533,70 @@
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani/quotation/psalms/5/8", "status": "context", "parent": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "kind": "quotation", "label_en": "Bounded Biblical quotation within MahTovu", "references": ["urn:x-opensiddur:text:bible:psalms/5/8"]}
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani/quotation/psalms/95", "status": "context", "parent": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "kind": "quotation", "label_en": "Bounded Biblical quotation within MahTovu", "references": ["urn:x-opensiddur:text:bible:psalms/95/6"]}
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani/quotation/psalms/95/6", "status": "context", "parent": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "kind": "quotation", "label_en": "Bounded Biblical quotation within MahTovu", "references": ["urn:x-opensiddur:text:bible:psalms/95/6"]}
+{"urn":"urn:x-opensiddur:text:prayer:hattarat_nedarim","status":"canonical","label_en":"Hattarat Nedarim — annulment of vows","label_he":"התרת נדרים"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet", "status": "canonical", "label_en": "Al Ḥet confession", "label_he": "על חטא"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/refrain", "status": "canonical", "label_en": "refrain", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_01", "status": "canonical", "label_en": "verse 01", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_02", "status": "canonical", "label_en": "verse 02", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_03", "status": "canonical", "label_en": "verse 03", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_04", "status": "canonical", "label_en": "verse 04", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_05", "status": "canonical", "label_en": "verse 05", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_06", "status": "canonical", "label_en": "verse 06", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_07", "status": "canonical", "label_en": "verse 07", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_08", "status": "canonical", "label_en": "verse 08", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_09", "status": "canonical", "label_en": "verse 09", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_10", "status": "canonical", "label_en": "verse 10", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_11", "status": "canonical", "label_en": "verse 11", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_12", "status": "canonical", "label_en": "verse 12", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_13", "status": "canonical", "label_en": "verse 13", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_14", "status": "canonical", "label_en": "verse 14", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_15", "status": "canonical", "label_en": "verse 15", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_16", "status": "canonical", "label_en": "verse 16", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_17", "status": "canonical", "label_en": "verse 17", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_18", "status": "canonical", "label_en": "verse 18", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_19", "status": "canonical", "label_en": "verse 19", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_20", "status": "canonical", "label_en": "verse 20", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_22", "status": "canonical", "label_en": "verse 22", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_23", "status": "canonical", "label_en": "verse 23", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_24", "status": "canonical", "label_en": "verse 24", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_25", "status": "canonical", "label_en": "verse 25", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_26", "status": "canonical", "label_en": "verse 26", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_27", "status": "canonical", "label_en": "verse 27", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_28", "status": "canonical", "label_en": "verse 28", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_29", "status": "canonical", "label_en": "verse 29", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_30", "status": "canonical", "label_en": "verse 30", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_31", "status": "canonical", "label_en": "verse 31", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_32", "status": "canonical", "label_en": "verse 32", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_33", "status": "canonical", "label_en": "verse 33", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_35", "status": "canonical", "label_en": "verse 35", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_36", "status": "canonical", "label_en": "verse 36", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_37", "status": "canonical", "label_en": "verse 37", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_38", "status": "canonical", "label_en": "verse 38", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_39", "status": "canonical", "label_en": "verse 39", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_40", "status": "canonical", "label_en": "verse 40", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_41", "status": "canonical", "label_en": "verse 41", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_42", "status": "canonical", "label_en": "verse 42", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_43", "status": "canonical", "label_en": "verse 43", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_44", "status": "canonical", "label_en": "verse 44", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_45", "status": "canonical", "label_en": "verse 45", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_46", "status": "canonical", "label_en": "verse 46", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_48", "status": "canonical", "label_en": "verse 48", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_49", "status": "canonical", "label_en": "verse 49", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:al_chet/verse_50", "status": "canonical", "label_en": "verse 50", "parent": "urn:x-opensiddur:text:prayer:al_chet"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/vetechezena", "status": "canonical", "label_en": "vetechezena", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/elohai_netzor/quotation/psalms/19", "status": "canonical", "label_en": "19"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/elohai_netzor/quotation/psalms/60", "status": "canonical", "label_en": "60"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/yehi_ratzon/quotation/malachi/3", "status": "canonical", "label_en": "3"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/qedushah/qadosh/quotation/isaiah/6", "status": "canonical", "label_en": "6"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/qedushah/yimlokh/quotation/psalms/146", "status": "canonical", "label_en": "146"}
+{"urn": "urn:x-opensiddur:text:prayer:biyeshivah_shel_maalah", "status": "canonical", "label_en": "Permission to pray with the transgressors", "note": "Attested literal prayer, not an adaptation or service index.", "label_he": "בישיבה של מעלה"}
+{"urn": "urn:x-opensiddur:text:prayer:kol_nidrei", "status": "canonical", "label_en": "Kol Nidrei", "note": "Attested literal prayer, not an adaptation or service index.", "label_he": "כל נדרי"}
+{"urn": "urn:x-opensiddur:text:prayer:emet_veemunah/quotation/exodus/15", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "references": ["urn:x-opensiddur:text:bible:exodus/15"]}
+{"urn": "urn:x-opensiddur:text:prayer:emet_veemunah/quotation/jeremiah/31", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "references": ["urn:x-opensiddur:text:bible:jeremiah/31"]}
+{"urn": "urn:x-opensiddur:text:prayer:shema/quotation/deuteronomy/11", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "references": ["urn:x-opensiddur:text:bible:deuteronomy/11"]}
+{"urn": "urn:x-opensiddur:text:prayer:shema/quotation/deuteronomy/6", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "references": ["urn:x-opensiddur:text:bible:deuteronomy/6"]}
+{"urn": "urn:x-opensiddur:text:prayer:shema/quotation/numbers/15", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "references": ["urn:x-opensiddur:text:bible:numbers/15"]}
+{"urn": "urn:x-opensiddur:text:prayer:emet_veemunah/malkhutekha/quotation/exodus/15", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "references": ["urn:x-opensiddur:text:bible:exodus/15"]}
+{"urn": "urn:x-opensiddur:text:prayer:shema/quotation/deuteronomy/6/veahavta", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "parent": "urn:x-opensiddur:text:prayer:shema/quotation/deuteronomy/6", "references": ["urn:x-opensiddur:text:bible:deuteronomy/6"]}
+{"urn": "urn:x-opensiddur:text:prayer:emet_veemunah/malkhutekha/quotation/exodus/15/2", "status": "context", "label_en": "Local bound for scripture quotation", "note": "Shared alignment or structural occurrence of the Eve of Atonement witness; prayer identities stay canonical.", "parent": "urn:x-opensiddur:text:prayer:emet_veemunah/malkhutekha/quotation/exodus/15", "references": ["urn:x-opensiddur:text:bible:exodus/15/2"]}
+{"urn": "urn:x-opensiddur:text:prayer:haneshamah_lakh", "status": "canonical", "label_he": "הנשמה לך", "label_en": "Thine is the soul", "note": "Opening Haneshamah Lakh supplication with its original closing clauses."}
