@@ -1181,6 +1181,15 @@ def variant_passages(variant: VariantPrinting, base: set[int]) -> dict[int | Non
 LENGTH_SLACK = 2
 
 
+def _opens_like(tokens: Sequence[str], verse_text: Sequence[str]) -> bool:
+    """Whether the words ``tokens`` open with a verse's first words (``verse_text``, as the index
+    holds them: consonant skeletons), up to four of them."""
+    if not verse_text:
+        return False
+    k = min(4, len(verse_text))
+    return tuple(words(" ".join(tokens))[:k]) == tuple(verse_text[:k])
+
+
 def _verse_ended(text: str, verse_words: int, verse_length: int | None, following: Sequence[str] = (),
                  verse_text: Sequence[str] = ()) -> bool:
     """Whether a verse ends after ``text`` (its last words; ``following``, the words after it in
@@ -1239,8 +1248,12 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
               variants: tuple[VariantPrinting, ...] = (), verses: dict[tuple[int, int], str] | None = None,
               verse_lengths: dict[str, int] | None = None, conditions: Conditions | None = None,
               clashes: Collection[str] = frozenset(), opening: tuple[str, int] | None = None,
-              verse_texts: dict[str, Sequence[str]] | None = None, later: LaterEnglish | None = None) -> str:
+              verse_texts: dict[str, Sequence[str]] | None = None, later: LaterEnglish | None = None,
+              *, pending_verses: Sequence[str] = ()) -> str:
     """A text's division: its heading, then its phrases and the rubrics among them.
+    ``pending_verses`` (a text named by its run of verses) are verses no place a verse opens
+    holds, in order: each is marked where the verse before it ends and its words open -- inside a
+    phrase, or at a phrase's start.
 
     With ``variants``, the one text of every printing: the first printing's words, a phrase a
     variant leaves out conditional on that variant being false, and each variant's own words,
@@ -1292,6 +1305,7 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
     # Shema lining שְׁמַע יִשְׂרָאֵל otherwise, each naming Deuteronomy 6:4).
     skip = opening[1] if opening else 0
     marked = {verse for (position, _), verse in verses.items() if position >= skip}
+    pending = list(pending_verses)
 
     #: how many of a variant's pairs at an anchor are written already, before a verse opened
     #: after them (``preopen``): (variant name, anchor) -> count
@@ -1429,6 +1443,9 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
             continue
         writer.later_rubrics(number)
         verse_here = verses.get((position, 0))
+        if verse_here is None and pending and not writer.verse_open and _opens_like(
+                plain_text(pair.he).split(), verse_texts.get(pending[0], ())):
+            verse_here = pending.pop(0)
         # (opened already, before the variants' words that stand for this phrase)
         already = verse_here is not None and verse_here == preopened
         preopened = None
@@ -1458,8 +1475,15 @@ def text_body(urn: str, block: TextBlock, phrase_numbers: list[int], lang: str, 
                 verse_text = verse_texts.get(opens[index], ())
             elif index and verse_open and _verse_ended(tokens[index - 1], verse_words, verse_length,
                                                        tokens[index:], verse_text):
-                cuts.append((index, len(tokens), VERSE_END))
-                verse_open = False
+                if pending and _opens_like(tokens[index:], verse_texts.get(pending[0], ())):
+                    # (the run's next verse, which no place holds, opens where this one ends)
+                    following = pending.pop(0)
+                    cuts.append((index, len(tokens), f'<tei:milestone unit="verse" corresp="{attr(following)}"/>'))
+                    verse_words, verse_length = 0, verse_lengths.get(following)
+                    verse_text = verse_texts.get(following, ())
+                else:
+                    cuts.append((index, len(tokens), VERSE_END))
+                    verse_open = False
             verse_words += len(words(token))
         ended = _verse_ended(plain_text(pair.he).rstrip(), verse_words, verse_length, _next_phrase_tokens(block, at),
                              verse_text)
@@ -1576,7 +1600,8 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
               leading: dict[int, Pair] | None = None,
               text_gates: dict[str, Any] | None = None,
               labels: dict[int, Pair] | None = None,
-              inserted: Sequence[Inserted] = (), *, heading: bool = True) -> str:
+              inserted: Sequence[Inserted] = (), *, heading: bool = True,
+              printed: Collection[str] | None = None) -> str:
     """A leaf's structure division: its heading, then its rubrics, headings and texts.
     ``text_urns`` maps each text block (by ``id``) to its URN; ``declarations``, to the
     variants of its text that are and are not printed here, declared around its transclusion;
@@ -1597,7 +1622,13 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
     opposite, as Birnbaum's festival Musaf sets the Kohanim's blessing. A rubric the table holds
     as paratext (an essay) is set only under the paratext condition; a navigation rubric's
     conditional takes no note. Without ``heading``, the leaf's title is left off (a part of a
-    leaf that is not the one at the leaf's own place)."""
+    leaf that is not the one at the leaf's own place).
+
+    A rubric that says texts are said where it stands (``says``: the Chazzan's Aneinu after
+    Geulah) is the note of a conditional that holds their transclusions -- those the volume
+    prints (``printed``, its texts' URNs; every one, if None) -- and gates nothing else. A text
+    opened by a ``moved`` rubric (the Chazzan's seal of Aneinu, printed inside Shema Koleinu) is
+    said there instead: neither the rubric nor its transclusion is written where it is printed."""
     leading = leading or {}
     declarations = declarations or {}
     labels = labels or {}
@@ -1612,6 +1643,8 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
     #: where in ``parts`` the last transclusion is, while nothing has followed it
     previous: int | None = None
     texts = 0
+    #: the next text is said where a rubric says it, not here (a ``moved`` rubric before it)
+    moved_next = False
     title = titles[1] if lang == "he" else titles[0]
     parts = [f'<tei:head xml:lang="{lang}">{_text(title, lang)}</tei:head>'] if title and heading else []
 
@@ -1653,6 +1686,20 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                         close_gate()  # ... and ends with
                     continue
                 close_gate()
+                if getattr(found, "says", ()):
+                    said = [u for u in found.says if printed is None or u in printed]
+                    if not said:
+                        raise ConditionsError(f"{urn}: the rubric {plain_text(pair.en)!r} says texts the volume "
+                                              f"does not print: {', '.join(found.says)}")
+                    gates += 1
+                    parts.append(conditional_open(f"when_{gates}", rubric_note(pair, lang, notes), condition_xml(found.when))
+                                 + "".join(f'<j:transclude type="external" target="{attr(u)}"/>' for u in said)
+                                 + f'<j:endConditional target="#when_{gates}"/>')
+                    previous = None
+                    continue
+                if getattr(found, "moved", False):
+                    moved_next = True  # (said where a rubric says it; the rubric is navigation)
+                    continue
                 if found.instead_of_previous and previous is not None and all(
                         p.startswith("<j:endConditional") for p in parts[previous + 1:]):
                     # (inside a gate of its own that has closed: the conditionals nest)
@@ -1712,6 +1759,9 @@ def leaf_body(urn: str, titles: tuple[str, str], items: list[Item], text_urns: d
                         parts.append(xml)
             if ends and until_included:
                 close_gate()
+            if moved_next or getattr(found, "moved", False):
+                moved_next = False
+                continue  # said where a rubric says it (``says``), not where the book prints it
             if id(item) in labels:
                 label = head_xml(labels[id(item)], lang, notes, element="label")
                 if label:

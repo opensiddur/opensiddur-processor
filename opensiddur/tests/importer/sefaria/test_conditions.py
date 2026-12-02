@@ -328,3 +328,33 @@ class TestNewTables(unittest.TestCase):
         self.assertTrue(table.keeps_asterisk('<tei:note n="*" class="footnote-marker">'))
         self.assertFalse(table.keeps_asterisk("*Blessed are You"))
         self.assertFalse(self.load("").keeps_asterisk("anything *"))
+
+
+class TestTextsSaidAtARubric(unittest.TestCase):
+    TABLE = """
+rubrics:
+  - match: "^\\\\(On Fast Days, the Chazzan says"
+    when: {recitation: {repetition: true}}
+    says: [urn:x-opensiddur:text:prayer:amidah/aneinu/opening, urn:x-opensiddur:text:prayer:amidah/aneinu/seal]
+  - match: "^Continue: .for You hear the prayers"
+    when: {recitation: {repetition: true}}
+    moved: true
+"""
+
+    def test_a_rubric_names_the_texts_said_where_it_stands(self):
+        conditions = table(self.TABLE)
+        says = conditions.for_rubric("(On Fast Days, the Chazzan says “Answer us”)")
+        self.assertEqual(says.says, ("urn:x-opensiddur:text:prayer:amidah/aneinu/opening",
+                                     "urn:x-opensiddur:text:prayer:amidah/aneinu/seal"))
+        self.assertEqual(conditions.said_texts(), set(says.says))
+
+    def test_a_moved_rubric_is_a_navigation_rubric(self):
+        moved = table(self.TABLE).for_rubric("Continue: “for You hear the prayers.” The Chazzan, however, concludes:")
+        self.assertTrue(moved.moved)
+        self.assertTrue(moved.navigation)
+
+    def test_a_rubric_that_says_texts_governs_nothing_else(self):
+        with self.assertRaises(ConditionsError):
+            table(self.TABLE.replace("    says:", "    section: true\n    says:", 1))
+        with self.assertRaises(ConditionsError):
+            table(self.TABLE.replace("[urn:x-opensiddur:text:prayer:amidah/aneinu/opening, ", "[aneinu, "))

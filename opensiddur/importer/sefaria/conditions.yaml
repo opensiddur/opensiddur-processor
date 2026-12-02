@@ -104,6 +104,18 @@ definitions:
   # Tzom Gedaliah says the Ten Days' lines (Birnbaum's avinu_malkenu)
   fast_not_ten_days: &fast_not_ten_days
     all: [*public_fast, {none: [{holiday-aggregate: {aseret-ymei-tshuva: true}}]}]
+  # A fast at Minchah: a minor fast, or Tisha b'Av, which shares Aneinu (Birnbaum's
+  # minchah_reader_aneinu and minchah_silent_aneinu).
+  fast_minchah: &fast_minchah
+    all: [{any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tisha-bav: true}}]}, {service-time: {minha: true}}]
+  # The Chazzan's Aneinu, a blessing of its own between Geulah and Refaenu in the repetition with a
+  # minyan: on a minor fast at Shacharis and Minchah (Birnbaum's geullah, cond_geullah_aneinu), and
+  # on Tisha b'Av at Minchah (minchah_reader_aneinu). Never at Maariv, which has no repetition.
+  reader_aneinu: &reader_aneinu
+    all:
+      - any: [{all: [{holiday-aggregate: {minor-fast: true}}, {service-time: {shaharit: true}}]}, *fast_minchah]
+      - recitation: {repetition: true}
+      - quorum: {minyan: true}
   kohanim_bless: &kohanim_bless
     all: [{quorum: {minyan: true}}, {recitation: {repetition: true}}, {practice: {birkat-kohanim: true}}]
 
@@ -273,13 +285,23 @@ rubrics:
   - match: "^Continue: .The sprout of David"
     when: {none: [*tisha_bav_minchah]}
     navigation: true
+  # Aneinu inside Shema Koleinu is the silent prayer's (Birnbaum's minchah_silent_aneinu; the
+  # Siddur Ashkenaz's Hebrew says so, בתפילת הלחש). In the repetition the Chazzan says it after
+  # Geulah instead, as a blessing of its own (the next two rubrics).
   - match: "^On Fast days during Mincha"
-    when: &fast_minchah {all: [{any: [{holiday-aggregate: {minor-fast: true}}, {holiday: {tisha-bav: true}}]}, {service-time: {minha: true}}]}
-  # The Chazzan's own seal of Aneinu (amidah/aneinu/seal), after it inside Shema Koleinu: said in
-  # the repetition with a minyan, as Birnbaum's minchah_reader_aneinu gates it; everyone else
-  # continues with כי אתה שומע (amidah/tefillah/seal). The whole rubric is the conditional's note.
+    when: {all: [*fast_minchah, {recitation: {repetition: false}}]}
+  # After Geulah: the Chazzan's Aneinu, which the book prints once, inside Shema Koleinu, is said
+  # here, with its seal (Birnbaum's geullah and minchah_reader_aneinu). At Shacharis and Minchah;
+  # Maariv reprints the rubric ("which is on page 000"), where it never applies. A volume that
+  # prints no seal (the Siddur Ashkenaz) transcludes Aneinu alone, the rubric naming the seal.
+  - match: "^\\(On Fast Days, the Chazzan says .Answer us."
+    when: *reader_aneinu
+    says: [urn:x-opensiddur:text:prayer:amidah/aneinu/opening, urn:x-opensiddur:text:prayer:amidah/aneinu/seal]
+  # Inside Shema Koleinu: the silent prayer continues with כי אתה שומע (amidah/tefillah/seal),
+  # as the place does; the Chazzan's seal after it is said after Geulah (the rubric above).
   - match: "^Continue: .for You hear the prayers\\.. The Chazz?an, however, concludes:"
-    when: {all: [*fast_minchah, {recitation: {repetition: true}}, {quorum: {minyan: true}}]}
+    when: *reader_aneinu
+    moved: true
   - match: "^On public fast-days, say:|^The following five prayers are said on public fast-days"
     when: {holiday-aggregate: {minor-fast: true}}
   - match: "^Birkas Kohanim is said by the Chazzan on public fast-days"
@@ -920,7 +942,6 @@ directives:
   - "^After washing your hands, say:"
   - "^When wrapping the strap around the middle finger"
   - "^When reciting Shemoneh Esrei, you must adhere"
-  - "^\\(On Fast Days, the Chazzan says"
   - "^On Rosh Chodesh, Chol HaMoed, and Chanukah, Hallel is recited"
   - "^On days when Tachanun is omitted \\(see below\\)"
   - "^On days when the Torah is not read continue with Ashrei"

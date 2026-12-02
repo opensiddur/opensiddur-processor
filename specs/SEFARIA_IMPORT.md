@@ -500,7 +500,23 @@ Each language's project is laid out as the house style lays out a siddur:
   for מִכְשׁוֹל), is partial though the book's own words follow it; words are compared as
   skeletons, so a siddur's spelling (מצוותיך) and letters divided otherwise (the WLC's יָאֵ־ר,
   Psalm 67:2) are the verse's, and a verse longer than the index holds must be quoted to its
-  length. A quotation `misquoted` names is imprecise. A verse that
+  length. A quotation `misquoted` names is imprecise. A text named by its run of verses
+  (`bible:numbers/6/22-27`) marks both of its end verses: a transclusion of the run is resolved
+  as a range, by the milestones of its first and last verse in one file (`urn.split_range`,
+  `UrnResolver.resolve_range`). It opens with its first verse, marked there whatever the lookup
+  found (Numbers 6:22, worded like 6:1; Exodus 20:8, shorter than an incipit); of verses worded
+  alike in its chapter the one inside its run is taken; and its end verses are marked in it even
+  where an earlier text quotes them (`marked_verses`: Psalm 115:18 ends Ashrei too; Genesis 2:1–3
+  are in the Friday night Amidah). An end verse no place a verse opens holds — inside a phrase,
+  with no sof pasuq before it (Song of Songs 3:8 in a Siddur Ashkenaz paragraph) — is marked where
+  the verse before it ends and its words open (`pending_verses`). Before a project is written,
+  `convert.check_scripture_ranges` fails the conversion for a run whose file lacks either end's
+  milestone, or has the last before the first. A run of verses followed by another text ends where
+  its last verse does: a long verse's closing is found where it agrees best of the windows that
+  agree at all (a window a word early also agrees, Numbers 28:19's שָׁנָה תְּמִימִם יִהְיוּ לָכֶם),
+  and of the phrase boundaries near that end the nearest is the cut, so that a verse's last words
+  lined as a phrase of their own (Numbers 29:13's תְּמִימִם יִהְיוּ) are not taken for the text
+  after it. A verse that
   opens in a phrase a variant leaves out and ends among the phrases it also leaves out is
   opened and closed inside their conditionals, so that printing holds no empty verse scope; one
   that runs on into a phrase the variant prints opens before the conditional. Where a variant's
@@ -569,10 +585,9 @@ insertion with the book's instruction as its label; the Minchah and Maariv print
 nothing of it, do not transclude it. The fast-day Aneinu the Sefard siddurim print inside the
 blessing is divided as Birnbaum's Minchah is: `amidah/aneinu/opening` to וצוקה (a choice that
 `ends` there), then the Chazzan's seal ברוך…העונה לעמו ישראל בעת צרה as `amidah/aneinu/seal` (a
-choice), opened by the book's rubric "Continue: 'for You hear the prayers.' The Chazzan, however,
-concludes:" — a condition rubric, the fast at Minchah with the repetition and a minyan (Birnbaum's
-gate), the whole rubric its note — then `amidah/tefillah/seal`; so the silent Amidah on a fast
-says Aneinu and one seal, and an ordinary Minchah neither. An asterisk with no partner (a note whose word Sefaria
+choice), then `amidah/tefillah/seal`. The book prints Aneinu once, there, but it is said in two
+places (Texts said at a rubric, under Conditions): the silent prayer says it inside Shema Koleinu,
+without the seal; the Chazzan says it after Geulah, as a blessing of its own with the seal. An asterisk with no partner (a note whose word Sefaria
 prints without its asterisk, Maariv's "* If you forgot"; "*(The above blessings are recited by
 every person called to the Torah.)", which names what it refers to) is taken out and the rubric
 stays where it is. A *navigation* rubric — one that only says where to continue (`navigation: true` in
@@ -661,6 +676,28 @@ become `j:conditional`, from a curated table:
   with the part at the leaf's own place, under the leaf's heading, before the Kohanim's blessing —
   not inside the Chazzan's repetition between Retzeh and ותערב, where the first part is said. The
   coverage check reads a leaf written in parts from each part's place in order.
+- **Texts said at a rubric.** A rubric between texts may say that texts the book prints elsewhere
+  are said where it stands (`says`, a list of URNs). After Geulah the book prints "(On Fast Days,
+  the Chazzan says 'Answer us' and concludes, 'Blessed are . . . Who responds at times of
+  trouble.')" (the Siddur Ashkenaz: בתענית ציבור אומר כאן הש"ץ עננו), and Aneinu only inside Shema
+  Koleinu. The rubric is a condition rubric — a minor fast at Shacharis or Minchah, or Tisha b'Av
+  at Minchah, in the repetition with a minyan (Birnbaum's `geullah` and `minchah_reader_aneinu`)
+  — whose conditional holds a transclusion of each text it says that the volume prints
+  (`amidah/aneinu/opening` and `amidah/aneinu/seal`; the Siddur Ashkenaz prints no seal, so
+  Aneinu alone, the rubric naming the seal), its words the note; it gates nothing else. Weekday
+  Maariv and Motzaei Shabbat reprint the rubric ("which is on page 000"): the same condition is
+  never true at Maariv, so the book's words are kept and never shown there. A text a rubric says
+  is transcluded without the rubric it opens with where it is printed, so its own file is
+  unconditional and each place gates it (`first_printing_rubrics`). Inside Shema Koleinu, "On
+  Fast days during Mincha, the following petition is added here:" gates Aneinu on the fast at
+  Minchah outside the repetition (Birnbaum's `minchah_silent_aneinu`; the Siddur Ashkenaz's
+  Hebrew, בתפילת הלחש). The rubric before the seal there, "Continue: 'for You hear the prayers.'
+  The Chazzan, however, concludes:", is `moved: true`: its first sentence is what the place does
+  (the silent prayer goes on with כי אתה שומע), and its second labels the seal said after Geulah,
+  whose rubric already says how the Chazzan concludes; so it is a navigation rubric, written
+  nowhere (coverage: `navigation`), and the seal's transclusion is not written there. A rubric
+  that says texts may not open a text, nor govern anything else (`section`, `count`, `through`),
+  and one that says only texts the volume does not print is an error.
 - **Directives.** Rubrics that read like a condition but are reviewed and are not — a stage
   direction ("When the Holy Ark is opened"), where to turn ("On regular weekdays continue …"),
   or a choice among blessings no setting makes (what you see, smell or eat) — are listed under
@@ -731,8 +768,10 @@ converted). So is an English run, with two exceptions, listed apart with their r
 written because the first printing prints a condition rubric for the same condition before the
 same phrase, matched by the same entry of `conditions.yaml` (the same label, worded otherwise),
 whose conditional in the shared file gates the phrase where it is said; and `navigation`, the
-words of a rubric that only says where to continue (`navigation: true`), whose conditional does
-that and takes no note. Only the rubric's own words are exempt, not the rest of its segment; a
+words of a rubric that only says where to continue (`navigation: true`, or `moved: true`), whose
+conditional does that and takes no note. A navigation rubric's words are never written, so they
+are always listed as transformed: where they seem to stand in the stream they are the next text's
+words, which the rubric quotes ("Continue: 'The sprout of David'"), and are not matched there. Only the rubric's own words are exempt, not the rest of its segment; a
 condition rubric the first printing does not gate so is missing, like any other words, and so
 is a later printing's condition rubric for the same condition that says something else, if it
 were not kept as the printing's own label (URNs, above). A later printing's other English is

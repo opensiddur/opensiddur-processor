@@ -76,6 +76,46 @@ class TestMarkedVerses(unittest.TestCase):
         self.assertEqual(marked_verses(quoted), {("B", 7): {(2, 0): psalm}, ("A", 1): {(3, 0): exodus}})
 
 
+    def test_a_verse_ending_a_run_of_verses_is_marked_in_the_text_the_run_names(self):
+        # Psalm 115:18 ends Ashrei too, earlier in the book; the text named bible:psalms/115/12-18
+        # marks it, so that a transclusion of the run resolves
+        verse = T + "bible:psalms/115/18"
+        quoted = {verse: [(True, "Ashrei", 1, (9, 0)), (True, "Hallel", 4, (6, 0))]}
+        self.assertEqual(marked_verses(quoted), {("Ashrei", 1): {(9, 0): verse}})
+        self.assertEqual(marked_verses(quoted, {(verse, "Hallel", 4)}), {("Hallel", 4): {(6, 0): verse}})
+
+
+class TestScriptureRanges(unittest.TestCase):
+    """A text named by a run of verses marks both of its end verses, as the resolver resolves a
+    transclusion of the run."""
+
+    @staticmethod
+    def files(*verses: str):
+        from opensiddur.importer.sefaria.convert import ProjectFiles
+        marks = "".join(f'<tei:milestone unit="verse" corresp="{T}bible:{v}"/>w' for v in verses)
+        return ProjectFiles({"numbers_6_22_27": (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
+            f'<tei:text><tei:body><tei:div corresp="{T}bible:numbers/6/22-27"><tei:p>{marks}</tei:p></tei:div>'
+            "</tei:body></tei:text></tei:TEI>")})
+
+    def test_both_end_verses_marked_in_order_pass(self):
+        from opensiddur.importer.sefaria.convert import check_scripture_ranges
+        check_scripture_ranges(self.files("numbers/6/22", "numbers/6/23", "numbers/6/27"), "p")
+
+    def test_a_missing_or_misordered_end_verse_is_an_error(self):
+        from opensiddur.importer.sefaria.convert import check_scripture_ranges
+        with self.assertRaisesRegex(ConvertError, "numbers/6/22"):
+            check_scripture_ranges(self.files("numbers/6/23", "numbers/6/27"), "p")
+        with self.assertRaisesRegex(ConvertError, "before its first"):
+            check_scripture_ranges(self.files("numbers/6/27", "numbers/6/22"), "p")
+
+    def test_the_ends_are_split_as_the_resolver_splits_a_range(self):
+        from opensiddur.importer.sefaria.convert import range_ends
+        self.assertEqual(range_ends(T + "bible:numbers/6/22-27"), {T + "bible:numbers/6/22", T + "bible:numbers/6/27"})
+        self.assertEqual(range_ends(T + "bible:numbers/6"), set())
+        self.assertEqual(range_ends(T + "prayer:shema-yisrael"), set())
+
+
 class TestWholeQuotation(unittest.TestCase):
     """A verse milestone marks a whole verse: a partial or imprecise quotation gets none."""
     URN = T + "bible:jonah/2/8"
@@ -1052,9 +1092,10 @@ inside:
         self.assertEqual(transformed_segments(plan), {"Amidah": {("en", 2): [
             (("during", "the", "ten", "days", "of", "penitence", "continue", "at", "the", "asterisk", "below"), "navigation")]}})
         report = (self.root / "out" / f"sefaria_{WORK.key}_report.md").read_text()
-        # (the words the Ten Days' own label shares are found there; the rest is listed, with the reason)
-        self.assertIn("en 2: missing 'continue at' [navigation]", report)
-        self.assertIn("en 2: missing 'asterisk below' [navigation]", report)
+        # (whole, though the Ten Days' own label shares some of its words: a navigation rubric is
+        # never written, so its words are never found)
+        self.assertIn("en 2: missing 'during the ten days of penitence continue at the asterisk below' [navigation]",
+                      report)
         (stem,) = [p.stem for p in (self.root / "project" / WORK.projects["en"]).glob("*.xml") if p.stem.startswith("attah")]
         en = self.read("en", stem)
         conditionals = en.xpath("//j:conditional", namespaces=NS)

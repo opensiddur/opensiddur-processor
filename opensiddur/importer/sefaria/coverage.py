@@ -663,6 +663,20 @@ def _split_run(run: tuple[str, ...], rubrics: Collection[tuple[tuple[str, ...], 
     return pieces
 
 
+def unmatch_navigation(segment: tuple[str, ...], matched: list[bool],
+                       rubrics: Collection[tuple[tuple[str, ...], str]]) -> None:
+    """A navigation rubric's words are never written (its conditional says where to continue),
+    so where they seem to stand in the stream they are the next text's words that the rubric
+    quotes ("Continue: 'The sprout of David'"): they are taken as not found, and so reported as
+    transformed (``navigation``), never matched."""
+    for words_, reason in rubrics:
+        if reason != "navigation" or not words_:
+            continue
+        for start in range(len(segment) - len(words_) + 1):
+            if segment[start:start + len(words_)] == words_:
+                matched[start:start + len(words_)] = [False] * len(words_)
+
+
 def check_plan(plan: WorkPlan, project_directory: Path = PROJECT_DIRECTORY,
                projects: Projects | None = None) -> Coverage:
     """:func:`check_work` for a work as planned: its leaves as placed, its borrowed leaves set
@@ -711,6 +725,7 @@ def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | No
             coverage.checked[segment.lang] += 1
             matched = streams[segment.lang].align(segment.words)
             rubrics = in_transformed.get((segment.lang, segment.index), ()) if segment.lang == "en" else ()
+            unmatch_navigation(segment.words, matched, rubrics)
             for run in missing_runs(segment, matched):
                 for piece, reason in _split_run(run, rubrics, len(segment.words)):
                     found = Missing(work.key, leaf.path, segment.lang, segment.index, segment.kind, piece,

@@ -292,6 +292,16 @@ class TestCheckWork(unittest.TestCase):
         self.assertEqual([(m.lang, m.index, m.words) for m in coverage.missing],
                          [("he", 2, ("מלך", "ח", "וקם")), ("en", 2, ("living", "and", "everlasting", "king"))])
 
+    def test_a_navigation_rubric_that_quotes_the_text_after_it_is_never_found_there(self):
+        # "Continue: 'I give thanks'": the words stand in the place, as the next text's, but the
+        # rubric is not written; it is transformed, never matched
+        leaf = self.leaf(he=("<b>מוֹדֶה אֲנִי</b> לְפָנֶיךָ", ""), en=("I give thanks before You", "Continue: I give thanks"))
+        rubric = ("continue", "i", "give", "thanks")
+        transformed = {"L": {("en", 2): [(rubric, "navigation")]}}
+        coverage = check_work(WORK, [leaf], {"L": "place"}, set(), self.root, transformed=transformed)
+        self.assertEqual(coverage.missing, [])
+        self.assertEqual([(m.index, m.words, m.reason) for m in coverage.transformed], [(2, rubric, "navigation")])
+
     def test_a_footnote_is_looked_for_in_the_standoff_notes(self):
         he = self.root / WORK.projects["en"]
         write(he, "modeh.xml",

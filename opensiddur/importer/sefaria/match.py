@@ -687,15 +687,20 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
                 # The verses, then another text the collection names (Vayechulu, then Magen
                 # Avot): cut where it opens.
                 run, end = walked
-                count = 0
+                # The phrase boundaries near where the verses end, the nearest first: the last
+                # words of a verse lined as a phrase of their own (Numbers 29:13's תְּמִימִם יִהְיוּ)
+                # end the run, not open the text after it.
+                count, near = 0, []
                 for j, phrase in enumerate(phrase_words[:-1]):
                     count += len(phrase)
-                    if abs(count - end) <= VERSE_RUN_SLACK and any(
-                            not u.startswith(TEXT_PREFIX + "bible:") for u in lookup(index, block_words[count:])):
-                        # (Not more verses: verses after verses are a collage, one text.)
-                        return Resolution(run, [f"the verses {run}, then another text"], j + 1)
+                    if abs(count - end) <= VERSE_RUN_SLACK:
+                        near.append((abs(count - end), j, count))
                     if count > end + VERSE_RUN_SLACK:
                         break
+                for _, j, count in sorted(near):
+                    if any(not u.startswith(TEXT_PREFIX + "bible:") for u in lookup(index, block_words[count:])):
+                        # (Not more verses: verses after verses are a collage, one text.)
+                        return Resolution(run, [f"the verses {run}, then another text"], j + 1)
             evidence.append(f"opens with the verse {urn}; a liturgical text, not that verse")
             return Resolution(None, evidence)
         first_verse = (index.incipit_of.get(f"{urn}/1") or index.incipit_of.get(f"{urn}/1/a") or ())[:INCIPIT_WORDS]
@@ -808,13 +813,21 @@ MAX_VERSE_WORDS = 80
 
 
 def _words_end(closing: list[str], block_words: list[str], start: int) -> int | None:
-    """Where ``closing`` ends in the block, looking from ``start``: the first place it agrees."""
+    """Where ``closing`` ends in the block, looking from ``start``: the first place it agrees --
+    or, of the places overlapping that one, the place it agrees best. A window a word early
+    agrees well enough too (Numbers 28:19's last words, שָׁנָה תְּמִימִם יִהְיוּ לָכֶם, against the
+    book's בְּנֵי שָׁנָה תְּמִימִים יִהְיוּ), and would end the verse a word short of its end."""
     if len(closing) < VERSE_OPENING_WORDS:
         return None
-    for at in range(start, min(len(block_words), start + MAX_VERSE_WORDS) - len(closing) + 1):
-        if SequenceMatcher(None, closing, block_words[at:at + len(closing)],
-                           autojunk=False).ratio() >= VERSE_OPENING_AGREEMENT:
-            return at + len(closing)
+    last = min(len(block_words), start + MAX_VERSE_WORDS) - len(closing)
+
+    def agreement(at: int) -> float:
+        return SequenceMatcher(None, closing, block_words[at:at + len(closing)], autojunk=False).ratio()
+
+    for at in range(start, last + 1):
+        if agreement(at) >= VERSE_OPENING_AGREEMENT:
+            best = max(range(at, min(at + len(closing) - 1, last) + 1), key=lambda k: (agreement(k), -k))
+            return best + len(closing)
     return None
 
 
@@ -1991,6 +2004,7 @@ def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = No
     first its first verse. Of verses worded alike, the one after the verse found before is
     taken, or else the one in the chapter of ``urn``, the text's own, where it is scripture."""
     chapter = _chapter_of(urn) if urn else None
+    text_urn = urn or ""
     places = verse_places(block)
     place_words = [words(text) for _, text in places]
     found: dict[tuple[int, int], str] = {}
@@ -2032,9 +2046,32 @@ def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = No
             verses = verses & {_following_verse(list(found.values())[-1])} or verses
         if len(verses) > 1 and chapter:
             verses = {verse for verse in verses if _chapter_of(verse) == chapter}
+        if len(verses) > 1 and text_urn:
+            # Verses worded alike in one chapter (Numbers 6:1 and 6:22, both וַיְדַבֵּר יְהוָה אֶל
+            # מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל): the one inside the text's own run of verses.
+            verses = {verse for verse in verses if in_verse_range(verse, text_urn)} or verses
         if len(verses) == 1:
             found[places[start][0]] = verses.pop()
     return _opened_inside(found, places, index)
+
+
+def verse_range(urn: str) -> tuple[str, int, int] | None:
+    """A ``bible:`` run of verses in one chapter as (chapter, first, last): ``bible:numbers/6/22-27``
+    -> (``bible:numbers/6``, 22, 27); None for anything else."""
+    namespace, path = _namespace_and_path(urn)
+    if namespace != "bible" or len(path) != 3 or "-" not in path[2]:
+        return None
+    first, _, last = path[2].partition("-")
+    if not (first.isdigit() and last.isdigit()):
+        return None
+    return urn.rsplit("/", 1)[0], int(first), int(last)
+
+
+def in_verse_range(verse: str, urn: str) -> bool:
+    """Whether the verse ``verse`` is one of the run of verses ``urn`` (:func:`verse_range`)."""
+    found = verse_range(urn)
+    head, _, number = verse.rpartition("/")
+    return found is not None and head == found[0] and number.isdigit() and found[1] <= int(number) <= found[2]
 
 
 def _short_whole_verse(urn: str, following: list[str], index: IncipitIndex) -> bool:

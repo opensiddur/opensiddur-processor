@@ -85,6 +85,27 @@ class TestVerseRun(unittest.TestCase):
         self.assertEqual([(r.block, r.urn) for r in outcome.records.values()][0], (1, T + "bible:psalms/1"))
         self.assertEqual(sorted(r.block for r in outcome.records.values()), [1, 5])
 
+    def test_a_verses_last_words_lined_apart_end_the_run_not_open_the_text_after_it(self):
+        # Numbers 29:13's תְּמִימִם יִהְיוּ, a phrase of its own before ומנחתם ונסכיהם: a text the
+        # collection opens with those words too must not take them from the verse
+        index = verses_index(3)  # (a third verse, so that the two are not the whole chapter)
+        unknown = [u.replace("<b>", "").replace("</b>", "") for u in UNKNOWN]
+        index.add(T + "prayer:zeh", words(" ".join(unknown)))
+        index.add(T + "prayer:acher", words(" ".join(["וּבְתוֹרָתוֹ יֶהְגֶּה", *unknown])))
+        block = items(f"<b>אַשְׁרֵי</b> {VERSES[0].split(' ', 1)[1]}", "כִּי אִם בְּתוֹרַת יְהֹוָה חֶפְצוֹ",
+                      "וּבְתוֹרָתוֹ יֶהְגֶּה", *unknown)
+        outcome = decide([("L", block)], index)
+        found = sorted((r.block, r.urn) for r in outcome.records.values())
+        self.assertEqual(found[0], (1, T + "bible:psalms/1/1-2"))
+        self.assertEqual(found[1][0], 4)
+
+    def test_a_verses_closing_ends_where_it_agrees_best(self):
+        from opensiddur.importer.sefaria.match import _words_end
+        # Numbers 28:19 ends שָׁנָה תְּמִימִם יִהְיוּ לָכֶם; a window a word early agrees well enough
+        closing = ["שנה", "תממם", "יה", "לכם"]
+        block = ["ושבעה", "כבשם", "בנ", "שנה", "תממם", "יה", "לכם", "ומנחתם"]
+        self.assertEqual(_words_end(closing, block, 0), 7)
+
     def test_a_single_verse_is_not_a_run(self):
         self.assertIsNone(verse_run(T + "bible:psalms/1/2", words(VERSES[1]), verses_index()))
 
@@ -623,6 +644,18 @@ class TestScriptureVerses(unittest.TestCase):
                                      f"שִׁבְעַת יָמִים: {alike} שְׁלֹשָׁה עָשָׂר:") if isinstance(i, TextBlock)]
         self.assertEqual(scripture_verses(block, index, T + "bible:numbers/29/12-13"),
                          {(0, 0): T + "bible:numbers/29/12", (0, 2): T + "bible:numbers/29/13"})
+
+    def test_of_verses_worded_alike_in_a_chapter_the_one_in_the_texts_run_is_taken(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Numbers 6:1 and 6:22 both open וַיְדַבֵּר יְהוָה אֶל מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל
+        alike = "וַיְדַבֵּר יְהוָה אֶל מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל אַהֲרֹן וְאֶל בָּנָיו"
+        index = IncipitIndex()
+        index.add(T + "bible:numbers/6/1", words(alike))
+        index.add(T + "bible:numbers/6/22", words(alike))
+        (block,) = [i for i in items("<b>וַיְדַבֵּר</b> יְהֹוָה אֶל מֹשֶׁה לֵאמֹר", "דַבֵּר אֶל אַהֲרֹן וְאֶל בָּנָיו")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index, T + "bible:numbers/6/22-27"),
+                         {(0, 0): T + "bible:numbers/6/22"})
 
     def test_a_half_verse_found_first_is_still_its_verse_from_a_full_incipit(self):
         from opensiddur.importer.sefaria.match import scripture_verses

@@ -214,6 +214,20 @@ class TestNoteCondition(AnnotationHarness):
         self.assertFalse(root.xpath('//j:condition | //tei:note//tei:fs', namespaces=NS))
         self.assertEqual(self.note_texts(root), ['Weekday note'] * 2)
 
+    def test_the_conditions_place_leaves_no_blank_line(self):
+        """An indented note's condition, stripped, must not join the whitespace either side of
+        it into a blank line: TeX reads one as a paragraph break, which a heading's note
+        (an argument that may not hold \\par) cannot take."""
+        self.contexts()
+        self.write('en', 'notes.xml',
+                   f'<tei:note type="commentary" target="{URN}one">\n      {condition()}\n'
+                   '      <tei:p>Weekday note</tei:p>\n    </tei:note>', notes=True)
+        notes = self.compile().xpath('.//tei:body//tei:note', namespaces=NS)
+        self.assertEqual(len(notes), 2)
+        for note in notes:
+            text = etree.tostring(note, encoding='unicode')
+            self.assertNotRegex(text, r'\n[ \t]*\n')
+
     def test_combinators(self):
         for wrapper, value, expected in (
             ('none', 'false', ['On', 'Undeclared']),

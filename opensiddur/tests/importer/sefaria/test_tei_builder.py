@@ -1594,3 +1594,144 @@ class TestMovedOptionalPassage(unittest.TestCase):
         self.assertEqual(inside[0].get("corresp"), T + "metsudah:amidah/tefillah/opening/3")
         self.assertEqual(end.xpath("following-sibling::tei:milestone[@corresp][1]/@corresp", namespaces=NS),
                          [T + "metsudah:amidah/tefillah/opening/4"])
+
+
+# The fast-day Minchah: the book prints Aneinu once, inside Shema Koleinu, with the Chazzan's seal
+# after it; after Geulah it says the Chazzan says Aneinu there, as a blessing of its own.
+FAST_MINCHAH = {"all": [{"holiday-aggregate": {"minor-fast": True}}, {"service-time": {"minha": True}}]}
+READER_ANEINU = {"all": [FAST_MINCHAH, {"recitation": {"repetition": True}}, {"quorum": {"minyan": True}}]}
+SILENT_ANEINU = {"all": [FAST_MINCHAH, {"recitation": {"repetition": False}}]}
+GEULLAH, REFUAH = T + "prayer:amidah/geullah", T + "prayer:amidah/refuah"
+TEFILLAH_OPENING, TEFILLAH_SEAL = T + "prayer:amidah/tefillah/opening", T + "prayer:amidah/tefillah/seal"
+ANEINU, ANEINU_SEAL = T + "prayer:amidah/aneinu/opening", T + "prayer:amidah/aneinu/seal"
+MINCHAH_LEAF = (
+    ("<b>רְאֵה</b> נָא בְעָנְיֵנוּ", "Look upon our affliction"),
+    ("", "<small>(On Fast Days, the Chazzan says “Answer us” and concludes, “Blessed are . . . Who responds "
+         "at times of trouble.”)</small>"),
+    ("<b>רְפָאֵנוּ</b> יְהֹוָה וְנֵרָפֵא", "Heal us"),
+    ("<b>שְׁמַע</b> קוֹלֵנוּ", "Hear our voice"),
+    ("", "<small>On Fast days during Mincha, the following petition is added here:</small>"),
+    ("<b>עֲנֵנוּ</b> יְהֹוָה עֲנֵנוּ", "Answer us"),
+    ("", "<small>Continue: “for You hear the prayers.” The Chazzan, however, concludes:</small>"),
+    ("<b>בָּרוּךְ</b> אַתָּה יְהֹוָה הָעוֹנֶה לְעַמּוֹ יִשְׂרָאֵל בְּעֵת צָרָה", "Blessed are You"),
+    ("<b>כִּי</b> אַתָּה שׁוֹמֵעַ תְּפִלַּת כָּל פֶּה", "for You hear"),
+)
+
+
+def aneinu_table():
+    from opensiddur.importer.sefaria.conditions import Conditions, RubricCondition
+    return Conditions(rubrics=(
+        RubricCondition(re.compile("^On Fast days during Mincha"), SILENT_ANEINU),
+        RubricCondition(re.compile(r"^\(On Fast Days, the Chazzan says .Answer us."), READER_ANEINU,
+                        says=(ANEINU, ANEINU_SEAL)),
+        RubricCondition(re.compile(r"^Continue: .for You hear the prayers\.. The Chazz?an, however, concludes:"),
+                        READER_ANEINU, navigation=True, moved=True),
+    ))
+
+
+class Settings:
+    """Declared feature values, as the compiler's settings lookup gives them."""
+
+    def __init__(self, **values):
+        self.values = values
+
+    def get_active_setting(self, fs_type, feature_name):
+        return self.values.get(f"{fs_type.removeprefix('opensiddur:')}/{feature_name}")
+
+
+def said(body, settings) -> list[str]:
+    """The transclusions a place says under ``settings``, in order: those every conditional around
+    them decides true."""
+    from opensiddur.exporter.condition_eval import (
+        TriState,
+        evaluate_condition,
+        parse_condition_element,
+    )
+    open_: dict[str, bool] = {}
+    out = []
+    for element in body.iter():
+        name = etree.QName(element).localname
+        if name == "conditional":
+            open_[element.get(XML_ID)] = evaluate_condition(parse_condition_element(element), settings) is TriState.TRUE
+        elif name == "endConditional":
+            open_.pop(element.get("target").lstrip("#"))
+        elif name == "transclude" and all(open_.values()):
+            out.append(element.get("target"))
+    return out
+
+
+class TestTheChazzansAneinu(unittest.TestCase):
+    URNS = (GEULLAH, REFUAH, TEFILLAH_OPENING, ANEINU, ANEINU_SEAL, TEFILLAH_SEAL)
+
+    def place(self, lang="en", segments=MINCHAH_LEAF, **kwargs):
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in segments), tuple(e for _, e in segments))
+        items = divide(align_leaf(leaf).pairs)
+        texts = [i for i in items if isinstance(i, TextBlock)]
+        self.assertEqual(len(texts), len(self.URNS))
+        urns = {id(b): u for b, u in zip(texts, self.URNS)}
+        return parse(leaf_body(T + "siddur:x", ("L", "L"), items, urns, lang, Notes("n"),
+                               conditions=aneinu_table(), **kwargs))
+
+    def test_the_chazzan_says_aneinu_and_its_seal_after_geulah_and_the_silent_prayer_inside_shema_koleinu(self):
+        body = self.place()
+        fast = {"holiday-aggregate/minor-fast": True, "service-time/minha": True, "quorum/minyan": True}
+        self.assertEqual(said(body, Settings(**fast, **{"recitation/repetition": True})),
+                         [GEULLAH, ANEINU, ANEINU_SEAL, REFUAH, TEFILLAH_OPENING, TEFILLAH_SEAL])
+        self.assertEqual(said(body, Settings(**fast, **{"recitation/repetition": False})),
+                         [GEULLAH, REFUAH, TEFILLAH_OPENING, ANEINU, TEFILLAH_SEAL])
+        ordinary = {"holiday-aggregate/minor-fast": False, "service-time/minha": True}
+        for repetition in (True, False):
+            self.assertEqual(said(body, Settings(**ordinary, **{"recitation/repetition": repetition})),
+                             [GEULLAH, REFUAH, TEFILLAH_OPENING, TEFILLAH_SEAL])
+
+    def test_the_rubric_after_geulah_is_the_note_of_the_chazzans_aneinu(self):
+        body = self.place()
+        first = body.xpath("//j:conditional", namespaces=NS)[0]
+        self.assertIn("the Chazzan says", "".join(first.xpath("tei:note", namespaces=NS)[0].itertext()))
+        # the seal's rubric, which says to continue with כי אתה שומע, is navigation: not written
+        self.assertNotIn("however, concludes", "".join(body.itertext()))
+        self.assertEqual(body.xpath("count(//j:transclude[@target=$u])", u=ANEINU_SEAL, namespaces=NS), 1)
+
+    def test_a_volume_that_prints_no_seal_says_aneinu_alone(self):
+        segments = tuple(s for k, s in enumerate(MINCHAH_LEAF) if k not in (6, 7))
+        self.URNS = (GEULLAH, REFUAH, TEFILLAH_OPENING, ANEINU, TEFILLAH_SEAL)
+        body = self.place(segments=segments, printed={GEULLAH, REFUAH, TEFILLAH_OPENING, ANEINU, TEFILLAH_SEAL})
+        fast = {"holiday-aggregate/minor-fast": True, "service-time/minha": True, "quorum/minyan": True,
+                "recitation/repetition": True}
+        self.assertEqual(said(body, Settings(**fast)), [GEULLAH, ANEINU, REFUAH, TEFILLAH_OPENING, TEFILLAH_SEAL])
+
+    def test_the_seal_its_rubric_opens_is_said_after_geulah_alone(self):
+        # The rubric before the seal opens the seal's block (``leading``), as the weekday siddur
+        # prints it: still not written there.
+        from opensiddur.importer.sefaria.tei_builder import leaf_body
+        leaf = Leaf(("L",), (("L", "L"),), tuple(h for h, _ in MINCHAH_LEAF), tuple(e for _, e in MINCHAH_LEAF))
+        items = divide(align_leaf(leaf).pairs)
+        rubric = items[-3]
+        seal = items[-2]
+        lead = rubric.pairs[0]
+        seal = TextBlock(seal.head, [lead, *seal.pairs])
+        items = [*items[:-3], seal, items[-1]]
+        texts = [i for i in items if isinstance(i, TextBlock)]
+        urns = {id(b): u for b, u in zip(texts, self.URNS)}
+        body = parse(leaf_body(T + "siddur:x", ("L", "L"), items, urns, "en", Notes("n"),
+                               conditions=aneinu_table(), leading={id(seal): lead}))
+        self.assertEqual(body.xpath("count(//j:transclude[@target=$u])", u=ANEINU_SEAL, namespaces=NS), 1)
+        self.assertNotIn("however, concludes", "".join(body.itertext()))
+
+    def test_a_rubric_that_says_texts_the_volume_does_not_print_is_an_error(self):
+        from opensiddur.importer.sefaria.conditions import ConditionsError
+        with self.assertRaises(ConditionsError):
+            self.place(printed={GEULLAH, REFUAH, TEFILLAH_OPENING, TEFILLAH_SEAL})
+
+
+class TestARunsEndVerseInsideAPhrase(unittest.TestCase):
+    def test_the_next_verse_of_a_run_opens_where_the_verse_before_ends(self):
+        # Song of Songs 3:7-8 in a paragraph, with no sof pasuq between the verses
+        (block,) = blocks([("<b>אַחַת</b> שְׁתַּיִם שָׁלֹשׁ אַרְבַּע חָמֵשׁ שֵׁשׁ", "One two three four five six")])
+        first, second = T + "bible:song_of_songs/3/7", T + "bible:song_of_songs/3/8"
+        xml = text_body(T + "bible:song_of_songs/3/7-8", block, [1], "he", Notes("note"), (), {(0, 0): first},
+                        {first: 3, second: 3}, verse_texts={second: tuple(words("אַרְבַּע חָמֵשׁ שֵׁשׁ"))},
+                        pending_verses=(second,))
+        marks = [m.get("corresp") for m in parse(xml).xpath("//tei:milestone[@unit='verse']", namespaces=NS)]
+        self.assertEqual(marks, [first, second, None])

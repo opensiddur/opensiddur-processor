@@ -48,6 +48,15 @@ alternatives, as ``j:conditional``.
 A rubric entry with ``navigation: true`` says where to continue ("During the Ten Days of
 Penitence, continue at the asterisk (*) below"): its conditional does that, and takes no note.
 
+A rubric between texts may name texts the book prints elsewhere that are said where it stands
+(``says``: "On Fast Days, the Chazzan says 'Answer us' and concludes, 'Blessed are . . . Who
+responds at times of trouble.'", after Geulah): its conditional holds their transclusions -- those
+the volume prints -- with its words as the note, and gates nothing else. A rubric with ``moved:
+true`` opens a text printed where the book's layout puts it but said where a ``says`` rubric
+names it ("Continue: 'for You hear the prayers.' The Chazzan, however, concludes:", before the
+Chazzan's seal inside Shema Koleinu): it is a navigation rubric, and neither it nor the text's
+transclusion is written there.
+
 A rubric entry may say how far it governs: by default the next text (between texts) or the
 passage to the next rubric (inside one); with ``section: true``, everything to the next heading,
 or, with ``until``, to the rubric that matches it. With ``instead_of_previous: true`` (between
@@ -155,6 +164,13 @@ class RubricCondition:
     count: int = 0
     #: the rubric says where to continue, which the conditional does: it takes no note
     navigation: bool = False
+    #: between texts, the texts (URNs) the rubric says are said here, though the book prints them
+    #: elsewhere ("On Fast Days, the Chazzan says 'Answer us' and concludes ..."): its conditional
+    #: holds their transclusions, its words the note, and the next text is not gated
+    says: tuple[str, ...] = ()
+    #: the text the rubric opens is said where a rubric that ``says`` it stands, not here: neither
+    #: the rubric (a navigation rubric) nor the text's transclusion is written here
+    moved: bool = False
 
     def same_entry(self, other: Any) -> bool:
         """Whether ``other`` is this entry: two rubrics matched by one entry are wordings of one
@@ -291,6 +307,10 @@ class Conditions:
                 | {gate.leaf for gate in self.leaves} | {insertion.leaf for insertion in self.insertions}
                 | {name for entry in self.inside for name in (entry.leaf, entry.into)})
 
+    def said_texts(self) -> set[str]:
+        """The texts a rubric says are said where it stands (``says``), though printed elsewhere."""
+        return {urn for rubric in self.rubrics for urn in rubric.says}
+
     def is_paratext(self, english: str) -> bool:
         text = _rubric_text(english)
         return any(p.search(text) for p in self.paratext)
@@ -385,7 +405,12 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
                                        bool(entry.get("until_included")),
                                        str(entry.get("source") or ""), str(entry.get("otherwise_source") or ""),
                                        tuple(str(leaf) for leaf in entry.get("leaves") or ()),
-                                       int(entry.get("count") or 0), bool(entry.get("navigation"))))
+                                       int(entry.get("count") or 0),
+                                       bool(entry.get("navigation")) or bool(entry.get("moved")),
+                                       _urns(entry.get("says"), where), bool(entry.get("moved"))))
+        if rubrics[-1].says and (section or rubrics[-1].instead_of_previous or rubrics[-1].count
+                                 or rubrics[-1].through or rubrics[-1].navigation):
+            raise ConditionsError(f"{where}: a rubric that says texts governs only them")
     labels, inline = [], []
     for kind, found in (("labels", labels), ("inline", inline)):
         for n, entry in enumerate(data.get(kind) or (), start=1):
@@ -470,6 +495,15 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
     return Conditions(tuple(rubrics), tuple(labels), tuple(inline), tuple(replacements), directives,
                       tuple(leaves), tuple(texts), translations=tuple(translations), insertions=tuple(insertions),
                       paratext=paratext_rubrics, paratext_when=paratext_when, inside=tuple(inside), kept_asterisks=kept)
+
+
+def _urns(value: Any, where: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.startswith("urn:x-opensiddur:text:")
+                                              for v in value):
+        raise ConditionsError(f"{where}: says takes a list of text URNs")
+    return tuple(value)
 
 
 def _pattern(text: Any, where: str) -> re.Pattern[str]:

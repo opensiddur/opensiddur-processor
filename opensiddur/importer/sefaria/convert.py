@@ -34,10 +34,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from lxml import etree
 
 from opensiddur.common.constants import OUTPUT_DIRECTORY, PROJECT_DIRECTORY
 from opensiddur.common.urn_registry import REGISTRY_DIRECTORY
 from opensiddur.common.validate_names import Spellings
+from opensiddur.exporter.urn import split_range
 from opensiddur.importer.sefaria.align import (
     Alignment,
     Pair,
@@ -177,6 +179,10 @@ class WorkPlan:
     verse_texts: dict[str, tuple[str, ...]] = field(default_factory=dict)
     #: the English titles the choices give their texts (``equivalents.yaml`` title), by URN
     titles: dict[str, str] = field(default_factory=dict)
+    #: for a text named by its run of verses, the verse ending the run where no place a verse
+    #: opens holds it (inside a phrase, with no sof pasuq before it): (leaf, block) -> verse URNs,
+    #: marked where the verse before ends and its words open (``tei_builder.text_body``)
+    pending_verses: dict[tuple[str, int], tuple[str, ...]] = field(default_factory=dict)
 
     def record(self, leaf_path: str, block: TextBlock) -> TextRecord:
         return self.decisions.records[(self.work.key, leaf_path, block.first_index)]
@@ -236,6 +242,10 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
     # verse milestone marks a whole verse: a quotation that leaves the verse for words of its own
     # (a selichah's line ending with a verse's first half), or misquotes it (``misquoted``), gets none.
     quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]] = {}
+    # (the verses that begin and end a text named by its run of verses, there)
+    ends: set[tuple[str, str, int]] = set()
+    # (the texts named by a run of verses: (leaf, block) -> URN)
+    runs: dict[tuple[str, int], str] = {}
     for leaf, leaf_items in items.items():
         for block in leaf_items:
             if not isinstance(block, TextBlock):
@@ -247,21 +257,36 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
             places = verse_places(block)
             order = {place: i for i, (place, _) in enumerate(places)}
             place_words = [words(text) for _, text in places]
-            for place, urn in sorted(scripture_verses(block, index, record.urn).items()):
+            found_verses = scripture_verses(block, index, record.urn)
+            run = split_range(record.urn) if range_ends(record.urn) else None
+            if run is not None:
+                runs[(leaf, block.first_index)] = record.urn
+            if run is not None and places and run[0] not in found_verses.values():
+                # A text named by its run of verses opens with the run's first verse, as the
+                # matcher found it (a verse worded like others, Numbers 6:22's וַיְדַבֵּר יְהוָה אֶל
+                # מֹשֶׁה לֵּאמֹר, or shorter than an incipit, Exodus 20:8): it is marked there.
+                found_verses[places[0][0]] = run[0]
+            for place, urn in sorted(found_verses.items()):
                 if urn == record.urn or record.urn.startswith(urn + "/") or urn.startswith(record.urn + "/"):
                     continue  # the text is that verse (or chapter): its URN is already on the division
                 if not whole_quotation(urn, place_words[order[place]:], index, equivalents, leaf):
                     continue
                 english = bool(plain_text(phrases[place[0]].en).strip())
                 quoted.setdefault(urn, []).append((english, leaf, block.first_index, place))
-    verses = marked_verses(quoted)
-    lengths = {urn: n for found in verses.values() for urn in found.values()
-               if (n := verse_length(urn, index)) is not None}
-    texts = {urn: index.own_opening(urn) for found in verses.values() for urn in found.values()
-             if urn in index.incipit_of}
+                if urn in range_ends(record.urn):
+                    ends.add((urn, leaf, block.first_index))
+    verses = marked_verses(quoted, ends)
+    # A run's end verse no place holds (Song of Songs 3:8, opening inside the Siddur Ashkenaz's
+    # paragraph with no sof pasuq before it) and no other text marks: marked where it opens.
+    marked = {urn for found in verses.values() for urn in found.values()}
+    pending = {key: tuple(sorted(u for u in range_ends(urn) if u not in marked)) for key, urn in runs.items()}
+    pending = {key: found for key, found in pending.items() if found}
+    wanted = marked | {u for found in pending.values() for u in found}
+    lengths = {urn: n for urn in wanted if (n := verse_length(urn, index)) is not None}
+    texts = {urn: index.own_opening(urn) for urn in wanted if urn in index.incipit_of}
     return WorkPlan(work, source, structure, alignments, items, decisions, verses, lengths,
                     conditions, clashes, equivalents.openings(), equivalents.borrowed_for(work.key), texts,
-                    equivalents.titles())
+                    equivalents.titles(), pending)
 
 
 def whole_quotation(urn: str, place_words: list[list[str]], index: IncipitIndex, equivalents: Equivalents,
@@ -298,17 +323,70 @@ def _quotes_every_word(quoted: list[str], own: tuple[str, ...]) -> bool:
     return False
 
 
-def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]]
+def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]],
+                  ends: Collection[tuple[str, str, int]] = ()
                   ) -> dict[tuple[str, int], dict[tuple[int, int], str]]:
     """Where each verse is marked, by text (its leaf and first segment), then its place in it:
     ``quoted`` gives, for each verse in the project's order, where it is quoted -- with English
     there or not, the leaf, the text's first segment, the place. A verse, repeated even within one
-    text, is marked once: at its first place with English, or else its first."""
+    text, is marked once: at its first place with English, or else its first -- unless it begins
+    or ends a text named by its run of verses (``ends``: the verse, the text's leaf and first
+    segment), which marks it first: a transclusion of the run (``bible:numbers/6/22-27``) is
+    resolved by the milestones of its two end verses in one file."""
     verses: dict[tuple[str, int], dict[tuple[int, int], str]] = {}
     for urn, places in quoted.items():
-        _, leaf, first, place = next((p for p in places if p[0]), places[0])
+        _, leaf, first, place = next((p for p in places if (urn, p[1], p[2]) in ends),
+                                     next((p for p in places if p[0]), places[0]))
         verses.setdefault((leaf, first), {})[place] = urn
     return verses
+
+
+def range_ends(urn: str) -> set[str]:
+    """The verses that begin and end the run of verses ``urn`` names (``bible:numbers/6/22-27``:
+    6:22 and 6:27), as the resolver splits a range (``urn.split_range``); empty for any other URN."""
+    if not urn.startswith(TEXT_PREFIX + "bible:"):
+        return set()
+    try:
+        found = split_range(urn)
+    except ValueError:
+        return set()
+    return set(found) if found else set()
+
+
+TEI_NS = "http://www.tei-c.org/ns/1.0"
+
+
+def check_scripture_ranges(files: ProjectFiles, project: str) -> None:
+    """Raise :class:`ConvertError` for a text named by a run of verses (its division's
+    ``corresp``, ``bible:numbers/6/22-27``) whose file does not hold verse milestones for both
+    ends of the run, the first before the last. A transclusion of the run is resolved as a range
+    (``urn.UrnResolver.resolve_range``): by the two end verses, in one file; without them the
+    compiler fails with an unresolved target."""
+    bad: list[str] = []
+    for stem, xml in files.files.items():
+        if "bible:" not in xml:
+            continue
+        root = etree.fromstring(xml.encode("utf-8"))
+        for div in root.iter(f"{{{TEI_NS}}}div"):
+            urn = div.get("corresp") or ""
+            if not urn.startswith(TEXT_PREFIX + "bible:"):
+                continue
+            try:
+                found = split_range(urn)
+            except ValueError as exc:
+                bad.append(f"{project}/{stem}.xml: {urn}: {exc}")
+                continue
+            if found is None:
+                continue
+            start, end = found
+            marks = [m.get("corresp") for m in div.iter(f"{{{TEI_NS}}}milestone") if m.get("unit") == "verse"]
+            if start not in marks or end not in marks or marks.index(start) > marks.index(end):
+                missing = [u.rsplit(":", 1)[-1] for u in (start, end) if u not in marks]
+                bad.append(f"{project}/{stem}.xml: {urn}: " + (
+                    f"no verse milestone for {', '.join(missing)}" if missing else "its last verse is marked before its first"))
+    if bad:
+        raise ConvertError("a text named by a run of verses does not mark both of its end verses, so a "
+                           "transclusion of the run cannot be resolved:\n" + "\n".join(bad))
 
 
 def placed_rubrics(items: list[Item], conditions: Conditions) -> list[Item]:
@@ -379,7 +457,10 @@ def leading_condition(plan: WorkPlan, item: TextBlock) -> Pair | None:
     for pair in item.pairs:
         if is_phrase(pair):
             break
-        if pair.he_kind is HebrewKind.EMPTY and plan.conditions.for_rubric(plain_text(pair.en)):
+        if pair.he_kind is HebrewKind.EMPTY and (rubric := plan.conditions.for_rubric(plain_text(pair.en))):
+            if rubric.says:
+                raise ConditionsError(f"the rubric {plain_text(pair.en)!r}, which says texts are said where it "
+                                      "stands, opens a text: it must stand between texts")
             found = pair
     return found
 
@@ -388,8 +469,10 @@ def first_printing_rubrics(plan: WorkPlan) -> dict[str, str]:
     """For each text whose file may open with its condition rubric, that rubric: every printing
     of the text opens with it. A text printed elsewhere without it (Psalm 130, said in the Ten
     Days after Yishtabach and among the winter psalms on any Shabbat) is gated where it is
-    printed instead, its own file unconditional."""
-    rubrics: dict[str, set[str | None]] = {}
+    printed instead, its own file unconditional -- and so is a text a rubric says is said where
+    it stands (``conditions.yaml`` says: the Chazzan's Aneinu after Geulah), which is transcluded
+    there without the rubric it opens with where it is printed."""
+    rubrics: dict[str, set[str | None]] = {urn: {None} for urn in plan.conditions.said_texts()}
     for leaf_path, items in plan.items.items():
         for item in items:
             if isinstance(item, TextBlock):
@@ -756,7 +839,8 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             body = text_body(record.urn, item, numbers, lang, notes, tuple(variants),
                              plan.verses.get((leaf.path, item.first_index)), plan.verse_lengths,
                              plan.conditions.in_leaf(leaf.path), plan.clashes,
-                             transcluded.get(record.urn), plan.verse_texts, later.get(record.urn))
+                             transcluded.get(record.urn), plan.verse_texts, later.get(record.urn),
+                             pending_verses=plan.pending_verses.get((leaf.path, item.first_index), ()))
             written_here.add(record.urn)
             title = record.incipit if lang == "he" else english_title(leaf, item, plan.titles.get(record.urn))
             out.add(file_stem(record.urn, plan.clashes), document(document_header(work, lang, title), body, lang, notes))
@@ -780,7 +864,7 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
             notes = Notes(prefix="note")
             body = leaf_body(part_urn, titles[leaf.path], part_items, text_urns, lang, notes, declarations,
                              plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn),
-                             labels, inserted, heading=part_urn == urn)
+                             labels, inserted, heading=part_urn == urn, printed=set(first))
             out.add(file_stem(part_urn), document(document_header(work, lang, title), body, lang, notes))
     out.add("index", document(index_header(work, lang, info), index_body(work, children.get((), []), lang, gates), lang))
     return out
@@ -1154,6 +1238,7 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
     for lang in LANGUAGES:
         files = build_project(plan, lang, info)
         check_asterisks(files, plan.conditions, work.projects[lang])
+        check_scripture_ranges(files, work.projects[lang])
         pruned[lang] = write_project(files, project_directory / work.projects[lang])
         written[lang] = len(files.files)
     save_records(plan.decisions.records, urns_path)
