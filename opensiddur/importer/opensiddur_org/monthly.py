@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -116,9 +117,22 @@ def allowed_file(key: str, path: str, project_names: set[str]) -> bool:
 
 
 def logged(args: list[str], path: Path, root: Path) -> int:
+    phase = path.stem.removeprefix("opensiddur_org_")
+    print(f"Starting {phase}; retaining output in {path.name}", flush=True)
+    start = time.monotonic()
     with path.open("w", encoding="utf-8") as log:
-        result = subprocess.run(args, cwd=root, stdout=log, stderr=subprocess.STDOUT, text=True)
-    return result.returncode
+        # Keep the artifacts, but expose output immediately in Actions too. Force
+        # unbuffered Python output even when this helper is invoked outside CI.
+        with subprocess.Popen(args, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              text=True, encoding="utf-8", errors="replace", bufsize=1,
+                              env={**os.environ, "PYTHONUNBUFFERED": "1"}) as process:
+            for line in process.stdout:
+                print(line, end="", flush=True)
+                log.write(line)
+                log.flush()
+            code = process.wait()
+    print(f"Finished {phase} in {time.monotonic() - start:.1f}s (exit {code})", flush=True)
+    return code
 
 
 def prepare(root: Path, state_path: Path) -> dict:
@@ -130,13 +144,16 @@ def prepare(root: Path, state_path: Path) -> dict:
         raise RuntimeError("Only an eligible preflight can be prepared")
     output = state_path.parent
     project_directory = root / "opensiddur-projects/project"
+    print("Finding previously imported project directories", flush=True)
     old_projects = {p.name for projects in imported_projects(project_directory).values() for p in projects}
+    print(f"Found {len(old_projects)} imported projects", flush=True)
     for repo in state["repositories"]:
         directory = Path(repo["directory"])
         if (git(directory, "rev-parse", "HEAD").stdout.strip() != repo["base_sha"]
                 or git(directory, "status", "--porcelain", "--ignore-submodules=all").stdout):
             raise RuntimeError(f"Checkout changed after preflight: {directory}")
         git(directory, "switch", "-c", state["branch"])
+        print(f"Created local branch {state['branch']} in {repo['repository']}", flush=True)
     report_path = output / f"opensiddur_org_update_{state['export_date']}.md"
     status_path = output / "opensiddur_org_update_status.json"
     state.update(phase="updating", report_path=str(report_path), status_path=str(status_path))
@@ -182,6 +199,7 @@ def prepare(root: Path, state_path: Path) -> dict:
     for repo in state["repositories"]:
         if not repo["files"]:
             continue
+        print(f"Committing {len(repo['files'])} changed files and bundling {repo['repository']}", flush=True)
         directory = Path(repo["directory"])
         git(directory, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul",
             input="\0".join(repo["files"]) + "\0")
@@ -194,6 +212,7 @@ def prepare(root: Path, state_path: Path) -> dict:
         repo["bundle"] = bundle.name
     state.update(phase="prepared", draft=bool(state["review_reasons"]) or any(state["checks"].values()))
     save(state_path, state)
+    print(f"Import prepared; PRs will be {'draft' if state['draft'] else 'ready for review'}", flush=True)
     return state
 
 

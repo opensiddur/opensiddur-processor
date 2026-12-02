@@ -302,10 +302,14 @@ def update(
     on_disk = load_manifest(data_dir)
     raw = committed(data_dir / "manifest.json")
     baseline = json.loads(raw) if raw else on_disk
+    logger.info("Downloading export at %s", ref)
     result = download(upstream=upstream, ref=ref, data_dir=data_dir, fetch=fetch)
+    logger.info("Download complete: %d posts written, %d removed, %d kept",
+                len(result.written), len(result.removed), result.kept)
     current = load_manifest(data_dir)
     run = UpdateResult(result, current.get("upstream_commit_date", ""))
     run.changes = classify(baseline, current, result.out_of_scope, set(post_paths(upstream, result.commit)))
+    logger.info("Classified %d changed, new or departed posts", len(run.changes))
     if not run.changes:
         return run
     mark_stale_overrides(run.changes, decisions)
@@ -332,6 +336,7 @@ def update(
     new = [c.post_id for c in run.changes if c.kind == NEW]
     changed = [c.post_id for c in run.changes if c.kind == CHANGED]
     if new:
+        logger.info("Matching URNs for %d new posts", len(new))
         records = load_post_urns(post_urns_path) if post_urns_path else load_post_urns()
         run.redecided = [post_id for post_id in new if post_id in records]
         status = match.main(["--sourcetexts-root", str(data_dir.parent), "--project-directory", str(project_directory),
@@ -351,9 +356,11 @@ def update(
                         if line.strip()}
             run.urn_proposals = sorted(set(run.urn_proposals) | (proposed & set(new)))
     if new or changed:
+        logger.info("Converting %d new and changed posts", len(new + changed))
         run.conversion = convert_posts(data_dir, project_directory, posts=sorted(new + changed), register=True,
                                        candidates_path=CANDIDATES_PATH)
         print_run(run.conversion)
+    logger.info("Checking departed projects for removal (prune=%s)", prune)
     run.removals = remove_projects(run.changes, project_directory, prune=prune)
     return run
 

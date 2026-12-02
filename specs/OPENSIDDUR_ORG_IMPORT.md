@@ -618,6 +618,9 @@ month**, allowing time for the upstream export to land. It can also be run from
 Actions → Monthly opensiddur.org import → Run workflow. The workflow definition and
 processor code must first be merged to `main`; dispatch deliberately uses `main`.
 The orchestration is `python -m opensiddur.importer.opensiddur_org.monthly`.
+Updater and validator output streams live into the Actions console while also being
+retained in artifact logs. Each phase reports its start, elapsed time and exit code;
+post-reading, planning and conversion loops report progress every 15 seconds.
 
 **One-time configuration:** set repository secret `OPENSIDDUR_IMPORT_TOKEN` to an
 organization-approved fine-grained PAT restricted to opensiddur-processor,

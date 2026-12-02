@@ -1,7 +1,9 @@
 """Monthly orchestration against temporary Git repositories and mocked GitHub APIs."""
 
+import io
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +13,43 @@ from opensiddur.importer.opensiddur_org import monthly
 from opensiddur.tests.importer.opensiddur_org.test_download import git
 
 MODULE = "opensiddur.importer.opensiddur_org.monthly"
+
+
+class TestLiveLogging(unittest.TestCase):
+    def test_output_is_visible_before_child_exits_and_retained_on_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            acknowledgement = root / "output-seen"
+            log = root / "opensiddur_org_update.log"
+
+            class Console(io.StringIO):
+                def write(self, text):
+                    if "child stdout" in text:
+                        acknowledgement.touch()
+                    return super().write(text)
+
+            # The child cannot finish successfully until the parent has actually
+            # displayed its first line. Capturing output only after exit fails this
+            # handshake. No explicit flush tests the unbuffered child environment.
+            script = (
+                "import pathlib, sys, time\n"
+                "print('child stdout')\n"
+                "deadline = time.monotonic() + 5\n"
+                "while not pathlib.Path(sys.argv[1]).exists():\n"
+                "    if time.monotonic() > deadline: sys.exit(99)\n"
+                "    time.sleep(0.01)\n"
+                "print('child stderr', file=sys.stderr)\n"
+                "sys.exit(7)\n"
+            )
+            console = Console()
+            with mock.patch("sys.stdout", console), mock.patch.dict("os.environ", {"PYTHONUNBUFFERED": "0"}):
+                code = monthly.logged([sys.executable, "-c", script, str(acknowledgement)], log, root)
+            self.assertEqual(code, 7)
+            self.assertEqual(log.read_text(), "child stdout\nchild stderr\n")
+            self.assertIn("Starting update", console.getvalue())
+            self.assertIn("Finished update in ", console.getvalue())
+            self.assertIn("(exit 7)", console.getvalue())
+            self.assertLess(console.getvalue().index("child stdout"), console.getvalue().index("child stderr"))
 
 
 class MonthlyTestCase(unittest.TestCase):
