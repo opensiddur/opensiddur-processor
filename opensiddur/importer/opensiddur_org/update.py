@@ -279,6 +279,8 @@ class UpdateResult:
     redecided: list[int] = field(default_factory=list)
     #: Each changed or departed post's title, as last imported or as now exported.
     titles: dict[int, str] = field(default_factory=dict)
+    #: New matches (including table/row matches) whose evidence needs a person.
+    urn_proposals: list[int] = field(default_factory=list)
 
 
 def update(
@@ -292,6 +294,7 @@ def update(
     decisions: PostDecisions | None = None,
     licence_decisions: LicenceDecisions | None = None,
     post_urns_path: Path | None = None,
+    proposals_path: Path | None = None,
 ) -> UpdateResult:
     data_dir = data_dir or opensiddur_org_data_directory()
     decisions = decisions or default_post_decisions()
@@ -339,6 +342,14 @@ def update(
         for post_id in new:
             if post_id in records and post_id not in run.redecided:
                 run.decided[post_id] = f"{records[post_id].kind} {records[post_id].urn}"
+                record = records[post_id]
+                if record.kind == "existing" or record.tables or record.rows:
+                    run.urn_proposals.append(post_id)
+        proposals_path = proposals_path or PROPOSALS_PATH
+        if proposals_path.exists():
+            proposed = {json.loads(line)["post_id"] for line in proposals_path.read_text(encoding="utf-8").splitlines()
+                        if line.strip()}
+            run.urn_proposals = sorted(set(run.urn_proposals) | (proposed & set(new)))
     if new or changed:
         run.conversion = convert_posts(data_dir, project_directory, posts=sorted(new + changed), register=True,
                                        candidates_path=CANDIDATES_PATH)
@@ -352,17 +363,68 @@ def update(
 # --------------------------------------------------------------------------------------------
 
 
+def review_reasons(run: UpdateResult) -> list[dict]:
+    """One source for the report and the machine-readable readiness decision."""
+    reasons = []
+
+    def add(code: str, post_id: int, message: str) -> None:
+        reasons.append({"code": code, "post_id": post_id, "message": message})
+
+    for change in run.changes:
+        if change.kind == OVERRIDE_STALE:
+            add("stale-decision", change.post_id, f"changed since a decision about it ({change.reason}) "
+                "in `post_decisions.yaml`; review the decision, then convert it")
+    for post_id, what in sorted(run.lapsed_licences.items()):
+        add("lapsed-licence", post_id, f"the licence decision about it lapsed ({what}); decide again "
+            "in `licence_decisions.yaml`")
+    conversion = run.conversion
+    if conversion is not None:
+        for post_id, error in conversion.failed.items():
+            add("conversion-failed", post_id, f"failed: {error}")
+        for post_id, why in conversion.skipped.items():
+            add("conversion-skipped", post_id, f"not converted: {why}")
+        for plan in conversion.plans:
+            if plan.candidates:
+                add("unregistered-contributor", plan.post.post_id,
+                    f"unregistered contributors; review `{CANDIDATES_PATH.name}`")
+            if plan.post.post_id in conversion.converted:
+                for lang, why in sorted(plan.skipped_columns.items()):
+                    add("column-skipped", plan.post.post_id, f"{lang} not imported ({why})")
+        for post_id, projects in conversion.left.items():
+            add("projects-retained", post_id, f"earlier projects left as they were: {', '.join(projects)}")
+        for post_id, projects in conversion.removed.items():
+            add("projects-rejected", post_id, f"now rejected; removed {', '.join(projects)}")
+    for post_id, (before, after) in sorted(run.rows_changed.items()):
+        add("rows-changed", post_id, f"rows changed from {before} to {after}; review its row URNs "
+            "in `specs/opensiddur_org/post_urns.jsonl`")
+    for post_id in run.redecided:
+        add("returning-post", post_id, "came back with its earlier URN decision; check it against its rows")
+    for post_id in run.urn_proposals:
+        add("urn-proposal", post_id, "review its proposed URN matches in "
+            f"`{PROPOSALS_PATH.name}` and `specs/opensiddur_org/post_urns.jsonl`")
+    for removal in run.removals:
+        if not removal.pruned:
+            add("removal-retained", removal.post_id,
+                "departed projects retained" + (f": other projects refer to {', '.join(removal.blocked_by)}"
+                                               if removal.blocked_by else "; remove with `--prune`"))
+    return reasons
+
+
+def status(run: UpdateResult, report_path: Path) -> dict:
+    reasons = review_reasons(run)
+    return {"schema_version": 1, "upstream_commit": run.download.commit,
+            "report_path": str(report_path), "needs_review": bool(reasons), "review_reasons": reasons}
+
+
 def report(run: UpdateResult) -> str:
     """The run as Markdown, for the description of its pull requests."""
-    commit = run.download.commit
-
     def name(post_id: int) -> str:
         label = run.titles.get(post_id, "")
         return f"{post_id}" + (f" ({label})" if label else "")
 
     lines = [f"# opensiddur.org update: export of {run.upstream_commit_date}", "",
-             f"Upstream commit `{commit[:10]}`.", ""]
-    if not run.changes:
+             f"Upstream commit `{run.download.commit[:10]}`.", ""]
+    if not run.changes and not review_reasons(run):
         return "\n".join(lines + ["Nothing changed since the last import.", ""])
     by_kind: dict[str, list[Change]] = {}
     for change in run.changes:
@@ -370,12 +432,10 @@ def report(run: UpdateResult) -> str:
     counts = ", ".join(f"{len(by_kind.get(kind, []))} {kind}"
                        for kind in (NEW, CHANGED, OVERRIDE_STALE, LEFT_SCOPE, DELETED))
     lines += [f"Posts: {counts}.", ""]
-
-    conversion = run.conversion
-    if conversion is not None:
+    if run.conversion is not None:
         lines += ["## Converted", ""]
         for kind in (NEW, CHANGED):
-            done = [c.post_id for c in by_kind.get(kind, []) if c.post_id in conversion.converted]
+            done = [c.post_id for c in by_kind.get(kind, []) if c.post_id in run.conversion.converted]
             if done:
                 lines.append(f"- {kind}: {', '.join(name(p) for p in done)}")
         lines.append("")
@@ -383,32 +443,7 @@ def report(run: UpdateResult) -> str:
         lines += ["## URNs of new posts", "",
                   *[f"- {name(p)}: {what}" for p, what in sorted(run.decided.items())],
                   "", f"Proposals that matched existing texts are in `{PROPOSALS_PATH.name}` (in `output/`).", ""]
-
-    review: list[str] = []
-    for change in by_kind.get(OVERRIDE_STALE, []):
-        review.append(f"- {name(change.post_id)}: changed since a decision about it ({change.reason}) "
-                      "in `post_decisions.yaml`; review the decision, then convert it")
-    for post_id, what in sorted(run.lapsed_licences.items()):
-        review.append(f"- {name(post_id)}: the licence decision about it lapsed ({what}); decide again "
-                      "in `licence_decisions.yaml`")
-    if conversion is not None:
-        for post_id, error in conversion.failed.items():
-            review.append(f"- {name(post_id)}: failed: {error}")
-        for post_id, why in conversion.skipped.items():
-            review.append(f"- {name(post_id)}: not converted: {why}")
-        for plan in conversion.plans:
-            if plan.post.post_id in conversion.converted:
-                for lang, why in sorted(plan.skipped_columns.items()):
-                    review.append(f"- {name(plan.post.post_id)}: {lang} not imported ({why})")
-        for post_id, projects in conversion.left.items():
-            review.append(f"- {name(post_id)}: earlier projects left as they were: {', '.join(projects)}")
-        for post_id, projects in conversion.removed.items():
-            review.append(f"- {name(post_id)}: now rejected; removed {', '.join(projects)}")
-    for post_id, (before, after) in sorted(run.rows_changed.items()):
-        review.append(f"- {name(post_id)}: rows changed from {before} to {after}; review its row URNs "
-                      "in `specs/opensiddur_org/post_urns.jsonl`")
-    for post_id in run.redecided:
-        review.append(f"- {name(post_id)}: came back with its earlier URN decision; check it against its rows")
+    review = [f"- {name(reason['post_id'])}: {reason['message']}" for reason in review_reasons(run)]
     if review:
         lines += ["## Needs review", "", *review, ""]
 
@@ -446,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-fetch", action="store_true", help="do not fetch the upstream first")
     parser.add_argument("--report", type=Path, default=None,
                         help="where to write the report (default: output/opensiddur_org_update_<date>.md)")
+    parser.add_argument("--status-json", type=Path, default=None,
+                        help="also write structured review reasons and the report path for automation")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -457,6 +494,10 @@ def main(argv: list[str] | None = None) -> int:
     path = args.report or OUTPUT_DIRECTORY / f"opensiddur_org_update_{run.upstream_commit_date}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report(run), encoding="utf-8")
+    if args.status_json is not None:
+        args.status_json.parent.mkdir(parents=True, exist_ok=True)
+        args.status_json.write_text(json.dumps(status(run, path), ensure_ascii=False, indent=2) + "\n",
+                                    encoding="utf-8")
     print(f"Report written to {path}")
     return 1 if run.conversion is not None and run.conversion.failed else 0
 
