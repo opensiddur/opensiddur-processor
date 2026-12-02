@@ -144,6 +144,10 @@ uv run python -m opensiddur.importer.opensiddur_org.match                     # 
 uv run python -m opensiddur.importer.opensiddur_org.convert --register        # standard posts -> <title>-<author>-<date>-<lang> projects
 uv run python -m opensiddur.importer.opensiddur_org.update [--prune]          # monthly: all of the above for what the new export changed; report in output/
 ```
+The `Monthly opensiddur.org import` Actions workflow runs on the 5th at 08:17 UTC,
+or by manual dispatch. It opens paired PRs for changed repositories, ready for review
+when checks pass and no decisions remain, otherwise draft. See the scheduled-import
+section of `specs/OPENSIDDUR_ORG_IMPORT.md` for credentials, artifacts and recovery.
 Licence decisions live in `opensiddur/importer/opensiddur_org/licence_decisions.yaml`; a licence or post not
 decided there is asked about, then recorded. A decision about one post lapses when a later export updates or
 relicenses it. Decisions about single posts that the spec's rules get wrong or leave open (out of scope, a column's

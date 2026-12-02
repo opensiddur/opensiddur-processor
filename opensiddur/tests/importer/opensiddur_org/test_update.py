@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from opensiddur.importer.opensiddur_org.convert import ConvertRun
+from opensiddur.importer.opensiddur_org.convert import ConvertRun, PostPlan
 from opensiddur.importer.opensiddur_org.download import (
     CATEGORIES_PATH,
     CONTRIBUTORS_PATH,
@@ -15,6 +15,7 @@ from opensiddur.importer.opensiddur_org.download import (
     Upstream,
 )
 from opensiddur.importer.opensiddur_org.licences import LicenceDecisions
+from opensiddur.importer.opensiddur_org.parse_post import parse_post
 from opensiddur.importer.opensiddur_org.post_decisions import (
     NO_DECISIONS,
     PostDecisions,
@@ -33,8 +34,11 @@ from opensiddur.importer.opensiddur_org.update import (
     mark_stale_overrides,
     remove_projects,
     report,
+    review_reasons,
+    status,
     update,
 )
+from opensiddur.importer.opensiddur_org.urns import PostUrns
 from opensiddur.tests.importer.opensiddur_org.support import (
     FIXTURES,
     HEBREW_EN_ROWS,
@@ -145,6 +149,44 @@ class TestPruning(unittest.TestCase):
 
 
 class TestReport(unittest.TestCase):
+    def test_structured_reasons_and_report_agree(self) -> None:
+        plan = PostPlan(parse_post(make_post(101)), candidates=["candidate"], skipped_columns={"en": "hold"})
+        run = UpdateResult(
+            DownloadResult("a" * 40, [], [], 0, {}), "2026-12-01",
+            changes=[Change(106, OVERRIDE_STALE, "colours")],
+            conversion=ConvertRun([plan], converted=[101], failed={102: "invalid XML"},
+                                  skipped={103: "licence"}, left={104: ["old-he"]}, removed={105: ["gone-he"]}),
+            lapsed_licences={107: "hold"}, rows_changed={108: ([1], [2])}, redecided=[109],
+            urn_proposals=[110], removals=[Removal(111, ["needed-he"], False, ["urn:needed"])])
+        reasons = review_reasons(run)
+        self.assertEqual({r["code"] for r in reasons}, {
+            "stale-decision", "lapsed-licence", "conversion-failed", "conversion-skipped",
+            "unregistered-contributor", "column-skipped", "projects-retained", "projects-rejected",
+            "rows-changed", "returning-post", "urn-proposal", "removal-retained"})
+        data = status(run, Path("report.md"))
+        self.assertTrue(data["needs_review"])
+        self.assertEqual(data["upstream_commit"], "a" * 40)
+        self.assertEqual(data["report_path"], "report.md")
+        for reason in data["review_reasons"]:
+            self.assertIn(reason["message"], report(run))
+
+    def test_clean_status_and_cli_output(self) -> None:
+        run = UpdateResult(DownloadResult("a" * 40, [], [], 3, {}, noop=True), "2026-12-01")
+        self.assertFalse(status(run, Path("report.md"))["needs_review"])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch(f"{MODULE}.update", return_value=run), \
+                mock.patch("sys.stdout"):
+            from opensiddur.importer.opensiddur_org.update import main
+
+            report_path, status_path = Path(tmp) / "report.md", Path(tmp) / "nested/status.json"
+            self.assertEqual(main(["--report", str(report_path), "--status-json", str(status_path)]), 0)
+            self.assertEqual(json.loads(status_path.read_text()), status(run, report_path))
+            self.assertEqual(report_path.read_text(), report(run))
+            # Existing callers still receive nonzero on failed conversions, with a
+            # complete report and status available to the automation.
+            run.conversion = ConvertRun([], failed={101: "invalid XML"})
+            self.assertEqual(main(["--report", str(report_path), "--status-json", str(status_path)]), 1)
+            self.assertTrue(json.loads(status_path.read_text())["needs_review"])
+
     def test_sections(self) -> None:
         run = UpdateResult(
             DownloadResult("0123456789abcdef", written=[], removed=[], kept=0, out_of_scope={}),
@@ -226,7 +268,8 @@ class TestUpdate(unittest.TestCase):
             return update(upstream=self.clone, ref="origin/master", data_dir=self.data_dir,
                           project_directory=self.projects, decisions=decisions,
                           licence_decisions=licences or LicenceDecisions({}, {}),
-                          post_urns_path=Path(self.tmp.name) / "post_urns.jsonl")
+                          post_urns_path=Path(self.tmp.name) / "post_urns.jsonl",
+                          proposals_path=Path(self.tmp.name) / "proposals.jsonl")
 
     def month_of_changes(self) -> None:
         three_rows = table(["Source (Hebrew)", "Translation (English)"], HEBREW_EN_ROWS + HEBREW_EN_ROWS[:1])
@@ -274,6 +317,18 @@ class TestUpdate(unittest.TestCase):
         self.assertEqual(run.changes, [])
         self.match.assert_not_called()
         self.convert.assert_not_called()
+
+    def test_pending_proposals_are_limited_to_this_run(self) -> None:
+        self.month_of_changes()
+        (Path(self.tmp.name) / "proposals.jsonl").write_text('{"post_id":104}\n{"post_id":999}\n')
+        self.assertEqual(self.run_update().urn_proposals, [104])
+
+    def test_table_matches_need_review_even_without_a_proposal_file(self) -> None:
+        self.month_of_changes()
+        record = PostUrns(104, "new", "urn:x-opensiddur:text:prayer:new",
+                          tables={1: PostUrns(104, "existing", "urn:x-opensiddur:text:bible:psalms/29")})
+        with mock.patch(f"{MODULE}.load_post_urns", side_effect=[{}, {104: record}]):
+            self.assertEqual(self.run_update().urn_proposals, [104])
 
     def test_the_first_run_finds_every_post_new(self) -> None:
         # setUp's run, from an empty sourcetexts.

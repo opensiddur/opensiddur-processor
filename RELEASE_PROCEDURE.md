@@ -125,14 +125,14 @@ opensiddur-projects has not changed.
 
 - Check the [releases page](https://github.com/opensiddur/opensiddur-processor/releases) and the pushed
   tag.
-- If the books should not wait for the first of the month, start a book release now (below).
+- If the books should not wait for the 15th of the month, start a book release now (below).
 - Confirm `git submodule status` on the tag shows the commits you expected.
 - If a downstream worktree needs the release, `git fetch --tags` and check out the tag, then
   `git submodule update --init`.
 
 ## Book releases
 
-`opensiddur-projects/.github/workflows/release.yml` runs at 00:00 UTC on the first of each
+`opensiddur-projects/.github/workflows/release.yml` runs at 00:00 UTC on the 15th of each
 month. It calls this repository's `.github/workflows/release-projects.yml`, which:
 
 1. Finds the latest code release (the newest `vX.Y.Z` tag here) and the last book release (the
@@ -165,6 +165,15 @@ takes well over an hour. A printed book that fails leaves its electronic book at
 book that fails is not attached at all. Its job is red, but the release is still published.
 Its `book-log-<book>-<variant>-vYYYYMMDD` artifact has the compiler and LaTeX output, under
 `html/` and `pdf/`.
+
+To let downloads PR checks run without maintainer approval, make the same
+`OPENSIDDUR_IMPORT_TOKEN` used by the monthly opensiddur.org import available to
+opensiddur-projects as a repository secret or an organization secret granted to that
+repository. Its fine-grained PAT needs Contents and Pull requests write access to
+opensiddur-projects. The caller passes it explicitly to the reusable workflow, which
+uses it for the downloads branch push and PR operations. Release publishing still uses
+`GITHUB_TOKEN`. If the secret is absent, the downloads step falls back to `GITHUB_TOKEN`
+and its PR checks require maintainer approval.
 
 The first code release that can build books is v0.7.0: v0.6.0 and earlier refuse the
 `requires_processor:` key.

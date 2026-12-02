@@ -80,6 +80,10 @@ jobs:
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
           enable-cache: true
+          # Match the plan job's lockfile-only key; it saves the cache before books start.
+          cache-dependency-glob: uv.lock
+          # Parallel book jobs share that cache, so only the plan job writes it.
+          save-cache: false
 
       - name: Install dependencies
         run: uv sync

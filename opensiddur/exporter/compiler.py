@@ -1173,6 +1173,14 @@ class CompilerProcessor:
                 # is, below, so that a text transcluded twice does not repeat them.
                 for nested in retained.iterdescendants():
                     self._rewrite_single_element_ids(nested)
+                # A retained rubric bypasses normal recursion. Apply its fixed
+                # reading settings without evaluating its reader-side condition.
+                for choice in retained.iter(f"{{{TEI_NS}}}choice"):
+                    if choice.find(f"{{{TEI_NS}}}sic") is not None and choice.find(f"{{{TEI_NS}}}corr") is not None:
+                        selected = tuple(self._reading_children(choice))
+                        for child in list(choice):
+                            if child not in selected:
+                                choice.remove(child)
                 if self.linear_data.defer_reader_settings:
                     self._pin_known_values(retained, node, day_gate=day_gate)
                 return True, retained

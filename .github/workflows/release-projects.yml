@@ -26,6 +26,10 @@ name: Release projects
 
 on:
   workflow_call:
+    secrets:
+      OPENSIDDUR_IMPORT_TOKEN:
+        description: Token for downloads branch pushes and PR creation so PR CI runs without approval
+        required: false
     inputs:
       force:
         description: Make a new release even when nothing has changed since the last one
@@ -279,6 +283,8 @@ jobs:
         if: steps.newest.outputs.skip != 'true'
         uses: actions/checkout@v5
         with:
+          # Persist the PAT for the downloads branch push as well as PR creation below.
+          token: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
           # A scheduled run's event has no repository; it runs on the default branch.
           ref: ${{ github.event.repository.default_branch || github.ref_name }}
           fetch-depth: 0
@@ -325,6 +331,8 @@ jobs:
       - name: Commit the downloads list
         if: steps.newest.outputs.skip != 'true'
         working-directory: projects
+        env:
+          GH_TOKEN: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
         run: |
           set -euo pipefail
           if [ -z "$(git status --porcelain -- DOWNLOADS.md)" ]; then

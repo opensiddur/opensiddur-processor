@@ -1,0 +1,135 @@
+name: Monthly opensiddur.org import
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# One publication at a time, including manually dispatched runs. Never interrupt
+# a run between publishing companion branches/PRs.
+concurrency:
+  group: opensiddur-org-monthly-import
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      PYTHONUNBUFFERED: '1'
+      GH_TOKEN: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
+      IMPORT_STATE: ${{ github.workspace }}/output/opensiddur_org_automation.json
+    defaults:
+      run:
+        working-directory: repos/processor
+    steps:
+      - name: Check out processor main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          path: repos/processor
+          token: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
+
+      # Independent checkouts deliberately use the current data branches, not the
+      # release pins in .gitmodules. No SSH submodule setup is needed.
+      - name: Check out latest sources
+        uses: actions/checkout@v5
+        with:
+          repository: opensiddur/sourcetexts
+          ref: master
+          path: repos/processor/sourcetexts
+          token: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
+
+      - name: Check out latest projects
+        uses: actions/checkout@v5
+        with:
+          repository: opensiddur/opensiddur-projects
+          ref: main
+          path: repos/processor/opensiddur-projects
+          token: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Check for relevant export commits and existing monthly branches
+        id: preflight
+        run: python -m opensiddur.importer.opensiddur_org.monthly preflight --state "$IMPORT_STATE"
+
+      - name: Require a cross-repository import token
+        if: steps.preflight.outputs.proceed == 'true'
+        env:
+          IMPORT_TOKEN: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN }}
+        run: |
+          if [ -z "$IMPORT_TOKEN" ]; then
+            echo '::error::Configure OPENSIDDUR_IMPORT_TOKEN with Contents, Pull requests and Issues write access to all three repositories.'
+            exit 1
+          fi
+
+      - name: Install Jing
+        if: steps.preflight.outputs.proceed == 'true'
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends --no-install-suggests -y jing
+
+      - name: Install uv
+        if: steps.preflight.outputs.proceed == 'true'
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: repos/processor/uv.lock
+
+      - name: Install importer dependencies
+        if: steps.preflight.outputs.proceed == 'true'
+        run: uv sync --all-groups
+
+      - name: Build schema
+        if: steps.preflight.outputs.proceed == 'true'
+        run: bash scripts/build-schema.sh
+
+      - name: Prepare and validate the import
+        if: steps.preflight.outputs.proceed == 'true'
+        id: prepare
+        run: uv run python -m opensiddur.importer.opensiddur_org.monthly prepare --state "$IMPORT_STATE"
+
+      # Preserve the complete report and prepared commit identities before the
+      # first push, as well as a final snapshot if publication fails partway.
+      - name: Retain prepared import
+        if: always() && steps.prepare.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: opensiddur-org-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 90
+          path: |
+            output/opensiddur_org_*.md
+            output/opensiddur_org_*.json
+            output/opensiddur_org_*.jsonl
+            output/opensiddur_org_*.log
+            output/opensiddur_org_*.bundle
+
+      - name: Publish companion PRs
+        if: success() && steps.prepare.outcome == 'success'
+        env:
+          IMPORT_MAINTAINER: ${{ vars.OPENSIDDUR_IMPORT_MAINTAINER || 'EfraimFeinstein' }}
+          IMPORT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          uv run python -m opensiddur.importer.opensiddur_org.monthly publish \
+            --state "$IMPORT_STATE" --maintainer "$IMPORT_MAINTAINER" --run-url "$IMPORT_RUN_URL"
+
+      - name: Summarize the import
+        if: always() && steps.preflight.outcome == 'success'
+        run: python -m opensiddur.importer.opensiddur_org.monthly summary --state "$IMPORT_STATE"
+
+      - name: Retain final diagnostics and publication state
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: opensiddur-org-result-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 90
+          path: |
+            output/opensiddur_org_*.md
+            output/opensiddur_org_*.json
+            output/opensiddur_org_*.jsonl
+            output/opensiddur_org_*.log
+            output/opensiddur_org_*.bundle

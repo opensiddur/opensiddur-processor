@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from opensiddur.common.constants import REPO_ROOT
+from opensiddur.common.progress import progress
 from opensiddur.importer.opensiddur_org.parse_post import parse_post, post_id_from_path
 from opensiddur.importer.opensiddur_org.scope import (
     PRAYERS_CATEGORY,
@@ -173,7 +174,7 @@ def download(
     new_posts: dict[str, Any] = {}
     written: list[int] = []
     out_of_scope: dict[int, str] = {}
-    for post_id in sorted(wanted):
+    for post_id in progress(sorted(wanted), "Reading exported posts", unit="post", logger=logger):
         path = paths.get(post_id)
         if path is None:
             continue  # filed in a category but not exported (e.g. a page, or unpublished)

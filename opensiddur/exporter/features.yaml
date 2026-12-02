@@ -335,6 +335,7 @@ opensiddur:practice:
   features:
     birkat-kohanim: binary
     kapparot-object: {symbol: {values: [hen, money, rooster]}}
+    kapparot-formula: {symbol: {values: [self, self_and_another, one_male, several_males, one_female, several_females, several_fowls]}}
     uminchatam-after-each-day: binary
     in-sukkah: binary
     lulav-first-use: binary

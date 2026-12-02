@@ -611,6 +611,105 @@ uv run python -m opensiddur.importer.opensiddur_org.update [--prune]
 Reconverting a post whose content did not change produces no TEI diff, because the output
 is deterministic. A run against the export already imported does nothing.
 
+### Scheduled monthly import (#346)
+
+`.github/workflows/update-sources.yml` dispatches the reusable
+`opensiddur-org-update.yml` workflow at **08:17 UTC on the 5th of each
+month**, allowing time for the upstream export to land. It can also be run from
+Actions → Update sources → Run workflow. The workflow definition and
+processor code must first be merged to `main`; dispatch deliberately uses `main`.
+The orchestration is `python -m opensiddur.importer.opensiddur_org.monthly`.
+Updater and validator output streams live into the Actions console while also being
+retained in artifact logs. Each phase reports its start, elapsed time and exit code;
+post-reading, planning and conversion loops report progress every 15 seconds.
+
+**One-time configuration:** set repository secret `OPENSIDDUR_IMPORT_TOKEN` to an
+organization-approved fine-grained PAT restricted to opensiddur-processor,
+sourcetexts, and opensiddur-projects, with Contents, Pull requests, and Issues write
+access (Metadata read is implicit). Use an account allowed to push feature branches
+and assign issues/PRs in those repositories. The workflow uses this token for pushes
+and PR creation so the normal PR CI runs automatically. The default `GITHUB_TOKEN`
+is sufficient for a read-only no-op, but is not a substitute for the import token
+when publishing. Set repository variable `OPENSIDDUR_IMPORT_MAINTAINER` to the login
+to notify by assignment; it defaults to `EfraimFeinstein`.
+
+The workflow checks out the latest processor `main`, sources `master`, and projects
+`main` independently; it does not move the processor's release submodule pins. It
+clones the upstream with full commit history, no checkout, and `--filter=blob:none`,
+then checks commits after the source manifest's recorded SHA for changes to `posts/`,
+`categories and tags/categories.json`, or `contributors/contributors_by_id.json`.
+Font-only commits and already imported exports produce no branches, PRs, or issue
+comments, and skip dependency installation and conversion. A missing baseline or
+rewritten upstream history fails explicitly instead of assuming nothing changed.
+
+For a relevant update, it pins the upstream SHA, creates matching
+`feat/opensiddur-org-update-YYYY-MM` branches (the **run's UTC month**), and calls
+`update --ref <SHA> --no-fetch --prune`. Safe removals are included; projects that
+other texts still need are retained and flagged for review. Only imported source
+files, imported project directories, post URN decisions, registry records, and
+importer licence/post decisions may enter the commits. Unexpected changes abort
+publication. Output, databases, caches, and submodule pointers are excluded.
+
+The updater's optional `--status-json PATH` writes schema version 1, the pinned
+`upstream_commit`, `report_path`, `needs_review`, and `review_reasons` (each with
+`code`, `post_id`, and `message`). These reasons also populate the Markdown report's
+**Needs review** section. In addition to the cases above, they include unregistered
+contributors, pending URN proposals, and new table/row matches whose evidence is in
+`post_urns.jsonl` rather than the proposal file. Newly minted URNs without proposed
+matches do not alone require intervention.
+
+After conversion, the workflow synchronizes refdb and runs `urn_registry --check`,
+`validate_names --check`, and URN/contributor reference validation across the whole
+project corpus. The converter continues to validate each XML file before writing.
+PRs are opened only in repositories with changes, with the report, check results,
+companion links, and artifact links in their descriptions. The entire set remains
+draft if any review reason or failing check exists. A complete clean set is marked
+ready for review after linking and assignment; merging is always manual. Validation
+failures still produce drafts and a failed workflow. An updater exception before a
+complete report/status prevents publication.
+
+**Maintainer procedure:**
+
+1. Start from the generated PRs and their workflow artifacts; a month may need fewer
+   than three PRs. If the workflow failed before creating PRs, inspect its logs first.
+2. Work through **Needs review** using the decisions and commands above. Download the
+   URN proposals and contributor candidates from the run's artifacts when needed.
+3. Reconvert affected posts and rerun the checks after making decisions. Mark drafts
+   ready only when the report's unresolved items and failed checks are settled.
+4. Merge the processor PR first when present, and delete its companion branch so
+   projects validation falls back to processor `main`. Re-run the projects check,
+   then merge opensiddur-projects and sourcetexts. Their normal configured CI must pass.
+
+**Reruns and partial publication:** runs are serialized without cancellation. A
+pre-existing monthly branch in any of the three repositories stops the run before
+conversion; the summary links any existing PRs. It never refreshes a maintainer's
+branch or PR. If no branch was published, rerun after fixing the failure. After a
+completed import, another run against the same export is a no-op.
+
+Reports, structured status, proposal/candidate JSONL, logs, publication state, PR
+bodies, and Git bundles are retained for 90 days. The `opensiddur-org-prepared-*`
+artifact is uploaded successfully **before** the first push. The
+`opensiddur-org-result-*` artifact records final state, including successful pushes
+and PR URLs if a later operation failed. Databases are not uploaded.
+
+To recover a partial publication, download both artifacts and inspect
+`opensiddur_org_automation.json`. For each missing branch, use a fresh checkout of
+that repository with its recorded `base_sha` available, then fetch its
+`opensiddur_org_<processor|sources|projects>.bundle`:
+
+```bash
+git fetch /absolute/path/opensiddur_org_sources.bundle refs/heads/feat/opensiddur-org-update-YYYY-MM
+git switch -c feat/opensiddur-org-update-YYYY-MM FETCH_HEAD
+```
+
+Check that `HEAD` equals the recorded `commit`, and that the branch is still absent
+upstream, before pushing it. Never replace a branch that exists. Create only missing
+PRs, initially as drafts, with `gh pr create --draft --base <main|master> --head
+<monthly-branch> --body-file <report-or-retained-PR-body>`. Link the complete set,
+assign the first changed repository in processor/projects/sources order, and verify
+CI and all recorded review/check results before marking any PR ready. The automated
+publisher does not resume partially published state automatically.
+
 ### 6. A skill for irregular posts
 
 `.claude/skills/opensiddur-org-post-to-jlptei/`, modelled on `scan-to-jlptei`. It writes a

@@ -75,6 +75,28 @@ after.</tei:p></tei:div></tei:body></tei:text></tei:TEI>''')
                 self.assertIn(wanted, tex)
                 self.assertNotIn(unwanted, tex)
 
+    def test_unresolved_conditional_rubric_retains_only_the_selected_error_reading(self):
+        path = self.root / 'x' / 'test.xml'
+        path.write_text(f'''<tei:TEI xmlns:tei="{TEI}" xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="en">
+<tei:text><tei:body><tei:div xml:id="passage">
+<j:conditional xml:id="gate">
+<tei:note type="instruction">On <tei:choice><tei:sic>Thrusday</tei:sic><tei:corr>Thursday</tei:corr></tei:choice>:</tei:note>
+<tei:fs type="opensiddur:person"><tei:f name="kohen"><tei:binary value="true"/></tei:f></tei:fs>
+</j:conditional><tei:p>A passage.</tei:p><j:endConditional target="#gate"/>
+</tei:div></tei:body></tei:text></tei:TEI>''', encoding='utf-8')
+        for errors, wanted, unwanted in [('corrected', 'Thursday', 'Thrusday'),
+                                         ('printed', 'Thrusday', 'Thursday')]:
+            for electronic in (False, True):
+                with self.subTest(errors=errors, electronic=electronic):
+                    data = self.data(errors)
+                    data.defer_reader_settings = electronic
+                    compiled = self.compile('external', data)
+                    note, = compiled.findall(f'.//{{{TEI}}}note')
+                    self.assertEqual(f'On {wanted}:', ''.join(note.itertext()))
+                    self.assertNotIn(unwanted, etree.tostring(compiled, encoding='unicode'))
+                    self.assertEqual(1, len(compiled.findall(f'.//{{{TEI}}}fs')))
+                    self.assertIn(wanted, transform(etree.tostring(compiled, encoding='unicode')))
+
     def test_pdf_stylesheet_reads_an_uncompiled_choice_corrected(self):
         tex = transform((self.root / 'x' / 'test.xml').read_text())
         self.assertIn('oppressors', tex)
