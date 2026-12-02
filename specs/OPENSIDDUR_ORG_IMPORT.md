@@ -613,9 +613,10 @@ is deterministic. A run against the export already imported does nothing.
 
 ### Scheduled monthly import (#346)
 
-`.github/workflows/opensiddur-org-update.yml` runs at **08:17 UTC on the 5th of each
+`.github/workflows/update-sources.yml` dispatches the reusable
+`opensiddur-org-update.yml` workflow at **08:17 UTC on the 5th of each
 month**, allowing time for the upstream export to land. It can also be run from
-Actions → Monthly opensiddur.org import → Run workflow. The workflow definition and
+Actions → Update sources → Run workflow. The workflow definition and
 processor code must first be merged to `main`; dispatch deliberately uses `main`.
 The orchestration is `python -m opensiddur.importer.opensiddur_org.monthly`.
 Updater and validator output streams live into the Actions console while also being

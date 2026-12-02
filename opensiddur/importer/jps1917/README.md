@@ -263,3 +263,9 @@ The processor provides comprehensive error handling:
 - **Custom Output Formats**: Support for different XML formats
 - **Advanced Error Recovery**: Better handling of edge cases
 - **Parallel Processing**: Multi-threaded batch processing
+## Monthly updates
+
+The shared **Update sources** workflow refreshes JPS and Miqra on the 5th; books
+release on the 15th. See the [Miqra importer README](../miqra_al_pi_hamasorah/README.md#monthly-updates)
+for credentials, validation, review reports and recovery. JPS headers use the
+recorded download date; date-only changes do not create project PRs.

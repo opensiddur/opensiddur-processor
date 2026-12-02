@@ -1,0 +1,21 @@
+name: Update sources
+
+on:
+  schedule:
+    - cron: '17 8 5 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-sources
+  cancel-in-progress: false
+
+jobs:
+  tanakh:
+    uses: ./.github/workflows/tanakh-update.yml
+    secrets: inherit
+  opensiddur-org:
+    uses: ./.github/workflows/opensiddur-org-update.yml
+    secrets: inherit

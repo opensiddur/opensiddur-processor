@@ -125,14 +125,14 @@ opensiddur-projects has not changed.
 
 - Check the [releases page](https://github.com/opensiddur/opensiddur-processor/releases) and the pushed
   tag.
-- If the books should not wait for the first of the month, start a book release now (below).
+- If the books should not wait for the 15th of the month, start a book release now (below).
 - Confirm `git submodule status` on the tag shows the commits you expected.
 - If a downstream worktree needs the release, `git fetch --tags` and check out the tag, then
   `git submodule update --init`.
 
 ## Book releases
 
-`opensiddur-projects/.github/workflows/release.yml` runs at 00:00 UTC on the first of each
+`opensiddur-projects/.github/workflows/release.yml` runs at 00:00 UTC on the 15th of each
 month. It calls this repository's `.github/workflows/release-projects.yml`, which:
 
 1. Finds the latest code release (the newest `vX.Y.Z` tag here) and the last book release (the
