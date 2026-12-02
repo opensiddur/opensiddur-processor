@@ -76,7 +76,7 @@ def download_source(key: str, source_root: Path, output: Path) -> dict:
 
     before = payload(source_root / key)
     manifest_path = source_root / key / 'manifest.json'
-    previous = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+    previous = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {}
     with tempfile.TemporaryDirectory(prefix='tanakh-download-', dir=output) as temp:
         staging = Path(temp)
         shutil.copytree(source_root / key, staging / key)
@@ -213,7 +213,7 @@ def prepare(root: Path, state_path: Path) -> dict:
         verse_spans,
     )
 
-    state = json.loads(state_path.read_text())
+    state = json.loads(state_path.read_text(encoding='utf-8'))
     if state['phase'] != 'eligible':
         raise RuntimeError('Only an eligible preflight can be prepared')
     if git(root, 'rev-parse', 'HEAD').stdout.strip() != state['processor_sha']:
@@ -299,7 +299,7 @@ def prepare(root: Path, state_path: Path) -> dict:
 
 
 def pr_body(state: dict, run_url: str) -> str:
-    body = Path(state['report_path']).read_text()
+    body = Path(state['report_path']).read_text(encoding='utf-8')
     body += f'\n[Run and review artifacts]({run_url})\n\n## Companion PRs\n\n'
     for repo in state['repositories']:
         body += f"- {repo['repository']}: {repo.get('pr', 'pending' if repo.get('commit') else 'no changes')}\n"
@@ -307,7 +307,7 @@ def pr_body(state: dict, run_url: str) -> str:
 
 
 def publish(state_path: Path, maintainer: str, run_url: str) -> dict:
-    state = json.loads(state_path.read_text())
+    state = json.loads(state_path.read_text(encoding='utf-8'))
     if state['phase'] != 'prepared':
         raise RuntimeError('Only a prepared update can be published')
     if existing_branches(state['repositories'], state['branch']):
@@ -359,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == 'preflight':
             state = preflight(ROOT, args.state, args.month)
             if os.environ.get('GITHUB_OUTPUT'):
-                with Path(os.environ['GITHUB_OUTPUT']).open('a') as stream:
+                with Path(os.environ['GITHUB_OUTPUT']).open('a', encoding='utf-8') as stream:
                     stream.write(f"proceed={str(state['phase'] == 'eligible').lower()}\n")
         elif args.action == 'prepare':
             prepare(ROOT, args.state)
@@ -367,16 +367,16 @@ def main(argv: list[str] | None = None) -> int:
             state = publish(args.state, args.maintainer, args.run_url)
             return int(any(state['checks'].values()))
         else:
-            text = summary(json.loads(args.state.read_text()))
+            text = summary(json.loads(args.state.read_text(encoding='utf-8')))
             print(text)
             if os.environ.get('GITHUB_STEP_SUMMARY'):
-                with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as stream:
+                with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as stream:
                     stream.write(text)
         return 0
     except Exception as error:
         print(f'{type(error).__name__}: {error}', file=sys.stderr)
         if args.state.exists():
-            state = json.loads(args.state.read_text())
+            state = json.loads(args.state.read_text(encoding='utf-8'))
             state.update(error=str(error), failed_phase=state['phase'], phase='failed')
             save(args.state, state)
         return 1
