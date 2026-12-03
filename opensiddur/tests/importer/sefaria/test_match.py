@@ -835,6 +835,69 @@ class TestScriptureVerses(unittest.TestCase):
         ]
         self.assertEqual(scripture_verses(block, index), {(1, 0): urn})
 
+    def test_of_verses_opening_alike_the_one_quoted_whole_is_found(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+
+        # Exodus 14:30 and 1 Samuel 14:23 open alike, and part after six words
+        exodus = (
+            "וַיּוֹשַׁע יְהוָה בַּיּוֹם הַהוּא אֶת יִשְׂרָאֵל מִיַּד מִצְרָיִם וַיַּרְא יִשְׂרָאֵל אֶת מִצְרַיִם מֵת עַל שְׂפַת הַיָּם"
+        )
+        samuel = "וַיּוֹשַׁע יְהוָה בַּיּוֹם הַהוּא אֶת יִשְׂרָאֵל וְהַמִּלְחָמָה עָבְרָה אֶת בֵּית אָוֶן"
+        index = IncipitIndex()
+        for urn, verse in (
+            (T + "bible:exodus/14/30", exodus),
+            (T + "bible:samuel_1/14/23", samuel),
+        ):
+            index.add(urn, words(verse))
+            index.verse_length_of[urn] = len(words(verse))
+        (block,) = [i for i in items(f"{exodus}:") if isinstance(i, TextBlock)]
+        self.assertEqual(
+            scripture_verses(block, index), {(0, 0): T + "bible:exodus/14/30"}
+        )
+
+    def test_of_verses_worded_alike_the_one_before_the_next_verse_is_found(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+
+        # Hodu: 1 Chronicles 16:8 is worded as Psalm 105:1; 16:9 is not worded as 105:2 here
+        first = "הוֹדוּ לַיהוָה קִרְאוּ בִשְׁמוֹ הוֹדִיעוּ בָעַמִּים עֲלִילֹתָיו"
+        second = "שִׁירוּ לוֹ זַמְּרוּ לוֹ שִׂיחוּ בְּכָל נִפְלְאֹתָיו"
+        psalm = "שִׁירוּ לוֹ זַמְּרוּ לוֹ שִׂיחוּ בְּכָל נִפְלְאֹתָיו אֲשֶׁר עָשָׂה"
+        index = IncipitIndex()
+        for urn, verse in (
+            (T + "bible:chronicles_1/16/8", first),
+            (T + "bible:psalms/105/1", first),
+            (T + "bible:chronicles_1/16/9", second),
+            (T + "bible:psalms/105/2", psalm),
+        ):
+            index.add(urn, words(verse))
+            index.verse_length_of[urn] = len(words(verse))
+        (block,) = [
+            i for i in items(f"{first}:", f"{second}:") if isinstance(i, TextBlock)
+        ]
+        self.assertEqual(
+            scripture_verses(block, index),
+            {
+                (0, 0): T + "bible:chronicles_1/16/8",
+                (1, 0): T + "bible:chronicles_1/16/9",
+            },
+        )
+
+    def test_verses_worded_alike_quoted_alone_are_neither(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+
+        # Psalm 46:8 and 46:12, word for word the same
+        verse = "יְהוָה צְבָאוֹת עִמָּנוּ מִשְׂגָּב לָנוּ אֱלֹהֵי יַעֲקֹב סֶלָה"
+        index = IncipitIndex()
+        for urn in (T + "bible:psalms/46/8", T + "bible:psalms/46/12"):
+            index.add(urn, words(verse))
+            index.verse_length_of[urn] = len(words(verse))
+        (block,) = [
+            i
+            for i in items("<b>אַשְׁרֵי</b> אָדָם בֹּטֵחַ בָּךְ", f"{verse}:")
+            if isinstance(i, TextBlock)
+        ]
+        self.assertEqual(scripture_verses(block, index), {})
+
     def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
         from opensiddur.importer.sefaria.match import scripture_verses
 

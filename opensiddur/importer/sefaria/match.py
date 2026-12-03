@@ -2544,13 +2544,17 @@ def scripture_verses(
     (phrase position, segment) -> ``bible:`` verse URN. A verse is found at a place that opens
     like it (six words, confirmed over its collected opening, as :func:`lookup` confirms); a
     half-verse found first is its verse when it is the first half, and a run of verses found
-    first its first verse. Of verses worded alike, the one after the verse found before is
-    taken, or else the one in the chapter of ``urn``, the text's own, where it is scripture."""
+    first its first verse. Of verses that open alike, the one quoted whole is taken; of verses
+    worded alike, the one after the verse found before, or else the one in the chapter of
+    ``urn``, the text's own, where it is scripture, or else the one before the verse found after
+    (:func:`_resolve_alike`)."""
     chapter = _chapter_of(urn) if urn else None
     text_urn = urn or ""
     places = verse_places(block)
     place_words = [words(text) for _, text in places]
     found: dict[tuple[int, int], str] = {}
+    # (places where verses worded alike were found, and no rule here chose one)
+    alike: dict[tuple[int, int], set[str]] = {}
     for start in range(len(places)):
         following: list[str] = []
         for more in place_words[start:]:
@@ -2596,6 +2600,15 @@ def scripture_verses(
                 # first verse: the verse found here.
                 urn = urn.rsplit("/", 1)[0] + "/" + path[2].split("-", 1)[0]
             verses.add(urn)
+        if len(verses) > 1:
+            # Verses that open alike and part later (Exodus 14:30 and 1 Samuel 14:23, 2 Samuel
+            # 24:14 and 1 Chronicles 21:13): the one quoted whole here.
+            verses = {
+                verse
+                for verse in verses
+                if (own := index.own_opening(verse))
+                and tuple(following[: len(own)]) == own
+            } or verses
         if len(verses) > 1 and found:
             # Verses worded alike (Exodus 20:9 and Deuteronomy 5:13): the one after the verse before.
             verses = verses & {_following_verse(list(found.values())[-1])} or verses
@@ -2609,7 +2622,38 @@ def scripture_verses(
             } or verses
         if len(verses) == 1:
             found[places[start][0]] = verses.pop()
-    return _opened_inside(found, places, index)
+        elif verses:
+            alike[places[start][0]] = verses
+    return _opened_inside(_resolve_alike(found, alike), places, index)
+
+
+def _resolve_alike(
+    found: dict[tuple[int, int], str], alike: dict[tuple[int, int], set[str]]
+) -> dict[tuple[int, int], str]:
+    """The verses found, with each place where verses worded alike were found (``alike``:
+    Psalm 105:1-4 and 1 Chronicles 16:8-11, Hodu's opening) given the one that runs on from a
+    verse found beside it: the verse after the verse found before it, or the verse before the
+    verse found after it. A place that stays undecided (Psalm 46:8 and 46:12, quoted alone) is
+    given none."""
+    found = dict(found)
+    alike = dict(alike)
+    changed = True
+    while alike and changed:
+        changed = False
+        for place in sorted(alike):
+            before = [p for p in found if p < place]
+            after = [p for p in found if p > place]
+            runs_on = set()
+            if before:
+                runs_on.add(_following_verse(found[max(before)]))
+            if after:
+                runs_on.add(_preceding_verse(found[min(after)]))
+            chosen = alike[place] & runs_on
+            if len(chosen) == 1:
+                found[place] = chosen.pop()
+                del alike[place]
+                changed = True
+    return found
 
 
 def verse_range(urn: str) -> tuple[str, int, int] | None:
@@ -2666,3 +2710,9 @@ def _following_verse(urn: str) -> str:
     """The verse after ``urn`` in its chapter (``bible:exodus/20/8`` -> ``bible:exodus/20/9``)."""
     head, _, number = urn.rpartition("/")
     return f"{head}/{int(number) + 1}" if number.isdigit() else urn
+
+
+def _preceding_verse(urn: str) -> str:
+    """The verse before ``urn`` in its chapter (``bible:exodus/20/9`` -> ``bible:exodus/20/8``)."""
+    head, _, number = urn.rpartition("/")
+    return f"{head}/{int(number) - 1}" if number.isdigit() and int(number) > 1 else ""
