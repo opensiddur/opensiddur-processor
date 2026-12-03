@@ -32,7 +32,8 @@ and per-batch checklists; no historical plan grants acceptance.
 - [x] Accept opening morning preparation scans5–25, before Barukh Sheamar.
 - [x] Accept Pesuqei de-Zimrah scans26–57, from Barukh Sheamar through the
   Song at the Sea and closing verses; next scan58 begins Nishmat.
-- [ ] Continue subsequent large coherent batches from their actual boundaries.
+- [x] Accept Nishmat through the silent Amidah, scans58–101.
+- [ ] Continue from the Shacharit repetition at scan102 in the next large batch.
 
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
@@ -56,7 +57,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans 1–57 of 703; scan 58 begins Nishmat.
+Current accepted coverage: physical scans 1–101 of 703; 602 remain. Scan 102 begins the Shacharit repetition.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -70,8 +71,8 @@ boundary inside verse 9. English remains prose. Printed “paeons” is retained
 only five obvious English source errors receive sic/corr. Responsive logical
 verse lines do not claim to reproduce the source's fixed brickwork typography.
 
-The guarded importer generates 170 schema-valid XML files and two book settings.
-Final documentary Hebrew and parallel proofs have 22 and 51 PDF pages respectively,
+At the earlier scans 26–57 checkpoint, the guarded importer generated 170 schema-valid XML files and two book settings.
+That earlier checkpoint’s documentary Hebrew and parallel proofs had 22 and 51 PDF pages respectively,
 with all 57 physical scans represented in the parallel export. Source-link bounds,
 phone/desktop HTML, notes, Contents and Shabbat/gender cases pass. Exporter PR 365
 is merged (17f63399756deac8259958d7db18ece674eab804). The new batch also corrects
@@ -84,3 +85,38 @@ The opening checkpoint scans 5–25 retains the human-confirmed attribution
 Scans 20–25 remain Hebrew-only. Its historical acceptance evidence remains in
 `batches/morning_s5_s25`; the two service-spine appends are explicitly reviewed
 amendments, and 107 earlier XML files remain byte-identical.
+
+## Accepted continuation: scans 58–101
+
+This batch runs from Nishmat through the silent Amidah, including Yotzer
+alternatives, Shema, Ashamnu and Al Chet. Its 137 units add 272 prayer-word
+witnesses and four new or amended structural files; the complete current project
+pair contains 444 schema-valid XML files. All 44 scans have primary and blind
+independent reading, fine-mark adjudication, guideline/alignment/order review,
+and independent final PDF/HTML approval. Source question 9 was resolved by a
+neutral dedicated reader with the full page’s font context, reading קו״ח as
+קהל וחזן; primary agrees. No human confirmation is claimed for that answer.
+Current receipts and immutable review history are in `batches/nishmat_s58_s101`.
+
+Responsive Ofan stays in one source file, with 22 paired service-row boundaries.
+Weekday and Shabbat piyyutim remain continuous alternatives. The Frankfurt order
+keeps its documentary position; no expanded daytime route is supplied. Reuse
+includes the registered legacy Chatanu Tzurenu identity rather than creating a
+duplicate prayer URN. Variants anchor at their actual words. Optional page
+transitions retain their original inside-scope marker and an unconditional
+resumption. Interword separators precede the next canonical range so standalone
+parallel rows do not acquire leading indentation.
+
+The guarded production build reproduces all 444 reviewed files byte for byte;
+168 earlier XML files remain unchanged. Fifty tests and 41 subtests pass. Names,
+features, the 41,581-record registry/reference graph and both book profiles pass.
+Final documentary PDFs have 32 Hebrew and 83 parallel pages; all 101 physical
+scans are represented in the parallel export. Both HTML profiles pass 390/1280
+browser checks, including six Shabbat insertions in each language under five
+setting routes. Known Shabbat includes without brackets; definite weekday omits.
+Final artifacts and receipts are under the accepted `nishmat_s58_s101` output.
+
+Exporter PR 368 (`8c3c228`) is separate, independently reviewed and has green CI.
+Merge it before publishing the current HTML output; merge processor dependencies
+before the companion project PR. No full-volume, complete/expanded Shacharit or
+missing-translation coverage is claimed. Continue at scan 102, the repetition.
