@@ -72,6 +72,21 @@ texts:
         self.assertEqual(table.choice("Morning / Six", opening).urn, T + "prayer:shesh_zekhirot")
         self.assertIsNone(table.choice("Other", opening))
 
+    def test_a_section_stands_for_every_leaf_in_it(self):
+        table = equivalents(f"""
+texts:
+  - opens: למען תזכור
+    leaf: [First Day, Six]
+    urn: {T}prayer:shesh_zekhirot
+""")
+        opening = words("לְמַעַן תִּזְכֹּר אֶת יוֹם")
+        self.assertEqual(table.choice("First Day / 3", opening).urn, T + "prayer:shesh_zekhirot")
+        self.assertEqual(table.choice("Six", opening).urn, T + "prayer:shesh_zekhirot")
+        # Not a leaf whose name only begins with the section's.
+        self.assertIsNone(table.choice("First Days / 3", opening))
+        self.assertIsNone(table.choice("Sixth", opening))
+        self.assertEqual(table.scopes(), {"First Day", "Six"})
+
     def test_a_joined_block_continues_the_text_before_it(self):
         found = apply_joins("Six", items(SIX), equivalents())
         (text,) = [i for i in found if isinstance(i, TextBlock)]
@@ -83,6 +98,59 @@ texts:
     def test_a_join_applies_only_in_its_leaf(self):
         found = apply_joins("Elsewhere", items(SIX), equivalents())
         self.assertEqual(len([i for i in found if isinstance(i, TextBlock)]), 2)
+
+    def test_a_borrowed_leaf_is_found_by_its_work(self):
+        found = equivalents("""borrowed:
+  - work: w
+    leaf: "A / B"
+    texts: [urn:x-opensiddur:text:mishnah:shabbat/2]
+    note: "Given from another book."
+""")
+        self.assertEqual(found.borrowed_for("w")["A / B"].texts, ("urn:x-opensiddur:text:mishnah:shabbat/2",))
+        self.assertEqual(found.borrowed_for("other"), {})
+        for bad in ("borrowed:\n  - work: w\n    leaf: L\n    texts: [x]\n    note: n\n",
+                    "borrowed:\n  - work: w\n    leaf: L\n    texts: [urn:x-opensiddur:text:a]\n"):
+            with self.assertRaises(EquivalentsError, msg=bad):
+                equivalents(bad)
+
+    def test_a_choice_may_title_its_text(self):
+        found = equivalents("""texts:
+  - opens: אמר רבי אלעזר
+    urn: urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar
+    title: "Rabbi Elazar said"
+  - opens: עלינו לשבח
+    urn: urn:x-opensiddur:text:prayer:aleinu
+""")
+        self.assertEqual(found.titles(), {"urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar": "Rabbi Elazar said"})
+
+    def test_a_borrowed_leaf_may_leave_the_heading_to_its_texts(self):
+        found = equivalents("""borrowed:
+  - work: w
+    leaf: "A / B"
+    texts: [urn:x-opensiddur:text:mishnah:shabbat/2]
+    note: "Given from another book."
+    heading: false
+""")
+        self.assertFalse(found.borrowed_for("w")["A / B"].heading)
+
+    def test_a_misquotation_is_known_by_its_verse_and_words_in_its_leaf(self):
+        found = equivalents("""misquoted:
+  - opens: כִּי אָכְלוּ אֶת יַעֲקֹב
+    verse: urn:x-opensiddur:text:bible:psalms/79/7
+    leaf: "Erev Rosh Hashana"
+    note: "Conflated with Jeremiah 10:25."
+""")
+        quoted = words("כִּי אָכְלוּ אֶת יַעֲקֹב וְאֶת נָוֵהוּ הֵשַׁמּוּ")
+        self.assertTrue(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/7", quoted, "Erev Rosh Hashana"))
+        self.assertFalse(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/7", quoted, "First Day"))
+        self.assertFalse(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/6", quoted, "Erev Rosh Hashana"))
+        self.assertFalse(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/7", words("שְׁפֹךְ חֲמָתְךָ"),
+                                            "Erev Rosh Hashana"))
+        self.assertIn("Erev Rosh Hashana", found.scopes())
+        for bad in ("misquoted:\n  - opens: א\n    verse: urn:x-opensiddur:text:prayer:x\n    note: n\n",
+                    "misquoted:\n  - opens: א\n    verse: urn:x-opensiddur:text:bible:psalms/1/1\n"):
+            with self.assertRaises(EquivalentsError, msg=bad):
+                equivalents(bad)
 
     def test_a_bad_entry_is_an_error(self):
         with self.assertRaises(EquivalentsError):

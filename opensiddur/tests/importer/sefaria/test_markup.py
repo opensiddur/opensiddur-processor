@@ -102,5 +102,56 @@ class TestSelichotKinds(unittest.TestCase):
         bold = '<b>ש"ץ מתחיל בקול רם והצבור עונין אחריו פסוק אחר פסוק עד "ככלות כחנו אל תעזבנו"</b>'
         self.assertIsNot(hebrew_kind(parse_segment(bold)), HebrewKind.LABEL)
 
+class TestParagraphMarkup(unittest.TestCase):
+    """The Ashkenaz siddur's paragraphs."""
+
+    def test_an_instruction_quoting_bold_words_is_a_label(self):
+        instruction = '<small>אומרים הקהל <b>וִיהִי נֹֽעַם</b>:</small>'
+        self.assertIs(hebrew_kind(parse_segment(instruction)), HebrewKind.LABEL)
+        self.assertIsNot(hebrew_kind(parse_segment("<small>בָּרוּךְ שֵׁם</small>")), HebrewKind.LABEL)
+
+    def test_a_note_quoting_pointed_words_is_a_label(self):
+        note = "<small>אם שכח לומר טַל וּמָטָר ונזכר קודם שהתחיל אומרו במקום</small>"
+        self.assertIs(hebrew_kind(parse_segment(note)), HebrewKind.LABEL)
+        self.assertIsNot(hebrew_kind(parse_segment("<small>טַל וּמָטָר לִבְרָכָה עַל פְּנֵי</small>")), HebrewKind.LABEL)
+
+    def test_a_label_a_line_above_the_words_in_one_run_of_small_print(self):
+        from opensiddur.importer.sefaria.markup import split_leading
+        label, words = split_leading(parse_segment("<small>אומרים כאן<br><b>עַל הַנִּסִּים</b> וְעַל</small>"),
+                                     {"small"}, hebrew=True)
+        self.assertEqual((plain_text(label), plain_text(words)), ("אומרים כאן", "עַל הַנִּסִּים וְעַל"))
+
+
+class TestVerseSegments(unittest.TestCase):
+    def test_a_phrase_is_split_after_a_sof_pasuq_a_full_stop_and_a_citation_formula(self):
+        from opensiddur.importer.sefaria.markup import parse_segment, verse_segments
+
+        nodes = parse_segment("אָמַר רַבִּי אֶלְעָזָר. תַּלְמִידֵי חֲכָמִים שֶׁנֶּאֱמַר וְכָל בָּנַֽיִךְ לִמּוּדֵי יְהֹוָה: אַל תִּקְרֵי")
+        self.assertEqual(verse_segments(nodes), ["אָמַר רַבִּי אֶלְעָזָר.", "תַּלְמִידֵי חֲכָמִים שֶׁנֶּאֱמַר",
+                                                 "וְכָל בָּנַֽיִךְ לִמּוּדֵי יְהֹוָה:", "אַל תִּקְרֵי"])
+        # (one that ends the phrase opens nothing)
+        self.assertEqual(verse_segments(parse_segment("כְּמוֹ שֶׁכָּתוּב")), ["כְּמוֹ שֶׁכָּתוּב"])
+
+    def test_every_citation_formula_is_a_skeleton_the_words_compare_can_meet(self):
+        from opensiddur.importer.sefaria.markup import CITATION_FORMULAS
+        from opensiddur.importer.util.incipit import words
+
+        for formula in CITATION_FORMULAS:
+            with self.subTest(formula=formula):
+                self.assertEqual(words(formula), [formula])
+
+    def test_a_phrase_is_split_after_a_pointed_citation_formula_with_a_vav_or_yod(self):
+        from opensiddur.importer.sefaria.markup import parse_segment, verse_segments
+
+        # Yotzer Or's כָּאָמוּר before Psalm 136:7, Nachem's כַּכָּתוּב before Zechariah 2:9
+        self.assertEqual(verse_segments(parse_segment("מַעֲשֵׂה בְרֵאשִׁית: כָּאָמוּר לְעֹשֵׂה אוֹרִים גְּדֹלִים")),
+                         ["מַעֲשֵׂה בְרֵאשִׁית:", "כָּאָמוּר", "לְעֹשֵׂה אוֹרִים גְּדֹלִים"])
+        self.assertEqual(verse_segments(parse_segment("וְאֶת יְרוּשָׁלַיִם, כַּכָּתוּב וַאֲנִי אֶהְיֶה לָּהּ")),
+                         ["וְאֶת יְרוּשָׁלַיִם, כַּכָּתוּב", "וַאֲנִי אֶהְיֶה לָּהּ"])
+        # ... not after a word of scripture's own that the formulas' skeletons would meet
+        self.assertEqual(verse_segments(parse_segment("וְקָרָא זֶה אֶל זֶה וְאָמַר קָדוֹשׁ")), ["וְקָרָא זֶה אֶל זֶה וְאָמַר קָדוֹשׁ"])
+        self.assertEqual(verse_segments(parse_segment("וּכְתוֹב לְחַיִּים טוֹבִים")), ["וּכְתוֹב לְחַיִּים טוֹבִים"])
+
+
 if __name__ == "__main__":
     unittest.main()

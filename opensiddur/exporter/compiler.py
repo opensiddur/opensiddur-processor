@@ -882,6 +882,11 @@ class CompilerProcessor:
         """
         if not child.tail or self._should_skip_conditional_content():
             return
+        if child.tag == J_CONDITION and not child.tail.strip():
+            # A note's condition is never text, and its whitespace is only the indentation it
+            # stood on: joined to the indentation before it, that is a blank line, which TeX
+            # reads as a paragraph break -- fatal in a note on a heading.
+            return
         if isinstance(append_to, list):
             if append_to:
                 append_to[-1].tail = self._prefix_before_tail(append_to[-1].tail, child) + child.tail
@@ -1163,6 +1168,11 @@ class CompilerProcessor:
                 return True, None
             if result == TriState.UNDEFINED:
                 retained = self._copy_element_subtree(element)
+                # The conditional's note may hold markers of its own (a printing's label,
+                # conditional on the printing): their ids are rewritten as the conditional's
+                # is, below, so that a text transcluded twice does not repeat them.
+                for nested in retained.iterdescendants():
+                    self._rewrite_single_element_ids(nested)
                 # A retained rubric bypasses normal recursion. Apply its fixed
                 # reading settings without evaluating its reader-side condition.
                 for choice in retained.iter(f"{{{TEI_NS}}}choice"):

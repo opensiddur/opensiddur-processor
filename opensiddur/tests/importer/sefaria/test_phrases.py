@@ -20,6 +20,10 @@ class TestPhraseUrns(unittest.TestCase):
         self.assertEqual(phrase_urn(T + "prayer:amidah/avot", 3), T + "metsudah:amidah/avot/3")
         self.assertEqual(phrase_urn(T + "bible:psalms/145", 1), T + "metsudah:psalms/145/1")
         self.assertEqual(text_path(T + "poem:adon_olam@some-project"), "adon_olam")
+        # Rabbinic texts a volume prints (Pitum HaKetoret's אמר רבי אלעזר)
+        self.assertEqual(phrase_urn(T + "talmud:berakhot/64a/amar_rabbi_elazar", 2),
+                         T + "metsudah:berakhot/64a/amar_rabbi_elazar/2")
+        self.assertEqual(text_path(T + "mishnah:shabbat/2"), "shabbat/2")
 
     def test_a_run_of_verses_is_not_spelled_as_a_range(self):
         from opensiddur.exporter.urn import split_range
@@ -63,6 +67,20 @@ class TestMapPhrases(unittest.TestCase):
         old = {1: skeleton("שִׂים שָׁלוֹם טוֹבָה וּבְרָכָה חֵן וָחֶסֶד וְרַחֲמִים")}
         new = [skeleton("שִׂים שָׁלוֹם טוֹבָה וּבְרָכָה חַיִּים חֵן וָחֶסֶד וְרַחֲמִים")]
         self.assertEqual(map_phrases(new, old), [1])
+
+    def test_a_recurring_phrase_is_paired_where_the_shared_run_continues(self):
+        # Nachem inside Boneh Yerushalayim: the variant's own seal ends ברוך אתה יהוה / מנחם ציון,
+        # then the first printing's ברוך אתה יהוה / בונה ירושלים follows. The recurring ברוך
+        # אתה יהוה is the first printing's where its next phrase follows, not at its first
+        # occurrence -- else the first printing's seal would be split around the variant's.
+        old = {1: skeleton("וְלִירוּשָׁלַיִם עִירְךָ"), 2: skeleton("בָּרוּךְ אַתָּה יְהֹוָה"), 3: skeleton("בּוֹנֵה יְרוּשָׁלָיִם")}
+        new = [skeleton("וְלִירוּשָׁלַיִם עִירְךָ"), skeleton("נַחֵם יְהֹוָה אֱלֹהֵינוּ"), skeleton("בָּרוּךְ אַתָּה יְהֹוָה"),
+               skeleton("מְנַחֵם צִיּוֹן וּבוֹנֵה יְרוּשָׁלָיִם"), skeleton("בָּרוּךְ אַתָּה יְהֹוָה"), skeleton("בּוֹנֵה יְרוּשָׁלָיִם")]
+        self.assertEqual(map_phrases(new, old), [1, 4, 5, 6, 2, 3])
+        # where neither occurrence continues the run, the first is paired as before
+        new = [skeleton("וְלִירוּשָׁלַיִם עִירְךָ"), skeleton("בָּרוּךְ אַתָּה יְהֹוָה"), skeleton("מְנַחֵם צִיּוֹן"),
+               skeleton("בָּרוּךְ אַתָּה יְהֹוָה"), skeleton("מִלְּפָנֶיךָ")]
+        self.assertEqual(map_phrases(new, old), [1, 2, 4, 5, 6])
 
     def test_an_added_phrase_is_numbered_after_the_last(self):
         old = {1: skeleton("מוֹדֶה אֲנִי לְפָנֶֽיךָ"), 2: skeleton("מֶֽלֶךְ חַי וְקַיָּם")}

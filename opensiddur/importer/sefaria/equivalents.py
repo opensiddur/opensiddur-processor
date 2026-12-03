@@ -2,7 +2,8 @@
 
 ``equivalents.yaml`` holds two lists, each entry found by the opening words of a block (compared
 as :func:`util.incipit.words` compares them), optionally only in one leaf, or in any of a list
-of leaves (the same text where each volume prints it):
+of leaves (the same text where each volume prints it); a section's path stands for every leaf in it
+(``First Day`` for ``First Day / 1``, ``First Day / 2``):
 
 - ``texts``: the URN a block opening so is. A text that does the same job as one the collection
   names, and is mostly its words, is that text, whatever rite it is printed in (Sefard
@@ -11,6 +12,8 @@ of leaves (the same text where each volume prints it):
   function (``shesh_zekhirot``), or the name shared with an opensiddur.org post.
 - ``joins``: a block opening so continues the text before it in its leaf, with the headings and
   rubrics between them inside it (each of the six remembrances, after the first).
+- ``borrowed``: a leaf a work's Sefaria versions leave empty, given from another project's texts.
+- ``misquoted``: words that open like a verse of scripture but misquote it: no verse milestone.
 
 The choices apply to every Metsudah volume. They are knowledge about texts, not decisions about
 one block, so they live here rather than in ``metsudah_urns.jsonl``.
@@ -25,6 +28,7 @@ import yaml
 
 from opensiddur.importer.sefaria.blocks import Heading, Item, Rubric, TextBlock
 from opensiddur.importer.sefaria.markup import plain_text
+from opensiddur.importer.sefaria.source import PATH_SEPARATOR
 from opensiddur.importer.util.incipit import TEXT_PREFIX, words
 
 EQUIVALENTS_FILE = Path(__file__).with_name("equivalents.yaml")
@@ -48,6 +52,9 @@ class Choice:
     #: a text this one opens with, transcluded where the volume prints it in the same words (the
     #: full Kaddish opens with the half Kaddish)
     transcludes: str = ""
+    #: the English title of the text's file, where the leaf's title would mislead (a text printed
+    #: after another in its leaf, which is not what the leaf is called)
+    title: str = ""
 
     def matches(self, leaf: str, block_words: list[str]) -> bool:
         return (_in_leaf(self.leaf, leaf) and tuple(block_words[:len(self.opens)]) == self.opens
@@ -81,6 +88,35 @@ def _has(block_words: list[str], run: tuple[str, ...]) -> bool:
 
 
 @dataclass(frozen=True)
+class Borrowed:
+    """A leaf the work's Sefaria versions leave empty (or all but empty), given instead from the
+    texts another project holds, by their URNs, after an editorial note saying whose they are."""
+    work: str
+    leaf: str
+    texts: tuple[str, ...]
+    note: str
+    #: whether the leaf's division carries the book's heading: not when the first text's own file
+    #: has the same heading (Birnbaum's Mishnah Shabbat 2 is headed במה מדליקין), which would print twice
+    heading: bool = True
+
+
+@dataclass(frozen=True)
+class Misquotation:
+    """Words that open like a verse of scripture but are not it: an imprecise quotation, which
+    gets no verse milestone (a selichah's כִּי אָכְלוּ אֶת יַעֲקֹב, Psalm 79:7's כִּי אָכַל conflated with
+    Jeremiah 10:25's כִּי אָכְלוּ)."""
+    opens: tuple[str, ...]
+    verse: str
+    note: str
+    #: the leaf (or section) it applies in, if not everywhere: a precise quotation elsewhere is the verse
+    leaf: str | tuple[str, ...] | None = None
+
+    def matches(self, verse: str, place_words: list[str], leaf: str = "") -> bool:
+        return (verse == self.verse and _in_leaf(self.leaf, leaf)
+                and tuple(place_words[:len(self.opens)]) == self.opens)
+
+
+@dataclass(frozen=True)
 class Join:
     opens: tuple[str, ...]
     leaf: str | tuple[str, ...] | None = None
@@ -97,6 +133,21 @@ class Join:
 class Equivalents:
     texts: tuple[Choice, ...] = ()
     joins: tuple[Join, ...] = ()
+    borrowed: tuple[Borrowed, ...] = ()
+    misquoted: tuple[Misquotation, ...] = ()
+
+    def scopes(self) -> set[str]:
+        """The leaves and sections the choices and joins are limited to."""
+        return {name for entry in (*self.texts, *self.joins, *self.misquoted) if entry.leaf is not None
+                for name in ((entry.leaf,) if isinstance(entry.leaf, str) else entry.leaf)}
+
+    def borrowed_for(self, work: str) -> dict[str, Borrowed]:
+        """The work's borrowed leaves, by leaf."""
+        return {b.leaf: b for b in self.borrowed if b.work == work}
+
+    def is_misquoted(self, verse: str, place_words: list[str], leaf: str = "") -> bool:
+        """Whether the words at a place in ``leaf`` that opens like ``verse`` are a misquotation of it."""
+        return any(m.matches(verse, place_words, leaf) for m in self.misquoted)
 
     def choice(self, leaf: str, block_words: list[str]) -> Choice | None:
         """The choice a block matches with the longest opening; among those, the one whose text
@@ -104,6 +155,10 @@ class Equivalents:
         and then the one with more words it must have (the full Kaddish, not the Mourner's)."""
         found = [c for c in self.texts if c.matches(leaf, block_words)]
         return max(found, key=lambda c: (len(c.opens), c.reach(block_words), len(c.having))) if found else None
+
+    def titles(self) -> dict[str, str]:
+        """Each text a choice gives an English title: its URN -> the title."""
+        return {c.urn: c.title for c in self.texts if c.title}
 
     def openings(self) -> dict[str, str]:
         """Each text that opens with another, transcluded: its URN -> the URN of that other."""
@@ -117,7 +172,8 @@ class Equivalents:
 def _in_leaf(wanted: str | tuple[str, ...] | None, leaf: str) -> bool:
     if wanted is None:
         return True
-    return leaf == wanted if isinstance(wanted, str) else leaf in wanted
+    return any(leaf == name or leaf.startswith(name + PATH_SEPARATOR)
+               for name in ((wanted,) if isinstance(wanted, str) else wanted))
 
 
 def _leaf(entry: dict) -> str | tuple[str, ...] | None:
@@ -146,13 +202,30 @@ def load_equivalents(path: Path = EQUIVALENTS_FILE) -> Equivalents:
         texts.append(Choice(_opens(entry, f"{path.name} texts #{n}"), urn, _leaf(entry),
                             entry.get("note", ""), tuple(words(str(entry.get("ends", "")))),
                             tuple(tuple(words(str(run))) for run in entry.get("with") or ()),
-                            str(entry.get("transcludes", ""))))
+                            str(entry.get("transcludes", "")), str(entry.get("title", ""))))
         if texts[-1].transcludes and not texts[-1].transcludes.startswith(TEXT_PREFIX):
             raise EquivalentsError(f"{path.name} texts #{n}: transcludes {texts[-1].transcludes!r}, not a text URN")
     joins = [Join(_opens(entry, f"{path.name} joins #{n}"), _leaf(entry), entry.get("note", ""),
                   tuple(words(str(entry.get("after", "")))))
              for n, entry in enumerate(data.get("joins") or (), start=1)]
-    return Equivalents(tuple(texts), tuple(joins))
+    borrowed = []
+    for n, entry in enumerate(data.get("borrowed") or (), start=1):
+        where = f"{path.name} borrowed #{n}"
+        texts_ = tuple(str(urn) for urn in entry.get("texts") or ())
+        if not entry.get("work") or not entry.get("leaf") or not texts_ or not entry.get("note"):
+            raise EquivalentsError(f"{where}: a work, a leaf, texts and a note are needed")
+        if not all(urn.startswith(TEXT_PREFIX) for urn in texts_):
+            raise EquivalentsError(f"{where}: texts are text URNs")
+        borrowed.append(Borrowed(str(entry["work"]), str(entry["leaf"]), texts_, str(entry["note"]),
+                                 bool(entry.get("heading", True))))
+    misquoted = []
+    for n, entry in enumerate(data.get("misquoted") or (), start=1):
+        where = f"{path.name} misquoted #{n}"
+        verse = str(entry.get("verse", ""))
+        if not verse.startswith(TEXT_PREFIX + "bible:") or not entry.get("note"):
+            raise EquivalentsError(f"{where}: a bible: verse URN and a note are needed")
+        misquoted.append(Misquotation(_opens(entry, where), verse, str(entry["note"]), _leaf(entry)))
+    return Equivalents(tuple(texts), tuple(joins), tuple(borrowed), tuple(misquoted))
 
 
 def _block_words(block: TextBlock) -> list[str]:

@@ -46,7 +46,15 @@ from opensiddur.importer.sefaria.blocks import (
     split_block,
 )
 from opensiddur.importer.sefaria.equivalents import Equivalents
-from opensiddur.importer.sefaria.markup import is_numbered, is_pointed, plain_text
+from opensiddur.importer.sefaria.markup import (
+    CITATION_FORMULAS,
+    VERSE_ENDINGS,
+    is_numbered,
+    is_pointed,
+    leading_label,
+    plain_text,
+    verse_segments,
+)
 from opensiddur.importer.sefaria.phrases import (
     SAME_PHRASE,
     map_phrases,
@@ -147,10 +155,18 @@ def block_text(block: TextBlock) -> str:
     return " ".join(plain_text(pair.he) for pair in block.phrases)
 
 
+def contains_run(haystack: list[str], run: list[str]) -> bool:
+    """Whether ``run`` stands in ``haystack``, word for word."""
+    n = len(run)
+    return any(haystack[k:k + n] == run for k in range(len(haystack) - n + 1))
+
+
 def matching_words(pair) -> list[str]:
     """A phrase's words as matching compares them: without an alternative or insertion the
-    book prints in parentheses (``(בעשי"ת הַשָּׁלוֹם)``)."""
-    return words(re.sub(r"\([^)]*\)", " ", plain_text(pair.he)))
+    book prints in parentheses (``(בעשי"ת הַשָּׁלוֹם)``), or the label the phrase opens with
+    (``<small>בעשי"ת יסיים:</small> הַמֶּֽלֶךְ הַמִּשְׁפָּט``), which is its condition's note."""
+    label, rest = leading_label(pair.he)
+    return words(re.sub(r"\([^)]*\)", " ", plain_text(rest if label is not None else pair.he)))
 
 
 def block_hash(block: TextBlock) -> str:
@@ -671,15 +687,20 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
                 # The verses, then another text the collection names (Vayechulu, then Magen
                 # Avot): cut where it opens.
                 run, end = walked
-                count = 0
+                # The phrase boundaries near where the verses end, the nearest first: the last
+                # words of a verse lined as a phrase of their own (Numbers 29:13's תְּמִימִם יִהְיוּ)
+                # end the run, not open the text after it.
+                count, near = 0, []
                 for j, phrase in enumerate(phrase_words[:-1]):
                     count += len(phrase)
-                    if abs(count - end) <= VERSE_RUN_SLACK and any(
-                            not u.startswith(TEXT_PREFIX + "bible:") for u in lookup(index, block_words[count:])):
-                        # (Not more verses: verses after verses are a collage, one text.)
-                        return Resolution(run, [f"the verses {run}, then another text"], j + 1)
+                    if abs(count - end) <= VERSE_RUN_SLACK:
+                        near.append((abs(count - end), j, count))
                     if count > end + VERSE_RUN_SLACK:
                         break
+                for _, j, count in sorted(near):
+                    if any(not u.startswith(TEXT_PREFIX + "bible:") for u in lookup(index, block_words[count:])):
+                        # (Not more verses: verses after verses are a collage, one text.)
+                        return Resolution(run, [f"the verses {run}, then another text"], j + 1)
             evidence.append(f"opens with the verse {urn}; a liturgical text, not that verse")
             return Resolution(None, evidence)
         first_verse = (index.incipit_of.get(f"{urn}/1") or index.incipit_of.get(f"{urn}/1/a") or ())[:INCIPIT_WORDS]
@@ -792,13 +813,21 @@ MAX_VERSE_WORDS = 80
 
 
 def _words_end(closing: list[str], block_words: list[str], start: int) -> int | None:
-    """Where ``closing`` ends in the block, looking from ``start``: the first place it agrees."""
+    """Where ``closing`` ends in the block, looking from ``start``: the first place it agrees --
+    or, of the places overlapping that one, the place it agrees best. A window a word early
+    agrees well enough too (Numbers 28:19's last words, שָׁנָה תְּמִימִם יִהְיוּ לָכֶם, against the
+    book's בְּנֵי שָׁנָה תְּמִימִים יִהְיוּ), and would end the verse a word short of its end."""
     if len(closing) < VERSE_OPENING_WORDS:
         return None
-    for at in range(start, min(len(block_words), start + MAX_VERSE_WORDS) - len(closing) + 1):
-        if SequenceMatcher(None, closing, block_words[at:at + len(closing)],
-                           autojunk=False).ratio() >= VERSE_OPENING_AGREEMENT:
-            return at + len(closing)
+    last = min(len(block_words), start + MAX_VERSE_WORDS) - len(closing)
+
+    def agreement(at: int) -> float:
+        return SequenceMatcher(None, closing, block_words[at:at + len(closing)], autojunk=False).ratio()
+
+    for at in range(start, last + 1):
+        if agreement(at) >= VERSE_OPENING_AGREEMENT:
+            best = max(range(at, min(at + len(closing) - 1, last) + 1), key=lambda k: (agreement(k), -k))
+            return best + len(closing)
     return None
 
 
@@ -884,6 +913,10 @@ INSERTION_REST = 0.15
 #: leaves out a passage (Nachem at Minchah of Tisha b'Av) is still the text.
 VARIANT_COVERAGE = 0.5
 
+#: How many times the repeats are checked again after a work is decided: each pass may cut a
+#: first printing, and so uncover another repeat.
+RECHECK_ROUNDS = 10
+
 
 def regrouped_length(block_phrases: list[str], earlier: list[str]) -> int | None:
     """How many of a block's phrases hold exactly the words of ``earlier`` (phrase skeletons),
@@ -899,6 +932,21 @@ def regrouped_length(block_phrases: list[str], earlier: list[str]) -> int | None
         if seen != wanted[:len(seen)]:
             return None
     return None
+
+
+def repeat_covers(block: TextBlock, first: TextBlock) -> bool:
+    """Whether transcluding ``first`` (a text's first printing) in place of ``block`` (a later
+    printing decided a repeat of it) loses none of the block's words: the first printing's words
+    begin with the block's -- the same phrases, the same words lined otherwise, or fewer of them
+    (a first printing a later one could not cut, which then prints more). A block that runs on
+    past its first printing is not covered: what follows would be in no file."""
+    seen = " ".join(phrase_skeletons(block)).split()
+    wanted = " ".join(phrase_skeletons(first)).split()
+    return bool(seen) and wanted[:len(seen)] == seen
+
+
+class DecisionError(RuntimeError):
+    """A decision would leave words of the book in no text: a repeat that does not cover its block."""
 
 
 def repeat_length(block_phrases: list[str], earlier: list[str], coverage: float = REPEAT_COVERAGE,
@@ -998,7 +1046,9 @@ BLESSING_DISTINCTIVE_WORDS = 3
 
 def introduced_phrases(block: TextBlock) -> frozenset[int]:
     """The positions of a block's phrases that a rubric comes directly before, or that open a
-    parenthesis: the book sets the passage off (``(אַתָּה חוֹנַנְתָּֽנוּ`` at Maariv)."""
+    parenthesis: the book sets the passage off (``(אַתָּה חוֹנַנְתָּֽנוּ`` at Maariv). A label set
+    apart from its paragraph (``Pair.paragraph_label``) sets nothing off: it governs the
+    paragraph's words as a label inside a phrase does (``לְר"ח: רֹאשׁ הַחֹדֶשׁ``)."""
     found: set[int] = set()
     position = 0
     after_rubric = False
@@ -1008,7 +1058,7 @@ def introduced_phrases(block: TextBlock) -> frozenset[int]:
                 found.add(position)
             position += 1
             after_rubric = False
-        else:
+        elif not pair.paragraph_label:
             after_rubric = True
     return frozenset(found)
 
@@ -1177,6 +1227,7 @@ class _Decider:
                 self.starts.setdefault(leaf, set()).add(block)
 
     def run(self, leaves: Iterable[tuple[str, list[Item]]]) -> Decisions:
+        leaves = list(leaves)
         for leaf_path, blocks in leaves:
             i = 0
             while i < len(blocks):
@@ -1185,9 +1236,47 @@ class _Decider:
                 if isinstance(blocks[i], TextBlock) and id(blocks[i]) not in self.done:
                     self.decide(leaf_path, blocks, i)
                 i += 1
+        self.recheck_repeats(leaves)
         for key in sorted(self.stale_keys):
             self.outcome.lapsed.append(self.outcome.records.pop(key))
         return self.outcome
+
+    def recheck_repeats(self, leaves: list[tuple[str, list[Item]]]) -> None:
+        """Decide again every repeat whose first printing no longer begins with its words: one
+        kept before a later printing cut its first printing (:meth:`cut_earlier`), so that what
+        the transclusion no longer holds is decided as a text of its own. Deciding again may cut
+        a first printing in turn, so the pass runs until nothing changes; a repeat still not
+        covered then (a cut that would fall inside one of the book's segments) is an error, not
+        words silently left in no file."""
+        for _ in range(RECHECK_ROUNDS):
+            changed = False
+            for leaf_path, blocks in leaves:
+                i = 0
+                while i < len(blocks):
+                    block = blocks[i]
+                    if isinstance(block, TextBlock):
+                        record = self.outcome.records.get(self.key(leaf_path, block))
+                        if record is None:
+                            # (a block a cut made, not decided yet; deciding it may cut a first
+                            # printing in turn)
+                            changed = True
+                            self.decide(leaf_path, blocks, i)
+                        elif record.kind == "repeat" and not self.covers(record, block):
+                            changed = True
+                            self.done.discard(id(block))
+                            self.decide(leaf_path, blocks, i)
+                    i += 1
+            if not changed:
+                break
+        uncovered = [(leaf_path, block, record) for leaf_path, blocks in leaves for block in blocks
+                     if isinstance(block, TextBlock)
+                     and (record := self.outcome.records.get(self.key(leaf_path, block))) is not None
+                     and record.kind == "repeat" and not self.covers(record, block)]
+        if uncovered:
+            raise DecisionError("a repeat does not cover its block; the words after its first printing's "
+                                "would be in no file:\n" + "\n".join(
+                                    f"{leaf_path} @{block.first_index}: {record.urn} ({len(block.phrases)} phrases)"
+                                    for leaf_path, block, record in uncovered))
 
     # -- bookkeeping -----------------------------------------------------------------------
 
@@ -1204,6 +1293,19 @@ class _Decider:
     def note_numbers(self, urn: str, phrases: list[int]) -> None:
         if phrases:
             self.numbers_used[urn] = max(self.numbers_used.get(urn, 0), max(phrases))
+
+    def covers(self, record: TextRecord, block: TextBlock) -> bool:
+        """Whether a current record still stands for every word of its block: a repeat's first
+        printing begins with the block's words (:func:`repeat_covers`), a variant numbers every
+        phrase of the block. A record that does not (a block that ran on past its first printing
+        when it was decided, or whose first printing has since been cut) lapses, and the block is
+        decided again, so that the rest is a text of its own rather than words in no file."""
+        if record.kind == "repeat":
+            printing = self.printed.get(record.urn)
+            return printing is not None and repeat_covers(block, printing.block)
+        if record.kind == "variant":
+            return record.phrases is not None and len(record.phrases) == len(block.phrases)
+        return True
 
     def keep(self, record: TextRecord, leaf: str, blocks: list[Item], block: TextBlock) -> None:
         """Take a current record into account without deciding anew."""
@@ -1264,6 +1366,14 @@ class _Decider:
     def cut(self, leaf: str, blocks: list[Item], i: int, at: int) -> TextBlock:
         # The block cut stays referenced: :attr:`done` holds ids, which Python would otherwise
         # give to a new block.
+        # A text is cut between the book's segments, never inside one -- a paragraph set apart
+        # into phrases (align.split_leading_labels) -- since a text is keyed by the segment it
+        # opens with: the cut moves on to the next segment, and without one is not made.
+        phrases = blocks[i].phrases
+        while 0 < at < len(phrases) and phrases[at].he_index == phrases[at - 1].he_index:
+            at += 1
+        if not 0 < at < len(phrases):
+            return blocks[i]
         self.replaced.append(blocks[i])
         first, rest = split_block(blocks[i], at)
         blocks[i:i + 1] = [first, rest]
@@ -1306,15 +1416,17 @@ class _Decider:
         text = block_text(block)
         record = self.records.get(key)
         if record is not None and record.as_of == block_hash(block) and (
-                record.urn not in self.printed if record.kind in ("existing", "new") else record.urn in self.printed):
-            # A repeat or variant is current only while its first printing is; a first printing,
-            # only while no block before it now prints the text (a text cut off earlier in the
-            # book, Psalm 67 in Kiddush Levanah before the counting of the Omer).
+                record.urn not in self.printed if record.kind in ("existing", "new") else record.urn in self.printed
+        ) and self.covers(record, block):
+            # A repeat or variant is current only while its first printing is, and while it
+            # covers its block; a first printing, only while no block before it now prints the
+            # text (a text cut off earlier in the book, Psalm 67 in Kiddush Levanah before the
+            # counting of the Omer).
             self.keep(record, leaf, blocks, block)
             return
         if record is not None and record.kind in ("existing", "new") and record.urn not in self.printed and (
                 similarity(skeleton(record.incipit), skeleton(" ".join(text.split()[:INCIPIT_WORDS])))
-                >= SAME_PHRASE) and not self.runs_on(record.urn, block):
+                >= SAME_PHRASE) and not self.runs_on(record.urn, block, leaf):
             # The words changed, but it is still the text it was: it keeps its URN, and its
             # phrases their numbers.
             skeletons = phrase_skeletons(block)
@@ -1329,12 +1441,19 @@ class _Decider:
             return
         self.decide_anew(leaf, blocks, i, record)
 
-    def runs_on(self, urn: str, block: TextBlock) -> bool:
+    def runs_on(self, urn: str, block: TextBlock, leaf: str = "") -> bool:
         """Whether a block runs on past the text ``urn`` into another (a chapter ends, a text the
-        collection names opens): its words changed because it was divided otherwise, not
-        because the text did, and it is decided again (and cut)."""
+        collection names opens, a text ``equivalents.yaml`` chooses by its last words opens or
+        ends): its words changed because it was divided otherwise, not because the text did, and
+        it is decided again (and cut)."""
         phrase_words = [matching_words(pair) for pair in block.phrases]
         namespace, path = _namespace_and_path(urn)
+        if namespace != "bible":
+            if self.later_choice(leaf, phrase_words) is not None:
+                return True  # (Tzidkatekha, then the full Kaddish unmarked)
+            choice = self.equivalents.choice(leaf, [w for phrase in phrase_words for w in phrase])
+            if choice is not None and choice.ends and choice.end(phrase_words) is not None:
+                return True  # (Shema Koleinu to ושמע תפלתנו, then the fast-day Aneinu)
         if namespace == "bible" and len(path) == 2:
             return _chapter_end(urn, phrase_words, self.index) is not None
         if namespace == "bible":
@@ -1520,13 +1639,26 @@ class _Decider:
                     self.candidate_cut = None
                     urn = self.another_candidate(block_words, phrase_words, evidence)
                     cut = self.candidate_cut
+        if choice is not None and choice.ends and urn == choice.urn:
+            # A text chosen by its last words ends with them, though its first printing's words
+            # and more would make the rest a variant's own (the Shabbat Shema, then the reader's
+            # יְהֹוָה אֱלֹהֵיכֶם אֱמֶת).
+            # (Not where its first printing has the words after them too: they are the text's own,
+            # a shortened last line -- the full Kaddish's עוֹשֶׂה שָׁלוֹם after its יְהֵא שְׁלָמָא.)
+            chosen_end = choice.end(phrase_words)
+            tail = [w for p in phrase_words[chosen_end:] for w in p] if chosen_end is not None else []
+            runs_on = bool(tail) and urn in self.printed and contains_run(
+                words(block_text(self.printed[urn].block)), tail)
+            if chosen_end is not None and not runs_on and (cut is None or chosen_end < cut):
+                cut = chosen_end
         if cut is not None:
             block = self.cut(leaf, blocks, i, cut)
             text = block_text(block)
             skeletons = phrase_skeletons(block)
             key = self.key(leaf, block)
             record = self.records.get(key)
-            if record is not None and record.as_of == block_hash(block) and record.urn == urn:
+            if (record is not None and record.as_of == block_hash(block) and record.urn == urn
+                    and self.covers(record, block)):
                 self.keep(record, leaf, blocks, block)
                 return
         if urn is None:
@@ -1538,6 +1670,13 @@ class _Decider:
             if known is not None:
                 urn = known
                 evidence.append(f"agrees with {known}, worded otherwise: the same poem")
+            elif (record is not None and record.kind == "new" and record.urn not in self.printed
+                  and similarity(skeleton(record.incipit), skeleton(" ".join(text.split()[:INCIPIT_WORDS]))) >= SAME_PHRASE):
+                # The text it was, divided otherwise (Tzidkatekha, cut before the Kaddish that ran
+                # on in its block): it keeps the name it was minted under.
+                urn = record.urn
+                kind = "new"
+                evidence.append("the words changed; the URN of the earlier decision is kept")
             else:
                 urn = mint(text, self.taken, self.spellings,
                            self.numbered_namespace if numbered else NEW_NAMESPACE)
@@ -1729,13 +1868,18 @@ class _Decider:
         """Cut the first printing of ``urn`` after ``length`` phrases, and decide the rest."""
         printing = self.printed[urn]
         i = printing.blocks.index(printing.block)
+        whole = printing.blocks[i]
         first = self.cut(printing.leaf, printing.blocks, i, length)
-        previous = self.outcome.records[self.key(printing.leaf, first)]
+        if first is whole:
+            return  # (not inside one of the book's segments)
+        length = len(first.phrases)
+        previous =self.outcome.records[self.key(printing.leaf, first)]
         self.save(TextRecord(
             work=self.work_key, leaf=printing.leaf, block=first.first_index, urn=urn, kind=previous.kind,
             incipit=previous.incipit, as_of=block_hash(first),
             evidence=previous.evidence + [f"cut before phrase {length + 1}, where a later printing ends"],
             phrases=previous.phrases[:length] if previous.phrases else None))
+        self.done.add(id(first))
         printing.block = first
         self.decide_anew(printing.leaf, printing.blocks, i + 1, self.records.get(
             self.key(printing.leaf, printing.blocks[i + 1])))
@@ -1750,27 +1894,141 @@ class _Decider:
 
 
 def verse_length(urn: str, index: IncipitIndex) -> int | None:
-    """A verse's length in words, when the index holds it whole (shorter than its collected
-    opening)."""
+    """A verse's length in words: as a Bible holds it, or when the index holds it whole (shorter
+    than its collected opening)."""
     if urn not in index.incipit_of:
         return None
+    if urn in index.verse_length_of:
+        return index.verse_length_of[urn]
     opening = index.own_opening(urn)
     return len(opening) if len(opening) < COLLECTED_WORDS else None
 
 
-def scripture_verses(block: TextBlock, index: IncipitIndex) -> dict[int, str]:
-    """The verses of scripture a text quotes, by the phrase each opens: phrase position ->
-    ``bible:`` verse URN. A verse is found at a phrase that opens like it (six words, confirmed
-    over its collected opening, as :func:`lookup` confirms); a half-verse found first is its
-    verse when it is the first half."""
-    phrase_words = [words(plain_text(pair.he)) for pair in block.phrases]
-    found: dict[int, str] = {}
-    for start in range(len(phrase_words)):
-        following = [w for phrase in phrase_words[start:] for w in phrase]
-        if len(following) < INCIPIT_WORDS:
+#: How little of a verse's words a phrase may agree with and still go on quoting it.
+QUOTED_PHRASE_AGREEMENT = 0.5
+#: How far (in words) a quoted phrase's words may be from where the verse has them.
+QUOTED_DRIFT = 2
+
+
+def quoted_words(urn: str, phrase_words: list[list[str]], index: IncipitIndex) -> int | None:
+    """How many words of the phrases quote a verse, when they leave it for words of their own
+    before the words the index holds of it run out (Daniel 9:7's first half, then a selicha's
+    מה נתאונן) -- inside a phrase too (a paragraph that quotes Psalm 66:9 and goes on in words
+    of its own); ``None`` when they quote all the index holds, or end first."""
+    own = list(index.own_opening(urn))
+    if len(own) < SHORT_INCIPIT_WORDS:
+        return None
+    seen = 0
+    for phrase in phrase_words:
+        phrase = phrase[:len(own) - seen]  # (the index holds no more of the verse to compare)
+        if not phrase:
+            if seen >= len(own):
+                return None
+            continue
+        # Its words near where they would be: a word the source joins or splits otherwise
+        # (יהללו־יה) shifts the rest by one.
+        start = max(0, seen - QUOTED_DRIFT)
+        blocks = SequenceMatcher(None, phrase, own[start:seen + len(phrase) + QUOTED_DRIFT],
+                                 autojunk=False).get_matching_blocks()[:-1]
+        found = sum(block.size for block in blocks)
+        quoted = 0  # how far into the phrase the verse's words run, a word or two apart at most
+        for block in blocks:
+            if block.a - quoted > QUOTED_DRIFT:
+                break
+            quoted = block.a + block.size
+        if found / len(phrase) < QUOTED_PHRASE_AGREEMENT or quoted < len(phrase) - QUOTED_DRIFT:
+            return seen + quoted if seen + quoted else None
+        seen += len(phrase)
+    return None
+
+
+#: How many words a verse is looked for over: more than :func:`confirmed` compares.
+VERSE_SEARCH_WORDS = 64
+
+
+def verse_places(block: TextBlock) -> list[tuple[tuple[int, int], str]]:
+    """The places in a text a verse of scripture can open, in order -- each phrase's start, and
+    each sof pasuq inside a phrase (``verse_segments``) -- with the words from there to the next:
+    ((phrase position, segment), words)."""
+    return [((position, segment), text) for position, pair in enumerate(block.phrases)
+            for segment, text in enumerate(verse_segments(pair.he))]
+
+
+#: How many words short of a verse's quoted length a full stop may come and still not open
+#: another verse (as :data:`tei_builder.LENGTH_SLACK` lets a sof pasuq end one).
+QUOTED_SLACK = 2
+
+
+def _opened_inside(found: dict[tuple[int, int], str], places: list[tuple[tuple[int, int], str]],
+                   index: IncipitIndex) -> dict[tuple[int, int], str]:
+    """The verses found, less those found inside the verse found before: the words after a full
+    stop, or at a phrase that starts inside a verse, may open another verse too (Exodus 31:17's
+    כִּי שֵׁשֶׁת יָמִים, Exodus 20:11's opening; Numbers 28:18's כָּל מְלֶאכֶת עֲבֹדָה לֹא תַעֲשׂוּ).
+    Except after a sof pasuq or a citation formula (Anna Bekhoach's וְנֶאֱמַר, a phrase of its own
+    before Leviticus 7:37, which the place before it quotes with that word in front), a verse
+    opens only once the words since the verse before reach that verse's quotation, as far as the
+    index holds it (Nehemiah 9:9, after the whole of 9:8)."""
+    order = {place: i for i, (place, _) in enumerate(places)}
+    place_words = [words(text) for _, text in places]
+    kept: dict[tuple[int, int], str] = {}
+    previous: tuple[int, str] | None = None
+    for place in sorted(found):
+        at = order[place]
+        if previous is not None and not _opens_anew(places[at - 1][1]):
+            start, urn = previous
+            quoted = quoted_words(urn, place_words[start:], index)
+            covered = quoted if quoted is not None else len(index.own_opening(urn))
+            if sum(len(w) for w in place_words[start:at]) < covered - QUOTED_SLACK:
+                continue
+        kept[place] = found[place]
+        previous = (at, found[place])
+    return kept
+
+
+def _opens_anew(before: str) -> bool:
+    """Whether a verse found at the place after the words ``before`` opens on its own, whatever
+    verse was found before it: after a sof pasuq, or after a citation formula (``verse_segments``
+    ends a place with either)."""
+    before = before.rstrip()
+    if before.endswith(VERSE_ENDINGS):
+        return True
+    last = words(before)
+    return bool(last) and last[-1] in CITATION_FORMULAS
+
+
+def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = None) -> dict[tuple[int, int], str]:
+    """The verses of scripture a text quotes, by the place each opens (:func:`verse_places`):
+    (phrase position, segment) -> ``bible:`` verse URN. A verse is found at a place that opens
+    like it (six words, confirmed over its collected opening, as :func:`lookup` confirms); a
+    half-verse found first is its verse when it is the first half, and a run of verses found
+    first its first verse. Of verses worded alike, the one after the verse found before is
+    taken, or else the one in the chapter of ``urn``, the text's own, where it is scripture."""
+    chapter = _chapter_of(urn) if urn else None
+    text_urn = urn or ""
+    places = verse_places(block)
+    place_words = [words(text) for _, text in places]
+    found: dict[tuple[int, int], str] = {}
+    for start in range(len(places)):
+        following: list[str] = []
+        for more in place_words[start:]:
+            following.extend(more)
+            if len(following) >= VERSE_SEARCH_WORDS:
+                break
+        if len(following) < SHORT_INCIPIT_WORDS:
             break
         verses = set()
-        for urn in index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()):
+        # Six words, not the four or five left at the end of a text: the index has every verse
+        # by its first four words, which a quotation of a verse's first half opens with too.
+        candidates = (set(index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()))
+                      if len(following) >= INCIPIT_WORDS else set())
+        if not candidates:
+            # A verse shorter than an incipit (Psalm 91:16, five words), whose collected opening is
+            # all of it: found by its own words, whatever follows them here (Vihi Noam says it twice).
+            # Only a whole verse, quoted whole: a Bible registers a verse's halves too
+            # (bible:psalms/102/18/a), and four words of a verse's first half are not the verse.
+            candidates = {urn for urn in index.by_incipit.get(tuple(following[:SHORT_INCIPIT_WORDS]), ())
+                          if _short_whole_verse(urn, following, index)}
+        for urn in candidates:
             namespace, path = _namespace_and_path(urn)
             if namespace != "bible" or len(path) < 3 or not confirmed(urn, following, index):
                 continue
@@ -1778,7 +2036,64 @@ def scripture_verses(block: TextBlock, index: IncipitIndex) -> dict[int, str]:
                 if path[3] != "a":
                     continue
                 urn = urn.rsplit("/", 1)[0]
+            elif "-" in path[2]:
+                # A run of verses another text is named by (bible:exodus/31/16-17) opens with its
+                # first verse: the verse found here.
+                urn = urn.rsplit("/", 1)[0] + "/" + path[2].split("-", 1)[0]
             verses.add(urn)
+        if len(verses) > 1 and found:
+            # Verses worded alike (Exodus 20:9 and Deuteronomy 5:13): the one after the verse before.
+            verses = verses & {_following_verse(list(found.values())[-1])} or verses
+        if len(verses) > 1 and chapter:
+            verses = {verse for verse in verses if _chapter_of(verse) == chapter}
+        if len(verses) > 1 and text_urn:
+            # Verses worded alike in one chapter (Numbers 6:1 and 6:22, both וַיְדַבֵּר יְהוָה אֶל
+            # מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל): the one inside the text's own run of verses.
+            verses = {verse for verse in verses if in_verse_range(verse, text_urn)} or verses
         if len(verses) == 1:
-            found[start] = verses.pop()
-    return found
+            found[places[start][0]] = verses.pop()
+    return _opened_inside(found, places, index)
+
+
+def verse_range(urn: str) -> tuple[str, int, int] | None:
+    """A ``bible:`` run of verses in one chapter as (chapter, first, last): ``bible:numbers/6/22-27``
+    -> (``bible:numbers/6``, 22, 27); None for anything else."""
+    namespace, path = _namespace_and_path(urn)
+    if namespace != "bible" or len(path) != 3 or "-" not in path[2]:
+        return None
+    first, _, last = path[2].partition("-")
+    if not (first.isdigit() and last.isdigit()):
+        return None
+    return urn.rsplit("/", 1)[0], int(first), int(last)
+
+
+def in_verse_range(verse: str, urn: str) -> bool:
+    """Whether the verse ``verse`` is one of the run of verses ``urn`` (:func:`verse_range`)."""
+    found = verse_range(urn)
+    head, _, number = verse.rpartition("/")
+    return found is not None and head == found[0] and number.isdigit() and found[1] <= int(number) <= found[2]
+
+
+def _short_whole_verse(urn: str, following: list[str], index: IncipitIndex) -> bool:
+    """Whether ``urn`` is a whole verse shorter than an incipit (not a half, ``.../18/a``, nor a run
+    of verses), which the index holds whole and ``following`` opens with, whole. A verse milestone
+    marks a whole verse: a partial quotation gets none."""
+    namespace, path = _namespace_and_path(urn)
+    if namespace != "bible" or len(path) != 3 or "-" in path[2]:
+        return False
+    own = index.own_opening(urn)
+    return (SHORT_INCIPIT_WORDS <= len(own) < INCIPIT_WORDS and verse_length(urn, index) == len(own)
+            and tuple(following[:len(own)]) == own)
+
+
+def _chapter_of(urn: str) -> str | None:
+    """The chapter of a ``bible:`` chapter, verse or run of verses (``bible:exodus/20/8-11`` ->
+    ``bible:exodus/20``), or None."""
+    namespace, path = _namespace_and_path(urn)
+    return urn.rsplit("/", len(path) - 2)[0] if namespace == "bible" and len(path) >= 2 else None
+
+
+def _following_verse(urn: str) -> str:
+    """The verse after ``urn`` in its chapter (``bible:exodus/20/8`` -> ``bible:exodus/20/9``)."""
+    head, _, number = urn.rpartition("/")
+    return f"{head}/{int(number) + 1}" if number.isdigit() else urn

@@ -30,7 +30,7 @@ NAMESPACE = "metsudah"
 PREFIX = f"{TEXT_PREFIX}{NAMESPACE}:"
 TEI = "http://www.tei-c.org/ns/1.0"
 #: Namespaces whose texts' phrases may be named, and so whose paths share ``metsudah:``.
-TEXT_NAMESPACES = ("prayer", "poem", "bible")
+TEXT_NAMESPACES = ("prayer", "poem", "bible", "mishnah", "talmud")
 #: Similarity (0..1, on the consonant skeleton) above which two printings of a phrase are the
 #: same phrase.
 SAME_PHRASE = 0.75
@@ -124,9 +124,21 @@ def map_phrases(new: Sequence[str], recorded: dict[int, str]) -> list[int]:
             score[i][j] = best
     numbers: list[int | None] = [None] * rows
     i = j = 0
+
+    def deferred(i: int, j: int) -> bool:
+        # Among equally good pairings, the one that keeps a shared run together: a phrase that
+        # recurs (ברוך אתה יהוה before Nachem's seal and before the blessing's own) is paired
+        # where the recorded phrase after it follows, not at its first occurrence.
+        if score[i + 1][j] != score[i][j] or j + 1 >= cols:
+            return False
+        if i + 1 < rows and similarity(new[i + 1], old[j + 1]) >= SAME_PHRASE:
+            return False
+        return any(similarity(new[k], old[j]) >= SAME_PHRASE and k + 1 < rows
+                   and similarity(new[k + 1], old[j + 1]) >= SAME_PHRASE for k in range(i + 1, rows))
+
     while i < rows and j < cols:
         s = similarity(new[i], old[j])
-        if s >= SAME_PHRASE and score[i][j] == score[i + 1][j + 1] + 1 + s:
+        if s >= SAME_PHRASE and score[i][j] == score[i + 1][j + 1] + 1 + s and not deferred(i, j):
             numbers[i] = old_numbers[j]
             i += 1
             j += 1

@@ -86,7 +86,7 @@
 {"urn": "urn:x-opensiddur:instruction:amidah/vetayarayv_horaah_baeretz_yisraayl", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "ותערב הוראה בארץ ישראל"}
 {"urn": "urn:x-opensiddur:instruction:amidah/vetayarayv_horaah_bechul", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "ותערב הוראה בחו\"ל"}
 {"urn": "urn:x-opensiddur:instruction:amidah/yaaleh_veyavo_horaah_liymay_chol_veshabat", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "יעלה ויבוא הוראה לימי חול ושבת"}
-{"urn": "urn:x-opensiddur:instruction:amidah/yehi_ratzon_shel_haqahal", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "יהי רצון של הקהל"}
+{"urn": "urn:x-opensiddur:instruction:amidah/yehi_ratzon_shetehi_haberakhah_hazot", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "יהי רצון שתהי הברכה הזאת"}
 {"urn": "urn:x-opensiddur:instruction:amidah/yismechu_vemalkhutekha", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "ישמחו במלכותך"}
 {"urn": "urn:x-opensiddur:instruction:amidah/yom_rishon_shel_sukot", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "יום ראשון של סוכות"}
 {"urn": "urn:x-opensiddur:instruction:amidah/zokhraynu_lechayim_melekh", "status": "canonical", "parent": "urn:x-opensiddur:instruction:amidah", "label_he": "זׇכְרֵֽנוּ לְחַיִּים מֶֽלֶךְ"}

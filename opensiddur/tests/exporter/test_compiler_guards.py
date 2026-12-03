@@ -274,5 +274,29 @@ class TestInlineText(CompilerGuardTestCase):
             "a one b")
 
 
+class TestRetainedConditionalNotes(CompilerGuardTestCase):
+    def test_markers_inside_a_retained_conditionals_note_get_ids_of_their_own_each_time(self):
+        """A conditional's note may hold a conditional (a printing's own label): a text transcluded
+        twice, its conditional undecided, does not repeat the inner marker's id."""
+        fs = ('<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="minor-fast">'
+              '<tei:binary value="true"/></tei:f></tei:fs>')
+        inner = ('<tei:fs type="opensiddur:variant"><tei:f name="urn:x-opensiddur:condition:test:a/x">'
+                 '<tei:binary value="false"/></tei:f></tei:fs>')
+        self.write("p", "a.xml", (
+            f'<tei:div corresp="{URN}a"><tei:p><j:conditional xml:id="when_1"><tei:note type="instruction">'
+            f'<j:conditional xml:id="later_1">{inner}</j:conditional>On fast days:'
+            f'<j:endConditional target="#later_1"/></tei:note>{fs}</j:conditional>words'
+            '<j:endConditional target="#when_1"/></tei:p></tei:div>'))
+        self.write("p", "index.xml", f'<j:transclude target="{URN}a"/><j:transclude target="{URN}a"/>')
+        compiled = etree.fromstring(f'<x xmlns:tei="{TEI}" xmlns:j="{J}">{self.compile("p", "index.xml")}</x>')
+        ids = compiled.xpath("//@xml:id")
+        self.assertEqual(len(ids), len(set(ids)), ids)
+        inner_ids = [i for i in ids if i.startswith("later_1")]
+        self.assertEqual(len(inner_ids), 2)
+        targets = compiled.xpath("//j:endConditional/@target", namespaces={"j": J})
+        for xml_id in ids:
+            self.assertIn(f"#{xml_id}", targets)
+
+
 if __name__ == "__main__":
     unittest.main()

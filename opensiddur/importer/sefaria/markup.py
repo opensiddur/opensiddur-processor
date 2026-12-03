@@ -70,6 +70,10 @@ class Correction:
 class Footnote:
     marker: str
     children: tuple[Node, ...]
+    #: the note's kind in the standoff: ``commentary`` (the book's numbered footnotes), or
+    #: ``instruction`` for a rubric the book ties to a word with a reference asterisk
+    #: (``align.pair_reference_notes``)
+    kind: str = "commentary"
 
 
 Node = Text | Styled | Break | Footnote | Correction
@@ -133,6 +137,61 @@ def parse_segment(segment: str) -> tuple[Node, ...]:
         return ()
     root = html.fragment_fromstring(segment, create_parent="div")
     return _children(root)
+
+
+#: A position or reference asterisk at the start of a segment (``*Blessed are You``, ``(*Between
+#: Rosh Hashanah``, ``*During the Ten Days``, ``* If you forgot``) and at its end (``for a
+#: blessing*``). The book uses them to mark where to continue and what a note refers to; the
+#: files' conditionals and anchored notes do that, so none is kept.
+_LEADING_ASTERISK = re.compile(r"^(\s*\(?)\*+\s?")
+_TRAILING_ASTERISK = re.compile(r"\*+(\s*)$")
+
+
+def strip_asterisks(nodes: tuple[Node, ...]) -> tuple[tuple[Node, ...], bool, bool]:
+    """``nodes`` without a position or reference asterisk at the segment's start or end, and
+    whether each was there. Only the first and the last words are looked at: an asterisk in
+    the middle of a segment is left as it is (the write check reports it)."""
+    first = _edge_text(nodes, last=False)
+    last = _edge_text(nodes, last=True)
+    leading = first is not None and _LEADING_ASTERISK.search(first.text) is not None
+    trailing = last is not None and _TRAILING_ASTERISK.search(last.text) is not None
+    if not leading and not trailing:
+        return nodes, False, False
+
+    def edit(node: Node) -> Node:
+        if node is first and leading:
+            node = Text(_LEADING_ASTERISK.sub(r"\1", node.text))
+        if node is last and trailing:
+            node = Text(_TRAILING_ASTERISK.sub(r"\1", node.text))
+        return node
+
+    return _map_text(nodes, edit), leading, trailing
+
+
+def _edge_text(nodes: tuple[Node, ...], *, last: bool) -> Text | None:
+    """The first (or last) text node with a word in it, at any depth of styling, if it comes
+    before (after) every other word."""
+    content = [n for n in nodes if not isinstance(n, Break) and not (isinstance(n, Text) and not n.text.strip())]
+    if not content:
+        return None
+    node = content[-1 if last else 0]
+    if isinstance(node, Text):
+        return node
+    if isinstance(node, Styled):
+        return _edge_text(node.children, last=last)
+    return None
+
+
+def _map_text(nodes: tuple[Node, ...], edit) -> tuple[Node, ...]:
+    out: list[Node] = []
+    for node in nodes:
+        if isinstance(node, Text):
+            out.append(edit(node))
+        elif isinstance(node, Styled):
+            out.append(Styled(node.style, _map_text(node.children, edit)))
+        else:
+            out.append(node)
+    return tuple(out)
 
 
 def walk(nodes: Iterable[Node], *, footnotes: bool = False) -> Iterator[Node]:
@@ -234,13 +293,37 @@ def is_numbered(nodes: tuple[Node, ...]) -> bool:
     return bool(NUMBER.match(text)) and not is_pointed(text)
 
 
+def _unbolded(nodes: tuple[Node, ...]) -> tuple[Node, ...]:
+    """The nodes without the words printed in bold."""
+    out: list[Node] = []
+    for node in nodes:
+        if isinstance(node, Styled):
+            if node.style != "bold":
+                out.append(Styled(node.style, _unbolded(node.children)))
+        else:
+            out.append(node)
+    return tuple(out)
+
+
+def _instruction_quoting(nodes: tuple[Node, ...], text: str) -> bool:
+    """A halachic note in small print that quotes the words it is about, pointed (``אם שכח לומר
+    טַל וּמָטָר ונזכר ...``): unpointed at its start and mostly unpointed."""
+    found = text.split()
+    return (has_hebrew(text) and wholly(nodes, {"small"}) and len(found) >= 4
+            and not any(is_pointed(word) for word in found[:2])
+            and sum(1 for word in found if not is_pointed(word)) * 2 >= len(found))
+
+
 def hebrew_kind(nodes: tuple[Node, ...]) -> HebrewKind:
     text = plain_text(nodes)
     if not text:
         return HebrewKind.EMPTY
     if is_numbered(nodes):
         return HebrewKind.LABEL
-    if has_hebrew(text) and not is_pointed(text) and wholly(nodes, {"small"}):
+    if _instruction_quoting(nodes, text):
+        return HebrewKind.LABEL
+    if has_hebrew(text) and wholly(nodes, {"small"}) and not is_pointed(plain_text(_unbolded(nodes))):
+        # (Its pointed words, if any, quoted in bold: "... אומרים הקהל <b>וִיהִי נֹֽעַם</b>")
         # An instruction in small print, however long ("ש"ץ מתחיל בקול רם והצבור עונין
         # אחריו פסוק אחר פסוק ..."): the book prints its texts pointed.
         return HebrewKind.LABEL
@@ -262,6 +345,72 @@ def english_kind(nodes: tuple[Node, ...]) -> EnglishKind:
     return EnglishKind.TEXT
 
 
+def split_leading(nodes: tuple[Node, ...], styles: set[str], *, hebrew: bool) -> tuple[tuple[Node, ...], tuple[Node, ...]] | None:
+    """A paragraph that opens with a label or instruction and goes on with the words it governs
+    (``<small>בחורף:</small> מַשִּׁיב הָרֽוּחַ``, ``<i>In winter:</i> Who causes the wind``):
+    the leading run printed in ``styles`` (unpointed, in Hebrew), and the rest; None when the
+    paragraph does not open so, or is nothing else."""
+    position = 0
+    while position < len(nodes) and (isinstance(nodes[position], Break) or (
+            isinstance(nodes[position], Text) and not nodes[position].text.strip())):
+        position += 1
+    first = nodes[position] if position < len(nodes) else None
+    if hebrew and isinstance(first, Styled) and first.style in styles:
+        # The label and the words in one run of small print, a line between them
+        # (<small>בחנוכה ופורים אומרים כאן ועל הנסים<br><b>עַל הַנִּסִּים</b> ...</small>)
+        breaks = [k for k, child in enumerate(first.children) if isinstance(child, Break)]
+        if breaks and plain_text(first.children[:breaks[0]]) and not is_pointed(plain_text(first.children[:breaks[0]])) \
+                and is_pointed(plain_text(first.children[breaks[0] + 1:])):
+            return ((Styled(first.style, first.children[:breaks[0]]),),
+                    (Styled(first.style, first.children[breaks[0] + 1:]),) + nodes[position + 1:])
+        # ... or after a colon (<small>לתענית ציבור: <b>שִׂים שָׁלוֹם</b> ...</small>)
+        opening = first.children[0] if first.children else None
+        if not breaks and isinstance(opening, Text) and ":" in opening.text:
+            at = opening.text.index(":") + 1
+            label, words = opening.text[:at], opening.text[at:]
+            rest = ((Text(words),) if words.strip() else ()) + first.children[1:]
+            if label.strip(" :") and not is_pointed(label) and is_pointed(plain_text(rest)):
+                return ((Styled(first.style, (Text(label),)),),
+                        (Styled(first.style, rest),) + nodes[position + 1:])
+    end = position
+    while end < len(nodes):
+        node = nodes[end]
+        if isinstance(node, Styled) and node.style in styles and not (hebrew and is_pointed(plain_text(node.children))):
+            end += 1
+        elif isinstance(node, (Break, Footnote)) or (isinstance(node, Text) and not node.text.strip()):
+            end += 1
+        else:
+            break
+    while end > position and not isinstance(nodes[end - 1], Styled):
+        end -= 1
+    while not hebrew and end > position and plain_text(nodes[position:end]).rstrip().endswith(("[", "(")):
+        # An English instruction with a name set in roman inside brackets (<i>From the evening
+        # service [</i>Maariv<i>] on December 4 ... we say the following line.</i>): it runs on
+        # through the run that closes the bracket.
+        close = "]" if plain_text(nodes[position:end]).rstrip().endswith("[") else ")"
+        closing = next((k + 1 for k in range(end, len(nodes)) if isinstance(nodes[k], Styled)
+                        and nodes[k].style in styles and close in plain_text(nodes[k].children)), None)
+        if closing is None or not all(isinstance(n, (Text, Break)) for n in nodes[end:closing - 1]):
+            break
+        end = closing
+    if not hebrew and end > position and not plain_text(nodes[position:end]).rstrip().endswith(":"):
+        # An English instruction with names set in roman inside it (<i>From the Musaf of </i>
+        # Shemini Atzeres<i> until ... you should say:</i>): it runs to its first italic words
+        # that end with a colon, so that a second instruction is not taken with the first.
+        ends = [k + 1 for k in range(end, len(nodes))
+                if isinstance(nodes[k], Styled) and nodes[k].style in styles
+                and plain_text(nodes[k].children).rstrip().endswith(":")]
+        if ends and all(isinstance(n, (Text, Break, Footnote)) or (isinstance(n, Styled) and n.style in styles | {"foreign"})
+                        for n in nodes[position:ends[0]]):
+            end = ends[0]
+    label, rest = nodes[:end], nodes[end:]
+    if end == position or not plain_text(rest):
+        return None
+    if hebrew and not is_pointed(plain_text(rest)):
+        return None
+    return label, rest
+
+
 #: A label set before the words it governs ("לְר"ח:") is a word or two and a colon.
 MAX_LEADING_LABEL_WORDS = 3
 
@@ -281,3 +430,40 @@ def leading_label(nodes: tuple[Node, ...]) -> tuple[Node | None, tuple[Node, ...
             if plain_text(rest):
                 return first, rest
     return None, nodes
+
+
+#: The marks a verse of scripture ends with: a colon, as the Metsudah volumes print sof pasuq,
+#: and sof pasuq itself.
+VERSE_ENDINGS = (":", "׃")
+
+
+#: Where else a verse can open: after a full stop, which some texts print between verses
+#: (Nehemiah 9:6-11) and others inside one (Genesis 2:2), so that it never ends one by itself.
+VERSE_BREAKS = (*VERSE_ENDINGS, ".")
+
+
+#: The words a text quotes scripture with, as consonant skeletons (``util.incipit.words``, which
+#: drops a word's inner vav and yod: כָּאָמוּר is ``כאמר``): a verse can open after one of them,
+#: though no sof pasuq or full stop precedes it (אָמַר רַבִּי אֶלְעָזָר's שֶׁנֶּאֱמַר וְכָל בָּנַיִךְ, Isaiah
+#: 54:13 whole). Not וְאוֹמֵר or וּכְתִיב, whose skeletons are those of scripture's own וְאָמַר
+#: (Isaiah 6:3), Kaddish's וְאִמְרוּ and the Amidah's וּכְתוֹב.
+CITATION_FORMULAS = frozenset({"שנאמר", "ונאמר", "כאמר", "ככתב", "וככתב", "שכתב", "דכתב", "כדכתב"})
+
+
+def verse_segments(nodes: tuple[Node, ...]) -> list[str]:
+    """A Hebrew phrase's words (after its label), split after each sof pasuq or full stop that
+    more words follow, and after a citation formula (:data:`CITATION_FORMULAS`): the places inside
+    it where a verse of scripture can open. A phrase that prints a run of verses (a whole psalm, in
+    a paragraph volume) is one segment per verse."""
+    from opensiddur.importer.util.incipit import words
+
+    segments: list[str] = []
+    current: list[str] = []
+    for token in plain_text(leading_label(nodes)[1]).split():
+        current.append(token)
+        if token.endswith(VERSE_BREAKS) or words(token) and words(token)[-1] in CITATION_FORMULAS:
+            segments.append(" ".join(current))
+            current = []
+    if current or not segments:
+        segments.append(" ".join(current))
+    return segments

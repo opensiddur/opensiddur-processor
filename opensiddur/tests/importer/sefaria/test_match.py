@@ -11,7 +11,9 @@ from opensiddur.importer.sefaria.match import (
     later_text,
     load_records,
     mint,
+    quoted_words,
     save_records,
+    verse_length,
     verse_run,
 )
 from opensiddur.importer.sefaria.phrases import skeleton
@@ -83,8 +85,77 @@ class TestVerseRun(unittest.TestCase):
         self.assertEqual([(r.block, r.urn) for r in outcome.records.values()][0], (1, T + "bible:psalms/1"))
         self.assertEqual(sorted(r.block for r in outcome.records.values()), [1, 5])
 
+    def test_a_verses_last_words_lined_apart_end_the_run_not_open_the_text_after_it(self):
+        # Numbers 29:13's תְּמִימִם יִהְיוּ, a phrase of its own before ומנחתם ונסכיהם: a text the
+        # collection opens with those words too must not take them from the verse
+        index = verses_index(3)  # (a third verse, so that the two are not the whole chapter)
+        unknown = [u.replace("<b>", "").replace("</b>", "") for u in UNKNOWN]
+        index.add(T + "prayer:zeh", words(" ".join(unknown)))
+        index.add(T + "prayer:acher", words(" ".join(["וּבְתוֹרָתוֹ יֶהְגֶּה", *unknown])))
+        block = items(f"<b>אַשְׁרֵי</b> {VERSES[0].split(' ', 1)[1]}", "כִּי אִם בְּתוֹרַת יְהֹוָה חֶפְצוֹ",
+                      "וּבְתוֹרָתוֹ יֶהְגֶּה", *unknown)
+        outcome = decide([("L", block)], index)
+        found = sorted((r.block, r.urn) for r in outcome.records.values())
+        self.assertEqual(found[0], (1, T + "bible:psalms/1/1-2"))
+        self.assertEqual(found[1][0], 4)
+
+    def test_a_verses_closing_ends_where_it_agrees_best(self):
+        from opensiddur.importer.sefaria.match import _words_end
+        # Numbers 28:19 ends שָׁנָה תְּמִימִם יִהְיוּ לָכֶם; a window a word early agrees well enough
+        closing = ["שנה", "תממם", "יה", "לכם"]
+        block = ["ושבעה", "כבשם", "בנ", "שנה", "תממם", "יה", "לכם", "ומנחתם"]
+        self.assertEqual(_words_end(closing, block, 0), 7)
+
     def test_a_single_verse_is_not_a_run(self):
         self.assertIsNone(verse_run(T + "bible:psalms/1/2", words(VERSES[1]), verses_index()))
+
+
+class TestQuotedPhrases(unittest.TestCase):
+    # A long verse (Daniel 9:7's kind), whose collected opening is all the index holds of it.
+    LONG = "לְךָ אֲדֹנָי הַצְּדָקָה וְלָנוּ בֹּשֶׁת הַפָּנִים כַּיּוֹם הַזֶּה לְאִישׁ יְהוּדָה וּלְיוֹשְׁבֵי יְרוּשָׁלִַם וּלְכָל יִשְׂרָאֵל הַקְּרֹבִים"
+    URN = T + "bible:daniel/9/7"
+
+    def index(self) -> IncipitIndex:
+        index = IncipitIndex()
+        index.add(self.URN, words(self.LONG))
+        return index
+
+    def test_a_long_verse_has_the_bibles_length(self):
+        index = self.index()
+        index.verse_length_of[self.URN] = 29
+        self.assertEqual(verse_length(self.URN, index), 29)
+
+    def test_a_quotation_that_leaves_the_verse_ends_where_it_leaves(self):
+        phrases = [words("לְךָ אֲדֹנָי הַצְּדָקָה"), words("וְלָנוּ בֹּשֶׁת הַפָּנִים"), words("מַה נִּתְאוֹנֵן"),
+                   words("וּמַה נֹּאמַר")]
+        self.assertEqual(quoted_words(self.URN, phrases, self.index()), 6)
+
+    def test_a_quotation_in_its_own_order_still_quotes(self):
+        phrases = [words("לְךָ אֲדֹנָי הַצְּדָקָה"), words("וְלָנוּ הַפָּנִים בֹּשֶׁת"), words("מַה נִּתְאוֹנֵן")]
+        self.assertEqual(quoted_words(self.URN, phrases, self.index()), 6)
+
+    def test_a_quotation_that_leaves_the_verse_inside_a_phrase_ends_there(self):
+        # a paragraph that quotes the verse's opening, then goes on in words of its own
+        phrases = [words("לְךָ אֲדֹנָי הַצְּדָקָה וְלָנוּ בֹּשֶׁת הַפָּנִים מַה נִּתְאוֹנֵן וּמַה נֹּאמַר מַה נְּדַבֵּר וּמַה נִּצְטַדָּק")]
+        self.assertEqual(quoted_words(self.URN, phrases, self.index()), 6)
+
+    def test_a_word_split_otherwise_does_not_end_the_quotation(self):
+        # The index holds יהללו־יה as one word; a source may give it as two (Psalm 115:17).
+        index = IncipitIndex()
+        urn = T + "bible:psalms/115/17"
+        index.add(urn, ["לא", "המתם", "יהללה", "ולא", "כל", "ירד", "דמה", "ואנחנ", "נברך", "יה", "מעתה",
+                        "ועד", "עלם", "הללה"])
+        index.length_of[urn] = 8  # as the index holds it: a word past the verse
+        phrases = [["לא", "המתם", "יהלל", "יה"], ["ולא", "כל", "ירד"], ["דמה"], ["ואנחנ", "נברך", "יה"]]
+        self.assertIsNone(quoted_words(urn, phrases, index))
+
+    def test_a_quotation_of_all_the_index_holds_is_not_cut(self):
+        phrases = [words(self.LONG), words("מַה נִּתְאוֹנֵן")]
+        self.assertIsNone(quoted_words(self.URN, phrases, self.index()))
+
+    def test_a_block_that_ends_inside_the_verse_is_not_cut(self):
+        phrases = [words("לְךָ אֲדֹנָי הַצְּדָקָה"), words("וְלָנוּ בֹּשֶׁת הַפָּנִים")]
+        self.assertIsNone(quoted_words(self.URN, phrases, self.index()))
 
 
 VIHI_NOAM = "וִיהִי נֹעַם אֲדֹנָי אֱלֹהֵינוּ עָלֵינוּ וּמַעֲשֵׂה יָדֵינוּ כּוֹנְנָה עָלֵינוּ"
@@ -459,8 +530,197 @@ class TestScriptureVerses(unittest.TestCase):
         index = IncipitIndex()
         index.add(T + "bible:deuteronomy/25/17", words(verse))
         (block,) = [i for i in items("<b>הִנֵּה</b> אֲנִי מוּכָן לְקַיֵּם", verse) if isinstance(i, TextBlock)]
-        self.assertEqual(scripture_verses(block, index), {1: T + "bible:deuteronomy/25/17"})
+        self.assertEqual(scripture_verses(block, index), {(1, 0): T + "bible:deuteronomy/25/17"})
 
+    def test_a_run_of_verses_another_text_is_named_by_is_its_first_verse(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        verse = "זָכוֹר אֵת אֲשֶׁר עָשָׂה לְךָ עֲמָלֵק בַּדֶּרֶךְ בְּצֵאתְכֶם מִמִּצְרָיִם"
+        index = IncipitIndex()
+        index.add(T + "bible:deuteronomy/25/17", words(verse))
+        index.add(T + "bible:deuteronomy/25/17-19", words(verse))
+        (block,) = [i for i in items("<b>הִנֵּה</b> אֲנִי מוּכָן לְקַיֵּם", verse) if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(1, 0): T + "bible:deuteronomy/25/17"})
+
+
+    def test_a_verse_is_found_after_a_sof_pasuq_inside_a_phrase(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        verse = "זָכוֹר אֵת אֲשֶׁר עָשָׂה לְךָ עֲמָלֵק בַּדֶּרֶךְ בְּצֵאתְכֶם מִמִּצְרָיִם"
+        index = IncipitIndex()
+        index.add(T + "bible:deuteronomy/25/17", words(verse))
+        (block,) = [i for i in items(f"<b>הִנֵּה</b> אֲנִי מוּכָן לְקַיֵּם: {verse}:") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 1): T + "bible:deuteronomy/25/17"})
+
+
+    def test_a_verse_is_found_after_a_full_stop(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        verse = "זָכוֹר אֵת אֲשֶׁר עָשָׂה לְךָ עֲמָלֵק בַּדֶּרֶךְ בְּצֵאתְכֶם מִמִּצְרָיִם"
+        index = IncipitIndex()
+        index.add(T + "bible:deuteronomy/25/17", words(verse))
+        (block,) = [i for i in items(f"<b>הִנֵּה</b> אֲנִי מוּכָן לְקַיֵּם. {verse}.") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 1): T + "bible:deuteronomy/25/17"})
+
+
+    def test_a_verse_shorter_than_an_incipit_is_found_by_its_own_words(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Psalm 91:16, five words, which Vihi Noam says twice: the six words after its opening are
+        # not the index's
+        before = "יִקְרָאֵנִי וְאֶעֱנֵהוּ עִמּוֹ אָנֹכִי בְצָרָה אֲחַלְּצֵהוּ וַאֲכַבְּדֵהוּ"
+        verse = "אֹרֶךְ יָמִים אַשְׂבִּיעֵהוּ וְאַרְאֵהוּ בִּישׁוּעָתִי"
+        index = IncipitIndex()
+        index.add(T + "bible:psalms/91/15", words(before))
+        index.add(T + "bible:psalms/91/16", words(verse))
+        (block,) = [i for i in items(f"<b>יִקְרָאֵנִי</b> {before.split(' ', 1)[1]}: {verse}: {verse}:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index)[(0, 1)], T + "bible:psalms/91/16")
+
+    def test_a_verse_is_found_after_a_citation_formula(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Berakhot 64a: שֶׁנֶּאֱמַר, then Isaiah 54:13 whole, with no sof pasuq or full stop before it
+        verse = "וְכָל בָּנַיִךְ לִמּוּדֵי יְהֹוָה וְרַב שְׁלוֹם בָּנָיִךְ"
+        index = IncipitIndex()
+        index.add(T + "bible:isaiah/54/13", words(verse))
+        (block,) = [i for i in items(f"<b>אָמַר</b> רַבִּי אֶלְעָזָר. תַּלְמִידֵי חֲכָמִים מַרְבִּים שָׁלוֹם בָּעוֹלָם. שֶׁנֶּאֱמַר {verse}: "
+                                     "אַל תִּקְרֵי בָּנָיִךְ אֶלָּא בּוֹנָיִךְ:") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 3): T + "bible:isaiah/54/13"})
+
+    def test_a_verse_after_a_citation_formula_of_its_own_phrase_is_found_at_its_own_words(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Anna Bekhoach: וְנֶאֱמַר is a phrase of its own before Leviticus 7:37, which the index holds
+        # first with that word in front (the weekday siddur's leviticus_7_37); a Bible registers the
+        # verse's first half as a scope of its own: the verse is found at the formula's phrase (not
+        # whole, there) and, by its half, at its own words after it, which the formula opens anew
+        verse = "זֹאת הַתּוֹרָה לָעֹלָה לַמִּנְחָה וְלַחַטָּאת וְלָאָשָׁם וְלַמִּלּוּאִים וּלְזֶבַח הַשְּׁלָמִים"
+        urn = T + "bible:leviticus/7/37"
+        index = IncipitIndex()
+        index.add(urn, words(f"וְנֶאֱמַר {verse}"))
+        index.add(urn + "/a", words("זֹאת הַתּוֹרָה לָעֹלָה לַמִּנְחָה וְלַחַטָּאת וְלָאָשָׁם"))
+        index.bible_words[urn] = tuple(words(verse))
+        index.verse_length_of[urn] = 9
+        (block,) = [i for i in items("<b>אָנָּא</b> בְּכֹחַ גְּדֻלַּת יְמִינְךָ תַּתִּיר צְרוּרָה", "וְנֶאֱמַר", f"{verse}:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(1, 0): urn, (2, 0): urn})
+
+    def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # A selichah's line ending with Psalm 102:18's first half: fewer than six words are left,
+        # and the verse is longer than they are
+        # -- and the Bible registers the verse's first half as a scope of its own, four words, which
+        # is not the verse either
+        index = IncipitIndex()
+        index.add(T + "bible:psalms/102/18", words("פָּנָה אֶל תְּפִלַּת הָעַרְעָר וְלֹא בָזָה אֶת תְּפִלָּתָם"))
+        index.add(T + "bible:psalms/102/18/a", words("פָּנָה אֶל תְּפִלַּת הָעַרְעָר"))
+        index.verse_length_of[T + "bible:psalms/102/18"] = 8
+        (block,) = [i for i in items("<b>שְׁמַע</b> קוֹלֵנוּ וְרַחֵם עָלֵינוּ. פָּנָה אֶל תְּפִלַּת הָעַרְעָר")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {})
+
+    def test_a_verse_held_short_but_longer_in_the_bible_is_not_quoted_by_its_opening(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # The index holds five words of a verse (a prayer book quoted its first half first), and the
+        # Bible knows it longer: the five words are not the verse
+        index = IncipitIndex()
+        index.add(T + "bible:psalms/119/76", words("יְהִי נָא חַסְדְּךָ לְנַחֲמֵנִי"))
+        index.verse_length_of[T + "bible:psalms/119/76"] = 7
+        (block,) = [i for i in items("<b>עֲנֵנוּ</b> יְהֹוָה עֲנֵנוּ. יְהִי נָא חַסְדְּךָ לְנַחֲמֵנִי")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {})
+
+    def test_a_half_verse_quoted_short_does_not_misdirect_the_verses_after_it(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Numbers 29:12-13: between the verses, four words a Bible also holds as the first half of
+        # Leviticus 23:25. Were that taken for a verse, 29:13 and 29:36, worded alike, would no
+        # longer be told apart by the verse found before them.
+        first = "וּבַחֲמִשָּׁה עָשָׂר יוֹם לַחֹדֶשׁ הַשְּׁבִיעִי מִקְרָא קֹדֶשׁ יִהְיֶה לָכֶם"
+        half = "כָּל מְלֶאכֶת עֲבֹדָה לֹא תַעֲשׂוּ"
+        alike = "וְהִקְרַבְתֶּם עֹלָה אִשֵּׁה רֵיחַ נִיחֹחַ לַיהוָה פָּרִים בְּנֵי בָקָר"
+        index = IncipitIndex()
+        index.add(T + "bible:numbers/29/12", words(first))
+        index.add(T + "bible:leviticus/23/25", words(f"{half} וְהִקְרַבְתֶּם אִשֶּׁה לַיהוָה"))
+        index.add(T + "bible:leviticus/23/25/a", words(half))
+        index.verse_length_of[T + "bible:leviticus/23/25"] = 8
+        index.add(T + "bible:numbers/29/13", words(f"{alike} שְׁלֹשָׁה עָשָׂר אֵילִם שְׁנָיִם"))
+        index.add(T + "bible:numbers/29/36", words(f"{alike} אֶחָד אַיִל אֶחָד"))
+        (block,) = [i for i in items(f"<b>וּבַחֲמִשָּׁה</b> {first.split(' ', 1)[1]}: {half} וְחַגֹּתֶם חַג לַיהוָה "
+                                     f"שִׁבְעַת יָמִים: {alike} שְׁלֹשָׁה עָשָׂר:") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index, T + "bible:numbers/29/12-13"),
+                         {(0, 0): T + "bible:numbers/29/12", (0, 2): T + "bible:numbers/29/13"})
+
+    def test_of_verses_worded_alike_in_a_chapter_the_one_in_the_texts_run_is_taken(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Numbers 6:1 and 6:22 both open וַיְדַבֵּר יְהוָה אֶל מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל
+        alike = "וַיְדַבֵּר יְהוָה אֶל מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל אַהֲרֹן וְאֶל בָּנָיו"
+        index = IncipitIndex()
+        index.add(T + "bible:numbers/6/1", words(alike))
+        index.add(T + "bible:numbers/6/22", words(alike))
+        (block,) = [i for i in items("<b>וַיְדַבֵּר</b> יְהֹוָה אֶל מֹשֶׁה לֵאמֹר", "דַבֵּר אֶל אַהֲרֹן וְאֶל בָּנָיו")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index, T + "bible:numbers/6/22-27"),
+                         {(0, 0): T + "bible:numbers/6/22"})
+
+    def test_a_half_verse_found_first_is_still_its_verse_from_a_full_incipit(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # six words of a verse's first half (a scope of its own) open the verse
+        first_half = "וַיְהִי בִּישֻׁרוּן מֶלֶךְ בְּהִתְאַסֵּף רָאשֵׁי עָם יַחַד"
+        index = IncipitIndex()
+        index.add(T + "bible:deuteronomy/33/5", words(f"{first_half} שִׁבְטֵי יִשְׂרָאֵל"))
+        index.add(T + "bible:deuteronomy/33/5/a", words(first_half))
+        (block,) = [i for i in items(f"<b>וַיְהִי</b> {first_half.split(' ', 1)[1]} שִׁבְטֵי יִשְׂרָאֵל:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 0): T + "bible:deuteronomy/33/5"})
+
+
+    def test_a_full_stop_inside_a_verse_does_not_open_another(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # the words after the full stop open another verse too (Exodus 31:17, then 20:11's opening)
+        first = "בֵּינִי וּבֵין בְּנֵי יִשְׂרָאֵל אוֹת הִיא לְעֹלָם"
+        second = "כִּי שֵׁשֶׁת יָמִים עָשָׂה יְהֹוָה אֶת הַשָּׁמַיִם וְאֶת הָאָרֶץ"
+        index = IncipitIndex()
+        index.add(T + "bible:exodus/31/17", words(f"{first} {second} וּבַיּוֹם הַשְּׁבִיעִי"))
+        index.add(T + "bible:exodus/20/11", words(f"{second} אֶת הַיָּם וְאֶת כָּל אֲשֶׁר בָּם"))
+        (block,) = [i for i in items(f"<b>בֵּינִי</b> {first.split(' ', 1)[1]}. {second} וּבַיּוֹם הַשְּׁבִיעִי:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 0): T + "bible:exodus/31/17"})
+
+
+    def test_a_phrase_inside_a_verse_does_not_open_another(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        # Exodus 31:17 printed over two phrases, the second opening as Exodus 20:11 does
+        first = "בֵּינִי וּבֵין בְּנֵי יִשְׂרָאֵל אוֹת הִיא לְעֹלָם"
+        second = "כִּי שֵׁשֶׁת יָמִים עָשָׂה יְהֹוָה אֶת הַשָּׁמַיִם וְאֶת הָאָרֶץ"
+        index = IncipitIndex()
+        index.add(T + "bible:exodus/31/17", words(f"{first} {second} וּבַיּוֹם הַשְּׁבִיעִי"))
+        index.add(T + "bible:exodus/20/11", words(f"{second} אֶת הַיָּם וְאֶת כָּל אֲשֶׁר בָּם"))
+        (block,) = [i for i in items(f"<b>בֵּינִי</b> {first.split(' ', 1)[1]}", f"{second} וּבַיּוֹם הַשְּׁבִיעִי:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index), {(0, 0): T + "bible:exodus/31/17"})
+        # ... but after a sof pasuq, it does
+        (after,) = [i for i in items(f"<b>בֵּינִי</b> {first.split(' ', 1)[1]}:", f"{second} אֶת הַיָּם:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(after, index),
+                         {(0, 0): T + "bible:exodus/31/17", (1, 0): T + "bible:exodus/20/11"})
+
+    def test_of_verses_worded_alike_the_one_after_the_verse_before_is_found(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+        eighth = "זָכוֹר אֶת יוֹם הַשַּׁבָּת לְקַדְּשׁוֹ"
+        ninth = "שֵׁשֶׁת יָמִים תַּעֲבֹד וְעָשִׂיתָ כָּל מְלַאכְתֶּךָ"
+        index = IncipitIndex()
+        index.add(T + "bible:exodus/20/8", words(f"{eighth} {ninth}"))
+        index.add(T + "bible:exodus/20/9", words(ninth))
+        index.add(T + "bible:deuteronomy/5/13", words(ninth))
+        (block,) = [i for i in items(f"<b>זָכוֹר</b> {eighth.split(' ', 1)[1]}:", f"{ninth}:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(block, index),
+                         {(0, 0): T + "bible:exodus/20/8", (1, 0): T + "bible:exodus/20/9"})
+        # ... with no verse before, neither is, unless the text is scripture of the one's chapter
+        (alone,) = [i for i in items("<b>הִנֵּה</b> אֲנִי מוּכָן", f"{ninth}:") if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(alone, index), {})
+        self.assertEqual(scripture_verses(alone, index, T + "bible:exodus/20/8-11"), {(1, 0): T + "bible:exodus/20/9"})
+        # ... or after a verse it does not follow
+        index.add(T + "bible:psalms/1/1", words("אַשְׁרֵי הָאִישׁ אֲשֶׁר לֹא הָלַךְ בַּעֲצַת רְשָׁעִים"))
+        (after,) = [i for i in items("<b>אַשְׁרֵי</b> הָאִישׁ אֲשֶׁר לֹא הָלַךְ בַּעֲצַת רְשָׁעִים:", f"{ninth}:")
+                    if isinstance(i, TextBlock)]
+        self.assertEqual(scripture_verses(after, index, T + "bible:exodus/20/8-11"),
+                         {(0, 0): T + "bible:psalms/1/1", (1, 0): T + "bible:exodus/20/9"})
 
 class TestMint(unittest.TestCase):
     def test_a_blessing_is_named_after_its_formulas(self):
@@ -808,6 +1068,165 @@ class TestKaddishParts(unittest.TestCase):
         self.assertEqual([r.urn.rsplit(":", 1)[-1] for r in outcome.decided][-1], "kaddish/chatzi")
         self.assertEqual(len(outcome.decided), 2)
 
+    def test_a_text_chosen_by_its_last_words_ends_with_them_in_a_variant_printing(self):
+        from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
+
+        table = Equivalents(texts=(Choice(tuple(words("שְׁמַע יִשְׂרָאֵל")), T + "prayer:shema",
+                                          ends=tuple(words("אֲנִי יְהֹוָה אֱלֹהֵיכֶם"))),
+                                   Choice(tuple(words("שְׁמַע יִשְׂרָאֵל")), T + "prayer:shema", leaf="Later",
+                                          ends=tuple(words("אֲנִי יְהֹוָה אֱלֹהֵיכֶם הֶעָרָה אֱמֶת"))),))
+        first = ["שְׁמַע יִשְׂרָאֵל יְהֹוָה אֱלֹהֵינוּ יְהֹוָה אֶחָד", "וְאָהַבְתָּ אֵת יְהֹוָה אֱלֹהֶיךָ בְּכָל לְבָבְךָ",
+                 "וַיֹּאמֶר יְהֹוָה אֶל מֹשֶׁה לֵּאמֹר אֲנִי יְהֹוָה אֱלֹהֵיכֶם"]
+        # The later printing's last phrase goes on with a note and אֱמֶת, then the reader's few
+        # words: the first printing's and more, which a variant would keep; but the text ends
+        # where it was chosen to.
+        later = [*first[:2], first[2] + " הֶעָרָה אֱמֶת", "יְהֹוָה אֱלֹהֵיכֶם אֱמֶת"]
+        outcome = decide_work("w", [("First", items(*first)), ("Later", items(*later))], IncipitIndex(), {}, set(),
+                              spellings=NO_SPELLINGS, equivalents=table, registered=set())
+        shema, reader = [r for r in outcome.decided if r.leaf == "Later"]
+        self.assertEqual((shema.urn, len(shema.phrases)), (T + "prayer:shema", 3))
+        self.assertNotEqual(reader.urn, T + "prayer:shema")
+
+    def test_a_lapsed_first_printing_running_on_past_its_chosen_end_is_decided_again(self):
+        from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
+
+        # Shema Koleinu's first printing, chosen to end at ושמע תפלתנו; its record lapsed (a
+        # record for the fast-day Aneinu after it was dropped, so the block now holds both). The
+        # text keeps its URN but not the Aneinu: the block is divided again at the choice's end.
+        table = Equivalents(texts=(Choice(tuple(words("שְׁמַע קוֹלֵנוּ")), T + "prayer:amidah/tefillah/opening",
+                                          ends=tuple(words("וּשְׁמַע תְּפִלָּתֵנוּ"))),
+                                   Choice(tuple(words("עֲנֵנוּ יְהֹוָה עֲנֵנוּ")), T + "prayer:amidah/aneinu/opening"),))
+        lines = ["<b>שְׁמַע קוֹלֵנוּ</b> יְהֹוָה אֱלֹהֵינוּ", "חוּס וְרַחֵם עָלֵינוּ וּשְׁמַע תְּפִלָּתֵנוּ",
+                 "עֲנֵנוּ יְהֹוָה עֲנֵנוּ בְּיוֹם צוֹם תַּעֲנִיתֵנוּ", "כִּי בְצָרָה גְדוֹלָה אֲנָחְנוּ"]
+        blocks = items(*lines)
+        (block,) = [b for b in blocks if isinstance(b, TextBlock)]
+        stale = TextRecord(work="w", leaf="L", block=block.first_index, urn=T + "prayer:amidah/tefillah/opening",
+                           kind="existing", incipit="שְׁמַע קוֹלֵנוּ יְהֹוָה אֱלֹהֵינוּ חוּס וְרַחֵם", as_of="0" * 16,
+                           evidence=["chosen in equivalents.yaml"])
+        outcome = decide_work("w", [("L", blocks)], IncipitIndex(), {("w", "L", block.first_index): stale}, set(),
+                              spellings=NO_SPELLINGS, equivalents=table, registered=set())
+        self.assertEqual([(r.urn.rsplit(":", 1)[-1], len(r.phrases or [1, 2])) for r in outcome.decided],
+                         [("amidah/tefillah/opening", 2), ("amidah/aneinu/opening", 2)])
+        self.assertEqual([r.urn.rsplit(":", 1)[-1] for r in outcome.lapsed], ["amidah/tefillah/opening"])
+
+    def test_a_lapsed_new_text_cut_before_a_chosen_text_keeps_its_minted_name(self):
+        from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
+
+        # Tzidkatekha, then the full Kaddish unmarked, decided as one text under older code:
+        # when its record lapses, the Kaddish is cut off and the text keeps the name it was
+        # minted under -- though that name is taken (by itself), not a longer one.
+        table = Equivalents(texts=(Choice(tuple(words("יִתְגַּדַּל וְיִתְקַדַּשׁ")), T + "prayer:kaddish/shalem",
+                                          ends=tuple(words("וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן"))),))
+        lines = ["<b>צִדְקָתְךָ</b> כְּהַרְרֵי אֵל מִשְׁפָּטֶיךָ תְּהוֹם רַבָּה", "צִדְקָתְךָ צֶדֶק לְעוֹלָם וְתוֹרָתְךָ אֱמֶת",
+                 "יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ רַבָּא", "תִּתְקַבַּל צְלוֹתְהוֹן", "יְהֵא שְׁלָמָא רַבָּא וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן"]
+        blocks = items(*lines)
+        (block,) = [b for b in blocks if isinstance(b, TextBlock)]
+        stale = TextRecord(work="w", leaf="L", block=block.first_index, urn=T + "prayer:tzidqatekha_keharrei_el",
+                           kind="new", incipit="צִדְקָתְךָ כְּהַרְרֵי אֵל מִשְׁפָּטֶיךָ תְּהוֹם רַבָּה", as_of="0" * 16, evidence=[])
+        outcome = decide_work("w", [("L", blocks)], IncipitIndex(), {("w", "L", block.first_index): stale},
+                              {T + "prayer:tzidqatekha_keharrei_el"}, spellings=NO_SPELLINGS, equivalents=table, registered=set())
+        self.assertEqual([r.urn.rsplit(":", 1)[-1] for r in outcome.decided], ["tzidqatekha_keharrei_el", "kaddish/shalem"])
+        self.assertEqual(outcome.decided[0].kind, "new")
+        self.assertIn("the words changed; the URN of the earlier decision is kept", outcome.decided[0].evidence)
+
+    def test_a_text_chosen_by_its_last_words_keeps_a_shortened_line_its_first_printing_has(self):
+        from opensiddur.importer.sefaria.equivalents import Choice, Equivalents
+
+        table = Equivalents(texts=(Choice(tuple(words("יִתְגַּדַּל וְיִתְקַדַּשׁ")), T + "prayer:kaddish/shalem",
+                                          ends=tuple(words("וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן"))),))
+        first = ["יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ רַבָּא", "תִּתְקַבַּל צְלוֹתְהוֹן וּבָעוּתְהוֹן",
+                 "יְהֵא שְׁלָמָא רַבָּא עָלֵינוּ וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן",
+                 "עוֹשֶׂה שָׁלוֹם בִּמְרוֹמָיו הוּא יַעֲשֶׂה שָׁלוֹם עָלֵינוּ וְעַל כָּל יִשְׂרָאֵל וְאִמְרוּ אָמֵן"]
+        # Its last line shortened: the first printing's own, which runs on past יְהֵא שְׁלָמָא.
+        later = [*first[:3], "עוֹשֶׂה שָׁלוֹם בִּמְרוֹמָיו"]
+        outcome = decide_work("w", [("First", items(*first)), ("Later", items(*later))], IncipitIndex(), {}, set(),
+                              spellings=NO_SPELLINGS, equivalents=table, registered=set())
+        (kaddish,) = [r for r in outcome.decided if r.leaf == "Later"]
+        self.assertEqual((kaddish.urn, kaddish.kind), (T + "prayer:kaddish/shalem", "variant"))
+
+
+class TestParagraphLabels(unittest.TestCase):
+    def test_a_label_set_apart_from_its_paragraph_introduces_nothing(self):
+        from opensiddur.importer.sefaria.align import Pair
+        from opensiddur.importer.sefaria.markup import parse_segment
+        from opensiddur.importer.sefaria.match import introduced_phrases
+        words_ = Pair(1, 1, parse_segment("אֱלֹהֵֽינוּ"), parse_segment("Our God"))
+        label = Pair(2, 2, parse_segment("<small>בשבועות:</small>"), ())
+        rest = Pair(2, 2, parse_segment("חַג הַשָּׁבֻעוֹת"), ())
+        self.assertEqual(introduced_phrases(TextBlock(None, [words_, label, rest])), frozenset({1}))
+        set_apart = Pair(2, 2, label.he, (), paragraph_label=True)
+        self.assertEqual(introduced_phrases(TextBlock(None, [words_, set_apart, rest])), frozenset())
+
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRepeatCoverage(unittest.TestCase):
+    """A repeat stands for every word of its block, or the rest is decided as its own text."""
+
+    def test_repeat_covers(self):
+        from opensiddur.importer.sefaria.match import repeat_covers
+
+        (first,) = [i for i in items(*MODEH) if isinstance(i, TextBlock)]
+        (same,) = [i for i in items(*MODEH) if isinstance(i, TextBlock)]
+        (longer,) = [i for i in items(*MODEH, *UNKNOWN[1:]) if isinstance(i, TextBlock)]
+        (shorter,) = [i for i in items(*MODEH[:2]) if isinstance(i, TextBlock)]
+        (regrouped,) = [i for i in items(" ".join(MODEH)) if isinstance(i, TextBlock)]
+        self.assertTrue(repeat_covers(same, first))
+        self.assertTrue(repeat_covers(regrouped, first))
+        self.assertTrue(repeat_covers(shorter, first))  # (the transclusion holds more, loses nothing)
+        self.assertFalse(repeat_covers(longer, first))
+
+    def test_a_stale_repeat_record_over_a_longer_block_lapses_and_the_rest_is_decided(self):
+        # An earlier run (older code) recorded the whole of B's block as a repeat of A's text,
+        # though it runs on into another text. The record is current by its hash, but does not
+        # cover its block: it lapses, and the block is cut where the first printing ends.
+        later = items(*MODEH, *UNKNOWN[1:])
+        first = decide([("A", items(*MODEH)), ("B", later)])
+        (stale,) = [r for r in first.records.values() if r.leaf == "B" and r.kind == "repeat"]
+        (rest,) = [r for r in first.records.values() if r.leaf == "B" and r.kind == "new"]
+        whole = TextBlock(None, [p for i in items(*MODEH, *UNKNOWN[1:]) if isinstance(i, TextBlock) for p in i.pairs])
+        from opensiddur.importer.sefaria.match import block_hash
+
+        records = {k: r for k, r in first.records.items() if r.key != rest.key}
+        records[stale.key] = TextRecord(stale.work, stale.leaf, stale.block, stale.urn, "repeat", stale.incipit,
+                                        block_hash(whole), stale.evidence)
+        again_items = items(*MODEH, *UNKNOWN[1:])
+        again = decide([("A", items(*MODEH)), ("B", again_items)], records=records)
+        kinds = [(r.leaf, r.kind, r.block) for r in sorted(again.records.values(), key=lambda r: (r.leaf, r.block))]
+        self.assertEqual(kinds, [("A", "new", 1), ("B", "repeat", 1), ("B", "new", 5)])
+        self.assertEqual([r.key for r in again.lapsed], [stale.key])
+        self.assertEqual(len([i for i in again_items if isinstance(i, TextBlock)]), 2)
+
+    def test_a_repeat_kept_before_its_first_printing_is_cut_is_decided_again(self):
+        # A and B print the text and more, alike; C prints the text alone and cuts A. B, kept as
+        # a repeat of the whole of A before the cut, no longer covers its block: it is decided
+        # again, a repeat and a text of its own.
+        first = decide([("A", items(*MODEH, *UNKNOWN[1:])), ("B", items(*MODEH, *UNKNOWN[1:]))])
+        self.assertEqual(sorted(r.kind for r in first.records.values()), ["new", "repeat"])
+        b_items = items(*MODEH, *UNKNOWN[1:])
+        again = decide([("A", items(*MODEH, *UNKNOWN[1:])), ("B", b_items), ("C", items(*MODEH))],
+                       records=dict(first.records))
+        by_leaf = {}
+        for r in again.records.values():
+            by_leaf.setdefault(r.leaf, []).append((r.block, r.kind))
+        self.assertEqual(sorted(by_leaf["A"]), [(1, "new"), (5, "new")])
+        self.assertEqual(sorted(by_leaf["B"]), [(1, "repeat"), (5, "repeat")])
+        self.assertEqual(by_leaf["C"], [(1, "repeat")])
+        self.assertEqual(len([i for i in b_items if isinstance(i, TextBlock)]), 2)
+        self.assertEqual(sorted((r.leaf, r.block) for r in again.lapsed), [("B", 1)])
+
+    def test_a_variant_record_that_numbers_fewer_phrases_than_its_block_lapses(self):
+        later = items(*MODEH[:2], "מִלָּה אַחֶרֶת לְגַמְרֵי כָּאן", *MODEH[2:])
+        first = decide([("A", items(*MODEH)), ("B", later)])
+        (variant,) = [r for r in first.records.values() if r.kind == "variant"]
+        records = dict(first.records)
+        records[variant.key] = TextRecord(variant.work, variant.leaf, variant.block, variant.urn, "variant",
+                                          variant.incipit, variant.as_of, variant.evidence, variant.phrases[:-1],
+                                          variant.variant)
+        again = decide([("A", items(*MODEH)), ("B", items(*MODEH[:2], "מִלָּה אַחֶרֶת לְגַמְרֵי כָּאן", *MODEH[2:]))],
+                       records=records)
+        (decided,) = [r for r in again.decided if r.leaf == "B"]
+        self.assertEqual(decided.kind, "variant")
+        self.assertEqual(len(decided.phrases), 5)
