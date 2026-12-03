@@ -2688,7 +2688,7 @@ def scripture_verses(
             } or verses
         if len(verses) > 1 and found:
             # Verses worded alike (Exodus 20:9 and Deuteronomy 5:13): the one after the verse before.
-            verses = verses & {_following_verse(list(found.values())[-1])} or verses
+            verses = verses & {following_verse(list(found.values())[-1])} or verses
         if len(verses) > 1 and chapter:
             verses = {verse for verse in verses if _chapter_of(verse) == chapter}
         if len(verses) > 1 and text_urn:
@@ -2739,9 +2739,9 @@ def _resolve_alike(
             after = [p for p in found if p > place]
             runs_on = set()
             if before:
-                runs_on.add(_following_verse(found[max(before)]))
+                runs_on.add(following_verse(found[max(before)]))
             if after:
-                runs_on.add(_preceding_verse(found[min(after)]))
+                runs_on.add(preceding_verse(found[min(after)]))
             chosen = alike[place] & runs_on
             if len(chosen) == 1:
                 found[place] = chosen.pop()
@@ -2800,13 +2800,13 @@ def _chapter_of(urn: str) -> str | None:
     )
 
 
-def _following_verse(urn: str) -> str:
+def following_verse(urn: str) -> str:
     """The verse after ``urn`` in its chapter (``bible:exodus/20/8`` -> ``bible:exodus/20/9``)."""
     head, _, number = urn.rpartition("/")
     return f"{head}/{int(number) + 1}" if number.isdigit() else urn
 
 
-def _preceding_verse(urn: str) -> str:
+def preceding_verse(urn: str) -> str:
     """The verse before ``urn`` in its chapter (``bible:exodus/20/9`` -> ``bible:exodus/20/8``)."""
     head, _, number = urn.rpartition("/")
     return f"{head}/{int(number) - 1}" if number.isdigit() and int(number) > 1 else ""

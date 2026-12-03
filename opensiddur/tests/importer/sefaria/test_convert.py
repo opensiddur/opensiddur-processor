@@ -22,6 +22,7 @@ from opensiddur.importer.sefaria.convert import (
     passage_ending_rubrics,
     text_verses,
     unknown_leaves,
+    verse_home,
     whole_quotation,
 )
 from opensiddur.importer.sefaria.equivalents import (
@@ -128,6 +129,36 @@ class TestMarkedVerses(unittest.TestCase):
         self.assertEqual(
             marked_verses(quoted, {(verse, "Psalm 121", 1)}, texts={verse}),
             {("Psalm 121", 1): {(3, 0): verse}},
+        )
+
+
+class TestVerseHome(unittest.TestCase):
+    VERSE = T + "bible:psalms/136/25"
+
+    def test_its_chapter_or_a_run_holding_it(self):
+        self.assertTrue(verse_home(self.VERSE, T + "bible:psalms/136", {self.VERSE}))
+        self.assertTrue(
+            verse_home(self.VERSE, T + "bible:psalms/136/20-26", {self.VERSE})
+        )
+
+    def test_a_text_that_quotes_it_among_the_verses_beside_it(self):
+        # Hallel haGadol, Psalm 136 under a name of its own
+        hallel = T + "prayer:hallel_hagadol"
+        self.assertTrue(
+            verse_home(self.VERSE, hallel, {T + "bible:psalms/136/24", self.VERSE})
+        )
+        self.assertTrue(
+            verse_home(self.VERSE, hallel, {self.VERSE, T + "bible:psalms/136/26"})
+        )
+
+    def test_not_a_text_that_quotes_it_alone(self):
+        # Birkat haMazon quotes it with Psalm 145:16, not beside it
+        self.assertFalse(
+            verse_home(
+                self.VERSE,
+                T + "prayer:birkat_hamazon/hazan",
+                {self.VERSE, T + "bible:psalms/145/16"},
+            )
         )
 
 

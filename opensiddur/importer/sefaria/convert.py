@@ -78,8 +78,10 @@ from opensiddur.importer.sefaria.match import (
     TextRecord,
     decide_work,
     excluded_projects,
+    following_verse,
     in_verse_range,
     load_records,
+    preceding_verse,
     registry_urns,
     repeat_covers,
     save_records,
@@ -312,7 +314,7 @@ def plan_work(
     ends: set[tuple[str, str, int]] = set()
     # (the texts named by a run of verses: (leaf, block) -> URN)
     runs: dict[tuple[str, int], str] = {}
-    # (the verses quoted in their own chapter or run of verses, there)
+    # (the verses quoted in their own chapter or run of verses, or among the verses beside them)
     homes: set[tuple[str, str, int]] = set()
     for leaf, leaf_items in items.items():
         for block in leaf_items:
@@ -324,16 +326,16 @@ def plan_work(
             phrases = block.phrases
             if range_ends(record.urn):
                 runs[(leaf, block.first_index)] = record.urn
-            for place, urn in text_verses(block, record.urn, index, equivalents, leaf):
+            found_here = text_verses(block, record.urn, index, equivalents, leaf)
+            in_text = {urn for _, urn in found_here}
+            for place, urn in found_here:
                 english = bool(plain_text(phrases[place[0]].en).strip())
                 quoted.setdefault(urn, []).append(
                     (english, leaf, block.first_index, place)
                 )
                 if urn in range_ends(record.urn):
                     ends.add((urn, leaf, block.first_index))
-                if urn.rsplit("/", 1)[0] == record.urn or in_verse_range(
-                    urn, record.urn
-                ):
+                if verse_home(urn, record.urn, in_text):
                     homes.add((urn, leaf, block.first_index))
     texts = {
         r.urn
@@ -403,6 +405,19 @@ def text_verses(
     ]
 
 
+def verse_home(verse: str, text_urn: str, in_text: Collection[str]) -> bool:
+    """Whether the text ``text_urn``, which quotes the verses ``in_text``, is the verse's home,
+    where the project marks it before a text that quotes it alone: its chapter
+    (``bible:psalms/136``), a run of verses holding it, or a text that quotes it among the verses
+    beside it (Hallel haGadol, Psalm 136 under a name of its own)."""
+    return (
+        verse.rsplit("/", 1)[0] == text_urn
+        or in_verse_range(verse, text_urn)
+        or following_verse(verse) in in_text
+        or preceding_verse(verse) in in_text
+    )
+
+
 def whole_quotation(
     urn: str,
     place_words: list[list[str]],
@@ -456,8 +471,9 @@ def marked_verses(
     segment), which marks it first: a transclusion of the run (``bible:numbers/6/22-27``) is
     resolved by the milestones of its two end verses in one file. Else a verse is marked in its
     own chapter or run of verses (``homes``: the verse, and the leaf and first segment of the text
-    that is its chapter, ``bible:psalms/136``, or a run holding it), where the project has one,
-    before any text that quotes it (Birkat haMazon's Psalm 136:25). A verse that is a text of the
+    that is its chapter, ``bible:psalms/136``, a run holding it, or a text that quotes it among the
+    verses beside it, Hallel haGadol), where the project has one, before a text that quotes it
+    alone (Birkat haMazon's Psalm 136:25). A verse that is a text of the
     project (``texts``, the URNs of its texts: ``bible:psalms/121/4``) is marked nowhere else,
     unless it ends a run."""
     verses: dict[tuple[str, int], dict[tuple[int, ...], str]] = {}
