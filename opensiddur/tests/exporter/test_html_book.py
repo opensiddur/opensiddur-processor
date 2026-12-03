@@ -1719,6 +1719,8 @@ class TestScanLinkCss(unittest.TestCase):
         rule_start = "@supports (float: inline-start) { .os-book"
         self.assertNotIn("@media (min-width: 40.001rem) { " + rule_start, css)
         margin = next(rule for rule in css.splitlines() if rule.startswith(rule_start))
+        # Opposite-direction nonparallel passages need the other gutter too.
+        self.assertIn(".os-book { display: flow-root; padding-inline: 1.6rem;", margin)
         self.assertIn(".par { padding-inline: 1.6rem; }", margin)
         self.assertIn(
             ".col { position: relative; --scan-link-offset: -1.6rem; }", margin
