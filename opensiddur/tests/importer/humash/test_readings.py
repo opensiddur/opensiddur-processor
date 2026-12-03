@@ -26,12 +26,16 @@ from opensiddur.importer.humash.refs import UNIT_ALIYAH, UNIT_MAFTIR
 def _aliyot(chapter: int) -> dict[str, list[str]]:
     """A whole year's aliyot inside one chapter, so the fixture stays short."""
     return {
-        str(index): [f"{chapter}:{index}", f"{chapter}:{index}"] for index in range(1, 8)
+        str(index): [f"{chapter}:{index}", f"{chapter}:{index}"]
+        for index in range(1, 8)
     } | {"M": [f"{chapter}:7", f"{chapter}:7"]}
 
 
 TRIENNIAL_FIXTURE = {
-    "Bereshit": {"book": 1, "years": {f"Y.{year}": _aliyot(year) for year in (1, 2, 3)}},
+    "Bereshit": {
+        "book": 1,
+        "years": {f"Y.{year}": _aliyot(year) for year in (1, 2, 3)},
+    },
     "Tazria": {
         "book": 3,
         "variations": {
@@ -148,8 +152,12 @@ TRIENNIAL_HAFT_FIXTURE = {
         "2": {"k": "Jeremiah", "b": "30:1b", "e": " 30:9a"},
     },
     # Runs backwards, which the haftarot really do and which is not an anchor verse.
-    "Noach": {"1": [{"k": "Isaiah", "b": "54:1", "e": "54:10"},
-                    {"k": "Isaiah", "b": "53:1", "e": "53:2"}]},
+    "Noach": {
+        "1": [
+            {"k": "Isaiah", "b": "54:1", "e": "54:10"},
+            {"k": "Isaiah", "b": "53:1", "e": "53:2"},
+        ]
+    },
     # In the file but not a parshah, so it has nowhere to go.
     "Tish'a B'Av": {"1": {"k": "Jeremiah", "b": "8:13", "e": "8:23"}},
 }
@@ -169,8 +177,7 @@ class TestTriennialHaftarot(unittest.TestCase):
 
     def _spans(self, slug: str, year: int) -> list[tuple[str, str]]:
         return [
-            (str(span.start), str(span.end))
-            for span in self.haftarot[slug][year].spans
+            (str(span.start), str(span.end)) for span in self.haftarot[slug][year].spans
         ]
 
     def test_each_year_is_keyed_by_plain_cycle_year(self):
@@ -198,11 +205,11 @@ class TestTriennialHaftarot(unittest.TestCase):
     def test_a_half_verse_boundary_is_kept_on_the_reference(self):
         """The Tanakh projects mark the etnachta, so "30:1b" names a point a URN can reach."""
         span = self.haftarot["tazria"][2].spans[0]
-        self.assertEqual((str(span.start), str(span.end)), ("jeremiah 30:1b", "jeremiah 30:9a"))
-        self.assertEqual((span.start_half, span.end_half), ("b", "a"))
         self.assertEqual(
-            span.start.urn, "urn:x-opensiddur:text:bible:jeremiah/30/1/b"
+            (str(span.start), str(span.end)), ("jeremiah 30:1b", "jeremiah 30:9a")
         )
+        self.assertEqual((span.start_half, span.end_half), ("b", "a"))
+        self.assertEqual(span.start.urn, "urn:x-opensiddur:text:bible:jeremiah/30/1/b")
 
     def test_a_parshah_read_alone_in_two_years_has_only_those(self):
         self.assertEqual(sorted(self.haftarot["tazria"]), [1, 2])
@@ -257,7 +264,9 @@ class TestFestivalReadingsMaftir(unittest.TestCase):
     def _span(self, occasion: str, label: str):
         spans = self.festivals[occasion]["aliyot"]
         matches = [span for span in spans if span.label == label]
-        self.assertEqual(len(matches), 1, f"expected exactly one span labeled {label!r}")
+        self.assertEqual(
+            len(matches), 1, f"expected exactly one span labeled {label!r}"
+        )
         return matches[0]
 
     def test_ordinary_single_maftir_is_normalized_to_maftir(self):
@@ -270,7 +279,10 @@ class TestFestivalReadingsMaftir(unittest.TestCase):
             self.assertEqual(span.unit, UNIT_MAFTIR)
 
     def test_sukkot_chol_hamoed_day_maftirs_are_not_left_as_raw_source_keys(self):
-        labels = {span.label for span in self.festivals["sukkot_shabbat_chol_hamoed"]["aliyot"]}
+        labels = {
+            span.label
+            for span in self.festivals["sukkot_shabbat_chol_hamoed"]["aliyot"]
+        }
         self.assertNotIn("M-day1", labels)
         self.assertNotIn("M-day2", labels)
         self.assertNotIn("M-day5", labels)
@@ -300,10 +312,14 @@ class TestHebcalCorrections(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def _data(self, value: str) -> dict:
-        return {"Ki Teitzei": {"3": [
-            {"k": "Isaiah", "b": "48:12", "e": "48:21"},
-            {"k": "Isaiah", "b": value, "e": "48:20"},
-        ]}}
+        return {
+            "Ki Teitzei": {
+                "3": [
+                    {"k": "Isaiah", "b": "48:12", "e": "48:21"},
+                    {"k": "Isaiah", "b": value, "e": "48:20"},
+                ]
+            }
+        }
 
     def test_the_bad_reference_is_replaced(self):
         data = readings._apply_corrections(self.NAME, self._data("4:20"))

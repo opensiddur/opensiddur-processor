@@ -68,7 +68,11 @@ class Combination:
     args: tuple[Condition, ...]
 
     def markup(self) -> str:
-        return f"<j:{self.op}>" + "".join(arg.markup() for arg in self.args) + f"</j:{self.op}>"
+        return (
+            f"<j:{self.op}>"
+            + "".join(arg.markup() for arg in self.args)
+            + f"</j:{self.op}>"
+        )
 
 
 Condition = Feature | Combination
@@ -124,8 +128,11 @@ def fixed(condition: Condition) -> list[Feature]:
         for arg in condition.args:
             found.extend(fixed(arg))
     elif condition.op == "none":
-        found.extend(Feature(arg.fs, arg.name, not arg.value) for arg in condition.args
-                     if isinstance(arg, Feature) and isinstance(arg.value, bool))
+        found.extend(
+            Feature(arg.fs, arg.name, not arg.value)
+            for arg in condition.args
+            if isinstance(arg, Feature) and isinstance(arg.value, bool)
+        )
     unique: dict[tuple[str, str], Feature] = {}
     for feature in found:
         if feature.fs in DECLARABLE:
@@ -140,7 +147,8 @@ def declaration(xml_id: str, features: list[Feature]) -> str:
         by_fs.setdefault(feature.fs, []).append(feature)
     structures = "".join(
         f'<tei:fs type="{fs}">' + "".join(f.f_markup() for f in group) + "</tei:fs>"
-        for fs, group in by_fs.items())
+        for fs, group in by_fs.items()
+    )
     return f'<j:declare xml:id="{xml_id}">{structures}</j:declare>'
 
 

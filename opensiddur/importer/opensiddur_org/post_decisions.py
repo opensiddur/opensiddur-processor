@@ -57,13 +57,17 @@ NO_DECISIONS = PostDecisions()
 def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return PostDecisions(
-        out_of_scope={int(k): str(v) for k, v in (data.get("out_of_scope") or {}).items()},
+        out_of_scope={
+            int(k): str(v) for k, v in (data.get("out_of_scope") or {}).items()
+        },
         column_languages={
             int(post_id): {str(header): str(lang) for header, lang in headers.items()}
             for post_id, headers in (data.get("column_languages") or {}).items()
         },
         colours={
-            int(post_id): {str(colour).lower(): str(meaning) for colour, meaning in colours.items()}
+            int(post_id): {
+                str(colour).lower(): str(meaning) for colour, meaning in colours.items()
+            }
             for post_id, colours in (data.get("colours") or {}).items()
         },
         essays={int(k): str(v) for k, v in (data.get("essays") or {}).items()},
@@ -75,10 +79,15 @@ def _layout(data: dict) -> Layout:
     return Layout(
         text=tuple(str(x) for x in data.get("text") or ()),
         introduction=data.get("introduction"),
-        split={int(column): tuple(None if h is None else str(h) for h in headers)
-               for column, headers in (data.get("split") or {}).items()},
+        split={
+            int(column): tuple(None if h is None else str(h) for h in headers)
+            for column, headers in (data.get("split") or {}).items()
+        },
         credit_after=bool(data.get("credit_after")),
-        transclusions={str(path): str(urn) for path, urn in (data.get("transclusions") or {}).items()},
+        transclusions={
+            str(path): str(urn)
+            for path, urn in (data.get("transclusions") or {}).items()
+        },
     )
 
 

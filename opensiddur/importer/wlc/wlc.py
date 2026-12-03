@@ -16,7 +16,9 @@ logger = logging.getLogger(__name__)
 def make_project_directory(project_dir: Path | None = None) -> Path:
     """Create the WLC project directory if missing; return its path."""
     directory = (
-        project_dir.resolve() if project_dir is not None else PROJECT_DIRECTORY / WLC_PROJECT
+        project_dir.resolve()
+        if project_dir is not None
+        else PROJECT_DIRECTORY / WLC_PROJECT
     )
     directory.mkdir(parents=True, exist_ok=True)
     return directory
@@ -25,9 +27,7 @@ def make_project_directory(project_dir: Path | None = None) -> Path:
 def get_source_directory(sourcetexts_root: Path | None = None) -> Path:
     """Directory containing WLC Books/ (i.e. <sourcetexts-root>/wlc)."""
     root = (
-        sourcetexts_root.resolve()
-        if sourcetexts_root is not None
-        else SOURCETEXTS_ROOT
+        sourcetexts_root.resolve() if sourcetexts_root is not None else SOURCETEXTS_ROOT
     )
     return root / "wlc"
 
@@ -77,10 +77,15 @@ def main(argv: list[str] | None = None) -> int:
         xslt_directory / "transform_index.xslt",
         wlc_directory / "Books" / "TanachHeader.xml",
         project_directory / "index.xml",
-        xslt_params={"wlc-root-uri": _wlc_directory_uri(wlc_directory), "project": WLC_PROJECT},
+        xslt_params={
+            "wlc-root-uri": _wlc_directory_uri(wlc_directory),
+            "project": WLC_PROJECT,
+        },
     )
     for book in os.listdir(wlc_directory / "Books"):
-        if book not in ["TanachHeader.xml", "TanachIndex.xml"] and not book.endswith(".DH.xml"):
+        if book not in ["TanachHeader.xml", "TanachIndex.xml"] and not book.endswith(
+            ".DH.xml"
+        ):
             logger.info("Transforming %s", book)
             xslt_transform(
                 xslt_directory / "transform_book.xslt",

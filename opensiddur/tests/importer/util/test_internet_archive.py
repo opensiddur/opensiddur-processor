@@ -35,9 +35,7 @@ IDENTIFIER = "SyntheticItem"
 AWKWARD_NAME = "Some Book - a title (Subtitle,1949).pdf"
 
 
-def fake_response(
-    *, status=200, payload=None, body=b"", headers=None
-) -> MagicMock:
+def fake_response(*, status=200, payload=None, body=b"", headers=None) -> MagicMock:
     response = MagicMock()
     response.status_code = status
     response.ok = 200 <= status < 400
@@ -359,7 +357,7 @@ class ScandataTestCase(unittest.TestCase):
 
     def test_leaves_are_counted(self):
         path = self.write(
-            '<book><pageData>'
+            "<book><pageData>"
             '<page leafNum="0"/><page leafNum="1"/><page leafNum="2"/>'
             "</pageData></book>"
         )

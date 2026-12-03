@@ -230,9 +230,11 @@ class SettingSnapshot:
         current Hebrew date is this day's (``_effective_gregorian_date``). Only for a moment
         between sunset and nightfall: from the beginning day's view the date has moved on.
         """
+
         def get(fs_type: str, feature_name: str) -> Any | None:
             value = self.get_setting(fs_type, feature_name)
             return value.on_day(day) if isinstance(value, TwilightValue) else value
+
         return SettingSnapshot(get_setting=get, day=day)
 
     def in_twilight(self) -> bool:
@@ -296,7 +298,8 @@ class SettingSnapshot:
             return bool(value.value)
         if isinstance(value, str):
             return {"true": True, "1": True, "false": False, "0": False}.get(
-                value.strip().lower())
+                value.strip().lower()
+            )
         return bool(value)
 
     def gregorian_date(self) -> date | None:
@@ -395,8 +398,10 @@ def _for_locale(
     inside, outside = compute(True), compute(False)
     if inside is None or outside is None:
         return None
-    return {name: value if outside.get(name, Undefined) == value else Undefined
-            for name, value in {**outside, **inside}.items()}
+    return {
+        name: value if outside.get(name, Undefined) == value else Undefined
+        for name, value in {**outside, **inside}.items()
+    }
 
 
 def _jlptei_weekday(python_weekday: int) -> int:
@@ -484,8 +489,12 @@ def compute_hebrew_date(snapshot: SettingSnapshot) -> dict[str, Any] | None:
     # takes a thirteenth petition in the blessing of the new month, to match the thirteen
     # months. This is the Hebrew leap year, not the Gregorian one that decides when the
     # diaspora begins asking for rain -- the two are unrelated and both are needed.
-    return {"year": heb.year, "month": heb.month, "day": heb.day,
-            "leap-year": hebrewcal.Year(heb.year).leap}
+    return {
+        "year": heb.year,
+        "month": heb.month,
+        "day": heb.day,
+        "leap-year": hebrewcal.Year(heb.year).leap,
+    }
 
 
 #: The parts (chalakim) of an hour.
@@ -692,7 +701,9 @@ def _hebrew_date_holidays(heb: pyluach_dates.HebrewDate) -> dict[str, int]:
     # is Shabbat, since a fast is not kept on Shabbat (and Friday is taken up with
     # preparing for it).
     erev_pesah = pyluach_dates.HebrewDate(heb.year, _NISAN, 14)
-    fast_of_firstborn = erev_pesah.subtract(days=2) if erev_pesah.weekday() == 7 else erev_pesah
+    fast_of_firstborn = (
+        erev_pesah.subtract(days=2) if erev_pesah.weekday() == 7 else erev_pesah
+    )
     if heb == fast_of_firstborn:
         found["taanit-bchorot"] = 1
     # The Purim of the first Adar, in a leap year only.
@@ -716,7 +727,9 @@ def _holidays(snapshot: SettingSnapshot, israel: bool) -> dict[str, Any] | None:
     heb = _hebrew_from_snapshot(snapshot)
     if gdate is None or heb is None:
         return None
-    values: dict[str, Any] = _map_hdate_holidays(hdate.HDateInfo(gdate, diaspora=not israel), heb)
+    values: dict[str, Any] = _map_hdate_holidays(
+        hdate.HDateInfo(gdate, diaspora=not israel), heb
+    )
     values["purim-observed"] = _purim_observed(snapshot, values)
     return values
 
@@ -735,7 +748,15 @@ def _purim_observed(snapshot: SettingSnapshot, values: dict[str, Any]) -> Any:
     day = snapshot.get_int(FS_PURIM_OBSERVANCE, "day")
     if day is None:
         return Undefined
-    return int(bool(values["purim"] if day == 14 else values["shushan-purim"] if day == 15 else 0))
+    return int(
+        bool(
+            values["purim"]
+            if day == 14
+            else values["shushan-purim"]
+            if day == 15
+            else 0
+        )
+    )
 
 
 def compute_holiday(snapshot: SettingSnapshot) -> dict[str, Any] | None:
@@ -787,7 +808,9 @@ def compute_holiday_aggregate(snapshot: SettingSnapshot) -> dict[str, Any] | Non
     return _for_locale(snapshot, lambda israel: _holiday_aggregate(snapshot, israel))
 
 
-def _holiday_aggregate(snapshot: SettingSnapshot, israel: bool) -> dict[str, Any] | None:
+def _holiday_aggregate(
+    snapshot: SettingSnapshot, israel: bool
+) -> dict[str, Any] | None:
     holidays = _holidays(snapshot, israel)
     dow = compute_day_of_week(snapshot)
     heb = _hebrew_from_snapshot(snapshot)
@@ -806,13 +829,11 @@ def _holiday_aggregate(snapshot: SettingSnapshot, israel: bool) -> dict[str, Any
     yom_tov = _is_yom_tov(gdate, israel)
     # Israel begins on day 2; Hoshana Rabba (Sukkot day 7) is still chol hamoed.
     first_intermediate_day = 2 if israel else 3
-    chol_hamoed = (first_intermediate_day <= holidays.get("pesah", 0) <= 6
-                   or first_intermediate_day <= holidays.get("sukkot", 0) <= 7)
-    aseret = (
-        heb is not None
-        and heb.month == 7
-        and 1 <= heb.day <= 10
+    chol_hamoed = (
+        first_intermediate_day <= holidays.get("pesah", 0) <= 6
+        or first_intermediate_day <= holidays.get("sukkot", 0) <= 7
     )
+    aseret = heb is not None and heb.month == 7 and 1 <= heb.day <= 10
     return {
         "shabbat": is_shabbat,
         "motzaei-shabbat": _is_motzaei_shabbat(snapshot, dow),
@@ -820,14 +841,16 @@ def _holiday_aggregate(snapshot: SettingSnapshot, israel: bool) -> dict[str, Any
         "chol-hamoed": chol_hamoed,
         "regalim": any(holidays.get(k, 0) > 0 for k in REGALIM),
         "hoshana-rabba": holidays.get("sukkot", 0) == 7,
-        "high-holidays": holidays.get("rosh-hashana", 0) > 0 or holidays.get("yom-kippur", 0) > 0,
+        "high-holidays": holidays.get("rosh-hashana", 0) > 0
+        or holidays.get("yom-kippur", 0) > 0,
         "aseret-ymei-tshuva": aseret,
         "minor-fast": any(holidays.get(k, 0) > 0 for k in MINOR_FASTS),
         "eruv-tavshilin": _needs_eruv_tavshilin(snapshot, israel),
         # The eve of a festival, which is not itself a festival day.
-        "day-before-holiday": not yom_tov and _is_yom_tov(gdate + timedelta(days=1), israel),
-        "day-after-holiday": not yom_tov and _ends_a_pilgrimage_festival(
-            gdate - timedelta(days=1), israel),
+        "day-before-holiday": not yom_tov
+        and _is_yom_tov(gdate + timedelta(days=1), israel),
+        "day-after-holiday": not yom_tov
+        and _ends_a_pilgrimage_festival(gdate - timedelta(days=1), israel),
         **_seasons(snapshot, heb, israel),
     }
 
@@ -837,9 +860,16 @@ def _is_yom_tov(gdate: date, israel: bool) -> bool:
 
 
 #: hdate's names for the last festival day of each pilgrimage festival, in Israel or outside it.
-_LAST_FESTIVAL_DAYS = frozenset({
-    "pesach_vii", "pesach_viii", "shavuot", "shavuot_ii", "shmini_atzeret", "simchat_torah",
-})
+_LAST_FESTIVAL_DAYS = frozenset(
+    {
+        "pesach_vii",
+        "pesach_viii",
+        "shavuot",
+        "shavuot_ii",
+        "shmini_atzeret",
+        "simchat_torah",
+    }
+)
 
 
 def _ends_a_pilgrimage_festival(gdate: date, israel: bool) -> bool:
@@ -867,11 +897,15 @@ def _is_motzaei_shabbat(snapshot: SettingSnapshot, dow: dict[str, Any]) -> bool:
     loc = snapshot.location()
     if gdate is None or loc is None or snapshot.time_of_day() is None:
         return False
-    return _datetime_from_snapshot(snapshot) < hdate.Zmanim(gdate, location=loc).alot_hashachar.local
+    return (
+        _datetime_from_snapshot(snapshot)
+        < hdate.Zmanim(gdate, location=loc).alot_hashachar.local
+    )
 
 
-def _seasons(snapshot: SettingSnapshot, heb: pyluach_dates.HebrewDate | None,
-             israel: bool) -> dict[str, Any]:
+def _seasons(
+    snapshot: SettingSnapshot, heb: pyluach_dates.HebrewDate | None, israel: bool
+) -> dict[str, Any]:
     """The two rain seasons, which are not the same season.
 
     ``geshem`` is when מַשִּׁיב הָרוּחַ וּמוֹרִיד הַגֶּשֶׁם is said in the second berakhah
@@ -965,12 +999,17 @@ def _triennial_cycle_patterns(hebrew_year: int, israel: bool) -> dict[str, str]:
     combined_per_year = []
     for year in (start, start + 1, start + 2):
         table = parshios.parshatable(year, israel=israel)
-        combined_per_year.append({
-            reading[0] for reading in table.values()
-            if reading is not None and len(reading) > 1
-        })
+        combined_per_year.append(
+            {
+                reading[0]
+                for reading in table.values()
+                if reading is not None and len(reading) > 1
+            }
+        )
     return {
-        pair: "".join("T" if index in combined else "S" for combined in combined_per_year)
+        pair: "".join(
+            "T" if index in combined else "S" for combined in combined_per_year
+        )
         for pair, index in TRIENNIAL_PAIRS
     }
 
@@ -1049,8 +1088,11 @@ def _next_weekly_parsha(day, israel):
         name = parshios.getparsha_string(day.add(days=offset), israel=israel)
         if name:
             hebrew = day.to_heb()
-            if (_parsha_slug(name) == "bereishis" and hebrew.month == _TISHREI
-                    and hebrew.day < (22 if israel else 23)):
+            if (
+                _parsha_slug(name) == "bereishis"
+                and hebrew.month == _TISHREI
+                and hebrew.day < (22 if israel else 23)
+            ):
                 return _parsha_slug(parshios.PARSHIOS[-1])
             return _parsha_slug(name)
     raise ValueError("No weekly Torah reading within four weeks")
@@ -1082,23 +1124,20 @@ def compute_torah_reading(snapshot: SettingSnapshot) -> dict[str, Any] | None:
         "triennial-year": _triennial_year(shabbat),
         # Between Rosh Hashanah and Yom Kippur. Anchoring on 9 Tishrei rather than on a range
         # keeps the case where Erev Yom Kippur is itself Shabbat.
-        "shabbat-shuva": shabbat == _shabbat_on_or_before(
-            pyluach_dates.HebrewDate(year, _TISHREI, 9)
-        ),
+        "shabbat-shuva": shabbat
+        == _shabbat_on_or_before(pyluach_dates.HebrewDate(year, _TISHREI, 9)),
         # Shirat ha-Yam is in Beshalach, so this one really is defined by the parshah.
         "shabbat-shira": _parsha_slug(diaspora) == "beshalach",
         # The four parshiyot. Each is the Shabbat on or before a fixed date, except Parah,
         # which is simply the Shabbat before ha-Hodesh.
         "shabbat-shkalim": shabbat == _shabbat_on_or_before(rosh_hodesh_adar),
-        "shabbat-zachor": shabbat == _shabbat_on_or_before(
-            pyluach_dates.HebrewDate(year, adar, 13)
-        ),
+        "shabbat-zachor": shabbat
+        == _shabbat_on_or_before(pyluach_dates.HebrewDate(year, adar, 13)),
         "shabbat-parah": shabbat == hahodesh.subtract(days=7),
         "shabbat-hahodesh": shabbat == hahodesh,
         # Erev Pesah falling on Shabbat is itself Shabbat ha-Gadol.
-        "shabbat-hagadol": shabbat == _shabbat_on_or_before(
-            pyluach_dates.HebrewDate(year, _NISAN, 14)
-        ),
+        "shabbat-hagadol": shabbat
+        == _shabbat_on_or_before(pyluach_dates.HebrewDate(year, _NISAN, 14)),
         # When 9 Av is Shabbat the fast is deferred, but the haftarah of Hazon is read that day.
         "shabbat-hazon": shabbat == tisha_bav,
         "shabbat-nahamu": shabbat == tisha_bav.add(days=7),
@@ -1110,10 +1149,13 @@ def compute_torah_reading(snapshot: SettingSnapshot) -> dict[str, Any] | None:
         "shabbat-mevarchim": _is_shabbat_mevarchim(shabbat),
     }
     # Patterns that differ by locale are undefined where the locale is unknown.
-    patterns = _for_locale(snapshot, lambda israel: {
-        f"triennial-pattern-{pair}": pattern
-        for pair, pattern in _triennial_cycle_patterns(year, israel=israel).items()
-    })
+    patterns = _for_locale(
+        snapshot,
+        lambda israel: {
+            f"triennial-pattern-{pair}": pattern
+            for pair, pattern in _triennial_cycle_patterns(year, israel=israel).items()
+        },
+    )
     result.update(patterns or {})
     for feature in TORAH_FEATURES:
         if feature not in result and feature not in TRIENNIAL_PATTERN_FEATURES:
@@ -1122,8 +1164,15 @@ def compute_torah_reading(snapshot: SettingSnapshot) -> dict[str, Any] | None:
 
 
 #: The days with a Musaf besides Shabbat. Chol hamoed is counted in by pesah and sukkot.
-MUSAF_DAYS = ("pesah", "shavuot", "rosh-hashana", "yom-kippur", "sukkot", "shmini-atzeret",
-              "rosh-hodesh")
+MUSAF_DAYS = (
+    "pesah",
+    "shavuot",
+    "rosh-hashana",
+    "yom-kippur",
+    "sukkot",
+    "shmini-atzeret",
+    "rosh-hodesh",
+)
 
 
 def compute_service_time(snapshot: SettingSnapshot) -> dict[str, Any] | None:
@@ -1134,7 +1183,12 @@ def _service_time(snapshot: SettingSnapshot, israel: bool) -> dict[str, Any] | N
     gdate = snapshot.gregorian_date()
     loc = snapshot.location()
     aware_dt = _datetime_from_snapshot(snapshot)
-    if gdate is None or loc is None or aware_dt is None or snapshot.time_of_day() is None:
+    if (
+        gdate is None
+        or loc is None
+        or aware_dt is None
+        or snapshot.time_of_day() is None
+    ):
         return None
     z = hdate.Zmanim(gdate, location=loc)
     holidays = _holidays(snapshot, israel) or {}
@@ -1145,12 +1199,14 @@ def _service_time(snapshot: SettingSnapshot, israel: bool) -> dict[str, Any] | N
         "minha": z.mincha_gedola.local <= aware_dt < z.shkia.local,
         "maariv": aware_dt >= z.tset_hakohavim.local,
         "musaf": is_shabbat or any(holidays.get(k, 0) > 0 for k in MUSAF_DAYS),
-        "neila": holidays.get("yom-kippur", 0) > 0 and aware_dt >= z.plag_hamincha.local,
+        "neila": holidays.get("yom-kippur", 0) > 0
+        and aware_dt >= z.plag_hamincha.local,
         # Selichot may be said from nightfall until the end of the time for Shacharit:
         # the first night's at midnight, the rest before dawn or before Shacharit itself.
         # The time of day only. The season is not tested, since a personal fast has its
         # selichot at any time of year; a text says which season it belongs to.
-        "slihot": aware_dt >= z.tset_hakohavim.local or aware_dt < z.sof_zman_tfilla_gra.local,
+        "slihot": aware_dt >= z.tset_hakohavim.local
+        or aware_dt < z.sof_zman_tfilla_gra.local,
     }
 
 

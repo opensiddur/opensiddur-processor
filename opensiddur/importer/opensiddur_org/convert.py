@@ -140,7 +140,9 @@ def plan_post(post: Post, context: Context) -> PostPlan:
     credits = post_credits(post, context.contributors)
     missing = unregistered(credits, context.registered)
     if missing:
-        plan.reasons.append("unregistered contributor(s): " + ", ".join(c.slug for c in missing))
+        plan.reasons.append(
+            "unregistered contributor(s): " + ", ".join(c.slug for c in missing)
+        )
         plan.candidates = [candidate_line(c) for c in missing]
 
     if post.post_id not in context.post_urns:
@@ -153,15 +155,21 @@ def plan_post(post: Post, context: Context) -> PostPlan:
         else:
             plan.skipped_columns[column.key] = f"{decision.status}: {decision.basis}"
     if not plan.columns and not plan.reasons:
-        plan.reasons.append("no column may be imported: " + "; ".join(
-            f"{lang} {why}" for lang, why in sorted(plan.skipped_columns.items())))
+        plan.reasons.append(
+            "no column may be imported: "
+            + "; ".join(
+                f"{lang} {why}" for lang, why in sorted(plan.skipped_columns.items())
+            )
+        )
     return plan
 
 
 def is_rejected(plan: PostPlan) -> bool:
     """Whether every column with text was rejected, so that nothing of the post is imported."""
-    return not plan.columns and bool(plan.skipped_columns) and all(
-        why.startswith("reject") for why in plan.skipped_columns.values()
+    return (
+        not plan.columns
+        and bool(plan.skipped_columns)
+        and all(why.startswith("reject") for why in plan.skipped_columns.values())
     )
 
 
@@ -171,8 +179,11 @@ def _compact(document: str) -> str:
     return re.sub(r">\s*\n\s*<", "><", document)
 
 
-def project_ids(plans: list[PostPlan], project_directory: Path,
-                existing: dict[int, list[Path]] | None = None) -> dict[tuple[int, str], str]:
+def project_ids(
+    plans: list[PostPlan],
+    project_directory: Path,
+    existing: dict[int, list[Path]] | None = None,
+) -> dict[tuple[int, str], str]:
     """The project each column of the standard ``plans`` is written to, keyed by
     ``(post_id, lang)``. Pass every post of the export, not only those being converted, so
     that a name is given the same way whichever posts a run converts."""
@@ -184,21 +195,47 @@ def project_ids(plans: list[PostPlan], project_directory: Path,
     # A name a post being named holds stays its own (see assign_project_ids). A rejected post's
     # projects are about to be removed, so their names are free, as are empty directories (a
     # failed conversion's leftovers). Any other name is taken.
-    held = {path.name: post_id for post_id, paths in existing.items() if post_id in named
-            for path in paths}
-    freed = {path.name for post_id, paths in existing.items() if post_id in rejected for path in paths}
-    taken = ([p.name for p in directory.iterdir()
-              if p.is_dir() and any(p.iterdir()) and p.name not in held and p.name not in freed]
-             if directory.is_dir() else [])
+    held = {
+        path.name: post_id
+        for post_id, paths in existing.items()
+        if post_id in named
+        for path in paths
+    }
+    freed = {
+        path.name
+        for post_id, paths in existing.items()
+        if post_id in rejected
+        for path in paths
+    }
+    taken = (
+        [
+            p.name
+            for p in directory.iterdir()
+            if p.is_dir()
+            and any(p.iterdir())
+            and p.name not in held
+            and p.name not in freed
+        ]
+        if directory.is_dir()
+        else []
+    )
     return assign_project_ids(
-        (Candidate(plan.post, column) for plan in plans if plan.standard for column, _ in plan.columns),
+        (
+            Candidate(plan.post, column)
+            for plan in plans
+            if plan.standard
+            for column, _ in plan.columns
+        ),
         taken,
         held,
     )
 
 
 def convert_post(
-    plan: PostPlan, context: Context, project_directory: Path, *,
+    plan: PostPlan,
+    context: Context,
+    project_directory: Path,
+    *,
     ids: dict[tuple[int, str], str],
     existing: dict[int, list[Path]] | None = None,
     registry_directory: Path = REGISTRY_DIRECTORY,
@@ -210,9 +247,14 @@ def convert_post(
     project_directory = Path(project_directory)
     if existing is None:
         existing = imported_projects(project_directory)
-    touched = sorted({project_directory / pid for (post_id, _), pid in ids.items()
-                      if post_id == plan.post.post_id}
-                     | set(existing.get(plan.post.post_id, [])))
+    touched = sorted(
+        {
+            project_directory / pid
+            for (post_id, _), pid in ids.items()
+            if post_id == plan.post.post_id
+        }
+        | set(existing.get(plan.post.post_id, []))
+    )
     with tempfile.TemporaryDirectory() as backup:
         saved = []
         for directory in touched:
@@ -220,8 +262,14 @@ def convert_post(
                 shutil.copytree(directory, Path(backup) / directory.name)
                 saved.append(directory)
         try:
-            return _write_post(plan, context, project_directory, ids=ids, existing=existing,
-                               registry_directory=registry_directory)
+            return _write_post(
+                plan,
+                context,
+                project_directory,
+                ids=ids,
+                existing=existing,
+                registry_directory=registry_directory,
+            )
         except Exception:
             for directory in touched:
                 if directory.exists():
@@ -232,7 +280,10 @@ def convert_post(
 
 
 def _write_post(
-    plan: PostPlan, context: Context, project_directory: Path, *,
+    plan: PostPlan,
+    context: Context,
+    project_directory: Path,
+    *,
     ids: dict[tuple[int, str], str],
     existing: dict[int, list[Path]],
     registry_directory: Path,
@@ -243,20 +294,33 @@ def _write_post(
     languages = [column.lang for column, _ in plan.columns]
     front_lang = front_language(post, languages)
     # The first project in that language has it, not a variant.
-    front_key = next((column.key for column, _ in plan.columns if column.lang == front_lang), None)
+    front_key = next(
+        (column.key for column, _ in plan.columns if column.lang == front_lang), None
+    )
     # An introduction in several languages: each in the first project of its language.
-    own_intro_keys = {next(column.key for column, _ in plan.columns if column.lang == lang)
-                      for lang in post.intros_by_language if lang in languages}
+    own_intro_keys = {
+        next(column.key for column, _ in plan.columns if column.lang == lang)
+        for lang in post.intros_by_language
+        if lang in languages
+    }
     for lang in sorted(set(post.intros_by_language) - set(languages)):
-        logger.warning("%s: its introduction in %s has no project of that language; not imported",
-                       post.post_id, lang)
+        logger.warning(
+            "%s: its introduction in %s has no project of that language; not imported",
+            post.post_id,
+            lang,
+        )
     essay_lang = essay_language(post, languages) if post.essay else None
-    essay_key = next((column.key for column, _ in plan.columns if column.lang == essay_lang), None)
+    essay_key = next(
+        (column.key for column, _ in plan.columns if column.lang == essay_lang), None
+    )
     written_projects: list[str] = []
     for column, decision in plan.columns:
         files = build_project(
-            post, column,
-            urns=urns, credits=credits, licence=decision,
+            post,
+            column,
+            urns=urns,
+            credits=credits,
+            licence=decision,
             upstream_commit=context.upstream_commit,
             upstream_commit_date=context.upstream_commit_date,
             with_front=column.key == front_key,
@@ -267,7 +331,9 @@ def _write_post(
         project_dir = project_directory / files.project_id
         project_dir.mkdir(parents=True, exist_ok=True)
         for stem, document in files.files.items():
-            validate_and_write(_compact(document), stem, project_dir, keep_blank_text=True)
+            validate_and_write(
+                _compact(document), stem, project_dir, keep_blank_text=True
+            )
         prune_stale_files(project_dir, set(files.files))
         written_projects.append(files.project_id)
 
@@ -278,19 +344,27 @@ def _write_post(
     for stale in existing.get(post.post_id, []):
         if stale.is_dir() and stale.name not in given:
             shutil.rmtree(stale)
-            logger.info("%s: removed %s, which it no longer makes", post.post_id, stale.name)
+            logger.info(
+                "%s: removed %s, which it no longer makes", post.post_id, stale.name
+            )
 
     for pid in written_projects:
-        problems = validate_project_urn_references(pid, project_directory=project_directory, check_urns=False)
+        problems = validate_project_urn_references(
+            pid, project_directory=project_directory, check_urns=False
+        )
         problems += validate_project_contributor_references(
-            pid, project_directory=project_directory, registry_directory=registry_directory
+            pid,
+            project_directory=project_directory,
+            registry_directory=registry_directory,
         )
         if problems:
             raise RuntimeError(f"{pid}: {problems}")
     return written_projects
 
 
-def register_urns(plans: list[PostPlan], context: Context, registry_directory: Path) -> int:
+def register_urns(
+    plans: list[PostPlan], context: Context, registry_directory: Path
+) -> int:
     """Append the registry records the converted posts' new URNs need. Returns how many."""
     existing: set[str] = set()
     for path in registry_directory.glob("*.jsonl"):
@@ -309,24 +383,43 @@ def register_urns(plans: list[PostPlan], context: Context, registry_directory: P
         essay_urn = None
         if plan.post.essay:
             # The essay, and the passages it quotes as its part.
-            lines += registry_lines(urns, [], label_en=titles.get("en", ""), label_he=titles.get("he", ""))
+            lines += registry_lines(
+                urns, [], label_en=titles.get("en", ""), label_he=titles.get("he", "")
+            )
             essay_urn, urns = urns.urn, urns.quoted()
             titles = {"en": f"{titles.get('en', '')} (quoted passages)".strip()}
         elif len(views) > 1:
             # The post as a whole, whose tables are its parts.
-            lines += registry_lines(urns, [], label_en=titles.get("en", ""), label_he=titles.get("he", ""))
+            lines += registry_lines(
+                urns, [], label_en=titles.get("en", ""), label_he=titles.get("he", "")
+            )
         for number, view in enumerate(views, 1):
-            imported = [i for i, column in enumerate(view.columns) if column.key in keys]
+            imported = [
+                i for i, column in enumerate(view.columns) if column.key in keys
+            ]
             rows_with_text = [
-                n for row_index, n in row_numbers(view).items()
+                n
+                for row_index, n in row_numbers(view).items()
                 if any(not view.rows[row_index].cells[i].is_empty for i in imported)
             ]
             table_urns = urns.table(number, len(views))
-            label = titles.get("en", "") if len(views) == 1 else f"{titles.get('en', '')} / {number}".strip(" /")
+            label = (
+                titles.get("en", "")
+                if len(views) == 1
+                else f"{titles.get('en', '')} / {number}".strip(" /")
+            )
             lines += registry_lines(
-                table_urns, rows_with_text, label_en=label,
+                table_urns,
+                rows_with_text,
+                label_en=label,
                 label_he=titles.get("he", "") if len(views) == 1 else "",
-                parent=essay_urn or (urns.urn if table_urns is not urns and table_urns.urn.startswith(urns.urn + "/") else None),
+                parent=essay_urn
+                or (
+                    urns.urn
+                    if table_urns is not urns
+                    and table_urns.urn.startswith(urns.urn + "/")
+                    else None
+                ),
             )
         for line in lines:
             if line["urn"] in existing:
@@ -339,14 +432,20 @@ def register_urns(plans: list[PostPlan], context: Context, registry_directory: P
     return added
 
 
-def select_posts(data_dir: Path, *, posts: list[int] | None, categories: list[int] | None) -> list[int]:
+def select_posts(
+    data_dir: Path, *, posts: list[int] | None, categories: list[int] | None
+) -> list[int]:
     manifest = load_manifest(data_dir)
     available = sorted(int(k) for k in manifest.get("posts", {}))
     if posts:
         return [p for p in posts if p in available]
     if categories:
-        category_list = json.loads((data_dir / "categories.json").read_text(encoding="utf-8"))
-        wanted = posts_in_categories(category_list, descendant_categories(category_list, set(categories)))
+        category_list = json.loads(
+            (data_dir / "categories.json").read_text(encoding="utf-8")
+        )
+        wanted = posts_in_categories(
+            category_list, descendant_categories(category_list, set(categories))
+        )
         return [p for p in available if p in wanted]
     return available
 
@@ -385,14 +484,22 @@ def convert_posts(
     # be read is reported, and stops only a run that asked for it.
     every_plan: dict[int, PostPlan] = {}
     selected = select_posts(data_dir, posts=posts, categories=categories)
-    for post_id in progress(select_posts(data_dir, posts=None, categories=None),
-                            "Planning exported posts", unit="post", logger=logger):
+    for post_id in progress(
+        select_posts(data_dir, posts=None, categories=None),
+        "Planning exported posts",
+        unit="post",
+        logger=logger,
+    ):
         try:
-            every_plan[post_id] = plan_post(load_post(data_dir / "posts" / f"{post_id}.json"), context)
+            every_plan[post_id] = plan_post(
+                load_post(data_dir / "posts" / f"{post_id}.json"), context
+            )
         except Exception:
             if post_id in selected:
                 raise
-            logger.warning("%s: could not be read; its names are given without it", post_id)
+            logger.warning(
+                "%s: could not be read; its names are given without it", post_id
+            )
     plans = [every_plan[post_id] for post_id in selected]
     run = ConvertRun(plans)
     existing = imported_projects(project_directory)
@@ -401,7 +508,9 @@ def convert_posts(
     if candidates_path is not None:
         lines = sorted({line for plan in plans for line in plan.candidates})
         candidates_path.parent.mkdir(parents=True, exist_ok=True)
-        candidates_path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+        candidates_path.write_text(
+            "".join(line + "\n" for line in lines), encoding="utf-8"
+        )
         print(f"{len(lines)} contributor candidate(s) written to {candidates_path}")
 
     for plan in progress(plans, "Converting posts", unit="post", logger=logger):
@@ -425,8 +534,14 @@ def convert_posts(
             continue
         if not dry_run:
             try:
-                convert_post(plan, context, project_directory, ids=ids, existing=existing,
-                             registry_directory=registry_directory)
+                convert_post(
+                    plan,
+                    context,
+                    project_directory,
+                    ids=ids,
+                    existing=existing,
+                    registry_directory=registry_directory,
+                )
             except Exception as error:  # one post's failure must not stop the others
                 run.failed[post_id] = str(error)
                 continue
@@ -438,21 +553,42 @@ def convert_posts(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--post", type=int, action="append", help="convert this post; repeatable")
-    parser.add_argument("--category", type=int, action="append", help="convert posts in this category and below")
+    parser.add_argument(
+        "--post", type=int, action="append", help="convert this post; repeatable"
+    )
+    parser.add_argument(
+        "--category",
+        type=int,
+        action="append",
+        help="convert posts in this category and below",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument("--register", action="store_true",
-                        help="append the registry records new post URNs need")
-    parser.add_argument("--emit-contributor-candidates", action="store_true",
-                        help=f"write lines for unregistered contributors to {CANDIDATES_PATH}")
-    parser.add_argument("--dry-run", action="store_true", help="report what would be converted; write nothing")
+    parser.add_argument(
+        "--register",
+        action="store_true",
+        help="append the registry records new post URNs need",
+    )
+    parser.add_argument(
+        "--emit-contributor-candidates",
+        action="store_true",
+        help=f"write lines for unregistered contributors to {CANDIDATES_PATH}",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="report what would be converted; write nothing",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     run = convert_posts(
-        opensiddur_org_data_directory(args.sourcetexts_root), args.project_directory,
-        posts=args.post, categories=args.category, register=args.register, dry_run=args.dry_run,
+        opensiddur_org_data_directory(args.sourcetexts_root),
+        args.project_directory,
+        posts=args.post,
+        categories=args.category,
+        register=args.register,
+        dry_run=args.dry_run,
         candidates_path=CANDIDATES_PATH if args.emit_contributor_candidates else None,
     )
     print_run(run, dry_run=args.dry_run)
@@ -471,9 +607,13 @@ def print_run(run: ConvertRun, *, dry_run: bool = False) -> None:
         if post_id in run.removed:
             print(f"{post_id}: removed {', '.join(run.removed[post_id])} (rejected)")
         if post_id in run.left:
-            print(f"{post_id}: WARNING: {', '.join(run.left[post_id])} "
-                  "were converted earlier and are left as they were")
-    print(f"{'Would convert' if dry_run else 'Converted'} {len(run.converted)} of {len(run.plans)} post(s).")
+            print(
+                f"{post_id}: WARNING: {', '.join(run.left[post_id])} "
+                "were converted earlier and are left as they were"
+            )
+    print(
+        f"{'Would convert' if dry_run else 'Converted'} {len(run.converted)} of {len(run.plans)} post(s)."
+    )
     if run.failed:
         print(f"{len(run.failed)} post(s) failed: {', '.join(map(str, run.failed))}")
 

@@ -1,4 +1,5 @@
 """Exercise the same Lua geometry used by the PDF preamble, without real sources."""
+
 import shutil
 import subprocess
 import tempfile
@@ -12,9 +13,13 @@ from opensiddur.exporter.tex.scan_links import MARGIN_PLACEMENT_LUA
 class TestScanLinkPlacement(unittest.TestCase):
     def run_lua(self, assertions):
         with tempfile.TemporaryDirectory() as directory:
-            script = Path(directory)/"placement.lua"
-            script.write_text(MARGIN_PLACEMENT_LUA + "\n" + assertions, encoding="utf-8")
-            result = subprocess.run(["texlua", str(script)], capture_output=True, text=True)
+            script = Path(directory) / "placement.lua"
+            script.write_text(
+                MARGIN_PLACEMENT_LUA + "\n" + assertions, encoding="utf-8"
+            )
+            result = subprocess.run(
+                ["texlua", str(script)], capture_output=True, text=True
+            )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_same_line_links_use_distinct_bounded_lanes(self):
@@ -100,25 +105,48 @@ class TestScanLinkPdf(unittest.TestCase):
         from pypdf import PdfReader
 
         from opensiddur.tests.exporter.stylesheet_helpers import transform
-        for lang, words, numbered in [("en", "First short words.", False),
-                                      ("he", "מלים ראשונות", False),
-                                      ("he", "מלים ראשונות", True)]:
-            with self.subTest(lang=lang, numbered=numbered), tempfile.TemporaryDirectory() as directory:
-                xml = (f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="{lang}">'
-                       '<tei:text><tei:body><tei:p>'
-                       '<tei:pb p:scan-link="true" facs="https://example.org/scan/1"/>' + words +
-                       '<tei:pb p:scan-link="true" facs="https://example.org/scan/2"/>' + words +
-                       '</tei:p></tei:body></tei:text></tei:TEI>')
-                tex = transform(xml, {"markers": {"scan_links": {"placement": "margin"}},
-                                      "line_numbers": {"enabled": numbered}})
+
+        for lang, words, numbered in [
+            ("en", "First short words.", False),
+            ("he", "מלים ראשונות", False),
+            ("he", "מלים ראשונות", True),
+        ]:
+            with (
+                self.subTest(lang=lang, numbered=numbered),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                xml = (
+                    f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="{lang}">'
+                    "<tei:text><tei:body><tei:p>"
+                    '<tei:pb p:scan-link="true" facs="https://example.org/scan/1"/>'
+                    + words
+                    + '<tei:pb p:scan-link="true" facs="https://example.org/scan/2"/>'
+                    + words
+                    + "</tei:p></tei:body></tei:text></tei:TEI>"
+                )
+                tex = transform(
+                    xml,
+                    {
+                        "markers": {"scan_links": {"placement": "margin"}},
+                        "line_numbers": {"enabled": numbered},
+                    },
+                )
                 root = Path(directory)
-                (root/"book.tex").write_text(tex, encoding="utf-8")
+                (root / "book.tex").write_text(tex, encoding="utf-8")
                 for _ in range(3):
                     run = subprocess.run(
-                        ["lualatex", "-interaction=nonstopmode", "-halt-on-error", "book.tex"],
-                        cwd=root, capture_output=True, text=True)
+                        [
+                            "lualatex",
+                            "-interaction=nonstopmode",
+                            "-halt-on-error",
+                            "book.tex",
+                        ],
+                        cwd=root,
+                        capture_output=True,
+                        text=True,
+                    )
                     self.assertEqual(run.returncode, 0, run.stdout[-3000:])
-                reader = PdfReader(root/"book.pdf")
+                reader = PdfReader(root / "book.pdf")
                 targets = []
                 for page in reader.pages:
                     for item in page.get("/Annots", []):
@@ -127,14 +155,22 @@ class TestScanLinkPdf(unittest.TestCase):
                         if uri.startswith("https://example.org/scan/"):
                             rectangle = list(map(float, item["/Rect"]))
                             self.assertGreaterEqual(rectangle[0], 0)
-                            self.assertLessEqual(rectangle[2], float(page.mediabox.width))
+                            self.assertLessEqual(
+                                rectangle[2], float(page.mediabox.width)
+                            )
                             self.assertGreaterEqual(rectangle[1], 0)
-                            self.assertLessEqual(rectangle[3], float(page.mediabox.height))
-                            self.assertGreaterEqual(rectangle[2]-rectangle[0], 8)
-                            self.assertGreaterEqual(rectangle[3]-rectangle[1], 8)
+                            self.assertLessEqual(
+                                rectangle[3], float(page.mediabox.height)
+                            )
+                            self.assertGreaterEqual(rectangle[2] - rectangle[0], 8)
+                            self.assertGreaterEqual(rectangle[3] - rectangle[1], 8)
                             targets.append((uri, rectangle))
-                self.assertEqual([t[0] for t in targets],
-                                 ["https://example.org/scan/1", "https://example.org/scan/2"])
+                self.assertEqual(
+                    [t[0] for t in targets],
+                    ["https://example.org/scan/1", "https://example.org/scan/2"],
+                )
                 a, b = targets[0][1], targets[1][1]
-                self.assertTrue(a[2] <= b[0] or b[2] <= a[0]
-                                or a[3] <= b[1] or b[3] <= a[1], targets)
+                self.assertTrue(
+                    a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1],
+                    targets,
+                )

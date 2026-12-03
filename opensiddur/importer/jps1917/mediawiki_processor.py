@@ -11,4 +11,3 @@ from opensiddur.importer.util.mediawiki_processor import (  # noqa: F401
     create_processor,
     process_page,
 )
-

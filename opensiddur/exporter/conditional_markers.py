@@ -101,7 +101,9 @@ _TEI_NOTE = "{http://www.tei-c.org/ns/1.0}note"
 
 #: What a scope can begin with before its first words without being text: where a paragraph or
 #: page begins.
-_INVISIBLE = frozenset({"{http://www.tei-c.org/ns/1.0}milestone", "{http://www.tei-c.org/ns/1.0}pb"})
+_INVISIBLE = frozenset(
+    {"{http://www.tei-c.org/ns/1.0}milestone", "{http://www.tei-c.org/ns/1.0}pb"}
+)
 
 
 def _is_annotation(node: etree.ElementBase) -> bool:
@@ -124,7 +126,11 @@ def _opens_with_an_instruction(opener: etree.ElementBase) -> bool:
         node = node.getnext()
         if node is None or not (node.tag in _INVISIBLE or _is_annotation(node)):
             break
-    return node is not None and node.tag == _TEI_NOTE and node.get("type") in RUBRIC_NOTE_TYPES
+    return (
+        node is not None
+        and node.tag == _TEI_NOTE
+        and node.get("type") in RUBRIC_NOTE_TYPES
+    )
 
 
 def is_silent(opener: etree.ElementBase) -> bool:
@@ -137,8 +143,11 @@ def is_silent(opener: etree.ElementBase) -> bool:
     whole section, or the reading divisions of a humash's cycles (schema/JLPTEI-3.md, *How an
     undecided scope is set off*).
     """
-    return (opener.get("type") != "marked" and opener.find(_TEI_NOTE) is None
-            and not _opens_with_an_instruction(opener))
+    return (
+        opener.get("type") != "marked"
+        and opener.find(_TEI_NOTE) is None
+        and not _opens_with_an_instruction(opener)
+    )
 
 
 def mark_silent_scopes(root: etree.ElementBase) -> None:

@@ -25,9 +25,7 @@ def _book(*rows: str) -> str:
     return (
         '<miqra:book xmlns:miqra="urn:x-opensiddur:miqra:intermediate"'
         ' xmlns:mw="urn:x-opensiddur:mw:intermediate"'
-        ' fileName="exodus" bookNameEn="Exodus">'
-        + "".join(rows)
-        + "</miqra:book>"
+        ' fileName="exodus" bookNameEn="Exodus">' + "".join(rows) + "</miqra:book>"
     )
 
 
@@ -172,7 +170,9 @@ class TestMidVerseParashah(unittest.TestCase):
         # parallel compiler keep only the first of those and silently drop the rest. The
         # verse's scope runs to the next verse milestone regardless of paragraph boundaries,
         # so a single milestone still covers the text after the break.
-        self.assertEqual(1, milestones.count("urn:x-opensiddur:text:bible:exodus/20/13"))
+        self.assertEqual(
+            1, milestones.count("urn:x-opensiddur:text:bible:exodus/20/13")
+        )
         self.assertIn("urn:x-opensiddur:text:bible:exodus/20/14", milestones)
 
     def test_plain_verse_is_unaffected(self):
@@ -228,7 +228,9 @@ class TestNavAndScaffoldNotes(unittest.TestCase):
             [(p.tag, p.get("type")) for p in expected.iter(f"{{{TEI_NS}}}p")],
             [(p.tag, p.get("type")) for p in actual.iter(f"{{{TEI_NS}}}p")],
         )
-        self.assertEqual(_verse_text(expected, "20", "2"), _verse_text(actual, "20", "2"))
+        self.assertEqual(
+            _verse_text(expected, "20", "2"), _verse_text(actual, "20", "2")
+        )
 
     def test_nav_note_without_a_break_anchors_at_the_verse(self):
         """MAM prints no break here — the note only reports that another witness has one —
@@ -259,10 +261,7 @@ class TestNavAndScaffoldNotes(unittest.TestCase):
     def test_mam_note_anchor_in_nav_is_lifted(self):
         """{{מ:הערה}} mints its own anchor next to the note; in column C that anchor was
         discarded with the column."""
-        nav = (
-            '<miqra:anchor xml:id="n4-ref"/>'
-            '<miqra:note xml:id="n4">הערה</miqra:note>'
-        )
+        nav = '<miqra:anchor xml:id="n4-ref"/><miqra:note xml:id="n4">הערה</miqra:note>'
         body, stand_off = _transform(_row("2", "BBB", nav=nav))
         self.assertIn("n4-ref", _anchor_ids(body))
         self.assertNoDanglingTargets(body, stand_off)
@@ -306,7 +305,8 @@ class TestChapterMilestone(unittest.TestCase):
 
     def test_no_milestone_for_a_later_verse_of_the_same_chapter(self):
         body, _ = _transform(
-            _row("1", "AAA", chapter="20"), _row("2", "BBB", chapter="20"),
+            _row("1", "AAA", chapter="20"),
+            _row("2", "BBB", chapter="20"),
         )
         self.assertEqual(
             [("20", "urn:x-opensiddur:text:bible:exodus/20")],
@@ -315,7 +315,8 @@ class TestChapterMilestone(unittest.TestCase):
 
     def test_chapter_change_opens_a_new_milestone(self):
         body, _ = _transform(
-            _row("18", "AAA", chapter="20"), _row("1", "BBB", chapter="21"),
+            _row("18", "AAA", chapter="20"),
+            _row("1", "BBB", chapter="21"),
         )
         self.assertEqual(
             [
@@ -329,7 +330,11 @@ class TestChapterMilestone(unittest.TestCase):
         """A verse split by a parashah break still opens only once (see
         TestMidVerseParashah); the chapter milestone must not double up with it."""
         body, _ = _transform(
-            _row("13", 'AAA<miqra:parashah type="close-inline" midVerse="true"/>BBB', chapter="20"),
+            _row(
+                "13",
+                'AAA<miqra:parashah type="close-inline" midVerse="true"/>BBB',
+                chapter="20",
+            ),
         )
         self.assertEqual(
             [("20", "urn:x-opensiddur:text:bible:exodus/20")],

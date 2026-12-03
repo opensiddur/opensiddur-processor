@@ -39,18 +39,27 @@ class SettingsError(Exception):
 
 def add_settings_arguments(parser: ArgumentParser, settings_help: str) -> None:
     """``-s/--settings`` and ``--project-directory``, as every output stage takes them."""
-    parser.add_argument("-s", "--settings", dest="settings_file", metavar="SETTINGS", type=Path,
-                        default=None, help=settings_help)
+    parser.add_argument(
+        "-s",
+        "--settings",
+        dest="settings_file",
+        metavar="SETTINGS",
+        type=Path,
+        default=None,
+        help=settings_help,
+    )
     parser.add_argument(
         "--project-directory",
         type=Path,
         default=PROJECT_DIRECTORY,
         help="Base directory containing project subdirectories, for licences, credits and "
-             "sources (default: <repo>/opensiddur-projects/project).",
+        "sources (default: <repo>/opensiddur-projects/project).",
     )
 
 
-def load_output_settings(settings_file: Path | None, *, resolve_fonts: bool) -> SettingsYaml:
+def load_output_settings(
+    settings_file: Path | None, *, resolve_fonts: bool
+) -> SettingsYaml:
     """The settings file a compiled file was compiled with, validated whole.
 
     None is all the defaults. A file that cannot be read, is not YAML or is not a mapping is a
@@ -80,8 +89,9 @@ def scan_links_wanted(typography: TypographyConfig) -> bool:
     return typography.markers.scan_links.placement is not ScanLinkPlacement.NONE
 
 
-def prepare_compiled_tree(root: etree.ElementBase, *, every_occurrence: bool = False,
-                          scan_links: bool = False) -> None:
+def prepare_compiled_tree(
+    root: etree.ElementBase, *, every_occurrence: bool = False, scan_links: bool = False
+) -> None:
     """What every stage does to a compiled tree before rendering it, in place.
 
     Page references become labels (`every_occurrence`, for a book whose reader may hide the
@@ -127,9 +137,13 @@ def relocate_colophons(root: etree.ElementBase) -> etree.ElementBase | None:
     if front is None:
         return None
     divisions = [
-        div for div in front.iter(f"{_TEI}div")
+        div
+        for div in front.iter(f"{_TEI}div")
         if div.get("type") == "colophon"
-        and not any(a.tag == f"{_TEI}div" and a.get("type") == "colophon" for a in div.iterancestors())
+        and not any(
+            a.tag == f"{_TEI}div" and a.get("type") == "colophon"
+            for a in div.iterancestors()
+        )
     ]
     if not divisions:
         return None
@@ -174,9 +188,12 @@ def _colophon_run(div: etree.ElementBase) -> list[etree.ElementBase]:
         node = node.getnext()
     closing = node
     if (
-        opening is not None and closing is not None
-        and opening.tag == f"{_J}conditional" and closing.tag == f"{_J}endConditional"
-        and opening.get(_XML_ID) and closing.get("target") == f"#{opening.get(_XML_ID)}"
+        opening is not None
+        and closing is not None
+        and opening.tag == f"{_J}conditional"
+        and closing.tag == f"{_J}endConditional"
+        and opening.get(_XML_ID)
+        and closing.get("target") == f"#{opening.get(_XML_ID)}"
     ):
         return [opening, *before, div, *after, closing]
     return [div]
@@ -187,16 +204,23 @@ def _keep_context(div: etree.ElementBase) -> None:
     about to leave (a transclusion wrapper carries both)."""
     for name in (f"{{{XML_NS}}}lang", f"{{{PROCESSING_NAMESPACE}}}project"):
         if div.get(name) is None:
-            inherited = next((a.get(name) for a in div.iterancestors() if a.get(name) is not None), None)
+            inherited = next(
+                (a.get(name) for a in div.iterancestors() if a.get(name) is not None),
+                None,
+            )
             if inherited is not None:
                 div.set(name, inherited)
 
 
 def _has_content(element: etree.ElementBase) -> bool:
-    return any(isinstance(child.tag, str) for child in element) or bool((element.text or "").strip())
+    return any(isinstance(child.tag, str) for child in element) or bool(
+        (element.text or "").strip()
+    )
 
 
-def _remove_if_empty(element: etree.ElementBase | None, *, stop: etree.ElementBase) -> None:
+def _remove_if_empty(
+    element: etree.ElementBase | None, *, stop: etree.ElementBase
+) -> None:
     """Remove ``element`` and then its ancestors while they are left empty, up to ``stop``."""
     while element is not None and element is not stop and not _has_content(element):
         parent = element.getparent()

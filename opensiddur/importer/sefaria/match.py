@@ -89,17 +89,18 @@ NEW_NAMESPACE = "prayer"
 #: The namespaces new texts are minted in, whose paths must not repeat across them.
 MINTED_NAMESPACES = frozenset({"prayer", "poem"})
 #: Openings that many petitions share: a new text is named "yehi_ratzon" and the words after.
-PETITION_FORMULAS = tuple(tuple(words(f)) for f in (
-    "יהי רצון מלפניך יהוה אלהינו ואלהי אבותינו",
-    "יהי רצון מלפניך יהוה אלהי ואלהי אבותי",
-    "יהי רצון מלפניך יהוה אלהינו",
-    "יהי רצון מלפניך יהוה אלהי",
-))
+PETITION_FORMULAS = tuple(
+    tuple(words(f))
+    for f in (
+        "יהי רצון מלפניך יהוה אלהינו ואלהי אבותינו",
+        "יהי רצון מלפניך יהוה אלהי ואלהי אבותי",
+        "יהי רצון מלפניך יהוה אלהינו",
+        "יהי רצון מלפניך יהוה אלהי",
+    )
+)
 #: An address a text opens with that names none of it: a selichah's "Our God and God of our
 #: fathers". A new text is named from the words after it, as Asher's Selichoth names them.
-ADDRESS_FORMULAS = tuple(tuple(words(f)) for f in (
-    "אלהינו ואלהי אבותינו",
-))
+ADDRESS_FORMULAS = tuple(tuple(words(f)) for f in ("אלהינו ואלהי אבותינו",))
 
 
 @dataclass
@@ -140,14 +141,22 @@ class TextRecord:
 def load_records(path: Path = URNS_PATH) -> dict[tuple[str, str, int], TextRecord]:
     if not path.exists():
         return {}
-    records = [TextRecord.from_json(line) for line in path.read_text(encoding="utf-8").splitlines()
-               if line.strip()]
+    records = [
+        TextRecord.from_json(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     return {record.key: record for record in records}
 
 
-def save_records(records: dict[tuple[str, str, int], TextRecord], path: Path = URNS_PATH) -> None:
+def save_records(
+    records: dict[tuple[str, str, int], TextRecord], path: Path = URNS_PATH
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(records[key].to_json() + "\n" for key in sorted(records)), encoding="utf-8")
+    path.write_text(
+        "".join(records[key].to_json() + "\n" for key in sorted(records)),
+        encoding="utf-8",
+    )
 
 
 def block_text(block: TextBlock) -> str:
@@ -158,7 +167,7 @@ def block_text(block: TextBlock) -> str:
 def contains_run(haystack: list[str], run: list[str]) -> bool:
     """Whether ``run`` stands in ``haystack``, word for word."""
     n = len(run)
-    return any(haystack[k:k + n] == run for k in range(len(haystack) - n + 1))
+    return any(haystack[k : k + n] == run for k in range(len(haystack) - n + 1))
 
 
 def matching_words(pair) -> list[str]:
@@ -166,7 +175,9 @@ def matching_words(pair) -> list[str]:
     book prints in parentheses (``(בעשי"ת הַשָּׁלוֹם)``), or the label the phrase opens with
     (``<small>בעשי"ת יסיים:</small> הַמֶּֽלֶךְ הַמִּשְׁפָּט``), which is its condition's note."""
     label, rest = leading_label(pair.he)
-    return words(re.sub(r"\([^)]*\)", " ", plain_text(rest if label is not None else pair.he)))
+    return words(
+        re.sub(r"\([^)]*\)", " ", plain_text(rest if label is not None else pair.he))
+    )
 
 
 def block_hash(block: TextBlock) -> str:
@@ -178,7 +189,7 @@ def phrase_skeletons(block: TextBlock) -> list[str]:
 
 
 def _namespace_and_path(urn: str) -> tuple[str, list[str]]:
-    namespace, _, path = urn[len(TEXT_PREFIX):].partition(":")
+    namespace, _, path = urn[len(TEXT_PREFIX) :].partition(":")
     return namespace, path.split("/")
 
 
@@ -200,7 +211,9 @@ def excluded_projects(project_directory: Path) -> set[Path]:
     return projects_with_source(project_directory, EXCLUDED_SOURCES)
 
 
-def lookup(index: IncipitIndex, block_words: list[str], *, confirm: bool = True) -> set[str]:
+def lookup(
+    index: IncipitIndex, block_words: list[str], *, confirm: bool = True
+) -> set[str]:
     """The index's candidates for a block, each confirmed (:func:`confirmed`), in tiers; the
     first tier that finds any wins.
 
@@ -218,7 +231,7 @@ def lookup(index: IncipitIndex, block_words: list[str], *, confirm: bool = True)
     ``confirm`` false takes the index's own keys unconfirmed: for the volume's own earlier
     printings, which the caller compares phrase by phrase.
     """
-    blessing = tuple(block_words[:len(BLESSING_FORMULA)]) == BLESSING_FORMULA
+    blessing = tuple(block_words[: len(BLESSING_FORMULA)]) == BLESSING_FORMULA
     if blessing:
         found: set[str] = set()
         for key in keys(block_words)[:-1]:
@@ -231,41 +244,66 @@ def lookup(index: IncipitIndex, block_words: list[str], *, confirm: bool = True)
         found = {u for u in found if confirmed(u, block_words, index)}
     if found:
         return found
-    rest = block_words[len(BLESSING_FORMULA):]
+    rest = block_words[len(BLESSING_FORMULA) :]
     # A blessing over a commandment shares "אשר קדשנו במצותיו וצונו" with every other: its
     # keys must reach a word past it.
-    shared = len(MITZVAH_FORMULA) if tuple(rest[:len(MITZVAH_FORMULA)]) == MITZVAH_FORMULA else 0
+    shared = (
+        len(MITZVAH_FORMULA)
+        if tuple(rest[: len(MITZVAH_FORMULA)]) == MITZVAH_FORMULA
+        else 0
+    )
     if blessing:
         short = set()
         for length in (5, 4, 3):
             if len(rest) >= length > shared:
                 short |= index.by_incipit.get(("§", *rest[:length]), set())
     else:
-        short = set(index.by_incipit.get(tuple(block_words[:SHORT_INCIPIT_WORDS]), set()))
-    best = clearly_best(short, lambda u: opening_agreement(u, block_words, index),
-                        threshold=CONFIRM_OPENING if confirm else 0.0)
+        short = set(
+            index.by_incipit.get(tuple(block_words[:SHORT_INCIPIT_WORDS]), set())
+        )
+    best = clearly_best(
+        short,
+        lambda u: opening_agreement(u, block_words, index),
+        threshold=CONFIRM_OPENING if confirm else 0.0,
+    )
     if best:
         return best
     if blessing:
         # A blessing of two words after its formula (פוקח עורים) has no key of its own: it is
         # found by those words in the openings the index holds.
-        two = (blessings_by_two_words(index).get(tuple(rest[:2]), set())
-               if len(rest) >= 2 and not shared else set())
+        two = (
+            blessings_by_two_words(index).get(tuple(rest[:2]), set())
+            if len(rest) >= 2 and not shared
+            else set()
+        )
         return clearly_best(two, lambda u: opening_agreement(u, block_words, index))
     shifted: dict[str, float] = {}
-    for urn, offset in shifted_openings(index).get(tuple(block_words[:SHORT_INCIPIT_WORDS]), ()):
-        shifted[urn] = max(shifted.get(urn, 0.0), opening_agreement(urn, block_words, index, skip_text=offset))
+    for urn, offset in shifted_openings(index).get(
+        tuple(block_words[:SHORT_INCIPIT_WORDS]), ()
+    ):
+        shifted[urn] = max(
+            shifted.get(urn, 0.0),
+            opening_agreement(urn, block_words, index, skip_text=offset),
+        )
     for skip in (1, 2, 3):
-        for urn in index.by_incipit.get(tuple(block_words[skip:skip + SHORT_INCIPIT_WORDS]), ()):
-            shifted[urn] = max(shifted.get(urn, 0.0),
-                               opening_agreement(urn, block_words, index, skip_block=skip))
+        for urn in index.by_incipit.get(
+            tuple(block_words[skip : skip + SHORT_INCIPIT_WORDS]), ()
+        ):
+            shifted[urn] = max(
+                shifted.get(urn, 0.0),
+                opening_agreement(urn, block_words, index, skip_block=skip),
+            )
     return clearly_best(set(shifted), shifted.__getitem__)
 
 
-def clearly_best(candidates: set[str], agreement, threshold: float = CONFIRM_OPENING) -> set[str]:
+def clearly_best(
+    candidates: set[str], agreement, threshold: float = CONFIRM_OPENING
+) -> set[str]:
     """Of several candidates (a text and its first part counting as one, the part), the one
     that agrees best, when it agrees at least ``threshold`` and clearly better than the next."""
-    deepest = {u for u in candidates if not any(o.startswith(u + "/") for o in candidates)}
+    deepest = {
+        u for u in candidates if not any(o.startswith(u + "/") for o in candidates)
+    }
     if not deepest:
         return set()
     ranked = sorted(deepest, key=lambda u: (-agreement(u), u))
@@ -284,12 +322,14 @@ def blessings_by_two_words(index: IncipitIndex) -> dict[tuple[str, ...], set[str
     table: dict[tuple[str, ...], set[str]] = {}
     for urn, opening in index.incipit_of.items():
         if tuple(opening[:n]) == BLESSING_FORMULA and len(opening) >= n + 2:
-            table.setdefault(tuple(opening[n:n + 2]), set()).add(urn)
+            table.setdefault(tuple(opening[n : n + 2]), set()).add(urn)
     index._two_word_blessings = (len(index.incipit_of), table)  # type: ignore[attr-defined]
     return table
 
 
-def shifted_openings(index: IncipitIndex) -> dict[tuple[str, ...], list[tuple[str, int]]]:
+def shifted_openings(
+    index: IncipitIndex,
+) -> dict[tuple[str, ...], list[tuple[str, int]]]:
     """Four-word keys taken a word or two into each indexed opening, past a label or heading
     word: key -> (URN, words skipped). Kept on the index, and rebuilt when it has grown."""
     cached = getattr(index, "_shifted", None)
@@ -298,7 +338,7 @@ def shifted_openings(index: IncipitIndex) -> dict[tuple[str, ...], list[tuple[st
     table: dict[tuple[str, ...], list[tuple[str, int]]] = {}
     for urn, opening in index.incipit_of.items():
         for offset in (1, 2):
-            key = tuple(opening[offset:offset + SHORT_INCIPIT_WORDS])
+            key = tuple(opening[offset : offset + SHORT_INCIPIT_WORDS])
             if len(key) == SHORT_INCIPIT_WORDS:
                 table.setdefault(key, []).append((urn, offset))
     index._shifted = (len(index.incipit_of), table)  # type: ignore[attr-defined]
@@ -314,7 +354,7 @@ def chatimah(block_words: list[str] | tuple[str, ...]) -> tuple[str, ...] | None
     (``ברוך אתה ה׳ חונן הדעת``), when it ends with one."""
     tail = list(block_words[-CLOSING_WORDS:])
     for k in range(len(tail) - len(CHATIMAH), -1, -1):
-        if tuple(tail[k:k + len(CHATIMAH)]) == CHATIMAH:
+        if tuple(tail[k : k + len(CHATIMAH)]) == CHATIMAH:
             found = tuple(tail[k:])
             return found if len(found) > len(CHATIMAH) else None
     return None
@@ -329,7 +369,7 @@ def by_chatimah(index: IncipitIndex) -> dict[tuple[str, ...], set[str]]:
         return cached[1]
     table: dict[tuple[str, ...], set[str]] = {}
     for urn in set(index.closing_of) | set(index.ends_with):
-        if not urn[len(TEXT_PREFIX):].startswith(("prayer:", "poem:")):
+        if not urn[len(TEXT_PREFIX) :].startswith(("prayer:", "poem:")):
             continue  # scripture is not a blessing, and a siddur: URN is a place, not a text
         key = chatimah(index.closing(urn))
         if key is not None:
@@ -394,18 +434,23 @@ def _followed_alike(urn: str, rest: list[str], index: IncipitIndex) -> bool:
     if not after or len(rest) <= length + 2:
         # It ends the collection's document, or the block: then the other must end with it too.
         return len(rest) <= length + 2
-    ours = rest[length:length + len(after)]
+    ours = rest[length : length + len(after)]
     return SequenceMatcher(None, after, ours, autojunk=False).ratio() >= FOLLOWED_ALIKE
 
 
-def later_text(phrase_words: list[list[str]], urn: str | None, index: IncipitIndex, *,
-               before: int | None = None) -> tuple[int, str] | None:
+def later_text(
+    phrase_words: list[list[str]],
+    urn: str | None,
+    index: IncipitIndex,
+    *,
+    before: int | None = None,
+) -> tuple[int, str] | None:
     """Where a block runs on into another text the collection names (Vezot Hatorah, then Yehi
     Ratzon Milifnei Avinu): the 0-based phrase it opens at, before ``before``, and its URN.
     Only a six-word match that agrees closely over the whole collected opening counts; scripture,
     and texts of the same family as ``urn`` (``amidah/...``), do not -- except a whole psalm,
     said after a text that does not open with a verse, from its first verse to its last."""
-    if urn is not None and urn[len(TEXT_PREFIX):].startswith("bible:"):
+    if urn is not None and urn[len(TEXT_PREFIX) :].startswith("bible:"):
         return None  # a chapter ends where its last verse does (_chapter_end), not at a verse in it
     family = _root(urn) if urn else None
     # What the collection's own encoding of the text, or of a text it is part of, transcludes
@@ -418,9 +463,11 @@ def later_text(phrase_words: list[list[str]], urn: str | None, index: IncipitInd
     end = len(phrase_words) if before is None else before
     # Verses, then a psalm, are a collage, one text (Vihi Noam: Psalms 90:17, then Psalm 91).
     block_words = [w for phrase in phrase_words for w in phrase]
-    collage = any(f[len(TEXT_PREFIX):].startswith("bible:")
-                  and opening_agreement(f, block_words, index) >= LATER_TEXT_AGREEMENT
-                  for f in index.lookup(block_words))
+    collage = any(
+        f[len(TEXT_PREFIX) :].startswith("bible:")
+        and opening_agreement(f, block_words, index) >= LATER_TEXT_AGREEMENT
+        for f in index.lookup(block_words)
+    )
     # Where the collection prints the text going on into the psalm, the psalm is the text's.
     printed = index.incipit_of.get(urn, ()) if urn else ()
     for start in range(1, end):
@@ -430,44 +477,65 @@ def later_text(phrase_words: list[list[str]], urn: str | None, index: IncipitInd
         if len(rest) < INCIPIT_WORDS:
             break
         found_here = sorted(index.lookup(rest))
-        if not collage and (psalm := _psalm_opening(found_here, phrase_words[start:], own, index)) is not None \
-                and not _contains(printed, rest[:INCIPIT_WORDS // 2]):
+        if (
+            not collage
+            and (psalm := _psalm_opening(found_here, phrase_words[start:], own, index))
+            is not None
+            and not _contains(printed, rest[: INCIPIT_WORDS // 2])
+        ):
             return start, psalm
         if found_here and _contains(printed, rest[:INCIPIT_WORDS]):
             # The collection prints the text going on with these words (Asher's Vayaavor, with the
             # Thirteen Attributes a stanza of Ezkerah also quotes): they are the text's own.
             continue
-        verse = any(f[len(TEXT_PREFIX):].startswith("bible:")
-                    and opening_agreement(f, rest, index) >= LATER_TEXT_AGREEMENT for f in found_here)
+        verse = any(
+            f[len(TEXT_PREFIX) :].startswith("bible:")
+            and opening_agreement(f, rest, index) >= LATER_TEXT_AGREEMENT
+            for f in found_here
+        )
         for found in found_here:
-            if (found[len(TEXT_PREFIX):].startswith("poem:") and parent(found)
-                    and not _opens(_root_urn(found), found, index)):
+            if (
+                found[len(TEXT_PREFIX) :].startswith("poem:")
+                and parent(found)
+                and not _opens(_root_urn(found), found, index)
+            ):
                 continue  # a later stanza of a poem, quoting what the block says (the Thirteen Attributes)
-            if (found[len(TEXT_PREFIX):].startswith("bible:") or _root(found) == family
-                    or found in own or len(index.incipit_of.get(found, ())) < INCIPIT_WORDS):
+            if (
+                found[len(TEXT_PREFIX) :].startswith("bible:")
+                or _root(found) == family
+                or found in own
+                or len(index.incipit_of.get(found, ())) < INCIPIT_WORDS
+            ):
                 continue
             if verse and found in index.length_of and found in index.milestone_scoped:
                 continue  # a verse the collection quotes inside a text, not the verse a text opens with
             if not _followed_alike(found, rest, index) and not _sibling_before(
-                    found, [w for phrase in phrase_words[:start] for w in phrase], index):
+                found, [w for phrase in phrase_words[:start] for w in phrase], index
+            ):
                 continue  # a line one text quotes from another (אבינו מלכנו חננו ועננו)
             if opening_agreement(found, rest, index) >= LATER_TEXT_AGREEMENT:
                 return start, found
     return None
 
 
-def _chapter_end(chapter: str, phrase_words: list[list[str]], index: IncipitIndex) -> int | None:
+def _chapter_end(
+    chapter: str, phrase_words: list[list[str]], index: IncipitIndex
+) -> int | None:
     """Where a block that is a chapter of scripture runs on past it (Psalm 20, then Uva
     Letziyon): the 0-based phrase after the one that ends its last verse, or None."""
     end = _chapter_span(chapter, phrase_words, index)
     return end if end is not None and end < len(phrase_words) else None
 
 
-def _chapter_span(chapter: str, phrase_words: list[list[str]], index: IncipitIndex) -> int | None:
+def _chapter_span(
+    chapter: str, phrase_words: list[list[str]], index: IncipitIndex
+) -> int | None:
     """The phrases that run through ``chapter`` to the end of its last verse: the 0-based
     phrase after the one that ends it (the number of phrases, where it ends the block), or None
     where its last verse is not there."""
-    verses = [u for u in index.children.get(chapter, []) if u.rsplit("/", 1)[-1].isdigit()]
+    verses = [
+        u for u in index.children.get(chapter, []) if u.rsplit("/", 1)[-1].isdigit()
+    ]
     if not verses:
         return None
     last = max(verses, key=lambda u: int(u.rsplit("/", 1)[-1]))
@@ -482,8 +550,14 @@ def _chapter_span(chapter: str, phrase_words: list[list[str]], index: IncipitInd
     ordered = sorted(verses, key=lambda u: int(u.rsplit("/", 1)[-1]))
     if len(ordered) > 1:
         before = index.own_opening(ordered[-2])[:SHORT_INCIPIT_WORDS]
-        found = next((k for k in range(len(phrase_words)) if len(before) >= 2
-                      and _opens_at(phrase_words, k, tuple(before))), None)
+        found = next(
+            (
+                k
+                for k in range(len(phrase_words))
+                if len(before) >= 2 and _opens_at(phrase_words, k, tuple(before))
+            ),
+            None,
+        )
         after = found + 1 if found is not None else 0
     for start in range(after, len(phrase_words)):
         if _opens_at(phrase_words, start, tuple(key)):
@@ -504,22 +578,31 @@ PSALM_OPENING = re.compile(r"^(bible:psalms/\d+)/1(?:/[a-z])?$")
 def _contains(words_: Iterable[str], run: list[str]) -> bool:
     """Whether ``run`` is found, in order and together, in ``words_``."""
     words_ = list(words_)
-    return bool(run) and any(words_[k:k + len(run)] == run for k in range(len(words_) - len(run) + 1))
+    return bool(run) and any(
+        words_[k : k + len(run)] == run for k in range(len(words_) - len(run) + 1)
+    )
 
 
-def _psalm_opening(found_here: list[str], following: list[list[str]], own: set[str],
-                   index: IncipitIndex) -> str | None:
+def _psalm_opening(
+    found_here: list[str],
+    following: list[list[str]],
+    own: set[str],
+    index: IncipitIndex,
+) -> str | None:
     """The psalm a block runs on into, said whole from its first verse, where only scripture
     opens so (Hallel's psalms are Hallel's) and the text the block is does not include it."""
-    if any(not f[len(TEXT_PREFIX):].startswith("bible:") for f in found_here):
+    if any(not f[len(TEXT_PREFIX) :].startswith("bible:") for f in found_here):
         return None
     rest = [w for phrase in following for w in phrase]
     for found in found_here:
-        match = PSALM_OPENING.match(found[len(TEXT_PREFIX):])
+        match = PSALM_OPENING.match(found[len(TEXT_PREFIX) :])
         if match is None:
             continue
         chapter = TEXT_PREFIX + match.group(1)
-        if chapter in own or opening_agreement(found, rest, index) < LATER_TEXT_AGREEMENT:
+        if (
+            chapter in own
+            or opening_agreement(found, rest, index) < LATER_TEXT_AGREEMENT
+        ):
             continue
         if _chapter_span(chapter, following, index) is not None:
             return chapter
@@ -532,7 +615,9 @@ def _opens(text: str, part: str, index: IncipitIndex) -> bool:
     (מודים דרבנן)."""
     here, seen = text, {text}
     while True:
-        first = index.opens_with.get(here) or next(iter(index.children.get(here, [])), None)
+        first = index.opens_with.get(here) or next(
+            iter(index.children.get(here, [])), None
+        )
         if first is None or first in seen:
             return False
         if first == part or part.startswith(first + "/"):
@@ -550,40 +635,58 @@ class Resolution:
     split_at: int | None = None
 
 
-def _opens_at(phrase_words: list[list[str]], start: int, incipit: tuple[str, ...]) -> bool:
-    following = [w for phrase in phrase_words[start:] for w in phrase][:len(incipit)]
+def _opens_at(
+    phrase_words: list[list[str]], start: int, incipit: tuple[str, ...]
+) -> bool:
+    following = [w for phrase in phrase_words[start:] for w in phrase][: len(incipit)]
     return bool(incipit) and tuple(following) == incipit
 
 
-
-
-def opening_agreement(urn: str, block_words: list[str], index: IncipitIndex, *,
-                      skip_text: int = 0, skip_block: int = 0) -> float:
+def opening_agreement(
+    urn: str,
+    block_words: list[str],
+    index: IncipitIndex,
+    *,
+    skip_text: int = 0,
+    skip_block: int = 0,
+) -> float:
     """How far a candidate's collected opening (up to 16 words) agrees with the block's, past
     ``skip_text`` words of the one and ``skip_block`` of the other."""
     # A short text's own words (where it ends before its collected opening is full), not the
     # words of whatever followed it in the collection.
     own = index.own_opening(urn)
-    opening = list(own if len(own) >= SHORT_INCIPIT_WORDS else index.incipit_of.get(urn, ()))[skip_text:]
+    opening = list(
+        own if len(own) >= SHORT_INCIPIT_WORDS else index.incipit_of.get(urn, ())
+    )[skip_text:]
     if not opening:
         return 0.0
-    ours = block_words[skip_block:skip_block + len(opening)]
+    ours = block_words[skip_block : skip_block + len(opening)]
     return SequenceMatcher(None, opening, ours, autojunk=False).ratio()
 
 
-def opening_agreement_words(ours: list[str], theirs: list[str], length: int = COLLECTED_WORDS) -> float:
+def opening_agreement_words(
+    ours: list[str], theirs: list[str], length: int = COLLECTED_WORDS
+) -> float:
     """How far two printings' openings (up to ``length`` words) agree."""
     return SequenceMatcher(None, ours[:length], theirs[:length], autojunk=False).ratio()
 
 
 def confirmed(urn: str, block_words: list[str], index: IncipitIndex) -> bool:
-    if len(index.incipit_of.get(urn, ())) <= INCIPIT_WORDS or len(block_words) <= INCIPIT_WORDS:
+    if (
+        len(index.incipit_of.get(urn, ())) <= INCIPIT_WORDS
+        or len(block_words) <= INCIPIT_WORDS
+    ):
         return True
     return opening_agreement(urn, block_words, index) >= CONFIRM_OPENING
 
 
-def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitIndex, *,
-            cut_at_end: bool = True) -> Resolution:
+def resolve(
+    candidates: set[str],
+    phrase_words: list[list[str]],
+    index: IncipitIndex,
+    *,
+    cut_at_end: bool = True,
+) -> Resolution:
     """The one text a block is, from the index's candidates.
 
     A match that opens a text -- its parent is encoded, and opens with the same words -- moves
@@ -598,7 +701,9 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
     if not candidates:
         if closing is not None:
             # Opened otherwise -- another rite's words -- but closed with a blessing's formula.
-            return Resolution(closing, [f"ends like {closing}, whose closing formula it shares"])
+            return Resolution(
+                closing, [f"ends like {closing}, whose closing formula it shares"]
+            )
         return Resolution(None, evidence)
     for candidate in sorted(candidates):
         # A block that is one whole verse is that verse, whatever liturgical text also is it
@@ -608,26 +713,35 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
             verse = candidate if len(path) == 3 else parent(candidate)
             if _whole_verse(verse, block_words, index):
                 return Resolution(verse, [f"the verse {verse}, whole"])
-    liturgical = sorted(c for c in candidates if not c.startswith(TEXT_PREFIX + "bible:"))
+    liturgical = sorted(
+        c for c in candidates if not c.startswith(TEXT_PREFIX + "bible:")
+    )
     pool = liturgical or sorted(candidates)
     if len(pool) > 1:
         # Texts that open with the same words (הודו ליהוה כי טוב opens four psalms) are told
         # apart by what follows: the collected opening runs on past a short text's end.
         def agreement(u: str) -> float:
             opening = list(index.incipit_of.get(u, ()))
-            return SequenceMatcher(None, opening, block_words[:len(opening)], autojunk=False).ratio()
+            return SequenceMatcher(
+                None, opening, block_words[: len(opening)], autojunk=False
+            ).ratio()
+
         pool = sorted(pool, key=lambda u: (-round(agreement(u), 6), u))
     urn = pool[0]
     if len(pool) > 1:
-        evidence.append(f"the opening matches {len(pool)} texts ({', '.join(pool[:4])}); took the one "
-                        "that agrees best past it")
+        evidence.append(
+            f"the opening matches {len(pool)} texts ({', '.join(pool[:4])}); took the one "
+            "that agrees best past it"
+        )
     joined = "".join(w for phrase in phrase_words for w in phrase)
 
     def part_key(u: str) -> tuple[str, ...]:
         # A part's opening, without words past its end -- unless it is too short to tell
         # where it is (a heading word), when the words after it say.
         own = index.own_opening(u)
-        return (own if len(own) >= MIN_PART_KEY_WORDS else index.incipit_of.get(u, ()))[:INCIPIT_WORDS]
+        return (own if len(own) >= MIN_PART_KEY_WORDS else index.incipit_of.get(u, ()))[
+            :INCIPIT_WORDS
+        ]
 
     def other_parts(u: str) -> list[str]:
         # The index keeps parts in the order of the files they were found in, which is not
@@ -648,15 +762,22 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
             return False
         key = index.incipit_of[u][:SHORT_INCIPIT_WORDS]
         opening = index.incipit_of[up]
-        return any(opening[k:k + len(key)] == key for k in range(0, SHORT_INCIPIT_WORDS + 1))
+        return any(
+            opening[k : k + len(key)] == key for k in range(0, SHORT_INCIPIT_WORDS + 1)
+        )
 
     def covers(u: str) -> bool:
         # The block holds most of the parent's other parts: it is the whole text, not one
         # part that happens to open it.
         others = other_parts(u)
-        found = sum(1 for s in others
-                    if "".join(index.own_opening(s)[:INCIPIT_WORDS] or part_key(s)) in joined)
-        return bool(others) and found >= max(1, math.ceil(MOVE_UP_COVERAGE * len(others)))
+        found = sum(
+            1
+            for s in others
+            if "".join(index.own_opening(s)[:INCIPIT_WORDS] or part_key(s)) in joined
+        )
+        return bool(others) and found >= max(
+            1, math.ceil(MOVE_UP_COVERAGE * len(others))
+        )
 
     while parent(urn):
         namespace, path = _namespace_and_path(urn)
@@ -664,9 +785,16 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
             break  # never above a chapter
         if not (opening_in_parent(urn) and covers(urn)):
             break  # a part of the text: cut, below, where another part opens
-        evidence.append(f"runs on past {urn.rsplit('/', 1)[-1]} through most of {parent(urn)}")
+        evidence.append(
+            f"runs on past {urn.rsplit('/', 1)[-1]} through most of {parent(urn)}"
+        )
         urn = parent(urn)
-    if closing is not None and closing != urn and urn.startswith(closing + "/") and _opens(closing, urn, index):
+    if (
+        closing is not None
+        and closing != urn
+        and urn.startswith(closing + "/")
+        and _opens(closing, urn, index)
+    ):
         # It opens like a part of a blessing and ends with the whole blessing's closing formula:
         # the blessing, in another rite's words.
         evidence.append(f"runs on to the closing formula of {closing}")
@@ -698,14 +826,28 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
                     if count > end + VERSE_RUN_SLACK:
                         break
                 for _, j, count in sorted(near):
-                    if any(not u.startswith(TEXT_PREFIX + "bible:") for u in lookup(index, block_words[count:])):
+                    if any(
+                        not u.startswith(TEXT_PREFIX + "bible:")
+                        for u in lookup(index, block_words[count:])
+                    ):
                         # (Not more verses: verses after verses are a collage, one text.)
-                        return Resolution(run, [f"the verses {run}, then another text"], j + 1)
-            evidence.append(f"opens with the verse {urn}; a liturgical text, not that verse")
+                        return Resolution(
+                            run, [f"the verses {run}, then another text"], j + 1
+                        )
+            evidence.append(
+                f"opens with the verse {urn}; a liturgical text, not that verse"
+            )
             return Resolution(None, evidence)
-        first_verse = (index.incipit_of.get(f"{urn}/1") or index.incipit_of.get(f"{urn}/1/a") or ())[:INCIPIT_WORDS]
-        if not first_verse or SequenceMatcher(None, list(first_verse), block_words[:len(first_verse)],
-                                              autojunk=False).ratio() < FIRST_VERSE_AGREEMENT:
+        first_verse = (
+            index.incipit_of.get(f"{urn}/1") or index.incipit_of.get(f"{urn}/1/a") or ()
+        )[:INCIPIT_WORDS]
+        if (
+            not first_verse
+            or SequenceMatcher(
+                None, list(first_verse), block_words[: len(first_verse)], autojunk=False
+            ).ratio()
+            < FIRST_VERSE_AGREEMENT
+        ):
             evidence.append(f"quotes {urn} but does not open at its first verse")
             return Resolution(None, evidence)
         evidence.insert(0, f"opens like {urn}")
@@ -717,46 +859,72 @@ def resolve(candidates: set[str], phrase_words: list[list[str]], index: IncipitI
         incipit = part_key(sibling)
         if _is_stanza(sibling):
             # A stanza worded otherwise opens where it agrees best, if well enough.
-            near = [(opening_agreement(sibling, [w for p in phrase_words[start:] for w in p], index), -start)
-                    for start in range(1, len(phrase_words))
-                    if sum(len(p) for p in phrase_words[:start]) >= 2]
+            near = [
+                (
+                    opening_agreement(
+                        sibling, [w for p in phrase_words[start:] for w in p], index
+                    ),
+                    -start,
+                )
+                for start in range(1, len(phrase_words))
+                if sum(len(p) for p in phrase_words[:start]) >= 2
+            ]
             best = max(near, default=None)
-            if best is not None and best[0] >= STANZA_AGREEMENT and (split_at is None or -best[1] < split_at):
+            if (
+                best is not None
+                and best[0] >= STANZA_AGREEMENT
+                and (split_at is None or -best[1] < split_at)
+            ):
                 split_at = -best[1]
             continue
         for start in range(1, len(phrase_words)):
             if sum(len(p) for p in phrase_words[:start]) < 2:
                 continue  # not a word on its own (וְאָמְרוּ:) before the part it leads into
             if _opens_at(phrase_words, start, incipit) and (
-                    len(index.own_opening(sibling)) <= INCIPIT_WORDS
-                    or opening_agreement(sibling, [w for p in phrase_words[start:] for w in p], index)
-                    >= CONFIRM_OPENING):
+                len(index.own_opening(sibling)) <= INCIPIT_WORDS
+                or opening_agreement(
+                    sibling, [w for p in phrase_words[start:] for w in p], index
+                )
+                >= CONFIRM_OPENING
+            ):
                 # Six words open many texts alike (יהי רצון מלפניך ה׳ אלהינו ואלהי): the part
                 # must go on agreeing.
                 if split_at is None or start < split_at:
                     split_at, cut_at_part = start, sibling
                 break
     if split_at is not None:
-        evidence.append(f"cut before phrase {split_at + 1}, where the next part of {parent(urn)} opens")
+        evidence.append(
+            f"cut before phrase {split_at + 1}, where the next part of {parent(urn)} opens"
+        )
         opening = index.first_part(urn)
         if cut_at_part in index.included(urn) and opening not in (None, urn):
             # A text made of parts (Birnbaum's half Kaddish: יתגדל, the response, יתברך), cut
             # where another of its own parts opens: the block is the part it opens with.
-            evidence.append(f"the part {opening.rsplit(':', 1)[-1]} {urn.rsplit(':', 1)[-1]} opens with")
+            evidence.append(
+                f"the part {opening.rsplit(':', 1)[-1]} {urn.rsplit(':', 1)[-1]} opens with"
+            )
             urn = opening
     # A text the index holds whole (shorter than its collected opening) ends where its words do.
     whole = index.own_opening(urn)
-    if (cut_at_end and 0 < len(whole) < COLLECTED_WORDS and len(block_words) > len(whole) + 2
-            and urn not in index.compound):
+    if (
+        cut_at_end
+        and 0 < len(whole) < COLLECTED_WORDS
+        and len(block_words) > len(whole) + 2
+        and urn not in index.compound
+    ):
         count = 0
         for j, phrase in enumerate(phrase_words):
             count += len(phrase)
             if count >= len(whole):
-                if continues_closing(phrase_words[j + 1:]):
+                if continues_closing(phrase_words[j + 1 :]):
                     break  # "... and Rosh Chodesh": the closing goes on, not another text
-                if 0 < j + 1 < len(phrase_words) and (split_at is None or j + 1 < split_at):
+                if 0 < j + 1 < len(phrase_words) and (
+                    split_at is None or j + 1 < split_at
+                ):
                     split_at = j + 1
-                    evidence.append(f"cut before phrase {j + 2}, where {urn.rsplit(':', 1)[-1]} ends")
+                    evidence.append(
+                        f"cut before phrase {j + 2}, where {urn.rsplit(':', 1)[-1]} ends"
+                    )
                 break
     return Resolution(urn, evidence, split_at)
 
@@ -774,17 +942,27 @@ def _is_stanza(urn: str) -> bool:
 #: The most words a last phrase opening "and" may add to a text the index holds whole and still
 #: be its continuation (מקדש השבת / וישראל וראשי חדשים), not a text of its own.
 CONTINUED_CLOSING_WORDS = 4
+
+
 def _whole_verse(verse: str, block_words: list[str], index: IncipitIndex) -> bool:
     """Whether the block is the verse, whole: its own words, a word more or less."""
     own = list(index.own_opening(verse)) if verse in index.length_of else []
-    return bool(own) and abs(len(block_words) - len(own)) <= 1 and SequenceMatcher(
-        None, own, block_words, autojunk=False).ratio() >= WHOLE_VERSE_AGREEMENT
+    return (
+        bool(own)
+        and abs(len(block_words) - len(own)) <= 1
+        and SequenceMatcher(None, own, block_words, autojunk=False).ratio()
+        >= WHOLE_VERSE_AGREEMENT
+    )
 
 
 def continues_closing(rest: list[list[str]]) -> bool:
     """Whether the phrases after a text's end only carry its closing on: one short phrase opening
     "and" (מקדש השבת / וישראל וראשי חדשים), not a text of its own."""
-    return len(rest) == 1 and 0 < len(rest[0]) <= CONTINUED_CLOSING_WORDS and rest[0][0].startswith("ו")
+    return (
+        len(rest) == 1
+        and 0 < len(rest[0]) <= CONTINUED_CLOSING_WORDS
+        and rest[0][0].startswith("ו")
+    )
 
 
 #: How closely a block must agree with a verse to be that verse, whole.
@@ -822,11 +1000,16 @@ def _words_end(closing: list[str], block_words: list[str], start: int) -> int | 
     last = min(len(block_words), start + MAX_VERSE_WORDS) - len(closing)
 
     def agreement(at: int) -> float:
-        return SequenceMatcher(None, closing, block_words[at:at + len(closing)], autojunk=False).ratio()
+        return SequenceMatcher(
+            None, closing, block_words[at : at + len(closing)], autojunk=False
+        ).ratio()
 
     for at in range(start, last + 1):
         if agreement(at) >= VERSE_OPENING_AGREEMENT:
-            best = max(range(at, min(at + len(closing) - 1, last) + 1), key=lambda k: (agreement(k), -k))
+            best = max(
+                range(at, min(at + len(closing) - 1, last) + 1),
+                key=lambda k: (agreement(k), -k),
+            )
             return best + len(closing)
     return None
 
@@ -834,17 +1017,25 @@ def _words_end(closing: list[str], block_words: list[str], start: int) -> int | 
 def _verse_opens_at(opening: list[str], block_words: list[str], at: int) -> bool:
     """Whether the block has a verse's opening words at ``at``: word by word, or letter by
     letter when the source splits a word in two (Metsudah's ``שִׁלְּ֒ חָה``, Proverbs 31:19)."""
-    here = block_words[at:at + len(opening)]
+    here = block_words[at : at + len(opening)]
     if len(here) < len(opening):
         return False
-    if SequenceMatcher(None, opening, here, autojunk=False).ratio() >= VERSE_OPENING_AGREEMENT:
+    if (
+        SequenceMatcher(None, opening, here, autojunk=False).ratio()
+        >= VERSE_OPENING_AGREEMENT
+    ):
         return True
     letters = "".join(opening)
-    found = "".join(block_words[at:at + len(opening) + 1])[:len(letters)]
-    return SequenceMatcher(None, letters, found, autojunk=False).ratio() >= VERSE_OPENING_AGREEMENT
+    found = "".join(block_words[at : at + len(opening) + 1])[: len(letters)]
+    return (
+        SequenceMatcher(None, letters, found, autojunk=False).ratio()
+        >= VERSE_OPENING_AGREEMENT
+    )
 
 
-def _walk_verses(first: str, block_words: list[str], index: IncipitIndex) -> tuple[str, int] | None:
+def _walk_verses(
+    first: str, block_words: list[str], index: IncipitIndex
+) -> tuple[str, int] | None:
     """The run of two or more verses the block opens with, from ``first`` (:func:`verse_run`),
     and the word where it ends."""
     chapter, _, number = first.rpartition("/")
@@ -870,8 +1061,11 @@ def _walk_verses(first: str, block_words: list[str], index: IncipitIndex) -> tup
             break
         if length is None:
             # A verse longer than the index's collected opening: it ends where its last words do.
-            end = _words_end(list(index.closing(urn))[-VERSE_OPENING_WORDS:], block_words,
-                             best + len(opening))
+            end = _words_end(
+                list(index.closing(urn))[-VERSE_OPENING_WORDS:],
+                block_words,
+                best + len(opening),
+            )
             if end is None:
                 break
             pos, verse = end, verse + 1
@@ -885,6 +1079,7 @@ def _walk_verses(first: str, block_words: list[str], index: IncipitIndex) -> tup
     if start == 1 and f"{chapter}/{last + 1}" not in index.incipit_of:
         return chapter, pos
     return f"{chapter}/{start}-{last}", pos
+
 
 #: How closely a block must open like a chapter's first verse to be that chapter (two sources
 #: of scripture spell לה׳ differently).
@@ -929,7 +1124,7 @@ def regrouped_length(block_phrases: list[str], earlier: list[str]) -> int | None
         seen.extend(phrase.split())
         if len(seen) >= len(wanted):
             return count if seen == wanted else None
-        if seen != wanted[:len(seen)]:
+        if seen != wanted[: len(seen)]:
             return None
     return None
 
@@ -942,15 +1137,21 @@ def repeat_covers(block: TextBlock, first: TextBlock) -> bool:
     past its first printing is not covered: what follows would be in no file."""
     seen = " ".join(phrase_skeletons(block)).split()
     wanted = " ".join(phrase_skeletons(first)).split()
-    return bool(seen) and wanted[:len(seen)] == seen
+    return bool(seen) and wanted[: len(seen)] == seen
 
 
 class DecisionError(RuntimeError):
     """A decision would leave words of the book in no text: a repeat that does not cover its block."""
 
 
-def repeat_length(block_phrases: list[str], earlier: list[str], coverage: float = REPEAT_COVERAGE,
-                  *, insertions: bool = False, introduced: frozenset[int] = frozenset()) -> int | None:
+def repeat_length(
+    block_phrases: list[str],
+    earlier: list[str],
+    coverage: float = REPEAT_COVERAGE,
+    *,
+    insertions: bool = False,
+    introduced: frozenset[int] = frozenset(),
+) -> int | None:
     """How many of a block's phrases are a later printing of ``earlier`` (phrase skeletons),
     or None when the block is not that text. Phrases are paired as :func:`map_phrases` pairs
     them, so a phrase that is mostly the same counts.
@@ -975,7 +1176,9 @@ def repeat_length(block_phrases: list[str], earlier: list[str], coverage: float 
         # (Attah Chonantanu, after the two phrases Binah opens with): the printing so far is the
         # run of matches from the first.
         head = 0
-        while head + 1 < len(matched) and matched[head + 1] - matched[head] <= REPEAT_GAP:
+        while (
+            head + 1 < len(matched) and matched[head + 1] - matched[head] <= REPEAT_GAP
+        ):
             head += 1
         inserted = _inserted_until(numbers, matched, head, len(earlier), introduced)
         if inserted is not None:
@@ -984,16 +1187,19 @@ def repeat_length(block_phrases: list[str], earlier: list[str], coverage: float 
     while end + 1 < len(matched) and matched[end + 1] - matched[end] <= REPEAT_GAP:
         end += 1
     if insertions and end + 1 < len(matched):
-        seen = [numbers[i] for i in matched[:end + 1]]
-        rest = [numbers[i] for i in matched[end + 1:]]
-        rest_at = matched[end + 1:]
+        seen = [numbers[i] for i in matched[: end + 1]]
+        rest = [numbers[i] for i in matched[end + 1 :]]
+        rest_at = matched[end + 1 :]
         # The rest of the earlier printing, after the passage: all of it, in order, without
         # gaps, and enough of it -- a closing "וְאִמְרוּ אָמֵן" many texts share is not.
-        if (matched[end] + 1 in introduced
-                and rest == sorted(rest) and min(rest) > max(seen)
-                and sorted(seen + rest) == list(range(1, len(earlier) + 1))
-                and len(rest) >= max(2, math.ceil(INSERTION_REST * len(earlier)))
-                and all(b - a <= REPEAT_GAP for a, b in zip(rest_at, rest_at[1:]))):
+        if (
+            matched[end] + 1 in introduced
+            and rest == sorted(rest)
+            and min(rest) > max(seen)
+            and sorted(seen + rest) == list(range(1, len(earlier) + 1))
+            and len(rest) >= max(2, math.ceil(INSERTION_REST * len(earlier)))
+            and all(b - a <= REPEAT_GAP for a, b in zip(rest_at, rest_at[1:]))
+        ):
             return matched[-1] + 1
     length = matched[end] + 1
     if (end + 1) / length >= coverage:
@@ -1001,20 +1207,28 @@ def repeat_length(block_phrases: list[str], earlier: list[str], coverage: float 
     return None
 
 
-def _inserted_until(numbers: list[int], matched: list[int], head: int, count: int,
-                    introduced: frozenset[int]) -> int | None:
+def _inserted_until(
+    numbers: list[int],
+    matched: list[int],
+    head: int,
+    count: int,
+    introduced: frozenset[int],
+) -> int | None:
     """Where a printing with a passage of its own after its ``head``-th match ends: the end of
     the earlier printing's rest, when the passage is introduced and all of the rest follows it,
     in order and without gaps. None otherwise."""
     if head + 1 >= len(matched) or matched[head] + 1 not in introduced:
         return None
-    seen = [numbers[i] for i in matched[:head + 1]]
-    rest = [numbers[i] for i in matched[head + 1:]]
-    rest_at = matched[head + 1:]
-    if (rest == sorted(rest) and min(rest) > max(seen)
-            and sorted(seen + rest) == list(range(1, count + 1))
-            and len(rest) >= max(2, math.ceil(INSERTION_REST * count))
-            and all(b - a <= REPEAT_GAP for a, b in zip(rest_at, rest_at[1:]))):
+    seen = [numbers[i] for i in matched[: head + 1]]
+    rest = [numbers[i] for i in matched[head + 1 :]]
+    rest_at = matched[head + 1 :]
+    if (
+        rest == sorted(rest)
+        and min(rest) > max(seen)
+        and sorted(seen + rest) == list(range(1, count + 1))
+        and len(rest) >= max(2, math.ceil(INSERTION_REST * count))
+        and all(b - a <= REPEAT_GAP for a, b in zip(rest_at, rest_at[1:]))
+    ):
         return matched[-1] + 1
     return None
 
@@ -1022,18 +1236,18 @@ def _inserted_until(numbers: list[int], matched: list[int], head: int, count: in
 def distinctive_words(block_words: list[str]) -> list[str]:
     """What tells a blessing apart: its words after the formula, and after "אשר קדשנו במצותיו
     וצונו" for a blessing over a commandment. Not a blessing: all its words."""
-    if tuple(block_words[:len(BLESSING_FORMULA)]) != BLESSING_FORMULA:
+    if tuple(block_words[: len(BLESSING_FORMULA)]) != BLESSING_FORMULA:
         return block_words
-    rest = block_words[len(BLESSING_FORMULA):]
-    if tuple(rest[:len(MITZVAH_FORMULA)]) == MITZVAH_FORMULA:
-        rest = rest[len(MITZVAH_FORMULA):]
+    rest = block_words[len(BLESSING_FORMULA) :]
+    if tuple(rest[: len(MITZVAH_FORMULA)]) == MITZVAH_FORMULA:
+        rest = rest[len(MITZVAH_FORMULA) :]
     return rest
 
 
 def same_blessing(block_words: list[str], earlier_words: list[str]) -> bool:
     """Whether two printings can be one text, as far as blessings go: two blessings only when
     their first words past the formulas agree (על מצות ציצית is not על מצות תפלין)."""
-    if tuple(block_words[:len(BLESSING_FORMULA)]) != BLESSING_FORMULA:
+    if tuple(block_words[: len(BLESSING_FORMULA)]) != BLESSING_FORMULA:
         return True
     ours, theirs = distinctive_words(block_words), distinctive_words(earlier_words)
     length = min(BLESSING_DISTINCTIVE_WORDS, len(ours), len(theirs))
@@ -1063,35 +1277,48 @@ def introduced_phrases(block: TextBlock) -> frozenset[int]:
     return frozenset(found)
 
 
-def mint(text: str, taken: set[str], spellings: Spellings, namespace: str = NEW_NAMESPACE) -> str:
+def mint(
+    text: str, taken: set[str], spellings: Spellings, namespace: str = NEW_NAMESPACE
+) -> str:
     """A new URN in ``namespace`` (``prayer:`` unless the work says otherwise) from a text's
     incipit. A blessing is named from the words after its formula, which every blessing shares."""
     # Words as the index counts them: a maqaf separates words, punctuation alone is none.
     # A parenthesized or unpointed word is a label or an abbreviation, not the text's words.
-    hebrew = [token for token in re.split(r"[\s\u05be]+", re.sub(r"\([^)]*\)", " ", text))
-              if words(token) and is_pointed(token) and not token.startswith("(")]
+    hebrew = [
+        token
+        for token in re.split(r"[\s\u05be]+", re.sub(r"\([^)]*\)", " ", text))
+        if words(token) and is_pointed(token) and not token.startswith("(")
+    ]
     if tuple(words(" ".join(hebrew[:6]))) == BLESSING_FORMULA:
         hebrew = hebrew[6:] or hebrew
         if tuple(words(" ".join(hebrew[:4]))) == MITZVAH_FORMULA:
             hebrew = hebrew[4:] or hebrew
     for formula in ADDRESS_FORMULAS:
-        if (tuple(words(" ".join(hebrew[:len(formula)]))) == formula
-                and len(hebrew) >= len(formula) + MIN_NAME_WORDS):
-            hebrew = hebrew[len(formula):]
+        if (
+            tuple(words(" ".join(hebrew[: len(formula)]))) == formula
+            and len(hebrew) >= len(formula) + MIN_NAME_WORDS
+        ):
+            hebrew = hebrew[len(formula) :]
             break
     if hebrew and words(hebrew[0]) == ["אמן"] and len(hebrew) > MIN_NAME_WORDS:
         hebrew = hebrew[1:]  # the response before the text (אָמֵן. כְּשֵׁם שֶׁנִּכְנַס)
     minimum = MIN_NAME_WORDS
     for formula in PETITION_FORMULAS:
-        if tuple(words(" ".join(hebrew[:len(formula)]))) == formula and len(hebrew) > len(formula):
+        if tuple(words(" ".join(hebrew[: len(formula)]))) == formula and len(
+            hebrew
+        ) > len(formula):
             # "yehi_ratzon", and then the words that say what is asked for -- two at least.
-            hebrew = hebrew[:2] + hebrew[len(formula):]
+            hebrew = hebrew[:2] + hebrew[len(formula) :]
             minimum = MIN_NAME_WORDS + 1
             break
+
     def free(name: str) -> bool:
         # A path is taken in either namespace: a prayer and a poem of one name would share
         # their metsudah: phrases.
-        return all(f"{TEXT_PREFIX}{other}:{name}" not in taken for other in MINTED_NAMESPACES | {namespace})
+        return all(
+            f"{TEXT_PREFIX}{other}:{name}" not in taken
+            for other in MINTED_NAMESPACES | {namespace}
+        )
 
     for count in range(minimum, MAX_NAME_WORDS + 1):
         name = name_from_hebrew(" ".join(hebrew), count, spellings)
@@ -1155,8 +1382,15 @@ def decide_work(
     it does not hold is minted: in ``prayer:``, or, when the book numbers the text (a numbered
     label just before it, ``markup.is_numbered``), in ``numbered_namespace``.
     """
-    decider = _Decider(work_key, index, records, taken, recorded_phrases or {},
-                       spellings or load_spellings(), places or {})
+    decider = _Decider(
+        work_key,
+        index,
+        records,
+        taken,
+        recorded_phrases or {},
+        spellings or load_spellings(),
+        places or {},
+    )
     decider.own_phrases = own_phrases or {}
     decider.equivalents = equivalents or Equivalents()
     decider.registered = taken if registered is None else registered
@@ -1175,9 +1409,16 @@ class _Printing:
 
 
 class _Decider:
-    def __init__(self, work_key: str, index: IncipitIndex, records: dict[tuple[str, str, int], TextRecord],
-                 taken: set[str], recorded_phrases: dict[str, dict[int, str]], spellings: Spellings,
-                 places: dict[str, str]):
+    def __init__(
+        self,
+        work_key: str,
+        index: IncipitIndex,
+        records: dict[tuple[str, str, int], TextRecord],
+        taken: set[str],
+        recorded_phrases: dict[str, dict[int, str]],
+        spellings: Spellings,
+        places: dict[str, str],
+    ):
         self.work_key = work_key
         self.places = places
         #: the highest phrase number each text has used, its variants' included
@@ -1268,23 +1509,39 @@ class _Decider:
                     i += 1
             if not changed:
                 break
-        uncovered = [(leaf_path, block, record) for leaf_path, blocks in leaves for block in blocks
-                     if isinstance(block, TextBlock)
-                     and (record := self.outcome.records.get(self.key(leaf_path, block))) is not None
-                     and record.kind == "repeat" and not self.covers(record, block)]
+        uncovered = [
+            (leaf_path, block, record)
+            for leaf_path, blocks in leaves
+            for block in blocks
+            if isinstance(block, TextBlock)
+            and (record := self.outcome.records.get(self.key(leaf_path, block)))
+            is not None
+            and record.kind == "repeat"
+            and not self.covers(record, block)
+        ]
         if uncovered:
-            raise DecisionError("a repeat does not cover its block; the words after its first printing's "
-                                "would be in no file:\n" + "\n".join(
-                                    f"{leaf_path} @{block.first_index}: {record.urn} ({len(block.phrases)} phrases)"
-                                    for leaf_path, block, record in uncovered))
+            raise DecisionError(
+                "a repeat does not cover its block; the words after its first printing's "
+                "would be in no file:\n"
+                + "\n".join(
+                    f"{leaf_path} @{block.first_index}: {record.urn} ({len(block.phrases)} phrases)"
+                    for leaf_path, block, record in uncovered
+                )
+            )
 
     # -- bookkeeping -----------------------------------------------------------------------
 
     def key(self, leaf: str, block: TextBlock) -> tuple[str, str, int]:
         return (self.work_key, leaf, block.first_index)
 
-    def remember(self, urn: str, leaf: str, blocks: list[Item], block: TextBlock,
-                 phrases: list[int] | None = None) -> None:
+    def remember(
+        self,
+        urn: str,
+        leaf: str,
+        blocks: list[Item],
+        block: TextBlock,
+        phrases: list[int] | None = None,
+    ) -> None:
         self.note_numbers(urn, phrases or list(range(1, len(block.phrases) + 1)))
         self.printed.setdefault(urn, _Printing(leaf, blocks, block))
         self.own.add(urn, [w for pair in block.phrases for w in matching_words(pair)])
@@ -1304,10 +1561,14 @@ class _Decider:
             printing = self.printed.get(record.urn)
             return printing is not None and repeat_covers(block, printing.block)
         if record.kind == "variant":
-            return record.phrases is not None and len(record.phrases) == len(block.phrases)
+            return record.phrases is not None and len(record.phrases) == len(
+                block.phrases
+            )
         return True
 
-    def keep(self, record: TextRecord, leaf: str, blocks: list[Item], block: TextBlock) -> None:
+    def keep(
+        self, record: TextRecord, leaf: str, blocks: list[Item], block: TextBlock
+    ) -> None:
         """Take a current record into account without deciding anew."""
         self.done.add(id(block))
         if record.kind == "variant":
@@ -1326,10 +1587,16 @@ class _Decider:
             return False
         # The record holds at most six words: fewer when its text is shorter.
         recorded = record.incipit.split()
-        here = " ".join(" ".join(plain_text(p.he) for p in block.phrases[j:]).split()[:len(recorded)])
+        here = " ".join(
+            " ".join(plain_text(p.he) for p in block.phrases[j:]).split()[
+                : len(recorded)
+            ]
+        )
         return skeleton(here) == skeleton(" ".join(recorded))
 
-    def kept_numbers(self, record: TextRecord, skeletons: list[str]) -> list[int] | None:
+    def kept_numbers(
+        self, record: TextRecord, skeletons: list[str]
+    ) -> list[int] | None:
         """The phrase numbers of a text whose words changed: the ones its phrases had, by the
         phrases this project named last time where they are known, else as recorded when the
         count is the same, else 1, 2, 3..."""
@@ -1347,7 +1614,9 @@ class _Decider:
     def variant_name(self, urn: str, leaf: str, block: TextBlock) -> str:
         """A variant's name: the ``siddur:`` place it is printed at (``chol_minchah_amidah``),
         made unique among the text's variants."""
-        place = self.places.get(leaf) or re.sub(r"[^a-z0-9]+", "_", leaf.lower()).strip("_")
+        place = self.places.get(leaf) or re.sub(r"[^a-z0-9]+", "_", leaf.lower()).strip(
+            "_"
+        )
         name = place.replace("/", "_")
         names = self.variant_names.setdefault(urn, set())
         if name in names:
@@ -1370,13 +1639,15 @@ class _Decider:
         # into phrases (align.split_leading_labels) -- since a text is keyed by the segment it
         # opens with: the cut moves on to the next segment, and without one is not made.
         phrases = blocks[i].phrases
-        while 0 < at < len(phrases) and phrases[at].he_index == phrases[at - 1].he_index:
+        while (
+            0 < at < len(phrases) and phrases[at].he_index == phrases[at - 1].he_index
+        ):
             at += 1
         if not 0 < at < len(phrases):
             return blocks[i]
         self.replaced.append(blocks[i])
         first, rest = split_block(blocks[i], at)
-        blocks[i:i + 1] = [first, rest]
+        blocks[i : i + 1] = [first, rest]
         return first
 
     # -- deciding --------------------------------------------------------------------------
@@ -1385,28 +1656,48 @@ class _Decider:
         block = blocks[i]
         assert isinstance(block, TextBlock)
         # Replay the cuts earlier runs made: a recorded start inside this block.
-        replay = next((j for j, pair in enumerate(block.phrases)
-                       if j > 0 and pair.he_index in self.starts.get(leaf, ())
-                       and self.opens_as_recorded(leaf, block, j)), None)
+        replay = next(
+            (
+                j
+                for j, pair in enumerate(block.phrases)
+                if j > 0
+                and pair.he_index in self.starts.get(leaf, ())
+                and self.opens_as_recorded(leaf, block, j)
+            ),
+            None,
+        )
         # A new blessing in the middle of a block is a text of its own -- unless the block is
         # one text that opens with a part of it and ends with its closing formula (Barukh
         # She'amar: its litany, then its blessing). It is cut there even where a recorded start
         # lies further on (Kiddush Levanah's blessing, after Psalm 148, before Psalm 67's verse).
         phrase_words = [words(plain_text(pair.he)) for pair in block.phrases]
-        blessing = next((j for j in range(1, replay if replay is not None else len(phrase_words))
-                         if _opens_at(phrase_words, j, BLESSING_FORMULA)), None)
+        blessing = next(
+            (
+                j
+                for j in range(1, replay if replay is not None else len(phrase_words))
+                if _opens_at(phrase_words, j, BLESSING_FORMULA)
+            ),
+            None,
+        )
         if blessing is not None:
             # Whether the block up to the recorded start is one text ending with the blessing's
             # closing formula: what follows that start is another text's.
             matching = [matching_words(pair) for pair in block.phrases[:replay]]
-            whole = resolve(lookup(self.index, [w for p in matching for w in p]), matching, self.index)
+            whole = resolve(
+                lookup(self.index, [w for p in matching for w in p]),
+                matching,
+                self.index,
+            )
             closing = closing_text([w for p in matching for w in p], self.index)
             if whole.split_at is not None and whole.split_at < blessing:
                 # The text the block opens with ends before the blessing (Hareini Mezammen,
                 # then Barukh She'amar): the block after it is judged on its own.
                 pass
-            elif whole.urn is None or closing is None or not (
-                    whole.urn == closing or whole.urn.startswith(closing + "/")):
+            elif (
+                whole.urn is None
+                or closing is None
+                or not (whole.urn == closing or whole.urn.startswith(closing + "/"))
+            ):
                 # Not one text that ends with the blessing's closing formula.
                 replay = blessing
         if replay is not None:
@@ -1415,28 +1706,55 @@ class _Decider:
         self.stale_keys.discard(key)
         text = block_text(block)
         record = self.records.get(key)
-        if record is not None and record.as_of == block_hash(block) and (
-                record.urn not in self.printed if record.kind in ("existing", "new") else record.urn in self.printed
-        ) and self.covers(record, block):
+        if (
+            record is not None
+            and record.as_of == block_hash(block)
+            and (
+                record.urn not in self.printed
+                if record.kind in ("existing", "new")
+                else record.urn in self.printed
+            )
+            and self.covers(record, block)
+        ):
             # A repeat or variant is current only while its first printing is, and while it
             # covers its block; a first printing, only while no block before it now prints the
             # text (a text cut off earlier in the book, Psalm 67 in Kiddush Levanah before the
             # counting of the Omer).
             self.keep(record, leaf, blocks, block)
             return
-        if record is not None and record.kind in ("existing", "new") and record.urn not in self.printed and (
-                similarity(skeleton(record.incipit), skeleton(" ".join(text.split()[:INCIPIT_WORDS])))
-                >= SAME_PHRASE) and not self.runs_on(record.urn, block, leaf):
+        if (
+            record is not None
+            and record.kind in ("existing", "new")
+            and record.urn not in self.printed
+            and (
+                similarity(
+                    skeleton(record.incipit),
+                    skeleton(" ".join(text.split()[:INCIPIT_WORDS])),
+                )
+                >= SAME_PHRASE
+            )
+            and not self.runs_on(record.urn, block, leaf)
+        ):
             # The words changed, but it is still the text it was: it keeps its URN, and its
             # phrases their numbers.
             skeletons = phrase_skeletons(block)
             phrases = self.kept_numbers(record, skeletons)
             self.done.add(id(block))
-            self.save(TextRecord(
-                work=self.work_key, leaf=leaf, block=block.first_index, urn=record.urn, kind=record.kind,
-                incipit=" ".join(text.split()[:INCIPIT_WORDS]), as_of=block_hash(block),
-                evidence=record.evidence + ["the words changed; the URN of the earlier decision is kept"],
-                phrases=phrases), lapsed=record)
+            self.save(
+                TextRecord(
+                    work=self.work_key,
+                    leaf=leaf,
+                    block=block.first_index,
+                    urn=record.urn,
+                    kind=record.kind,
+                    incipit=" ".join(text.split()[:INCIPIT_WORDS]),
+                    as_of=block_hash(block),
+                    evidence=record.evidence
+                    + ["the words changed; the URN of the earlier decision is kept"],
+                    phrases=phrases,
+                ),
+                lapsed=record,
+            )
             self.remember(record.urn, leaf, blocks, block, phrases)
             return
         self.decide_anew(leaf, blocks, i, record)
@@ -1451,8 +1769,14 @@ class _Decider:
         if namespace != "bible":
             if self.later_choice(leaf, phrase_words) is not None:
                 return True  # (Tzidkatekha, then the full Kaddish unmarked)
-            choice = self.equivalents.choice(leaf, [w for phrase in phrase_words for w in phrase])
-            if choice is not None and choice.ends and choice.end(phrase_words) is not None:
+            choice = self.equivalents.choice(
+                leaf, [w for phrase in phrase_words for w in phrase]
+            )
+            if (
+                choice is not None
+                and choice.ends
+                and choice.end(phrase_words) is not None
+            ):
                 return True  # (Shema Koleinu to ושמע תפלתנו, then the fast-day Aneinu)
         if namespace == "bible" and len(path) == 2:
             return _chapter_end(urn, phrase_words, self.index) is not None
@@ -1461,27 +1785,36 @@ class _Decider:
             block_words = [w for phrase in phrase_words for w in phrase]
             head, _, last = urn.rpartition("/")
             first = f"{head}/{last.split('-', 1)[0]}"
-            return not ((first == urn and _whole_verse(urn, block_words, self.index))
-                        or verse_run(first, block_words, self.index) == urn)
+            return not (
+                (first == urn and _whole_verse(urn, block_words, self.index))
+                or verse_run(first, block_words, self.index) == urn
+            )
         if urn not in self.index.incipit_of:
             return False
         split = resolve({urn}, phrase_words, self.index).split_at
-        return split is not None or later_text(phrase_words, urn, self.index) is not None
+        return (
+            split is not None or later_text(phrase_words, urn, self.index) is not None
+        )
 
-    def later_choice(self, leaf: str, phrase_words: list[list[str]], *,
-                     before: int | None = None) -> tuple[int, str] | None:
+    def later_choice(
+        self, leaf: str, phrase_words: list[list[str]], *, before: int | None = None
+    ) -> tuple[int, str] | None:
         """Where a block runs on into a text ``equivalents.yaml`` chooses whole by its last
         words (``ends``): the 0-based phrase it opens at, before ``before``, and its URN."""
         end = len(phrase_words) if before is None else before
         for start in range(1, end):
             if sum(len(p) for p in phrase_words[:start]) < 2:
                 continue
-            found = self.equivalents.choice(leaf, [w for phrase in phrase_words[start:] for w in phrase])
+            found = self.equivalents.choice(
+                leaf, [w for phrase in phrase_words[start:] for w in phrase]
+            )
             if found is not None and found.ends:
                 return start, found.urn
         return None
 
-    def decide_anew(self, leaf: str, blocks: list[Item], i: int, record: TextRecord | None) -> None:
+    def decide_anew(
+        self, leaf: str, blocks: list[Item], i: int, record: TextRecord | None
+    ) -> None:
         block = blocks[i]
         assert isinstance(block, TextBlock)
         text = block_text(block)
@@ -1497,27 +1830,40 @@ class _Decider:
             bw = [w for phrase in pw for w in phrase]
             if choice is not None:
                 # Chosen: the text is that one. It is cut only where another part of it opens.
-                found = (resolve({choice.urn}, pw, self.index, cut_at_end=False)
-                         if choice.urn in self.index.incipit_of and not choice.ends else Resolution(None, []))
+                found = (
+                    resolve({choice.urn}, pw, self.index, cut_at_end=False)
+                    if choice.urn in self.index.incipit_of and not choice.ends
+                    else Resolution(None, [])
+                )
                 if found.urn is None:
                     # (A choice that names its last words is the text to them, its parts and all:
                     # the half Kaddish is not cut where its response opens.)
                     found = Resolution(choice.urn, [])
-                found.evidence.insert(0, "chosen in equivalents.yaml" + (f": {choice.note}" if choice.note else ""))
+                found.evidence.insert(
+                    0,
+                    "chosen in equivalents.yaml"
+                    + (f": {choice.note}" if choice.note else ""),
+                )
                 end = choice.end(pw)
                 if end is not None and (found.split_at is None or end < found.split_at):
                     # The words the text ends with, and more after them (the day's verses after
                     # the Selichot's Vayaavor, printed without a bold opening): it ends there.
                     found.split_at = end
-                    found.evidence.append(f"cut before phrase {end + 1}, after the words it ends with")
+                    found.evidence.append(
+                        f"cut before phrase {end + 1}, after the words it ends with"
+                    )
                 return found
             context = self.sibling(leaf, blocks, i, bw, pw)
             if context is not None:
                 return context
-            short_key = skeleton(" ".join(plain_text(pair.he) for pair in block.phrases[:len(pw)]))
+            short_key = skeleton(
+                " ".join(plain_text(pair.he) for pair in block.phrases[: len(pw)])
+            )
             if len(bw) < SHORT_INCIPIT_WORDS and short_key in self.short_printed:
                 # Too short for the incipit index: a repeat is found by its words alone.
-                return Resolution(self.short_printed[short_key], ["the same words as an earlier text"])
+                return Resolution(
+                    self.short_printed[short_key], ["the same words as an earlier text"]
+                )
             found = resolve(lookup(self.own, bw, confirm=False), pw, self.own)
             if found.urn is None:
                 found = resolve(lookup(self.index, bw), pw, self.index)
@@ -1529,13 +1875,18 @@ class _Decider:
         # it first (the full Kaddish's הוּא יַעֲשֶׂה שָׁלוֹם, a text of its own in Birnbaum).
         # A text this volume printed before is found where the block runs on into it, too
         # (the Selichot's עֲשֵׂה עִמָּנוּ after a selichah).
-        later = (None if choice is not None and choice.ends
-                 else later_text(phrase_words, resolution.urn, self.index, before=cut)
-                 or later_text(phrase_words, resolution.urn, self.own, before=cut))
+        later = (
+            None
+            if choice is not None and choice.ends
+            else later_text(phrase_words, resolution.urn, self.index, before=cut)
+            or later_text(phrase_words, resolution.urn, self.own, before=cut)
+        )
         if choice is None or not choice.ends:
             # A text chosen whole by its last words, which the block runs on into (Ashrei, then
             # the half Kaddish, whose Sefard words do not agree closely with Birnbaum's).
-            chosen_later = self.later_choice(leaf, phrase_words, before=later[0] if later else cut)
+            chosen_later = self.later_choice(
+                leaf, phrase_words, before=later[0] if later else cut
+            )
             if chosen_later is not None:
                 later = chosen_later
         if later is not None:
@@ -1543,13 +1894,20 @@ class _Decider:
             at, found_text = later
             resolution = find(phrase_words[:at])
             cut = resolution.split_at if resolution.split_at is not None else at
-            resolution.evidence.append(f"cut before phrase {at + 1}, where {found_text} opens")
+            resolution.evidence.append(
+                f"cut before phrase {at + 1}, where {found_text} opens"
+            )
         urn = resolution.urn
         evidence.extend(resolution.evidence)
         if choice is not None and urn is not None and urn not in self.printed:
             self.chosen.add(urn)
-        if urn is not None and urn in self.printed and not same_blessing(
-                block_words, words(block_text(self.printed[urn].block))):
+        if (
+            urn is not None
+            and urn in self.printed
+            and not same_blessing(
+                block_words, words(block_text(self.printed[urn].block))
+            )
+        ):
             evidence.append(f"a blessing other than {urn}, whose formula it shares")
             self.candidate_cut = None
             urn = self.another_candidate(block_words, phrase_words, evidence)
@@ -1558,47 +1916,82 @@ class _Decider:
             earlier = self.printed[urn]
             earlier_skeletons = phrase_skeletons(earlier.block)
             # Where each printing of the text ends in the other, matching mostly-same phrases.
-            length = repeat_length(skeletons, earlier_skeletons, VARIANT_COVERAGE, insertions=True,
-                                   introduced=introduced_phrases(block))
-            earlier_length = repeat_length(earlier_skeletons, skeletons, VARIANT_COVERAGE)
+            length = repeat_length(
+                skeletons,
+                earlier_skeletons,
+                VARIANT_COVERAGE,
+                insertions=True,
+                introduced=introduced_phrases(block),
+            )
+            earlier_length = repeat_length(
+                earlier_skeletons, skeletons, VARIANT_COVERAGE
+            )
             regrouped = regrouped_length(skeletons, earlier_skeletons)
-            if (regrouped is not None and skeletons[:regrouped] != earlier_skeletons
-                    and not (length is not None and skeletons[:length] == earlier_skeletons)):
+            if (
+                regrouped is not None
+                and skeletons[:regrouped] != earlier_skeletons
+                and not (length is not None and skeletons[:length] == earlier_skeletons)
+            ):
                 # The same words, lined otherwise (a paragraph where the first printing went
                 # phrase by phrase): the same text.
                 kind = "repeat"
                 cut = regrouped if regrouped < len(skeletons) else None
-                evidence.append("the same words as its first printing in this volume, lined otherwise; "
-                                "transcluded")
-            elif (earlier_length is not None and earlier_length < len(earlier_skeletons)
-                    and skeletons == earlier_skeletons[:earlier_length] and urn not in self.chosen
-                    and earlier_length not in introduced_phrases(earlier.block)):
+                evidence.append(
+                    "the same words as its first printing in this volume, lined otherwise; "
+                    "transcluded"
+                )
+            elif (
+                earlier_length is not None
+                and earlier_length < len(earlier_skeletons)
+                and skeletons == earlier_skeletons[:earlier_length]
+                and urn not in self.chosen
+                and earlier_length not in introduced_phrases(earlier.block)
+            ):
                 # (Not where a rubric introduces what follows in the first printing: that is a
                 # passage inside the text -- the prayer for sustenance in שמע קולנו -- not its end.)
                 # The first printing ran on past this text: cut it where this one ends.
                 self.cut_earlier(urn, earlier_length)
                 kind, cut = "repeat", None
-                evidence.append("the same words as its first printing in this volume, which ran on past "
-                                "them and is cut where this one ends; transcluded")
-            elif (choice is not None and length is not None and length < len(skeletons) and cut is None
-                  and not self.names_text([w for p in phrase_words[length:] for w in p])):
+                evidence.append(
+                    "the same words as its first printing in this volume, which ran on past "
+                    "them and is cut where this one ends; transcluded"
+                )
+            elif (
+                choice is not None
+                and length is not None
+                and length < len(skeletons)
+                and cut is None
+                and not self.names_text([w for p in phrase_words[length:] for w in p])
+            ):
                 # Chosen as the whole text: a shorter first printing (the Shema's first verse,
                 # in the morning supplications) does not cut it, unless what follows is another
                 # text. Its further words are its own.
                 kind = "variant"
-                evidence.append("its first printing in this volume, and more: a variant of it")
-            elif (length is not None and skeletons[:length] == earlier_skeletons
-                  and length < len(skeletons) and continues_closing(phrase_words[length:])):
+                evidence.append(
+                    "its first printing in this volume, and more: a variant of it"
+                )
+            elif (
+                length is not None
+                and skeletons[:length] == earlier_skeletons
+                and length < len(skeletons)
+                and continues_closing(phrase_words[length:])
+            ):
                 # The first printing's words and a closing that goes on ("... and Yom Tov"):
                 # the same blessing, its further words its own.
                 kind = "variant"
-                evidence.append("its first printing in this volume, its closing going on: a variant of it")
+                evidence.append(
+                    "its first printing in this volume, its closing going on: a variant of it"
+                )
             elif length is not None and skeletons[:length] == earlier_skeletons:
                 kind = "repeat"
                 cut = length if length < len(skeletons) else None
-                evidence.append("the same words as its first printing in this volume, transcluded")
+                evidence.append(
+                    "the same words as its first printing in this volume, transcluded"
+                )
                 if cut is not None:
-                    evidence.append(f"cut before phrase {cut + 1}, where the first printing ends")
+                    evidence.append(
+                        f"cut before phrase {cut + 1}, where the first printing ends"
+                    )
             elif length is not None:
                 # Mostly the same text, with words of its own -- added, left out or worded
                 # otherwise: the text's URN, its own words a variant of it, conditional where
@@ -1614,27 +2007,44 @@ class _Decider:
                     cut = end if end < len(skeletons) else None
                 else:
                     cut = length
-                evidence.append("the text of its first printing in this volume, with words of its own: "
-                                "a variant of it")
+                evidence.append(
+                    "the text of its first printing in this volume, with words of its own: "
+                    "a variant of it"
+                )
             elif choice is not None:
                 # Chosen: the same text, however much its words differ from the first printing.
                 kind = "variant"
-                evidence.append("differs from its first printing in this volume: a variant of it")
-            elif opening_agreement_words(block_words, words(block_text(earlier.block))) >= SECOND_CHOICE:
+                evidence.append(
+                    "differs from its first printing in this volume: a variant of it"
+                )
+            elif (
+                opening_agreement_words(block_words, words(block_text(earlier.block)))
+                >= SECOND_CHOICE
+            ):
                 # Worded otherwise -- another rite's or another occasion's words -- but opening
                 # as the first printing does: the same text.
                 kind = "variant"
-                evidence.append("worded otherwise than its first printing in this volume, which it opens "
-                                "like: a variant of it")
+                evidence.append(
+                    "worded otherwise than its first printing in this volume, which it opens "
+                    "like: a variant of it"
+                )
             else:
-                evidence.append(f"differs from the first printing of {urn} in this volume")
+                evidence.append(
+                    f"differs from the first printing of {urn} in this volume"
+                )
                 first = self.index.first_part(urn)
-                if first != urn and first not in self.printed and first in self.index.incipit_of:
+                if (
+                    first != urn
+                    and first not in self.printed
+                    and first in self.index.incipit_of
+                ):
                     # The block is the part the text opens with, not the whole text printed
                     # before (Retzeh alone, where the morning Amidah printed all of its Avodah).
                     part = resolve({first}, phrase_words, self.index)
                     urn, cut = part.urn or first, part.split_at
-                    evidence.append(f"the part {first.rsplit(':', 1)[-1]} it opens with")
+                    evidence.append(
+                        f"the part {first.rsplit(':', 1)[-1]} it opens with"
+                    )
                 else:
                     self.candidate_cut = None
                     urn = self.another_candidate(block_words, phrase_words, evidence)
@@ -1646,10 +2056,21 @@ class _Decider:
             # (Not where its first printing has the words after them too: they are the text's own,
             # a shortened last line -- the full Kaddish's עוֹשֶׂה שָׁלוֹם after its יְהֵא שְׁלָמָא.)
             chosen_end = choice.end(phrase_words)
-            tail = [w for p in phrase_words[chosen_end:] for w in p] if chosen_end is not None else []
-            runs_on = bool(tail) and urn in self.printed and contains_run(
-                words(block_text(self.printed[urn].block)), tail)
-            if chosen_end is not None and not runs_on and (cut is None or chosen_end < cut):
+            tail = (
+                [w for p in phrase_words[chosen_end:] for w in p]
+                if chosen_end is not None
+                else []
+            )
+            runs_on = (
+                bool(tail)
+                and urn in self.printed
+                and contains_run(words(block_text(self.printed[urn].block)), tail)
+            )
+            if (
+                chosen_end is not None
+                and not runs_on
+                and (cut is None or chosen_end < cut)
+            ):
                 cut = chosen_end
         if cut is not None:
             block = self.cut(leaf, blocks, i, cut)
@@ -1657,32 +2078,56 @@ class _Decider:
             skeletons = phrase_skeletons(block)
             key = self.key(leaf, block)
             record = self.records.get(key)
-            if (record is not None and record.as_of == block_hash(block) and record.urn == urn
-                    and self.covers(record, block)):
+            if (
+                record is not None
+                and record.as_of == block_hash(block)
+                and record.urn == urn
+                and self.covers(record, block)
+            ):
                 self.keep(record, leaf, blocks, block)
                 return
         if urn is None:
             # The book numbers it: its heading, or the rubric just before it, is its number.
             numbered = (block.head is not None and is_numbered(block.head.he)) or (
-                i > 0 and isinstance(blocks[i - 1], Rubric)
-                and any(is_numbered(pair.he) for pair in blocks[i - 1].pairs))
+                i > 0
+                and isinstance(blocks[i - 1], Rubric)
+                and any(is_numbered(pair.he) for pair in blocks[i - 1].pairs)
+            )
             known = self.poem_worded_otherwise(block_words) if numbered else None
             if known is not None:
                 urn = known
                 evidence.append(f"agrees with {known}, worded otherwise: the same poem")
-            elif (record is not None and record.kind == "new" and record.urn not in self.printed
-                  and similarity(skeleton(record.incipit), skeleton(" ".join(text.split()[:INCIPIT_WORDS]))) >= SAME_PHRASE):
+            elif (
+                record is not None
+                and record.kind == "new"
+                and record.urn not in self.printed
+                and similarity(
+                    skeleton(record.incipit),
+                    skeleton(" ".join(text.split()[:INCIPIT_WORDS])),
+                )
+                >= SAME_PHRASE
+            ):
                 # The text it was, divided otherwise (Tzidkatekha, cut before the Kaddish that ran
                 # on in its block): it keeps the name it was minted under.
                 urn = record.urn
                 kind = "new"
-                evidence.append("the words changed; the URN of the earlier decision is kept")
+                evidence.append(
+                    "the words changed; the URN of the earlier decision is kept"
+                )
             else:
-                urn = mint(text, self.taken, self.spellings,
-                           self.numbered_namespace if numbered else NEW_NAMESPACE)
+                urn = mint(
+                    text,
+                    self.taken,
+                    self.spellings,
+                    self.numbered_namespace if numbered else NEW_NAMESPACE,
+                )
                 kind = "new"
-        elif (kind == "existing" and urn not in self.index.incipit_of and urn not in self.registered
-              and not urn.startswith(TEXT_PREFIX + "bible:")):
+        elif (
+            kind == "existing"
+            and urn not in self.index.incipit_of
+            and urn not in self.registered
+            and not urn.startswith(TEXT_PREFIX + "bible:")
+        ):
             # A name chosen for a text the collection does not hold yet. Scripture is named by
             # its place, not chosen (a run of verses, ``bible:proverbs/31/10-31``).
             kind = "new"
@@ -1698,17 +2143,31 @@ class _Decider:
             phrases = self.phrase_numbers(urn, skeletons, evidence)
             self.remember(urn, leaf, blocks, block, phrases)
         self.done.add(id(block))
-        self.save(TextRecord(work=self.work_key, leaf=leaf, block=block.first_index, urn=urn, kind=kind,
-                             incipit=" ".join(text.split()[:INCIPIT_WORDS]), as_of=block_hash(block),
-                             evidence=evidence, phrases=phrases, variant=variant_name, parts=parts),
-                  lapsed=record)
+        self.save(
+            TextRecord(
+                work=self.work_key,
+                leaf=leaf,
+                block=block.first_index,
+                urn=urn,
+                kind=kind,
+                incipit=" ".join(text.split()[:INCIPIT_WORDS]),
+                as_of=block_hash(block),
+                evidence=evidence,
+                phrases=phrases,
+                variant=variant_name,
+                parts=parts,
+            ),
+            lapsed=record,
+        )
 
     def names_text(self, block_words: list[str]) -> bool:
         """Whether the collection names a text (not scripture) that opens with these words, by
         any of its keys."""
         found = set(lookup(self.index, block_words))
-        found |= self.index.by_incipit.get(tuple(block_words[:SHORT_INCIPIT_WORDS]), set())
-        return any(not u[len(TEXT_PREFIX):].startswith("bible:") for u in found)
+        found |= self.index.by_incipit.get(
+            tuple(block_words[:SHORT_INCIPIT_WORDS]), set()
+        )
+        return any(not u[len(TEXT_PREFIX) :].startswith("bible:") for u in found)
 
     def poem_worded_otherwise(self, block_words: list[str]) -> str | None:
         """The collection's poem a numbered selichah is, where another rite words its opening
@@ -1716,16 +2175,29 @@ class _Decider:
         that agrees best over its collected opening, its address apart, if at least as well as
         a stanza must (``STANZA_AGREEMENT``)."""
         for formula in ADDRESS_FORMULAS:
-            if tuple(block_words[:len(formula)]) == formula:
-                block_words = block_words[len(formula):]
+            if tuple(block_words[: len(formula)]) == formula:
+                block_words = block_words[len(formula) :]
         poem = TEXT_PREFIX + "poem:"
-        best = max(((opening_agreement(u, block_words, self.index), u) for u in self.index.incipit_of
-                    if u.startswith(poem) and not _is_stanza(u)
-                    and len(self.index.incipit_of[u]) >= INCIPIT_WORDS), default=None)
+        best = max(
+            (
+                (opening_agreement(u, block_words, self.index), u)
+                for u in self.index.incipit_of
+                if u.startswith(poem)
+                and not _is_stanza(u)
+                and len(self.index.incipit_of[u]) >= INCIPIT_WORDS
+            ),
+            default=None,
+        )
         return best[1] if best is not None and best[0] >= STANZA_AGREEMENT else None
 
-    def sibling(self, leaf: str, blocks: list[Item], i: int, block_words: list[str],
-                phrase_words: list[list[str]]) -> Resolution | None:
+    def sibling(
+        self,
+        leaf: str,
+        blocks: list[Item],
+        i: int,
+        block_words: list[str],
+        phrase_words: list[list[str]],
+    ) -> Resolution | None:
         """The next part of the text the block before it (rubrics apart) is a part of, when the
         block opens like one part of it: the Kedushah's קדוש קדוש קדוש is Birnbaum's
         ``amidah/qedushah/qadosh`` there, not Yotzer's."""
@@ -1743,30 +2215,47 @@ class _Decider:
         # Among the texts the block's own keys find (a blessing's only past its formula, which
         # finds every blessing), the one that is a part of the same text.
         block_keys = keys(block_words)
-        if tuple(block_words[:len(BLESSING_FORMULA)]) == BLESSING_FORMULA:
+        if tuple(block_words[: len(BLESSING_FORMULA)]) == BLESSING_FORMULA:
             block_keys = block_keys[:-1]
         candidates: set[str] = set()
         for key in block_keys:
             if len(key) >= SHORT_INCIPIT_WORDS:
                 candidates |= self.index.by_incipit.get(key, set())
-        if len(block_words) >= SHORT_INCIPIT_WORDS and tuple(block_words[:len(BLESSING_FORMULA)]) != BLESSING_FORMULA:
-            candidates |= self.index.by_incipit.get(tuple(block_words[:SHORT_INCIPIT_WORDS]), set())
+        if (
+            len(block_words) >= SHORT_INCIPIT_WORDS
+            and tuple(block_words[: len(BLESSING_FORMULA)]) != BLESSING_FORMULA
+        ):
+            candidates |= self.index.by_incipit.get(
+                tuple(block_words[:SHORT_INCIPIT_WORDS]), set()
+            )
         found = sorted(u for u in candidates if parent(u) == up and u != previous.urn)
         if not found and _is_stanza(previous.urn):
             # The next stanza, worded otherwise than the collection's: the stanza it agrees with best.
-            near = max(((opening_agreement(u, block_words, self.index), u)
-                        for u in self.index.children.get(up, []) if _is_stanza(u) and u != previous.urn),
-                       default=None)
+            near = max(
+                (
+                    (opening_agreement(u, block_words, self.index), u)
+                    for u in self.index.children.get(up, [])
+                    if _is_stanza(u) and u != previous.urn
+                ),
+                default=None,
+            )
             if near is not None and near[0] >= STANZA_AGREEMENT:
                 resolution = resolve({near[1]}, phrase_words, self.index)
                 if resolution.urn is None:
-                    resolution = Resolution(near[1], [f"opens like {near[1]}, worded otherwise"])
-                resolution.evidence.append(f"the next stanza of {up}, as the text before it is")
+                    resolution = Resolution(
+                        near[1], [f"opens like {near[1]}, worded otherwise"]
+                    )
+                resolution.evidence.append(
+                    f"the next stanza of {up}, as the text before it is"
+                )
                 return resolution
         if len(found) != 1:
             return None
         # A part of the same text, but not one the block agrees with less than another text.
-        best = max((opening_agreement(u, block_words, self.index) for u in candidates), default=0.0)
+        best = max(
+            (opening_agreement(u, block_words, self.index) for u in candidates),
+            default=0.0,
+        )
         if opening_agreement(found[0], block_words, self.index) < best:
             return None
         resolution = resolve({found[0]}, phrase_words, self.index)
@@ -1775,7 +2264,9 @@ class _Decider:
         resolution.evidence.append(f"the next part of {up}, as the text before it is")
         return resolution
 
-    def inserted_texts(self, block: TextBlock, phrases: list[int], evidence: list[str]) -> dict[str, str]:
+    def inserted_texts(
+        self, block: TextBlock, phrases: list[int], evidence: list[str]
+    ) -> dict[str, str]:
         """The variant's own passages that are texts the collection names, and not printed
         elsewhere in this project: first phrase number -> URN."""
         printing = self.printed_numbers
@@ -1787,16 +2278,22 @@ class _Decider:
             # the rest of it) is that part, and the passage goes on from where another opens.
             start = 0
             while len(run) - start >= 2:
-                phrase_words = [words(plain_text(block.phrases[i].he)) for i in run[start:]]
+                phrase_words = [
+                    words(plain_text(block.phrases[i].he)) for i in run[start:]
+                ]
                 run_words = [w for phrase in phrase_words for w in phrase]
-                resolution = resolve(lookup(self.index, run_words), phrase_words, self.index)
+                resolution = resolve(
+                    lookup(self.index, run_words), phrase_words, self.index
+                )
                 urn = resolution.urn
                 if not urn or urn in self.printed or urn in self.parts_used:
                     break
                 self.parts_used.add(urn)
                 self.taken.add(urn)
                 found[str(phrases[run[start]])] = urn
-                evidence.append(f"its own words from phrase {phrases[run[start]]} are {urn}")
+                evidence.append(
+                    f"its own words from phrase {phrases[run[start]]} are {urn}"
+                )
                 if resolution.split_at is None:
                     break
                 start += resolution.split_at
@@ -1836,29 +2333,42 @@ class _Decider:
         self.note_numbers(urn, numbers)
         return numbers
 
-    def another_candidate(self, block_words: list[str], phrase_words: list[list[str]],
-                          evidence: list[str]) -> str | None:
+    def another_candidate(
+        self, block_words: list[str], phrase_words: list[list[str]], evidence: list[str]
+    ) -> str | None:
         """A text the block opens like that this volume has not printed yet, or None."""
         candidates: set[str] = set()
         for key in keys(block_words):
             candidates |= self.index.by_incipit.get(key, set())
         # A second choice must agree more closely than a first, and a blessing must be the same
         # blessing past its formulas: the formula alone finds every blessing.
-        candidates = {u for u in candidates - set(self.printed)
-                      if opening_agreement(u, block_words, self.index) >= SECOND_CHOICE
-                      and same_blessing(block_words, list(self.index.incipit_of.get(u, ())))}
-        for urn in sorted(candidates, key=lambda u: (-opening_agreement(u, block_words, self.index), u)):
+        candidates = {
+            u
+            for u in candidates - set(self.printed)
+            if opening_agreement(u, block_words, self.index) >= SECOND_CHOICE
+            and same_blessing(block_words, list(self.index.incipit_of.get(u, ())))
+        }
+        for urn in sorted(
+            candidates,
+            key=lambda u: (-opening_agreement(u, block_words, self.index), u),
+        ):
             resolution = resolve({urn}, phrase_words, self.index)
             if resolution.urn is not None and resolution.urn not in self.printed:
-                evidence.append(f"took {resolution.urn}, which opens alike and is not printed earlier")
+                evidence.append(
+                    f"took {resolution.urn}, which opens alike and is not printed earlier"
+                )
                 self.candidate_cut = resolution.split_at
                 return resolution.urn
         return None
 
-    def phrase_numbers(self, urn: str, skeletons: list[str], evidence: list[str]) -> list[int] | None:
+    def phrase_numbers(
+        self, urn: str, skeletons: list[str], evidence: list[str]
+    ) -> list[int] | None:
         from opensiddur.importer.sefaria.phrases import text_path
 
-        numbers = map_phrases(skeletons, self.recorded_phrases.get(text_path(urn, self.clashes), {}))
+        numbers = map_phrases(
+            skeletons, self.recorded_phrases.get(text_path(urn, self.clashes), {})
+        )
         if numbers == list(range(1, len(numbers) + 1)):
             return None
         evidence.append("phrase numbers follow the phrases an earlier volume named")
@@ -1873,23 +2383,40 @@ class _Decider:
         if first is whole:
             return  # (not inside one of the book's segments)
         length = len(first.phrases)
-        previous =self.outcome.records[self.key(printing.leaf, first)]
-        self.save(TextRecord(
-            work=self.work_key, leaf=printing.leaf, block=first.first_index, urn=urn, kind=previous.kind,
-            incipit=previous.incipit, as_of=block_hash(first),
-            evidence=previous.evidence + [f"cut before phrase {length + 1}, where a later printing ends"],
-            phrases=previous.phrases[:length] if previous.phrases else None))
+        previous = self.outcome.records[self.key(printing.leaf, first)]
+        self.save(
+            TextRecord(
+                work=self.work_key,
+                leaf=printing.leaf,
+                block=first.first_index,
+                urn=urn,
+                kind=previous.kind,
+                incipit=previous.incipit,
+                as_of=block_hash(first),
+                evidence=previous.evidence
+                + [f"cut before phrase {length + 1}, where a later printing ends"],
+                phrases=previous.phrases[:length] if previous.phrases else None,
+            )
+        )
         self.done.add(id(first))
         printing.block = first
-        self.decide_anew(printing.leaf, printing.blocks, i + 1, self.records.get(
-            self.key(printing.leaf, printing.blocks[i + 1])))
+        self.decide_anew(
+            printing.leaf,
+            printing.blocks,
+            i + 1,
+            self.records.get(self.key(printing.leaf, printing.blocks[i + 1])),
+        )
         # Deciding the rest may cut it again, in a leaf already passed: decide every piece.
         j = i + 2
         while j < len(printing.blocks):
             piece = printing.blocks[j]
             if isinstance(piece, TextBlock) and id(piece) not in self.done:
-                self.decide_anew(printing.leaf, printing.blocks, j,
-                                 self.records.get(self.key(printing.leaf, piece)))
+                self.decide_anew(
+                    printing.leaf,
+                    printing.blocks,
+                    j,
+                    self.records.get(self.key(printing.leaf, piece)),
+                )
             j += 1
 
 
@@ -1910,7 +2437,9 @@ QUOTED_PHRASE_AGREEMENT = 0.5
 QUOTED_DRIFT = 2
 
 
-def quoted_words(urn: str, phrase_words: list[list[str]], index: IncipitIndex) -> int | None:
+def quoted_words(
+    urn: str, phrase_words: list[list[str]], index: IncipitIndex
+) -> int | None:
     """How many words of the phrases quote a verse, when they leave it for words of their own
     before the words the index holds of it run out (Daniel 9:7's first half, then a selicha's
     מה נתאונן) -- inside a phrase too (a paragraph that quotes Psalm 66:9 and goes on in words
@@ -1920,7 +2449,9 @@ def quoted_words(urn: str, phrase_words: list[list[str]], index: IncipitIndex) -
         return None
     seen = 0
     for phrase in phrase_words:
-        phrase = phrase[:len(own) - seen]  # (the index holds no more of the verse to compare)
+        phrase = phrase[
+            : len(own) - seen
+        ]  # (the index holds no more of the verse to compare)
         if not phrase:
             if seen >= len(own):
                 return None
@@ -1928,15 +2459,19 @@ def quoted_words(urn: str, phrase_words: list[list[str]], index: IncipitIndex) -
         # Its words near where they would be: a word the source joins or splits otherwise
         # (יהללו־יה) shifts the rest by one.
         start = max(0, seen - QUOTED_DRIFT)
-        blocks = SequenceMatcher(None, phrase, own[start:seen + len(phrase) + QUOTED_DRIFT],
-                                 autojunk=False).get_matching_blocks()[:-1]
+        blocks = SequenceMatcher(
+            None, phrase, own[start : seen + len(phrase) + QUOTED_DRIFT], autojunk=False
+        ).get_matching_blocks()[:-1]
         found = sum(block.size for block in blocks)
         quoted = 0  # how far into the phrase the verse's words run, a word or two apart at most
         for block in blocks:
             if block.a - quoted > QUOTED_DRIFT:
                 break
             quoted = block.a + block.size
-        if found / len(phrase) < QUOTED_PHRASE_AGREEMENT or quoted < len(phrase) - QUOTED_DRIFT:
+        if (
+            found / len(phrase) < QUOTED_PHRASE_AGREEMENT
+            or quoted < len(phrase) - QUOTED_DRIFT
+        ):
             return seen + quoted if seen + quoted else None
         seen += len(phrase)
     return None
@@ -1950,8 +2485,11 @@ def verse_places(block: TextBlock) -> list[tuple[tuple[int, int], str]]:
     """The places in a text a verse of scripture can open, in order -- each phrase's start, and
     each sof pasuq inside a phrase (``verse_segments``) -- with the words from there to the next:
     ((phrase position, segment), words)."""
-    return [((position, segment), text) for position, pair in enumerate(block.phrases)
-            for segment, text in enumerate(verse_segments(pair.he))]
+    return [
+        ((position, segment), text)
+        for position, pair in enumerate(block.phrases)
+        for segment, text in enumerate(verse_segments(pair.he))
+    ]
 
 
 #: How many words short of a verse's quoted length a full stop may come and still not open
@@ -1959,8 +2497,11 @@ def verse_places(block: TextBlock) -> list[tuple[tuple[int, int], str]]:
 QUOTED_SLACK = 2
 
 
-def _opened_inside(found: dict[tuple[int, int], str], places: list[tuple[tuple[int, int], str]],
-                   index: IncipitIndex) -> dict[tuple[int, int], str]:
+def _opened_inside(
+    found: dict[tuple[int, int], str],
+    places: list[tuple[tuple[int, int], str]],
+    index: IncipitIndex,
+) -> dict[tuple[int, int], str]:
     """The verses found, less those found inside the verse found before: the words after a full
     stop, or at a phrase that starts inside a verse, may open another verse too (Exodus 31:17's
     כִּי שֵׁשֶׁת יָמִים, Exodus 20:11's opening; Numbers 28:18's כָּל מְלֶאכֶת עֲבֹדָה לֹא תַעֲשׂוּ).
@@ -1996,7 +2537,9 @@ def _opens_anew(before: str) -> bool:
     return bool(last) and last[-1] in CITATION_FORMULAS
 
 
-def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = None) -> dict[tuple[int, int], str]:
+def scripture_verses(
+    block: TextBlock, index: IncipitIndex, urn: str | None = None
+) -> dict[tuple[int, int], str]:
     """The verses of scripture a text quotes, by the place each opens (:func:`verse_places`):
     (phrase position, segment) -> ``bible:`` verse URN. A verse is found at a place that opens
     like it (six words, confirmed over its collected opening, as :func:`lookup` confirms); a
@@ -2019,18 +2562,30 @@ def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = No
         verses = set()
         # Six words, not the four or five left at the end of a text: the index has every verse
         # by its first four words, which a quotation of a verse's first half opens with too.
-        candidates = (set(index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()))
-                      if len(following) >= INCIPIT_WORDS else set())
+        candidates = (
+            set(index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()))
+            if len(following) >= INCIPIT_WORDS
+            else set()
+        )
         if not candidates:
             # A verse shorter than an incipit (Psalm 91:16, five words), whose collected opening is
             # all of it: found by its own words, whatever follows them here (Vihi Noam says it twice).
             # Only a whole verse, quoted whole: a Bible registers a verse's halves too
             # (bible:psalms/102/18/a), and four words of a verse's first half are not the verse.
-            candidates = {urn for urn in index.by_incipit.get(tuple(following[:SHORT_INCIPIT_WORDS]), ())
-                          if _short_whole_verse(urn, following, index)}
+            candidates = {
+                urn
+                for urn in index.by_incipit.get(
+                    tuple(following[:SHORT_INCIPIT_WORDS]), ()
+                )
+                if _short_whole_verse(urn, following, index)
+            }
         for urn in candidates:
             namespace, path = _namespace_and_path(urn)
-            if namespace != "bible" or len(path) < 3 or not confirmed(urn, following, index):
+            if (
+                namespace != "bible"
+                or len(path) < 3
+                or not confirmed(urn, following, index)
+            ):
                 continue
             if len(path) == 4:
                 if path[3] != "a":
@@ -2049,7 +2604,9 @@ def scripture_verses(block: TextBlock, index: IncipitIndex, urn: str | None = No
         if len(verses) > 1 and text_urn:
             # Verses worded alike in one chapter (Numbers 6:1 and 6:22, both וַיְדַבֵּר יְהוָה אֶל
             # מֹשֶׁה לֵּאמֹר דַּבֵּר אֶל): the one inside the text's own run of verses.
-            verses = {verse for verse in verses if in_verse_range(verse, text_urn)} or verses
+            verses = {
+                verse for verse in verses if in_verse_range(verse, text_urn)
+            } or verses
         if len(verses) == 1:
             found[places[start][0]] = verses.pop()
     return _opened_inside(found, places, index)
@@ -2071,7 +2628,12 @@ def in_verse_range(verse: str, urn: str) -> bool:
     """Whether the verse ``verse`` is one of the run of verses ``urn`` (:func:`verse_range`)."""
     found = verse_range(urn)
     head, _, number = verse.rpartition("/")
-    return found is not None and head == found[0] and number.isdigit() and found[1] <= int(number) <= found[2]
+    return (
+        found is not None
+        and head == found[0]
+        and number.isdigit()
+        and found[1] <= int(number) <= found[2]
+    )
 
 
 def _short_whole_verse(urn: str, following: list[str], index: IncipitIndex) -> bool:
@@ -2082,15 +2644,22 @@ def _short_whole_verse(urn: str, following: list[str], index: IncipitIndex) -> b
     if namespace != "bible" or len(path) != 3 or "-" in path[2]:
         return False
     own = index.own_opening(urn)
-    return (SHORT_INCIPIT_WORDS <= len(own) < INCIPIT_WORDS and verse_length(urn, index) == len(own)
-            and tuple(following[:len(own)]) == own)
+    return (
+        SHORT_INCIPIT_WORDS <= len(own) < INCIPIT_WORDS
+        and verse_length(urn, index) == len(own)
+        and tuple(following[: len(own)]) == own
+    )
 
 
 def _chapter_of(urn: str) -> str | None:
     """The chapter of a ``bible:`` chapter, verse or run of verses (``bible:exodus/20/8-11`` ->
     ``bible:exodus/20``), or None."""
     namespace, path = _namespace_and_path(urn)
-    return urn.rsplit("/", len(path) - 2)[0] if namespace == "bible" and len(path) >= 2 else None
+    return (
+        urn.rsplit("/", len(path) - 2)[0]
+        if namespace == "bible" and len(path) >= 2
+        else None
+    )
 
 
 def _following_verse(urn: str) -> str:

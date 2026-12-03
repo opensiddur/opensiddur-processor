@@ -66,12 +66,18 @@ PAGE_DIGITS = 3
 
 # ProofreadPage's own proofreading status, stored in the page's header:
 #   0 without text, 1 problematic, 2 not proofread, 3 proofread, 4 validated.
-_PAGEQUALITY_RE = re.compile(r"<pagequality\s+level\s*=\s*[\"'](\d)[\"']", re.IGNORECASE)
+_PAGEQUALITY_RE = re.compile(
+    r"<pagequality\s+level\s*=\s*[\"'](\d)[\"']", re.IGNORECASE
+)
 
 # ProofreadPage wraps the running header and footer of a scan page in <noinclude>.
 # Everything between them is the page's actual text.
-_NOINCLUDE_HEAD_RE = re.compile(r"\A\s*<noinclude>.*?</noinclude>", re.DOTALL | re.IGNORECASE)
-_NOINCLUDE_TAIL_RE = re.compile(r"<noinclude>.*?</noinclude>\s*\Z", re.DOTALL | re.IGNORECASE)
+_NOINCLUDE_HEAD_RE = re.compile(
+    r"\A\s*<noinclude>.*?</noinclude>", re.DOTALL | re.IGNORECASE
+)
+_NOINCLUDE_TAIL_RE = re.compile(
+    r"<noinclude>.*?</noinclude>\s*\Z", re.DOTALL | re.IGNORECASE
+)
 
 # At and above this level a human has read the page against the scan, so it is
 # preferred over OCR. Below it — problematic, or never proofread — it is not.

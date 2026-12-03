@@ -51,9 +51,7 @@ class TestCuratedVerseAnchors(unittest.TestCase):
 
     def test_verse_counts_are_masoretic(self) -> None:
         for slug, section in self.sections.items():
-            self.assertEqual(
-                len(section.verses), VERSE_COUNTS[section.chapter], slug
-            )
+            self.assertEqual(len(section.verses), VERSE_COUNTS[section.chapter], slug)
 
     def test_verses_are_numbered_from_one_without_gaps(self) -> None:
         for slug, section in self.sections.items():
@@ -207,12 +205,16 @@ class TestGeneratedPsalms(unittest.TestCase):
             with self.subTest(slug=slug):
                 if slug in printed:
                     self.assertNotIn(
-                        f'target="urn:x-opensiddur:text:bible:psalms@{WLC_PROJECT}"', text
+                        f'target="urn:x-opensiddur:text:bible:psalms@{WLC_PROJECT}"',
+                        text,
                     )
                     continue
-                self.assertIn(f'target="urn:x-opensiddur:text:bible:psalms@{WLC_PROJECT}"', text)
                 self.assertIn(
-                    f'<tei:biblScope unit="chapter" from="{chapter}" to="{chapter}"/>', text
+                    f'target="urn:x-opensiddur:text:bible:psalms@{WLC_PROJECT}"', text
+                )
+                self.assertIn(
+                    f'<tei:biblScope unit="chapter" from="{chapter}" to="{chapter}"/>',
+                    text,
                 )
 
     def test_text_is_unchanged_by_versification(self) -> None:

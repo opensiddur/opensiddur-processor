@@ -90,8 +90,11 @@ def _alignment_boundaries(elements: list[ElementBase]) -> list[AlignmentKey | No
                 previous.tag == f"{{{JLPTEI_NAMESPACE}}}conditional"
                 or previous.tag == f"{{{TEI_NS}}}note"
             )
-            if (not opening_rubric or (previous.tail or "").strip()
-                    or boundaries[beginning - 1] is not None):
+            if (
+                not opening_rubric
+                or (previous.tail or "").strip()
+                or boundaries[beginning - 1] is not None
+            ):
                 break
             beginning -= 1
         # Annotations before the first opener or rubric belong to the text they follow.
@@ -103,7 +106,10 @@ def _alignment_boundaries(elements: list[ElementBase]) -> list[AlignmentKey | No
 
 
 def _is_annotation(element: ElementBase) -> bool:
-    return element.tag == f"{{{TEI_NS}}}note" and element.get("type") not in RUBRIC_NOTE_TYPES
+    return (
+        element.tag == f"{{{TEI_NS}}}note"
+        and element.get("type") not in RUBRIC_NOTE_TYPES
+    )
 
 
 def _has_parallel_content(elements: list[ElementBase]) -> bool:
@@ -114,19 +120,29 @@ def _has_parallel_content(elements: list[ElementBase]) -> bool:
     annotations and thereby remove them from the primary fallback.
     """
     ignored = {f"{{{TEI_NS}}}{name}" for name in ("teiHeader", "standOff")}
-    nontext_content = {f"{{{TEI_NS}}}{name}" for name in ("graphic", "gap", "ref", "ptr")}
+    nontext_content = {
+        f"{{{TEI_NS}}}{name}" for name in ("graphic", "gap", "ref", "ptr")
+    }
 
     def has_content(element):
-        if not is_element_node(element) or element.tag in ignored or _is_annotation(element):
+        if (
+            not is_element_node(element)
+            or element.tag in ignored
+            or _is_annotation(element)
+        ):
             return False
         if element.tag == f"{{{TEI_NS}}}TEI":
             body = element.find(f"{{{TEI_NS}}}text/{{{TEI_NS}}}body")
             return body is not None and has_content(body)
         if element.tag in nontext_content or (element.text or "").strip():
             return True
-        return any(has_content(child) or (child.tail or "").strip() for child in element)
+        return any(
+            has_content(child) or (child.tail or "").strip() for child in element
+        )
 
-    return any(has_content(element) or (element.tail or "").strip() for element in elements)
+    return any(
+        has_content(element) or (element.tail or "").strip() for element in elements
+    )
 
 
 def _alignment_corresps(elements: list[ElementBase]) -> set[AlignmentKey]:
@@ -134,7 +150,9 @@ def _alignment_corresps(elements: list[ElementBase]) -> set[AlignmentKey]:
     return {key for key in _alignment_boundaries(elements) if key is not None}
 
 
-def _shared_split_points(a: set[AlignmentKey], b: set[AlignmentKey]) -> set[AlignmentKey]:
+def _shared_split_points(
+    a: set[AlignmentKey], b: set[AlignmentKey]
+) -> set[AlignmentKey]:
     """The divisions two streams set beside each other are both cut at.
 
     Two editions need not divide the text alike: the Hebrew is divided at its accents and a
@@ -183,10 +201,11 @@ def _carrier_attrs_from_marker_el(el: ElementBase, p_ns: str) -> dict[str, str]:
 
 
 class ExternalCompilerProcessor(CompilerProcessor):
-    def _get_deepest_common_ancestor(self,
+    def _get_deepest_common_ancestor(
+        self,
         from_start: str | None = None,
         to_end: str | None = None,
-        include_tail_after_end: bool = False
+        include_tail_after_end: bool = False,
     ) -> tuple[ElementBase | None, ElementBase | None, ElementBase | None, bool]:
         """
         Get the deepest common ancestor,
@@ -197,7 +216,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
         There is one exception: if start and end are siblings, return the start element.
         We do this because then we don't need the surrounding elements to be copied.
         """
-        start_element, end_element = self._get_start_and_end_elements_from_ranges(from_start, to_end)
+        start_element, end_element = self._get_start_and_end_elements_from_ranges(
+            from_start, to_end
+        )
 
         if start_element is None or end_element is None:
             return None, None, None, include_tail_after_end
@@ -221,8 +242,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
         to_end: str | None = None,
         include_tail_after_end: bool = False,
         linear_data: LinearData | None = None,
-        reference_database: ReferenceDatabase | None = None):
-        """ Process the given file/project.
+        reference_database: ReferenceDatabase | None = None,
+    ):
+        """Process the given file/project.
         Only start from the given start and end, inclusive.
         Start and end must be in the same file.
 
@@ -233,19 +255,37 @@ class ExternalCompilerProcessor(CompilerProcessor):
             linear_data: the linear data
             reference_database: the reference database
         """
-        super().__init__(project, file_name, linear_data=linear_data, reference_database=reference_database)
+        super().__init__(
+            project,
+            file_name,
+            linear_data=linear_data,
+            reference_database=reference_database,
+        )
 
-        if (from_start is None and to_end is not None) or (from_start is not None and to_end is None):
-            raise ValueError("from_start and to_end must be given together, or both be None")
+        if (from_start is None and to_end is not None) or (
+            from_start is not None and to_end is None
+        ):
+            raise ValueError(
+                "from_start and to_end must be given together, or both be None"
+            )
         self.from_start = from_start
         self.to_end = to_end
 
-        self.deepest_common_ancestor, self.start_element, self.end_element, self.include_tail_after_end = self._get_deepest_common_ancestor(from_start, to_end, include_tail_after_end)
+        (
+            self.deepest_common_ancestor,
+            self.start_element,
+            self.end_element,
+            self.include_tail_after_end,
+        ) = self._get_deepest_common_ancestor(
+            from_start, to_end, include_tail_after_end
+        )
 
         # The only elements that are copied before the start is reached are the start's own
         # ancestors, to rebuild the structure it sits in. Held on self so the proxies stay alive.
         self.start_ancestors = (
-            frozenset(self.start_element.iterancestors()) if self.start_element is not None else frozenset()
+            frozenset(self.start_element.iterancestors())
+            if self.start_element is not None
+            else frozenset()
         )
 
         # None = marker mode off; [] = marker mode active
@@ -290,10 +330,10 @@ class ExternalCompilerProcessor(CompilerProcessor):
         quadratically across the aliyot and inflated the parallel humash to 377MB.
         """
         context = self.linear_data.processing_context[-1]
-        if context['before_start']:
+        if context["before_start"]:
             return False
-        if context['after_end']:
-            return bool(context['include_tail_after_end'])
+        if context["after_end"]:
+            return bool(context["include_tail_after_end"])
         return True
 
     def _process_element_as_marker(
@@ -334,18 +374,20 @@ class ExternalCompilerProcessor(CompilerProcessor):
         movable, opening = [], []
         if annotations:
             for note in annotations:
-                (opening if note.get("type") in RUBRIC_NOTE_TYPES else movable).append(note)
+                (opening if note.get("type") in RUBRIC_NOTE_TYPES else movable).append(
+                    note
+                )
         if opening:
             # Original leading text must follow the apparatus, just as child insertion
             # in the ordinary compiler moves element.text behind the inserted notes.
-            opening[-1].tail = (opening[-1].tail or '') + (start_marker.tail or '')
+            opening[-1].tail = (opening[-1].tail or "") + (start_marker.tail or "")
             start_marker.tail = None
             result.extend(opening)
 
         for child in self._reading_children(element):
             is_external_transclude = (
                 child.tag == f"{{{JLPTEI_NAMESPACE}}}transclude"
-                and transclusion_type_of(child) == 'external'
+                and transclusion_type_of(child) == "external"
             )
             if is_external_transclude:
                 child_context = self._update_processing_context_before(child)
@@ -382,7 +424,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     suspend.set(f"{{{p_ns}}}suspend", sid)
                     result.append(suspend)
 
-                transcluded = self._transclude(child, type_override='external')
+                transcluded = self._transclude(child, type_override="external")
                 if transcluded is not None:
                     result.append(transcluded)
 
@@ -400,7 +442,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 self._update_processing_context_after(child)
 
                 if child.tail and result and self._tail_is_in_range():
-                    result[-1].tail = (result[-1].tail or '') + child.tail
+                    result[-1].tail = (result[-1].tail or "") + child.tail
                 self._flush_closers_due(result)
             else:
                 child_result = self._process_element(child, root)
@@ -411,7 +453,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
                         pass
                     elif child_result:
                         last = child_result[-1]
-                        last.tail = (last.tail or '') + child.tail
+                        last.tail = (last.tail or "") + child.tail
                     else:
                         # A child that compiles to nothing (a comment, a stripped j:conditional)
                         # still leaves its tail behind as document text.
@@ -420,11 +462,13 @@ class ExternalCompilerProcessor(CompilerProcessor):
 
         self.marker_stack.pop()
 
-        if movable and not place_structural_annotations_in_stream(result, start_marker, movable):
+        if movable and not place_structural_annotations_in_stream(
+            result, start_marker, movable
+        ):
             # Nothing of the element's own to anchor on — an empty block, or one whose
             # whole content is a transclusion. Keep the apparatus at the opening.
             holder = opening[-1] if opening else start_marker
-            movable[-1].tail = (movable[-1].tail or '') + (holder.tail or '')
+            movable[-1].tail = (movable[-1].tail or "") + (holder.tail or "")
             holder.tail = None
             index = result.index(holder) + 1
             result[index:index] = movable
@@ -470,7 +514,6 @@ class ExternalCompilerProcessor(CompilerProcessor):
             p_resume = el.get(f"{{{p_ns}}}resume")
 
             if boundary is not None and (split_at is None or boundary in split_at):
-
                 # Close current sub-segment: emit suspends LIFO (carry TEI/XML attrs)
                 for item in reversed(open_stack):
                     s = etree.Element(item["tag"], nsmap=ns_map)
@@ -494,11 +537,13 @@ class ExternalCompilerProcessor(CompilerProcessor):
             # At a structural end, the resumed carrier closes before its tail, so
             # text following the bounded unit belongs to the new continuation row.
             if p_start or p_resume:
-                open_stack.append({
-                    "id": p_start or p_resume,
-                    "tag": el.tag,
-                    "attrs": _carrier_attrs_from_marker_el(el, p_ns),
-                })
+                open_stack.append(
+                    {
+                        "id": p_start or p_resume,
+                        "tag": el.tag,
+                        "attrs": _carrier_attrs_from_marker_el(el, p_ns),
+                    }
+                )
             elif p_end or p_suspend:
                 open_stack = [x for x in open_stack if x["id"] != (p_end or p_suspend)]
 
@@ -526,14 +571,16 @@ class ExternalCompilerProcessor(CompilerProcessor):
         boundaries. Returns a list: [p:parallel, p:transclude, p:parallel, ...].
         """
         p_ns = PROCESSING_NAMESPACE
-        xml_lang = '{http://www.w3.org/XML/1998/namespace}lang'
+        xml_lang = "{http://www.w3.org/XML/1998/namespace}lang"
 
         def split_at_transcludes(elements):
             segments = [[]]
             transcludes = []
             for el in elements:
-                if (el.tag == f"{{{p_ns}}}transclude"
-                        and transclusion_type_of(el) == 'external'):
+                if (
+                    el.tag == f"{{{p_ns}}}transclude"
+                    and transclusion_type_of(el) == "external"
+                ):
                     transcludes.append(el)
                     segments.append([])
                 else:
@@ -595,13 +642,19 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     "(%s beside %s) and so share no alignment division; setting each "
                     "beside the other as a single row. Give both sides a common corresp "
                     "to align them more finely.",
-                    prim_src[0], prim_src[1], par_src[0], par_src[1],
-                    min(prim_corresps, key=str), min(par_corresps, key=str),
+                    prim_src[0],
+                    prim_src[1],
+                    par_src[0],
+                    par_src[1],
+                    min(prim_corresps, key=str),
+                    min(par_corresps, key=str),
                 )
             prim_sub = ExternalCompilerProcessor._split_at_milestones(
-                prim_flat, ns_map, split_at)
+                prim_flat, ns_map, split_at
+            )
             par_sub = ExternalCompilerProcessor._split_at_milestones(
-                par_flat, ns_map, split_at)
+                par_flat, ns_map, split_at
+            )
 
             def by_key(segments, source):
                 """The segments by alignment key. A key repeated in one stream (a refrain
@@ -615,7 +668,11 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     elif c is not None and els:
                         logger.warning(
                             "parallel: %s/%s carries the alignment key %s more than once; "
-                            "only its first segment is set in parallel", source[0], source[1], c)
+                            "only its first segment is set in parallel",
+                            source[0],
+                            source[1],
+                            c,
+                        )
                 return found
 
             prim_by_c = by_key(prim_sub, prim_src)
@@ -652,17 +709,25 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 q_elems = par_by_c.get(c, [])
                 if not p_elems and not q_elems:
                     continue
-                rows.append(make_parallel(
-                    column_order,
-                    make_item("primary", prim_lang, prim_src[0], prim_src[1], p_elems),
-                    make_item("parallel", par_lang, par_src[0], par_src[1], q_elems),
-                ))
+                rows.append(
+                    make_parallel(
+                        column_order,
+                        make_item(
+                            "primary", prim_lang, prim_src[0], prim_src[1], p_elems
+                        ),
+                        make_item(
+                            "parallel", par_lang, par_src[0], par_src[1], q_elems
+                        ),
+                    )
+                )
             return rows
 
         def transclude_key(transclude_el):
             """What a transclusion takes, whichever project it takes it from."""
-            return (split_project(transclude_el.get('target') or '')[0],
-                    split_project(transclude_el.get('targetEnd') or '')[0])
+            return (
+                split_project(transclude_el.get("target") or "")[0],
+                split_project(transclude_el.get("targetEnd") or "")[0],
+            )
 
         def pair_transcludes(prim_ts, par_ts):
             """(i, j) for each primary transclusion paired, in order, with a parallel one.
@@ -677,8 +742,11 @@ class ExternalCompilerProcessor(CompilerProcessor):
             prim_keys = [transclude_key(t) for t in prim_ts]
             par_keys = [transclude_key(t) for t in par_ts]
             matcher = difflib.SequenceMatcher(None, prim_keys, par_keys, autojunk=False)
-            anchors = [(block.a + k, block.b + k)
-                       for block in matcher.get_matching_blocks() for k in range(block.size)]
+            anchors = [
+                (block.a + k, block.b + k)
+                for block in matcher.get_matching_blocks()
+                for k in range(block.size)
+            ]
             pairs = []
             i0 = j0 = 0
             for i, j in anchors + [(len(prim_ts), len(par_ts))]:
@@ -688,9 +756,16 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     # A shared namespace or similar spelling is not correspondence.
                     # Without range ends, an ancestor can represent a coarser division
                     # of the same text. Arbitrary ranges need exact identity instead.
-                    if (not left[1] and not right[1] and left[0] and right[0]
-                            and (left[0].startswith(right[0] + "/")
-                                 or right[0].startswith(left[0] + "/"))):
+                    if (
+                        not left[1]
+                        and not right[1]
+                        and left[0]
+                        and right[0]
+                        and (
+                            left[0].startswith(right[0] + "/")
+                            or right[0].startswith(left[0] + "/")
+                        )
+                    ):
                         pairs.append((i0 + k, j0 + k))
                 if i < len(prim_ts):
                     pairs.append((i, j))
@@ -718,8 +793,11 @@ class ExternalCompilerProcessor(CompilerProcessor):
             inner = assemble(
                 list(prim_t) if prim_t is not None else [],
                 list(par_t) if par_t is not None else [],
-                source_of(prim_t, *prim_src), source_of(par_t, *par_src),
-                lang_of(prim_t, prim_lang), lang_of(par_t, par_lang))
+                source_of(prim_t, *prim_src),
+                source_of(par_t, *par_src),
+                lang_of(prim_t, prim_lang),
+                lang_of(par_t, par_lang),
+            )
             for child in inner:
                 combined.append(child)
             return combined
@@ -729,8 +807,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
             parallel_segments, parallel_transcludes = split_at_transcludes(par_flat)
 
             def rows(prim_elements, par_elements):
-                return make_rows(prim_elements, par_elements, prim_src, par_src,
-                                 prim_lang, par_lang)
+                return make_rows(
+                    prim_elements, par_elements, prim_src, par_src, prim_lang, par_lang
+                )
 
             def joined(prim_t, par_t):
                 return combine(prim_t, par_t, prim_src, par_src, prim_lang, par_lang)
@@ -748,29 +827,45 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     logger.warning(
                         "parallel: %s/%s transcludes %s, which %s/%s has no counterpart of; "
                         "it is set without a parallel column",
-                        prim_src[0], prim_src[1], primary_transcludes[k].get('target'),
-                        par_src[0], par_src[1])
+                        prim_src[0],
+                        prim_src[1],
+                        primary_transcludes[k].get("target"),
+                        par_src[0],
+                        par_src[1],
+                    )
                     output.append(joined(primary_transcludes[k], None))
                     output.extend(rows(primary_segments[k + 1], []))
                 for k in range(j0, j):
                     logger.warning(
                         "parallel: %s/%s transcludes %s, which %s/%s has no counterpart of; "
                         "it is set without a primary column",
-                        par_src[0], par_src[1], parallel_transcludes[k].get('target'),
-                        prim_src[0], prim_src[1])
+                        par_src[0],
+                        par_src[1],
+                        parallel_transcludes[k].get("target"),
+                        prim_src[0],
+                        prim_src[1],
+                    )
                     output.append(joined(None, parallel_transcludes[k]))
                     output.extend(rows([], parallel_segments[k + 1]))
                 if i < len(primary_transcludes):
-                    output.append(joined(primary_transcludes[i], parallel_transcludes[j]))
+                    output.append(
+                        joined(primary_transcludes[i], parallel_transcludes[j])
+                    )
                 i0, j0 = i + 1, j + 1
             return output
 
         return assemble(
-            primary, parallel,
-            (primary_project, primary_file), (parallel_project, parallel_file),
-            primary_lang, parallel_lang)
+            primary,
+            parallel,
+            (primary_project, primary_file),
+            (parallel_project, parallel_file),
+            primary_lang,
+            parallel_lang,
+        )
 
-    def _resolve_parallel_range(self, target: str, target_end: str | None, parallel_project: str):
+    def _resolve_parallel_range(
+        self, target: str, target_end: str | None, parallel_project: str
+    ):
         """Resolve a parallel URN to (project, file_name, from_start, to_end, include_tail).
 
         Resolved as the primary is (`_get_start_and_end_from_ranges`), within
@@ -782,37 +877,61 @@ class ExternalCompilerProcessor(CompilerProcessor):
         Returns None if the URN cannot be resolved in parallel_project.
         """
         parallel_target = self._build_parallel_urn(target, parallel_project)
-        parallel_end = (self._build_parallel_urn(target_end, parallel_project)
-                        if target_end is not None else None)
+        parallel_end = (
+            self._build_parallel_urn(target_end, parallel_project)
+            if target_end is not None
+            else None
+        )
         try:
             resolved = self._get_start_and_end_from_ranges(
-                parallel_target, parallel_end, project_priority=[parallel_project])
+                parallel_target, parallel_end, project_priority=[parallel_project]
+            )
         except UnresolvedTarget as unresolved:
             # The usual case: this project does not carry the text at all.
-            logger.debug("parallel: %s has no column for %s: %s",
-                         parallel_project, parallel_target, unresolved)
+            logger.debug(
+                "parallel: %s has no column for %s: %s",
+                parallel_project,
+                parallel_target,
+                unresolved,
+            )
             return None
         except Exception:
             logger.warning(
                 "parallel: could not resolve %s in project %s; that project contributes no "
-                "parallel column here", parallel_target, parallel_project, exc_info=True)
+                "parallel column here",
+                parallel_target,
+                parallel_project,
+                exc_info=True,
+            )
             return None
         end = resolved.end
-        return (resolved.start.project, resolved.start.file_name, resolved.start.element_path,
-                end.end_element_path or end.element_path, end.end_includes_tail)
+        return (
+            resolved.start.project,
+            resolved.start.file_name,
+            resolved.start.element_path,
+            end.end_element_path or end.element_path,
+            end.end_includes_tail,
+        )
 
-    def _transclude_parallel(self, element: ElementBase, transclude_range: ResolvedUrnRange, transclusion_type: str) -> ElementBase | None:
+    def _transclude_parallel(
+        self,
+        element: ElementBase,
+        transclude_range: ResolvedUrnRange,
+        transclusion_type: str,
+    ) -> ElementBase | None:
         """Compile a transclusion in parallel mode, returning p:transclude(p:parallel(...)).
 
         Returns None if no parallel project resolves, signalling caller to fall back.
         """
-        target = element.get('target')
-        target_end = element.get('targetEnd')
+        target = element.get("target")
+        target_end = element.get("targetEnd")
 
         primary_project = transclude_range.start.project
         primary_file = transclude_range.start.file_name
         primary_start = transclude_range.start.element_path
-        primary_end = transclude_range.end.end_element_path or transclude_range.end.element_path
+        primary_end = (
+            transclude_range.end.end_element_path or transclude_range.end.element_path
+        )
         include_tail = transclude_range.end.end_includes_tail
 
         with self._parallel_sub_compilation():
@@ -833,14 +952,19 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     continue
                 p_project, p_file, p_start, p_end, p_tail = resolved
                 try:
-                    with self._printed_annotations_rollback(), self._parallel_priority(p_project):
+                    with (
+                        self._printed_annotations_rollback(),
+                        self._parallel_priority(p_project),
+                    ):
                         parallel_proc = ExternalCompilerProcessor(
-                            p_project, p_file,
+                            p_project,
+                            p_file,
                             from_start=p_start,
                             to_end=p_end,
                             include_tail_after_end=p_tail,
                             linear_data=self.linear_data,
-                            reference_database=self._refdb)
+                            reference_database=self._refdb,
+                        )
                         parallel_proc.marker_stack = []
                         parallel_result = parallel_proc.process()
                         if not _has_parallel_content(parallel_result):
@@ -855,46 +979,65 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     logger.warning(
                         "parallel: compiling %s/%s as the parallel column for %s failed; "
                         "trying the next configured parallel project",
-                        p_project, p_file, target, exc_info=True)
+                        p_project,
+                        p_file,
+                        target,
+                        exc_info=True,
+                    )
                     continue
 
             if parallel_result is not None:
                 with self._primary_annotations(parallel_project):
                     primary_proc = ExternalCompilerProcessor(
-                        primary_project, primary_file,
+                        primary_project,
+                        primary_file,
                         from_start=primary_start,
                         to_end=primary_end,
                         include_tail_after_end=include_tail,
                         linear_data=self.linear_data,
-                        reference_database=self._refdb)
+                        reference_database=self._refdb,
+                    )
                     primary_proc.marker_stack = []
-                    with self._transclusion_guard(primary_project, primary_file, primary_start,
-                                                  primary_end, target):
+                    with self._transclusion_guard(
+                        primary_project,
+                        primary_file,
+                        primary_start,
+                        primary_end,
+                        target,
+                    ):
                         primary_result = primary_proc.process()
 
         if parallel_result is None:
             return None
 
         assembled = self._assemble_parallel_streams(
-            primary_result, primary_proc.root_language,
-            primary_project, primary_file,
-            parallel_result, parallel_proc.root_language,
-            parallel_project, parallel_file,
+            primary_result,
+            primary_proc.root_language,
+            primary_project,
+            primary_file,
+            parallel_result,
+            parallel_proc.root_language,
+            parallel_project,
+            parallel_file,
             str(self.linear_data.parallel_column_order),
             self.ns_map,
         )
 
-        processing_element = etree.Element(f"{{{PROCESSING_NAMESPACE}}}transclude", nsmap=self.ns_map)
-        processing_element.set('target', target)
+        processing_element = etree.Element(
+            f"{{{PROCESSING_NAMESPACE}}}transclude", nsmap=self.ns_map
+        )
+        processing_element.set("target", target)
         if target_end:
-            processing_element.set('targetEnd', target_end)
-        processing_element.set('type', transclusion_type)
+            processing_element.set("targetEnd", target_end)
+        processing_element.set("type", transclusion_type)
         processing_element.set(f"{{{PROCESSING_NAMESPACE}}}project", primary_project)
         processing_element.set(f"{{{PROCESSING_NAMESPACE}}}file_name", primary_file)
 
         context_lang = self._get_in_scope_language(element)
         if primary_proc.root_language and context_lang != primary_proc.root_language:
-            processing_element.set('{http://www.w3.org/XML/1998/namespace}lang', primary_proc.root_language)
+            processing_element.set(
+                "{http://www.w3.org/XML/1998/namespace}lang", primary_proc.root_language
+            )
 
         for child in assembled:
             processing_element.append(child)
@@ -919,7 +1062,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
         """Leave the successfully selected column's enabled apparatus on that side."""
         saved = self.linear_data.annotation_projects
         try:
-            self.linear_data.annotation_projects = [p for p in saved if p != parallel_project]
+            self.linear_data.annotation_projects = [
+                p for p in saved if p != parallel_project
+            ]
             yield
         finally:
             self.linear_data.annotation_projects = saved
@@ -932,12 +1077,15 @@ class ExternalCompilerProcessor(CompilerProcessor):
         saved_annotations = self.linear_data.annotation_projects
         try:
             column_priority = [parallel_project] + [
-                project for project in self.linear_data.parallel_projects
-                if project != parallel_project]
+                project
+                for project in self.linear_data.parallel_projects
+                if project != parallel_project
+            ]
             self.linear_data.project_priority = column_priority
             self.linear_data.instruction_priority = column_priority
             self.linear_data.annotation_projects = [
-                p for p in saved_annotations if p == parallel_project]
+                p for p in saved_annotations if p == parallel_project
+            ]
             yield
         finally:
             self.linear_data.project_priority = saved_priority
@@ -952,18 +1100,22 @@ class ExternalCompilerProcessor(CompilerProcessor):
         Returns None if the document declares neither.
         """
         body_div = self.root_tree.find(
-            f"{{{TEI_NS}}}text/{{{TEI_NS}}}body/{{{TEI_NS}}}div")
-        if body_div is not None and body_div.get('corresp'):
-            return body_div.get('corresp')
+            f"{{{TEI_NS}}}text/{{{TEI_NS}}}body/{{{TEI_NS}}}div"
+        )
+        if body_div is not None and body_div.get("corresp"):
+            return body_div.get("corresp")
 
         idno = self.root_tree.find(
-            f"{{{TEI_NS}}}teiHeader//{{{TEI_NS}}}idno[@type='urn']")
+            f"{{{TEI_NS}}}teiHeader//{{{TEI_NS}}}idno[@type='urn']"
+        )
         if idno is not None and idno.text:
             return split_project(idno.text.strip())[0]
 
         return None
 
-    def _select_root_parallel_project(self, excluded: set[str] | None = None) -> tuple[str, str] | None:
+    def _select_root_parallel_project(
+        self, excluded: set[str] | None = None
+    ) -> tuple[str, str] | None:
         """Pick the project holding this document's counterpart, as (project, file_name).
 
         Correspondence is decided by URN, not by file name: two documents pair up only when
@@ -981,7 +1133,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
             logger.warning(
                 "parallel: %s/%s declares no URN, so no parallel counterpart can be "
                 "identified; falling back to per-transclusion parallels",
-                self.project, self.file_name)
+                self.project,
+                self.file_name,
+            )
             return None
 
         for proj in self.linear_data.parallel_projects:
@@ -990,24 +1144,34 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 continue
             try:
                 resolved = self._urn_resolver.resolve_range(
-                    self._build_parallel_urn(root_urn, proj))
+                    self._build_parallel_urn(root_urn, proj)
+                )
             except Exception:
                 logger.warning(
-                    "parallel: resolving %s in project %s failed", root_urn, proj,
-                    exc_info=True)
+                    "parallel: resolving %s in project %s failed",
+                    root_urn,
+                    proj,
+                    exc_info=True,
+                )
                 continue
             if not resolved:
                 continue
             match = resolved[0]
-            file_name = (match.start.file_name
-                         if isinstance(match, ResolvedUrnRange) else match.file_name)
+            file_name = (
+                match.start.file_name
+                if isinstance(match, ResolvedUrnRange)
+                else match.file_name
+            )
             return proj, file_name
 
         logger.warning(
             "parallel: %s (%s/%s) has no counterpart in any configured parallel project "
             "(%s); falling back to per-transclusion parallels",
-            root_urn, self.project, self.file_name,
-            ", ".join(self.linear_data.parallel_projects) or "none")
+            root_urn,
+            self.project,
+            self.file_name,
+            ", ".join(self.linear_data.parallel_projects) or "none",
+        )
         return None
 
     def _process_parallel_root(self) -> list[ElementBase] | None:
@@ -1028,11 +1192,16 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 parallel_project, parallel_file = selected
                 tried.add(parallel_project)
                 try:
-                    with self._printed_annotations_rollback(), self._parallel_priority(parallel_project):
+                    with (
+                        self._printed_annotations_rollback(),
+                        self._parallel_priority(parallel_project),
+                    ):
                         parallel_proc = ExternalCompilerProcessor(
-                            parallel_project, parallel_file,
+                            parallel_project,
+                            parallel_file,
                             linear_data=self.linear_data,
-                            reference_database=self._refdb)
+                            reference_database=self._refdb,
+                        )
                         parallel_proc.marker_stack = []
                         parallel_result = parallel_proc.process()
                         if not _has_parallel_content(parallel_result):
@@ -1043,8 +1212,12 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     logger.warning(
                         "parallel: compiling %s/%s as the parallel column for %s/%s failed; "
                         "falling back to per-transclusion parallels",
-                        parallel_project, parallel_file, self.project, self.file_name,
-                        exc_info=True)
+                        parallel_project,
+                        parallel_file,
+                        self.project,
+                        self.file_name,
+                        exc_info=True,
+                    )
                     parallel_result = None
 
                 if parallel_result is not None:
@@ -1054,9 +1227,11 @@ class ExternalCompilerProcessor(CompilerProcessor):
             if parallel_result is not None:
                 with self._primary_annotations(parallel_project):
                     primary_proc = ExternalCompilerProcessor(
-                        self.project, self.file_name,
+                        self.project,
+                        self.file_name,
                         linear_data=self.linear_data,
-                        reference_database=self._refdb)
+                        reference_database=self._refdb,
+                    )
                     primary_proc.marker_stack = []
                     primary_result = primary_proc.process()
 
@@ -1074,10 +1249,14 @@ class ExternalCompilerProcessor(CompilerProcessor):
             return result
 
         assembled = self._assemble_parallel_streams(
-            _body_children(primary_result), primary_proc.root_language,
-            self.project, self.file_name,
-            _body_children(parallel_result), parallel_proc.root_language,
-            parallel_project, parallel_file,
+            _body_children(primary_result),
+            primary_proc.root_language,
+            self.project,
+            self.file_name,
+            _body_children(parallel_result),
+            parallel_proc.root_language,
+            parallel_project,
+            parallel_file,
             str(self.linear_data.parallel_column_order),
             self.ns_map,
         )
@@ -1104,21 +1283,25 @@ class ExternalCompilerProcessor(CompilerProcessor):
 
         if primary_result:
             self._mark_file_source(
-                primary_result[0], enclosing=self._enclosing_source(own_frame_on_stack=False))
+                primary_result[0],
+                enclosing=self._enclosing_source(own_frame_on_stack=False),
+            )
         return primary_result
 
     # ── Standard compiler overrides ─────────────────────────────────────────
 
-    def _update_processing_context_before(self, element: ElementBase) -> _ProcessingContext:
+    def _update_processing_context_before(
+        self, element: ElementBase
+    ) -> _ProcessingContext:
         """
         Update the processing context for the given element, before the element has been processed.
         """
         context = self.linear_data.processing_context[-1]
 
         # always reset the include_tail_after_end flag
-        context['include_tail_after_end'] = False
+        context["include_tail_after_end"] = False
 
-        context['element_path'] = element.getroottree().getpath(element)
+        context["element_path"] = element.getroottree().getpath(element)
         # Possible contexts:
         #    before the deepest common ancestor has been reached, RECURSE
         #    deepest common ancestor has been reached,
@@ -1130,8 +1313,8 @@ class ExternalCompilerProcessor(CompilerProcessor):
         #           after start? COPY_AND_RECURSE
         #    after end, SKIP
 
-        if context['after_end']:
-            context['command'] = _ProcessingCommand.SKIP
+        if context["after_end"]:
+            context["command"] = _ProcessingCommand.SKIP
             return context
 
         corresp = element.attrib.get("corresp", "")
@@ -1140,36 +1323,41 @@ class ExternalCompilerProcessor(CompilerProcessor):
         # is start
         if corresp or xml_id:
             if element is self.start_element:
-                context['before_start'] = False
-                context['command'] = _ProcessingCommand.COPY_AND_RECURSE
+                context["before_start"] = False
+                context["command"] = _ProcessingCommand.COPY_AND_RECURSE
                 self._open_scopes_at_start()
                 return context
 
         # is after start?
-        if context['before_start']:
+        if context["before_start"]:
             if element is self.deepest_common_ancestor:
-                context['inside_deepest_common_ancestor'] = True
-                context['command'] = _ProcessingCommand.COPY_ELEMENT_AND_RECURSE
+                context["inside_deepest_common_ancestor"] = True
+                context["command"] = _ProcessingCommand.COPY_ELEMENT_AND_RECURSE
                 return context
-            elif context['inside_deepest_common_ancestor'] and element in self.start_ancestors:
+            elif (
+                context["inside_deepest_common_ancestor"]
+                and element in self.start_ancestors
+            ):
                 # Skeleton copies exist to rebuild the start element's ancestor chain, and
                 # nothing else. Copying every element that merely precedes the start left an
                 # empty shell of each one -- including verse milestones, which then printed
                 # spurious verse numbers and broke parallel alignment (#51).
-                context['command'] = _ProcessingCommand.COPY_ELEMENT_AND_RECURSE
+                context["command"] = _ProcessingCommand.COPY_ELEMENT_AND_RECURSE
                 return context
             elif self._is_boundary_container_milestone(element):
-                context['command'] = _ProcessingCommand.COPY_AND_RECURSE
+                context["command"] = _ProcessingCommand.COPY_AND_RECURSE
                 return context
             else:
-                context['command'] = _ProcessingCommand.RECURSE
+                context["command"] = _ProcessingCommand.RECURSE
                 return context
 
         # must be after start and before end
-        context['command'] = _ProcessingCommand.COPY_AND_RECURSE
+        context["command"] = _ProcessingCommand.COPY_AND_RECURSE
         return context
 
-    def _update_processing_context_after(self, element: ElementBase) -> _ProcessingContext:
+    def _update_processing_context_after(
+        self, element: ElementBase
+    ) -> _ProcessingContext:
         """
         Update the processing context for the given element, after the element has been processed.
         """
@@ -1178,35 +1366,47 @@ class ExternalCompilerProcessor(CompilerProcessor):
         # A single-point range (start == end == deepest_common_ancestor) must still close here,
         # since there is no deeper element for the end-element check below to ever run against.
         is_end_element = (
-            not context['before_start']
-            and not context['after_end']
+            not context["before_start"]
+            and not context["after_end"]
             and element is self.end_element
         )
         if is_end_element:
-            context['after_end'] = True
+            context["after_end"] = True
             # The scopes the range ends inside close where it ends, innermost first.
             self._closers_due = [
-                self._closer_for(xml_id) for xml_id in reversed(self._scopes_open_in_range)]
+                self._closer_for(xml_id)
+                for xml_id in reversed(self._scopes_open_in_range)
+            ]
             self._scopes_open_in_range = []
 
         if element is self.deepest_common_ancestor:
-            context['inside_deepest_common_ancestor'] = False
-            context["include_tail_after_end"] = self.include_tail_after_end if is_end_element else False
+            context["inside_deepest_common_ancestor"] = False
+            context["include_tail_after_end"] = (
+                self.include_tail_after_end if is_end_element else False
+            )
             return context
 
         # always reset the include_tail_after_end flag except for the one case where we are processing the end element
-        context["include_tail_after_end"] = self.include_tail_after_end if is_end_element else False
+        context["include_tail_after_end"] = (
+            self.include_tail_after_end if is_end_element else False
+        )
 
-        context['element_path'] = None
+        context["element_path"] = None
         return context
 
-    def _process_element(self, element: ElementBase, root: ElementBase | None = None) -> list[ElementBase]:
+    def _process_element(
+        self, element: ElementBase, root: ElementBase | None = None
+    ) -> list[ElementBase]:
         # The final parallel tree no longer contains all source ancestors. Carry
         # their logical heading depth while recursing, including across files.
         depth = self.linear_data.heading_depth
-        headed = (element.tag == f"{{{TEI_NS}}}div"
-                  and element.find(f"{{{TEI_NS}}}head") is not None)
-        before_start = self.linear_data.processing_context[-1].get('before_start', False)
+        headed = (
+            element.tag == f"{{{TEI_NS}}}div"
+            and element.find(f"{{{TEI_NS}}}head") is not None
+        )
+        before_start = self.linear_data.processing_context[-1].get(
+            "before_start", False
+        )
         if headed and (not before_start or element is self.start_element):
             self.linear_data.heading_depth = depth + 1
         try:
@@ -1219,7 +1419,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
             self._markers_at_start = []
         return result
 
-    def _process_element_with_heading_depth(self, element: ElementBase, root: ElementBase | None = None) -> list[ElementBase]:
+    def _process_element_with_heading_depth(
+        self, element: ElementBase, root: ElementBase | None = None
+    ) -> list[ElementBase]:
         """
         Process the given element and return the list of processed elements.
         """
@@ -1255,7 +1457,8 @@ class ExternalCompilerProcessor(CompilerProcessor):
             # itself (a milestone range ends on the last element before the next
             # milestone), and the update is what settles which scopes the end leaves open.
             placed = self._place_conditional_marker(
-                element, conditional_copy, context['before_start'])
+                element, conditional_copy, context["before_start"]
+            )
             self._update_processing_context_after(element)
             return placed
 
@@ -1285,9 +1488,14 @@ class ExternalCompilerProcessor(CompilerProcessor):
         # Marker mode retains the start's ancestor chain for suspend/resume,
         # but pre-range siblings must not leave empty paragraph or line markers.
         # Those reconstruct as visible blank lines in poetry exports.
-        if (self.marker_stack is not None and element.tag in STRUCTURAL_BLOCKS
-                and (context["command"] != _ProcessingCommand.RECURSE
-                     or element in self.start_ancestors)):
+        if (
+            self.marker_stack is not None
+            and element.tag in STRUCTURAL_BLOCKS
+            and (
+                context["command"] != _ProcessingCommand.RECURSE
+                or element in self.start_ancestors
+            )
+        ):
             result = self._process_element_as_marker(
                 element,
                 root,
@@ -1313,17 +1521,26 @@ class ExternalCompilerProcessor(CompilerProcessor):
             processed.append(copied)
             append_to = copied
 
-        if element.tag == f"{{{TEI_NS}}}head" and context["command"] != _ProcessingCommand.RECURSE:
-            copied.set(f"{{{PROCESSING_NAMESPACE}}}heading-level", str(max(1, self.linear_data.heading_depth)))
+        if (
+            element.tag == f"{{{TEI_NS}}}head"
+            and context["command"] != _ProcessingCommand.RECURSE
+        ):
+            copied.set(
+                f"{{{PROCESSING_NAMESPACE}}}heading-level",
+                str(max(1, self.linear_data.heading_depth)),
+            )
 
         for child in self._reading_children(element):
             child_result = self._process_element(child, root)
             append_to.extend(child_result)
             if (
                 context["command"] == _ProcessingCommand.COPY_AND_RECURSE
-                or context["include_tail_after_end"]):
+                or context["include_tail_after_end"]
+            ):
                 # Only copy tail if we're not after the end marker
-                if child.tail and (context["include_tail_after_end"] or not context['after_end']):
+                if child.tail and (
+                    context["include_tail_after_end"] or not context["after_end"]
+                ):
                     if child_result and self._should_skip_conditional_content():
                         # Text inside a false scope. The child itself is skipped, but a range
                         # starting here leaves the markers of the scopes open around it.
@@ -1347,27 +1564,45 @@ class ExternalCompilerProcessor(CompilerProcessor):
             # at this context's ids.
             processed = self._rewrite_ids(processed)
 
-        if annotation_command == _AnnotationCommand.INSERT and element.tag == f"{{{TEI_NS}}}milestone":
+        if (
+            annotation_command == _AnnotationCommand.INSERT
+            and element.tag == f"{{{TEI_NS}}}milestone"
+        ):
             # Keep apparatus with its opening milestone until the entire source
             # span is compiled, then place it at the end before parallel splitting.
-            copied.extend(note for note in annotations if note.get("type") not in RUBRIC_NOTE_TYPES)
+            copied.extend(
+                note
+                for note in annotations
+                if note.get("type") not in RUBRIC_NOTE_TYPES
+            )
             # Rubrics belong before the addressed words, inside their new row.
-            processed.extend(note for note in annotations if note.get("type") in RUBRIC_NOTE_TYPES)
+            processed.extend(
+                note for note in annotations if note.get("type") in RUBRIC_NOTE_TYPES
+            )
         elif annotation_command == _AnnotationCommand.INSERT:
             for annotation in reversed(annotations):
                 # ExternalCompilerProcessor returns a list[Element]; insertion is at the
                 # sequence level, not as a child of an element.
                 processed.insert(0, annotation)
 
-        if annotation_command == _AnnotationCommand.INSERT and element.tag != f"{{{TEI_NS}}}milestone":
+        if (
+            annotation_command == _AnnotationCommand.INSERT
+            and element.tag != f"{{{TEI_NS}}}milestone"
+        ):
             # The notes went in at the head of the sequence, ahead of the element's
             # heading and its first alignment boundary. Anchor them on its first words
             # instead, now that their ids have been rewritten as top-level members.
-            movable = [note for note in annotations if note.get("type") not in RUBRIC_NOTE_TYPES]
+            movable = [
+                note
+                for note in annotations
+                if note.get("type") not in RUBRIC_NOTE_TYPES
+            ]
             if movable:
                 for note in movable:
                     processed.remove(note)
-                if not place_structural_annotations(processed, movable, container=processed):
+                if not place_structural_annotations(
+                    processed, movable, container=processed
+                ):
                     for note in reversed(movable):
                         processed.insert(0, note)
 
@@ -1381,11 +1616,16 @@ class ExternalCompilerProcessor(CompilerProcessor):
 
         # Root parallel trigger
         is_root = len(self.linear_data.processing_context) == 0
+
         def _reconstruct_if_needed(processed: list[ElementBase]) -> None:
             if processed and doc_needs_marker_reconstruction(processed[0]):
                 reconstruct_markered_document(processed[0])
 
-        if is_root and self.linear_data.parallel_projects and not self._in_parallel_compilation:
+        if (
+            is_root
+            and self.linear_data.parallel_projects
+            and not self._in_parallel_compilation
+        ):
             processed = self._process_parallel_root()
             if processed is not None:
                 _reconstruct_if_needed(processed)
@@ -1408,25 +1648,37 @@ class ExternalCompilerProcessor(CompilerProcessor):
         # stage -- which groups on p:parallel among the top-level nodes -- never saw a single
         # block, emitted no \begin{pairs}, and ran both columns together into one numbered
         # stream.
-        if is_root and self.linear_data.parallel_projects and not self._in_parallel_compilation:
+        if (
+            is_root
+            and self.linear_data.parallel_projects
+            and not self._in_parallel_compilation
+        ):
             if self.marker_stack is None:
                 self.marker_stack = []
 
         # set the root language to the language of the deepest common ancestor if present, else root
         self.root_language = self._get_in_scope_language(
-            self.deepest_common_ancestor if self.deepest_common_ancestor is not None else root)
+            self.deepest_common_ancestor
+            if self.deepest_common_ancestor is not None
+            else root
+        )
 
-        with self._conditional_settings_checkpoint(), self._processing_frame(_ProcessingContext(
-                project=self.project,
-                file_name=self.file_name,
-                from_start=self.from_start,
-                to_end=self.to_end,
-                before_start=self.from_start is not None,
-                after_end=False,  # We haven't processed anything yet, so we're not after end
-                include_tail_after_end=False,
-                command=_ProcessingCommand.RECURSE,
-                inside_deepest_common_ancestor=False,
-        )):
+        with (
+            self._conditional_settings_checkpoint(),
+            self._processing_frame(
+                _ProcessingContext(
+                    project=self.project,
+                    file_name=self.file_name,
+                    from_start=self.from_start,
+                    to_end=self.to_end,
+                    before_start=self.from_start is not None,
+                    after_end=False,  # We haven't processed anything yet, so we're not after end
+                    include_tail_after_end=False,
+                    command=_ProcessingCommand.RECURSE,
+                    inside_deepest_common_ancestor=False,
+                )
+            ),
+        ):
             processed = self._process_element(root, root)
             # Owed only when the range ended on the root itself, with no parent loop
             # to place them in.
@@ -1438,7 +1690,8 @@ class ExternalCompilerProcessor(CompilerProcessor):
         # so that get_file_references() can find source files for metadata extraction
         if self.from_start is None and processed:
             self._mark_file_source(
-                processed[0], enclosing=self._enclosing_source(own_frame_on_stack=False))
+                processed[0], enclosing=self._enclosing_source(own_frame_on_stack=False)
+            )
 
         # Only the outermost compilation reconstructs. A parallel sub-compilation also sees an
         # empty processing context, so `is_root` alone would reconstruct its raw marker stream

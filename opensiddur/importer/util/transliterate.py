@@ -43,11 +43,35 @@ VOWELS = {
 }
 
 #: Letters whose sound the dagesh changes: (with it, without it).
-BEGADKEFAT = {"ב": ("b", "v"), "כ": ("k", "kh"), "ך": ("k", "kh"), "פ": ("p", "f"), "ף": ("p", "f")}
+BEGADKEFAT = {
+    "ב": ("b", "v"),
+    "כ": ("k", "kh"),
+    "ך": ("k", "kh"),
+    "פ": ("p", "f"),
+    "ף": ("p", "f"),
+}
 CONSONANTS = {
-    "א": "", "ג": "g", "ד": "d", "ה": "h", "ו": "v", "ז": "z", "ח": "ch", "ט": "t", "י": "y",
-    "ל": "l", "מ": "m", "ם": "m", "נ": "n", "ן": "n", "ס": "s", "ע": "", "צ": "tz", "ץ": "tz",
-    "ק": "q", "ר": "r", "ת": "t",
+    "א": "",
+    "ג": "g",
+    "ד": "d",
+    "ה": "h",
+    "ו": "v",
+    "ז": "z",
+    "ח": "ch",
+    "ט": "t",
+    "י": "y",
+    "ל": "l",
+    "מ": "m",
+    "ם": "m",
+    "נ": "n",
+    "ן": "n",
+    "ס": "s",
+    "ע": "",
+    "צ": "tz",
+    "ץ": "tz",
+    "ק": "q",
+    "ר": "r",
+    "ת": "t",
 }
 #: Letters a dagesh never doubles (in heh it is a mappiq).
 NOT_DOUBLED = {"א", "ה", "ע", "ח", "ר"}
@@ -77,8 +101,14 @@ def _letters(word: str) -> list[tuple[str, str]]:
 #: vowel: the article (הַ, הָ, הֶ), מִ (from), שֶׁ (that), and בַּ, כַּ, לַ (the article
 #: merged). A root letter with those vowels (שַׁבָּת, הַלֵּל) is misread, and doubled
 #: names that need it are listed in spellings.yaml.
-PREFIX_VOWELS = {"ה": {"\u05b7", "\u05b8", "\u05b6"}, "מ": {HIRIQ}, "ש": {"\u05b6"},
-                 "ב": {"\u05b7"}, "כ": {"\u05b7"}, "ל": {"\u05b7"}}
+PREFIX_VOWELS = {
+    "ה": {"\u05b7", "\u05b8", "\u05b6"},
+    "מ": {HIRIQ},
+    "ש": {"\u05b6"},
+    "ב": {"\u05b7"},
+    "כ": {"\u05b7"},
+    "ל": {"\u05b7"},
+}
 
 
 def _is_prefix(letter: str, marks: str) -> bool:
@@ -94,7 +124,11 @@ def transliterate_word(word: str) -> str:
         # A prefix on the divine name (לַיהוָה, וַיהוָה): the prefix, then "adonai".
         letter, marks = letters[0]
         vowel = next((VOWELS[m] for m in marks if m in VOWELS), "")
-        return (CONSONANTS.get(letter) or BEGADKEFAT.get(letter, ("", ""))[0]) + vowel + "donai"
+        return (
+            (CONSONANTS.get(letter) or BEGADKEFAT.get(letter, ("", ""))[0])
+            + vowel
+            + "donai"
+        )
     out: list[str] = []
     #: the vowel mark last sounded, or "" after a silent letter
     last_vowel = ""
@@ -110,7 +144,11 @@ def transliterate_word(word: str) -> str:
             # its own, where it is a consonant carrying the o (מִצְוֹת, "mitzvot"; עָוֹן,
             # עֲוֺנֵינוּ, "avon", "avoneinu").
             before = letters[i - 1][1]
-            if vowel_mark in HOLAM and SHEVA not in before and not any(m in VOWELS for m in before):
+            if (
+                vowel_mark in HOLAM
+                and SHEVA not in before
+                and not any(m in VOWELS for m in before)
+            ):
                 out.append("o")
                 last_vowel = vowel_mark
                 continue
@@ -121,7 +159,9 @@ def transliterate_word(word: str) -> str:
         if letter == "י" and i > 0 and not vowel_mark and SHEVA not in marks:
             # A mater lectionis: silent after hiriq and segol, and in qamatz-yod-vav (ָיו,
             # "-av"); "ei" after tsere.
-            final_av = last_vowel == QAMATZ and i == len(letters) - 2 and letters[-1][0] == "ו"
+            final_av = (
+                last_vowel == QAMATZ and i == len(letters) - 2 and letters[-1][0] == "ו"
+            )
             if last_vowel in (HIRIQ, SEGOL) or final_av:
                 last_vowel = ""
                 continue
@@ -137,15 +177,25 @@ def transliterate_word(word: str) -> str:
         else:
             sound = CONSONANTS.get(letter, "")
         after_prefix = i == 1 and _is_prefix(*letters[0])
-        if (dagesh and i > 0 and last_vowel and letter not in NOT_DOUBLED and len(sound) == 1
-                and not after_prefix):
+        if (
+            dagesh
+            and i > 0
+            and last_vowel
+            and letter not in NOT_DOUBLED
+            and len(sound) == 1
+            and not after_prefix
+        ):
             sound += sound
         out.append(sound)
         if vowel_mark:
             out.append(VOWELS[vowel_mark])
             last_vowel = vowel_mark
-        elif SHEVA in marks and (i == 0 or VOCAL_SHEVA_MARK in marks or (dagesh and len(sound) >= 1)
-                                 or (i == 1 and out[:1] == ["u"])):
+        elif SHEVA in marks and (
+            i == 0
+            or VOCAL_SHEVA_MARK in marks
+            or (dagesh and len(sound) >= 1)
+            or (i == 1 and out[:1] == ["u"])
+        ):
             out.append("e")
             last_vowel = SHEVA
         else:
@@ -159,7 +209,9 @@ def transliterate(text: str) -> list[str]:
     return [w for w in (transliterate_word(word) for word in words) if w]
 
 
-def name_from_hebrew(text: str, max_words: int, spellings: Spellings | None = None) -> str:
+def name_from_hebrew(
+    text: str, max_words: int, spellings: Spellings | None = None
+) -> str:
     """A URN path component from the first ``max_words`` words of pointed Hebrew, respelled."""
     words = transliterate(text)[:max_words]
     return respell("_".join(words), spellings or load_spellings())

@@ -32,13 +32,13 @@ def _document(body: str) -> bytes:
 </tei:TEI>'''.encode()
 
 
-OMIT_TAHANUN = '''
+OMIT_TAHANUN = """
   <j:conditional xml:id="c"><tei:fs type="opensiddur:override">
     <tei:f name="omit-tahanun"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
   <tei:p>no tahanun today</tei:p>
-  <j:endConditional target="#c"/>'''
+  <j:endConditional target="#c"/>"""
 
-MAARIV_SECTION = '''
+MAARIV_SECTION = """
   <j:declare xml:id="d"><tei:fs type="opensiddur:service-time">
     <tei:f name="maariv"><tei:binary value="true"/></tei:f></tei:fs></j:declare>
   <j:conditional xml:id="c"><j:any>
@@ -47,10 +47,10 @@ MAARIV_SECTION = '''
   </j:any></j:conditional>
   <tei:p>aloud, or in a minyan</tei:p>
   <j:endConditional target="#c"/>
-  <j:endDeclare target="#d"/>'''
+  <j:endDeclare target="#d"/>"""
 
 
-SEDER_SECTION = '''
+SEDER_SECTION = """
   <j:declare xml:id="d"><tei:fs type="opensiddur:hebrew-date">
     <tei:f name="year"><tei:numeric value="5786"/></tei:f>
     <tei:f name="month"><tei:numeric value="1"/></tei:f>
@@ -59,10 +59,10 @@ SEDER_SECTION = '''
     <tei:f name="yom-tov"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
   <tei:p>on yom tov</tei:p>
   <j:endConditional target="#c"/>
-  <j:endDeclare target="#d"/>'''
+  <j:endDeclare target="#d"/>"""
 
 
-PLACED_SECTION = '''
+PLACED_SECTION = """
   <j:declare xml:id="d"><tei:fs type="opensiddur:location">
     <tei:f name="latitude"><tei:numeric value="31.778"/></tei:f>
     <tei:f name="longitude"><tei:numeric value="35.235"/></tei:f></tei:fs></j:declare>
@@ -70,11 +70,10 @@ PLACED_SECTION = '''
     <tei:f name="yom-tov"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
   <tei:p>on yom tov</tei:p>
   <j:endConditional target="#c"/>
-  <j:endDeclare target="#d"/>'''
+  <j:endDeclare target="#d"/>"""
 
 
 class _Compiling(unittest.TestCase):
-
     def setUp(self):
         reset_linear_data()
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -92,7 +91,6 @@ class _Compiling(unittest.TestCase):
 
 
 class TestStaticDefaults(_Compiling):
-
     def test_print_compiles_the_static_default_in(self):
         root = self._compile(OMIT_TAHANUN, electronic=False)
         self.assertNotIn("no tahanun today", "".join(root.itertext()))
@@ -110,22 +108,25 @@ class TestStaticDefaults(_Compiling):
             linear_data = get_linear_data()
             linear_data.defer_reader_settings = electronic
             CompilerProcessor.load_init_settings(linear_data, [])
-            return {(e.fs_type, e.feature_name, repr(e.value))
-                    for e in linear_data.conditional_settings}
+            return {
+                (e.fs_type, e.feature_name, repr(e.value))
+                for e in linear_data.conditional_settings
+            }
 
         printed, electronic = stack(False), stack(True)
         self.assertEqual(
             {entry for entry in printed if is_reader_supplied(entry[0])} | electronic,
-            printed)
+            printed,
+        )
         self.assertFalse(any(is_reader_supplied(entry[0]) for entry in electronic))
         self.assertIn("opensiddur:override", {entry[0] for entry in printed})
 
 
-ANNUAL_HAFTARAH = '''
+ANNUAL_HAFTARAH = """
   <j:conditional xml:id="c"><tei:fs type="opensiddur:reading-cycle">
     <tei:f name="annual"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
   <tei:p>the annual haftarah</tei:p>
-  <j:endConditional target="#c"/>'''
+  <j:endConditional target="#c"/>"""
 
 
 class TestReadingCycle(_Compiling):
@@ -142,7 +143,6 @@ class TestReadingCycle(_Compiling):
 
 
 class TestPinnedValues(_Compiling):
-
     def test_declared_and_derived_values_are_pinned(self):
         """Ma'ariv, declared by the section, implies no repetition; the minyan is unknown.
 
@@ -157,8 +157,11 @@ class TestPinnedValues(_Compiling):
         # reader's choice of service where the section has said which it is.
         self.assertEqual(
             json.loads(pinned.text),
-            {"opensiddur:recitation": {"repetition": False},
-             "opensiddur:service-time": {"maariv": True}})
+            {
+                "opensiddur:recitation": {"repetition": False},
+                "opensiddur:service-time": {"maariv": True},
+            },
+        )
 
     def test_the_inputs_of_a_derivation_are_pinned_transitively(self):
         """A section declares its Hebrew date; a condition on yom tov stands in it.
@@ -169,8 +172,10 @@ class TestPinnedValues(_Compiling):
         root = self._compile(SEDER_SECTION, electronic=True)
         pinned = root.find(f".//{{{J}}}conditional/{{{P}}}pinned")
         self.assertIsNotNone(pinned)
-        self.assertEqual(json.loads(pinned.text)["opensiddur:hebrew-date"],
-                         {"year": {"num": 5786}, "month": {"num": 1}, "day": {"num": 15}})
+        self.assertEqual(
+            json.loads(pinned.text)["opensiddur:hebrew-date"],
+            {"year": {"num": 5786}, "month": {"num": 1}, "day": {"num": 15}},
+        )
 
     def test_a_place_is_pinned_with_its_zone(self):
         """The device takes a place only with its zone; the compile derives the zone."""
@@ -192,7 +197,6 @@ class TestPinnedValues(_Compiling):
 # Its feature names are made up for the test.
 @unchecked_registry()
 class TestSettingsFile(_Compiling):
-
     def _load(self, electronic: bool):
         settings = self.base / "settings.yaml"
         settings.write_text(
@@ -200,12 +204,16 @@ class TestSettingsFile(_Compiling):
             "declarations:\n"
             "  opensiddur:rite:\n    rite: ashkenaz\n"
             "  opensiddur:israel:\n    is-israel: true\n",
-            encoding="utf-8")
+            encoding="utf-8",
+        )
         linear_data = get_linear_data()
         linear_data.defer_reader_settings = electronic
         load_settings(settings, linear_data=linear_data, project_directory=self.base)
-        return {(e.fs_type, e.feature_name): e.value
-                for e in linear_data.conditional_settings if e.source == "init"}
+        return {
+            (e.fs_type, e.feature_name): e.value
+            for e in linear_data.conditional_settings
+            if e.source == "init"
+        }
 
     def test_print_compiles_every_declaration(self):
         declared = self._load(electronic=False)
@@ -220,14 +228,14 @@ class TestSettingsFile(_Compiling):
         self.assertIs(declared[("opensiddur:israel", "is-israel")], True)
 
 
-ZIMMUN_UNDER_A_DECLARED_MINYAN = '''
+ZIMMUN_UNDER_A_DECLARED_MINYAN = """
   <j:declare xml:id="d"><tei:fs type="opensiddur:quorum">
     <tei:f name="minyan">{minyan}</tei:f></tei:fs></j:declare>
   <j:conditional xml:id="c"><tei:fs type="opensiddur:quorum">
     <tei:f name="zimmun"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
   <tei:p>with a zimmun</tei:p>
   <j:endConditional target="#c"/>
-  <j:endDeclare target="#d"/>'''
+  <j:endDeclare target="#d"/>"""
 
 
 class TestElectronicAgreesWithPrint(_Compiling):
@@ -239,7 +247,9 @@ class TestElectronicAgreesWithPrint(_Compiling):
         lines = ["priority:", "  transclusion: [proj]", "declarations:"]
         for fs, features in declarations.items():
             lines.append(f"  {fs}:")
-            lines += [f"    {name}: {json.dumps(value)}" for name, value in features.items()]
+            lines += [
+                f"    {name}: {json.dumps(value)}" for name, value in features.items()
+            ]
         settings.write_text("\n".join(lines) + "\n", encoding="utf-8")
         reset_linear_data()
         linear_data = get_linear_data()
@@ -252,10 +262,16 @@ class TestElectronicAgreesWithPrint(_Compiling):
         """What the device decides for the one conditional: None if the compile decided it."""
         conditional = root.find(f".//{{{J}}}conditional")
         if conditional is None:
-            return "compiled in" if "with a zimmun" in "".join(root.itertext()) else "compiled out"
+            return (
+                "compiled in"
+                if "with a zimmun" in "".join(root.itertext())
+                else "compiled out"
+            )
         pinned_element = conditional.find(f"{{{P}}}pinned")
         pinned = json.loads(pinned_element.text) if pinned_element is not None else {}
-        return resolve(parse_condition_element(conditional), pinned=pinned, defaults=defaults)
+        return resolve(
+            parse_condition_element(conditional), pinned=pinned, defaults=defaults
+        )
 
     def _printed(self, body, declarations) -> str:
         root = self._compile_with(body, declarations, electronic=False)
@@ -271,42 +287,61 @@ class TestElectronicAgreesWithPrint(_Compiling):
     def test_an_explicit_setting_is_not_derived_over(self):
         """The volume says there is no zimmun; the section declares a minyan. Print keeps the
         volume's word, and so must the device -- not a zimmun derived at compile time."""
-        self._check(ZIMMUN_UNDER_A_DECLARED_MINYAN.format(minyan='<tei:binary value="true"/>'),
-                    {"opensiddur:quorum": {"zimmun": False}})
+        self._check(
+            ZIMMUN_UNDER_A_DECLARED_MINYAN.format(minyan='<tei:binary value="true"/>'),
+            {"opensiddur:quorum": {"zimmun": False}},
+        )
 
     def test_the_documents_minyan_reaches_the_device(self):
         """The volume says there is a minyan; this section says there is not. Print derives no
         zimmun here; the device must not derive one from the volume's minyan."""
-        self._check(ZIMMUN_UNDER_A_DECLARED_MINYAN.format(minyan='<tei:binary value="false"/>'),
-                    {"opensiddur:quorum": {"minyan": True}})
+        self._check(
+            ZIMMUN_UNDER_A_DECLARED_MINYAN.format(minyan='<tei:binary value="false"/>'),
+            {"opensiddur:quorum": {"minyan": True}},
+        )
 
     def test_a_declared_undefined_is_kept(self):
-        body = '''
+        body = """
   <j:declare xml:id="d"><tei:fs type="opensiddur:quorum">
     <tei:f name="zimmun"><tei:default/></tei:f></tei:fs></j:declare>
   <j:conditional xml:id="c"><tei:fs type="opensiddur:quorum">
     <tei:f name="zimmun"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
   <tei:p>with a zimmun</tei:p>
   <j:endConditional target="#c"/>
-  <j:endDeclare target="#d"/>'''
+  <j:endDeclare target="#d"/>"""
         self._check(body, {"opensiddur:quorum": {"zimmun": True}})
-        root = self._compile_with(body, {"opensiddur:quorum": {"zimmun": True}}, electronic=True)
+        root = self._compile_with(
+            body, {"opensiddur:quorum": {"zimmun": True}}, electronic=True
+        )
         pinned = json.loads(root.find(f".//{{{P}}}pinned").text)
         self.assertEqual(pinned, {"opensiddur:quorum": {"zimmun": None}})
 
     def test_the_volumes_own_values_are_not_pinned(self):
-        root = self._compile_with(OMIT_TAHANUN, {"opensiddur:override": {"omit-tahanun": True}},
-                                  electronic=True)
+        root = self._compile_with(
+            OMIT_TAHANUN,
+            {"opensiddur:override": {"omit-tahanun": True}},
+            electronic=True,
+        )
         self.assertIsNone(root.find(f".//{{{P}}}pinned"))
 
 
 class TestMain(_Compiling):
-
     def _main(self, *extra) -> etree.ElementBase:
         (self.base / "proj" / "doc.xml").write_bytes(_document(OMIT_TAHANUN))
         output = self.base / "out.xml"
-        main(["-p", "proj", "-f", "doc.xml", "-o", str(output),
-              "--project-directory", str(self.base), *extra])
+        main(
+            [
+                "-p",
+                "proj",
+                "-f",
+                "doc.xml",
+                "-o",
+                str(output),
+                "--project-directory",
+                str(self.base),
+                *extra,
+            ]
+        )
         return etree.parse(str(output)).getroot()
 
     def test_electronic_output_says_so(self):

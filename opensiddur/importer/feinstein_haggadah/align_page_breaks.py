@@ -52,7 +52,9 @@ from opensiddur.importer.util.pages import (
 
 def page_breaks_path(sourcetexts_root: Path | None = None) -> Path:
     """Where this tool writes its draft alignment, for hand verification."""
-    return heidenheim_haggadah_data_directory(sourcetexts_root) / "page_breaks.draft.json"
+    return (
+        heidenheim_haggadah_data_directory(sourcetexts_root) / "page_breaks.draft.json"
+    )
 
 
 logging.basicConfig(level=logging.INFO)
@@ -298,7 +300,9 @@ def write_page_breaks(
         ),
         **{slug: folio_at_facsimile_page(page) for slug, page in mapping.items()},
     }
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return path
 
 

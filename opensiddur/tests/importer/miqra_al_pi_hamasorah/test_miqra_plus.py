@@ -15,8 +15,10 @@ def t(name: str, **params) -> dict:
     """A plus template node; keys "1", "2"... are passed as p1, p2..."""
     node = {"tmpl_name": name}
     if params:
-        node["tmpl_params"] = {key[1:] if key[0] == "p" and key[1:].isdigit() else key: value
-                               for key, value in params.items()}
+        node["tmpl_params"] = {
+            key[1:] if key[0] == "p" and key[1:].isdigit() else key: value
+            for key, value in params.items()
+        }
     return node
 
 
@@ -44,7 +46,7 @@ class TestLinkTargetToUri(unittest.TestCase):
 class TestMarkupAndEscape(unittest.TestCase):
     def test_xml_escape(self):
         self.assertEqual(
-            _xml_escape('a & b <c> "d" \'e\''),
+            _xml_escape("a & b <c> \"d\" 'e'"),
             "a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;",
         )
 
@@ -64,7 +66,7 @@ class TestMarkupAndEscape(unittest.TestCase):
         inner = _escape_outside_tags(
             "plain <miqra:hi rend=\"large\">א</miqra:hi> '''bold'''"
         )
-        self.assertIn("<miqra:hi rend=\"large\">", inner)
+        self.assertIn('<miqra:hi rend="large">', inner)
         self.assertIn("א", inner)
         self.assertIn('rend="bold"', inner)
 
@@ -79,8 +81,14 @@ class TestMarkupAndEscape(unittest.TestCase):
 
 class TestPlusToIntermediate(unittest.TestCase):
     def test_documented_word_with_a_large_letter(self):
-        word = t("מ:אות-מיוחדת-במילה", p1=[t("מ:אות-ג", p1="בְּ"), "רֵאשִׁ֖ית"],
-                 p2="בְּרֵאשִׁ֖ית", p3="ב.....", p4="ג", p5="ב/ג")
+        word = t(
+            "מ:אות-מיוחדת-במילה",
+            p1=[t("מ:אות-ג", p1="בְּ"), "רֵאשִׁ֖ית"],
+            p2="בְּרֵאשִׁ֖ית",
+            p3="ב.....",
+            p4="ג",
+            p5="ב/ג",
+        )
         frag = convert(t("נוסח", p1=word, p2="note text"))
         self.assertIn('<miqra:variant noteId="miqra-note-1">', frag)
         self.assertIn('<miqra:hi rend="large">בְּ</miqra:hi>רֵאשִׁ֖ית', frag)
@@ -108,7 +116,16 @@ class TestPlusToIntermediate(unittest.TestCase):
         self.assertNotIn("סוג", frag)
 
     def test_trivial_qere_shows_the_pointed_ketiv(self):
-        frag = convert(t("מ:קו״כ-אם-2", p1="הַהִ֖וא", p2="ההוא", p3="הַהִ֖יא", מקורות="ל-קרי", סוג="כתיב הוא קרי היא"))
+        frag = convert(
+            t(
+                "מ:קו״כ-אם-2",
+                p1="הַהִ֖וא",
+                p2="ההוא",
+                p3="הַהִ֖יא",
+                מקורות="ל-קרי",
+                סוג="כתיב הוא קרי היא",
+            )
+        )
         # The unpointed ketiv and the pointed qere are alternative forms, not rendered.
         self.assertEqual(frag, convert("הַהִ֖וא"))
 
@@ -141,16 +158,32 @@ class TestPlusToIntermediate(unittest.TestCase):
 
     def test_verse_label_is_not_rendered(self):
         aliyah = t("מ:עלייה", א="בראשית", ב0="בראשית", ב1="ראשון")
-        frag = convert(t("מ:פסוק", p1="בראשית", p2="א", p3="א", סדר="א", עלייה=aliyah), column="D")
+        frag = convert(
+            t("מ:פסוק", p1="בראשית", p2="א", p3="א", סדר="א", עלייה=aliyah), column="D"
+        )
         self.assertEqual(frag, "")
 
     def test_note_link_external(self):
-        frag = convert(t("נוסח", p1="א", p2=[t("מ:קישור בהערה", p1="http://www.example.com/doc.pdf", p2="label")]))
+        frag = convert(
+            t(
+                "נוסח",
+                p1="א",
+                p2=[
+                    t("מ:קישור בהערה", p1="http://www.example.com/doc.pdf", p2="label")
+                ],
+            )
+        )
         self.assertIn('target="http://www.example.com/doc.pdf"', frag)
         self.assertIn("label", frag)
 
     def test_internal_note_link_to_wikisource_uri(self):
-        frag = convert(t("נוסח", p1="א", p2=[t("מ:קישור פנימי בהערה", p1="ויקיטקסט:מבוא", p2="פרק שני")]))
+        frag = convert(
+            t(
+                "נוסח",
+                p1="א",
+                p2=[t("מ:קישור פנימי בהערה", p1="ויקיטקסט:מבוא", p2="פרק שני")],
+            )
+        )
         self.assertIn('target="https://he.wikisource.org/wiki/', frag)
         self.assertNotIn("ויקיטקסט:מבוא", frag)
         self.assertIn("פרק שני", frag)
@@ -163,7 +196,10 @@ class TestPlusToIntermediate(unittest.TestCase):
         self.assertEqual(convert("א__ב", column="E"), "א__ב")
 
     def test_stress_helpers_show_the_first_parameter_only(self):
-        for name, plain, helped in (("מ:דחי", "חַ֭טָּאִים", "חַ֭טָּאִ֭ים"), ("מ:צינור", "בָטַחְתִּי֮", "בָטַ֮חְתִּי֮")):
+        for name, plain, helped in (
+            ("מ:דחי", "חַ֭טָּאִים", "חַ֭טָּאִ֭ים"),
+            ("מ:צינור", "בָטַחְתִּי֮", "בָטַ֮חְתִּי֮"),
+        ):
             with self.subTest(name=name):
                 frag = convert(t(name, p1=plain, p2=helped))
                 self.assertEqual(frag, plain)
@@ -180,7 +216,9 @@ class TestPlusToIntermediate(unittest.TestCase):
             self.assertIn(f'<miqra:poetic level="{level}"/>', convert(t(name)))
 
     def test_letter_formatting(self):
-        frag = convert(t("מ:אות-ק", p1="ק"), t("מ:אות תלויה", p1="ת"), t("מ:נו״ן הפוכה", p1="׆ "))
+        frag = convert(
+            t("מ:אות-ק", p1="ק"), t("מ:אות תלויה", p1="ת"), t("מ:נו״ן הפוכה", p1="׆ ")
+        )
         self.assertIn('rend="small"', frag)
         self.assertIn('rend="raised"', frag)
         # Plus gives the inverted nun with the space after it.
@@ -189,7 +227,8 @@ class TestPlusToIntermediate(unittest.TestCase):
     def test_inverted_nun_with_the_earlier_space_code(self):
         # MAM-basics wrote that space as a double underscore until 2026-10-15.
         self.assertEqual(
-            convert(t("מ:נו״ן הפוכה", p1="׆__")), "<miqra:inverted-nun>׆ </miqra:inverted-nun>"
+            convert(t("מ:נו״ן הפוכה", p1="׆__")),
+            "<miqra:inverted-nun>׆ </miqra:inverted-nun>",
         )
 
     def test_punctuation_and_maqaf(self):
@@ -235,15 +274,25 @@ class TestPlusToIntermediate(unittest.TestCase):
 
     def test_dual_cantillation_numbers_its_notes_merged_text_first(self):
         # Whatever the order of the JSON's keys: כפול, then א, then ב.
-        frag = convert(t("מ:כפול", ב=[t("נוסח", p1="ב", p2="3")], א=[t("נוסח", p1="א", p2="2")],
-                         כפול=[t("נוסח", p1="ד", p2="1")]))
+        frag = convert(
+            t(
+                "מ:כפול",
+                ב=[t("נוסח", p1="ב", p2="3")],
+                א=[t("נוסח", p1="א", p2="2")],
+                כפול=[t("נוסח", p1="ד", p2="1")],
+            )
+        )
         for number in ("1", "2", "3"):
-            self.assertIn(f'<miqra:note xml:id="miqra-note-{number}">{number}</miqra:note>', frag)
+            self.assertIn(
+                f'<miqra:note xml:id="miqra-note-{number}">{number}</miqra:note>', frag
+            )
 
     def test_dual_accent_keeps_apparatus_of_merged_text(self):
         """The manuscript apparatus hangs off the merged doubly-accented reading, so
         ``כפול`` must be an element: in an attribute the note markup would be escaped away."""
-        frag = convert(t("מ:כפול", כפול=[t("נוסח", p1="דד", p2="הערת כתבי־היד")], א="א", ב="ב"))
+        frag = convert(
+            t("מ:כפול", כפול=[t("נוסח", p1="דד", p2="הערת כתבי־היד")], א="א", ב="ב")
+        )
         self.assertIn("<miqra:note", frag)
         self.assertIn("הערת כתבי־היד", frag)
         self.assertNotIn("&lt;miqra:note", frag)
@@ -290,9 +339,15 @@ class TestClosedDispatch(unittest.TestCase):
                 convert(label, column=column)
 
     def test_placed_template_in_an_unrendered_alternative_raises(self):
-        for placed in (t("מ:פסוק", p1="בראשית", p2="א", p3="א"), t("מ:עלייה", א="בראשית", ב0="בראשית"),
-                       t("מ:סיום בטוב", p1="סיום")):
-            with self.subTest(placed=placed["tmpl_name"]), self.assertRaises(PlusFormatError):
+        for placed in (
+            t("מ:פסוק", p1="בראשית", p2="א", p3="א"),
+            t("מ:עלייה", א="בראשית", ב0="בראשית"),
+            t("מ:סיום בטוב", p1="סיום"),
+        ):
+            with (
+                self.subTest(placed=placed["tmpl_name"]),
+                self.assertRaises(PlusFormatError),
+            ):
                 convert(t("מ:דחי", p1="א", p2=["א", placed]))
 
 
@@ -302,7 +357,9 @@ class TestGoodEnding(unittest.TestCase):
     def _good_ending(self, **changes) -> dict:
         ending = {
             "last_chapnver": ["66", "24"],
-            "wikitext_element": t("נוסח", p1=t("מ:סיום בטוב", p1="סיום טוב"), p2="הערה"),
+            "wikitext_element": t(
+                "נוסח", p1=t("מ:סיום בטוב", p1="סיום טוב"), p2="הערה"
+            ),
         }
         ending.update(changes)
         return ending
@@ -317,11 +374,19 @@ class TestGoodEnding(unittest.TestCase):
             "an extra key": self._good_ending(extra=1),
             "no verse": {"wikitext_element": self._good_ending()["wikitext_element"]},
             "a verse that is not two numbers": self._good_ending(last_chapnver=["66"]),
-            "a bare good ending": self._good_ending(wikitext_element=t("מ:סיום בטוב", p1="סיום")),
+            "a bare good ending": self._good_ending(
+                wikitext_element=t("מ:סיום בטוב", p1="סיום")
+            ),
             "another documented template": self._good_ending(
-                wikitext_element=t("נוסח", p1=t("מ:קמץ", ד="א", ס="א"), p2="הערה")),
+                wikitext_element=t("נוסח", p1=t("מ:קמץ", ד="א", ס="א"), p2="הערה")
+            ),
             "a note in the note": self._good_ending(
-                wikitext_element=t("נוסח", p1=t("מ:סיום בטוב", p1="סיום"), p2=[t("נוסח", p1="א", p2="ב")])),
+                wikitext_element=t(
+                    "נוסח",
+                    p1=t("מ:סיום בטוב", p1="סיום"),
+                    p2=[t("נוסח", p1="א", p2="ב")],
+                )
+            ),
         }
         for case, ending in cases.items():
             with self.subTest(case=case), self.assertRaises(PlusFormatError):
@@ -330,25 +395,48 @@ class TestGoodEnding(unittest.TestCase):
 
 class TestPlusFileKeys(unittest.TestCase):
     HEADER = {"book24_name": "ספר ישעיהו", "sub_book_names": None, "chapter_counts": {}}
-    BOOK39 = {"book24_name": "ספר ישעיהו", "sub_book_name": None, "good_ending_plus": None, "chapters": {}}
+    BOOK39 = {
+        "book24_name": "ספר ישעיהו",
+        "sub_book_name": None,
+        "good_ending_plus": None,
+        "chapters": {},
+    }
 
     def test_the_plus_keys_pass(self):
-        check_plus_file({"header": self.HEADER, "book39s": [self.BOOK39]}, "C1-Isaiah.json")
+        check_plus_file(
+            {"header": self.HEADER, "book39s": [self.BOOK39]}, "C1-Isaiah.json"
+        )
         # MAM-basics' headers have had a consumer_notice since 2026-09-16.
         header = {**self.HEADER, "consumer_notice": {}}
         check_plus_file({"header": header, "book39s": [self.BOOK39]}, "C1-Isaiah.json")
 
     def test_other_keys_raise(self):
         cases = {
-            "an extra file key": {"header": self.HEADER, "book39s": [self.BOOK39], "x": 1},
+            "an extra file key": {
+                "header": self.HEADER,
+                "book39s": [self.BOOK39],
+                "x": 1,
+            },
             "a header without its chapter counts": {
-                "header": {k: v for k, v in self.HEADER.items() if k != "chapter_counts"},
-                "book39s": [self.BOOK39]},
-            "an extra header key": {"header": {**self.HEADER, "x": 1}, "book39s": [self.BOOK39]},
+                "header": {
+                    k: v for k, v in self.HEADER.items() if k != "chapter_counts"
+                },
+                "book39s": [self.BOOK39],
+            },
+            "an extra header key": {
+                "header": {**self.HEADER, "x": 1},
+                "book39s": [self.BOOK39],
+            },
             "a book39 without its good ending": {
                 "header": self.HEADER,
-                "book39s": [{k: v for k, v in self.BOOK39.items() if k != "good_ending_plus"}]},
-            "an extra book39 key": {"header": self.HEADER, "book39s": [{**self.BOOK39, "x": 1}]},
+                "book39s": [
+                    {k: v for k, v in self.BOOK39.items() if k != "good_ending_plus"}
+                ],
+            },
+            "an extra book39 key": {
+                "header": self.HEADER,
+                "book39s": [{**self.BOOK39, "x": 1}],
+            },
         }
         for case, data in cases.items():
             with self.subTest(case=case), self.assertRaises(PlusFormatError):

@@ -42,21 +42,29 @@ def scan_view(facs: str) -> tuple[ScanKind, str] | None:
     if host == "wikisource.org" or host.endswith(".wikisource.org"):
         page = _WIKISOURCE_PAGE.match(parts.path)
         if page:
-            return "image", wikimedia_page_image(unquote(page.group(1)), int(page.group(2)))
-    if host in ("hebrewbooks.org", "www.hebrewbooks.org") and \
-            parts.path.lower() == "/pdfpager.aspx":
+            return "image", wikimedia_page_image(
+                unquote(page.group(1)), int(page.group(2))
+            )
+    if (
+        host in ("hebrewbooks.org", "www.hebrewbooks.org")
+        and parts.path.lower() == "/pdfpager.aspx"
+    ):
         query = parse_qs(parts.query)
         book, page = query.get("req", [""])[0], query.get("pgnum", [""])[0]
         if book.isdigit() and page.isdigit():
             # The one-page PDF the site's own pager shows.
-            return "pdf", (f"https://beta.hebrewbooks.org/pagefeed/"
-                           f"hebrewbooks_org_{book}_{page}.pdf")
+            return "pdf", (
+                f"https://beta.hebrewbooks.org/pagefeed/"
+                f"hebrewbooks_org_{book}_{page}.pdf"
+            )
     if parts.path.lower().endswith(_IMAGE_SUFFIXES):
         return "image", facs
     return None
 
 
-def wikimedia_page_image(file_name: str, page: int, width: int = WIKIMEDIA_PAGE_WIDTH) -> str:
+def wikimedia_page_image(
+    file_name: str, page: int, width: int = WIKIMEDIA_PAGE_WIDTH
+) -> str:
     """A page of a scanned document on Wikimedia Commons, rendered as an image.
 
     Commons files sit under the first one and two hex digits of the md5 of their name,
@@ -65,5 +73,7 @@ def wikimedia_page_image(file_name: str, page: int, width: int = WIKIMEDIA_PAGE_
     name = file_name.replace(" ", "_")
     digest = hashlib.md5(name.encode("utf-8")).hexdigest()
     quoted = quote(name)
-    return (f"https://upload.wikimedia.org/wikipedia/commons/thumb/{digest[0]}/{digest[:2]}/"
-            f"{quoted}/page{page}-{width}px-{quoted}.jpg")
+    return (
+        f"https://upload.wikimedia.org/wikipedia/commons/thumb/{digest[0]}/{digest[:2]}/"
+        f"{quoted}/page{page}-{width}px-{quoted}.jpg"
+    )

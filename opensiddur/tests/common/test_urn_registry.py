@@ -31,7 +31,8 @@ CONTRIBUTOR = "urn:x-opensiddur:contributor:"
 def write(directory: Path, name: str, *records: dict) -> Path:
     path = directory / f"{name}.jsonl"
     path.write_text(
-        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8"
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records),
+        encoding="utf-8",
     )
     return path
 
@@ -64,9 +65,11 @@ class ParseUrnTestCase(unittest.TestCase):
         self.assertEqual(urn.project, "project")
 
     def test_round_trips(self):
-        for text in (PRAYER + "amidah/avot",
-                     "urn:x-opensiddur:instruction:role/reader",
-                     PRAYER + "avot@proj"):
+        for text in (
+            PRAYER + "amidah/avot",
+            "urn:x-opensiddur:instruction:role/reader",
+            PRAYER + "avot@proj",
+        ):
             with self.subTest(text=text):
                 self.assertEqual(str(parse_urn(text)), text)
 
@@ -96,7 +99,9 @@ class ParseUrnTestCase(unittest.TestCase):
 
     def test_a_wholly_numeric_path_keeps_its_last_component(self):
         # Nothing sensible remains if every component is dropped.
-        self.assertEqual(str(parse_urn(PRAYER + "3").without_numeric_tail()), PRAYER + "3")
+        self.assertEqual(
+            str(parse_urn(PRAYER + "3").without_numeric_tail()), PRAYER + "3"
+        )
 
     def test_parent_walks_one_component_up(self):
         self.assertEqual(str(parse_urn(PRAYER + "a/b/c").parent), PRAYER + "a/b")
@@ -111,8 +116,11 @@ class LoadTestCase(unittest.TestCase):
 
     def test_records_load_from_every_file(self):
         write(self.dir, "prayer", canonical("avot"))
-        write(self.dir, "poem", {"urn": "urn:x-opensiddur:text:poem:adon_olam",
-                                 "status": "canonical"})
+        write(
+            self.dir,
+            "poem",
+            {"urn": "urn:x-opensiddur:text:poem:adon_olam", "status": "canonical"},
+        )
         registry, problems = load_registry(self.dir)
         self.assertEqual(len(registry), 2)
         self.assertEqual(problems, [])
@@ -125,7 +133,9 @@ class LoadTestCase(unittest.TestCase):
         self.assertIn("registered twice", problems[0].message)
 
     def test_malformed_json_names_the_line(self):
-        (self.dir / "prayer.jsonl").write_text('{"urn": "a"}\nnot json\n', encoding="utf-8")
+        (self.dir / "prayer.jsonl").write_text(
+            '{"urn": "a"}\nnot json\n', encoding="utf-8"
+        )
         with self.assertRaises(RegistryError) as caught:
             load_registry(self.dir)
         self.assertIn("prayer.jsonl:2", str(caught.exception))
@@ -165,7 +175,9 @@ class ValidateTestCase(unittest.TestCase):
 
     def test_a_fragment_is_rejected(self):
         problems = self.check({"urn": PRAYER + "avot#bibl", "status": "canonical"})
-        self.assertTrue(any("#fragment" in p.message for p in severities(problems, ERROR)))
+        self.assertTrue(
+            any("#fragment" in p.message for p in severities(problems, ERROR))
+        )
 
     def test_a_hyphen_in_a_component_is_rejected(self):
         # '-' marks a range, so a name containing one is unaddressable.
@@ -178,12 +190,17 @@ class ValidateTestCase(unittest.TestCase):
 
     def test_an_alias_without_a_canonical_is_rejected(self):
         problems = self.check({"urn": PRAYER + "x", "status": "alias"})
-        self.assertTrue(any("no canonical" in p.message for p in severities(problems, ERROR)))
+        self.assertTrue(
+            any("no canonical" in p.message for p in severities(problems, ERROR))
+        )
 
     def test_an_alias_of_itself_is_rejected(self):
-        problems = self.check({"urn": PRAYER + "x", "status": "alias",
-                               "canonical": PRAYER + "x"})
-        self.assertTrue(any("alias of itself" in p.message for p in severities(problems, ERROR)))
+        problems = self.check(
+            {"urn": PRAYER + "x", "status": "alias", "canonical": PRAYER + "x"}
+        )
+        self.assertTrue(
+            any("alias of itself" in p.message for p in severities(problems, ERROR))
+        )
 
     def test_an_alias_chain_is_rejected(self):
         # Two hops would make resolution order-dependent; point at the canonical.
@@ -192,12 +209,18 @@ class ValidateTestCase(unittest.TestCase):
             {"urn": PRAYER + "b", "status": "alias", "canonical": PRAYER + "c"},
             {"urn": PRAYER + "a", "status": "alias", "canonical": PRAYER + "b"},
         )
-        self.assertTrue(any("itself an alias" in p.message for p in severities(problems, ERROR)))
+        self.assertTrue(
+            any("itself an alias" in p.message for p in severities(problems, ERROR))
+        )
 
     def test_an_orphan_parent_is_a_warning(self):
         problems = self.check(canonical("avot", parent=PRAYER + "nowhere"))
-        self.assertTrue(any("not\n" not in p.message and "parent" in p.message
-                            for p in severities(problems, WARNING)))
+        self.assertTrue(
+            any(
+                "not\n" not in p.message and "parent" in p.message
+                for p in severities(problems, WARNING)
+            )
+        )
 
     def test_a_parent_cycle_is_rejected(self):
         problems = self.check(
@@ -212,8 +235,13 @@ class ValidateTestCase(unittest.TestCase):
 
     def test_a_context_urn_may_share_nothing_if_it_says_so(self):
         # A washing with no blessing shares no text with anything; that is legitimate.
-        problems = self.check({"urn": PRAYER + "x", "status": "context",
-                               "note": "shares no text with anything"})
+        problems = self.check(
+            {
+                "urn": PRAYER + "x",
+                "status": "context",
+                "note": "shares no text with anything",
+            }
+        )
         self.assertEqual(severities(problems, WARNING), [])
 
 
@@ -238,58 +266,75 @@ class RefdbCrossCheckTestCase(unittest.TestCase):
         return load_registry(self.dir)[0]
 
     def test_an_unregistered_governed_urn_is_an_error(self):
-        problems = list(check_against_refdb(
-            self.registry(canonical("avot")),
-            self.database(book=[PRAYER + "gevurot@book"]),
-        ))
+        problems = list(
+            check_against_refdb(
+                self.registry(canonical("avot")),
+                self.database(book=[PRAYER + "gevurot@book"]),
+            )
+        )
         self.assertEqual(len(severities(problems, ERROR)), 1)
         self.assertIn("gevurot", problems[0].message)
 
     def test_an_empty_database_is_not_agreement(self):
         """A check against nothing must not pass as if it had found nothing wrong."""
-        problems = list(check_against_refdb(self.registry(canonical("avot")), self.database()))
+        problems = list(
+            check_against_refdb(self.registry(canonical("avot")), self.database())
+        )
         self.assertEqual(len(severities(problems, ERROR)), 1)
         self.assertIn("no projects", problems[0].message)
 
     def test_a_registered_urn_passes(self):
-        problems = list(check_against_refdb(
-            self.registry(canonical("avot")),
-            self.database(book=[PRAYER + "avot@book"]),
-        ))
+        problems = list(
+            check_against_refdb(
+                self.registry(canonical("avot")),
+                self.database(book=[PRAYER + "avot@book"]),
+            )
+        )
         self.assertEqual(severities(problems, ERROR), [])
 
     def test_registered_numbered_canonical_urn_is_checked_before_stripping(self):
         urn = "urn:x-opensiddur:text:mishnah:example/7/4"
         registry = self.registry({"urn": urn, "status": "canonical"})
-        problems = list(check_against_refdb(
-            registry, self.database(book=[urn + "@book"]),
-        ))
+        problems = list(
+            check_against_refdb(
+                registry,
+                self.database(book=[urn + "@book"]),
+            )
+        )
         self.assertEqual(severities(problems, ERROR), [])
 
     def test_unregistered_numbered_sibling_still_fails(self):
-        registry = self.registry({
-            "urn": "urn:x-opensiddur:text:mishnah:example/7/4",
-            "status": "canonical",
-        })
-        problems = list(check_against_refdb(
-            registry,
-            self.database(book=["urn:x-opensiddur:text:mishnah:example/7/5@book"]),
-        ))
+        registry = self.registry(
+            {
+                "urn": "urn:x-opensiddur:text:mishnah:example/7/4",
+                "status": "canonical",
+            }
+        )
+        problems = list(
+            check_against_refdb(
+                registry,
+                self.database(book=["urn:x-opensiddur:text:mishnah:example/7/5@book"]),
+            )
+        )
         self.assertEqual(len(severities(problems, ERROR)), 1)
 
     def test_an_ungoverned_namespace_is_ignored(self):
-        problems = list(check_against_refdb(
-            self.registry(canonical("avot")),
-            self.database(book=["urn:x-opensiddur:text:bible:psalms/145@book"]),
-        ))
+        problems = list(
+            check_against_refdb(
+                self.registry(canonical("avot")),
+                self.database(book=["urn:x-opensiddur:text:bible:psalms/145@book"]),
+            )
+        )
         self.assertEqual(severities(problems, ERROR), [])
 
     def test_a_numeric_tail_is_checked_against_its_named_parent(self):
         # The edition's own paragraph numbering is not registered and must not be.
-        problems = list(check_against_refdb(
-            self.registry(canonical("avot")),
-            self.database(book=[PRAYER + "avot/3@book"]),
-        ))
+        problems = list(
+            check_against_refdb(
+                self.registry(canonical("avot")),
+                self.database(book=[PRAYER + "avot/3@book"]),
+            )
+        )
         self.assertEqual(severities(problems, ERROR), [])
 
     def test_a_live_alias_is_reported_as_pending_not_failed(self):
@@ -299,7 +344,9 @@ class RefdbCrossCheckTestCase(unittest.TestCase):
             canonical("yishtabach"),
             {"urn": old, "status": "alias", "canonical": PRAYER + "yishtabach"},
         )
-        problems = list(check_against_refdb(registry, self.database(hag=[old + "@hag"])))
+        problems = list(
+            check_against_refdb(registry, self.database(hag=[old + "@hag"]))
+        )
         self.assertEqual(severities(problems, ERROR), [])
         self.assertEqual(len(severities(problems, INFO)), 1)
         self.assertIn("pending migration", problems[0].message)
@@ -307,10 +354,12 @@ class RefdbCrossCheckTestCase(unittest.TestCase):
     def test_a_registered_urn_no_project_realises_is_not_a_problem(self):
         # "Partial witnesses are normal": the registry describes the vocabulary, not
         # any book's coverage of it.
-        problems = list(check_against_refdb(
-            self.registry(canonical("avot"), canonical("gevurot")),
-            self.database(book=[PRAYER + "avot@book"]),
-        ))
+        problems = list(
+            check_against_refdb(
+                self.registry(canonical("avot"), canonical("gevurot")),
+                self.database(book=[PRAYER + "avot@book"]),
+            )
+        )
         self.assertEqual(problems, [])
 
 
@@ -322,15 +371,27 @@ class MainTestCase(unittest.TestCase):
 
     def test_a_clean_registry_exits_zero(self):
         write(self.dir, "prayer", canonical("avot"))
-        self.assertEqual(main(["--registry", str(self.dir), "--check", "--no-refdb", "--no-projects"]), 0)
+        self.assertEqual(
+            main(
+                ["--registry", str(self.dir), "--check", "--no-refdb", "--no-projects"]
+            ),
+            0,
+        )
 
     def test_check_exits_nonzero_on_an_error(self):
         write(self.dir, "prayer", {"urn": PRAYER + "x", "status": "alias"})
-        self.assertEqual(main(["--registry", str(self.dir), "--check", "--no-refdb", "--no-projects"]), 1)
+        self.assertEqual(
+            main(
+                ["--registry", str(self.dir), "--check", "--no-refdb", "--no-projects"]
+            ),
+            1,
+        )
 
     def test_without_check_errors_are_reported_but_do_not_fail(self):
         write(self.dir, "prayer", {"urn": PRAYER + "x", "status": "alias"})
-        self.assertEqual(main(["--registry", str(self.dir), "--no-refdb", "--no-projects"]), 0)
+        self.assertEqual(
+            main(["--registry", str(self.dir), "--no-refdb", "--no-projects"]), 0
+        )
 
     def test_a_missing_registry_exits_nonzero(self):
         self.assertEqual(main(["--registry", str(self.dir / "nowhere"), "--check"]), 1)
@@ -411,8 +472,12 @@ class ContributorGrammarTestCase(unittest.TestCase):
 
     def test_our_own_identifiers_are_kebab_case(self):
         # A wiki username may be mixed case; one we chose may not.
-        self.assertIsNotNone(check_contributor_urn(CONTRIBUTOR + "opensiddur.org/Eve_Feinstein"))
-        self.assertIsNone(check_contributor_urn(CONTRIBUTOR + "en.wikisource.org/Eve_Feinstein"))
+        self.assertIsNotNone(
+            check_contributor_urn(CONTRIBUTOR + "opensiddur.org/Eve_Feinstein")
+        )
+        self.assertIsNone(
+            check_contributor_urn(CONTRIBUTOR + "en.wikisource.org/Eve_Feinstein")
+        )
 
     def test_a_contributor_record_escapes_the_lowercase_component_rule(self):
         # COMPONENT_RE would reject `Prosody`; the registry must not.
@@ -426,8 +491,11 @@ class ContributorGrammarTestCase(unittest.TestCase):
     def test_a_malformed_registry_line_is_an_error(self):
         with tempfile.TemporaryDirectory() as td:
             directory = Path(td)
-            write(directory, "contributor", {"urn": CONTRIBUTOR + "example.com/someone",
-                                             "status": "canonical"})
+            write(
+                directory,
+                "contributor",
+                {"urn": CONTRIBUTOR + "example.com/someone", "status": "canonical"},
+            )
             registry, problems = load_registry(directory)
             problems += validate(registry, use_refdb=False, use_projects=False)
             self.assertEqual(len(severities(problems, ERROR)), 1)
@@ -446,18 +514,24 @@ class ContributorCrossCheckTestCase(unittest.TestCase):
 
             project_directory = directory / "project"
             write_credit(project_directory, "proj", "a.xml", *credits)
-            return list(check_contributors(registry, project_directory=project_directory))
+            return list(
+                check_contributors(registry, project_directory=project_directory)
+            )
 
     def test_a_registered_contributor_is_silent(self):
         self.assertEqual(
-            self._problems([contributor("opensiddur.org/eve-feinstein")],
-                           [CONTRIBUTOR + "opensiddur.org/eve-feinstein"]),
+            self._problems(
+                [contributor("opensiddur.org/eve-feinstein")],
+                [CONTRIBUTOR + "opensiddur.org/eve-feinstein"],
+            ),
             [],
         )
 
     def test_an_unregistered_identifier_of_ours_is_an_error(self):
-        problems = self._problems([contributor("opensiddur.org/eve-feinstein")],
-                                  [CONTRIBUTOR + "opensiddur.org/eve-fienstein"])
+        problems = self._problems(
+            [contributor("opensiddur.org/eve-feinstein")],
+            [CONTRIBUTOR + "opensiddur.org/eve-fienstein"],
+        )
         self.assertEqual(len(severities(problems, ERROR)), 1)
         self.assertIn("proj/a.xml", problems[0].where)
 

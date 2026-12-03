@@ -30,18 +30,36 @@ class Licence:
 LICENCES: dict[str, Licence] = {
     licence.id: licence
     for licence in (
-        Licence("cc0-1.0", "https://creativecommons.org/publicdomain/zero/1.0/",
-                "Creative Commons Zero 1.0 Universal"),
-        Licence("pd-mark-1.0", "https://creativecommons.org/publicdomain/mark/1.0/",
-                "Public Domain Mark 1.0"),
-        Licence("cc-by-3.0", "https://creativecommons.org/licenses/by/3.0/",
-                "Creative Commons Attribution 3.0 Unported"),
-        Licence("cc-by-4.0", "https://creativecommons.org/licenses/by/4.0/",
-                "Creative Commons Attribution 4.0 International"),
-        Licence("cc-by-sa-3.0", "https://creativecommons.org/licenses/by-sa/3.0/",
-                "Creative Commons Attribution-ShareAlike 3.0 Unported"),
-        Licence("cc-by-sa-4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
-                "Creative Commons Attribution-ShareAlike 4.0 International"),
+        Licence(
+            "cc0-1.0",
+            "https://creativecommons.org/publicdomain/zero/1.0/",
+            "Creative Commons Zero 1.0 Universal",
+        ),
+        Licence(
+            "pd-mark-1.0",
+            "https://creativecommons.org/publicdomain/mark/1.0/",
+            "Public Domain Mark 1.0",
+        ),
+        Licence(
+            "cc-by-3.0",
+            "https://creativecommons.org/licenses/by/3.0/",
+            "Creative Commons Attribution 3.0 Unported",
+        ),
+        Licence(
+            "cc-by-4.0",
+            "https://creativecommons.org/licenses/by/4.0/",
+            "Creative Commons Attribution 4.0 International",
+        ),
+        Licence(
+            "cc-by-sa-3.0",
+            "https://creativecommons.org/licenses/by-sa/3.0/",
+            "Creative Commons Attribution-ShareAlike 3.0 Unported",
+        ),
+        Licence(
+            "cc-by-sa-4.0",
+            "https://creativecommons.org/licenses/by-sa/4.0/",
+            "Creative Commons Attribution-ShareAlike 4.0 International",
+        ),
     )
 }
 
@@ -73,40 +91,56 @@ class LicenceDecisions:
             if "reject" in post_entry:
                 return LicenceDecision("reject", basis=str(post_entry["reject"]))
             if "allow" not in post_entry:
-                raise ValueError(f"licence decision for post {post.post_id} neither allows, rejects nor holds: {post_entry}")
+                raise ValueError(
+                    f"licence decision for post {post.post_id} neither allows, rejects nor holds: {post_entry}"
+                )
             columns = post_entry.get("columns")
             if columns is None or column.lang in columns:
                 return LicenceDecision(
-                    "allow", self._licence(post_entry["allow"]), str(post_entry.get("reason", ""))
+                    "allow",
+                    self._licence(post_entry["allow"]),
+                    str(post_entry.get("reason", "")),
                 )
 
         entry = self.licences.get(normalize_licence_url(post.licence_url))
         if entry is None:
-            reason = f"licence {post.licence_url!r} is undecided" if post.licence_url else "no licence"
+            reason = (
+                f"licence {post.licence_url!r} is undecided"
+                if post.licence_url
+                else "no licence"
+            )
             return LicenceDecision("undecided", basis=reason)
         if "reject" in entry:
             return LicenceDecision("reject", basis=str(entry["reject"]))
         if "allow" in entry:
-            return LicenceDecision("allow", self._licence(entry["allow"]), str(entry.get("basis", "")))
+            return LicenceDecision(
+                "allow", self._licence(entry["allow"]), str(entry.get("basis", ""))
+            )
         before = entry.get("public_domain_sources_before")
         if before is not None:
             year = original_year(post)
             if column.role == "source" and year is not None and year < int(before):
                 return LicenceDecision(
-                    "allow", LICENCES["pd-mark-1.0"],
+                    "allow",
+                    LICENCES["pd-mark-1.0"],
                     f"The original was published in {year} and is in the public domain.",
                 )
             return LicenceDecision(
-                "undecided", basis=f"licence {post.licence_url!r} needs a decision for this column"
+                "undecided",
+                basis=f"licence {post.licence_url!r} needs a decision for this column",
             )
-        raise ValueError(f"licence decision for {post.licence_url!r} names no action: {entry}")
+        raise ValueError(
+            f"licence decision for {post.licence_url!r} names no action: {entry}"
+        )
 
     @staticmethod
     def _licence(licence_id: str) -> Licence:
         try:
             return LICENCES[licence_id]
         except KeyError as exc:
-            raise ValueError(f"unknown licence id {licence_id!r} in licence decisions") from exc
+            raise ValueError(
+                f"unknown licence id {licence_id!r} in licence decisions"
+            ) from exc
 
 
 def lapsed(entry: dict[str, Any], post: Post) -> bool:
@@ -115,7 +149,9 @@ def lapsed(entry: dict[str, Any], post: Post) -> bool:
     relicensed. The post is then decided again, so a rejection is never permanent."""
     if "as_of" in entry and str(entry["as_of"]) != post.last_updated:
         return True
-    if "licence" in entry and normalize_licence_url(str(entry["licence"])) != normalize_licence_url(post.licence_url):
+    if "licence" in entry and normalize_licence_url(
+        str(entry["licence"])
+    ) != normalize_licence_url(post.licence_url):
         return True
     return False
 
@@ -124,8 +160,10 @@ def normalize_licence_url(url: str) -> str:
     """The form decisions are keyed by: https, and a trailing slash on Creative Commons URLs."""
     url = url.strip().rstrip("'\"")
     if url.startswith("http://"):
-        url = "https://" + url[len("http://"):]
-    url = url.replace("https://www.creativecommons.org/", "https://creativecommons.org/")
+        url = "https://" + url[len("http://") :]
+    url = url.replace(
+        "https://www.creativecommons.org/", "https://creativecommons.org/"
+    )
     if url.startswith("https://creativecommons.org/") and not url.endswith("/"):
         url += "/"
     return url
@@ -141,6 +179,12 @@ def original_year(post: Post) -> int | None:
 
 def load_decisions(path: Path = DECISIONS_PATH) -> LicenceDecisions:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    licences = {normalize_licence_url(url): entry or {} for url, entry in (data.get("licences") or {}).items()}
-    posts = {int(post_id): entry or {} for post_id, entry in (data.get("posts") or {}).items()}
+    licences = {
+        normalize_licence_url(url): entry or {}
+        for url, entry in (data.get("licences") or {}).items()
+    }
+    posts = {
+        int(post_id): entry or {}
+        for post_id, entry in (data.get("posts") or {}).items()
+    }
     return LicenceDecisions(licences=licences, posts=posts)

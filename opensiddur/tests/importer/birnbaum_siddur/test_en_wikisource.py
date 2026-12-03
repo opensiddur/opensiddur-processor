@@ -69,7 +69,9 @@ class EnWikisourceTestCase(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
         connect_patcher = patch.object(
-            en_wikisource, "connect", MagicMock(return_value=MagicMock(server="en.wikisource.org"))
+            en_wikisource,
+            "connect",
+            MagicMock(return_value=MagicMock(server="en.wikisource.org")),
         )
         connect_patcher.start()
         self.addCleanup(connect_patcher.stop)
@@ -133,7 +135,9 @@ class FilenameTestCase(EnWikisourceTestCase):
 class DownloadTestCase(EnWikisourceTestCase):
     def test_text_and_credits_are_both_written(self):
         self.run_download()
-        self.assertEqual((self.text_dir / "014.txt").read_text(encoding="utf-8"), WIKITEXT)
+        self.assertEqual(
+            (self.text_dir / "014.txt").read_text(encoding="utf-8"), WIKITEXT
+        )
         self.assertEqual(
             (self.credits_dir / "014.txt").read_text(encoding="utf-8"),
             "Someone\nAnother",
@@ -187,7 +191,8 @@ class ProofreadStatusTestCase(unittest.TestCase):
     def test_quality_is_read_from_the_header(self):
         self.assertEqual(page_quality(WIKITEXT), 4)
         self.assertEqual(
-            page_quality('<noinclude><pagequality level="1" user="X" /></noinclude>a'), 1
+            page_quality('<noinclude><pagequality level="1" user="X" /></noinclude>a'),
+            1,
         )
 
     def test_a_page_without_a_quality_marker_reports_none(self):

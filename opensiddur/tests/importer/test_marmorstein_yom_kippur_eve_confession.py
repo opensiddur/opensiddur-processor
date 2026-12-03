@@ -14,32 +14,50 @@ def test_pending_source_decision_cannot_open_import_gate(tmp_path):
     batch = tmp_path / BATCH_CONFESSION
     batch.mkdir(parents=True)
     raw = '{"status":"adjudicated","pending":[{"scan":120}]}'
-    (batch / 'resolved.json').write_text(raw)
-    (batch / 'checklist.json').write_text(json.dumps({
-        'gates': {'adjudication': {'resolved_sha256': sha256(raw.encode()).hexdigest()}},
-    }))
-    with pytest.raises(ValueError, match='incomplete'):
+    (batch / "resolved.json").write_text(raw)
+    (batch / "checklist.json").write_text(
+        json.dumps(
+            {
+                "gates": {
+                    "adjudication": {
+                        "resolved_sha256": sha256(raw.encode()).hexdigest()
+                    }
+                },
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="incomplete"):
         accepted_data(tmp_path)
 
 
 def test_validate_requires_all_physical_leafs_but_allows_a_revisit():
-    rows = [{'key': str(n), 'he': [{'scan': n}], 'en': [{'scan': n + 1}]}
-            for n in range(124, 152, 2)]
-    data = {'printed_pages': {str(n): n for n in range(124, 152)},
-            'modules': [{'key': 'ana_tavo', 'groups': [{'rows': rows}]}]}
-    rows.insert(4, {'key': 'different_section', 'he': [{'scan': 126}], 'en': [{'scan': 127}]})
+    rows = [
+        {"key": str(n), "he": [{"scan": n}], "en": [{"scan": n + 1}]}
+        for n in range(124, 152, 2)
+    ]
+    data = {
+        "printed_pages": {str(n): n for n in range(124, 152)},
+        "modules": [{"key": "ana_tavo", "groups": [{"rows": rows}]}],
+    }
+    rows.insert(
+        4, {"key": "different_section", "he": [{"scan": 126}], "en": [{"scan": 127}]}
+    )
     _validate(data)
     rows.pop()
-    with pytest.raises(ValueError, match='scan coverage'):
+    with pytest.raises(ValueError, match="scan coverage"):
         _validate(data)
 
 
 def test_adjudication_digest_rejects_modified_reading(tmp_path):
     batch = tmp_path / BATCH_CONFESSION
     batch.mkdir(parents=True)
-    (batch / 'resolved.json').write_text('{"status":"adjudicated","pending":[]}')
-    (batch / 'checklist.json').write_text(json.dumps({
-        'gates': {'adjudication': {'resolved_sha256': 'stale'}},
-    }))
-    with pytest.raises(ValueError, match='Stale'):
+    (batch / "resolved.json").write_text('{"status":"adjudicated","pending":[]}')
+    (batch / "checklist.json").write_text(
+        json.dumps(
+            {
+                "gates": {"adjudication": {"resolved_sha256": "stale"}},
+            }
+        )
+    )
+    with pytest.raises(ValueError, match="Stale"):
         accepted_data(tmp_path)

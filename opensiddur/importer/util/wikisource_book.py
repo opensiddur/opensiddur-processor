@@ -89,7 +89,9 @@ def download_date(data_dir: Path) -> str | None:
     try:
         return datetime.fromisoformat(stamp).date().isoformat()
     except ValueError:
-        logger.warning("Manifest in %s has an uninterpretable date: %r", data_dir, stamp)
+        logger.warning(
+            "Manifest in %s has an uninterpretable date: %r", data_dir, stamp
+        )
         return None
 
 
@@ -220,14 +222,18 @@ def download_scan_pages(
         title = titles_by_number[number]
         revision = contents.get(title)
         if revision is None or revision.content is None:
-            logger.warning("No wikitext returned for %s; leaving it for the next run", title)
+            logger.warning(
+                "No wikitext returned for %s; leaving it for the next run", title
+            )
             continue
 
         key = page_key(number, digits)
         credits_text = "\n".join(contributors.get(title, []))
 
-        for path, text in ((layout.text_dir / f"{key}.txt", revision.content),
-                           (layout.credits_dir / f"{key}.txt", credits_text)):
+        for path, text in (
+            (layout.text_dir / f"{key}.txt", revision.content),
+            (layout.credits_dir / f"{key}.txt", credits_text),
+        ):
             path.write_text(text, encoding="utf-8", newline="\n")
 
         recorded[key] = {

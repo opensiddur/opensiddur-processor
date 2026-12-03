@@ -147,7 +147,9 @@ def _values_of(fs, name, value):
         yield fs, name, value
 
 
-def _number_scopes(root: etree.ElementBase) -> tuple[dict[str, etree.ElementBase], BookConditions]:
+def _number_scopes(
+    root: etree.ElementBase,
+) -> tuple[dict[str, etree.ElementBase], BookConditions]:
     """Number each paired scope in document order, and collect its condition.
 
     Returns the openers by their xml:id, and the book's conditions.
@@ -184,10 +186,13 @@ def _number_scopes(root: etree.ElementBase) -> tuple[dict[str, etree.ElementBase
         openers[xml_id] = opener
 
         for fs, name in sorted(condition_features(node)):
-            if name not in pinned.get(fs, {}) and opener.get(
-                    f"{{{PROCESSING_NAMESPACE}}}separator") != "true":
+            if (
+                name not in pinned.get(fs, {})
+                and opener.get(f"{{{PROCESSING_NAMESPACE}}}separator") != "true"
+            ):
                 feature = features.setdefault(
-                    (fs, name), Feature(fs, name, calendar=not is_reader_supplied(fs)))
+                    (fs, name), Feature(fs, name, calendar=not is_reader_supplied(fs))
+                )
                 feature.cids.append(cid)
         for fs, name, value in _leaf_values(expression["cond"]):
             feature = features.get((fs, name))
@@ -200,7 +205,9 @@ def _number_scopes(root: etree.ElementBase) -> tuple[dict[str, etree.ElementBase
             closer.set(P_CID, opener.get(P_CID))
 
     # A feature conditions compare only with "undefined" has nothing a reader could choose.
-    book.features = sorted((f for f in features.values() if f.values), key=lambda f: (f.fs, f.name))
+    book.features = sorted(
+        (f for f in features.values() if f.values), key=lambda f: (f.fs, f.name)
+    )
     return openers, book
 
 
@@ -226,10 +233,15 @@ class _Spans:
 
 
 def _is_marker(element: etree.ElementBase) -> bool:
-    return element.tag in (J_CONDITIONAL, J_END_CONDITIONAL) and element.get(P_CID) is not None
+    return (
+        element.tag in (J_CONDITIONAL, J_END_CONDITIONAL)
+        and element.get(P_CID) is not None
+    )
 
 
-def _measure(root: etree.ElementBase) -> dict[etree.ElementBase, tuple[frozenset, frozenset]]:
+def _measure(
+    root: etree.ElementBase,
+) -> dict[etree.ElementBase, tuple[frozenset, frozenset]]:
     """The scopes active at the start and at the end of every element."""
     spans = _Spans()
     measured: dict[etree.ElementBase, tuple[frozenset, frozenset]] = {}
@@ -308,7 +320,9 @@ def _sections(root: etree.ElementBase, measured, book: BookConditions) -> None:
                 record(child.tail, measured[element][0])
 
     walk(root, None)
-    book.sections = [None if sets is None else sorted(sorted(s) for s in sets) for sets in found]
+    book.sections = [
+        None if sets is None else sorted(sorted(s) for s in sets) for sets in found
+    ]
 
 
 def _rows(root: etree.ElementBase, measured, book: BookConditions) -> None:
@@ -348,7 +362,9 @@ def _rows(root: etree.ElementBase, measured, book: BookConditions) -> None:
             book.rows.append(sorted(sorted(s) for s in sets))
 
 
-def _optional_references(root: etree.ElementBase, measured, book: BookConditions) -> None:
+def _optional_references(
+    root: etree.ElementBase, measured, book: BookConditions
+) -> None:
     """When each optional page reference can reach its destination (see
     BookConditions.optional_references), numbering the ones the settings can strand.
 
@@ -367,8 +383,14 @@ def _optional_references(root: etree.ElementBase, measured, book: BookConditions
             continue
         refs = []
         for ref in span.iter(TEI_REF):
-            occurrences = {measured[anchor][0] for anchor in labels.get(ref.get("target"), [])}
-            if ref.get("type") == "page" and occurrences and frozenset() not in occurrences:
+            occurrences = {
+                measured[anchor][0] for anchor in labels.get(ref.get("target"), [])
+            }
+            if (
+                ref.get("type") == "page"
+                and occurrences
+                and frozenset() not in occurrences
+            ):
                 refs.append(sorted(sorted(scopes) for scopes in occurrences))
         if refs:
             span.set(P_OPTIONAL_REFERENCE, str(len(book.optional_references)))
@@ -403,9 +425,15 @@ def _assign(root: etree.ElementBase, measured) -> None:
 
 
 _CONDITION_TAGS = frozenset(
-    f"{{{namespace}}}{name}" for namespace, name in (
-        (TEI_NS, "fs"), (JLPTEI_NAMESPACE, "all"), (JLPTEI_NAMESPACE, "any"),
-        (JLPTEI_NAMESPACE, "none"), (JLPTEI_NAMESPACE, "one")))
+    f"{{{namespace}}}{name}"
+    for namespace, name in (
+        (TEI_NS, "fs"),
+        (JLPTEI_NAMESPACE, "all"),
+        (JLPTEI_NAMESPACE, "any"),
+        (JLPTEI_NAMESPACE, "none"),
+        (JLPTEI_NAMESPACE, "one"),
+    )
+)
 
 
 def _text_length(element: etree.ElementBase) -> int:
@@ -466,6 +494,7 @@ def _conditional_separators(root):
     predicate and pinned settings, and needs no new reader setting.
     """
     from opensiddur.exporter.whitespace import closes_omitted_insert
+
     identifiers = {node.get(XML_ID) for node in root.iter() if node.get(XML_ID)}
     for opener in list(root.iter(J_CONDITIONAL)):
         identifier = opener.get(XML_ID)
@@ -473,11 +502,15 @@ def _conditional_separators(root):
             continue
         parent = opener.getparent()
         if parent is None or not any(
-                node.tag in (f"{{{TEI_NS}}}p", f"{{{TEI_NS}}}l")
-                for node in [parent, *parent.iterancestors()]):
+            node.tag in (f"{{{TEI_NS}}}p", f"{{{TEI_NS}}}l")
+            for node in [parent, *parent.iterancestors()]
+        ):
             continue
-        endpoints = [node for node in parent if node.tag == J_END_CONDITIONAL
-                     and node.get("target") == "#"+identifier]
+        endpoints = [
+            node
+            for node in parent
+            if node.tag == J_END_CONDITIONAL and node.get("target") == "#" + identifier
+        ]
         if len(endpoints) != 1 or parent.index(endpoints[0]) <= parent.index(opener):
             continue
         after = endpoints[0].tail or ""
@@ -488,17 +521,18 @@ def _conditional_separators(root):
         match = re.search(r"[ \t\r\n]+$", prefix)
         if not match:
             continue
-        earlier_text = (parent.text or "")+"".join(
-            "".join(node.itertext())+(node.tail or "")
-            for node in list(parent)[:parent.index(opener)])
+        earlier_text = (parent.text or "") + "".join(
+            "".join(node.itertext()) + (node.tail or "")
+            for node in list(parent)[: parent.index(opener)]
+        )
         if not earlier_text.strip():
             continue
         whitespace = match.group()
         if previous is None:
-            parent.text = prefix[:match.start()]
+            parent.text = prefix[: match.start()]
         else:
-            previous.tail = prefix[:match.start()]
-        new_id = identifier+"_separator"
+            previous.tail = prefix[: match.start()]
+        new_id = identifier + "_separator"
         while new_id in identifiers:
             new_id += "_"
         identifiers.add(new_id)
@@ -517,8 +551,8 @@ def _conditional_separators(root):
         separator.tail = None
         space = etree.Element(f"{{{TEI_NS}}}seg")
         space.text = whitespace
-        endpoint = etree.Element(J_END_CONDITIONAL, target="#"+new_id)
+        endpoint = etree.Element(J_END_CONDITIONAL, target="#" + new_id)
         position = parent.index(opener)
         parent.insert(position, separator)
-        parent.insert(position+1, space)
-        parent.insert(position+2, endpoint)
+        parent.insert(position + 1, space)
+        parent.insert(position + 2, endpoint)

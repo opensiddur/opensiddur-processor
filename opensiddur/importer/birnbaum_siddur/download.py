@@ -98,7 +98,9 @@ def download_all(
     table = correspondence_stage.build_correspondence(sourcetexts_root)
     for line in correspondence_stage.report(table):
         logger.info("%s", line)
-    logger.info("Wrote %s", correspondence_stage.save_correspondence(table, sourcetexts_root))
+    logger.info(
+        "Wrote %s", correspondence_stage.save_correspondence(table, sourcetexts_root)
+    )
 
 
 def _build_arg_parser() -> argparse.ArgumentParser:

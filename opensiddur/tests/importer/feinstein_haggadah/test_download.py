@@ -71,7 +71,9 @@ class TestDownloadFeinsteinHaggadah(unittest.TestCase):
         mock_get.assert_not_called()
 
     @patch("opensiddur.importer.feinstein_haggadah.download._download_url")
-    def test_hebrewbooks_pdf_failure_writes_manifest(self, mock_download: MagicMock) -> None:
+    def test_hebrewbooks_pdf_failure_writes_manifest(
+        self, mock_download: MagicMock
+    ) -> None:
         mock_download.side_effect = requests.RequestException("blocked")
 
         manifest = download.download_hebrewbooks_pdf(self.sourcetexts_root)

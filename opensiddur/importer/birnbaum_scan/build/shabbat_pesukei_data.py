@@ -3,9 +3,10 @@
 New psalms have one verse per line. Shared passages are reused after comparison;
 page turns and occurrence-specific changes are recorded by the builder.
 """
+
 HE = {}
 EN = {}
-HE[19] = '''לַמְנַצֵּחַ, מִזְמוֹר לְדָוִד.
+HE[19] = """לַמְנַצֵּחַ, מִזְמוֹר לְדָוִד.
 הַשָּׁמַיִם מְסַפְּרִים כְּבוֹד אֵל, וּמַעֲשֵׂה יָדָיו מַגִּיד הָרָקִיעַ.
 יוֹם לְיוֹם יַבִּיעַ אֹמֶר, וְלַיְלָה לְּלַיְלָה יְחַוֶּה דָּעַת.
 אֵין אֹמֶר וְאֵין דְּבָרִים, בְּלִי נִשְׁמָע קוֹלָם.
@@ -19,8 +20,8 @@ HE[19] = '''לַמְנַצֵּחַ, מִזְמוֹר לְדָוִד.
 גַּם עַבְדְּךָ נִזְהָר בָּהֶם, בְּשָׁמְרָם עֵקֶב רָב.
 שְׁגִיאוֹת מִי יָבִין; מִנִּסְתָּרוֹת נַקֵּנִי.
 גַּם מִזֵּדִים חֲשֹׂךְ עַבְדֶּךָ, אַל יִמְשְׁלוּ בִי; אָז אֵיתָם, וְנִקֵּיתִי מִפֶּשַׁע רָב.
-יִהְיוּ לְרָצוֹן אִמְרֵי פִי וְהֶגְיוֹן לִבִּי לְפָנֶיךָ, יְיָ צוּרִי וְגוֹאֲלִי.'''
-EN[19] = '''For the Choirmaster; a psalm of David.
+יִהְיוּ לְרָצוֹן אִמְרֵי פִי וְהֶגְיוֹן לִבִּי לְפָנֶיךָ, יְיָ צוּרִי וְגוֹאֲלִי."""
+EN[19] = """For the Choirmaster; a psalm of David.
 The heavens proclaim the glory of God; the sky declares his handiwork.
 Day unto day pours forth speech, and night unto night reveals knowledge.
 There is no speech, there are no words; unheard is their voice.
@@ -34,8 +35,8 @@ They are more desirable than gold, than much rare gold; sweeter are they than ho
 Thy servant is indeed careful with them; in keeping them there is great reward.
 Yet who discerns his own errors? Of unconscious faults hold me guiltless.
 Restrain thy servant also from wilful sins; let them not have dominion over me; then shall I be blameless, and I shall be clear of great transgression.
-May the words of my mouth and the meditation of my heart be pleasing before thee, O Lord, my Stronghold and my Redeemer.'''
-HE[34] = '''לְדָוִד, בְּשַׁנּוֹתוֹ אֶת טַעְמוֹ לִפְנֵי אֲבִימֶלֶךְ, וַיְגָרְשֵׁהוּ וַיֵּלַךְ.
+May the words of my mouth and the meditation of my heart be pleasing before thee, O Lord, my Stronghold and my Redeemer."""
+HE[34] = """לְדָוִד, בְּשַׁנּוֹתוֹ אֶת טַעְמוֹ לִפְנֵי אֲבִימֶלֶךְ, וַיְגָרְשֵׁהוּ וַיֵּלַךְ.
 אֲבָרְכָה אֶת יְיָ בְּכָל עֵת; תָּמִיד תְּהִלָּתוֹ בְּפִי.
 בַּייָ תִּתְהַלֵּל נַפְשִׁי; יִשְׁמְעוּ עֲנָוִים וְיִשְׂמָחוּ.
 גַּדְּלוּ לַייָ אִתִּי, וּנְרוֹמְמָה שְׁמוֹ יַחְדָּו.
@@ -57,8 +58,10 @@ HE[34] = '''לְדָוִד, בְּשַׁנּוֹתוֹ אֶת טַעְמוֹ ל�
 רַבּוֹת רָעוֹת צַדִּיק, וּמִכֻּלָּם יַצִּילֶנּוּ יְיָ.
 {pb:309}שֹׁמֵר כָּל עַצְמוֹתָיו, אַחַת מֵהֵנָּה לֹא נִשְׁבָּרָה.
 תְּמוֹתֵת רָשָׁע רָעָה, וְשֹׂנְאֵי צַדִּיק יֶאְשָׁמוּ.
-פּוֹדֶה יְיָ נֶפֶשׁ עֲבָדָיו, וְלֹא יֶאְשְׁמוּ כָּל הַחֹסִים בּוֹ.'''
-EN[34] = '''A song of David, when he feigned madness before Abimelech, who drove him out and he departed.
+פּוֹדֶה יְיָ נֶפֶשׁ עֲבָדָיו, וְלֹא יֶאְשְׁמוּ כָּל הַחֹסִים בּוֹ."""
+EN[
+    34
+] = """A song of David, when he feigned madness before Abimelech, who drove him out and he departed.
 I bless the Lord at all times;|His praise is ever in my mouth.
 My soul glories in the Lord;|The humble hear it and are glad.
 Exalt the Lord with me,|And let us extol his name together.
@@ -80,8 +83,8 @@ The Lord is near to the broken-hearted,|And saves those who are crushed in spiri
 A good man may have many ills,|But the Lord delivers him from them all.
 {pb:310}He protects all his limbs,|So that not one of them is broken.
 Evil destroys the wicked,|And those who hate the righteous are doomed.
-The Lord saves the life of his servants;|All who take shelter with him are never desolate.'''
-HE[90] = '''תְּפִלָּה לְמֹשֶׁה, אִישׁ הָאֱלֹהִים. אֲדֹנָי, מָעוֹן אַתָּה הָיִיתָ לָּנוּ בְּדֹר וָדֹר.
+The Lord saves the life of his servants;|All who take shelter with him are never desolate."""
+HE[90] = """תְּפִלָּה לְמֹשֶׁה, אִישׁ הָאֱלֹהִים. אֲדֹנָי, מָעוֹן אַתָּה הָיִיתָ לָּנוּ בְּדֹר וָדֹר.
 בְּטֶרֶם הָרִים יֻלָּדוּ, וַתְּחוֹלֵל אֶרֶץ וְתֵבֵל, וּמֵעוֹלָם עַד עוֹלָם אַתָּה אֵל.
 תָּשֵׁב אֱנוֹשׁ עַד דַּכָּא, וַתֹּאמֶר שׁוּבוּ בְנֵי אָדָם.
 כִּי אֶלֶף שָׁנִים בְּעֵינֶיךָ כְּיוֹם אֶתְמוֹל כִּי יַעֲבֹר, וְאַשְׁמוּרָה בַלָּיְלָה.
@@ -97,8 +100,10 @@ HE[90] = '''תְּפִלָּה לְמֹשֶׁה, אִישׁ הָאֱלֹהִים
 שַׂבְּעֵנוּ בַבֹּקֶר חַסְדֶּךָ, וּנְרַנְּנָה וְנִשְׂמְחָה בְּכָל יָמֵינוּ.
 שַׂמְּחֵנוּ כִּימוֹת עִנִּיתָנוּ, שְׁנוֹת רָאִינוּ רָעָה.
 יֵרָאֶה אֶל עֲבָדֶיךָ פָעֳלֶךָ, וַהֲדָרְךָ עַל בְּנֵיהֶם.
-וִיהִי נֹעַם אֲדֹנָי אֱלֹהֵינוּ עָלֵינוּ, וּמַעֲשֵׂה יָדֵינוּ כּוֹנְנָה עָלֵינוּ, וּמַעֲשֵׂה יָדֵינוּ כּוֹנְנֵהוּ.'''
-EN[90] = '''A prayer of Moses the man of God. O Lord, thou hast been our shelter in every generation.
+וִיהִי נֹעַם אֲדֹנָי אֱלֹהֵינוּ עָלֵינוּ, וּמַעֲשֵׂה יָדֵינוּ כּוֹנְנָה עָלֵינוּ, וּמַעֲשֵׂה יָדֵינוּ כּוֹנְנֵהוּ."""
+EN[
+    90
+] = """A prayer of Moses the man of God. O Lord, thou hast been our shelter in every generation.
 Before the mountains were brought forth, before earth and world were formed—from eternity to eternity thou art God.
 Thou turnest man back to dust, and sayest: “Return, you children of man.”
 Indeed, a thousand years in thy sight are like a day that passes, like a watch in the night.
@@ -114,8 +119,8 @@ Relent, O Lord; how long? Relent as to thy servants.
 Satisfy us in the morning with thy kindness, that we may sing and rejoice throughout our days.
 Gladden us in proportion to the days wherein thou hast afflicted us, the years wherein we have seen evil.
 Let thy work be revealed to thy servants, and thy glory upon their children.
-May thy favor, Lord our God, rest on us; establish for us the work of our hands; the work of our hands establish thou.'''
-HE[91] = '''יֹשֵׁב בְּסֵתֶר עֶלְיוֹן, בְּצֵל שַׁדַּי יִתְלוֹנָן.
+May thy favor, Lord our God, rest on us; establish for us the work of our hands; the work of our hands establish thou."""
+HE[91] = """יֹשֵׁב בְּסֵתֶר עֶלְיוֹן, בְּצֵל שַׁדַּי יִתְלוֹנָן.
 אֹמַר לַייָ מַחְסִי וּמְצוּדָתִי, אֱלֹהַי אֶבְטַח בּוֹ.
 כִּי הוּא יַצִּילְךָ מִפַּח יָקוּשׁ, מִדֶּבֶר {pb:311}הַוּוֹת.
 בְּאֶבְרָתוֹ יָסֶךְ לָךְ, וְתַחַת כְּנָפָיו תֶּחְסֶה; צִנָּה וְסֹחֵרָה אֲמִתּוֹ.
@@ -130,8 +135,10 @@ HE[91] = '''יֹשֵׁב בְּסֵתֶר עֶלְיוֹן, בְּצֵל שַׁ�
 עַל שַׁחַל וָפֶתֶן תִּדְרֹךְ, תִּרְמֹס כְּפִיר וְתַנִּין.
 כִּי בִי חָשַׁק וַאֲפַלְּטֵהוּ; אֲשַׂגְּבֵהוּ כִּי יָדַע שְׁמִי.
 יִקְרָאֵנִי וְאֶעֱנֵהוּ, עִמּוֹ אָנֹכִי בְצָרָה, אֲחַלְּצֵהוּ וַאֲכַבְּדֵהוּ.
-אֹרֶךְ יָמִים אַשְׂבִּיעֵהוּ, וְאַרְאֵהוּ בִּישׁוּעָתִי.'''
-EN[91] = '''He who dwells in the shelter of the Most High abides under the protection of the Almighty.
+אֹרֶךְ יָמִים אַשְׂבִּיעֵהוּ, וְאַרְאֵהוּ בִּישׁוּעָתִי."""
+EN[
+    91
+] = """He who dwells in the shelter of the Most High abides under the protection of the Almighty.
 I say of the Lord: “He is my refuge and my fortress, my God, in whom I trust.”
 Indeed, he will save you from the snare of the fowler, and from the destructive {pb:312}pestilence.
 With his pinions he will cover you, and under his wings you will find refuge; his faithfulness is a shield and buckler.
@@ -146,8 +153,8 @@ They will bear you upon their hands, lest you strike your foot against a stone.
 You can tread on lion and asp; you can trample young lion and serpent.
 “He clings to me, so I deliver him; I set him safe, because he loves me.
 When he calls upon me, I will answer him; I will be with him in trouble; I will rescue him and bring him to honor.
-With long life will I satisfy him, and let him see my saving power.”'''
-HE[135] = '''הַלְלוּיָהּ, הַלְלוּ אֶת שֵׁם יְיָ; הַלְלוּ, עַבְדֵי יְיָ.
+With long life will I satisfy him, and let him see my saving power.”"""
+HE[135] = """הַלְלוּיָהּ, הַלְלוּ אֶת שֵׁם יְיָ; הַלְלוּ, עַבְדֵי יְיָ.
 שֶׁעוֹמְדִים בְּבֵית יְיָ, בְּחַצְרוֹת בֵּית אֱלֹהֵינוּ.
 הַלְלוּיָהּ, כִּי טוֹב יְיָ; זַמְּרוּ לִשְׁמוֹ, כִּי נָעִים.
 כִּי יַעֲקֹב בָּחַר לוֹ יָהּ, יִשְׂרָאֵל לִסְגֻלָּתוֹ.
@@ -167,8 +174,10 @@ HE[135] = '''הַלְלוּיָהּ, הַלְלוּ אֶת שֵׁם יְיָ; ה
 כְּמוֹהֶם יִהְיוּ עֹשֵׂיהֶם, כֹּל אֲשֶׁר בֹּטֵחַ בָּהֶם.
 בֵּית יִשְׂרָאֵל, בָּרְכוּ אֶת יְיָ; בֵּית אַהֲרֹן, בָּרְכוּ אֶת יְיָ.
 בֵּית הַלֵּוִי, בָּרְכוּ אֶת יְיָ; יִרְאֵי יְיָ, בָּרְכוּ אֶת יְיָ.
-בָּרוּךְ יְיָ מִצִּיּוֹן, שֹׁכֵן יְרוּשָׁלָיִם; הַלְלוּיָהּ.'''
-EN[135] = '''Praise the Lord! Praise the name of the Lord; give praise, you servants of the Lord,
+בָּרוּךְ יְיָ מִצִּיּוֹן, שֹׁכֵן יְרוּשָׁלָיִם; הַלְלוּיָהּ."""
+EN[
+    135
+] = """Praise the Lord! Praise the name of the Lord; give praise, you servants of the Lord,
 who stand in the house of the Lord, in the courts of the house of our God.
 Praise the Lord, for the Lord is good; sing praise to his name, for it is pleasant.
 Surely, the Lord has chosen Jacob to be his, and Israel as his prized possession.
@@ -188,9 +197,11 @@ they have ears, but cannot {pb:314}hear; neither, indeed, is there any breath in
 Those who make them will become like them—everyone who trusts in them.
 House of Israel, bless the Lord; house of Aaron, bless the the Lord;
 house of Levi, bless the Lord; you who revere the Lord, bless the Lord.
-Blessed from Zion be the Lord, who dwells in Jerusalem. Praise the Lord!'''
+Blessed from Zion be the Lord, who dwells in Jerusalem. Praise the Lord!"""
 # Each Psalm 136 line includes its refrain within the same biblical verse.
-HE[136] = '\n'.join(x+'|כִּי לְעוֹלָם חַסְדּוֹ.' for x in '''הוֹדוּ לַייָ כִּי טוֹב
+HE[136] = "\n".join(
+    x + "|כִּי לְעוֹלָם חַסְדּוֹ."
+    for x in """הוֹדוּ לַייָ כִּי טוֹב
 הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים
 הוֹדוּ לַאֲדֹנֵי הָאֲדֹנִים
 לְעֹשֵׂה נִפְלָאוֹת גְּדֹלוֹת לְבַדּוֹ
@@ -215,8 +226,12 @@ HE[136] = '\n'.join(x+'|כִּי לְעוֹלָם חַסְדּוֹ.' for x in ''
 שֶׁבְּשִׁפְלֵנוּ זָכַר לָנוּ
 וַיִּפְרְקֵנוּ מִצָּרֵינוּ
 נֹתֵן לֶחֶם לְכָל בָּשָׂר
-הוֹדוּ לְאֵל הַשָּׁמָיִם'''.splitlines())
-EN[136] = '\n'.join(x+'|His mercy endures forever'+(';' if i<25 else '.') for i,x in enumerate('''Give thanks to the Lord, for he is good,
+הוֹדוּ לְאֵל הַשָּׁמָיִם""".splitlines()
+)
+EN[136] = "\n".join(
+    x + "|His mercy endures forever" + (";" if i < 25 else ".")
+    for i, x in enumerate(
+        """Give thanks to the Lord, for he is good,
 Give thanks to the supreme God,
 Give thanks to the Lord of lords,
 To him who alone does great wonders,
@@ -241,8 +256,10 @@ A heritage to Israel his servant,
 Who remembered us when we were downcast,
 And delivered us from our foes,
 Who gives food to all creatures,
-Give thanks to the God of heaven,'''.splitlines()))
-HE[33] = '''רַנְּנוּ צַדִּיקִים בַּייָ, לַיְשָׁרִים נָאוָה תְהִלָּה.
+Give thanks to the God of heaven,""".splitlines()
+    )
+)
+HE[33] = """רַנְּנוּ צַדִּיקִים בַּייָ, לַיְשָׁרִים נָאוָה תְהִלָּה.
 הוֹדוּ לַייָ בְּכִנּוֹר, בְּנֵבֶל עָשׂוֹר זַמְּרוּ לוֹ.
 שִׁירוּ לוֹ שִׁיר חָדָשׁ, הֵיטִיבוּ נַגֵּן בִּתְרוּעָה.
 כִּי יָשָׁר דְּבַר יְיָ, וְכָל מַעֲשֵׂהוּ בֶּאֱמוּנָה.
@@ -263,8 +280,10 @@ HE[33] = '''רַנְּנוּ צַדִּיקִים בַּייָ, לַיְשָׁר
 לְהַצִּיל מִמָּוֶת נַפְשָׁם, וּלְחַיּוֹתָם בָּרָעָב.
 נַפְשֵׁנוּ חִכְּתָה לַייָ, עֶזְרֵנוּ וּמָגִנֵּנוּ הוּא.
 כִּי בוֹ יִשְׂמַח לִבֵּנוּ, כִּי בְשֵׁם קָדְשׁוֹ בָטָחְנוּ.
-יְהִי חַסְדְּךָ יְיָ עָלֵינוּ, כַּאֲשֶׁר יִחַלְנוּ לָךְ.'''
-EN[33] = '''Rejoice in the Lord, you righteous; it is fitting for the upright to give praise.
+יְהִי חַסְדְּךָ יְיָ עָלֵינוּ, כַּאֲשֶׁר יִחַלְנוּ לָךְ."""
+EN[
+    33
+] = """Rejoice in the Lord, you righteous; it is fitting for the upright to give praise.
 Give thanks to the Lord with the harp; sing to him with the ten-stringed lute.
 Sing a new song to him; play skilfully amid shouts of joy.
 The word of the Lord is right; all his work is done with faithfulness.
@@ -285,26 +304,57 @@ Vain is the horse for victory; nor does it afford escape by its great strength.
 to save them from death and to keep them alive in famine.
 Our soul waits for the Lord; he is our help and our shield.
 In him our heart rejoices; in his holy name we trust.
-May thy kindness, O Lord, rest on us, even as our hope rests in thee.'''
+May thy kindness, O Lord, rest on us, even as our hope rests in thee."""
 NISHMAT = [
-('opening', '''נִשְׁמַת כָּל חַי תְּבָרֵךְ אֶת שִׁמְךָ, יְיָ אֱלֹהֵינוּ, וְרוּחַ כָּל בָּשָׂר תְּפָאֵר וּתְרוֹמֵם זִכְרְךָ, מַלְכֵּנוּ, תָּמִיד. מִן הָעוֹלָם וְעַד הָעוֹלָם אַתָּה אֵל, וּמִבַּלְעָדֶיךָ אֵין לָנוּ מֶלֶךְ גּוֹאֵל וּמוֹשִׁיעַ, פּוֹדֶה וּמַצִּיל וּמְפַרְנֵס, וּמְרַחֵם בְּכָל עֵת צָרָה וְצוּקָה; אֵין לָנוּ מֶלֶךְ אֶלָּא אָתָּה.''',
-'''The soul of every living being shall bless thy name, Lord our God; the spirit of all mortals shall ever glorify and extol thy fame, our King. From eternity to eternity thou art God. Besides thee we have no king who redeems and saves, ransoms and rescues, sustains and shows mercy in all times of woe and stress. We have no King but thee.'''),
-('elohei', '''אֱלֹהֵי הָרִאשׁוֹנִים וְהָאַחֲרוֹנִים, אֱלוֹהַּ כָּל בְּרִיּוֹת, אֲדוֹן כָּל תּוֹלָדוֹת, הַמְהֻלָּל בְּרֹב הַתִּשְׁבָּחוֹת, הַמְנַהֵג עוֹלָמוֹ בְּחֶסֶד וּבְרִיּוֹתָיו בְּרַחֲמִים. וַייָ לֹא יָנוּם וְלֹא יִישָׁן, הַמְעוֹרֵר יְשֵׁנִים, וְהַמֵּקִיץ נִרְדָּמִים, וְהַמֵּשִׂיחַ אִלְּמִים, וְהַמַּתִּיר אֲסוּרִים, וְהַסּוֹמֵךְ נוֹפְלִים, וְהַזּוֹקֵף כְּפוּפִים. לְךָ לְבַדְּךָ אֲנַחְנוּ מוֹדִים.''',
-'''God of the first and of the last, God of all creatures, Lord of all generations, endlessly praised be he who guides his world with kindness and his creatures with mercy. The Lord neither slumbers nor sleeps; he rouses those who sleep and awakens those who slumber; he enables the speechless to speak and sets the captives free; he supports all who fall and raises all who are bowed down. To thee alone we give thanks.'''),
-('illu', '''אִלּוּ פִינוּ מָלֵא שִׁירָה כַּיָּם, וּלְשׁוֹנֵנוּ רִנָּה כַּהֲמוֹן גַּלָּיו, וְשִׂפְתוֹתֵינוּ שֶׁבַח כְּמֶרְחֲבֵי רָקִיעַ, וְעֵינֵינוּ מְאִירוֹת כַּשֶּׁמֶשׁ וְכַיָּרֵחַ, וְיָדֵינוּ פְרוּשׂוֹת כְּנִשְׁרֵי שָׁמַיִם, וְרַגְלֵינוּ קַלּוֹת כָּאַיָּלוֹת, אֵין אֲנַחְנוּ מַסְפִּיקִים לְהוֹדוֹת לְךָ, יְיָ אֱלֹהֵינוּ וֵאלֹהֵי אֲבוֹתֵינוּ, וּלְבָרֵךְ אֶת שִׁמְךָ עַל אַחַת מֵאָלֶף, אֶלֶף אַלְפֵי אֲלָפִים וְרִבֵּי רְבָבוֹת פְּעָמִים הַטּוֹבוֹת שֶׁעָשִׂיתָ עִם אֲבוֹתֵינוּ וְעִמָּנוּ. מִמִּצְרַיִם גְּאַלְתָּנוּ, יְיָ אֱלֹהֵינוּ, וּמִבֵּית עֲבָדִים פְּדִיתָנוּ; בְּרָעָב זַנְתָּנוּ וּבְשָׂבָע כִּלְכַּלְתָּנוּ, מֵחֶרֶב הִצַּלְתָּנוּ וּמִדֶּבֶר מִלַּטְתָּנוּ, וּמֵחֳלָיִם רָעִים וְנֶאֱמָנִים דִּלִּיתָנוּ. עַד הֵנָּה עֲזָרוּנוּ רַחֲמֶיךָ וְלֹא עֲזָבוּנוּ חֲסָדֶיךָ; וְאַל תִּטְּשֵׁנוּ, יְיָ אֱלֹהֵינוּ, לָנֶצַח.''',
-'''Were our mouth filled with song as the sea [is with water], and our tongue with ringing praise as the roaring waves; were our lips full of adoration as the wide expanse of heaven, and our eyes sparkling like the sun or the moon; were our hands spread out in prayer as the eagles of the sky, and our feet as swift as the deer—we should still be unable to thank thee and bless thy name, Lord our God and God of our fathers, for one thousandth of the countless millions of favors which thou hast conferred on our fathers and on us. Thou hast delivered us from Egypt, Lord our God, and redeemed us from slavery. Thou hast nourished us in famine and provided us with plenty. Thou hast rescued us from the sword, made us escape the plague, and freed us from severe and lasting diseases. Until now thy mercy has helped us, and thy kindness has not abandoned us; mayest thou, Lord our God, never forsake us.'''),
-('al_ken', '''עַל כֵּן אֵבָרִים שֶׁפִּלַּגְתָּ {pb:333}בָּנוּ, וְרוּחַ וּנְשָׁמָה שֶׁנָּפַחְתָּ בְּאַפֵּינוּ, וְלָשׁוֹן אֲשֶׁר שַׂמְתָּ בְּפִינוּ, הֵן הֵם יוֹדוּ וִיבָרְכוּ, וִישַׁבְּחוּ וִיפָאֲרוּ, וִירוֹמְמוּ וְיַעֲרִיצוּ, וְיַקְדִּישׁוּ וְיַמְלִיכוּ אֶת שִׁמְךָ, מַלְכֵּנוּ. כִּי כָל פֶּה לְךָ יוֹדֶה, וְכָל לָשׁוֹן לְךָ תִשָּׁבַע, וְכָל בֶּרֶךְ לְךָ תִכְרַע, וְכָל קוֹמָה לְפָנֶיךָ תִשְׁתַּחֲוֶה, וְכָל לְבָבוֹת יִירָאוּךָ, וְכָל קֶרֶב וּכְלָיוֹת יְזַמְּרוּ לִשְׁמֶךָ, כַּדָּבָר שֶׁכָּתוּב: כָּל עַצְמוֹתַי תֹּאמַרְנָה, יְיָ מִי כָמוֹךָ, מַצִּיל עָנִי מֵחָזָק מִמֶּנּוּ, וְעָנִי וְאֶבְיוֹן מִגֹּזְלוֹ. מִי יִדְמֶה לָּךְ, וּמִי יִשְׁוֶה לָּךְ, וּמִי יַעֲרָךְ־לָךְ, הָאֵל הַגָּדוֹל, הַגִּבּוֹר וְהַנּוֹרָא, אֵל עֶלְיוֹן, קֹנֵה שָׁמַיִם וָאָרֶץ. {reader}נְהַלֶּלְךָ וּנְשַׁבֵּחֲךָ וּנְפָאֶרְךָ, וּנְבָרֵךְ אֶת שֵׁם קָדְשֶׁךָ, כָּאָמוּר: לְדָוִד, בָּרְכִי נַפְשִׁי אֶת יְיָ, וְכָל קְרָבַי אֶת שֵׁם קָדְשׁוֹ.''',
-'''{pb:334}Therefore, the limbs which thou hast apportioned in us, the spirit and soul which thou hast breathed into our nostrils, and the tongue which thou hast placed in our mouth, shall all thank and bless, praise and glorify, extol and revere, hallow and do homage to thy name, our King. Indeed, every mouth shall praise thee; every tongue shall vow allegiance to thee; every knee shall bend to thee, and every person shall bow before thee. All hearts shall revere thee, and men’s inmost being shall sing to thy name, as it is written: “All my being shall say: O Lord, who is like thee? Thou savest the poor man from one that is stronger, the poor and needy from one who would rob him.” Who is like thee, who is equal to thee, who can be compared to thee, O great, mighty and revered God, supreme God, Master of heaven and earth? We will praise, laud and glorify thee and bless thy holy name, as it is said by David: “Bless the Lord, O my soul, and let my whole being bless his holy name.”'''),
+    (
+        "opening",
+        """נִשְׁמַת כָּל חַי תְּבָרֵךְ אֶת שִׁמְךָ, יְיָ אֱלֹהֵינוּ, וְרוּחַ כָּל בָּשָׂר תְּפָאֵר וּתְרוֹמֵם זִכְרְךָ, מַלְכֵּנוּ, תָּמִיד. מִן הָעוֹלָם וְעַד הָעוֹלָם אַתָּה אֵל, וּמִבַּלְעָדֶיךָ אֵין לָנוּ מֶלֶךְ גּוֹאֵל וּמוֹשִׁיעַ, פּוֹדֶה וּמַצִּיל וּמְפַרְנֵס, וּמְרַחֵם בְּכָל עֵת צָרָה וְצוּקָה; אֵין לָנוּ מֶלֶךְ אֶלָּא אָתָּה.""",
+        """The soul of every living being shall bless thy name, Lord our God; the spirit of all mortals shall ever glorify and extol thy fame, our King. From eternity to eternity thou art God. Besides thee we have no king who redeems and saves, ransoms and rescues, sustains and shows mercy in all times of woe and stress. We have no King but thee.""",
+    ),
+    (
+        "elohei",
+        """אֱלֹהֵי הָרִאשׁוֹנִים וְהָאַחֲרוֹנִים, אֱלוֹהַּ כָּל בְּרִיּוֹת, אֲדוֹן כָּל תּוֹלָדוֹת, הַמְהֻלָּל בְּרֹב הַתִּשְׁבָּחוֹת, הַמְנַהֵג עוֹלָמוֹ בְּחֶסֶד וּבְרִיּוֹתָיו בְּרַחֲמִים. וַייָ לֹא יָנוּם וְלֹא יִישָׁן, הַמְעוֹרֵר יְשֵׁנִים, וְהַמֵּקִיץ נִרְדָּמִים, וְהַמֵּשִׂיחַ אִלְּמִים, וְהַמַּתִּיר אֲסוּרִים, וְהַסּוֹמֵךְ נוֹפְלִים, וְהַזּוֹקֵף כְּפוּפִים. לְךָ לְבַדְּךָ אֲנַחְנוּ מוֹדִים.""",
+        """God of the first and of the last, God of all creatures, Lord of all generations, endlessly praised be he who guides his world with kindness and his creatures with mercy. The Lord neither slumbers nor sleeps; he rouses those who sleep and awakens those who slumber; he enables the speechless to speak and sets the captives free; he supports all who fall and raises all who are bowed down. To thee alone we give thanks.""",
+    ),
+    (
+        "illu",
+        """אִלּוּ פִינוּ מָלֵא שִׁירָה כַּיָּם, וּלְשׁוֹנֵנוּ רִנָּה כַּהֲמוֹן גַּלָּיו, וְשִׂפְתוֹתֵינוּ שֶׁבַח כְּמֶרְחֲבֵי רָקִיעַ, וְעֵינֵינוּ מְאִירוֹת כַּשֶּׁמֶשׁ וְכַיָּרֵחַ, וְיָדֵינוּ פְרוּשׂוֹת כְּנִשְׁרֵי שָׁמַיִם, וְרַגְלֵינוּ קַלּוֹת כָּאַיָּלוֹת, אֵין אֲנַחְנוּ מַסְפִּיקִים לְהוֹדוֹת לְךָ, יְיָ אֱלֹהֵינוּ וֵאלֹהֵי אֲבוֹתֵינוּ, וּלְבָרֵךְ אֶת שִׁמְךָ עַל אַחַת מֵאָלֶף, אֶלֶף אַלְפֵי אֲלָפִים וְרִבֵּי רְבָבוֹת פְּעָמִים הַטּוֹבוֹת שֶׁעָשִׂיתָ עִם אֲבוֹתֵינוּ וְעִמָּנוּ. מִמִּצְרַיִם גְּאַלְתָּנוּ, יְיָ אֱלֹהֵינוּ, וּמִבֵּית עֲבָדִים פְּדִיתָנוּ; בְּרָעָב זַנְתָּנוּ וּבְשָׂבָע כִּלְכַּלְתָּנוּ, מֵחֶרֶב הִצַּלְתָּנוּ וּמִדֶּבֶר מִלַּטְתָּנוּ, וּמֵחֳלָיִם רָעִים וְנֶאֱמָנִים דִּלִּיתָנוּ. עַד הֵנָּה עֲזָרוּנוּ רַחֲמֶיךָ וְלֹא עֲזָבוּנוּ חֲסָדֶיךָ; וְאַל תִּטְּשֵׁנוּ, יְיָ אֱלֹהֵינוּ, לָנֶצַח.""",
+        """Were our mouth filled with song as the sea [is with water], and our tongue with ringing praise as the roaring waves; were our lips full of adoration as the wide expanse of heaven, and our eyes sparkling like the sun or the moon; were our hands spread out in prayer as the eagles of the sky, and our feet as swift as the deer—we should still be unable to thank thee and bless thy name, Lord our God and God of our fathers, for one thousandth of the countless millions of favors which thou hast conferred on our fathers and on us. Thou hast delivered us from Egypt, Lord our God, and redeemed us from slavery. Thou hast nourished us in famine and provided us with plenty. Thou hast rescued us from the sword, made us escape the plague, and freed us from severe and lasting diseases. Until now thy mercy has helped us, and thy kindness has not abandoned us; mayest thou, Lord our God, never forsake us.""",
+    ),
+    (
+        "al_ken",
+        """עַל כֵּן אֵבָרִים שֶׁפִּלַּגְתָּ {pb:333}בָּנוּ, וְרוּחַ וּנְשָׁמָה שֶׁנָּפַחְתָּ בְּאַפֵּינוּ, וְלָשׁוֹן אֲשֶׁר שַׂמְתָּ בְּפִינוּ, הֵן הֵם יוֹדוּ וִיבָרְכוּ, וִישַׁבְּחוּ וִיפָאֲרוּ, וִירוֹמְמוּ וְיַעֲרִיצוּ, וְיַקְדִּישׁוּ וְיַמְלִיכוּ אֶת שִׁמְךָ, מַלְכֵּנוּ. כִּי כָל פֶּה לְךָ יוֹדֶה, וְכָל לָשׁוֹן לְךָ תִשָּׁבַע, וְכָל בֶּרֶךְ לְךָ תִכְרַע, וְכָל קוֹמָה לְפָנֶיךָ תִשְׁתַּחֲוֶה, וְכָל לְבָבוֹת יִירָאוּךָ, וְכָל קֶרֶב וּכְלָיוֹת יְזַמְּרוּ לִשְׁמֶךָ, כַּדָּבָר שֶׁכָּתוּב: כָּל עַצְמוֹתַי תֹּאמַרְנָה, יְיָ מִי כָמוֹךָ, מַצִּיל עָנִי מֵחָזָק מִמֶּנּוּ, וְעָנִי וְאֶבְיוֹן מִגֹּזְלוֹ. מִי יִדְמֶה לָּךְ, וּמִי יִשְׁוֶה לָּךְ, וּמִי יַעֲרָךְ־לָךְ, הָאֵל הַגָּדוֹל, הַגִּבּוֹר וְהַנּוֹרָא, אֵל עֶלְיוֹן, קֹנֵה שָׁמַיִם וָאָרֶץ. {reader}נְהַלֶּלְךָ וּנְשַׁבֵּחֲךָ וּנְפָאֶרְךָ, וּנְבָרֵךְ אֶת שֵׁם קָדְשֶׁךָ, כָּאָמוּר: לְדָוִד, בָּרְכִי נַפְשִׁי אֶת יְיָ, וְכָל קְרָבַי אֶת שֵׁם קָדְשׁוֹ.""",
+        """{pb:334}Therefore, the limbs which thou hast apportioned in us, the spirit and soul which thou hast breathed into our nostrils, and the tongue which thou hast placed in our mouth, shall all thank and bless, praise and glorify, extol and revere, hallow and do homage to thy name, our King. Indeed, every mouth shall praise thee; every tongue shall vow allegiance to thee; every knee shall bend to thee, and every person shall bow before thee. All hearts shall revere thee, and men’s inmost being shall sing to thy name, as it is written: “All my being shall say: O Lord, who is like thee? Thou savest the poor man from one that is stronger, the poor and needy from one who would rob him.” Who is like thee, who is equal to thee, who can be compared to thee, O great, mighty and revered God, supreme God, Master of heaven and earth? We will praise, laud and glorify thee and bless thy holy name, as it is said by David: “Bless the Lord, O my soul, and let my whole being bless his holy name.”""",
+    ),
 ]
-HAEL = ('''הָאֵל בְּתַעֲצֻמוֹת עֻזֶּךָ, הַגָּדוֹל בִּכְבוֹד שְׁמֶךָ, הַגִּבּוֹר לָנֶצַח וְהַנּוֹרָא בְּנוֹרְאוֹתֶיךָ, הַמֶּלֶךְ הַיּוֹשֵׁב עַל כִּסֵּא רָם וְנִשָּׂא.''',
-'''Thou art God in thy tremendous power, great in thy glorious name, mighty forever and revered for thy awe-inspiring acts; thou, O King, art seated upon a high and lofty throne.''')
+HAEL = (
+    """הָאֵל בְּתַעֲצֻמוֹת עֻזֶּךָ, הַגָּדוֹל בִּכְבוֹד שְׁמֶךָ, הַגִּבּוֹר לָנֶצַח וְהַנּוֹרָא בְּנוֹרְאוֹתֶיךָ, הַמֶּלֶךְ הַיּוֹשֵׁב עַל כִּסֵּא רָם וְנִשָּׂא.""",
+    """Thou art God in thy tremendous power, great in thy glorious name, mighty forever and revered for thy awe-inspiring acts; thou, O King, art seated upon a high and lofty throne.""",
+)
 SHOKHEN = [
-('opening','''שׁוֹכֵן עַד, מָרוֹם וְקָדוֹשׁ שְׁמוֹ, וְכָתוּב: רַנְּנוּ צַדִּיקִים בַּייָ, לַיְשָׁרִים נָאוָה תְהִלָּה.''',
-'''Thou who abidest forever, exalted and holy is thy name. It is written: “Rejoice in the Lord, you righteous; it is fitting for the upright to give praise.”'''),
-('befi','''בְּפִי יְשָׁרִים תִּתְהַלָּל,|וּבְדִבְרֵי צַדִּיקִים תִּתְבָּרַךְ,|וּבִלְשׁוֹן חֲסִידִים תִּתְרוֹמָם,|וּבְקֶרֶב קְדוֹשִׁים תִּתְקַדָּשׁ.''',
-'''By the mouth of the upright thou art praised;|By the speech of the righteous thou art blessed;|By the tongue of the faithful thou art extolled;|Inside the holy thou art sanctified.'''),
-('uvemaqhalot','''וּבְמַקְהֲלוֹת רִבְבוֹת עַמְּךָ בֵּית יִשְׂרָאֵל בְּרִנָּה יִתְפָּאֵר שִׁמְךָ, מַלְכֵּנוּ, בְּכָל דּוֹר וָדוֹר; שֶׁכֵּן חוֹבַת כָּל הַיְצוּרִים לְפָנֶיךָ, יְיָ {pb:335}אֱלֹהֵינוּ וֵאלֹהֵי אֲבוֹתֵינוּ, {reader}לְהוֹדוֹת, לְהַלֵּל, לְשַׁבֵּחַ, לְפָאֵר, לְרוֹמֵם, לְהַדֵּר, לְבָרֵךְ, לְעַלֵּה וּלְקַלֵּס עַל כָּל דִּבְרֵי שִׁירוֹת וְתִשְׁבְּחוֹת דָּוִד בֶּן יִשַׁי עַבְדְּךָ מְשִׁיחֶךָ.''',
-'''In the assemblies of the tens of thousands of thy people, the house of Israel, with ringing song shall thy name, our King, be glorified in every generation; for this is the duty of all creatures {pb:336}towards thee, Lord our God and God of our fathers, to thank and praise, laud and glorify, extol and honor, bless and exalt and acclaim thee, even beyond all the songs of praise by David, son of Jesse, thy anointed servant.'''),
+    (
+        "opening",
+        """שׁוֹכֵן עַד, מָרוֹם וְקָדוֹשׁ שְׁמוֹ, וְכָתוּב: רַנְּנוּ צַדִּיקִים בַּייָ, לַיְשָׁרִים נָאוָה תְהִלָּה.""",
+        """Thou who abidest forever, exalted and holy is thy name. It is written: “Rejoice in the Lord, you righteous; it is fitting for the upright to give praise.”""",
+    ),
+    (
+        "befi",
+        """בְּפִי יְשָׁרִים תִּתְהַלָּל,|וּבְדִבְרֵי צַדִּיקִים תִּתְבָּרַךְ,|וּבִלְשׁוֹן חֲסִידִים תִּתְרוֹמָם,|וּבְקֶרֶב קְדוֹשִׁים תִּתְקַדָּשׁ.""",
+        """By the mouth of the upright thou art praised;|By the speech of the righteous thou art blessed;|By the tongue of the faithful thou art extolled;|Inside the holy thou art sanctified.""",
+    ),
+    (
+        "uvemaqhalot",
+        """וּבְמַקְהֲלוֹת רִבְבוֹת עַמְּךָ בֵּית יִשְׂרָאֵל בְּרִנָּה יִתְפָּאֵר שִׁמְךָ, מַלְכֵּנוּ, בְּכָל דּוֹר וָדוֹר; שֶׁכֵּן חוֹבַת כָּל הַיְצוּרִים לְפָנֶיךָ, יְיָ {pb:335}אֱלֹהֵינוּ וֵאלֹהֵי אֲבוֹתֵינוּ, {reader}לְהוֹדוֹת, לְהַלֵּל, לְשַׁבֵּחַ, לְפָאֵר, לְרוֹמֵם, לְהַדֵּר, לְבָרֵךְ, לְעַלֵּה וּלְקַלֵּס עַל כָּל דִּבְרֵי שִׁירוֹת וְתִשְׁבְּחוֹת דָּוִד בֶּן יִשַׁי עַבְדְּךָ מְשִׁיחֶךָ.""",
+        """In the assemblies of the tens of thousands of thy people, the house of Israel, with ringing song shall thy name, our King, be glorified in every generation; for this is the duty of all creatures {pb:336}towards thee, Lord our God and God of our fathers, to thank and praise, laud and glorify, extol and honor, bless and exalt and acclaim thee, even beyond all the songs of praise by David, son of Jesse, thy anointed servant.""",
+    ),
 ]
-PAGES = {19:(305,305),34:(307,309),90:(309,309),91:(309,311),135:(311,313),136:(313,315),33:(315,317)}
-READER = {19:15,34:23,90:16,91:15,135:19,33:21}
+PAGES = {
+    19: (305, 305),
+    34: (307, 309),
+    90: (309, 309),
+    91: (309, 311),
+    135: (311, 313),
+    136: (313, 315),
+    33: (315, 317),
+}
+READER = {19: 15, 34: 23, 90: 16, 91: 15, 135: 19, 33: 21}

@@ -85,7 +85,9 @@ def _primary_title(node: dict[str, Any], lang: str) -> str:
     for title in node.get("titles", []):
         if title.get("lang") == lang and title.get("primary"):
             return _TITLE_MARK.sub("", title["text"]).strip()
-    return _TITLE_MARK.sub("", node.get("title" if lang == "en" else "heTitle", "")).strip()
+    return _TITLE_MARK.sub(
+        "", node.get("title" if lang == "en" else "heTitle", "")
+    ).strip()
 
 
 def _child(text: Any, key: str, title: str = "") -> Any:
@@ -109,32 +111,53 @@ def _strings(value: Any, where: str) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _walk(node: dict[str, Any], he: Any, en: Any, keys: tuple[str, ...],
-          titles: tuple[tuple[str, str], ...]) -> Iterator[Node | Leaf]:
+def _walk(
+    node: dict[str, Any],
+    he: Any,
+    en: Any,
+    keys: tuple[str, ...],
+    titles: tuple[tuple[str, str], ...],
+) -> Iterator[Node | Leaf]:
     if "nodes" in node:
         if keys:
             yield Node(keys, titles)
         for child in node["nodes"]:
             key = child["key"]
             child_keys = keys if key == "default" else keys + (key,)
-            child_titles = titles if key == "default" else titles + (
-                (_primary_title(child, "en"), _primary_title(child, "he")),)
+            child_titles = (
+                titles
+                if key == "default"
+                else titles
+                + ((_primary_title(child, "en"), _primary_title(child, "he")),)
+            )
             title = _primary_title(child, "en")
-            yield from _walk(child, _child(he, key, title), _child(en, key, title), child_keys, child_titles)
+            yield from _walk(
+                child,
+                _child(he, key, title),
+                _child(en, key, title),
+                child_keys,
+                child_titles,
+            )
         return
     depth = node.get("depth", 1)
     where = PATH_SEPARATOR.join(keys)
     if depth == 1:
-        yield Leaf(keys, titles, _strings(he, f"{where} (he)"), _strings(en, f"{where} (en)"))
+        yield Leaf(
+            keys, titles, _strings(he, f"{where} (he)"), _strings(en, f"{where} (en)")
+        )
     elif depth == 2:
         he_chapters = he if isinstance(he, list) else []
         en_chapters = en if isinstance(en, list) else []
         for number in range(1, max(len(he_chapters), len(en_chapters)) + 1):
             he_chapter = he_chapters[number - 1] if number <= len(he_chapters) else []
             en_chapter = en_chapters[number - 1] if number <= len(en_chapters) else []
-            yield Leaf(keys + (str(number),), titles + ((str(number), str(number)),),
-                       _strings(he_chapter, f"{where} {number} (he)"),
-                       _strings(en_chapter, f"{where} {number} (en)"), chapter=number)
+            yield Leaf(
+                keys + (str(number),),
+                titles + ((str(number), str(number)),),
+                _strings(he_chapter, f"{where} {number} (he)"),
+                _strings(en_chapter, f"{where} {number} (en)"),
+                chapter=number,
+            )
     else:
         raise ValueError(f"{where}: a leaf of depth {depth} is not supported")
 
@@ -143,23 +166,39 @@ def _filled(segments: tuple[str, ...]) -> bool:
     return any(s.strip() for s in segments)
 
 
-def read_work_source(index: dict[str, Any], he: dict[str, Any], en: dict[str, Any],
-                     supplements: dict[str, dict[str, Any]] | None = None) -> WorkSource:
+def read_work_source(
+    index: dict[str, Any],
+    he: dict[str, Any],
+    en: dict[str, Any],
+    supplements: dict[str, dict[str, Any]] | None = None,
+) -> WorkSource:
     """The work's nodes and leaves. A supplement (a second version of a language) gives the
     segments of a leaf the main version leaves empty."""
     nodes: list[Node] = []
     leaves: list[Leaf] = []
     supplied: dict[str, dict[str, tuple[str, ...]]] = {}
     for lang, version in (supplements or {}).items():
-        texts = (version.get("text", {}), {}) if lang == "he" else ({}, version.get("text", {}))
-        supplied[lang] = {item.path: getattr(item, lang) for item in _walk(index["schema"], *texts, (), ())
-                          if isinstance(item, Leaf)}
+        texts = (
+            (version.get("text", {}), {})
+            if lang == "he"
+            else ({}, version.get("text", {}))
+        )
+        supplied[lang] = {
+            item.path: getattr(item, lang)
+            for item in _walk(index["schema"], *texts, (), ())
+            if isinstance(item, Leaf)
+        }
     for item in _walk(index["schema"], he.get("text", {}), en.get("text", {}), (), ()):
         if isinstance(item, Leaf):
             for lang, segments in supplied.items():
-                if not _filled(getattr(item, lang)) and _filled(segments.get(item.path, ())):
-                    item = dataclasses.replace(item, **{lang: segments[item.path]},
-                                               supplied=item.supplied + (lang,))
+                if not _filled(getattr(item, lang)) and _filled(
+                    segments.get(item.path, ())
+                ):
+                    item = dataclasses.replace(
+                        item,
+                        **{lang: segments[item.path]},
+                        supplied=item.supplied + (lang,),
+                    )
         (leaves if isinstance(item, Leaf) else nodes).append(item)
     return WorkSource(
         title_en=index.get("title", ""),
@@ -175,13 +214,21 @@ def read_work_source(index: dict[str, Any], he: dict[str, Any], en: dict[str, An
 def load_work_source(directory: Path) -> WorkSource:
     def load(name: str) -> dict[str, Any]:
         return json.loads((directory / name).read_text(encoding="utf-8"))
-    supplements = {lang: load(f"{lang}_supplement.json") for lang in ("he", "en")
-                   if (directory / f"{lang}_supplement.json").exists()}
-    return read_work_source(load("schema.json"), load("he.json"), load("en.json"), supplements)
+
+    supplements = {
+        lang: load(f"{lang}_supplement.json")
+        for lang in ("he", "en")
+        if (directory / f"{lang}_supplement.json").exists()
+    }
+    return read_work_source(
+        load("schema.json"), load("he.json"), load("en.json"), supplements
+    )
 
 
 def segments_hash(segments: tuple[str, ...]) -> str:
-    return hashlib.sha256(json.dumps(list(segments), ensure_ascii=False).encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        json.dumps(list(segments), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
 
 
 def leaf_hashes(source: WorkSource) -> dict[str, dict[str, Any]]:

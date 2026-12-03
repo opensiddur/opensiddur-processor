@@ -25,10 +25,13 @@ The point of the file is that `reverse` can then check the English column as it 
 Hebrew one -- which is what would have caught `Psalm 36:8-11` standing where the print sets
 an en dash.
 """
+
 import pathlib
 import re
 
-ST = pathlib.Path("/home/efeins/src/opensiddur-repos/sourcetexts/feat_birnbaum-birchot-hashachar/sources/birnbaum_siddur")
+ST = pathlib.Path(
+    "/home/efeins/src/opensiddur-repos/sourcetexts/feat_birnbaum-birchot-hashachar/sources/birnbaum_siddur"
+)
 OUT = ST / "scan_reading" / "english"
 
 #: Whole passages the transcription **omits**, supplied from the image. Distinct from a
@@ -37,18 +40,20 @@ OUT = ST / "scan_reading" / "english"
 #: `שֶׁלֹּא עָשַֽׂנִי גּוֹי` either. Two derived witnesses missing the same thing is exactly
 #: the failure that no comparison between them can see.
 SUPPLIED: dict[int, tuple[tuple[str, str], ...]] = {
-    16: ((
-        "between day and night.",
-        "between day and night.\n\nBlessed art thou, Lord our God, King of the universe, "
-        "who hast not made me a heathen.",
-    ),),
+    16: (
+        (
+            "between day and night.",
+            "between day and night.\n\nBlessed art thou, Lord our God, King of the universe, "
+            "who hast not made me a heathen.",
+        ),
+    ),
 }
 
 #: Settled on the image, page by page. Each is quoted in `readings/english_*.md`.
 CORRECTIONS: dict[int, tuple[tuple[str, str], ...]] = {
     24: ((" what thou hast, promised us ", " what thou hast promised us "),),
     26: (("deal Kindly with us", "deal kindly with us"),),
-    30: (("It is also said; Aaron shall burn", 'It is also said: “Aaron shall burn'),),
+    30: (("It is also said; Aaron shall burn", "It is also said: “Aaron shall burn"),),
 }
 
 #: Places the transcription centres that the print does not. Printed 26 sets the Shema verse
@@ -121,8 +126,8 @@ _BR = re.compile(r"<br\s*/?>")
 def strip(text: str) -> str:
     text = _NOINCLUDE.sub(" ", text)
     text = _table(text)
-    text = _REF.sub("", text)          # the apparatus is not the page's running text
-    text = _BR.sub("\n\n", text)       # the transcription's `<br>` is a paragraph break
+    text = _REF.sub("", text)  # the apparatus is not the page's running text
+    text = _BR.sub("\n\n", text)  # the transcription's `<br>` is a paragraph break
     # A `{{c|…}}` line is a heading or a citation -- read into `readings/`, not here.
     for _ in range(4):
         text = re.sub(r"\{\{(?:c|sc)\|([^{}]*)\}\}", lambda m: _drop(m[1]), text)
@@ -163,5 +168,7 @@ if __name__ == "__main__":
     for printed in range(4, 49, 2):
         text = page(printed)
         (OUT / f"{printed}.txt").write_text(text + "\n", encoding="utf-8")
-        print(f"{printed}: {len(text.split())} words"
-              + ("; set aside: " + " | ".join(DROPPED) if DROPPED else ""))
+        print(
+            f"{printed}: {len(text.split())} words"
+            + ("; set aside: " + " | ".join(DROPPED) if DROPPED else "")
+        )

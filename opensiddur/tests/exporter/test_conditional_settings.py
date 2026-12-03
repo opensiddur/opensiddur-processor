@@ -49,7 +49,9 @@ def _declare_xml(body: str) -> bytes:
 class TestParseConditionalSettings(unittest.TestCase):
     """Unit tests for tei:fs parsing and value types."""
 
-    def _parse_fs(self, fs_inner: str, declare_id: str = "d1") -> list[ConditionalSettingEntry]:
+    def _parse_fs(
+        self, fs_inner: str, declare_id: str = "d1"
+    ) -> list[ConditionalSettingEntry]:
         xml = f'<j:declare xmlns:tei="{TEI}" xmlns:j="{J}" xml:id="x"><tei:fs type="opensiddur:holiday">{fs_inner}</tei:fs></j:declare>'
         el = etree.fromstring(xml.encode())
         return parse_declare_element(el, declare_id)
@@ -65,20 +67,33 @@ class TestParseConditionalSettings(unittest.TestCase):
         self.assertEqual(entries[1].value, True)
 
     def test_binary_takes_every_xsd_boolean_form(self):
-        for raw, expected in (("true", True), ("false", False), ("1", True), ("0", False),
-                              (" true ", True)):
+        for raw, expected in (
+            ("true", True),
+            ("false", False),
+            ("1", True),
+            ("0", False),
+            (" true ", True),
+        ):
             with self.subTest(raw=raw):
-                entries = self._parse_fs(f'<tei:f name="b"><tei:binary value="{raw}"/></tei:f>')
+                entries = self._parse_fs(
+                    f'<tei:f name="b"><tei:binary value="{raw}"/></tei:f>'
+                )
                 self.assertIs(entries[0].value, expected)
 
     def test_binary_without_a_truth_value_is_an_error(self):
         for raw in ("", "yes"):
-            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "tei:binary"):
+            with (
+                self.subTest(raw=raw),
+                self.assertRaisesRegex(ValueError, "tei:binary"),
+            ):
                 self._parse_fs(f'<tei:f name="b"><tei:binary value="{raw}"/></tei:f>')
 
     def test_a_malformed_numeric_is_an_error(self):
         for raw in ("1/0", "1 / 2", "a/2"):
-            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "teidata.numeric"):
+            with (
+                self.subTest(raw=raw),
+                self.assertRaisesRegex(ValueError, "teidata.numeric"),
+            ):
                 self._parse_fs(f'<tei:f name="n"><tei:numeric value="{raw}"/></tei:f>')
 
     def test_numeric_fraction(self):
@@ -91,34 +106,50 @@ class TestParseConditionalSettings(unittest.TestCase):
 
     def test_a_feature_holds_one_value(self):
         with self.assertRaisesRegex(ValueError, "more than one value"):
-            self._parse_fs('<tei:f name="b"><tei:binary value="true"/>'
-                           '<tei:binary value="false"/></tei:f>')
+            self._parse_fs(
+                '<tei:f name="b"><tei:binary value="true"/>'
+                '<tei:binary value="false"/></tei:f>'
+            )
 
     def test_a_declaration_gives_no_alternatives(self):
-        for value in ('<tei:vAlt><tei:binary value="true"/><tei:binary value="false"/></tei:vAlt>',
-                      '<tei:vNot><tei:binary value="true"/></tei:vNot>'):
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "not in j:declare"):
+        for value in (
+            '<tei:vAlt><tei:binary value="true"/><tei:binary value="false"/></tei:vAlt>',
+            '<tei:vNot><tei:binary value="true"/></tei:vNot>',
+        ):
+            with (
+                self.subTest(value=value),
+                self.assertRaisesRegex(ValueError, "not in j:declare"),
+            ):
                 self._parse_fs(f'<tei:f name="b">{value}</tei:f>')
 
     def _declare(self, inner: str) -> list[ConditionalSettingEntry]:
-        xml = f'<j:declare xmlns:tei="{TEI}" xmlns:j="{J}" xml:id="x">{inner}</j:declare>'
+        xml = (
+            f'<j:declare xmlns:tei="{TEI}" xmlns:j="{J}" xml:id="x">{inner}</j:declare>'
+        )
         return parse_declare_element(etree.fromstring(xml.encode()), "d1")
 
     def test_a_declaration_that_declares_nothing_is_an_error(self):
         """Reported where it stands, rather than at its j:endDeclare."""
         for inner in ("", "<!-- nothing -->"):
-            with self.subTest(inner=inner), self.assertRaisesRegex(ValueError, "declares nothing"):
+            with (
+                self.subTest(inner=inner),
+                self.assertRaisesRegex(ValueError, "declares nothing"),
+            ):
                 self._declare(inner)
         with self.assertRaisesRegex(ValueError, "no tei:f"):
             self._declare('<tei:fs type="t"/>')
 
     def test_a_declaration_holds_only_feature_structures(self):
         with self.assertRaisesRegex(ValueError, "holds only tei:fs"):
-            self._declare('<j:all><tei:fs type="t"><tei:f name="b">'
-                          '<tei:binary value="true"/></tei:f></tei:fs></j:all>')
+            self._declare(
+                '<j:all><tei:fs type="t"><tei:f name="b">'
+                '<tei:binary value="true"/></tei:f></tei:fs></j:all>'
+            )
 
     def test_numeric_with_max(self):
-        entries = self._parse_fs('<tei:f name="n"><tei:numeric value="1" max="5"/></tei:f>')
+        entries = self._parse_fs(
+            '<tei:f name="n"><tei:numeric value="1" max="5"/></tei:f>'
+        )
         self.assertEqual(entries[0].value.max_value, 5)
 
     def test_numeric_fractional(self):
@@ -131,7 +162,9 @@ class TestParseConditionalSettings(unittest.TestCase):
         self.assertEqual(entries[1].value.value, -74.01)
 
     def test_numeric_fractional_with_max(self):
-        entries = self._parse_fs('<tei:f name="n"><tei:numeric value="0.5" max="2.5"/></tei:f>')
+        entries = self._parse_fs(
+            '<tei:f name="n"><tei:numeric value="0.5" max="2.5"/></tei:f>'
+        )
         self.assertEqual(entries[0].value.value, 0.5)
         self.assertEqual(entries[0].value.max_value, 2.5)
 
@@ -140,7 +173,9 @@ class TestParseConditionalSettings(unittest.TestCase):
         self.assertIsInstance(entries[0].value.value, int)
 
     def test_string(self):
-        entries = self._parse_fs('<tei:f name="label"><tei:string>hello</tei:string></tei:f>')
+        entries = self._parse_fs(
+            '<tei:f name="label"><tei:string>hello</tei:string></tei:f>'
+        )
         self.assertEqual(entries[0].value, "hello")
 
     def test_symbol_non_undefined_as_string(self):
@@ -148,7 +183,7 @@ class TestParseConditionalSettings(unittest.TestCase):
         self.assertEqual(entries[0].value, "foo")
 
     def test_symbol_undefined_and_default(self):
-        for inner in ('<tei:symbol value="undefined"/>', '<tei:default/>'):
+        for inner in ('<tei:symbol value="undefined"/>', "<tei:default/>"):
             entries = self._parse_fs(f'<tei:f name="x">{inner}</tei:f>')
             self.assertIs(entries[0].value, Undefined)
 
@@ -167,7 +202,14 @@ class TestStackOperations(unittest.TestCase):
         (self.project_dir / "minimal.xml").write_bytes(MINIMAL_XML)
         self.proc = CompilerProcessor("test_project", "minimal.xml")
 
-    def _entry(self, declare_id: str, fs_type: str, feature: str, value, source: str = "declared"):
+    def _entry(
+        self,
+        declare_id: str,
+        fs_type: str,
+        feature: str,
+        value,
+        source: str = "declared",
+    ):
         return ConditionalSettingEntry(
             declare_id=declare_id,
             fs_type=fs_type,
@@ -177,17 +219,25 @@ class TestStackOperations(unittest.TestCase):
         )
 
     def test_push_and_end_declare(self):
-        self.proc._push_declare("A", [self._entry("A", "opensiddur:holiday", "pesah", 0)])
+        self.proc._push_declare(
+            "A", [self._entry("A", "opensiddur:holiday", "pesah", 0)]
+        )
         self.assertEqual(self.proc.get_active_setting("opensiddur:holiday", "pesah"), 0)
         self.proc._end_declare("A")
         self.assertIsNone(self.proc.get_active_setting("opensiddur:holiday", "pesah"))
 
     def test_cross_boundary_end(self):
-        self.proc._push_declare("A", [self._entry("A", "opensiddur:holiday", "pesah", 0)])
-        self.proc._push_declare("B", [self._entry("B", "opensiddur:holiday", "rosh-hashana", 2)])
+        self.proc._push_declare(
+            "A", [self._entry("A", "opensiddur:holiday", "pesah", 0)]
+        )
+        self.proc._push_declare(
+            "B", [self._entry("B", "opensiddur:holiday", "rosh-hashana", 2)]
+        )
         self.proc._end_declare("A")
         self.assertIsNone(self.proc.get_active_setting("opensiddur:holiday", "pesah"))
-        self.assertEqual(self.proc.get_active_setting("opensiddur:holiday", "rosh-hashana"), 2)
+        self.assertEqual(
+            self.proc.get_active_setting("opensiddur:holiday", "rosh-hashana"), 2
+        )
 
     def test_partial_fs_redeclare(self):
         self.proc._push_declare(
@@ -197,7 +247,9 @@ class TestStackOperations(unittest.TestCase):
                 self._entry("D1", "opensiddur:holiday", "omer", 10),
             ],
         )
-        self.proc._push_declare("D2", [self._entry("D2", "opensiddur:holiday", "pesah", 8)])
+        self.proc._push_declare(
+            "D2", [self._entry("D2", "opensiddur:holiday", "pesah", 8)]
+        )
         self.assertEqual(self.proc.get_active_setting("opensiddur:holiday", "pesah"), 8)
         self.assertEqual(self.proc.get_active_setting("opensiddur:holiday", "omer"), 10)
         self.proc._end_declare("D2")
@@ -229,7 +281,9 @@ class TestStackOperations(unittest.TestCase):
         )
         self.proc._end_declare("A")
         mock_recalc.assert_called_with(
-            self.proc.linear_data, trigger=SettingChangeTrigger.END_DECLARE, declare_id="A"
+            self.proc.linear_data,
+            trigger=SettingChangeTrigger.END_DECLARE,
+            declare_id="A",
         )
 
     def test_derived_contributor_removal(self):
@@ -269,10 +323,22 @@ class TestStackOperations(unittest.TestCase):
         lost one of the parent's derived values.
         """
         outer = [
-            ConditionalSettingEntry(declare_id="d1", fs_type="t", feature_name="a", value=1,
-                                    source="derived", contributors={"X"}),
-            ConditionalSettingEntry(declare_id="d2", fs_type="t", feature_name="b", value=2,
-                                    source="derived", contributors={"X"}),
+            ConditionalSettingEntry(
+                declare_id="d1",
+                fs_type="t",
+                feature_name="a",
+                value=1,
+                source="derived",
+                contributors={"X"},
+            ),
+            ConditionalSettingEntry(
+                declare_id="d2",
+                fs_type="t",
+                feature_name="b",
+                value=2,
+                source="derived",
+                contributors={"X"},
+            ),
         ]
         self.proc.linear_data.conditional_settings.extend(outer)
         before = list(self.proc.linear_data.conditional_settings)
@@ -297,18 +363,28 @@ class TestYamlDeclarations(unittest.TestCase):
     def test_yaml_declarations_load(self):
         path = Path(self.temp_dir.name) / "settings.yaml"
         with open(path, "w") as f:
-            yaml.dump({
-                "priority": {"transclusion": ["proj-a"], "instructions": ["proj-a"]},
-                "declarations": {
-                    "opensiddur:gregorian-date": {"year": 2024, "month": 10},
+            yaml.dump(
+                {
+                    "priority": {
+                        "transclusion": ["proj-a"],
+                        "instructions": ["proj-a"],
+                    },
+                    "declarations": {
+                        "opensiddur:gregorian-date": {"year": 2024, "month": 10},
+                    },
                 },
-            }, f)
+                f,
+            )
         load_settings(path, project_directory=self.project_dir)
         proc = CompilerProcessor("proj-a", "minimal.xml")
-        init_entries = [e for e in proc.linear_data.conditional_settings if e.source == "init"]
+        init_entries = [
+            e for e in proc.linear_data.conditional_settings if e.source == "init"
+        ]
         self.assertEqual(len(init_entries), 2)
         self.assertEqual(init_entries[0].source, "init")
-        self.assertEqual(proc.get_active_setting("opensiddur:gregorian-date", "year"), 2024)
+        self.assertEqual(
+            proc.get_active_setting("opensiddur:gregorian-date", "year"), 2024
+        )
 
     def test_yaml_null_is_undefined(self):
         entries = yaml_to_declaration_entries({"t:fs": {"f": None}})
@@ -333,7 +409,7 @@ class TestCompilerDeclareIntegration(unittest.TestCase):
         return "test_project", name
 
     def test_declare_stripped_from_output(self):
-        body = '''
+        body = """
         <j:declare xml:id="s">
             <tei:fs type="opensiddur:holiday">
                 <tei:f name="pesah"><tei:numeric value="0"/></tei:f>
@@ -341,7 +417,7 @@ class TestCompilerDeclareIntegration(unittest.TestCase):
         </j:declare>
         <tei:p>content</tei:p>
         <j:endDeclare target="#s"/>
-        '''
+        """
         _, fn = self._write("d.xml", _declare_xml(body).decode())
         proc = CompilerProcessor("test_project", fn)
         result = proc.process()
@@ -351,14 +427,14 @@ class TestCompilerDeclareIntegration(unittest.TestCase):
         self.assertIn("content", out)
 
     def test_declare_scope_during_process(self):
-        body = '''
+        body = """
         <j:declare xml:id="s">
             <tei:fs type="opensiddur:holiday">
                 <tei:f name="pesah"><tei:numeric value="8"/></tei:f>
             </tei:fs>
         </j:declare>
         <j:endDeclare target="#s"/>
-        '''
+        """
         _, fn = self._write("d.xml", _declare_xml(body).decode())
         proc = CompilerProcessor("test_project", fn)
         proc.process()
@@ -369,14 +445,14 @@ class TestCompilerDeclareIntegration(unittest.TestCase):
             get_linear_data(),
             yaml_to_declaration_entries({"opensiddur:holiday": {"pesah": 0}}),
         )
-        body = '''
+        body = """
         <j:declare xml:id="s">
             <tei:fs type="opensiddur:holiday">
                 <tei:f name="pesah"><tei:numeric value="8"/></tei:f>
             </tei:fs>
         </j:declare>
         <j:endDeclare target="#s"/>
-        '''
+        """
         _, fn = self._write("d.xml", _declare_xml(body).decode())
         proc = CompilerProcessor("test_project", fn)
         proc.process()
@@ -397,10 +473,12 @@ class TestCompilerDeclareIntegration(unittest.TestCase):
 
         id_at_depth_0 = proc._scoped_declare_id(xml_id, declare_el)
 
-        proc.linear_data.processing_context.append({
-            "project": "other_project",
-            "file_name": "other.xml",
-        })
+        proc.linear_data.processing_context.append(
+            {
+                "project": "other_project",
+                "file_name": "other.xml",
+            }
+        )
         id_at_depth_1 = proc._scoped_declare_id(xml_id, declare_el)
         proc.linear_data.processing_context.pop()
 
@@ -421,12 +499,12 @@ class TestExternalCompilerDeclareIntegration(unittest.TestCase):
         (self.project_dir / name).write_bytes(content.encode())
 
     def test_file_rollback_on_process_return(self):
-        body = '''
+        body = """
         <j:declare xml:id="s">
             <tei:fs type="t:fs"><tei:f name="x"><tei:numeric value="1"/></tei:f></tei:fs>
         </j:declare>
         <tei:p>text</tei:p>
-        '''
+        """
         self._write("e.xml", _declare_xml(body).decode())
         proc = ExternalCompilerProcessor("test_project", "e.xml")
         proc.process()
@@ -439,16 +517,21 @@ class TestExternalCompilerDeclareIntegration(unittest.TestCase):
         the stack. Cutting the stack back to its old length kept the declaration and lost one
         of the derived values.
         """
-        CompilerProcessor.load_init_settings(get_linear_data(), yaml_to_declaration_entries({
-            "opensiddur:gregorian-date": {"year": 2025, "month": 4, "day": 13},
-            "opensiddur:location": {"latitude": 40.71, "longitude": -74.01},
-        }))
+        CompilerProcessor.load_init_settings(
+            get_linear_data(),
+            yaml_to_declaration_entries(
+                {
+                    "opensiddur:gregorian-date": {"year": 2025, "month": 4, "day": 13},
+                    "opensiddur:location": {"latitude": 40.71, "longitude": -74.01},
+                }
+            ),
+        )
         before = list(get_linear_data().conditional_settings)
         body = (
             '<j:declare xml:id="s">'
             '<tei:fs type="t:fs"><tei:f name="x"><tei:numeric value="1"/></tei:f></tei:fs>'
-            '</j:declare>'
-            '<tei:p>text</tei:p>'
+            "</j:declare>"
+            "<tei:p>text</tei:p>"
         )
         self._write("e.xml", _declare_xml(body).decode())
         proc = ExternalCompilerProcessor("test_project", "e.xml")

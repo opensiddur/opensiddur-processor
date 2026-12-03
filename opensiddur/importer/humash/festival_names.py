@@ -109,12 +109,25 @@ TRAILERS: tuple[tuple[str, str], ...] = (
 # Roman numerals name the days of a festival; hebrew letters do the same job without being
 # reversed when set inside right-to-left text.
 ORDINALS: dict[str, str] = {
-    "I": "א׳", "II": "ב׳", "III": "ג׳", "IV": "ד׳", "V": "ה׳",
-    "VI": "ו׳", "VII": "ז׳", "VIII": "ח׳",
+    "I": "א׳",
+    "II": "ב׳",
+    "III": "ג׳",
+    "IV": "ד׳",
+    "V": "ה׳",
+    "VI": "ו׳",
+    "VII": "ז׳",
+    "VIII": "ח׳",
 }
 
 DAY_LETTERS: dict[int, str] = {
-    1: "א׳", 2: "ב׳", 3: "ג׳", 4: "ד׳", 5: "ה׳", 6: "ו׳", 7: "ז׳", 8: "ח׳",
+    1: "א׳",
+    2: "ב׳",
+    3: "ג׳",
+    4: "ד׳",
+    5: "ה׳",
+    6: "ו׳",
+    7: "ז׳",
+    8: "ח׳",
 }
 
 _PARENTHETICAL = re.compile(r"^(?P<base>.*?)\s*\((?P<qualifier>[^)]*)\)\s*$")
@@ -128,7 +141,7 @@ def _occasion(name: str) -> str | None:
     if known is not None:
         return known
     if name.startswith("Rosh Chodesh "):
-        month = MONTH_NAMES.get(name[len("Rosh Chodesh "):])
+        month = MONTH_NAMES.get(name[len("Rosh Chodesh ") :])
         if month is not None:
             return f"{OCCASION_NAMES['Rosh Chodesh']} {month}"
         return None
@@ -149,7 +162,7 @@ def hebrew_name(name: str) -> str:
         qualifier_he = QUALIFIERS.get(qualifier)
         if qualifier_he is None and qualifier.startswith("with "):
             # "(with Ha'azinu)" — which parshah Shabbat Shuva falls on that year.
-            slug = slugify_reading_name(qualifier[len("with "):])
+            slug = slugify_reading_name(qualifier[len("with ") :])
             parshah = SLUG_TO_VOCALIZED.get(slug) or SLUG_TO_HEBREW.get(slug)
             qualifier_he = f"עִם {parshah}" if parshah is not None else None
         if qualifier_he is None:
@@ -159,7 +172,9 @@ def hebrew_name(name: str) -> str:
     for english, hebrew in TRAILERS:
         if base.endswith(" " + english):
             base = base[: -len(english) - 1]
-            qualifier_he = hebrew if qualifier_he is None else f"{hebrew}, {qualifier_he}"
+            qualifier_he = (
+                hebrew if qualifier_he is None else f"{hebrew}, {qualifier_he}"
+            )
             break
 
     suffix: str | None = None
@@ -174,7 +189,9 @@ def hebrew_name(name: str) -> str:
 
     hebrew = _occasion(base)
     if hebrew is None:
-        logger.warning("No Hebrew name for the reading %r, so it stays in English", name)
+        logger.warning(
+            "No Hebrew name for the reading %r, so it stays in English", name
+        )
         return name
 
     if suffix is not None:

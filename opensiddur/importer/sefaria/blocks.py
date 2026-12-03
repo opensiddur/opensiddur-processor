@@ -36,8 +36,11 @@ RESPONSES = frozenset({"אמן"})
 
 
 def is_response(pair: Pair) -> bool:
-    return (pair.he_kind is HebrewKind.LABEL and pair.en_kind is not EnglishKind.HEADING
-            and plain_text(pair.he).strip(" .,:;") in RESPONSES)
+    return (
+        pair.he_kind is HebrewKind.LABEL
+        and pair.en_kind is not EnglishKind.HEADING
+        and plain_text(pair.he).strip(" .,:;") in RESPONSES
+    )
 
 
 def is_placeholder(pair: Pair) -> bool:
@@ -50,18 +53,29 @@ def is_rubric(pair: Pair) -> bool:
     """English with no Hebrew, or an unpointed Hebrew label with an English rubric (or none)."""
     if pair.he_kind is HebrewKind.EMPTY:
         return True
-    return (pair.he_kind is HebrewKind.LABEL and not is_placeholder(pair) and not is_response(pair)
-            and pair.en_kind in (EnglishKind.RUBRIC, EnglishKind.EMPTY))
+    return (
+        pair.he_kind is HebrewKind.LABEL
+        and not is_placeholder(pair)
+        and not is_response(pair)
+        and pair.en_kind in (EnglishKind.RUBRIC, EnglishKind.EMPTY)
+    )
 
 
 def is_heading(pair: Pair) -> bool:
-    return (pair.he_kind is HebrewKind.LABEL and not is_placeholder(pair) and not is_response(pair)
-            and not is_rubric(pair))
+    return (
+        pair.he_kind is HebrewKind.LABEL
+        and not is_placeholder(pair)
+        and not is_response(pair)
+        and not is_rubric(pair)
+    )
 
 
 def is_phrase(pair: Pair) -> bool:
-    return (pair.he_kind in (HebrewKind.TEXT, HebrewKind.BOLD_OPENING) or is_placeholder(pair)
-            or is_response(pair))
+    return (
+        pair.he_kind in (HebrewKind.TEXT, HebrewKind.BOLD_OPENING)
+        or is_placeholder(pair)
+        or is_response(pair)
+    )
 
 
 @dataclass
@@ -92,9 +106,13 @@ class Heading:
 Item = TextBlock | Rubric | Heading
 
 
-def divide(pairs: tuple[Pair, ...] | list[Pair],
-           is_condition_label: Callable[[Pair], bool] | None = None,
-           opens: frozenset[int] = frozenset(), *, small_instructions: bool = False) -> list[Item]:
+def divide(
+    pairs: tuple[Pair, ...] | list[Pair],
+    is_condition_label: Callable[[Pair], bool] | None = None,
+    opens: frozenset[int] = frozenset(),
+    *,
+    small_instructions: bool = False,
+) -> list[Item]:
     """The leaf's texts, rubrics and headings. ``is_condition_label`` says which unpointed labels
     are conditions (``conditions.yaml`` labels: <b>לפסח</b> "On Pesach"): such a label is a rubric
     inside the text it governs, however it is printed, not a heading that opens a new text.
@@ -127,13 +145,26 @@ def divide(pairs: tuple[Pair, ...] | list[Pair],
         block = None
 
     for pair in pairs:
-        if is_rubric(pair) or (is_heading(pair) and (
-                (is_condition_label is not None and is_condition_label(pair))
-                or (small_instructions and wholly(pair.he, {"small"})))) or (
-                small_instructions and is_phrase(pair) and wholly(pair.he, {"small"})
-                and plain_text(pair.he).lstrip().startswith("(")):
+        if (
+            is_rubric(pair)
+            or (
+                is_heading(pair)
+                and (
+                    (is_condition_label is not None and is_condition_label(pair))
+                    or (small_instructions and wholly(pair.he, {"small"}))
+                )
+            )
+            or (
+                small_instructions
+                and is_phrase(pair)
+                and wholly(pair.he, {"small"})
+                and plain_text(pair.he).lstrip().startswith("(")
+            )
+        ):
             pending.append(pair)
-            previous_wholly_bold = False  # a rubric between them: the next bold opens a text
+            previous_wholly_bold = (
+                False  # a rubric between them: the next bold opens a text
+            )
             continue
         if is_heading(pair):
             close()
@@ -143,9 +174,15 @@ def divide(pairs: tuple[Pair, ...] | list[Pair],
             continue
         if not is_phrase(pair):  # pragma: no cover - every kind is one of the three
             raise AssertionError(pair)
-        starts = block is None or (bool(block.phrases) and (
-            pair.he_index in opens
-            or (pair.he_kind is HebrewKind.BOLD_OPENING and not previous_wholly_bold)))
+        starts = block is None or (
+            bool(block.phrases)
+            and (
+                pair.he_index in opens
+                or (
+                    pair.he_kind is HebrewKind.BOLD_OPENING and not previous_wholly_bold
+                )
+            )
+        )
         if starts:
             close()
             flush_pending()
@@ -167,7 +204,9 @@ def split_block(block: TextBlock, at: int) -> tuple[TextBlock, TextBlock]:
     from there. Rubrics between the two go with the second, which they introduce."""
     phrases = block.phrases
     if not 0 < at < len(phrases):
-        raise ValueError(f"cannot split a text of {len(phrases)} phrases before phrase {at}")
+        raise ValueError(
+            f"cannot split a text of {len(phrases)} phrases before phrase {at}"
+        )
     first_of_rest = phrases[at]
     cut = block.pairs.index(first_of_rest)
     # Rubrics just before the cut introduce the second text.

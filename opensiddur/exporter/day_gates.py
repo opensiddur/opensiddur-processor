@@ -73,9 +73,15 @@ def _reads(conditional: etree.ElementBase) -> set[tuple[str, str]]:
 
 def gate_kind_of_day_declarations(root: etree.ElementBase) -> None:
     """Give each kind-of-day declaration in a document its gate, in place."""
-    ends = {end.get("target", "").removeprefix("#"): end for end in root.iter(J_END_DECLARE)}
+    ends = {
+        end.get("target", "").removeprefix("#"): end for end in root.iter(J_END_DECLARE)
+    }
     for declare in list(root.iter(J_DECLARE)):
-        structures = [fs for fs in declare.findall(TEI_FS) if fs.get("type") in KIND_OF_DAY_FS_TYPES]
+        structures = [
+            fs
+            for fs in declare.findall(TEI_FS)
+            if fs.get("type") in KIND_OF_DAY_FS_TYPES
+        ]
         xml_id = declare.get(XML_ID)
         if not structures or not xml_id:
             continue
@@ -87,7 +93,11 @@ def gate_kind_of_day_declarations(root: etree.ElementBase) -> None:
             copy.tail = None
             holder.append(copy)
         previous = _previous_element(declare)
-        if previous is not None and previous.tag == J_CONDITIONAL and _reads(gate) <= _reads(previous):
+        if (
+            previous is not None
+            and previous.tag == J_CONDITIONAL
+            and _reads(gate) <= _reads(previous)
+        ):
             continue
         declare.addprevious(gate)
         end = ends.get(xml_id)

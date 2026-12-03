@@ -25,7 +25,6 @@ def _parse(xml: str) -> etree._Element:
 
 
 class TestCond(unittest.TestCase):
-
     def test_a_rubric_saying_when_is_the_conditionals_own(self):
         root = _parse(cond("c", note="With a minyan:", fs=FS))
         conditional = root.find(f"{{{J}}}conditional")
@@ -37,7 +36,9 @@ class TestCond(unittest.TestCase):
         conditional, note = root
         self.assertIsNone(conditional.find(f"{{{TEI}}}note"))
         self.assertEqual(f"{{{TEI}}}note", note.tag)
-        self.assertEqual(("description", "urn:x"), (note.get("type"), note.get("corresp")))
+        self.assertEqual(
+            ("description", "urn:x"), (note.get("type"), note.get("corresp"))
+        )
         self.assertEqual("Mourners’ Kaddish.", note.text)
 
     def test_markup_and_spacing_do_not_hide_a_descriptive_rubric(self):
@@ -53,10 +54,13 @@ class TestTheBuild(unittest.TestCase):
 
     def test_no_descriptive_rubric_is_a_conditionals_own(self):
         for build in (build_he, build_en):
-            for match in re.finditer(r'(?s)<j:conditional\b.*?</j:conditional>',
-                                     self._bodies(build)):
-                for note in re.findall(r'<tei:note type="instruction"[^>]*>(.*?)</tei:note>',
-                                       match.group(0)):
+            for match in re.finditer(
+                r"(?s)<j:conditional\b.*?</j:conditional>", self._bodies(build)
+            ):
+                for note in re.findall(
+                    r'<tei:note type="instruction"[^>]*>(.*?)</tei:note>',
+                    match.group(0),
+                ):
                     with self.subTest(build=build.__name__, note=note):
                         self.assertFalse(is_descriptive_rubric(note))
 

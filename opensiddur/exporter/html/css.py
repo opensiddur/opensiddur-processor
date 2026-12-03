@@ -116,7 +116,7 @@ def size_properties(size: str) -> list[str]:
     sizes = list(NamedSize)
     if size in sizes:
         step = sizes.index(NamedSize(size)) - sizes.index(NamedSize.NORMAL)
-        return [f"--os-size-scale: {1.2 ** step:.8g};", "--os-absolute-size: initial;"]
+        return [f"--os-size-scale: {1.2**step:.8g};", "--os-absolute-size: initial;"]
     return [f"--os-absolute-size: {css_length(size)};"]
 
 
@@ -137,19 +137,27 @@ def style_css(typography: TypographyConfig) -> list[str]:
                 # than the size reader.css then reduces.
                 declarations.append("--os-rend-scale: 1;")
         for field, property_name in (
-            ("weight", "font-weight"), ("style", "font-style"),
-            ("variant", "font-variant"), ("align", "--os-role-align"),
+            ("weight", "font-weight"),
+            ("style", "font-style"),
+            ("variant", "font-variant"),
+            ("align", "--os-role-align"),
         ):
             value = getattr(style, field)
             if value is not None:
                 declarations.append(f"{property_name}: {value.value};")
-        for field, property_name in (("space_before", "margin-block-start"),
-                                     ("space_after", "margin-block-end")):
+        for field, property_name in (
+            ("space_before", "margin-block-start"),
+            ("space_after", "margin-block-end"),
+        ):
             value = getattr(style, field)
             if value is not None:
                 declarations.append(f"{property_name}: {css_length(value)};")
         if declarations:
-            scoped = selector if role == "body" else f":is(.os-book, .os-about) :is({selector})"
+            scoped = (
+                selector
+                if role == "body"
+                else f":is(.os-book, .os-about) :is({selector})"
+            )
             rules.append(f"{scoped} {{ {' '.join(declarations)} }}")
     return rules
 
@@ -179,7 +187,10 @@ def typography_css(typography: TypographyConfig) -> str:
         ":root {",
         f"  --font-latin: {_stack(typography, LATIN_FAMILY)};",
         f"  --font-hebrew: {_stack(typography, HEBREW_FAMILY)};",
-        *(f"  --normal-{family}: {normal_size(typography, family)};" for family in typography.fonts),
+        *(
+            f"  --normal-{family}: {normal_size(typography, family)};"
+            for family in typography.fonts
+        ),
         f"  --paragraph-indent: {css_length(typography.paragraphs.indent)};",
         f"  --list-indent: {css_length(typography.lists.item_indent)};",
         f"  --line-spacing: {typography.paragraphs.line_spacing * 1.35:.8g};",
@@ -203,7 +214,10 @@ def typography_css(typography: TypographyConfig) -> str:
             f"row-gap: {css_length(typography.parallel.interleaved.spacing)}; }}",
             ".col-parallel { "
             f"margin-inline: {css_length(typography.parallel.interleaved.translation_indent)}; "
-            + " ".join(size_properties(typography.parallel.interleaved.translation_size)) + " }",
+            + " ".join(
+                size_properties(typography.parallel.interleaved.translation_size)
+            )
+            + " }",
         ]
     elif typography.parallel.layout.value == "pairs":
         width = typography.parallel.column_width

@@ -21,10 +21,10 @@ def place_milestone_annotations(elements):
 
     def finish(item):
         milestone, notes, slot = item
-        placements.append((slot or (milestone, 'tail'), notes))
+        placements.append((slot or (milestone, "tail"), notes))
 
     def text_slot(node, attr):
-        if (getattr(node, attr) or '').strip():
+        if (getattr(node, attr) or "").strip():
             for item in active:
                 item[2] = (node, attr)
 
@@ -34,18 +34,22 @@ def place_milestone_annotations(elements):
                 if milestone_terminates(item[0], node):
                     active.remove(item)
                     finish(item)
-            notes = [child for child in node if child.tag == NOTE and child.get("type") not in RUBRIC_NOTE_TYPES]
+            notes = [
+                child
+                for child in node
+                if child.tag == NOTE and child.get("type") not in RUBRIC_NOTE_TYPES
+            ]
             if notes:
                 active.append([node, notes, None])
         elif node.tag != NOTE and isinstance(node.tag, str):
-            text_slot(node, 'text')
+            text_slot(node, "text")
             for child in node:
                 walk(child)
-                text_slot(child, 'tail')
+                text_slot(child, "tail")
 
     for element in elements:
         walk(element)
-        text_slot(element, 'tail')
+        text_slot(element, "tail")
     for item in active:
         finish(item)
 
@@ -55,13 +59,13 @@ def place_milestone_annotations(elements):
     for slot, notes in placements:
         grouped.setdefault(slot, []).extend(notes)
     for (node, attr), notes in grouped.items():
-        value = getattr(node, attr) or ''
+        value = getattr(node, attr) or ""
         stripped = value.rstrip()
-        whitespace = value[len(stripped):]
+        whitespace = value[len(stripped) :]
         setattr(node, attr, stripped)
         for note in notes:
             note.getparent().remove(note)
-        if attr == 'text':
+        if attr == "text":
             for index, note in enumerate(notes):
                 node.insert(index, note)
         else:
@@ -74,4 +78,4 @@ def place_milestone_annotations(elements):
                 index = parent.index(node) + 1
                 for offset, note in enumerate(notes):
                     parent.insert(index + offset, note)
-        notes[-1].tail = (notes[-1].tail or '') + whitespace
+        notes[-1].tail = (notes[-1].tail or "") + whitespace

@@ -92,6 +92,7 @@ XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 # ── Settings ────────────────────────────────────────────────────────────────
 
+
 def book_defaults(settings: SettingsYaml) -> dict[str, dict[str, Any]]:
     """What the book starts from, for the settings a reader supplies.
 
@@ -112,13 +113,20 @@ def book_defaults(settings: SettingsYaml) -> dict[str, dict[str, Any]]:
 
 # ── Conditions ──────────────────────────────────────────────────────────────
 
+
 def expression_states(
-    book: BookConditions, defaults: dict, reader: dict | None = None,
+    book: BookConditions,
+    defaults: dict,
+    reader: dict | None = None,
 ) -> list[TriState]:
     """How each of the book's expressions resolves, for the given reader settings."""
     return [
-        resolve(expression["cond"], pinned=expression["pinned"], reader=reader or {},
-                defaults=defaults)
+        resolve(
+            expression["cond"],
+            pinned=expression["pinned"],
+            reader=reader or {},
+            defaults=defaults,
+        )
         for expression in book.expressions
     ]
 
@@ -138,19 +146,26 @@ def scope_css(book: BookConditions, states: list[TriState]) -> str:
             settled += [f".m{cid}.cm-close", f".m{cid} > .rubric", f".m{cid} .cm-br"]
     # A row none of whose text shows goes whole (BookConditions.rows).
     for number, sets in enumerate(book.rows):
-        if not any(all(states[book.scopes[cid]] != TriState.FALSE for cid in scopes)
-                   for scopes in sets):
+        if not any(
+            all(states[book.scopes[cid]] != TriState.FALSE for cid in scopes)
+            for scopes in sets
+        ):
             hidden.append(f".r{number}")
     for number, destinations in enumerate(book.optional_references):
-        if not all(any(all(states[book.scopes[cid]] != TriState.FALSE for cid in scopes)
-                       for scopes in occurrences) for occurrences in destinations):
+        if not all(
+            any(
+                all(states[book.scopes[cid]] != TriState.FALSE for cid in scopes)
+                for scopes in occurrences
+            )
+            for occurrences in destinations
+        ):
             hidden.append(f".oref{number}")
     css = ""
     # Expanded books can exceed a browser's selector limit for one rule.
     # Keep every selector effective, including scopes near the end of the book.
     for selectors in (hidden, settled):
         for start in range(0, len(selectors), 256):
-            css += ",".join(selectors[start:start + 256]) + "{display:none}\n"
+            css += ",".join(selectors[start : start + 256]) + "{display:none}\n"
     return css
 
 
@@ -173,12 +188,21 @@ def columns(root: etree.ElementBase) -> dict[str, dict[str, str]] | None:
     if not all(found.values()):
         return None
     langs = {role: counts.most_common(1)[0][0] for role, counts in found.items()}
-    hebrew = next((role for role in ("primary", "parallel") if langs[role] == "he"), None)
+    hebrew = next(
+        (role for role in ("primary", "parallel") if langs[role] == "he"), None
+    )
     named = hebrew or "primary"
-    return {role: {"lang": langs[role],
-                   "label": (LANGUAGE_NAMES.get(langs[role], langs[role]) if role == named
-                             else "Translation")}
-            for role in ("primary", "parallel")}
+    return {
+        role: {
+            "lang": langs[role],
+            "label": (
+                LANGUAGE_NAMES.get(langs[role], langs[role])
+                if role == named
+                else "Translation"
+            ),
+        }
+        for role in ("primary", "parallel")
+    }
 
 
 def calendar_scopes(book: BookConditions) -> int:
@@ -186,20 +210,29 @@ def calendar_scopes(book: BookConditions) -> int:
     turning: list[bool] = []
     for expression in book.expressions:
         features = condition_features(condition_from_json(expression["cond"]))
-        turning.append(any(
-            not is_reader_supplied(fs) and name not in expression["pinned"].get(fs, {})
-            for fs, name in features))
+        turning.append(
+            any(
+                not is_reader_supplied(fs)
+                and name not in expression["pinned"].get(fs, {})
+                for fs, name in features
+            )
+        )
     return sum(1 for expression in book.scopes if turning[expression])
 
 
 # ── About the book ──────────────────────────────────────────────────────────
+
 
 def book_title(root: etree.ElementBase, settings: SettingsYaml) -> str:
     title = ((settings.book and settings.book.title) or "").strip()
     if title:
         return title
     found = root.find(f".//{{{TEI_NS}}}titleStmt/{{{TEI_NS}}}title")
-    return " ".join("".join(found.itertext()).split()) if found is not None else "Open Siddur"
+    return (
+        " ".join("".join(found.itertext()).split())
+        if found is not None
+        else "Open Siddur"
+    )
 
 
 def book_id(root: etree.ElementBase, title: str) -> str:
@@ -223,9 +256,15 @@ def about_html(
     """The book's colophon: what it is, whose work it is under which licences, and from where;
     then what its digital editions say about themselves (``editions``, see
     :func:`split_colophons`); and after it all, the back notice."""
-    back = notices.back_notice_items(distribution or DistributionSettings(), "electronic")
-    return colophon_to_html(title, build_colophon(compiled_file, project_directory),
-                            back_notice=back, editions=editions)
+    back = notices.back_notice_items(
+        distribution or DistributionSettings(), "electronic"
+    )
+    return colophon_to_html(
+        title,
+        build_colophon(compiled_file, project_directory),
+        back_notice=back,
+        editions=editions,
+    )
 
 
 #: Where html.xslt marks out the colophon divisions it set (see cli_common.relocate_colophons).
@@ -241,8 +280,8 @@ def split_colophons(main: str) -> tuple[str, str]:
         end = main.find(COLOPHON_END, start)
         if end < 0:
             break
-        editions.append(main[start + len(COLOPHON_START):end])
-        main = main[:start] + main[end + len(COLOPHON_END):]
+        editions.append(main[start + len(COLOPHON_START) : end])
+        main = main[:start] + main[end + len(COLOPHON_END) :]
     return main, "".join(editions)
 
 
@@ -280,17 +319,23 @@ def logo_data_uri(logo: Path) -> str:
         image = image.convert("RGBA")
         buffer = io.BytesIO()
         image.save(buffer, format="PNG", optimize=True)
-    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode(
+        "ascii"
+    )
 
 
-def distribution_notice_html(notice: DistributionNotice | None, logo: Path | None) -> str:
+def distribution_notice_html(
+    notice: DistributionNotice | None, logo: Path | None
+) -> str:
     """The distribution notice, after the title page; nothing if the book carries none."""
     if notice is None:
         return ""
     parts = ['<aside class="os-distribution">']
     if logo is not None:
-        parts.append(f'<img src="{logo_data_uri(logo)}" alt="" '
-                     f'style="width: {css_length(notice.logo_width)}">')
+        parts.append(
+            f'<img src="{logo_data_uri(logo)}" alt="" '
+            f'style="width: {css_length(notice.logo_width)}">'
+        )
     parts += [f"<p>{notice_line_html(line)}</p>" for line in notice.text]
     parts.append("</aside>")
     return "".join(parts)
@@ -305,15 +350,23 @@ def colophon_to_html(
     title: str, colophon: Colophon, back_notice: list[str] = (), editions: str = ""
 ) -> str:
     escape = html.escape
-    parts = [f"<h2>{escape(title)}</h2>",
-             f"<p>An electronic edition from the Open Siddur Project, built by {escape(generator())}.</p>"]
+    parts = [
+        f"<h2>{escape(title)}</h2>",
+        f"<p>An electronic edition from the Open Siddur Project, built by {escape(generator())}.</p>",
+    ]
     if colophon.credits:
         parts.append("<h2>Contributors</h2>")
-        parts += [f"<p><strong>{escape(role.heading)}:</strong> {escape(', '.join(role.names))}</p>"
-                  for role in colophon.credits]
+        parts += [
+            f"<p><strong>{escape(role.heading)}:</strong> {escape(', '.join(role.names))}</p>"
+            for role in colophon.credits
+        ]
     if colophon.licenses:
-        parts.append("<h2>Licences</h2><p>This book includes texts under these licences:</p><ul>")
-        parts += [f"<li>{_link(lic.url, escape(lic.name))}</li>" for lic in colophon.licenses]
+        parts.append(
+            "<h2>Licences</h2><p>This book includes texts under these licences:</p><ul>"
+        )
+        parts += [
+            f"<li>{_link(lic.url, escape(lic.name))}</li>" for lic in colophon.licenses
+        ]
         parts.append("</ul>")
     if colophon.sources:
         parts.append('<h2>Sources</h2><ul class="os-sources">')
@@ -359,23 +412,39 @@ def source_html(source: SourceRecord) -> str:
     if source.authors:
         pieces.append(_names(source.authors))
     elif source.editors:
-        pieces.append(_names(source.editors) + (" (eds.)" if len(source.editors) > 1 else " (ed.)"))
+        pieces.append(
+            _names(source.editors)
+            + (" (eds.)" if len(source.editors) > 1 else " (ed.)")
+        )
     if source.title:
-        pieces.append(f"<cite>{_value(source.title)}</cite>"
-                      + (f": {_value(source.subtitle)}" if source.subtitle else ""))
+        pieces.append(
+            f"<cite>{_value(source.title)}</cite>"
+            + (f": {_value(source.subtitle)}" if source.subtitle else "")
+        )
     if source.authors and source.editors:
         pieces.append("Edited by " + _names(source.editors))
     if source.edition:
         pieces.append(_value(source.edition))
-    imprint = ", ".join(_value(part) for part in (
-        ", ".join(source.address), source.publisher or source.distributor, source.date) if part)
+    imprint = ", ".join(
+        _value(part)
+        for part in (
+            ", ".join(source.address),
+            source.publisher or source.distributor,
+            source.date,
+        )
+        if part
+    )
     if imprint:
         pieces.append(imprint)
-    pieces += [_value(f"{'ISBN' if kind in ISBN_TYPES else kind}: {value}" if kind else value)
-               for kind, value in source.identifiers]
+    pieces += [
+        _value(f"{'ISBN' if kind in ISBN_TYPES else kind}: {value}" if kind else value)
+        for kind, value in source.identifiers
+    ]
     if source.url:
-        pieces.append(_link(source.url, html.escape(source.url))
-                      + (f" (accessed {_value(source.urldate)})" if source.urldate else ""))
+        pieces.append(
+            _link(source.url, html.escape(source.url))
+            + (f" (accessed {_value(source.urldate)})" if source.urldate else "")
+        )
     pieces += [_value(note) for note in source.notes]
     # A piece's own full stop, even inside its markup (a title ending "ed."), is the one the
     # citation ends that piece with.
@@ -402,6 +471,7 @@ SOFTWARE_NOTICE = (
 
 
 # ── The book ────────────────────────────────────────────────────────────────
+
 
 def _inline(text: str, closing: str) -> str:
     """Text to go inside an element that ends at `closing`, which it must not contain."""
@@ -449,7 +519,8 @@ def _settle_purim(options: list[dict[str, Any]], purim_day: int | None) -> None:
 
 
 def basic_controls(
-    spec_file: Path = BASIC_SETTINGS_FILE, purim_day: int | None = None,
+    spec_file: Path = BASIC_SETTINGS_FILE,
+    purim_day: int | None = None,
 ) -> list[dict[str, Any]]:
     """The composite controls (basic_settings.yaml), each with the features its options set.
 
@@ -458,24 +529,36 @@ def basic_controls(
     controls = read_basic_settings(spec_file)["controls"]
     for control in controls:
         if "options_from" in control:
-            with open(spec_file.parent / control.pop("options_from"), encoding="utf-8") as f:
+            with open(
+                spec_file.parent / control.pop("options_from"), encoding="utf-8"
+            ) as f:
                 control["options"] = json.load(f)
             _settle_purim(control["options"], purim_day)
         control["features"] = sorted(
-            {(fs, name) for option in control["options"]
-             for fs, features in option["set"].items() for name in features})
+            {
+                (fs, name)
+                for option in control["options"]
+                for fs, features in option["set"].items()
+                for name in features
+            }
+        )
     return controls
 
 
-def _useful_options(book: BookConditions, control: dict[str, Any]) -> list[dict[str, Any]]:
+def _useful_options(
+    book: BookConditions, control: dict[str, Any]
+) -> list[dict[str, Any]]:
     """The control's options that decide something in this book.
 
     Measured against nothing set at all, not against the book's defaults: an option the book
     starts from (the humash's annual cycle) is still one the reader must be able to name.
     """
+
     def states(reader):
-        return [resolve(e["cond"], pinned=e["pinned"], reader=reader)
-                for e in book.expressions]
+        return [
+            resolve(e["cond"], pinned=e["pinned"], reader=reader)
+            for e in book.expressions
+        ]
 
     unset = states({})
     return [option for option in control["options"] if states(option["set"]) != unset]
@@ -516,36 +599,68 @@ def settings_catalogue(
         covered.update(read)
         cids = {cid for key in read for cid in features[key].cids}
         top = bool(control.get("top")) or any(key in always for key in read)
-        candidates.append((chars(cids), top, {
-            "type": "control", "id": control["id"], "label": control["label"],
-            **({"note": control["note"]} if control.get("note") else {}),
-            **({"when": control["when"]} if control.get("when") else {}),
-            "options": options}))
+        candidates.append(
+            (
+                chars(cids),
+                top,
+                {
+                    "type": "control",
+                    "id": control["id"],
+                    "label": control["label"],
+                    **({"note": control["note"]} if control.get("note") else {}),
+                    **({"when": control["when"]} if control.get("when") else {}),
+                    "options": options,
+                },
+            )
+        )
     for key, feature in features.items():
         if key not in covered:
-            candidates.append((chars(set(feature.cids)), key in always,
-                               {"type": "feature", "fs": feature.fs, "name": feature.name}))
+            candidates.append(
+                (
+                    chars(set(feature.cids)),
+                    key in always,
+                    {"type": "feature", "fs": feature.fs, "name": feature.name},
+                )
+            )
 
     candidates.sort(key=lambda candidate: -candidate[0])
     floor = BASIC_THRESHOLD * book.conditional_chars
-    ranked = [entry for score, _, entry in candidates[:BASIC_LIMIT] if score and score >= floor]
-    return ranked + [entry for _, top, entry in candidates if top and entry not in ranked]
+    ranked = [
+        entry
+        for score, _, entry in candidates[:BASIC_LIMIT]
+        if score and score >= floor
+    ]
+    return ranked + [
+        entry for _, top, entry in candidates if top and entry not in ranked
+    ]
 
 
 def always_basic(spec_file: Path = BASIC_SETTINGS_FILE) -> frozenset[tuple[str, str]]:
     """The single features basic_settings.yaml marks `top`."""
     words = read_basic_settings(spec_file).get("features") or {}
-    return frozenset((fs, name) for fs, features in words.items()
-                     for name, spec in features.items() if spec.get("top"))
+    return frozenset(
+        (fs, name)
+        for fs, features in words.items()
+        for name, spec in features.items()
+        if spec.get("top")
+    )
 
 
-def feature_words(spec_file: Path = BASIC_SETTINGS_FILE) -> dict[tuple[str, str], dict[str, Any]]:
+def feature_words(
+    spec_file: Path = BASIC_SETTINGS_FILE,
+) -> dict[tuple[str, str], dict[str, Any]]:
     """The labels basic_settings.yaml gives single features, and their values, by feature."""
     words = read_basic_settings(spec_file).get("features") or {}
-    return {(fs, name): {"label": spec.get("label"),
-                         "values": {str(value): label
-                                    for value, label in (spec.get("values") or {}).items()}}
-            for fs, features in words.items() for name, spec in features.items()}
+    return {
+        (fs, name): {
+            "label": spec.get("label"),
+            "values": {
+                str(value): label for value, label in (spec.get("values") or {}).items()
+            },
+        }
+        for fs, features in words.items()
+        for name, spec in features.items()
+    }
 
 
 def read_places(places_file: Path = PLACES_FILE) -> list[dict[str, Any]]:
@@ -574,11 +689,22 @@ def book_json(
         "scopes": book.scopes,
         "defaults": defaults,
         "features": [
-            {"fs": f.fs, "name": f.name, "values": f.values, "scopes": f.scopes,
-             "kind": f.kind, "calendar": f.calendar,
-             **({"label": words[(f.fs, f.name)]["label"],
-                 "valueLabels": words[(f.fs, f.name)]["values"]}
-                if (f.fs, f.name) in words else {})}
+            {
+                "fs": f.fs,
+                "name": f.name,
+                "values": f.values,
+                "scopes": f.scopes,
+                "kind": f.kind,
+                "calendar": f.calendar,
+                **(
+                    {
+                        "label": words[(f.fs, f.name)]["label"],
+                        "valueLabels": words[(f.fs, f.name)]["values"],
+                    }
+                    if (f.fs, f.name) in words
+                    else {}
+                ),
+            }
             for f in book.features
         ],
         "basic": settings_catalogue(book, controls, always_basic(basic_settings)),
@@ -596,7 +722,9 @@ def book_json(
     }
     # No "<" at all inside the script element: not only "</script" ends it, "<!--" can change
     # how the parser reads what follows. "\u003c" is the same character to JSON.
-    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace(
+        "<", "\\u003c"
+    )
 
 
 def mark_scan_views(root: etree.ElementBase) -> None:
@@ -634,28 +762,43 @@ def build_book(
     if root.get(P_DESTINATION) != "electronic":
         logger.warning(
             "%s was not compiled with --destination electronic: the settings a reader would "
-            "choose were decided when it was compiled", compiled_file)
+            "choose were decided when it was compiled",
+            compiled_file,
+        )
 
     if settings.electronic.psalm_titles == "uniform":
         normalize_psalm_titles(root)
     # The reader's settings can hide the first occurrence of a destination: label them all.
-    prepare_compiled_tree(root, every_occurrence=True,
-                          scan_links=scan_links_wanted(typography))
+    prepare_compiled_tree(
+        root, every_occurrence=True, scan_links=scan_links_wanted(typography)
+    )
     if settings.electronic.scan_viewer != "off":
         mark_scan_views(root)
     book_columns = columns(root)
     book = prepare(root)
     notice = notices.distribution_notice(settings.distribution)
     main = xslt_transform_string(
-        XSLT_FILE, etree.tostring(root, encoding="unicode"),
-        xslt_params={**xslt_parameters(typography), "distribution-notice": notice is not None})
+        XSLT_FILE,
+        etree.tostring(root, encoding="unicode"),
+        xslt_params={
+            **xslt_parameters(typography),
+            "distribution-notice": notice is not None,
+        },
+    )
     if notice is not None:
         if DISTRIBUTION_PLACEHOLDER not in main:
-            logger.warning("%s: html.xslt left no place for the distribution notice; the book "
-                           "is built without it", compiled_file)
+            logger.warning(
+                "%s: html.xslt left no place for the distribution notice; the book "
+                "is built without it",
+                compiled_file,
+            )
         main = main.replace(
             DISTRIBUTION_PLACEHOLDER,
-            distribution_notice_html(notice, notices.resolve_logo(notice, settings_file)), 1)
+            distribution_notice_html(
+                notice, notices.resolve_logo(notice, settings_file)
+            ),
+            1,
+        )
     main, editions = split_colophons(main)
     defaults = book_defaults(settings)
     title = book_title(root, settings)
@@ -664,22 +807,34 @@ def build_book(
         "@@GENERATOR@@": html.escape(generator()),
         "@@TITLE@@": html.escape(title),
         "@@STYLE@@": _inline(
-            (ASSETS / "reader.css").read_text(encoding="utf-8") + typography_css(typography),
-            "</style"),
+            (ASSETS / "reader.css").read_text(encoding="utf-8")
+            + typography_css(typography),
+            "</style",
+        ),
         "@@DEFAULT_CONDITIONS@@": scope_css(book, expression_states(book, defaults)),
         "@@MAIN@@": main,
-        "@@ABOUT@@": about_html(title, compiled_file, project_directory, settings.distribution,
-                                editions),
-        "@@BOOK@@": book_json(book, book_id(root, title), defaults, basic_settings,
-                                celebrated_purim(settings), book_columns,
-                                settings.electronic.model_dump(include={"day", "columns", "scan_viewer"}),
-                                contents_depth=typography.table_of_contents.depth),
+        "@@ABOUT@@": about_html(
+            title, compiled_file, project_directory, settings.distribution, editions
+        ),
+        "@@BOOK@@": book_json(
+            book,
+            book_id(root, title),
+            defaults,
+            basic_settings,
+            celebrated_purim(settings),
+            book_columns,
+            settings.electronic.model_dump(include={"day", "columns", "scan_viewer"}),
+            contents_depth=typography.table_of_contents.depth,
+        ),
         "@@CALENDAR_JS@@": _inline(
-            (ASSETS / "calendar.js").read_text(encoding="utf-8"), "</script"),
+            (ASSETS / "calendar.js").read_text(encoding="utf-8"), "</script"
+        ),
         "@@CONDITION_JS@@": _inline(
-            (ASSETS / "condition.js").read_text(encoding="utf-8"), "</script"),
+            (ASSETS / "condition.js").read_text(encoding="utf-8"), "</script"
+        ),
         "@@READER_JS@@": _inline(
-            (ASSETS / "reader.js").read_text(encoding="utf-8"), "</script"),
+            (ASSETS / "reader.js").read_text(encoding="utf-8"), "</script"
+        ),
     }
     page = (ASSETS / "book.html").read_text(encoding="utf-8")
     # One pass, so that a token's value -- the book's own text -- is never searched for tokens.
@@ -688,8 +843,11 @@ def build_book(
 
 def main(argv: list[str] | None = None) -> None:  # pragma: no cover
     parser = argparse.ArgumentParser(
-        description="Render a compiled JLPTEI file as a self-contained electronic book.")
-    parser.add_argument("input_file", type=Path, help="Compiled XML (--destination electronic).")
+        description="Render a compiled JLPTEI file as a self-contained electronic book."
+    )
+    parser.add_argument(
+        "input_file", type=Path, help="Compiled XML (--destination electronic)."
+    )
     parser.add_argument("output_file", type=Path, help="The book, an .html file.")
     add_settings_arguments(parser, "The settings file it was compiled with.")
     args = parser.parse_args(argv)

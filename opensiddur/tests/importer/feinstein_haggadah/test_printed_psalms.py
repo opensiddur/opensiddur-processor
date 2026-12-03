@@ -54,8 +54,15 @@ class PrintedPsalmsTest(unittest.TestCase):
         # psalm_126 is deliberately absent: the print has no Shir haMaalot before Birkat HaMazon.
         self.assertEqual(
             sorted(self.psalms),
-            ["psalm_113", "psalm_114", "psalm_115", "psalm_116", "psalm_117", "psalm_118",
-             "psalm_136"],
+            [
+                "psalm_113",
+                "psalm_114",
+                "psalm_115",
+                "psalm_116",
+                "psalm_117",
+                "psalm_118",
+                "psalm_136",
+            ],
         )
         self.assertNotIn("psalm_126", self.psalms)
         for slug, psalm in self.psalms.items():
@@ -127,9 +134,7 @@ class PrintedPsalmsTest(unittest.TestCase):
             body = "".join(self.psalms[slug].verses.values())
             for page in pages:
                 with self.subTest(slug=slug, page=page):
-                    self.assertEqual(
-                        body.count(pb_markup(page)), 1
-                    )
+                    self.assertEqual(body.count(pb_markup(page)), 1)
 
 
 class PrintedVerseBodyTest(unittest.TestCase):
@@ -152,7 +157,9 @@ class PrintedVerseBodyTest(unittest.TestCase):
     def test_div_carries_its_sections_urn(self) -> None:
         # Psalm 113 is shared liturgy, named by its own URN (sections.SHARED_TEXTS).
         body = printed_verse_body(self.psalms["psalm_113"])
-        self.assertIn('<tei:div corresp="urn:x-opensiddur:text:prayer:hallel/psalm_113">', body)
+        self.assertIn(
+            '<tei:div corresp="urn:x-opensiddur:text:prayer:hallel/psalm_113">', body
+        )
 
     def test_a_folio_opening_a_psalm_is_marked_before_the_chapter(self) -> None:
         body = printed_verse_body(self.psalms["psalm_114"])
@@ -170,14 +177,16 @@ class PrintedVerseBodyTest(unittest.TestCase):
 
     def test_a_folio_turning_mid_verse_stays_where_it_falls(self) -> None:
         body = printed_verse_body(self.psalms["psalm_113"])
-        self.assertIn(f'עַל־כָּל־{pb_markup("25r")}גּוֹיִם', body)
+        self.assertIn(f"עַל־כָּל־{pb_markup('25r')}גּוֹיִם", body)
 
     def test_every_verse_appears_in_one_flat_paragraph(self) -> None:
         for slug, psalm in self.psalms.items():
             body = printed_verse_body(psalm)
             with self.subTest(slug=slug):
                 self.assertEqual(body.count("<tei:p>"), 1)
-                self.assertEqual(body.count('<tei:milestone unit="verse"'), len(psalm.verses))
+                self.assertEqual(
+                    body.count('<tei:milestone unit="verse"'), len(psalm.verses)
+                )
 
 
 if __name__ == "__main__":  # pragma: no cover

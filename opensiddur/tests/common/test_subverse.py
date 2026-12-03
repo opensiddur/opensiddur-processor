@@ -56,7 +56,9 @@ class SubverseTestCase(unittest.TestCase):
     def scope(self, xml: str, corresp: str) -> str:
         """The text from the milestone carrying `corresp` to the next milestone with a URN."""
         root = etree.fromstring(xml.encode())
-        found = [m for m in root.iter(f"{{{TEI}}}milestone") if m.get("corresp") == corresp]
+        found = [
+            m for m in root.iter(f"{{{TEI}}}milestone") if m.get("corresp") == corresp
+        ]
         self.assertEqual(len(found), 1, f"expected exactly one {corresp}")
         milestone = found[0]
 
@@ -86,12 +88,16 @@ class SubverseTestCase(unittest.TestCase):
         a milestone just after one from a milestone just before it.
         """
         root = etree.fromstring(xml.encode())
-        found = [m for m in root.iter(f"{{{TEI}}}milestone") if m.get("corresp") == corresp]
+        found = [
+            m for m in root.iter(f"{{{TEI}}}milestone") if m.get("corresp") == corresp
+        ]
         self.assertEqual(len(found), 1, f"expected exactly one {corresp}")
         previous = found[0].getprevious()
         self.assertIsNotNone(previous, f"nothing comes before {corresp}")
         self.assertEqual(previous.tag, f"{{{TEI}}}lb")
-        self.assertFalse(previous.tail, f"text comes between the line break and {corresp}")
+        self.assertFalse(
+            previous.tail, f"text comes between the line break and {corresp}"
+        )
 
     def text_of(self, xml: str) -> str:
         return "".join(etree.fromstring(xml.encode()).itertext())
@@ -139,9 +145,7 @@ class TestHalfVerses(SubverseTestCase):
 
         xml = self.half_verses(xml)
 
-        self.assertEqual(
-            self.scope(xml, f"{URN}genesis/1/31/b"), "וַיְהִי־עֶרֶב וַיְהִי־בֹקֶר׃"
-        )
+        self.assertEqual(self.scope(xml, f"{URN}genesis/1/31/b"), "וַיְהִי־עֶרֶב וַיְהִי־בֹקֶר׃")
 
     def test_a_verse_broken_over_two_paragraphs_is_one_verse(self):
         """A parashah break in the middle of a verse does not end it."""
@@ -293,7 +297,8 @@ class TestHalfVerses(SubverseTestCase):
         # The milestone goes before the choice, not inside either reading of it.
         root = etree.fromstring(xml.encode())
         half = [
-            m for m in root.iter(f"{{{TEI}}}milestone")
+            m
+            for m in root.iter(f"{{{TEI}}}milestone")
             if m.get("corresp") == f"{URN}psalms/5/9/b"
         ][0]
         self.assertEqual(half.getnext().tag, f"{{{TEI}}}choice")
@@ -321,7 +326,8 @@ class TestHalfVerses(SubverseTestCase):
         self.assertTrue(self.scope(xml, f"{URN}psalms/5/9/a").endswith("שׁוֹרְﬞרָ֑י"))
         root = etree.fromstring(xml.encode())
         half = [
-            m for m in root.iter(f"{{{TEI}}}milestone")
+            m
+            for m in root.iter(f"{{{TEI}}}milestone")
             if m.get("corresp") == f"{URN}psalms/5/9/b"
         ][0]
         self.assertEqual(half.getnext().tag, f"{{{TEI}}}choice")
@@ -368,8 +374,7 @@ class TestHalfVerses(SubverseTestCase):
     def test_ole_in_a_prose_book_does_not_prevent_division(self):
         """Only the three books read with the poetic accents are held back."""
         xml = document(
-            f"<tei:p>{verse(f'{URN}genesis/1/1')}"
-            "בְּרֵאשִׁ֗֫ית בָּרָ֑א אֱלֹהִים אֵת הַשָּׁמַיִם׃</tei:p>"
+            f"<tei:p>{verse(f'{URN}genesis/1/1')}בְּרֵאשִׁ֗֫ית בָּרָ֑א אֱלֹהִים אֵת הַשָּׁמַיִם׃</tei:p>"
         )
 
         xml = self.half_verses(xml)
@@ -473,9 +478,7 @@ class TestHalfVerses(SubverseTestCase):
             self.milestones(xml, "half-verse"),
             [("a", f"{URN}proverbs/31/31/a"), ("b", f"{URN}proverbs/31/31/b")],
         )
-        self.assertEqual(
-            self.scope(xml, f"{URN}proverbs/31/31/a"), "תְּנוּ־לָ֭הּ מִפְּרִ֣י יָדֶ֑יהָ"
-        )
+        self.assertEqual(self.scope(xml, f"{URN}proverbs/31/31/a"), "תְּנוּ־לָ֭הּ מִפְּרִ֣י יָדֶ֑יהָ")
         self.assertTextUnchanged(xml, before)
 
     def test_a_document_that_ends_inside_tei_text_is_refused(self):
@@ -500,7 +503,7 @@ class TestSourceIsPreserved(SubverseTestCase):
     WLC_STYLE = (
         f'<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<tei:TEI xmlns:j="{JLPTEI}"\n         xmlns:tei="{TEI}"\n         xml:lang="he">\n'
-        "   <tei:text xml:lang=\"he\">\n      <tei:body>\n         <tei:p>\n"
+        '   <tei:text xml:lang="he">\n      <tei:body>\n         <tei:p>\n'
         '            <tei:milestone unit="verse"\n'
         f'                           corresp="{URN}genesis/1/1"\n'
         '                           n="1"/>בְּרֵאשִׁ֑ית בָּרָא אֱלֹהִים׃\n'
@@ -552,14 +555,15 @@ class TestVerseParts(SubverseTestCase):
             self.milestones(xml, "verse-part"),
             [("yom_hashishi", f"{URN}genesis/1/31/yom_hashishi")],
         )
-        self.assertEqual(self.scope(xml, f"{URN}genesis/1/31/yom_hashishi"), "יוֹם הַשִּׁשִּׁי׃")
+        self.assertEqual(
+            self.scope(xml, f"{URN}genesis/1/31/yom_hashishi"), "יוֹם הַשִּׁשִּׁי׃"
+        )
         self.assertTextUnchanged(xml, before)
 
     def test_matches_on_consonants_alone(self):
         """One declared incipit has to find the same words in every edition's pointing."""
         xml = document(
-            f"<tei:p>{verse(f'{URN}genesis/1/31', '31')}"
-            "וַיְהִי־בֹ֖קֶר י֥וֹם הַשִּׁשִּֽׁי׃</tei:p>"
+            f"<tei:p>{verse(f'{URN}genesis/1/31', '31')}וַיְהִי־בֹ֖קֶר י֥וֹם הַשִּׁשִּֽׁי׃</tei:p>"
         )
 
         with patch.dict(VERSE_PARTS, self.PARTS, clear=True):
@@ -576,9 +580,13 @@ class TestVerseParts(SubverseTestCase):
         )
         with patch.dict(VERSE_PARTS, self.PARTS, clear=True):
             result = self.verse_parts(xml)
-        marker = '<tei:milestone unit="verse-part" n="yom_hashishi" corresp="'+URN+'genesis/1/31/yom_hashishi"/>'
-        self.assertEqual(result.replace(marker, ''), xml)
-        self.assertIn('<tei:lb type="indent"/>'+marker+'יוֹם', result)
+        marker = (
+            '<tei:milestone unit="verse-part" n="yom_hashishi" corresp="'
+            + URN
+            + 'genesis/1/31/yom_hashishi"/>'
+        )
+        self.assertEqual(result.replace(marker, ""), xml)
+        self.assertIn('<tei:lb type="indent"/>' + marker + "יוֹם", result)
 
     def test_an_incipit_that_is_not_there_is_reported(self):
         """A declared part that cannot be placed is the caller's problem to fail on."""
@@ -626,8 +634,7 @@ class TestVerseParts(SubverseTestCase):
         """
         parts = {("genesis", 1, 31): (("hashishi", {"he": "הששי"}),)}
         xml = document(
-            f"<tei:p>{verse(f'{URN}genesis/1/31', '31')}"
-            "וַיְהִי־בֹקֶר יוֹם־הַשִּׁשִּׁי׃</tei:p>"
+            f"<tei:p>{verse(f'{URN}genesis/1/31', '31')}וַיְהִי־בֹקֶר יוֹם־הַשִּׁשִּׁי׃</tei:p>"
         )
 
         with patch.dict(VERSE_PARTS, parts, clear=True):
@@ -661,7 +668,9 @@ class TestVerseParts(SubverseTestCase):
             xml = self.verse_parts(xml)
 
         self.assertEqual(self.scope(xml, f"{URN}psalms/2/1/goyim"), "גוֹיִ֑ם")
-        self.assertEqual(self.scope(xml, f"{URN}psalms/2/1/uleummim"), "וּ֝לְאֻמִּ֗ים יֶהְגּוּ־רִֽיק׃")
+        self.assertEqual(
+            self.scope(xml, f"{URN}psalms/2/1/uleummim"), "וּ֝לְאֻמִּ֗ים יֶהְגּוּ־רִֽיק׃"
+        )
         self.assertFollowsLineBreak(xml, f"{URN}psalms/2/1/uleummim")
         self.assertTextUnchanged(xml, before)
 
@@ -695,7 +704,8 @@ class TestVerseParts(SubverseTestCase):
             xml = self.verse_parts(xml)
 
         self.assertEqual(
-            [n for n, _ in self.milestones(xml, "verse-part")], ["venakeh", "lo_yenakeh"]
+            [n for n, _ in self.milestones(xml, "verse-part")],
+            ["venakeh", "lo_yenakeh"],
         )
         self.assertEqual(self.scope(xml, f"{URN}exodus/34/7/venakeh"), "וְנַקֵּה")
         self.assertTextUnchanged(xml, before)
@@ -705,19 +715,25 @@ class TestDeclaredVerseParts(SubverseTestCase):
     """The parts VERSE_PARTS actually declares, against hand-written verse texts."""
 
     def test_scroll_lifting_uses_last_al_pi_not_the_earlier_occurrences(self):
-        text = 'עַל פִּי יְהוָה יַחֲנוּ וְעַל פִּי יְהוָה יִסָּעוּ אֶת מִשְׁמֶרֶת יְהוָה שָׁמָרוּ עַל פִּי יְהוָה בְּיַד מֹשֶׁה׃'
-        xml = self.verse_parts(document(f'<tei:p>{verse(URN+"numbers/9/23", "23")}{text}</tei:p>'))
-        self.assertEqual(self.scope(xml, URN+'numbers/9/23/al_pi'), 'עַל פִּי יְהוָה בְּיַד מֹשֶׁה׃')
+        text = "עַל פִּי יְהוָה יַחֲנוּ וְעַל פִּי יְהוָה יִסָּעוּ אֶת מִשְׁמֶרֶת יְהוָה שָׁמָרוּ עַל פִּי יְהוָה בְּיַד מֹשֶׁה׃"
+        xml = self.verse_parts(
+            document(f"<tei:p>{verse(URN + 'numbers/9/23', '23')}{text}</tei:p>")
+        )
+        self.assertEqual(
+            self.scope(xml, URN + "numbers/9/23/al_pi"), "עַל פִּי יְהוָה בְּיַד מֹשֶׁה׃"
+        )
         self.assertTextUnchanged(xml, text)
 
     def test_qedushah_call_and_response_remain_distinct_inside_one_verse(self):
-        call = 'וְקָרָא זֶה אֶל־זֶה וְאָמַר '
-        response = 'קָדוֹשׁ קָדוֹשׁ קָדוֹשׁ יְהוָה צְבָאוֹת מְלֹא כָל־הָאָרֶץ כְּבוֹדוֹ׃'
-        xml = document(f'<tei:p>{verse(URN+"isaiah/6/3", "3")}{call}{response}</tei:p>')
+        call = "וְקָרָא זֶה אֶל־זֶה וְאָמַר "
+        response = "קָדוֹשׁ קָדוֹשׁ קָדוֹשׁ יְהוָה צְבָאוֹת מְלֹא כָל־הָאָרֶץ כְּבוֹדוֹ׃"
+        xml = document(
+            f"<tei:p>{verse(URN + 'isaiah/6/3', '3')}{call}{response}</tei:p>"
+        )
         before = call + response
         xml = self.verse_parts(xml)
-        self.assertEqual(self.scope(xml, URN+'isaiah/6/3/veqara'), call.strip())
-        self.assertEqual(self.scope(xml, URN+'isaiah/6/3/qadosh'), response)
+        self.assertEqual(self.scope(xml, URN + "isaiah/6/3/veqara"), call.strip())
+        self.assertEqual(self.scope(xml, URN + "isaiah/6/3/qadosh"), response)
         self.assertTextUnchanged(xml, before)
 
     def test_the_thirteen_attributes(self):
@@ -736,11 +752,15 @@ class TestDeclaredVerseParts(SubverseTestCase):
 
         # The recitation opens here, three words before the etnachta of 34:6 ...
         self.assertTrue(
-            self.scope(xml, f"{URN}exodus/34/6/adonai_adonai").startswith("יְהֹוָה׀יְהֹוָה אֵל")
+            self.scope(xml, f"{URN}exodus/34/6/adonai_adonai").startswith(
+                "יְהֹוָה׀יְהֹוָה אֵל"
+            )
         )
         # ... and closes here, one word past the etnachta of 34:7.
-        self.assertEqual(self.scope(xml, f"{URN}exodus/34/7/notzer_chesed"),
-                         'נֹצֵר חֶסֶד לָאֲלָפִים נֹשֵׂא עָוֺן וָפֶשַׁע וְחַטָּאָ֑ה')
+        self.assertEqual(
+            self.scope(xml, f"{URN}exodus/34/7/notzer_chesed"),
+            "נֹצֵר חֶסֶד לָאֲלָפִים נֹשֵׂא עָוֺן וָפֶשַׁע וְחַטָּאָ֑ה",
+        )
         self.assertEqual(self.scope(xml, f"{URN}exodus/34/7/venakeh"), "וְנַקֵּה")
         self.assertTrue(
             self.scope(xml, f"{URN}exodus/34/7/lo_yenakeh").startswith("לֹא יְנַקֶּה")
@@ -764,7 +784,9 @@ class TestDeclaredVerseParts(SubverseTestCase):
 
                 xml = self.verse_parts(xml)
                 self.assertTrue(
-                    self.scope(xml, f"{URN}exodus/34/6/adonai_adonai").startswith("יְהוָה")
+                    self.scope(xml, f"{URN}exodus/34/6/adonai_adonai").startswith(
+                        "יְהוָה"
+                    )
                 )
                 # It opens after "and he proclaimed", not at the head of the verse.
                 self.assertNotIn(
@@ -782,24 +804,34 @@ class TestDeclaredVerseParts(SubverseTestCase):
 
         # The part sits inside the second half, which it neither ends nor is ended by.
         self.assertEqual(self.scope(xml, f"{URN}genesis/1/31/b"), "וַיְהִי־עֶרֶב וַיְהִי־בֹקֶר")
-        self.assertEqual(self.scope(xml, f"{URN}genesis/1/31/yom_hashishi"), "יוֹם הַשִּׁשִּׁי׃")
+        self.assertEqual(
+            self.scope(xml, f"{URN}genesis/1/31/yom_hashishi"), "יוֹם הַשִּׁשִּׁי׃"
+        )
 
     def test_cantor_shofar_quote_excludes_meod_and_moses(self):
         text = "וַיְהִי קוֹל הַשֹּׁפָר הוֹלֵךְ וְחָזֵק מְאֹד מֹשֶׁה יְדַבֵּר׃"
         xml = document(f"<tei:p>{verse(f'{URN}exodus/19/19', '19')}{text}</tei:p>")
         result = self.verse_parts(xml)
-        self.assertEqual(self.scope(result, f"{URN}exodus/19/19/vayehi_qol"),
-                         "וַיְהִי קוֹל הַשֹּׁפָר הוֹלֵךְ וְחָזֵק")
+        self.assertEqual(
+            self.scope(result, f"{URN}exodus/19/19/vayehi_qol"),
+            "וַיְהִי קוֹל הַשֹּׁפָר הוֹלֵךְ וְחָזֵק",
+        )
         self.assertEqual("".join(etree.fromstring(result.encode()).itertext()), text)
 
     def test_musaf_protection_quote_stops_before_prophetic_continuation(self):
-        xml = document('<tei:p>' + verse(f"{URN}zechariah/9/15", "15") +
-                       'יְהוָה צְבָאוֹת יָגֵן עֲלֵיהֶם וְאָכְלוּ וְכָבְשׁוּ אַבְנֵי קֶלַע</tei:p>')
+        xml = document(
+            "<tei:p>"
+            + verse(f"{URN}zechariah/9/15", "15")
+            + "יְהוָה צְבָאוֹת יָגֵן עֲלֵיהֶם וְאָכְלוּ וְכָבְשׁוּ אַבְנֵי קֶלַע</tei:p>"
+        )
         result = self.verse_parts(xml)
-        self.assertEqual(self.scope(result, f"{URN}zechariah/9/15/adonai_tzevaot_yagen"),
-                         'יְהוָה צְבָאוֹת יָגֵן עֲלֵיהֶם')
-        self.assertEqual(self.scope(result, f"{URN}zechariah/9/15/veakhelu"),
-                         'וְאָכְלוּ וְכָבְשׁוּ אַבְנֵי קֶלַע')
+        self.assertEqual(
+            self.scope(result, f"{URN}zechariah/9/15/adonai_tzevaot_yagen"),
+            "יְהוָה צְבָאוֹת יָגֵן עֲלֵיהֶם",
+        )
+        self.assertEqual(
+            self.scope(result, f"{URN}zechariah/9/15/veakhelu"), "וְאָכְלוּ וְכָבְשׁוּ אַבְנֵי קֶלַע"
+        )
 
     def test_no_declared_part_name_contains_a_dash(self):
         """A dash in the last component of a URN is what marks a range."""

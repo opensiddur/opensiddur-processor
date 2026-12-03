@@ -44,11 +44,14 @@ That is the useful shape of this check: it does not adjudicate, it says where to
 of the eighty-six notes sit on page feet that were not read during this pass, and this put
 two of them in front of a pair of eyes instead of sixteen page images.
 """
+
 import importlib.util
 import pathlib
 import re
 
-ST = pathlib.Path("/home/efeins/src/opensiddur-repos/sourcetexts/feat_birnbaum-birchot-hashachar/sources/birnbaum_siddur")
+ST = pathlib.Path(
+    "/home/efeins/src/opensiddur-repos/sourcetexts/feat_birnbaum-birchot-hashachar/sources/birnbaum_siddur"
+)
 SCAN_OFFSET = 25
 
 #: Long enough that a match is not a coincidence, and short enough to leave plenty to match.
@@ -67,7 +70,8 @@ def ocr(printed: int) -> str:
 
 def main() -> int:
     spec = importlib.util.spec_from_file_location(
-        "ex", "specs/birnbaum_scan/extract_notes.py")
+        "ex", "specs/birnbaum_scan/extract_notes.py"
+    )
     ex = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ex)
 
@@ -79,18 +83,26 @@ def main() -> int:
         for _anchor, body in ex.anchors(printed):
             if ex._is_citation(body):
                 continue
-            words = [w.lower() for w in WORD.findall(re.sub(r"\{\{[^{}]*\}\}", " ", body))]
+            words = [
+                w.lower() for w in WORD.findall(re.sub(r"\{\{[^{}]*\}\}", " ", body))
+            ]
             if len(words) < 5:
                 continue
             found = sum(1 for w in words if w in page_ocr)
-            rows.append((found / len(words), printed, len(words), found,
-                         " ".join(body.split())[:60]))
+            rows.append(
+                (
+                    found / len(words),
+                    printed,
+                    len(words),
+                    found,
+                    " ".join(body.split())[:60],
+                )
+            )
 
     rows.sort()
     weak = [r for r in rows if r[0] < 0.75]
     print(f"{len(rows)} notes checked against the Archive's OCR")
-    print(f"median corroboration: "
-          f"{sorted(r[0] for r in rows)[len(rows)//2]:.0%}")
+    print(f"median corroboration: {sorted(r[0] for r in rows)[len(rows) // 2]:.0%}")
     print(f"{len(weak)} below 75%:")
     for score, printed, total, found, text in weak:
         print(f"   p{printed:3d}  {score:5.0%}  ({found}/{total})  {text}")

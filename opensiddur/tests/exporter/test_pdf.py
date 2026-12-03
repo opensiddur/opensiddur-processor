@@ -66,8 +66,12 @@ class TestGenerateTex(unittest.TestCase):
         settings_file.write_text("typography:\n  page:\n    paper: a5paper\n")
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
-        with patch("opensiddur.exporter.pdf.pdf.transform_xml_to_tex") as mock_transform:
-            self.assertTrue(generate_tex(input_file, output_file, settings_file=settings_file))
+        with patch(
+            "opensiddur.exporter.pdf.pdf.transform_xml_to_tex"
+        ) as mock_transform:
+            self.assertTrue(
+                generate_tex(input_file, output_file, settings_file=settings_file)
+            )
 
         typography = mock_transform.call_args.kwargs["typography"]
         self.assertEqual(typography.page.paper, PaperType.A5PAPER)
@@ -80,8 +84,12 @@ class TestGenerateTex(unittest.TestCase):
         settings_file.write_text("distribution:\n  notice: none\n")
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
-        with patch("opensiddur.exporter.pdf.pdf.transform_xml_to_tex") as mock_transform:
-            self.assertTrue(generate_tex(input_file, output_file, settings_file=settings_file))
+        with patch(
+            "opensiddur.exporter.pdf.pdf.transform_xml_to_tex"
+        ) as mock_transform:
+            self.assertTrue(
+                generate_tex(input_file, output_file, settings_file=settings_file)
+            )
 
         kwargs = mock_transform.call_args.kwargs
         self.assertEqual(kwargs["distribution"].notice, "none")
@@ -92,15 +100,24 @@ class TestGenerateTex(unittest.TestCase):
         input_file = self.test_dir / "input.xml"
         output_file = self.test_dir / "output.tex"
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
-        for name, text in (("unparseable", ":\n: not yaml"),
-                           ("invalid", "typography:\n  page:\n    paper: tabloid\n")):
+        for name, text in (
+            ("unparseable", ":\n: not yaml"),
+            ("invalid", "typography:\n  page:\n    paper: tabloid\n"),
+        ):
             with self.subTest(name):
                 settings_file = self.test_dir / f"{name}.yaml"
                 settings_file.write_text(text)
-                with patch("opensiddur.exporter.pdf.pdf.transform_xml_to_tex") as mock_transform, \
-                        patch("sys.stderr") as stderr:
+                with (
+                    patch(
+                        "opensiddur.exporter.pdf.pdf.transform_xml_to_tex"
+                    ) as mock_transform,
+                    patch("sys.stderr") as stderr,
+                ):
                     self.assertFalse(
-                        generate_tex(input_file, output_file, settings_file=settings_file))
+                        generate_tex(
+                            input_file, output_file, settings_file=settings_file
+                        )
+                    )
                 mock_transform.assert_not_called()
                 printed = "".join(call.args[0] for call in stderr.write.call_args_list)
                 self.assertIn("Settings error", printed)
@@ -131,7 +148,9 @@ class TestCompileTexToPdf(unittest.TestCase):
         self.addCleanup(self.temp_dir.cleanup)
         self.test_dir = Path(self.temp_dir.name)
         self.tex_file = self.test_dir / "test.tex"
-        self.tex_file.write_text(r"\documentclass{book}\begin{document}Test\end{document}")
+        self.tex_file.write_text(
+            r"\documentclass{book}\begin{document}Test\end{document}"
+        )
         self.output_pdf = self.test_dir / "out.pdf"
 
     def _have_command(self, name):
@@ -157,9 +176,7 @@ class TestCompileTexToPdf(unittest.TestCase):
             "opensiddur.exporter.pdf.pdf._have_command",
             side_effect=self._have_command,
         ):
-            with patch(
-                "subprocess.run", side_effect=self._lualatex_run
-            ) as mock_run:
+            with patch("subprocess.run", side_effect=self._lualatex_run) as mock_run:
                 result = compile_tex_to_pdf(self.tex_file, self.output_pdf)
 
         self.assertTrue(result)
@@ -182,6 +199,7 @@ class TestCompileTexToPdf(unittest.TestCase):
 
     def test_returns_false_when_pdf_not_produced(self):
         """A run that doesn't write a PDF is treated as a failed build."""
+
         def lualatex_no_pdf(cmd, **kwargs):
             r = MagicMock()
             r.returncode = 0
@@ -207,7 +225,9 @@ class TestCompileTexToPdfManualLoop(unittest.TestCase):
         self.addCleanup(self.temp_dir.cleanup)
         self.test_dir = Path(self.temp_dir.name)
         self.tex_file = self.test_dir / "test.tex"
-        self.tex_file.write_text(r"\documentclass{book}\begin{document}Test\end{document}")
+        self.tex_file.write_text(
+            r"\documentclass{book}\begin{document}Test\end{document}"
+        )
         self.output_pdf = self.test_dir / "out.pdf"
 
     def _only_lualatex(self, name):
@@ -230,7 +250,9 @@ class TestCompileTexToPdfManualLoop(unittest.TestCase):
                     if arg.startswith("-output-directory=")
                 )
                 if call_count[0] == 1 and aux_bib:
-                    (out_dir / f"{self.tex_file.stem}.aux").write_text("\\bibdata{job}\\n")
+                    (out_dir / f"{self.tex_file.stem}.aux").write_text(
+                        "\\bibdata{job}\\n"
+                    )
                 if call_count[0] <= rerun_passes:
                     r.stdout = "Rerun to get cross-references right"
                 (out_dir / f"{self.tex_file.stem}.pdf").write_bytes(b"%PDF fake")
@@ -316,7 +338,9 @@ class TestCompileTexToPdfRelativeTexFile(unittest.TestCase):
             self.assertEqual(cmd[-1], "doc.tex")
             self.assertTrue(Path(kwargs["cwd"]).is_absolute())
             out_dir = next(
-                Path(arg.split("=", 1)[1]) for arg in cmd if arg.startswith("-output-directory=")
+                Path(arg.split("=", 1)[1])
+                for arg in cmd
+                if arg.startswith("-output-directory=")
             )
             (out_dir / "doc.pdf").write_bytes(b"%PDF fake")
             return MagicMock(returncode=0, stdout="", stderr="")
@@ -352,22 +376,36 @@ class TestBibliographyLineBreaking(unittest.TestCase):
         from pypdf import PdfReader
 
         from opensiddur.tests.exporter.stylesheet_helpers import transform
+
         identifier = "PhilipBirnbaumHaSiddurHaShalemTheDailyPrayerBook1949"
         url = "https://archive.org/details/" + identifier
         bibliography = (
-            r"\geometry{textwidth=240pt}" + "\n"
-            + r"\begin{filecontents*}[overwrite]{\jobname.bib}" + "\n"
+            r"\geometry{textwidth=240pt}"
+            + "\n"
+            + r"\begin{filecontents*}[overwrite]{\jobname.bib}"
+            + "\n"
             + "@book{longarchive, title={A book}, author={An Author}, date={1949},"
-            + "url={" + url + "}, eprinttype={archive.org}, eprint={" + identifier + "}}\n"
-            + r"\end{filecontents*}" + "\n" + r"\addbibresource{\jobname.bib}"
+            + "url={"
+            + url
+            + "}, eprinttype={archive.org}, eprint={"
+            + identifier
+            + "}}\n"
+            + r"\end{filecontents*}"
+            + "\n"
+            + r"\addbibresource{\jobname.bib}"
         )
-        xml = ('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en">'
-               '<tei:text><tei:body><tei:p>Bibliography regression.</tei:p>'
-               '</tei:body></tei:text></tei:TEI>')
-        tex = transform(xml, **{
-            "additional-preamble": bibliography,
-            "additional-postamble": r"\nocite{longarchive}\printbibliography",
-        })
+        xml = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en">'
+            "<tei:text><tei:body><tei:p>Bibliography regression.</tei:p>"
+            "</tei:body></tei:text></tei:TEI>"
+        )
+        tex = transform(
+            xml,
+            **{
+                "additional-preamble": bibliography,
+                "additional-postamble": r"\nocite{longarchive}\printbibliography",
+            },
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "doc.tex"
@@ -377,11 +415,16 @@ class TestBibliographyLineBreaking(unittest.TestCase):
             self.assertTrue(compile_tex_to_pdf(source, pdf, build_dir=build))
             self.assertNotIn(r"Overfull \hbox", (build / "doc.log").read_text())
             reader = PdfReader(pdf)
-            text = "".join("".join(page.extract_text().split()) for page in reader.pages)
+            text = "".join(
+                "".join(page.extract_text().split()) for page in reader.pages
+            )
             self.assertIn(identifier, text)
             self.assertIn("archive.org:" + identifier, text)
-            links = [annotation.get_object().get("/A", {}).get("/URI")
-                     for page in reader.pages for annotation in page.get("/Annots", [])]
+            links = [
+                annotation.get_object().get("/A", {}).get("/URI")
+                for page in reader.pages
+                for annotation in page.get("/Annots", [])
+            ]
             self.assertIn(url, links)
 
 
@@ -435,8 +478,12 @@ class TestExportToPdf(unittest.TestCase):
         tex_output = self.test_dir / "intermediate.tex"
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
-        with patch("opensiddur.exporter.pdf.pdf.generate_tex", return_value=True) as mock_gen:
-            with patch("opensiddur.exporter.pdf.pdf.compile_tex_to_pdf", return_value=True):
+        with patch(
+            "opensiddur.exporter.pdf.pdf.generate_tex", return_value=True
+        ) as mock_gen:
+            with patch(
+                "opensiddur.exporter.pdf.pdf.compile_tex_to_pdf", return_value=True
+            ):
                 result = export_to_pdf(input_file, output_pdf, tex_output=tex_output)
 
         self.assertTrue(result)
@@ -455,9 +502,7 @@ class TestExportToPdf(unittest.TestCase):
         output_pdf = self.test_dir / "out.pdf"
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
-        with patch(
-            "opensiddur.exporter.pdf.pdf.generate_tex", return_value=False
-        ):
+        with patch("opensiddur.exporter.pdf.pdf.generate_tex", return_value=False):
             result = export_to_pdf(input_file, output_pdf)
 
         self.assertFalse(result)
@@ -467,9 +512,7 @@ class TestExportToPdf(unittest.TestCase):
         output_pdf = self.test_dir / "out.pdf"
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
-        with patch(
-            "opensiddur.exporter.pdf.pdf.generate_tex", return_value=True
-        ):
+        with patch("opensiddur.exporter.pdf.pdf.generate_tex", return_value=True):
             with patch(
                 "opensiddur.exporter.pdf.pdf.compile_tex_to_pdf", return_value=False
             ):
@@ -480,7 +523,9 @@ class TestExportToPdf(unittest.TestCase):
 
 class TestHaveCommand(unittest.TestCase):
     def test_returns_true_when_command_on_path(self):
-        with patch("opensiddur.exporter.pdf.pdf.shutil.which", return_value="/usr/bin/lualatex"):
+        with patch(
+            "opensiddur.exporter.pdf.pdf.shutil.which", return_value="/usr/bin/lualatex"
+        ):
             self.assertTrue(_have_command("lualatex"))
 
     def test_returns_false_when_command_missing(self):
@@ -500,7 +545,13 @@ class TestRunLualatex(unittest.TestCase):
 
     def test_detects_rerun_markers_from_log(self):
         def side_effect(cmd, **kwargs):
-            out_dir = Path(next(arg.split("=", 1)[1] for arg in cmd if arg.startswith("-output-directory=")))
+            out_dir = Path(
+                next(
+                    arg.split("=", 1)[1]
+                    for arg in cmd
+                    if arg.startswith("-output-directory=")
+                )
+            )
             (out_dir / "doc.log").write_text("Rerun to get cross-references right")
             return MagicMock(returncode=0)
 
@@ -524,7 +575,9 @@ class TestRunLualatex(unittest.TestCase):
                 "read_text",
                 side_effect=OSError("cannot read log"),
             ):
-                success, output, needs_rerun = _run_lualatex(self.tex_file, self.output_dir)
+                success, output, needs_rerun = _run_lualatex(
+                    self.tex_file, self.output_dir
+                )
 
         self.assertTrue(success)
         self.assertEqual(output, "")
@@ -549,23 +602,31 @@ class TestRunLualatex(unittest.TestCase):
         self.assertEqual(mock_run.call_args.kwargs["cwd"], self.tex_file.parent)
 
     def test_manual_loop_waits_for_toc_pages_even_without_log_markers(self):
-        toc = self.output_dir / 'doc.toc'
-        contents = iter([b'heading page 64', b'heading page 63', b'heading page 63'])
+        toc = self.output_dir / "doc.toc"
+        contents = iter([b"heading page 64", b"heading page 63", b"heading page 63"])
+
         def run(*args, **kwargs):
             toc.write_bytes(next(contents))
             return Mock(returncode=0)
-        with patch('subprocess.run', side_effect=run) as command:
-            self.assertTrue(_run_manual_loop(self.tex_file, self.output_dir, max_runs=5))
+
+        with patch("subprocess.run", side_effect=run) as command:
+            self.assertTrue(
+                _run_manual_loop(self.tex_file, self.output_dir, max_runs=5)
+            )
         self.assertEqual(3, command.call_count)
 
     def test_unchanged_toc_does_not_force_another_pass(self):
-        toc = self.output_dir / 'doc.toc'
-        toc.write_bytes(b'heading page 63')
+        toc = self.output_dir / "doc.toc"
+        toc.write_bytes(b"heading page 63")
+
         def run(*args, **kwargs):
-            toc.write_bytes(b'heading page 63')
+            toc.write_bytes(b"heading page 63")
             return Mock(returncode=0)
-        with patch('subprocess.run', side_effect=run) as command:
-            self.assertTrue(_run_manual_loop(self.tex_file, self.output_dir, max_runs=5))
+
+        with patch("subprocess.run", side_effect=run) as command:
+            self.assertTrue(
+                _run_manual_loop(self.tex_file, self.output_dir, max_runs=5)
+            )
         self.assertEqual(1, command.call_count)
 
 
@@ -631,7 +692,9 @@ class TestRunBibtex(unittest.TestCase):
     def test_timeout_fails(self):
         (self.output_dir / "doc.aux").write_text("\\citation{ref}")
         with patch("opensiddur.exporter.pdf.pdf._have_command", return_value=True):
-            with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("bibtex", 1)):
+            with patch(
+                "subprocess.run", side_effect=subprocess.TimeoutExpired("bibtex", 1)
+            ):
                 self.assertFalse(_run_bibtex("doc", self.output_dir))
 
     def test_reports_bibtex_errors(self):
@@ -658,7 +721,9 @@ class TestRunManualLoop(unittest.TestCase):
             "opensiddur.exporter.pdf.pdf._run_lualatex",
             return_value=(False, "log output", False),
         ):
-            self.assertFalse(_run_manual_loop(self.tex_file, self.output_dir, max_runs=3))
+            self.assertFalse(
+                _run_manual_loop(self.tex_file, self.output_dir, max_runs=3)
+            )
 
     def test_returns_false_when_later_pass_fails(self):
         with patch(
@@ -668,7 +733,9 @@ class TestRunManualLoop(unittest.TestCase):
                 (False, "later pass failed", False),
             ],
         ):
-            self.assertFalse(_run_manual_loop(self.tex_file, self.output_dir, max_runs=3))
+            self.assertFalse(
+                _run_manual_loop(self.tex_file, self.output_dir, max_runs=3)
+            )
 
     def test_warns_when_max_runs_reached(self):
         with patch(
@@ -676,7 +743,9 @@ class TestRunManualLoop(unittest.TestCase):
             return_value=(True, "Rerun to get cross-references right", True),
         ):
             with patch("sys.stderr", new_callable=Mock) as mock_stderr:
-                self.assertTrue(_run_manual_loop(self.tex_file, self.output_dir, max_runs=2))
+                self.assertTrue(
+                    _run_manual_loop(self.tex_file, self.output_dir, max_runs=2)
+                )
 
         stderr_output = "".join(str(c) for c in mock_stderr.write.call_args_list)
         self.assertIn("max_runs", stderr_output)
@@ -687,7 +756,9 @@ class TestRunManualLoop(unittest.TestCase):
             side_effect=[(True, "", True), (True, "", False)],
         ):
             with patch("sys.stderr", new_callable=Mock) as mock_stderr:
-                self.assertTrue(_run_manual_loop(self.tex_file, self.output_dir, max_runs=2))
+                self.assertTrue(
+                    _run_manual_loop(self.tex_file, self.output_dir, max_runs=2)
+                )
 
         stderr_output = "".join(str(c) for c in mock_stderr.write.call_args_list)
         self.assertNotIn("max_runs", stderr_output)
@@ -698,16 +769,21 @@ class TestRunManualLoop(unittest.TestCase):
             "opensiddur.exporter.pdf.pdf._run_lualatex", return_value=(True, "", False)
         ) as lualatex:
             with patch("opensiddur.exporter.pdf.pdf._run_bibtex", return_value=False):
-                self.assertFalse(_run_manual_loop(self.tex_file, self.output_dir, max_runs=3))
+                self.assertFalse(
+                    _run_manual_loop(self.tex_file, self.output_dir, max_runs=3)
+                )
         self.assertEqual(1, lualatex.call_count)
 
     def test_failure_prints_only_the_end_of_the_log(self):
         log = "\n".join(f"line {n}" for n in range(1000))
         with patch(
-            "opensiddur.exporter.pdf.pdf._run_lualatex", return_value=(False, log, False)
+            "opensiddur.exporter.pdf.pdf._run_lualatex",
+            return_value=(False, log, False),
         ):
             with patch("sys.stderr", new_callable=Mock) as mock_stderr:
-                self.assertFalse(_run_manual_loop(self.tex_file, self.output_dir, max_runs=3))
+                self.assertFalse(
+                    _run_manual_loop(self.tex_file, self.output_dir, max_runs=3)
+                )
 
         stderr_output = "".join(str(c) for c in mock_stderr.write.call_args_list)
         self.assertIn("line 999", stderr_output)
@@ -760,7 +836,13 @@ class TestCompileTexToPdfEdgeCases(unittest.TestCase):
             return name == "lualatex"
 
         def run(cmd, **kwargs):
-            out_dir = Path(next(a.split("=", 1)[1] for a in cmd if a.startswith("-output-directory=")))
+            out_dir = Path(
+                next(
+                    a.split("=", 1)[1]
+                    for a in cmd
+                    if a.startswith("-output-directory=")
+                )
+            )
             (out_dir / "doc.aux").write_text("\\relax")
             (out_dir / "doc.pdf").write_bytes(b"%PDF fake")
             return MagicMock(returncode=0)
@@ -777,7 +859,13 @@ class TestCompileTexToPdfEdgeCases(unittest.TestCase):
             return name == "lualatex"
 
         def run(cmd, **kwargs):
-            out_dir = Path(next(a.split("=", 1)[1] for a in cmd if a.startswith("-output-directory=")))
+            out_dir = Path(
+                next(
+                    a.split("=", 1)[1]
+                    for a in cmd
+                    if a.startswith("-output-directory=")
+                )
+            )
             (out_dir / "doc.aux").write_text("\\bibdata{doc}")
             (out_dir / "doc.pdf").write_bytes(b"%PDF fake")
             return MagicMock(returncode=0)
@@ -897,7 +985,9 @@ class TestExportToPdfExtras(unittest.TestCase):
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
         with patch("opensiddur.exporter.pdf.pdf.generate_tex", return_value=True):
-            with patch("opensiddur.exporter.pdf.pdf.compile_tex_to_pdf", return_value=True):
+            with patch(
+                "opensiddur.exporter.pdf.pdf.compile_tex_to_pdf", return_value=True
+            ):
                 with patch("sys.stderr", new_callable=Mock) as mock_stderr:
                     export_to_pdf(input_file, output_pdf, tex_output=tex_output)
 

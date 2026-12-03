@@ -16,7 +16,9 @@ TEI_NS = "http://www.tei-c.org/ns/1.0"
 class TestParseFileFragmentRef(unittest.TestCase):
     def test_parses_a_well_formed_target(self):
         self.assertEqual(
-            parse_file_fragment_ref("/heidenheim_haggadah_1822/index#project_source_bibl"),
+            parse_file_fragment_ref(
+                "/heidenheim_haggadah_1822/index#project_source_bibl"
+            ),
             FileFragmentRef(
                 project="heidenheim_haggadah_1822",
                 file_stem="index",
@@ -48,7 +50,9 @@ class TestResolveFileFragmentRef(unittest.TestCase):
             root = etree.Element(f"{{{TEI_NS}}}TEI")
             bibl = etree.SubElement(root, f"{{{TEI_NS}}}bibl")
             bibl.set("{http://www.w3.org/XML/1998/namespace}id", "project_source_bibl")
-            etree.ElementTree(root).write(str(project_dir / "index.xml"), encoding="utf-8")
+            etree.ElementTree(root).write(
+                str(project_dir / "index.xml"), encoding="utf-8"
+            )
 
             ref = FileFragmentRef(
                 project="proj1", file_stem="index", fragment="project_source_bibl"
@@ -61,7 +65,9 @@ class TestResolveFileFragmentRef(unittest.TestCase):
             project_dir = base / "proj1"
             project_dir.mkdir()
             root = etree.Element(f"{{{TEI_NS}}}TEI")
-            etree.ElementTree(root).write(str(project_dir / "index.xml"), encoding="utf-8")
+            etree.ElementTree(root).write(
+                str(project_dir / "index.xml"), encoding="utf-8"
+            )
 
             ref = FileFragmentRef(
                 project="proj1", file_stem="index", fragment="project_source_bibl"
@@ -71,7 +77,9 @@ class TestResolveFileFragmentRef(unittest.TestCase):
     def test_reports_a_missing_file(self):
         with TemporaryDirectory() as td:
             base = Path(td)
-            ref = FileFragmentRef(project="proj1", file_stem="index", fragment="anything")
+            ref = FileFragmentRef(
+                project="proj1", file_stem="index", fragment="anything"
+            )
             self.assertFalse(resolve_file_fragment_ref(base, ref))
 
 

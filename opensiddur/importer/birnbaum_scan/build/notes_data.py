@@ -14,12 +14,14 @@ YELADIM_NOTES = [
         target="urn:x-opensiddur:text:prayer:torah_tzivvah/morashah",
         lemma="תורה צוה לנו",
         paras=[
-            dict(text=(
-                "(Deuteronomy 33:4) is the first Hebrew verse which a father is directed to teach "
-                "his child at a very early age (Sukkah 42a; Maimonides, <tei:hi "
-                "rend=\"italic\">Talmud Torah</tei:hi> 1:6). Although the child is held to be "
-                "free from religious duties, his father is required to make him amenable to them."
-            )),
+            dict(
+                text=(
+                    "(Deuteronomy 33:4) is the first Hebrew verse which a father is directed to teach "
+                    "his child at a very early age (Sukkah 42a; Maimonides, <tei:hi "
+                    'rend="italic">Talmud Torah</tei:hi> 1:6). Although the child is held to be '
+                    "free from religious duties, his father is required to make him amenable to them."
+                )
+            ),
         ],
     ),
 ]
@@ -30,48 +32,54 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/adonai_sefatai",
         lemma="שמונה עשרה",
         paras=[
-            dict(text=(
-                "is spoken of in the Talmud as <tei:hi rend=\"italic\">Tefillah</tei:hi>, the "
-                "prayer par excellence, on account of its importance and its antiquity. According "
-                "to tradition, it was drawn up by the men of the Great Assembly. Originally, the "
-                "<tei:hi rend=\"italic\">Shemoneh Esreh</tei:hi> consisted of eighteen blessings; "
-                "in its present form, however, there are nineteen. The addition of the paragraph "
-                "concerning the slanderers was made toward the end of the first century at the "
-                "direction of Rabban Gamaliel II, head of the Sanhedrin of Yabneh. The Talmud "
-                "offers a variety of reasons for the number eighteen. It corresponds to the "
-                "eighteen times God is mentioned in Psalm 29 as well as in the <tei:hi "
-                "rend=\"italic\">Shema</tei:hi>. The three patriarchs, Abraham, Isaac and Jacob "
-                "are mentioned eighteen times in the Bible. This number also corresponds to the "
-                "eighteen vertebrae of the spinal column (Berakhoth 28b)."
-            )),
-            dict(text=(
-                "Because it is recited in a standing posture, the <tei:hi "
-                "rend=\"italic\">Shemoneh Esreh</tei:hi> is now generally known as the <tei:hi "
-                "rend=\"italic\">Amidah</tei:hi>, a name which accurately describes this prayer "
-                "for Sabbaths and festivals, when it includes only seven blessings. The Reader "
-                "repeats this principal prayer aloud for the benefit of those who cannot read it "
-                "for themselves."
-            )),
-            dict(text=(
-                "The nineteen benedictions of the <tei:hi rend=\"italic\">Amidah</tei:hi> are "
-                "designated in the Talmud as follows: 1) <tei:foreign "
-                "xml:lang=\"he\">אבות</tei:foreign>; 2) <tei:foreign "
-                "xml:lang=\"he\">גבורות</tei:foreign>; 3) <tei:foreign xml:lang=\"he\">קדושת "
-                "השם</tei:foreign>; 4) <tei:foreign xml:lang=\"he\">בינה</tei:foreign>; 5) "
-                "<tei:foreign xml:lang=\"he\">תשובה</tei:foreign>; 6) <tei:foreign "
-                "xml:lang=\"he\">סליחה</tei:foreign>; 7) <tei:foreign "
-                "xml:lang=\"he\">גאולה</tei:foreign>; 8) <tei:foreign "
-                "xml:lang=\"he\">רפואה</tei:foreign>; 9) <tei:foreign xml:lang=\"he\">ברכת "
-                "השנים</tei:foreign>; 10) <tei:foreign xml:lang=\"he\">קבוץ גליות</tei:foreign>; "
-                "11) <tei:foreign xml:lang=\"he\">ברכת משפט</tei:foreign>; 12) <tei:foreign "
-                "xml:lang=\"he\">ברכת המינים</tei:foreign>; 13) <tei:foreign xml:lang=\"he\">ברכת "
-                "צדיקים</tei:foreign>; 14) <tei:foreign xml:lang=\"he\">ברכת "
-                "ירושלים</tei:foreign>; 15) <tei:foreign xml:lang=\"he\">ברכת דוד</tei:foreign>; "
-                "16) <tei:foreign xml:lang=\"he\">תפלה</tei:foreign>; 17) <tei:foreign "
-                "xml:lang=\"he\">עבודה</tei:foreign>; 18) <tei:foreign "
-                "xml:lang=\"he\">הודאה</tei:foreign>; 19) <tei:foreign xml:lang=\"he\">ברכת "
-                "כהנים</tei:foreign>."
-            )),
+            dict(
+                text=(
+                    'is spoken of in the Talmud as <tei:hi rend="italic">Tefillah</tei:hi>, the '
+                    "prayer par excellence, on account of its importance and its antiquity. According "
+                    "to tradition, it was drawn up by the men of the Great Assembly. Originally, the "
+                    '<tei:hi rend="italic">Shemoneh Esreh</tei:hi> consisted of eighteen blessings; '
+                    "in its present form, however, there are nineteen. The addition of the paragraph "
+                    "concerning the slanderers was made toward the end of the first century at the "
+                    "direction of Rabban Gamaliel II, head of the Sanhedrin of Yabneh. The Talmud "
+                    "offers a variety of reasons for the number eighteen. It corresponds to the "
+                    "eighteen times God is mentioned in Psalm 29 as well as in the <tei:hi "
+                    'rend="italic">Shema</tei:hi>. The three patriarchs, Abraham, Isaac and Jacob '
+                    "are mentioned eighteen times in the Bible. This number also corresponds to the "
+                    "eighteen vertebrae of the spinal column (Berakhoth 28b)."
+                )
+            ),
+            dict(
+                text=(
+                    "Because it is recited in a standing posture, the <tei:hi "
+                    'rend="italic">Shemoneh Esreh</tei:hi> is now generally known as the <tei:hi '
+                    'rend="italic">Amidah</tei:hi>, a name which accurately describes this prayer '
+                    "for Sabbaths and festivals, when it includes only seven blessings. The Reader "
+                    "repeats this principal prayer aloud for the benefit of those who cannot read it "
+                    "for themselves."
+                )
+            ),
+            dict(
+                text=(
+                    'The nineteen benedictions of the <tei:hi rend="italic">Amidah</tei:hi> are '
+                    "designated in the Talmud as follows: 1) <tei:foreign "
+                    'xml:lang="he">אבות</tei:foreign>; 2) <tei:foreign '
+                    'xml:lang="he">גבורות</tei:foreign>; 3) <tei:foreign xml:lang="he">קדושת '
+                    'השם</tei:foreign>; 4) <tei:foreign xml:lang="he">בינה</tei:foreign>; 5) '
+                    '<tei:foreign xml:lang="he">תשובה</tei:foreign>; 6) <tei:foreign '
+                    'xml:lang="he">סליחה</tei:foreign>; 7) <tei:foreign '
+                    'xml:lang="he">גאולה</tei:foreign>; 8) <tei:foreign '
+                    'xml:lang="he">רפואה</tei:foreign>; 9) <tei:foreign xml:lang="he">ברכת '
+                    'השנים</tei:foreign>; 10) <tei:foreign xml:lang="he">קבוץ גליות</tei:foreign>; '
+                    '11) <tei:foreign xml:lang="he">ברכת משפט</tei:foreign>; 12) <tei:foreign '
+                    'xml:lang="he">ברכת המינים</tei:foreign>; 13) <tei:foreign xml:lang="he">ברכת '
+                    'צדיקים</tei:foreign>; 14) <tei:foreign xml:lang="he">ברכת '
+                    'ירושלים</tei:foreign>; 15) <tei:foreign xml:lang="he">ברכת דוד</tei:foreign>; '
+                    '16) <tei:foreign xml:lang="he">תפלה</tei:foreign>; 17) <tei:foreign '
+                    'xml:lang="he">עבודה</tei:foreign>; 18) <tei:foreign '
+                    'xml:lang="he">הודאה</tei:foreign>; 19) <tei:foreign xml:lang="he">ברכת '
+                    "כהנים</tei:foreign>."
+                )
+            ),
         ],
     ),
     dict(
@@ -79,9 +87,7 @@ AMIDAH_NOTES = [
         n="3",
         target="urn:x-opensiddur:text:prayer:amidah/adonai_sefatai",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Psalm</tei:hi> 51:17."
-            )),
+            dict(text=('<tei:hi rend="italic">Psalm</tei:hi> 51:17.')),
         ],
     ),
     dict(
@@ -89,10 +95,12 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/avot/barukh_attah",
         lemma="אבות",
         paras=[
-            dict(text=(
-                ", the first benediction naming the three patriarchs, contains phrases from "
-                "Exodus 3:15; Deuteronomy 10:17; Genesis 14:19; 15:1."
-            )),
+            dict(
+                text=(
+                    ", the first benediction naming the three patriarchs, contains phrases from "
+                    "Exodus 3:15; Deuteronomy 10:17; Genesis 14:19; 15:1."
+                )
+            ),
         ],
     ),
     dict(
@@ -100,11 +108,13 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/avot/zokhrenu",
         lemma="זכרנו",
         paras=[
-            dict(text=(
-                "and the other special prayers, added between <tei:hi rend=\"italic\">Rosh "
-                "Hashanah</tei:hi> and <tei:hi rend=\"italic\">Yom Kippur</tei:hi>, are not "
-                "mentioned in the Talmud. They were inserted during the geonic period."
-            )),
+            dict(
+                text=(
+                    'and the other special prayers, added between <tei:hi rend="italic">Rosh '
+                    'Hashanah</tei:hi> and <tei:hi rend="italic">Yom Kippur</tei:hi>, are not '
+                    "mentioned in the Talmud. They were inserted during the geonic period."
+                )
+            ),
         ],
     ),
     dict(
@@ -112,10 +122,12 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/gevurot/attah_gibbor",
         lemma="גבורות",
         paras=[
-            dict(text=(
-                ", the second benediction recounting the omnipotence of God, includes phrases "
-                "from Psalms 145:14; 146:7; Daniel 12:2; I Samuel 2:6."
-            )),
+            dict(
+                text=(
+                    ", the second benediction recounting the omnipotence of God, includes phrases "
+                    "from Psalms 145:14; 146:7; Daniel 12:2; I Samuel 2:6."
+                )
+            ),
         ],
     ),
     dict(
@@ -123,14 +135,16 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/gevurot/mashiv_haruach",
         lemma="משיב הרוח",
         paras=[
-            dict(text=(
-                ", referring to God's control of the forces of nature, is added in winter, during "
-                "the rainy season in <tei:hi rend=\"italic\">Eretz Yisrael</tei:hi>. Rain is "
-                "considered as great a manifestation of the divine power as the resurrection of "
-                "the dead (Ta‘anith 2a); hence <tei:foreign xml:lang=\"he\">משיב "
-                "הרוח</tei:foreign> is inserted in the passage <tei:foreign xml:lang=\"he\">אתה "
-                "גבור... מחיה מתים</tei:foreign>."
-            )),
+            dict(
+                text=(
+                    ", referring to God's control of the forces of nature, is added in winter, during "
+                    'the rainy season in <tei:hi rend="italic">Eretz Yisrael</tei:hi>. Rain is '
+                    "considered as great a manifestation of the divine power as the resurrection of "
+                    'the dead (Ta‘anith 2a); hence <tei:foreign xml:lang="he">משיב '
+                    'הרוח</tei:foreign> is inserted in the passage <tei:foreign xml:lang="he">אתה '
+                    "גבור... מחיה מתים</tei:foreign>."
+                )
+            ),
         ],
     ),
     dict(
@@ -138,13 +152,15 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/qedushah",
         lemma="קדושה",
         paras=[
-            dict(text=(
-                ", to which the Talmud (Sotah 49a) attaches unusual importance, is recited only "
-                "when a <tei:hi rend=\"italic\">minyan</tei:hi> is present because it is said: “I "
-                "shall be sanctified among the children of Israel” (Leviticus 22:32), which "
-                "implies that the proclamation of the holiness and kingship of God is to be made "
-                "in public service only."
-            )),
+            dict(
+                text=(
+                    ", to which the Talmud (Sotah 49a) attaches unusual importance, is recited only "
+                    'when a <tei:hi rend="italic">minyan</tei:hi> is present because it is said: “I '
+                    "shall be sanctified among the children of Israel” (Leviticus 22:32), which "
+                    "implies that the proclamation of the holiness and kingship of God is to be made "
+                    "in public service only."
+                )
+            ),
         ],
     ),
     dict(
@@ -152,9 +168,7 @@ AMIDAH_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:amidah/qedushah/qadosh",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Isaiah</tei:hi> 6:3."
-            )),
+            dict(text=('<tei:hi rend="italic">Isaiah</tei:hi> 6:3.')),
         ],
     ),
     dict(
@@ -162,9 +176,7 @@ AMIDAH_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:amidah/qedushah/barukh_kevod",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Ezekiel</tei:hi> 3:12."
-            )),
+            dict(text=('<tei:hi rend="italic">Ezekiel</tei:hi> 3:12.')),
         ],
     ),
     dict(
@@ -172,9 +184,7 @@ AMIDAH_NOTES = [
         n="3",
         target="urn:x-opensiddur:text:prayer:amidah/qedushah/yimlokh",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Psalm</tei:hi> 146:10."
-            )),
+            dict(text=('<tei:hi rend="italic">Psalm</tei:hi> 146:10.')),
         ],
     ),
     dict(
@@ -182,10 +192,12 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/binah",
         lemma="אתה חונן",
         paras=[
-            dict(text=(
-                "begins the group of thirteen petitions which are replaced on Sabbaths and "
-                "festivals by one petition appropriate for the occasion."
-            )),
+            dict(
+                text=(
+                    "begins the group of thirteen petitions which are replaced on Sabbaths and "
+                    "festivals by one petition appropriate for the occasion."
+                )
+            ),
         ],
     ),
     dict(
@@ -193,9 +205,7 @@ AMIDAH_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:amidah/aneinu",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Isaiah</tei:hi> 65:24."
-            )),
+            dict(text=('<tei:hi rend="italic">Isaiah</tei:hi> 65:24.')),
         ],
     ),
     dict(
@@ -203,9 +213,9 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/tzaddiqim",
         lemma="גרי הצדק",
         paras=[
-            dict(text=(
-                "proselytes who have accepted Judaism out of inner conviction."
-            )),
+            dict(
+                text=("proselytes who have accepted Judaism out of inner conviction.")
+            ),
         ],
     ),
     dict(
@@ -213,12 +223,14 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/avodah/retzeh",
         lemma="רצה",
         paras=[
-            dict(text=(
-                ", as well as <tei:foreign xml:lang=\"he\">מודים</tei:foreign> and <tei:foreign "
-                "xml:lang=\"he\">שים שלום</tei:foreign>, was daily recited by the priests in the "
-                "Temple. However, the phrase “restore the worship to thy sanctuary” could not be "
-                "used when the Temple was still in existence."
-            )),
+            dict(
+                text=(
+                    ', as well as <tei:foreign xml:lang="he">מודים</tei:foreign> and <tei:foreign '
+                    'xml:lang="he">שים שלום</tei:foreign>, was daily recited by the priests in the '
+                    "Temple. However, the phrase “restore the worship to thy sanctuary” could not be "
+                    "used when the Temple was still in existence."
+                )
+            ),
         ],
     ),
     dict(
@@ -226,11 +238,13 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:yaaleh_veyavo/eloheinu_velohei",
         lemma="יעלה ויבוא",
         paras=[
-            dict(text=(
-                "is mentioned in Sofrim 19:7, and is based on the following passage: “On your "
-                "feasts and new moon festivals you shall sound the trumpets . . . they will serve as "
-                "a reminder of you before your God” (Numbers 10:10)."
-            )),
+            dict(
+                text=(
+                    "is mentioned in Sofrim 19:7, and is based on the following passage: “On your "
+                    "feasts and new moon festivals you shall sound the trumpets . . . they will serve as "
+                    "a reminder of you before your God” (Numbers 10:10)."
+                )
+            ),
         ],
     ),
     dict(
@@ -238,11 +252,13 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/hodaah/modim",
         lemma="מודים",
         paras=[
-            dict(text=(
-                "is based on <tei:foreign xml:lang=\"he\">נודה לך לעולם, לדור ודור נספר "
-                "תהלתך</tei:foreign> and <tei:foreign xml:lang=\"he\">ערב ובקר וצהרים "
-                "אשיחה</tei:foreign> (Psalms 79:13; 55:18)."
-            )),
+            dict(
+                text=(
+                    'is based on <tei:foreign xml:lang="he">נודה לך לעולם, לדור ודור נספר '
+                    'תהלתך</tei:foreign> and <tei:foreign xml:lang="he">ערב ובקר וצהרים '
+                    "אשיחה</tei:foreign> (Psalms 79:13; 55:18)."
+                )
+            ),
         ],
     ),
     dict(
@@ -250,11 +266,13 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/hodaah/modim_derabbanan",
         lemma="מודים דרבנן",
         paras=[
-            dict(text=(
-                ", recited by the Congregation in an undertone while the Reader repeats aloud the "
-                "eighteenth benediction, is a composite of several phrases suggested by a number "
-                "of talmudic rabbis (Sotah 40a)."
-            )),
+            dict(
+                text=(
+                    ", recited by the Congregation in an undertone while the Reader repeats aloud the "
+                    "eighteenth benediction, is a composite of several phrases suggested by a number "
+                    "of talmudic rabbis (Sotah 40a)."
+                )
+            ),
         ],
     ),
     dict(
@@ -262,11 +280,13 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/birkat_kohanim",
         lemma="ברכה המשולשת",
         paras=[
-            dict(text=(
-                "the blessing which consists of three biblical verses. The variant reading "
-                "<tei:foreign xml:lang=\"he\">הכתובה בתורה</tei:foreign> clarifies the meaning of "
-                "this passage."
-            )),
+            dict(
+                text=(
+                    "the blessing which consists of three biblical verses. The variant reading "
+                    '<tei:foreign xml:lang="he">הכתובה בתורה</tei:foreign> clarifies the meaning of '
+                    "this passage."
+                )
+            ),
         ],
     ),
     dict(
@@ -274,9 +294,7 @@ AMIDAH_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:amidah/birkat_kohanim",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Numbers</tei:hi> 6:24–26."
-            )),
+            dict(text=('<tei:hi rend="italic">Numbers</tei:hi> 6:24–26.')),
         ],
     ),
     dict(
@@ -284,11 +302,13 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/elohai_netzor",
         lemma="אלהי נצור",
         paras=[
-            dict(text=(
-                "is taken substantially from the Talmud (Berakhoth 17a). <tei:foreign "
-                "xml:lang=\"he\">עשה למען שמך</tei:foreign> and <tei:foreign xml:lang=\"he\">עושה "
-                "שלום</tei:foreign> are later insertions."
-            )),
+            dict(
+                text=(
+                    "is taken substantially from the Talmud (Berakhoth 17a). <tei:foreign "
+                    'xml:lang="he">עשה למען שמך</tei:foreign> and <tei:foreign xml:lang="he">עושה '
+                    "שלום</tei:foreign> are later insertions."
+                )
+            ),
         ],
     ),
     dict(
@@ -296,9 +316,7 @@ AMIDAH_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:amidah/elohai_netzor",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Psalms</tei:hi> 60:7; 19:15."
-            )),
+            dict(text=('<tei:hi rend="italic">Psalms</tei:hi> 60:7; 19:15.')),
         ],
     ),
     dict(
@@ -306,9 +324,7 @@ AMIDAH_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:amidah/yehi_ratzon",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Malachi</tei:hi> 3:4."
-            )),
+            dict(text=('<tei:hi rend="italic">Malachi</tei:hi> 3:4.')),
         ],
     ),
     dict(
@@ -316,18 +332,20 @@ AMIDAH_NOTES = [
         target="urn:x-opensiddur:text:prayer:amidah/havinenu",
         lemma="הביננו",
         paras=[
-            dict(text=(
-                ', called <tei:foreign xml:lang="he">מעין שמונה עשרה</tei:foreign> '
-                '(“abstract of the <tei:hi rend="italic">Shemoneh Esreh</tei:hi>”), was composed '
-                'by Rabbi Samuel, one of the first generation of the Babylonian authors of the '
-                'Talmud, who lived in the third century. This prayer (Berakhoth 29a) is a synopsis '
-                'of the middle thirteen petitions of the <tei:hi rend="italic">Shemoneh Esreh</tei:hi>, '
-                'from <tei:foreign xml:lang="he">אתה חונן</tei:foreign> until '
-                '<tei:foreign xml:lang="he">רצה</tei:foreign>. When recited on urgent occasions, '
-                '<tei:foreign xml:lang="he">הביננו</tei:foreign> is preceded by the opening three '
-                'blessings and concluded by the last three blessings of the original '
-                '<tei:hi rend="italic">Shemoneh Esreh</tei:hi>.'
-            )),
+            dict(
+                text=(
+                    ', called <tei:foreign xml:lang="he">מעין שמונה עשרה</tei:foreign> '
+                    '(“abstract of the <tei:hi rend="italic">Shemoneh Esreh</tei:hi>”), was composed '
+                    "by Rabbi Samuel, one of the first generation of the Babylonian authors of the "
+                    "Talmud, who lived in the third century. This prayer (Berakhoth 29a) is a synopsis "
+                    'of the middle thirteen petitions of the <tei:hi rend="italic">Shemoneh Esreh</tei:hi>, '
+                    'from <tei:foreign xml:lang="he">אתה חונן</tei:foreign> until '
+                    '<tei:foreign xml:lang="he">רצה</tei:foreign>. When recited on urgent occasions, '
+                    '<tei:foreign xml:lang="he">הביננו</tei:foreign> is preceded by the opening three '
+                    "blessings and concluded by the last three blessings of the original "
+                    '<tei:hi rend="italic">Shemoneh Esreh</tei:hi>.'
+                )
+            ),
         ],
     ),
 ]
@@ -338,10 +356,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:mah_tovu",
         lemma="אהליך",
         paras=[
-            dict(text=(
-                ", <tei:foreign xml:lang=\"he\">משכנותיך</tei:foreign> are interpreted in the "
-                "Talmud (Sanhedrin 105b) to refer to synagogues and schools."
-            )),
+            dict(
+                text=(
+                    ', <tei:foreign xml:lang="he">משכנותיך</tei:foreign> are interpreted in the '
+                    "Talmud (Sanhedrin 105b) to refer to synagogues and schools."
+                )
+            ),
         ],
     ),
     dict(
@@ -349,9 +369,7 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:mah_tovu",
         lemma="עת רצון",
         paras=[
-            dict(text=(
-                "is taken to mean the time of public worship (Berakhoth 8a)."
-            )),
+            dict(text=("is taken to mean the time of public worship (Berakhoth 8a).")),
         ],
     ),
     dict(
@@ -359,10 +377,12 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:mah_tovu",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Numbers</tei:hi> 24:5; <tei:hi "
-                "rend=\"italic\">Psalms</tei:hi> 5:8; 26:8; 95:6; 69:14."
-            )),
+            dict(
+                text=(
+                    '<tei:hi rend="italic">Numbers</tei:hi> 24:5; <tei:hi '
+                    'rend="italic">Psalms</tei:hi> 5:8; 26:8; 95:6; 69:14.'
+                )
+            ),
         ],
     ),
     dict(
@@ -370,34 +390,38 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:tallith/lehitattef",
         lemma="ציצית",
         paras=[
-            dict(text=(
-                "is a continual reminder of our obligation to keep God's commands. The purple- "
-                "blue thread <tei:foreign xml:lang=\"he\">(פתיל תכלת)</tei:foreign> entwined in "
-                "the tsitsith was originally its chief distinction. When, however, it became "
-                "impossible to procure the special dye required, it was made permissible to use "
-                "white threads alone. Why blue? “Because this color resembles the sea, the sea "
-                "resembles the sky . . . (Menaḥoth 43b)."
-            )),
-            dict(text=(
-                "Four threads are taken, of which one (the <tei:hi "
-                "rend=\"italic\">shammash</tei:hi>) is considerably longer than the rest, for "
-                "each of the four corners of the tallith. The four threads are drawn through a "
-                "small hole or eyelet and the ends brought together. A double knot is tied close "
-                "to the margin of the <tei:hi rend=\"italic\">tallith</tei:hi>; the <tei:hi "
-                "rend=\"italic\">shammash</tei:hi> is then twisted tightly 7 times round the "
-                "remaining 7 threads, and another double knot is tied; then round 8 times, and a "
-                "double knot; then round 11 times, and a double knot; and finally round 13 times, "
-                "and a double knot. 7 and 8=15 equals the numerical value of <tei:foreign "
-                "xml:lang=\"he\">י\"ה</tei:foreign>, [and] 11=<tei:foreign "
-                "xml:lang=\"he\">ו\"ה</tei:foreign>, and 13=<tei:foreign "
-                "xml:lang=\"he\">אחד</tei:foreign>, meaning: The Lord is One. Furthermore, the "
-                "numerical value of the word <tei:foreign xml:lang=\"he\">ציצית</tei:foreign> is "
-                "600, which with the 8 threads and the 5 knots makes a total of 613, the exact "
-                "number of the positive (248) and negative (365) precepts of the Torah. This "
-                "explains the talmudic statement that the wearing of the <tei:hi "
-                "rend=\"italic\">tsitsith</tei:hi> is of equal merit with the observance of the "
-                "whole Torah (Nedarim 25a)."
-            )),
+            dict(
+                text=(
+                    "is a continual reminder of our obligation to keep God's commands. The purple- "
+                    'blue thread <tei:foreign xml:lang="he">(פתיל תכלת)</tei:foreign> entwined in '
+                    "the tsitsith was originally its chief distinction. When, however, it became "
+                    "impossible to procure the special dye required, it was made permissible to use "
+                    "white threads alone. Why blue? “Because this color resembles the sea, the sea "
+                    "resembles the sky . . . (Menaḥoth 43b)."
+                )
+            ),
+            dict(
+                text=(
+                    "Four threads are taken, of which one (the <tei:hi "
+                    'rend="italic">shammash</tei:hi>) is considerably longer than the rest, for '
+                    "each of the four corners of the tallith. The four threads are drawn through a "
+                    "small hole or eyelet and the ends brought together. A double knot is tied close "
+                    'to the margin of the <tei:hi rend="italic">tallith</tei:hi>; the <tei:hi '
+                    'rend="italic">shammash</tei:hi> is then twisted tightly 7 times round the '
+                    "remaining 7 threads, and another double knot is tied; then round 8 times, and a "
+                    "double knot; then round 11 times, and a double knot; and finally round 13 times, "
+                    "and a double knot. 7 and 8=15 equals the numerical value of <tei:foreign "
+                    'xml:lang="he">י"ה</tei:foreign>, [and] 11=<tei:foreign '
+                    'xml:lang="he">ו"ה</tei:foreign>, and 13=<tei:foreign '
+                    'xml:lang="he">אחד</tei:foreign>, meaning: The Lord is One. Furthermore, the '
+                    'numerical value of the word <tei:foreign xml:lang="he">ציצית</tei:foreign> is '
+                    "600, which with the 8 threads and the 5 knots makes a total of 613, the exact "
+                    "number of the positive (248) and negative (365) precepts of the Torah. This "
+                    "explains the talmudic statement that the wearing of the <tei:hi "
+                    'rend="italic">tsitsith</tei:hi> is of equal merit with the observance of the '
+                    "whole Torah (Nedarim 25a)."
+                )
+            ),
         ],
     ),
     dict(
@@ -405,9 +429,7 @@ BIRCHOT_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:tallith/barkhi_nafshi",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Psalm</tei:hi> 104:1–2."
-            )),
+            dict(text=('<tei:hi rend="italic">Psalm</tei:hi> 104:1–2.')),
         ],
     ),
     dict(
@@ -415,49 +437,53 @@ BIRCHOT_NOTES = [
         n="3",
         target="urn:x-opensiddur:text:prayer:tallith/hineni_mitattef",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Numbers</tei:hi> 15:38."
-            )),
+            dict(text=('<tei:hi rend="italic">Numbers</tei:hi> 15:38.')),
         ],
     ),
     dict(
         kind="commentary",
         target="urn:x-opensiddur:text:prayer:tefillin/hineni_mekhavven",
         paras=[
-            dict(text=(
-                "The <tei:foreign xml:lang=\"he\">תפילין</tei:foreign>, known as <tei:foreign "
-                "xml:lang=\"he\">של ראש</tei:foreign> (head-phylactery) and <tei:foreign "
-                "xml:lang=\"he\">של יד</tei:foreign> (hand-phylactery), are made of the skins of "
-                "clean animals. <tei:hi rend=\"italic\">Shel rosh</tei:hi> consists of four "
-                "compartments containing four separate strips of parchment on which are written "
-                "four biblical passages (Exodus 13:1—10, 11—16; Deuteronomy 6:4—9 and 11:13—21). "
-                "<tei:hi rend=\"italic\">Shel yad</tei:hi> consists of a single compartment, and "
-                "contains the same passages written in four parallel columns on a single piece of "
-                "parchment. <tei:hi rend=\"italic\">Shel rosh</tei:hi> has on the outside two "
-                "<tei:hi rend=\"italic\">shins</tei:hi> <tei:foreign "
-                "xml:lang=\"he\">(ש)</tei:foreign>, one with three strokes being to the right of "
-                "the wearer, and one with four strokes to the left. The <tei:hi "
-                "rend=\"italic\">shin</tei:hi> together with the letters formed by the knots of "
-                "the two straps make up the letters of <tei:foreign "
-                "xml:lang=\"he\">שדי</tei:foreign> (Almighty). The seven strokes of the two "
-                "<tei:hi rend=\"italic\">shins</tei:hi> equal the number of times the <tei:hi "
-                "rend=\"italic\">retsuah</tei:hi> is wound around the arm."
-            )),
-            dict(text=(
-                "There was a difference of opinion between Rashi and his grandson Rabbi Jacob ben "
-                "Meir (<tei:hi rend=\"italic\">Rabbenu Tam</tei:hi>) as to the order in which the "
-                "four biblical selections should be arranged and inserted in the compartments of "
-                "the <tei:hi rend=\"italic\">tefillin</tei:hi>. We follow the opinion of Rashi. "
-                "However, some people wear two types of <tei:hi "
-                "rend=\"italic\">tefillin</tei:hi>, prepared according to Rashi and according to "
-                "Rabbenu Tam, in order to be certain of performing their duty properly."
-            )),
-            dict(text=(
-                "The <tei:hi rend=\"italic\">tefillin</tei:hi> are not worn on Sabbaths and "
-                "festivals because, like the <tei:hi rend=\"italic\">tefillin</tei:hi>, Sabbaths "
-                "and festivals are themselves regarded as signs of the covenant relation between "
-                "God and Israel."
-            )),
+            dict(
+                text=(
+                    'The <tei:foreign xml:lang="he">תפילין</tei:foreign>, known as <tei:foreign '
+                    'xml:lang="he">של ראש</tei:foreign> (head-phylactery) and <tei:foreign '
+                    'xml:lang="he">של יד</tei:foreign> (hand-phylactery), are made of the skins of '
+                    'clean animals. <tei:hi rend="italic">Shel rosh</tei:hi> consists of four '
+                    "compartments containing four separate strips of parchment on which are written "
+                    "four biblical passages (Exodus 13:1—10, 11—16; Deuteronomy 6:4—9 and 11:13—21). "
+                    '<tei:hi rend="italic">Shel yad</tei:hi> consists of a single compartment, and '
+                    "contains the same passages written in four parallel columns on a single piece of "
+                    'parchment. <tei:hi rend="italic">Shel rosh</tei:hi> has on the outside two '
+                    '<tei:hi rend="italic">shins</tei:hi> <tei:foreign '
+                    'xml:lang="he">(ש)</tei:foreign>, one with three strokes being to the right of '
+                    "the wearer, and one with four strokes to the left. The <tei:hi "
+                    'rend="italic">shin</tei:hi> together with the letters formed by the knots of '
+                    "the two straps make up the letters of <tei:foreign "
+                    'xml:lang="he">שדי</tei:foreign> (Almighty). The seven strokes of the two '
+                    '<tei:hi rend="italic">shins</tei:hi> equal the number of times the <tei:hi '
+                    'rend="italic">retsuah</tei:hi> is wound around the arm.'
+                )
+            ),
+            dict(
+                text=(
+                    "There was a difference of opinion between Rashi and his grandson Rabbi Jacob ben "
+                    'Meir (<tei:hi rend="italic">Rabbenu Tam</tei:hi>) as to the order in which the '
+                    "four biblical selections should be arranged and inserted in the compartments of "
+                    'the <tei:hi rend="italic">tefillin</tei:hi>. We follow the opinion of Rashi. '
+                    "However, some people wear two types of <tei:hi "
+                    'rend="italic">tefillin</tei:hi>, prepared according to Rashi and according to '
+                    "Rabbenu Tam, in order to be certain of performing their duty properly."
+                )
+            ),
+            dict(
+                text=(
+                    'The <tei:hi rend="italic">tefillin</tei:hi> are not worn on Sabbaths and '
+                    'festivals because, like the <tei:hi rend="italic">tefillin</tei:hi>, Sabbaths '
+                    "and festivals are themselves regarded as signs of the covenant relation between "
+                    "God and Israel."
+                )
+            ),
         ],
     ),
     dict(
@@ -465,14 +491,16 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:tefillin/hineni_mekhavven",
         lemma="הנני מכון...",
         paras=[
-            dict(text=(
-                "is derived from the Siddur of Rabbi Isaiah Horowitz (1555–1630), author of "
-                "<tei:foreign xml:lang=\"he\">שני לוחות הברית</tei:foreign> <tei:foreign "
-                "xml:lang=\"he\">(של\"ה)</tei:foreign>. This meditation contains the thought that "
-                "by wearing the <tei:hi rend=\"italic\">tefillin</tei:hi> on the head and near "
-                "the heart we are made conscious of our duty to employ our thoughts and emotions "
-                "in the service of God."
-            )),
+            dict(
+                text=(
+                    "is derived from the Siddur of Rabbi Isaiah Horowitz (1555–1630), author of "
+                    '<tei:foreign xml:lang="he">שני לוחות הברית</tei:foreign> <tei:foreign '
+                    'xml:lang="he">(של"ה)</tei:foreign>. This meditation contains the thought that '
+                    'by wearing the <tei:hi rend="italic">tefillin</tei:hi> on the head and near '
+                    "the heart we are made conscious of our duty to employ our thoughts and emotions "
+                    "in the service of God."
+                )
+            ),
         ],
     ),
     dict(
@@ -480,9 +508,7 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:tefillin/hineni_mekhavven",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Deuteronomy</tei:hi> 6:8."
-            )),
+            dict(text=('<tei:hi rend="italic">Deuteronomy</tei:hi> 6:8.')),
         ],
     ),
     dict(
@@ -490,10 +516,12 @@ BIRCHOT_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:tefillin/hineni_mekhavven",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Deuteronomy</tei:hi> 6:4–9; 11:13–21; <tei:hi "
-                "rend=\"italic\">Exodus</tei:hi> 13:1–10; 11–16."
-            )),
+            dict(
+                text=(
+                    '<tei:hi rend="italic">Deuteronomy</tei:hi> 6:4–9; 11:13–21; <tei:hi '
+                    'rend="italic">Exodus</tei:hi> 13:1–10; 11–16.'
+                )
+            ),
         ],
     ),
     dict(
@@ -501,11 +529,13 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:tefillin/umechokhmatekha",
         lemma="ומחכמתך אל עליון",
         paras=[
-            dict(text=(
-                "is taken from <tei:foreign xml:lang=\"he\">היכל הקדש</tei:foreign>, a "
-                "kabbalistic commentary on the <tei:hi rend=\"italic\">siddur</tei:hi> by Moses "
-                "Albas (sixteenth century), who lived in northwest Africa."
-            )),
+            dict(
+                text=(
+                    'is taken from <tei:foreign xml:lang="he">היכל הקדש</tei:foreign>, a '
+                    'kabbalistic commentary on the <tei:hi rend="italic">siddur</tei:hi> by Moses '
+                    "Albas (sixteenth century), who lived in northwest Africa."
+                )
+            ),
         ],
     ),
     dict(
@@ -513,9 +543,7 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:tefillin/umechokhmatekha",
         lemma="קני המנורה",
         paras=[
-            dict(text=(
-                "symbolically represent the continents of the earth."
-            )),
+            dict(text=("symbolically represent the continents of the earth.")),
         ],
     ),
     dict(
@@ -523,9 +551,7 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:tefillin/umechokhmatekha",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Psalm</tei:hi> 145:16."
-            )),
+            dict(text=('<tei:hi rend="italic">Psalm</tei:hi> 145:16.')),
         ],
     ),
     dict(
@@ -533,9 +559,7 @@ BIRCHOT_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:tefillin/verastikh",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Hosea</tei:hi> 2:21–22."
-            )),
+            dict(text=('<tei:hi rend="italic">Hosea</tei:hi> 2:21–22.')),
         ],
     ),
     dict(
@@ -543,13 +567,15 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:poem:adon_olam",
         lemma="אדון עולם",
         paras=[
-            dict(text=(
-                "treats of God’s omnipotence and providence. This noble hymn has been attributed "
-                "to various poets, particularly to Solomon ibn Gabirol who flourished in Spain "
-                "during the eleventh century. It has been part of the morning service since the "
-                "fifteenth century. It is composed of ten lines, each of which consists of twelve "
-                "syllables. A single rhyme runs through it."
-            )),
+            dict(
+                text=(
+                    "treats of God’s omnipotence and providence. This noble hymn has been attributed "
+                    "to various poets, particularly to Solomon ibn Gabirol who flourished in Spain "
+                    "during the eleventh century. It has been part of the morning service since the "
+                    "fifteenth century. It is composed of ten lines, each of which consists of twelve "
+                    "syllables. A single rhyme runs through it."
+                )
+            ),
         ],
     ),
     dict(
@@ -557,18 +583,20 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:poem:yigdal",
         lemma="יגדל",
         paras=[
-            dict(text=(
-                "is a summary of the thirteen principles of faith formulated by Maimonides in his "
-                "commentary on the Mishnah (Sanhedrin 10:1), This poem was composed by Daniel ben "
-                "Judah of Rome (fifteenth century). One rhyme runs through all its thirteen "
-                "lines, each of which consists of sixteen syllables. The variant reading "
-                "<tei:foreign xml:lang=\"he\">וכל נוצר</tei:foreign> in the fifth line brings out "
-                "the full meaning of Maimonides’ fifth principle that God alone must be "
-                "worshiped. <tei:foreign xml:lang=\"he\">יורה</tei:foreign> is used here in the "
-                "sense of <tei:foreign xml:lang=\"he\">יגיד, יספר</tei:foreign> (see Job 12:7–8; "
-                "Psalm 145:6–12). In Erubin 65a, <tei:foreign xml:lang=\"he\">יורה</tei:foreign> "
-                "is taken as the equivalent of <tei:foreign xml:lang=\"he\">יתפלל</tei:foreign>."
-            )),
+            dict(
+                text=(
+                    "is a summary of the thirteen principles of faith formulated by Maimonides in his "
+                    "commentary on the Mishnah (Sanhedrin 10:1), This poem was composed by Daniel ben "
+                    "Judah of Rome (fifteenth century). One rhyme runs through all its thirteen "
+                    "lines, each of which consists of sixteen syllables. The variant reading "
+                    '<tei:foreign xml:lang="he">וכל נוצר</tei:foreign> in the fifth line brings out '
+                    "the full meaning of Maimonides’ fifth principle that God alone must be "
+                    'worshiped. <tei:foreign xml:lang="he">יורה</tei:foreign> is used here in the '
+                    'sense of <tei:foreign xml:lang="he">יגיד, יספר</tei:foreign> (see Job 12:7–8; '
+                    'Psalm 145:6–12). In Erubin 65a, <tei:foreign xml:lang="he">יורה</tei:foreign> '
+                    'is taken as the equivalent of <tei:foreign xml:lang="he">יתפלל</tei:foreign>.'
+                )
+            ),
         ],
     ),
     dict(
@@ -576,11 +604,13 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:ellu_devarim",
         lemma="פאה",
         paras=[
-            dict(text=(
-                "part of the crop which the owner was required to leave for the benefit of the "
-                "poor (Leviticus 23:22). According to tradition, the minimum was one-sixtieth of "
-                "the harvest (Mishnah Peah 1:2)"
-            )),
+            dict(
+                text=(
+                    "part of the crop which the owner was required to leave for the benefit of the "
+                    "poor (Leviticus 23:22). According to tradition, the minimum was one-sixtieth of "
+                    "the harvest (Mishnah Peah 1:2)"
+                )
+            ),
         ],
     ),
     dict(
@@ -588,9 +618,11 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:ellu_devarim",
         lemma="בכורים",
         paras=[
-            dict(text=(
-                "the earliest gathered fruits of the season brought to the Temple."
-            )),
+            dict(
+                text=(
+                    "the earliest gathered fruits of the season brought to the Temple."
+                )
+            ),
         ],
     ),
     dict(
@@ -598,10 +630,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:ellu_devarim",
         lemma="ראיון",
         paras=[
-            dict(text=(
-                "The nature and value of the offering which all male Israelites were required to "
-                "present at the Temple is not defined in Deuteronomy 16:16–17."
-            )),
+            dict(
+                text=(
+                    "The nature and value of the offering which all male Israelites were required to "
+                    "present at the Temple is not defined in Deuteronomy 16:16–17."
+                )
+            ),
         ],
     ),
     dict(
@@ -609,10 +643,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:ellu_devarim",
         lemma="גמילות חסדים",
         paras=[
-            dict(text=(
-                "There is no fixed limit to personal service and charity to all men. <tei:hi "
-                "rend=\"italic\">Gemiluth ḥasadim</tei:hi> includes every kind of help."
-            )),
+            dict(
+                text=(
+                    "There is no fixed limit to personal service and charity to all men. <tei:hi "
+                    'rend="italic">Gemiluth ḥasadim</tei:hi> includes every kind of help.'
+                )
+            ),
         ],
     ),
     dict(
@@ -620,12 +656,14 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:ellu_devarim",
         lemma="תלמוד תורה",
         paras=[
-            dict(text=(
-                "is one of the duties to which there is no prescribed limit. We are to engage in "
-                "Torah study at all times. The readings from the Bible and the Talmud which form "
-                "part of the morning service are meant to enable every Jew to have a daily share "
-                "in the study of the Torah."
-            )),
+            dict(
+                text=(
+                    "is one of the duties to which there is no prescribed limit. We are to engage in "
+                    "Torah study at all times. The readings from the Bible and the Talmud which form "
+                    "part of the morning service are meant to enable every Jew to have a daily share "
+                    "in the study of the Torah."
+                )
+            ),
         ],
     ),
     dict(
@@ -633,16 +671,18 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/lasekhvi",
         lemma="לשכוי בינה",
         paras=[
-            dict(text=(
-                "is taken from Job 38:36, where <tei:foreign xml:lang=\"he\">שכוי</tei:foreign> "
-                "is derived from <tei:foreign xml:lang=\"he\">שכה</tei:foreign> (“to see”). "
-                "According to Berakhoth 60b and Rosh Hashanah 26a, <tei:foreign "
-                "xml:lang=\"he\">שכוי</tei:foreign> signifies “cock”, that is, the bird which "
-                "foresees the approaching day. The worshiper expresses his appreciation of "
-                "nature’s super-senses and the exact timing of animals, for there are many kinds "
-                "of “knowingness” in which animals far surpass us by means of their exquisite "
-                "ability to “feel” things."
-            )),
+            dict(
+                text=(
+                    'is taken from Job 38:36, where <tei:foreign xml:lang="he">שכוי</tei:foreign> '
+                    'is derived from <tei:foreign xml:lang="he">שכה</tei:foreign> (“to see”). '
+                    "According to Berakhoth 60b and Rosh Hashanah 26a, <tei:foreign "
+                    'xml:lang="he">שכוי</tei:foreign> signifies “cock”, that is, the bird which '
+                    "foresees the approaching day. The worshiper expresses his appreciation of "
+                    "nature’s super-senses and the exact timing of animals, for there are many kinds "
+                    "of “knowingness” in which animals far surpass us by means of their exquisite "
+                    "ability to “feel” things."
+                )
+            ),
         ],
     ),
     dict(
@@ -650,11 +690,13 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/shelo_asani_ishah",
         lemma="שלא עשני אשה",
         paras=[
-            dict(text=(
-                "and the following two blessings are taken from Menahoth 43b. Men thank God for "
-                "the privilege of performing many precepts which are incumbent only on male "
-                "Israelites."
-            )),
+            dict(
+                text=(
+                    "and the following two blessings are taken from Menahoth 43b. Men thank God for "
+                    "the privilege of performing many precepts which are incumbent only on male "
+                    "Israelites."
+                )
+            ),
         ],
     ),
     dict(
@@ -662,10 +704,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/sheasani_kirtzono",
         lemma="שעשני כרצונו",
         paras=[
-            dict(text=(
-                "is mentioned by David Abudarham (fourteenth century) as a recently introduced "
-                "blessing to be recited by women."
-            )),
+            dict(
+                text=(
+                    "is mentioned by David Abudarham (fourteenth century) as a recently introduced "
+                    "blessing to be recited by women."
+                )
+            ),
         ],
     ),
     dict(
@@ -673,24 +717,28 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/hanoten_layaef",
         lemma="הנותן ליעף כח",
         paras=[
-            dict(text=(
-                "is not derived from the Talmud but is found in Maḥzor Vitry, the liturgical work "
-                "which was compiled in the eleventh century by Rabbi Simḥah of Vitry, France, a "
-                "pupil of Rashi."
-            )),
+            dict(
+                text=(
+                    "is not derived from the Talmud but is found in Maḥzor Vitry, the liturgical work "
+                    "which was compiled in the eleventh century by Rabbi Simḥah of Vitry, France, a "
+                    "pupil of Rashi."
+                )
+            ),
         ],
     ),
     dict(
         kind="commentary",
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/shetargilenu",
         paras=[
-            dict(text=(
-                "In the Talmud, the first <tei:foreign xml:lang=\"he\">יהי רצון</tei:foreign> is "
-                "phrased in the singular <tei:foreign xml:lang=\"he\">(שתרגילני... "
-                "ודבקני)</tei:foreign> while the second <tei:foreign xml:lang=\"he\">יהי "
-                "רצון</tei:foreign> is reported in singular and plural (Berakhoth 60b; Shabbath "
-                "39b)."
-            )),
+            dict(
+                text=(
+                    'In the Talmud, the first <tei:foreign xml:lang="he">יהי רצון</tei:foreign> is '
+                    'phrased in the singular <tei:foreign xml:lang="he">(שתרגילני... '
+                    'ודבקני)</tei:foreign> while the second <tei:foreign xml:lang="he">יהי '
+                    "רצון</tei:foreign> is reported in singular and plural (Berakhoth 60b; Shabbath "
+                    "39b)."
+                )
+            ),
         ],
     ),
     dict(
@@ -698,10 +746,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/shetatzileni",
         lemma="משטן המשחית",
         paras=[
-            dict(text=(
-                "is an allusion to the corrupting influence of Satan, the great adversary of man, "
-                "who is often identical with the lower passions."
-            )),
+            dict(
+                text=(
+                    "is an allusion to the corrupting influence of Satan, the great adversary of man, "
+                    "who is often identical with the lower passions."
+                )
+            ),
         ],
     ),
     dict(
@@ -709,14 +759,16 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:birkhot_hashachar/zokhrenu",
         lemma="זכרנו בזכרון טוב",
         paras=[
-            dict(text=(
-                "and <tei:foreign xml:lang=\"he\">רבונו של עולם</tei:foreign> which immediately "
-                "follows the biblical account of Abraham's willingness to sacrifice his son are "
-                "both taken from the <tei:hi rend=\"italic\">Musaf</tei:hi> service for <tei:hi "
-                "rend=\"italic\">Rosh Hashanah</tei:hi>. The <tei:hi "
-                "rend=\"italic\">Akedah</tei:hi>, the intended sacrifice of Isaac, is regarded as "
-                "a symbol of Israel's martyrdom."
-            )),
+            dict(
+                text=(
+                    'and <tei:foreign xml:lang="he">רבונו של עולם</tei:foreign> which immediately '
+                    "follows the biblical account of Abraham's willingness to sacrifice his son are "
+                    'both taken from the <tei:hi rend="italic">Musaf</tei:hi> service for <tei:hi '
+                    'rend="italic">Rosh Hashanah</tei:hi>. The <tei:hi '
+                    'rend="italic">Akedah</tei:hi>, the intended sacrifice of Isaac, is regarded as '
+                    "a symbol of Israel's martyrdom."
+                )
+            ),
         ],
     ),
     dict(
@@ -724,12 +776,14 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:aqedah",
         lemma="נסה את אברהם",
         paras=[
-            dict(text=(
-                "Abraham's faith was put to the supreme test when he was commanded to sacrifice "
-                "Isaac. This was the tenth and the greatest of the trials he had to face, to "
-                "prove that he was worthy of being the founder of the Jewish people. This "
-                "narrative portrays also the faith and obedience of Isaac"
-            )),
+            dict(
+                text=(
+                    "Abraham's faith was put to the supreme test when he was commanded to sacrifice "
+                    "Isaac. This was the tenth and the greatest of the trials he had to face, to "
+                    "prove that he was worthy of being the founder of the Jewish people. This "
+                    "narrative portrays also the faith and obedience of Isaac"
+                )
+            ),
         ],
     ),
     dict(
@@ -737,10 +791,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:aqedah",
         lemma="בהר ה' יראה",
         paras=[
-            dict(text=(
-                "refers to the Temple which was afterwards established on this mountain (II "
-                "Chronicles 3:1)."
-            )),
+            dict(
+                text=(
+                    "refers to the Temple which was afterwards established on this mountain (II "
+                    "Chronicles 3:1)."
+                )
+            ),
         ],
     ),
     dict(
@@ -748,9 +804,7 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:aqedah/ribbono_shel_olam",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Leviticus</tei:hi> 26:42."
-            )),
+            dict(text=('<tei:hi rend="italic">Leviticus</tei:hi> 26:42.')),
         ],
     ),
     dict(
@@ -758,21 +812,23 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:leolam_yehe_adam",
         lemma="לעולם יהא אדם",
         paras=[
-            dict(text=(
-                "and onwards forms an impressive setting for the <tei:hi "
-                "rend=\"italic\">Shema</tei:hi>, the acknowledgement of the unity of God. During "
-                "the reign of Yezdejerd II (fifth century) it was made unlawful for the "
-                "Babylonian Jews to recite the <tei:hi rend=\"italic\">Shema</tei:hi> as being a "
-                "challenge to the Zoroastrian religion. Special government officials were posted "
-                "in the synagogues to watch the services. The rabbis of the time impressed upon "
-                "the people the duty of reciting at least the first verse of <tei:hi "
-                "rend=\"italic\">Shema</tei:hi> privately, in their homes, before proceeding to "
-                "the synagogue for the morning service. <tei:foreign xml:lang=\"he\">לעולם "
-                "יהא</tei:foreign> is an exhortation to the effect that Judaism must be practised "
-                "in secrecy <tei:foreign xml:lang=\"he\">(בסתר)</tei:foreign> during religious "
-                "persecution. The additional word <tei:foreign "
-                "xml:lang=\"he\">ובגלוי</tei:foreign> is not found in early texts."
-            )),
+            dict(
+                text=(
+                    "and onwards forms an impressive setting for the <tei:hi "
+                    'rend="italic">Shema</tei:hi>, the acknowledgement of the unity of God. During '
+                    "the reign of Yezdejerd II (fifth century) it was made unlawful for the "
+                    'Babylonian Jews to recite the <tei:hi rend="italic">Shema</tei:hi> as being a '
+                    "challenge to the Zoroastrian religion. Special government officials were posted "
+                    "in the synagogues to watch the services. The rabbis of the time impressed upon "
+                    "the people the duty of reciting at least the first verse of <tei:hi "
+                    'rend="italic">Shema</tei:hi> privately, in their homes, before proceeding to '
+                    'the synagogue for the morning service. <tei:foreign xml:lang="he">לעולם '
+                    "יהא</tei:foreign> is an exhortation to the effect that Judaism must be practised "
+                    'in secrecy <tei:foreign xml:lang="he">(בסתר)</tei:foreign> during religious '
+                    "persecution. The additional word <tei:foreign "
+                    'xml:lang="he">ובגלוי</tei:foreign> is not found in early texts.'
+                )
+            ),
         ],
     ),
     dict(
@@ -780,10 +836,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:ribbon_kol_haolamim",
         lemma="רבון כל העולמים",
         paras=[
-            dict(text=(
-                "is mentioned in Yoma 87b as a <tei:hi rend=\"italic\">Yom Kippur</tei:hi> "
-                "prayer."
-            )),
+            dict(
+                text=(
+                    'is mentioned in Yoma 87b as a <tei:hi rend="italic">Yom Kippur</tei:hi> '
+                    "prayer."
+                )
+            ),
         ],
     ),
     dict(
@@ -791,10 +849,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:attah_hu/uvishuatekha",
         lemma="קדש את שמך–ברבים",
         paras=[
-            dict(text=(
-                "God manifests his saving power to the entire world by delivering those who "
-                "suffer martyrdom for his sake (Ezekiel 36:23; 39:7)."
-            )),
+            dict(
+                text=(
+                    "God manifests his saving power to the entire world by delivering those who "
+                    "suffer martyrdom for his sake (Ezekiel 36:23; 39:7)."
+                )
+            ),
         ],
     ),
     dict(
@@ -802,9 +862,7 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:attah_hu/bashamayim",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Zephaniah</tei:hi> 3:20."
-            )),
+            dict(text=('<tei:hi rend="italic">Zephaniah</tei:hi> 3:20.')),
         ],
     ),
     dict(
@@ -812,28 +870,32 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:qorbanot/kiyyor",
         lemma="וידבר... ועשית כיור",
         paras=[
-            dict(text=(
-                "According to the Talmud, God said: “Whenever they recite the order of "
-                "sacrifices, I will deem it as if they offered them before me and will forgive "
-                "them all their sins” (Ta‘anith 27b). The sacrificial system symbolized self- "
-                "surrender and devotion to the will of God. The peace-offering with its "
-                "communion-feast showed the idea of fellowship. It served to keep alive the sense "
-                "of dependence on God for the natural blessings of life, while it had the social "
-                "value of promoting the solidarity of the nation. The <tei:hi "
-                "rend=\"italic\">Tamid</tei:hi>, or daily offering, symbolized Israel’s pledge of "
-                "unbroken service to God. The fragrant smoke of incense rising towards heaven was "
-                "a natural symbol of prayer ascending to God. From Psalm 141:2 (“Let my prayer "
-                "rise like incense before thee\") it appears that the incense-offering symbolized "
-                "prayer."
-            )),
-            dict(text=(
-                "An <tei:hi rend=\"italic\">ephah</tei:hi> (a little over a bushel) was "
-                "equivalent to three <tei:hi rend=\"italic\">seahs</tei:hi>, and a <tei:hi "
-                "rend=\"italic\">seah</tei:hi> was equivalent to six <tei:hi "
-                "rend=\"italic\">kabs</tei:hi>. A <tei:hi rend=\"italic\">hin</tei:hi> was "
-                "equivalent to nearly two gallons. A <tei:hi rend=\"italic\">mina</tei:hi>, or "
-                "<tei:hi rend=\"italic\">maneh</tei:hi>, was equal to 341 grams."
-            )),
+            dict(
+                text=(
+                    "According to the Talmud, God said: “Whenever they recite the order of "
+                    "sacrifices, I will deem it as if they offered them before me and will forgive "
+                    "them all their sins” (Ta‘anith 27b). The sacrificial system symbolized self- "
+                    "surrender and devotion to the will of God. The peace-offering with its "
+                    "communion-feast showed the idea of fellowship. It served to keep alive the sense "
+                    "of dependence on God for the natural blessings of life, while it had the social "
+                    "value of promoting the solidarity of the nation. The <tei:hi "
+                    'rend="italic">Tamid</tei:hi>, or daily offering, symbolized Israel’s pledge of '
+                    "unbroken service to God. The fragrant smoke of incense rising towards heaven was "
+                    "a natural symbol of prayer ascending to God. From Psalm 141:2 (“Let my prayer "
+                    'rise like incense before thee") it appears that the incense-offering symbolized '
+                    "prayer."
+                )
+            ),
+            dict(
+                text=(
+                    'An <tei:hi rend="italic">ephah</tei:hi> (a little over a bushel) was '
+                    'equivalent to three <tei:hi rend="italic">seahs</tei:hi>, and a <tei:hi '
+                    'rend="italic">seah</tei:hi> was equivalent to six <tei:hi '
+                    'rend="italic">kabs</tei:hi>. A <tei:hi rend="italic">hin</tei:hi> was '
+                    'equivalent to nearly two gallons. A <tei:hi rend="italic">mina</tei:hi>, or '
+                    '<tei:hi rend="italic">maneh</tei:hi>, was equal to 341 grams.'
+                )
+            ),
         ],
     ),
     dict(
@@ -841,9 +903,7 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:qorbanot/pittum_haqetoret/bar_kappara",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Leviticus</tei:hi> 2:11"
-            )),
+            dict(text=('<tei:hi rend="italic">Leviticus</tei:hi> 2:11')),
         ],
     ),
     dict(
@@ -851,9 +911,9 @@ BIRCHOT_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:qorbanot/attah_seter",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Psalms</tei:hi> 46:8; 84:13: 20:10; 32:7."
-            )),
+            dict(
+                text=('<tei:hi rend="italic">Psalms</tei:hi> 46:8; 84:13: 20:10; 32:7.')
+            ),
         ],
     ),
     dict(
@@ -861,9 +921,7 @@ BIRCHOT_NOTES = [
         n="3",
         target="urn:x-opensiddur:text:prayer:qorbanot/vearvah",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Malachi</tei:hi> 3:4."
-            )),
+            dict(text=('<tei:hi rend="italic">Malachi</tei:hi> 3:4.')),
         ],
     ),
     dict(
@@ -871,9 +929,7 @@ BIRCHOT_NOTES = [
         n="4",
         target="urn:x-opensiddur:text:prayer:qorbanot/seder_hamaarakhah",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Leviticus</tei:hi> 6:5."
-            )),
+            dict(text=('<tei:hi rend="italic">Leviticus</tei:hi> 6:5.')),
         ],
     ),
     dict(
@@ -881,10 +937,12 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:qorbanot/seder_hamaarakhah",
         lemma="שלמים",
         paras=[
-            dict(text=(
-                "is here interpreted to imply completion (from <tei:foreign "
-                "xml:lang=\"he\">שלם</tei:foreign>, “to be finished”)."
-            )),
+            dict(
+                text=(
+                    "is here interpreted to imply completion (from <tei:foreign "
+                    'xml:lang="he">שלם</tei:foreign>, “to be finished”).'
+                )
+            ),
         ],
     ),
     dict(
@@ -892,13 +950,15 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:poem:anna_bekhoach",
         lemma="אנא בכח",
         paras=[
-            dict(text=(
-                "is a rhymed prayer. It has six words to each of its seven lines. According to "
-                "the Kabbalists, the forty-two words of this poem represent the name of God which "
-                "is composed of forty-two letters. Though it has been credited to the <tei:hi "
-                "rend=\"italic\">Tanna</tei:hi> Neḥunya ben ha-Kanah (first century) its author "
-                "is unknown."
-            )),
+            dict(
+                text=(
+                    "is a rhymed prayer. It has six words to each of its seven lines. According to "
+                    "the Kabbalists, the forty-two words of this poem represent the name of God which "
+                    "is composed of forty-two letters. Though it has been credited to the <tei:hi "
+                    'rend="italic">Tanna</tei:hi> Neḥunya ben ha-Kanah (first century) its author '
+                    "is unknown."
+                )
+            ),
         ],
     ),
     dict(
@@ -906,9 +966,7 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:qorbanot/ribbon_haolamim",
         paras=[
-            dict(text=(
-                "<tei:hi rend=\"italic\">Hosea</tei:hi> 14:3"
-            )),
+            dict(text=('<tei:hi rend="italic">Hosea</tei:hi> 14:3')),
         ],
     ),
     dict(
@@ -916,18 +974,18 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:middot/lead",
         lemma="רבי ישמעאל בן אלישע",
         paras=[
-            dict(text=(
-                ", a contemporary of Rabbi Akiba, died as a martyr in the year 135 during the "
-                "Roman persecutions. The <tei:hi rend=\"italic\">Baraitha d’Rabbi "
-                "Ishmael</tei:hi>, which constitutes the introduction to the <tei:hi "
-                "rend=\"italic\">Sifra</tei:hi> (tannaitic commentary on Leviticus), has been "
-                "inserted here to complete the daily minimum of Bible and Talmud study required "
-                "of every Jew. This section is prefaced (on page 13) by two blessings concerning "
-                "Torah study."
-            )),
-            dict(rend="centred", text=(
-                "ILLUSTRATIONS"
-            )),
+            dict(
+                text=(
+                    ", a contemporary of Rabbi Akiba, died as a martyr in the year 135 during the "
+                    'Roman persecutions. The <tei:hi rend="italic">Baraitha d’Rabbi '
+                    "Ishmael</tei:hi>, which constitutes the introduction to the <tei:hi "
+                    'rend="italic">Sifra</tei:hi> (tannaitic commentary on Leviticus), has been '
+                    "inserted here to complete the daily minimum of Bible and Talmud study required "
+                    "of every Jew. This section is prefaced (on page 13) by two blessings concerning "
+                    "Torah study."
+                )
+            ),
+            dict(rend="centred", text=("ILLUSTRATIONS")),
         ],
     ),
     dict(
@@ -935,11 +993,13 @@ BIRCHOT_NOTES = [
         n="1",
         target="urn:x-opensiddur:text:prayer:middot/1",
         paras=[
-            dict(text=(
-                "If, for example, a certain act is forbidden on an ordinary festival, it is so "
-                "much the more forbidden on Yom Kippur; if a certain act is permissible on Yom "
-                "Kippur, it is so much the more permissible on an ordinary festival."
-            )),
+            dict(
+                text=(
+                    "If, for example, a certain act is forbidden on an ordinary festival, it is so "
+                    "much the more forbidden on Yom Kippur; if a certain act is permissible on Yom "
+                    "Kippur, it is so much the more permissible on an ordinary festival."
+                )
+            ),
         ],
     ),
     dict(
@@ -947,13 +1007,15 @@ BIRCHOT_NOTES = [
         n="2",
         target="urn:x-opensiddur:text:prayer:middot/2",
         paras=[
-            dict(text=(
-                "The phrase “Hebrew slave” (Exodus 21:2) is ambiguous, for it may mean a heathen "
-                "slave owned by a Hebrew, or else, a slave who is a Hebrew. That the latter is "
-                "the correct meaning is proved by a reference to the phrase “your Hebrew brother” "
-                "in Deuteronomy 15:12, where the same law is mentioned (...“If your Hebrew "
-                "brother is sold to you...”)."
-            )),
+            dict(
+                text=(
+                    "The phrase “Hebrew slave” (Exodus 21:2) is ambiguous, for it may mean a heathen "
+                    "slave owned by a Hebrew, or else, a slave who is a Hebrew. That the latter is "
+                    "the correct meaning is proved by a reference to the phrase “your Hebrew brother” "
+                    "in Deuteronomy 15:12, where the same law is mentioned (...“If your Hebrew "
+                    "brother is sold to you...”)."
+                )
+            ),
         ],
     ),
     dict(
@@ -961,16 +1023,18 @@ BIRCHOT_NOTES = [
         n="3",
         target="urn:x-opensiddur:text:prayer:middot/3",
         paras=[
-            dict(text=(
-                "(a) From Deuteronomy 24:6 (“No one shall take a handmill or an upper millstone "
-                "in pledge, for he would be taking a life in pledge”) the Rabbis concluded: "
-                "‘‘Everything which is used for preparing food is forbidden to be taken in "
-                "pledge.” (b) From Exodus 21:26–27 (“If a man strikes the eye of his slave... and "
-                "destroys it, he must let him go free in compensation for his eye. If he knocks "
-                "out the tooth of his slave... he must let him go free...”) the Rabbis concluded "
-                "that when <tei:hi rend=\"italic\">any</tei:hi> part of the slave's body is "
-                "mutilated by the master, the slave shall be set free."
-            )),
+            dict(
+                text=(
+                    "(a) From Deuteronomy 24:6 (“No one shall take a handmill or an upper millstone "
+                    "in pledge, for he would be taking a life in pledge”) the Rabbis concluded: "
+                    "‘‘Everything which is used for preparing food is forbidden to be taken in "
+                    "pledge.” (b) From Exodus 21:26–27 (“If a man strikes the eye of his slave... and "
+                    "destroys it, he must let him go free in compensation for his eye. If he knocks "
+                    "out the tooth of his slave... he must let him go free...”) the Rabbis concluded "
+                    'that when <tei:hi rend="italic">any</tei:hi> part of the slave\'s body is '
+                    "mutilated by the master, the slave shall be set free."
+                )
+            ),
         ],
     ),
     dict(
@@ -978,11 +1042,13 @@ BIRCHOT_NOTES = [
         n="4",
         target="urn:x-opensiddur:text:prayer:middot/4",
         paras=[
-            dict(text=(
-                "In Leviticus 18:6 the law reads: “None of you shall marry anyone related to "
-                "him,” This generalization is followed by a specification of forbidden marriages. "
-                "Hence, this prohibition applies only to those expressly mentioned."
-            )),
+            dict(
+                text=(
+                    "In Leviticus 18:6 the law reads: “None of you shall marry anyone related to "
+                    "him,” This generalization is followed by a specification of forbidden marriages. "
+                    "Hence, this prohibition applies only to those expressly mentioned."
+                )
+            ),
         ],
     ),
     dict(
@@ -990,12 +1056,14 @@ BIRCHOT_NOTES = [
         n="5",
         target="urn:x-opensiddur:text:prayer:middot/5",
         paras=[
-            dict(text=(
-                "In Exodus 22:9 we read: “If a man gives to his neighbor an ass, or an ox, or a "
-                "sheep, to keep, or <tei:hi rend=\"italic\">any</tei:hi> animal, and it dies .. "
-                ".\"’ The general phrase “any animal,” which follows the specification, includes "
-                "in this law all kinds of animals."
-            )),
+            dict(
+                text=(
+                    "In Exodus 22:9 we read: “If a man gives to his neighbor an ass, or an ox, or a "
+                    'sheep, to keep, or <tei:hi rend="italic">any</tei:hi> animal, and it dies .. '
+                    '."’ The general phrase “any animal,” which follows the specification, includes '
+                    "in this law all kinds of animals."
+                )
+            ),
         ],
     ),
     dict(
@@ -1003,14 +1071,16 @@ BIRCHOT_NOTES = [
         n="6",
         target="urn:x-opensiddur:text:prayer:middot/6",
         paras=[
-            dict(text=(
-                "In Exodus 22:8 we are told that an embezzler shall pay double to his neighbor "
-                "“for anything embezzled [generalization], for ox, or ass, or sheep, or clothing "
-                "[specification], or any article lost” [generalization]. Since the specification "
-                "includes only movable property, and objects of intrinsic value, the fine of "
-                "double payment does not apply to embezzled real estate, nor to notes and bills, "
-                "since the latter represent only a symbolic value."
-            )),
+            dict(
+                text=(
+                    "In Exodus 22:8 we are told that an embezzler shall pay double to his neighbor "
+                    "“for anything embezzled [generalization], for ox, or ass, or sheep, or clothing "
+                    "[specification], or any article lost” [generalization]. Since the specification "
+                    "includes only movable property, and objects of intrinsic value, the fine of "
+                    "double payment does not apply to embezzled real estate, nor to notes and bills, "
+                    "since the latter represent only a symbolic value."
+                )
+            ),
         ],
     ),
     dict(
@@ -1018,18 +1088,20 @@ BIRCHOT_NOTES = [
         n="7",
         target="urn:x-opensiddur:text:prayer:middot/7",
         paras=[
-            dict(text=(
-                "In Leviticus 17:13 we read: “He shall pour out its blood, and cover it with "
-                "<tei:hi rend=\"italic\">dust</tei:hi>.” The verb “to cover” is a general term, "
-                "since there are various ways of covering a thing; “with dust” is specific. If we "
-                "were to apply rule 4 to this passage, the law would be that the blood of the "
-                "slaughtered animal must be covered with nothing except dust. Since, however, the "
-                "general term “to cover” may also mean “to hide,” our present passage necessarily "
-                "requires the specific expression “with dust”; otherwise, the law might be "
-                "interpreted to mean that the blood is to be concealed in a closed vessel. On the "
-                "other hand, the specification “with dust” without the general expression “to "
-                "cover” would have been meaningless."
-            )),
+            dict(
+                text=(
+                    "In Leviticus 17:13 we read: “He shall pour out its blood, and cover it with "
+                    '<tei:hi rend="italic">dust</tei:hi>.” The verb “to cover” is a general term, '
+                    "since there are various ways of covering a thing; “with dust” is specific. If we "
+                    "were to apply rule 4 to this passage, the law would be that the blood of the "
+                    "slaughtered animal must be covered with nothing except dust. Since, however, the "
+                    "general term “to cover” may also mean “to hide,” our present passage necessarily "
+                    "requires the specific expression “with dust”; otherwise, the law might be "
+                    "interpreted to mean that the blood is to be concealed in a closed vessel. On the "
+                    "other hand, the specification “with dust” without the general expression “to "
+                    "cover” would have been meaningless."
+                )
+            ),
         ],
     ),
     dict(
@@ -1037,17 +1109,19 @@ BIRCHOT_NOTES = [
         n="8",
         target="urn:x-opensiddur:text:prayer:middot/8",
         paras=[
-            dict(text=(
-                "In Deuteronomy 22:1 we are told that the finder of lost property must return it "
-                "to its owner. In a next verse the Torah adds: “You shall do the same... with his "
-                "<tei:hi rend=\"italic\">garment</tei:hi> and with anything lost by your "
-                "brother... which you have found...” <tei:hi rend=\"italic\">Garment</tei:hi>, "
-                "though included in the general expression “anything lost,” is specifically "
-                "mentioned in order to indicate that the duty to announce the finding of lost "
-                "articles applies only to such objects which are likely to have an owner, and "
-                "which have, as in the case of clothing, some marks by which they can be "
-                "identified."
-            )),
+            dict(
+                text=(
+                    "In Deuteronomy 22:1 we are told that the finder of lost property must return it "
+                    "to its owner. In a next verse the Torah adds: “You shall do the same... with his "
+                    '<tei:hi rend="italic">garment</tei:hi> and with anything lost by your '
+                    'brother... which you have found...” <tei:hi rend="italic">Garment</tei:hi>, '
+                    "though included in the general expression “anything lost,” is specifically "
+                    "mentioned in order to indicate that the duty to announce the finding of lost "
+                    "articles applies only to such objects which are likely to have an owner, and "
+                    "which have, as in the case of clothing, some marks by which they can be "
+                    "identified."
+                )
+            ),
         ],
     ),
     dict(
@@ -1055,13 +1129,15 @@ BIRCHOT_NOTES = [
         n="9",
         target="urn:x-opensiddur:text:prayer:middot/9",
         paras=[
-            dict(text=(
-                "In Exodus 35:2–3 we read: “Whoever does any work on the Sabbath shall be put to "
-                "death; you shall not light a fire on the sabbath day.” The law against lighting "
-                "a fire on the Sabbath, though already implied in “any work”, is mentioned "
-                "separately in order to indicate that the penalty for lighting a fire on the "
-                "Sabbath is not as drastic."
-            )),
+            dict(
+                text=(
+                    "In Exodus 35:2–3 we read: “Whoever does any work on the Sabbath shall be put to "
+                    "death; you shall not light a fire on the sabbath day.” The law against lighting "
+                    "a fire on the Sabbath, though already implied in “any work”, is mentioned "
+                    "separately in order to indicate that the penalty for lighting a fire on the "
+                    "Sabbath is not as drastic."
+                )
+            ),
         ],
     ),
     dict(
@@ -1069,17 +1145,19 @@ BIRCHOT_NOTES = [
         n="10",
         target="urn:x-opensiddur:text:prayer:middot/10",
         paras=[
-            dict(text=(
-                "According to Exodus 21:29–30, the proprietor of a vicious animal which has "
-                "killed a man or woman must pay such compensation as may be imposed on him by the "
-                "court. In a succeeding verse the Torah adds: “If the ox gores a slave, male or "
-                "female, he must pay the master thirty shekels of silver.” The case of a slave, "
-                "though already included in the preceding general law of the slain man or woman, "
-                "contains a different provision, the <tei:hi rend=\"italic\">fixed</tei:hi> "
-                "amount of compensation, with the result that whether the slave was valued at "
-                "more than thirty shekels or less than thirty shekels, the proprietor of the "
-                "animal must invariably pay thirty shekels."
-            )),
+            dict(
+                text=(
+                    "According to Exodus 21:29–30, the proprietor of a vicious animal which has "
+                    "killed a man or woman must pay such compensation as may be imposed on him by the "
+                    "court. In a succeeding verse the Torah adds: “If the ox gores a slave, male or "
+                    "female, he must pay the master thirty shekels of silver.” The case of a slave, "
+                    "though already included in the preceding general law of the slain man or woman, "
+                    'contains a different provision, the <tei:hi rend="italic">fixed</tei:hi> '
+                    "amount of compensation, with the result that whether the slave was valued at "
+                    "more than thirty shekels or less than thirty shekels, the proprietor of the "
+                    "animal must invariably pay thirty shekels."
+                )
+            ),
         ],
     ),
     dict(
@@ -1087,14 +1165,16 @@ BIRCHOT_NOTES = [
         n="11",
         target="urn:x-opensiddur:text:prayer:middot/11",
         paras=[
-            dict(text=(
-                "The guilt-offering which a cured leper had to bring was unlike all other guilt- "
-                "offerings in this, that some of its blood was sprinkled on the person who "
-                "offered it (Leviticus 14:13–14). On account of this peculiarity none of the "
-                "rules connected with other offerings would apply to that brought by a cured "
-                "leper, had not the Torah expressly added: “As the sin-offering so is the guilt- "
-                "offering.”"
-            )),
+            dict(
+                text=(
+                    "The guilt-offering which a cured leper had to bring was unlike all other guilt- "
+                    "offerings in this, that some of its blood was sprinkled on the person who "
+                    "offered it (Leviticus 14:13–14). On account of this peculiarity none of the "
+                    "rules connected with other offerings would apply to that brought by a cured "
+                    "leper, had not the Torah expressly added: “As the sin-offering so is the guilt- "
+                    "offering.”"
+                )
+            ),
         ],
     ),
     dict(
@@ -1102,17 +1182,19 @@ BIRCHOT_NOTES = [
         n="12",
         target="urn:x-opensiddur:text:prayer:middot/12",
         paras=[
-            dict(text=(
-                "(a) The noun <tei:hi rend=\"italic\">tinshemeth</tei:hi> occurs in Leviticus "
-                "11:18 among the unclean birds, and again (verse 30) among the reptiles. Hence, "
-                "it becomes certain that <tei:hi rend=\"italic\">tinshemeth</tei:hi> is the name "
-                "of a certain bird as well as of a certain reptile. (b) In Deuteronomy 19:6, with "
-                "regard to the cities of refuge where the man- slayer is to flee, We read: “So "
-                "that the avenger of blood may not pursue the manslayer... and slay him, <tei:hi "
-                "rend=\"italic\">and he is not deserving of death.”</tei:hi> That the last clause "
-                "refers to the slayer, and not to the blood avenger, is made clear by the "
-                "subsequent clause: “inasmuch as he hated him not in time past.”"
-            )),
+            dict(
+                text=(
+                    '(a) The noun <tei:hi rend="italic">tinshemeth</tei:hi> occurs in Leviticus '
+                    "11:18 among the unclean birds, and again (verse 30) among the reptiles. Hence, "
+                    'it becomes certain that <tei:hi rend="italic">tinshemeth</tei:hi> is the name '
+                    "of a certain bird as well as of a certain reptile. (b) In Deuteronomy 19:6, with "
+                    "regard to the cities of refuge where the man- slayer is to flee, We read: “So "
+                    "that the avenger of blood may not pursue the manslayer... and slay him, <tei:hi "
+                    'rend="italic">and he is not deserving of death.”</tei:hi> That the last clause '
+                    "refers to the slayer, and not to the blood avenger, is made clear by the "
+                    "subsequent clause: “inasmuch as he hated him not in time past.”"
+                )
+            ),
         ],
     ),
     dict(
@@ -1120,17 +1202,19 @@ BIRCHOT_NOTES = [
         n="13",
         target="urn:x-opensiddur:text:prayer:middot/13",
         paras=[
-            dict(text=(
-                "In Exodus 13:6 we read: “Seven days you shall eat unleavened bread,” and in "
-                "Deuteronomy 16:8 we are told: “Six days you shall eat unleavened bread.” The "
-                "contradiction between these two passages is explained by a reference to a third "
-                "passage (Leviticus 23:14), where the use of the new produce is forbidden until "
-                "the second day of Passover, after the offering of the <tei:hi "
-                "rend=\"italic\">Omer</tei:hi>. If, therefore, the unleavened bread was prepared "
-                "of the new grain, it could only be eaten six days of Passover. Thence, the "
-                "passage in Exodus 13:6 must refer to unleavened bread prepared of the produce of "
-                "a previous year."
-            )),
+            dict(
+                text=(
+                    "In Exodus 13:6 we read: “Seven days you shall eat unleavened bread,” and in "
+                    "Deuteronomy 16:8 we are told: “Six days you shall eat unleavened bread.” The "
+                    "contradiction between these two passages is explained by a reference to a third "
+                    "passage (Leviticus 23:14), where the use of the new produce is forbidden until "
+                    "the second day of Passover, after the offering of the <tei:hi "
+                    'rend="italic">Omer</tei:hi>. If, therefore, the unleavened bread was prepared '
+                    "of the new grain, it could only be eaten six days of Passover. Thence, the "
+                    "passage in Exodus 13:6 must refer to unleavened bread prepared of the produce of "
+                    "a previous year."
+                )
+            ),
         ],
     ),
     dict(
@@ -1138,81 +1222,95 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:kaddish/derabbanan/yitgaddal",
         lemma="קדיש דרבנן",
         paras=[
-            dict(text=(
-                "(Scholars’ Kaddish) is recited after the reading of talmudic or midrashic "
-                "passages. <tei:foreign xml:lang=\"he\">על ישראל ועל רבנן</tei:foreign> is a "
-                "prayer for the welfare of the scholars."
-            )),
-            dict(rend="centred", text=(
-                "THE KADDISH"
-            )),
-            dict(text=(
-                "The essential part of the Kaddish consists of the congregational response: “May "
-                "his great name be blessed forever and ever.” Around this response, which is "
-                "found almost verbatim in Daniel 2:20, the whole Kaddish developed. Originally, "
-                "it was recited at the close of sermons delivered in Aramaic, the language spoken "
-                "by the Jews for about a thousand years after the Babylonian captivity. Hence the "
-                "Kaddish was composed in Aramaic, the language in which the religious discourses "
-                "were held. At a later period the Kaddish was introduced into the liturgy to mark "
-                "the conclusion of sections of the service or of the reading of the biblical and "
-                "talmudic passages."
-            )),
-            dict(text=(
-                "The Kaddish contains no reference to the dead. The earliest allusion to the "
-                "Kaddish as a mourners’ prayer is found in Maḥzor Vitry, dated 1208, where it is "
-                "said plainly: “The lad rises and recites Kaddish.” One may safely assume that "
-                "since the Kaddish has as its underlying thought the hope for the redemption and "
-                "ultimate healing of suffering mankind, the power of redeeming the dead from the "
-                "sufferings of <tei:hi rend=\"italic\">Gehinnom</tei:hi> came to be ascribed in "
-                "the course of time to the recitation of this sublime doxology. Formerly the "
-                "Kaddish was recited the whole year of mourning, so as to rescue the soul of "
-                "one's parents from the torture of <tei:hi rend=\"italic\">Gehinnom</tei:hi> "
-                "where the wicked are said to spend no less than twelve months. In order not to "
-                "count one’s own parents among the wicked, the period for reciting the Kaddish "
-                "was later reduced to eleven months."
-            )),
-            dict(text=(
-                "The observance of the anniversary of parents’ death, the Jahrzeit, originated in "
-                "Germany, as the term itself well indicates. Rabbi Isaac Luria, the celebrated "
-                "Kabbalist of the sixteenth century, explains that “while the orphan’s Kaddish "
-                "within the eleven months helps the soul to pass from <tei:hi "
-                "rend=\"italic\">Gehinnom</tei:hi> to <tei:hi rend=\"italic\">Gan-Eden</tei:hi>, "
-                "the Jahrzeit Kaddish elevates the soul every year to a higher sphere in "
-                "Paradise.” The Kaddish has thus become a great pillar of Judaism. No matter how "
-                "far a Jew may have drifted away from Jewish life, the Kaddish restores him to "
-                "his people and to the Jewish way of living."
-            )),
-            dict(text=(
-                "According to Rabbi Pool, the Kaddish was recited after sermons some two thousand "
-                "years ago. The absence of all reference to Jerusalem and the destroyed Temple, "
-                "as well as its plain, unmystical language points to an early date. The reason "
-                "that the Talmud does not discuss the Kaddish is explained by the fact that in "
-                "those days the Kaddish had not yet been made part of the daily prayers."
-            )),
-            dict(text=(
-                "The prayer <tei:foreign xml:lang=\"he\">על הכל</tei:foreign>, recited on "
-                "Sabbaths before the reading of the Torah, embodies part of the Kaddish in pure "
-                "Hebrew. Genizah fragments have been found to contain a larger proportion of "
-                "Hebrew in the Kaddish."
-            )),
-            dict(text=(
-                "The Kaddish, like <tei:foreign xml:lang=\"he\">צדוק הדין</tei:foreign> "
-                "(“acknowledgment of divine justice”), recited on the occasion of a death, seems "
-                "to express the sentiment: “The Lord gave and the Lord has taken away; blessed be "
-                "the name of the Lord” (Job 1:21)."
-            )),
-            dict(text=(
-                "The Kaddish has five different forms: 1) <tei:foreign xml:lang=\"he\">קדיש "
-                "דרבנן</tei:foreign>, recited after the reading of passages from the Talmud; 2) "
-                "<tei:foreign xml:lang=\"he\">קדיש שלם</tei:foreign>, the full-Kaddish, recited "
-                "by the Reader at the end of the service; 3) <tei:foreign xml:lang=\"he\">חצי "
-                "קדיש</tei:foreign>, the half-Kaddish, recited by the Reader between sections of "
-                "the service; 4) <tei:foreign xml:lang=\"he\">קדיש יתום</tei:foreign> the "
-                "mourners’ Kaddish, recited by the mourners after the service and after the "
-                "recitation of certain psalms, such as the Psalm of the Day (pages 139–147) ; 5) "
-                "<tei:foreign xml:lang=\"he\">קדיש ל(את)חדתא</tei:foreign>, an expanded form of "
-                "the mourners’ Kaddish, recited at the cemetery after a burial."
-            )),
+            dict(
+                text=(
+                    "(Scholars’ Kaddish) is recited after the reading of talmudic or midrashic "
+                    'passages. <tei:foreign xml:lang="he">על ישראל ועל רבנן</tei:foreign> is a '
+                    "prayer for the welfare of the scholars."
+                )
+            ),
+            dict(rend="centred", text=("THE KADDISH")),
+            dict(
+                text=(
+                    "The essential part of the Kaddish consists of the congregational response: “May "
+                    "his great name be blessed forever and ever.” Around this response, which is "
+                    "found almost verbatim in Daniel 2:20, the whole Kaddish developed. Originally, "
+                    "it was recited at the close of sermons delivered in Aramaic, the language spoken "
+                    "by the Jews for about a thousand years after the Babylonian captivity. Hence the "
+                    "Kaddish was composed in Aramaic, the language in which the religious discourses "
+                    "were held. At a later period the Kaddish was introduced into the liturgy to mark "
+                    "the conclusion of sections of the service or of the reading of the biblical and "
+                    "talmudic passages."
+                )
+            ),
+            dict(
+                text=(
+                    "The Kaddish contains no reference to the dead. The earliest allusion to the "
+                    "Kaddish as a mourners’ prayer is found in Maḥzor Vitry, dated 1208, where it is "
+                    "said plainly: “The lad rises and recites Kaddish.” One may safely assume that "
+                    "since the Kaddish has as its underlying thought the hope for the redemption and "
+                    "ultimate healing of suffering mankind, the power of redeeming the dead from the "
+                    'sufferings of <tei:hi rend="italic">Gehinnom</tei:hi> came to be ascribed in '
+                    "the course of time to the recitation of this sublime doxology. Formerly the "
+                    "Kaddish was recited the whole year of mourning, so as to rescue the soul of "
+                    'one\'s parents from the torture of <tei:hi rend="italic">Gehinnom</tei:hi> '
+                    "where the wicked are said to spend no less than twelve months. In order not to "
+                    "count one’s own parents among the wicked, the period for reciting the Kaddish "
+                    "was later reduced to eleven months."
+                )
+            ),
+            dict(
+                text=(
+                    "The observance of the anniversary of parents’ death, the Jahrzeit, originated in "
+                    "Germany, as the term itself well indicates. Rabbi Isaac Luria, the celebrated "
+                    "Kabbalist of the sixteenth century, explains that “while the orphan’s Kaddish "
+                    "within the eleven months helps the soul to pass from <tei:hi "
+                    'rend="italic">Gehinnom</tei:hi> to <tei:hi rend="italic">Gan-Eden</tei:hi>, '
+                    "the Jahrzeit Kaddish elevates the soul every year to a higher sphere in "
+                    "Paradise.” The Kaddish has thus become a great pillar of Judaism. No matter how "
+                    "far a Jew may have drifted away from Jewish life, the Kaddish restores him to "
+                    "his people and to the Jewish way of living."
+                )
+            ),
+            dict(
+                text=(
+                    "According to Rabbi Pool, the Kaddish was recited after sermons some two thousand "
+                    "years ago. The absence of all reference to Jerusalem and the destroyed Temple, "
+                    "as well as its plain, unmystical language points to an early date. The reason "
+                    "that the Talmud does not discuss the Kaddish is explained by the fact that in "
+                    "those days the Kaddish had not yet been made part of the daily prayers."
+                )
+            ),
+            dict(
+                text=(
+                    'The prayer <tei:foreign xml:lang="he">על הכל</tei:foreign>, recited on '
+                    "Sabbaths before the reading of the Torah, embodies part of the Kaddish in pure "
+                    "Hebrew. Genizah fragments have been found to contain a larger proportion of "
+                    "Hebrew in the Kaddish."
+                )
+            ),
+            dict(
+                text=(
+                    'The Kaddish, like <tei:foreign xml:lang="he">צדוק הדין</tei:foreign> '
+                    "(“acknowledgment of divine justice”), recited on the occasion of a death, seems "
+                    "to express the sentiment: “The Lord gave and the Lord has taken away; blessed be "
+                    "the name of the Lord” (Job 1:21)."
+                )
+            ),
+            dict(
+                text=(
+                    'The Kaddish has five different forms: 1) <tei:foreign xml:lang="he">קדיש '
+                    "דרבנן</tei:foreign>, recited after the reading of passages from the Talmud; 2) "
+                    '<tei:foreign xml:lang="he">קדיש שלם</tei:foreign>, the full-Kaddish, recited '
+                    'by the Reader at the end of the service; 3) <tei:foreign xml:lang="he">חצי '
+                    "קדיש</tei:foreign>, the half-Kaddish, recited by the Reader between sections of "
+                    'the service; 4) <tei:foreign xml:lang="he">קדיש יתום</tei:foreign> the '
+                    "mourners’ Kaddish, recited by the mourners after the service and after the "
+                    "recitation of certain psalms, such as the Psalm of the Day (pages 139–147) ; 5) "
+                    '<tei:foreign xml:lang="he">קדיש ל(את)חדתא</tei:foreign>, an expanded form of '
+                    "the mourners’ Kaddish, recited at the cemetery after a burial."
+                )
+            ),
         ],
     ),
     dict(
@@ -1220,20 +1318,24 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:kaddish/derabbanan/yitbarakh",
         lemma="לעלא מן כל... ושירתא תשבחתא",
         paras=[
-            dict(text=(
-                "refers to the hymns of praise contained in the Psalms of David; compare the "
-                "expression <tei:foreign xml:lang=\"he\">על כל דברי שירות ותשבחות "
-                "דוד</tei:foreign>."
-            )),
-            dict(text=(
-                "<tei:foreign xml:lang=\"he\">לעלא לעלא</tei:foreign> is said between <tei:hi "
-                "rend=\"italic\">Rosh Hashanah</tei:hi> and <tei:hi rend=\"italic\">Yom "
-                "Kippur</tei:hi>; otherwise only <tei:foreign xml:lang=\"he\">לעלא</tei:foreign> "
-                "is said. In the Italian ritual <tei:foreign xml:lang=\"he\">לעלא</tei:foreign> "
-                "is repeated throughout the year. <tei:foreign xml:lang=\"he\">לעלא "
-                "לעלא</tei:foreign> is the Targum's rendering of <tei:foreign "
-                "xml:lang=\"he\">מעלה מעלה</tei:foreign> (Deuteronomy 28:43)."
-            )),
+            dict(
+                text=(
+                    "refers to the hymns of praise contained in the Psalms of David; compare the "
+                    'expression <tei:foreign xml:lang="he">על כל דברי שירות ותשבחות '
+                    "דוד</tei:foreign>."
+                )
+            ),
+            dict(
+                text=(
+                    '<tei:foreign xml:lang="he">לעלא לעלא</tei:foreign> is said between <tei:hi '
+                    'rend="italic">Rosh Hashanah</tei:hi> and <tei:hi rend="italic">Yom '
+                    'Kippur</tei:hi>; otherwise only <tei:foreign xml:lang="he">לעלא</tei:foreign> '
+                    'is said. In the Italian ritual <tei:foreign xml:lang="he">לעלא</tei:foreign> '
+                    'is repeated throughout the year. <tei:foreign xml:lang="he">לעלא '
+                    "לעלא</tei:foreign> is the Targum's rendering of <tei:foreign "
+                    'xml:lang="he">מעלה מעלה</tei:foreign> (Deuteronomy 28:43).'
+                )
+            ),
         ],
     ),
     dict(
@@ -1241,11 +1343,13 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:kaddish/derabbanan/yitbarakh",
         lemma="נחמתא",
         paras=[
-            dict(text=(
-                "(“consolations”), occurring in the Kaddish as a synonym of praise, probably "
-                "refers to prophetic works such as the Book of Isaiah, called Books of "
-                "Consolation, which contain hymns of praise as well as Messianic prophecies."
-            )),
+            dict(
+                text=(
+                    "(“consolations”), occurring in the Kaddish as a synonym of praise, probably "
+                    "refers to prophetic works such as the Book of Isaiah, called Books of "
+                    "Consolation, which contain hymns of praise as well as Messianic prophecies."
+                )
+            ),
         ],
     ),
     dict(
@@ -1253,18 +1357,20 @@ BIRCHOT_NOTES = [
         target="urn:x-opensiddur:text:prayer:kaddish/derabbanan/oseh_shalom",
         lemma="עושה שלום",
         paras=[
-            dict(text=(
-                ", which repeats in Hebrew the thought expressed in the preceding Aramaic "
-                "paragraph, seems to have been added from the meditation recited at the end of "
-                "the <tei:hi rend=\"italic\">Shemoneh Esreh</tei:hi>. The same sentence is also "
-                "added at the end of the grace recited after meals. The three steps backwards, "
-                "which formed the respectful manner of retiring from a superior, were likewise "
-                "transferred from the concluding sentence of the <tei:hi rend=\"italic\">Shemoneh "
-                "Esreh</tei:hi>. On the other hand, the phrase “and say Amen”, added at the end "
-                "of the silent meditation after the <tei:hi rend=\"italic\">Shemoneh "
-                "Esreh</tei:hi>, must have been borrowed from the Kaddish which is always recited "
-                "in the hearing of no fewer than ten men."
-            )),
+            dict(
+                text=(
+                    ", which repeats in Hebrew the thought expressed in the preceding Aramaic "
+                    "paragraph, seems to have been added from the meditation recited at the end of "
+                    'the <tei:hi rend="italic">Shemoneh Esreh</tei:hi>. The same sentence is also '
+                    "added at the end of the grace recited after meals. The three steps backwards, "
+                    "which formed the respectful manner of retiring from a superior, were likewise "
+                    'transferred from the concluding sentence of the <tei:hi rend="italic">Shemoneh '
+                    "Esreh</tei:hi>. On the other hand, the phrase “and say Amen”, added at the end "
+                    'of the silent meditation after the <tei:hi rend="italic">Shemoneh '
+                    "Esreh</tei:hi>, must have been borrowed from the Kaddish which is always recited "
+                    "in the hearing of no fewer than ten men."
+                )
+            ),
         ],
     ),
 ]

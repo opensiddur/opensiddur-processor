@@ -37,8 +37,11 @@ def verses_of(annotated: str) -> list[tuple[int, int, str | None, str]]:
 
 class TestUndivergentChapters(unittest.TestCase):
     def test_numbering_passes_through(self):
-        annotated = verses_of(annotate_canonical_verses(
-            document(verse(1, 1, "In the beginning")), "genesis"))
+        annotated = verses_of(
+            annotate_canonical_verses(
+                document(verse(1, 1, "In the beginning")), "genesis"
+            )
+        )
         self.assertEqual(annotated, [(1, 1, "1", "In the beginning")])
 
 
@@ -73,7 +76,9 @@ class TestMergedDecalogueVerse(unittest.TestCase):
 
     def test_only_the_opening_verse_carries_the_edition_number(self):
         annotated = verses_of(annotate_canonical_verses(document(self.FOUR), "exodus"))
-        self.assertEqual([edition for _, _, edition, _ in annotated], ["13", None, None, None, "14"])
+        self.assertEqual(
+            [edition for _, _, edition, _ in annotated], ["13", None, None, None, "14"]
+        )
 
     def test_the_closing_paragraph_break_is_not_a_verse_boundary(self):
         # There are four breaks inside the run but only three of them have text after them.
@@ -81,9 +86,14 @@ class TestMergedDecalogueVerse(unittest.TestCase):
         self.assertEqual(len(annotated), 5)
 
     def test_the_rest_of_the_chapter_is_renumbered(self):
-        annotated = verses_of(annotate_canonical_verses(
-            document(verse(20, 23, "Neither shalt thou go up by steps")), "exodus"))
-        self.assertEqual(annotated, [(20, 26, "23", "Neither shalt thou go up by steps")])
+        annotated = verses_of(
+            annotate_canonical_verses(
+                document(verse(20, 23, "Neither shalt thou go up by steps")), "exodus"
+            )
+        )
+        self.assertEqual(
+            annotated, [(20, 26, "23", "Neither shalt thou go up by steps")]
+        )
 
     def test_deuteronomy_five_follows_the_same_pattern(self):
         body = (
@@ -100,7 +110,10 @@ class TestMergedDecalogueVerse(unittest.TestCase):
 
 class TestSourceAndTableMustAgree(unittest.TestCase):
     def test_too_few_paragraph_breaks_is_an_error(self):
-        body = verse(20, 13, "Thou shalt not murder.") + "<p/>Thou shalt not commit adultery."
+        body = (
+            verse(20, 13, "Thou shalt not murder.")
+            + "<p/>Thou shalt not commit adultery."
+        )
         with self.assertRaises(CanonicalVerseError) as caught:
             annotate_canonical_verses(document(body), "exodus")
         self.assertIn("paragraph breaks", str(caught.exception))

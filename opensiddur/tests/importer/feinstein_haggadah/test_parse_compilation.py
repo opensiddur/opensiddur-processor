@@ -116,7 +116,9 @@ class TestParseCompilation(unittest.TestCase):
             parse_rows,
         )
 
-        contents = build_section_contents(parse_rows({"content": SUBSECTION_INCIPIT_HTML}))
+        contents = build_section_contents(
+            parse_rows({"content": SUBSECTION_INCIPIT_HTML})
+        )
         matzah = contents["matzah_zu"]
         self.assertEqual(matzah.blocks[0].kind, "paragraph")
         self.assertIn("מַצָּה זוּ", matzah.blocks[0].hebrew)
@@ -138,10 +140,13 @@ class TestParseCompilation(unittest.TestCase):
                 '<span class="instruction">(Recite quietly:)</span> And there was evening'
             )
         )
-        self.assertEqual([(p.kind, p.text) for p in parts[:2]], [
-            ("instruction", "On Shabbat begin here."),
-            ("instruction", "Recite quietly:"),
-        ])
+        self.assertEqual(
+            [(p.kind, p.text) for p in parts[:2]],
+            [
+                ("instruction", "On Shabbat begin here."),
+                ("instruction", "Recite quietly:"),
+            ],
+        )
         self.assertEqual(parts[2].kind, "paragraph")
         self.assertFalse(any(p.governs or p.governed for p in parts))
 
@@ -171,8 +176,12 @@ class TestConditionalSegmentation(unittest.TestCase):
         return split_parenthetical_instructions(_clean_html_cell(raw))
 
     def test_paren_inside_the_span_is_a_plain_rubric(self) -> None:
-        (segment,) = self._split('<span class="instruction">(On Shabbat begin here.)</span>')
-        self.assertEqual((segment.kind, segment.text), ("instruction", "On Shabbat begin here."))
+        (segment,) = self._split(
+            '<span class="instruction">(On Shabbat begin here.)</span>'
+        )
+        self.assertEqual(
+            (segment.kind, segment.text), ("instruction", "On Shabbat begin here.")
+        )
         self.assertFalse(segment.governs)
 
     def test_paren_around_the_span_governs_the_text_that_follows(self) -> None:
@@ -183,7 +192,9 @@ class TestConditionalSegmentation(unittest.TestCase):
         self.assertEqual((text.text, text.governed), ("Sabbaths for rest and", True))
 
     def test_paren_straddling_the_span_governs_too(self) -> None:
-        rubric, text = self._split('<span class="instruction">(some add:</span> to Pharaoh)')
+        rubric, text = self._split(
+            '<span class="instruction">(some add:</span> to Pharaoh)'
+        )
         self.assertEqual((rubric.text, rubric.governs), ("some add:", True))
         self.assertEqual((text.text, text.governed), ("to Pharaoh", True))
 
@@ -191,7 +202,7 @@ class TestConditionalSegmentation(unittest.TestCase):
         """The source writes '(?!)' inside this rubric; a non-nesting scan truncates it."""
         rubric, text = self._split(
             '(<span class="instruction">Alternately, if people are present who did not'
-            ' eat (?!) they respond:</span> May His name be blessed.)'
+            " eat (?!) they respond:</span> May His name be blessed.)"
         )
         self.assertEqual(
             rubric.text,
@@ -201,7 +212,9 @@ class TestConditionalSegmentation(unittest.TestCase):
 
     def test_parentheses_without_a_span_stay_inline(self) -> None:
         """A translator's gloss is not a rubric, and reads as parenthetical text."""
-        (segment,) = self._split("You defeated the prince of Harosheth (Sisera) with the stars")
+        (segment,) = self._split(
+            "You defeated the prince of Harosheth (Sisera) with the stars"
+        )
         self.assertEqual(segment.kind, "paragraph")
         self.assertIn("(Sisera)", segment.text)
 
@@ -249,7 +262,10 @@ class TestTeiBuilder(unittest.TestCase):
             ],
         )
         body = content_body("karpas", section, lang="he")
-        self.assertIn('<tei:milestone unit="paragraph" n="1" corresp="urn:x-opensiddur:text:haggadah:karpas/1"/>', body)
+        self.assertIn(
+            '<tei:milestone unit="paragraph" n="1" corresp="urn:x-opensiddur:text:haggadah:karpas/1"/>',
+            body,
+        )
         self.assertIn("<tei:head>קַדֵּשׁ</tei:head>", body)
 
     def test_content_body_emits_instruction_notes(self) -> None:
@@ -276,7 +292,9 @@ class TestTeiBuilder(unittest.TestCase):
             ],
         )
         body = content_body("karpas", section, lang="en")
-        self.assertIn('<tei:note type="instruction">On Shabbat begin here.</tei:note>', body)
+        self.assertIn(
+            '<tei:note type="instruction">On Shabbat begin here.</tei:note>', body
+        )
         self.assertNotIn("(On Shabbat begin here.)", body)
 
 

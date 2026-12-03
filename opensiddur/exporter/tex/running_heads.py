@@ -1,4 +1,4 @@
-""" Custom page headers and footers for the TeX/PDF stage.
+"""Custom page headers and footers for the TeX/PDF stage.
 
 A settings file declares what goes in the left, center and right slots of the
 running head and foot, separately for odd and even pages (or for all pages at
@@ -110,24 +110,31 @@ def hebrew_runs(s: str) -> list[tuple[int, int]]:
     """
     runs: list[list[int]] = []
     for match in _HEBREW_SEGMENT.finditer(s):
-        if runs and all(_is_joiner(c) for c in s[runs[-1][1]:match.start()]):
+        if runs and all(_is_joiner(c) for c in s[runs[-1][1] : match.start()]):
             runs[-1][1] = match.end()
         else:
             runs.append([match.start(), match.end()])
     for run in runs:
-        text = s[run[0]:run[1]]
-        unmatched = (sum(unicodedata.category(c) == "Ps" for c in text)
-                     - sum(unicodedata.category(c) == "Pe" for c in text))
-        while unmatched > 0 and run[1] < len(s) and unicodedata.category(s[run[1]]) == "Pe":
+        text = s[run[0] : run[1]]
+        unmatched = sum(unicodedata.category(c) == "Ps" for c in text) - sum(
+            unicodedata.category(c) == "Pe" for c in text
+        )
+        while (
+            unmatched > 0
+            and run[1] < len(s)
+            and unicodedata.category(s[run[1]]) == "Pe"
+        ):
             run[1] += 1
             unmatched -= 1
-        while unmatched < 0 and run[0] > 0 and unicodedata.category(s[run[0] - 1]) == "Ps":
+        while (
+            unmatched < 0 and run[0] > 0 and unicodedata.category(s[run[0] - 1]) == "Ps"
+        ):
             run[0] -= 1
             unmatched += 1
-        if _GERSHAYIM.sub(r"\1\2", s[run[0]:run[1]]).count('"') % 2:
+        if _GERSHAYIM.sub(r"\1\2", s[run[0] : run[1]]).count('"') % 2:
             # A straight quotation mark is its own pair: an odd one closes after the run
             # or opens before it.
-            if s[run[1]:run[1] + 1] == '"':
+            if s[run[1] : run[1] + 1] == '"':
                 run[1] += 1
             elif run[0] > 0 and s[run[0] - 1] == '"':
                 run[0] -= 1
@@ -217,7 +224,7 @@ def parse_template(template: str) -> list[Segment]:
                 raise ValueError(
                     f"Unterminated '{{' in header/footer template: {template!r}"
                 )
-            code = template[i + 1:end]
+            code = template[i + 1 : end]
             if code not in RUNNING_HEAD_CODES:
                 raise ValueError(
                     f"Unknown header/footer code: {{{code}}}. "
@@ -361,8 +368,7 @@ class RunningHeadConfig(BaseModel):
 
     def is_empty(self) -> bool:
         return all(
-            side is None or side.is_empty()
-            for side in (self.all, self.odd, self.even)
+            side is None or side.is_empty() for side in (self.all, self.odd, self.even)
         )
 
     def declared_sides(self) -> list[tuple[str, RunningHeadSide]]:
@@ -451,7 +457,9 @@ def render_position(
     if position.if_:
         # The test is expanded bare: no direction wrapper, so an unset mark
         # really does yield an empty expansion.
-        content = r"\OSHFIfNonEmpty{" + expand_template(position.if_) + "}{" + content + "}"
+        content = (
+            r"\OSHFIfNonEmpty{" + expand_template(position.if_) + "}{" + content + "}"
+        )
     return content
 
 

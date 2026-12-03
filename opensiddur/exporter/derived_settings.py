@@ -96,7 +96,9 @@ def _remove_derived_for_feature(
     ]
 
 
-def register_derived_entry(linear_data: LinearData, entry: ConditionalSettingEntry) -> None:
+def register_derived_entry(
+    linear_data: LinearData, entry: ConditionalSettingEntry
+) -> None:
     linear_data.conditional_settings.append(entry)
 
 
@@ -131,7 +133,9 @@ def _push_static_defaults(linear_data: LinearData) -> None:
             _push_static_default(linear_data, fs_type, feature_name)
 
 
-def _push_static_default(linear_data: LinearData, fs_type: str, feature_name: str) -> None:
+def _push_static_default(
+    linear_data: LinearData, fs_type: str, feature_name: str
+) -> None:
     """Put a feature's fixed default on the stack, if it has one."""
     features = STATIC_DEFAULTS.get(fs_type, {})
     if feature_name not in features:
@@ -167,7 +171,9 @@ def _clear_derived(linear_data: LinearData, fs_type: str, feature_name: str) -> 
 
 
 def _unknown_overridden(
-    linear_data: LinearData, fs_type: str, overridable: frozenset[tuple[str, str]],
+    linear_data: LinearData,
+    fs_type: str,
+    overridable: frozenset[tuple[str, str]],
 ) -> None:
     """A later declaration overrides these features, but what it gives cannot be worked out.
 
@@ -195,14 +201,18 @@ def _explicit_contributors(linear_data: LinearData, fs_type: str) -> set[str]:
     """The declarations that give a date's year, month and day."""
     return {
         entry.declare_id
-        for entry in (get_active_setting_entry(linear_data, fs_type, feature)
-                      for feature in _DATE_FEATURES)
+        for entry in (
+            get_active_setting_entry(linear_data, fs_type, feature)
+            for feature in _DATE_FEATURES
+        )
         if entry is not None and _is_explicit(entry)
     }
 
 
 def _compute_across_twilight(
-    spec: DerivationSpec, snapshot: SettingSnapshot, twilight: bool,
+    spec: DerivationSpec,
+    snapshot: SettingSnapshot,
+    twilight: bool,
 ) -> dict | None:
     """What a derivation gives, and between sunset and nightfall what it gives on both days.
 
@@ -232,8 +242,11 @@ def _compute_across_twilight(
     for feature_name in [*ending, *(name for name in starting if name not in ending)]:
         on_ending = on(0, ending, feature_name)
         on_starting = on(1, starting, feature_name)
-        merged[feature_name] = (on_ending if on_ending == on_starting
-                                else TwilightValue(ending=on_ending, starting=on_starting))
+        merged[feature_name] = (
+            on_ending
+            if on_ending == on_starting
+            else TwilightValue(ending=on_ending, starting=on_starting)
+        )
     return merged
 
 
@@ -269,8 +282,11 @@ def _apply_derivation_spec(
 
     for feature_name, value in computed.items():
         winning = get_active_setting_entry(linear_data, fs_type, feature_name)
-        if (winning is not None and _is_explicit(winning)
-                and (fs_type, feature_name) not in overridable):
+        if (
+            winning is not None
+            and _is_explicit(winning)
+            and (fs_type, feature_name) not in overridable
+        ):
             continue
         _remove_derived_for_feature(linear_data, fs_type, feature_name)
         register_derived_entry(
@@ -346,15 +362,20 @@ def _warn_once(linear_data: LinearData, message: str) -> None:
 def _date_fingerprint(linear_data: LinearData) -> tuple:
     return tuple(
         _get_setting_from_linear_data(linear_data, fs_type, feature)
-        for fs_type in (FS_GREGORIAN, FS_HEBREW_DATE) for feature in _DATE_FEATURES)
+        for fs_type in (FS_GREGORIAN, FS_HEBREW_DATE)
+        for feature in _DATE_FEATURES
+    )
 
 
 def _last_declared(linear_data: LinearData, fs_type: str) -> int:
     """Where the latest declaration of a date's year, month or day stands, or -1 for none."""
     for index in range(len(linear_data.conditional_settings) - 1, -1, -1):
         entry = linear_data.conditional_settings[index]
-        if (entry.fs_type == fs_type and entry.feature_name in _DATE_FEATURES
-                and _is_explicit(entry)):
+        if (
+            entry.fs_type == fs_type
+            and entry.feature_name in _DATE_FEATURES
+            and _is_explicit(entry)
+        ):
             return index
     return -1
 
@@ -366,7 +387,8 @@ def _hebrew_date_prevails(linear_data: LinearData) -> bool:
 
 
 def _reconcile_dates(
-    linear_data: LinearData, snapshot: SettingSnapshot,
+    linear_data: LinearData,
+    snapshot: SettingSnapshot,
 ) -> frozenset[tuple[str, str]]:
     """When both a secular and a Hebrew date are declared, the last one declared prevails.
 
@@ -393,14 +415,19 @@ def _reconcile_dates(
     civil = _civil_date_of_hebrew(snapshot)
     contributors = {
         entry.declare_id
-        for entry in (get_active_setting_entry(linear_data, FS_HEBREW_DATE, feature)
-                      for feature in _DATE_FEATURES)
+        for entry in (
+            get_active_setting_entry(linear_data, FS_HEBREW_DATE, feature)
+            for feature in _DATE_FEATURES
+        )
         if entry is not None
     }
     values = (Undefined,) * 3 if civil is None else (civil.year, civil.month, civil.day)
     if civil is None:
-        _warn_once(linear_data, "the declared opensiddur:hebrew-date is not a date, so the "
-                                "secular date and everything that follows from it are undefined")
+        _warn_once(
+            linear_data,
+            "the declared opensiddur:hebrew-date is not a date, so the "
+            "secular date and everything that follows from it are undefined",
+        )
     for feature_name, value in zip(_DATE_FEATURES, values):
         _remove_derived_for_feature(linear_data, FS_GREGORIAN, feature_name)
         register_derived_entry(
@@ -432,9 +459,13 @@ def _civil_date_of_hebrew(snapshot: SettingSnapshot) -> date | None:
         return None
     evening = daytime - timedelta(days=1)
     civil = dict(zip(_DATE_FEATURES, (evening.year, evening.month, evening.day)))
-    probe = SettingSnapshot(get_setting=lambda fs_type, feature_name: (
-        civil[feature_name] if fs_type == FS_GREGORIAN and feature_name in civil
-        else snapshot.get(fs_type, feature_name)))
+    probe = SettingSnapshot(
+        get_setting=lambda fs_type, feature_name: (
+            civil[feature_name]
+            if fs_type == FS_GREGORIAN and feature_name in civil
+            else snapshot.get(fs_type, feature_name)
+        )
+    )
     return evening if _effective_gregorian_date(probe) == daytime else daytime
 
 
@@ -445,9 +476,15 @@ def _warn_on_a_date_without_a_place(snapshot: SettingSnapshot) -> None:
     the Hebrew date is derived -- not the holidays, not Shabbat -- and a volume that meant to be
     dated would come out undated without a word.
     """
-    hebrew_date = [snapshot.get_int(FS_HEBREW_DATE, key) for key in ("year", "month", "day")]
-    if (snapshot.gregorian_date() is not None and snapshot.location() is None
-            and None in hebrew_date):
+    hebrew_date = [
+        snapshot.get_int(FS_HEBREW_DATE, key) for key in ("year", "month", "day")
+    ]
+    if (
+        snapshot.gregorian_date() is not None
+        and snapshot.location() is None
+        and None in hebrew_date
+    ):
         logger.warning(
             "opensiddur:gregorian-date is set without an opensiddur:location, so no Hebrew "
-            "date, holiday or Shabbat is derived from it")
+            "date, holiday or Shabbat is derived from it"
+        )

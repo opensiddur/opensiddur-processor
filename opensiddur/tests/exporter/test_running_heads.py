@@ -84,7 +84,9 @@ class TestExpandTemplate(unittest.TestCase):
         )
 
     def test_hebrew_page_number_uses_hebrewnumeral(self):
-        self.assertEqual(expand_template("{page-hebrew}"), r"\hebrewnumeral{\value{page}}")
+        self.assertEqual(
+            expand_template("{page-hebrew}"), r"\hebrewnumeral{\value{page}}"
+        )
 
     def test_heading_levels_map_to_their_mark_classes(self):
         self.assertEqual(expand_template("{head1}"), r"\LastMark{OSheadA}")
@@ -101,9 +103,7 @@ class TestExpandTemplate(unittest.TestCase):
         )
 
     def test_literal_backslash_is_escaped_before_the_rest(self):
-        self.assertEqual(
-            expand_template("a\\b"), LTR + r"a\textbackslash{}b" + "}}"
-        )
+        self.assertEqual(expand_template("a\\b"), LTR + r"a\textbackslash{}b" + "}}")
 
     def test_doubled_braces_survive_as_escaped_literal_braces(self):
         self.assertEqual(expand_template("{{x}}"), LTR + r"\{x\}" + "}}")
@@ -139,7 +139,9 @@ class TestRenderPosition(unittest.TestCase):
     def test_if_wraps_the_whole_slot_including_its_literals(self):
         out = render_position(
             RunningHeadPosition(
-                text="Chapter {chapter-number}", language="en", **{"if": "{chapter-number}"}
+                text="Chapter {chapter-number}",
+                language="en",
+                **{"if": "{chapter-number}"},
             )
         )
         self.assertTrue(out.startswith(r"\OSHFIfNonEmpty{\LastMark{OSchapter}}{"))
@@ -174,9 +176,7 @@ class TestBidiLiterals(unittest.TestCase):
     def test_mixed_literal_splits_into_runs(self):
         """The space separating them rides along with the Latin run, which is
         harmless — what matters is that neither run is left bare."""
-        self.assertEqual(
-            expand_template("פרק ch"), r"\texthebrew{פרק}" + LTR + " ch}}"
-        )
+        self.assertEqual(expand_template("פרק ch"), r"\texthebrew{פרק}" + LTR + " ch}}")
 
     def test_whitespace_alone_is_not_wrapped(self):
         """Whitespace between two codes carries no direction of its own;
@@ -191,13 +191,17 @@ class TestBidiLiterals(unittest.TestCase):
         Splitting on it would make the dash its own LTR embedding and let a
         neighbouring chapter number reorder into the middle of the name."""
         self.assertEqual(
-            expand_template("\u05ea\u05b7\u05d6\u05b0\u05e8\u05b4\u05d9\u05e2\u05b7\u2013\u05de\u05b0\u05e6\u05b9\u05e8\u05b8\u05e2"),
+            expand_template(
+                "\u05ea\u05b7\u05d6\u05b0\u05e8\u05b4\u05d9\u05e2\u05b7\u2013\u05de\u05b0\u05e6\u05b9\u05e8\u05b8\u05e2"
+            ),
             "\\texthebrew{\u05ea\u05b7\u05d6\u05b0\u05e8\u05b4\u05d9\u05e2\u05b7\u2013\u05de\u05b0\u05e6\u05b9\u05e8\u05b8\u05e2}",
         )
 
     def test_hebrew_joined_by_a_space_and_a_dash_stays_one_run(self):
         self.assertEqual(
-            expand_template("\u05d0\u05b7\u05d7\u05b2\u05e8\u05b5\u05d9 \u05de\u05d5\u05b9\u05ea\u2013\u05e7\u05b0\u05d3\u05b9\u05e9\u05c1\u05b4\u05d9\u05dd"),
+            expand_template(
+                "\u05d0\u05b7\u05d7\u05b2\u05e8\u05b5\u05d9 \u05de\u05d5\u05b9\u05ea\u2013\u05e7\u05b0\u05d3\u05b9\u05e9\u05c1\u05b4\u05d9\u05dd"
+            ),
             "\\texthebrew{\u05d0\u05b7\u05d7\u05b2\u05e8\u05b5\u05d9 \u05de\u05d5\u05b9\u05ea\u2013\u05e7\u05b0\u05d3\u05b9\u05e9\u05c1\u05b4\u05d9\u05dd}",
         )
 
@@ -285,12 +289,16 @@ class TestRunningHeadModels(unittest.TestCase):
         self.assertTrue(typography.page_footer.is_empty())
 
     def test_default_head_follows_the_binding(self):
-        for page, right_bound in (({}, True), ({"binding": "left"}, False),
-                                  ({"sides": "one"}, False)):
+        for page, right_bound in (
+            ({}, True),
+            ({"binding": "left"}, False),
+            ({"sides": "one"}, False),
+        ):
             with self.subTest(page=page):
                 typography = TypographyConfig.model_validate({"page": page})
-                self.assertEqual(typography.page_header,
-                                 default_page_header(right_bound=right_bound))
+                self.assertEqual(
+                    typography.page_header, default_page_header(right_bound=right_bound)
+                )
                 # Still the default, not something the settings file said.
                 self.assertNotIn("page_header", typography.model_fields_set)
 
@@ -323,16 +331,28 @@ class TestDefaultPageHeader(unittest.TestCase):
                 self.assertIn(r"\fancyhead[%s]{" % slot, out)
         # Title inner, page number outer: inner is the left of an odd page, the
         # same sense `geometry` is given its margins in.
-        self.assertIn(r"\fancyhead[LO]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}", out)
-        self.assertIn(r"\fancyhead[RE]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}", out)
+        self.assertIn(
+            r"\fancyhead[LO]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}",
+            out,
+        )
+        self.assertIn(
+            r"\fancyhead[RE]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}",
+            out,
+        )
         self.assertEqual(out.count(r"\thepage"), 4)  # RO and LE, once per page style
 
     def test_right_bound_default_is_the_mirror_image(self):
         """The page number stays on the fore edge, which a right binding moves to
         the left of an odd page."""
         out = build_page_style_tex(default_page_header(right_bound=True), None, "he")
-        self.assertIn(r"\fancyhead[RO]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}", out)
-        self.assertIn(r"\fancyhead[LE]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}", out)
+        self.assertIn(
+            r"\fancyhead[RO]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}",
+            out,
+        )
+        self.assertIn(
+            r"\fancyhead[LE]{{\textdir TRT\foreignlanguage{hebrew}{\LastMark{OSheadAny}}}}",
+            out,
+        )
         for slot in ("LO", "RE"):
             with self.subTest(slot=slot):
                 self.assertRegex(out, r"\\fancyhead\[%s\]\{.*\\thepage" % slot)
@@ -436,24 +456,33 @@ class TestBuildPageStyleTex(unittest.TestCase):
         self.assertIn(r"\textdir TRT", out)
 
 
-
 class TestHebrewScript(unittest.TestCase):
     """The running heads decide the Hebrew script by the rule the stylesheets use."""
 
     def test_the_script_subtag_decides(self):
         from opensiddur.exporter.tex.running_heads import is_hebrew_language
-        for language, hebrew in (("he", True), ("he-IL", True), ("he-Latn", False),
-                                 ("arc", True), ("arc-Hebr", True), ("yi", True),
-                                 ("en", False), ("en-Hebr", True), (None, False), ("", False)):
+
+        for language, hebrew in (
+            ("he", True),
+            ("he-IL", True),
+            ("he-Latn", False),
+            ("arc", True),
+            ("arc-Hebr", True),
+            ("yi", True),
+            ("en", False),
+            ("en-Hebr", True),
+            (None, False),
+            ("", False),
+        ):
             with self.subTest(language=language):
                 self.assertIs(is_hebrew_language(language), hebrew)
-
 
 
 class TestEscapeWithHebrewRuns(unittest.TestCase):
     def test_only_the_hebrew_is_wrapped(self):
         self.assertEqual(
-            r"From \texthebrew{ויקיטקסט} 100\%", escape_with_hebrew_runs("From ויקיטקסט 100%")
+            r"From \texthebrew{ויקיטקסט} 100\%",
+            escape_with_hebrew_runs("From ויקיטקסט 100%"),
         )
 
     def test_latin_text_is_only_escaped(self):
@@ -504,21 +533,27 @@ class TestBidiFormattingCharacters(unittest.TestCase):
     RLM_TITLE = "לכה דודי (נוסח אחר)\u200f"
 
     def test_escape_tex_drops_them(self):
-        self.assertEqual("ab", escape_tex("a\u200e\u202bb\u202c\u2067\u2069\u061c\u200f"))
+        self.assertEqual(
+            "ab", escape_tex("a\u200e\u202bb\u202c\u2067\u2069\u061c\u200f")
+        )
 
     def test_escape_tex_keeps_the_zero_width_joiners(self):
         self.assertEqual("a‌b‍", escape_tex("a‌b‍"))
 
     def test_a_title_ending_in_an_rlm_is_one_hebrew_run_in_a_running_head(self):
-        self.assertEqual(r"\texthebrew{לכה דודי (נוסח אחר)}", expand_template(self.RLM_TITLE))
+        self.assertEqual(
+            r"\texthebrew{לכה דודי (נוסח אחר)}", expand_template(self.RLM_TITLE)
+        )
 
     def test_a_title_ending_in_an_rlm_is_one_hebrew_run_in_the_colophon(self):
-        self.assertEqual(r"\texthebrew{לכה דודי (נוסח אחר)}",
-                         escape_with_hebrew_runs(self.RLM_TITLE))
+        self.assertEqual(
+            r"\texthebrew{לכה דודי (נוסח אחר)}", escape_with_hebrew_runs(self.RLM_TITLE)
+        )
 
 
-_RELEDMAC_XSLT = (Path(__file__).resolve().parents[2]
-                  / "exporter" / "tex" / "reledmac.xslt")
+_RELEDMAC_XSLT = (
+    Path(__file__).resolve().parents[2] / "exporter" / "tex" / "reledmac.xslt"
+)
 
 _CALLER = """<xsl:stylesheet version="3.0"
     xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -565,11 +600,17 @@ class TestStylesheetAgreement(unittest.TestCase):
     def test_stylesheet_and_python_agree(self):
         with tempfile.TemporaryDirectory() as tmp:
             caller = Path(tmp) / "caller.xslt"
-            caller.write_text(_CALLER.format(href=_RELEDMAC_XSLT.as_uri()), encoding="utf-8")
-            document = "<samples>" + "".join(
-                f"<s>{escape(sample)}</s>" for sample in self.SAMPLES) + "</samples>"
-            out = xslt_transform_string(caller, document,
-                                        xslt_params=stylesheet_parameters(document))
+            caller.write_text(
+                _CALLER.format(href=_RELEDMAC_XSLT.as_uri()), encoding="utf-8"
+            )
+            document = (
+                "<samples>"
+                + "".join(f"<s>{escape(sample)}</s>" for sample in self.SAMPLES)
+                + "</samples>"
+            )
+            out = xslt_transform_string(
+                caller, document, xslt_params=stylesheet_parameters(document)
+            )
         rows = [line.split("\t") for line in out.split("\n") if line]
         self.assertEqual(len(self.SAMPLES), len(rows))
         for sample, (mark, escaped) in zip(self.SAMPLES, rows):

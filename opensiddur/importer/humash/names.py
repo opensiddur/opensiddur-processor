@@ -151,10 +151,12 @@ SLUG_TO_VOCALIZED: dict[str, str] = {
 }
 
 # A pair keeps each member's pointing, joined by the en-dash MAM writes.
-SLUG_TO_VOCALIZED.update({
-    pair: "–".join(SLUG_TO_VOCALIZED[member] for member in members)
-    for pair, members in PAIR_MEMBERS.items()
-})
+SLUG_TO_VOCALIZED.update(
+    {
+        pair: "–".join(SLUG_TO_VOCALIZED[member] for member in members)
+        for pair, members in PAIR_MEMBERS.items()
+    }
+)
 
 
 def vocalized_name(slug: str) -> str:

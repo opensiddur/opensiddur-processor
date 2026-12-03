@@ -318,7 +318,9 @@ def download_ia(
             "\n  ".join(names),
         )
         if fetch_pdf:
-            logger.info("Dry run: would fetch the scan PDF into %s", pdf_dir or OUTPUT_DIRECTORY)
+            logger.info(
+                "Dry run: would fetch the scan PDF into %s", pdf_dir or OUTPUT_DIRECTORY
+            )
         return load_manifest(data_dir)
 
     data_dir.mkdir(parents=True, exist_ok=True)

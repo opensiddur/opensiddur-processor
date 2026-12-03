@@ -1,8 +1,9 @@
-""" Singleton class to hold data from linear processing.
+"""Singleton class to hold data from linear processing.
 
 Linear processing treats the entire hierarchy as a single pass,
 so the data are the same independent of depth.
 """
+
 from enum import StrEnum
 from fractions import Fraction
 from typing import Any, Literal, TypeAlias
@@ -112,14 +113,13 @@ class AbbreviationReading(StrEnum):
 
 class ErrorReading(StrEnum):
     """Which form of an edition error to read: the misprint as printed, or its correction."""
+
     PRINTED = "printed"
     CORRECTED = "corrected"
 
 
 class LinearData(BaseModel):
-    model_config = ConfigDict(
-        arbitrary_types_allowed=True,
-        validate_assignment=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True, validate_assignment=True)
 
     abbreviation_reading: AbbreviationReading = AbbreviationReading.ABBREVIATED
     error_reading: ErrorReading = ErrorReading.CORRECTED
@@ -152,7 +152,9 @@ class LinearData(BaseModel):
     # projects to search for parallel text content (in priority order)
     parallel_projects: list[str] = Field(default_factory=list)
     # column order for parallel text display
-    parallel_column_order: ParallelColumnOrder = Field(default=ParallelColumnOrder.PRIMARY_FIRST)
+    parallel_column_order: ParallelColumnOrder = Field(
+        default=ParallelColumnOrder.PRIMARY_FIRST
+    )
     # >0 while a parallel sub-compilation is in progress. Parallel blocks end at every external
     # transclusion and never nest, so a sub-compilation must not re-trigger parallel processing.
     # Ambient on LinearData rather than per-processor: nested processors are constructed in five
@@ -173,11 +175,14 @@ class LinearData(BaseModel):
     # the values the compile did know (p:pinned).
     defer_reader_settings: bool = False
 
+
 _linear_data = LinearData()
+
 
 def reset_linear_data():
     global _linear_data
     _linear_data = LinearData()
+
 
 def get_linear_data() -> LinearData:
     global _linear_data

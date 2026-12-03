@@ -44,13 +44,18 @@ from opensiddur.tests.importer.feinstein_haggadah import support
 def _strip_conditions(xml: str) -> str:
     """Collapse each condition to a marker, so the shape of the output is readable."""
     xml = re.sub(r"\s*<tei:fs.*?</tei:fs>\s*", "", xml, flags=re.DOTALL)
-    xml = re.sub(r'<j:conditional xml:id="cond_([^"]+)"(?: type="marked")?>\s*</j:conditional>',
-                 r"[\1[", xml)
+    xml = re.sub(
+        r'<j:conditional xml:id="cond_([^"]+)"(?: type="marked")?>\s*</j:conditional>',
+        r"[\1[",
+        xml,
+    )
     xml = re.sub(r'<j:endConditional target="#cond_([^"]+)"/>', r"]\1]", xml)
     return xml
 
 
-def _section(*paragraphs: str, lang: str = "he", slug: str = "qaddesh") -> SectionContent:
+def _section(
+    *paragraphs: str, lang: str = "he", slug: str = "qaddesh"
+) -> SectionContent:
     """A section of plain numbered paragraphs, with nothing else in it."""
     field = "hebrew" if lang == "he" else "english"
     return SectionContent(
@@ -153,7 +158,9 @@ class TestRubricConditions(unittest.TestCase):
     def test_variant_rubric_sections_resolve(self):
         for slug in VARIANT_RUBRIC_SECTIONS:
             with self.subTest(slug):
-                self.assertIn("opensiddur:variant", condition_for_rubric("some add:", slug))
+                self.assertIn(
+                    "opensiddur:variant", condition_for_rubric("some add:", slug)
+                )
 
 
 class TestEmission(unittest.TestCase):
@@ -164,7 +171,9 @@ class TestEmission(unittest.TestCase):
     """
 
     def _render(self, slug, section, *conditionals, lang="he", **kwargs):
-        return _strip_conditions(self._raw(slug, section, *conditionals, lang=lang, **kwargs))
+        return _strip_conditions(
+            self._raw(slug, section, *conditionals, lang=lang, **kwargs)
+        )
 
     def _raw(self, slug, section, *conditionals, lang="he", **kwargs):
         with _entries(*conditionals):
@@ -243,7 +252,9 @@ class TestEmission(unittest.TestCase):
 
     def test_a_bracketed_paragraph_scope_is_marked(self):
         entry = Conditional(
-            slug="qaddesh", cond_id="para", condition="shabbat",
+            slug="qaddesh",
+            cond_id="para",
+            condition="shabbat",
             scope_he=Paragraphs(1, bracketed=True),
         )
         body = self._raw("qaddesh", _section("(אָלֶף)", "בֵּית"), entry)
@@ -251,10 +262,14 @@ class TestEmission(unittest.TestCase):
 
     def test_a_transcluded_section_is_never_marked(self):
         entry = Conditional(
-            slug="nirtzah", cond_id="child", condition="first_night",
+            slug="nirtzah",
+            cond_id="child",
+            condition="first_night",
             scope_he=Transclusion("vayehi_bachatzi_halailah"),
         )
-        body = self._raw("nirtzah", None, entry, child_slugs=["vayehi_bachatzi_halailah"])
+        body = self._raw(
+            "nirtzah", None, entry, child_slugs=["vayehi_bachatzi_halailah"]
+        )
         self.assertIn('<j:conditional xml:id="cond_child">', body)
 
     def test_an_unbracketed_scope_closes_on_its_last_word(self):
@@ -274,17 +289,20 @@ class TestEmission(unittest.TestCase):
             slug="qaddesh", cond_id="para", condition="shabbat", scope_he=Paragraphs(1)
         )
         body = self._render("qaddesh", _section("אָלֶף", "בֵּית", "גִּימֶל"), entry)
-        between = body[body.index("[para["):body.index("]para]")]
+        between = body[body.index("[para[") : body.index("]para]")]
         self.assertIn('unit="paragraph" n="1"', between)
         self.assertNotIn('unit="paragraph" n="2"', between)
 
     def test_paragraph_range_covers_every_paragraph_in_it(self):
         entry = Conditional(
-            slug="barech", cond_id="range", condition="zimmun", scope_he=Paragraphs(1, 6)
+            slug="barech",
+            cond_id="range",
+            condition="zimmun",
+            scope_he=Paragraphs(1, 6),
         )
         section = _section(*(f"פִּסְקָה {n}" for n in range(1, 8)), slug="barech")
         body = self._render("barech", section, entry)
-        between = body[body.index("[range["):body.index("]range]")]
+        between = body[body.index("[range[") : body.index("]range]")]
         for number in range(1, 7):
             with self.subTest(paragraph=number):
                 self.assertIn(f'unit="paragraph" n="{number}"', between)
@@ -303,7 +321,7 @@ class TestEmission(unittest.TestCase):
             entry,
             child_slugs=["vayehi_bachatzi_halailah", "ki_lo_naeh"],
         )
-        between = body[body.index("[child["):body.index("]child]")]
+        between = body[body.index("[child[") : body.index("]child]")]
         self.assertIn("vayehi_bachatzi_halailah", between)
         self.assertNotIn("ki_lo_naeh", between)
 
@@ -317,21 +335,34 @@ class TestEmission(unittest.TestCase):
             rubric_he="בשבת מתחילין כאן",
         )
         body = self._render("qaddesh", _section("אָלֶף", "בֵּית"), entry)
-        between = body[body.index("[para["):body.index("]para]")]
-        self.assertIn('<tei:note type="instruction">בשבת מתחילין כאן</tei:note>', between)
+        between = body[body.index("[para[") : body.index("]para]")]
+        self.assertIn(
+            '<tei:note type="instruction">בשבת מתחילין כאן</tei:note>', between
+        )
 
     def test_a_scope_the_source_parenthesises_with_its_rubric_is_marked(self):
         """The English sets a Shabbat insertion as "(on Shabbat say: ...)": the parentheses
         set the passage off, and the rubric sits inside the scope."""
         entry = Conditional(slug="qaddesh", cond_id="src", condition="shabbat")
-        section = SectionContent(slug="qaddesh", blocks=[
-            TextBlock(kind="instruction", english="on Shabbat say:", starts_paragraph=True,
-                      governs=True),
-            TextBlock(kind="paragraph", english="Sabbaths for rest and", governed=True),
-        ])
+        section = SectionContent(
+            slug="qaddesh",
+            blocks=[
+                TextBlock(
+                    kind="instruction",
+                    english="on Shabbat say:",
+                    starts_paragraph=True,
+                    governs=True,
+                ),
+                TextBlock(
+                    kind="paragraph", english="Sabbaths for rest and", governed=True
+                ),
+            ],
+        )
         body = self._raw("qaddesh", section, entry, lang="en")
         self.assertIn('<j:conditional xml:id="cond_src" type="marked">', body)
-        self.assertRegex(body, r'</j:conditional>\s*<tei:note type="instruction">on Shabbat say:')
+        self.assertRegex(
+            body, r'</j:conditional>\s*<tei:note type="instruction">on Shabbat say:'
+        )
 
     def test_an_editorial_note_sits_on_the_conditional_itself(self):
         """Shown only when the condition cannot be decided, unlike a source rubric."""
@@ -352,7 +383,7 @@ class TestEmission(unittest.TestCase):
         self.assertIsNotNone(marker)
         self.assertIn('<tei:note type="instruction">', marker.group(1))
         # The note is the conditional's own, not part of the text it controls.
-        self.assertNotIn("<tei:note", body[marker.end():])
+        self.assertNotIn("<tei:note", body[marker.end() :])
 
     def test_markers_are_balanced_for_every_scope_kind(self):
         cases = {
@@ -391,14 +422,15 @@ class TestEmission(unittest.TestCase):
         for name, (entry, kwargs) in cases.items():
             for lang in ("he", "en"):
                 with self.subTest(scope=name, lang=lang):
-                    section = _section(texts[lang], "שֵׁנִי" if lang == "he" else "second",
-                                       lang=lang)
+                    section = _section(
+                        texts[lang], "שֵׁנִי" if lang == "he" else "second", lang=lang
+                    )
                     with _entries(entry):
-                        body = section_body(
-                            "qaddesh", section, lang=lang, **kwargs
-                        )
+                        body = section_body("qaddesh", section, lang=lang, **kwargs)
                     opened = re.findall(r'<j:conditional xml:id="cond_([^"]+)"', body)
-                    closed = re.findall(r'<j:endConditional target="#cond_([^"]+)"', body)
+                    closed = re.findall(
+                        r'<j:endConditional target="#cond_([^"]+)"', body
+                    )
                     self.assertCountEqual(opened, closed)
                     self.assertEqual(opened, [entry.cond_id])
 
@@ -526,7 +558,9 @@ class TestAgainstTheSource(unittest.TestCase):
                         ],
                     )
                     opened = re.findall(r'<j:conditional xml:id="cond_([^"]+)"', body)
-                    closed = re.findall(r'<j:endConditional target="#cond_([^"]+)"', body)
+                    closed = re.findall(
+                        r'<j:endConditional target="#cond_([^"]+)"', body
+                    )
                     self.assertCountEqual(opened, closed)
 
 

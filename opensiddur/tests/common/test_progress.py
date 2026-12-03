@@ -35,36 +35,57 @@ class TestFormatDuration(unittest.TestCase):
 class TestProgress(unittest.TestCase):
     def test_yields_the_items_unchanged(self):
         with self.assertLogs(logger, level="INFO"):
-            self.assertEqual(list(progress(["a", "b"], "Checking", logger=logger)), ["a", "b"])
+            self.assertEqual(
+                list(progress(["a", "b"], "Checking", logger=logger)), ["a", "b"]
+            )
 
     def test_takes_an_iterable_without_a_length(self):
         with self.assertLogs(logger, level="INFO") as logs:
             items = list(progress((x for x in range(3)), "Checking", logger=logger))
         self.assertEqual(items, [0, 1, 2])
-        self.assertEqual(logs.output[0], "INFO:opensiddur.tests.progress:Checking: 3 files")
+        self.assertEqual(
+            logs.output[0], "INFO:opensiddur.tests.progress:Checking: 3 files"
+        )
 
     def test_start_and_end_lines_only_when_fast(self):
         with self.assertLogs(logger, level="INFO") as logs:
             list(progress(range(5), "Checking", logger=logger, clock=FakeClock(0.1)))
-        self.assertEqual([r.getMessage() for r in logs.records],
-                         ["Checking: 5 files", "Checking: 5 files done in 1s"])
+        self.assertEqual(
+            [r.getMessage() for r in logs.records],
+            ["Checking: 5 files", "Checking: 5 files done in 1s"],
+        )
 
     def test_a_line_each_interval(self):
         # The clock is read once at the start, once after each item and once at the end, so
         # each item takes 10 s and a 15 s interval logs after items 2 and 4 of 5.
         with self.assertLogs(logger, level="INFO") as logs:
-            list(progress(range(5), "Checking", unit="project", logger=logger,
-                          interval=15, clock=FakeClock(10)))
-        self.assertEqual([r.getMessage() for r in logs.records], [
-            "Checking: 5 projects",
-            "Checking: 2/5 projects (40%), 20s elapsed, ~30s left",
-            "Checking: 4/5 projects (80%), 40s elapsed, ~10s left",
-            "Checking: 5 projects done in 1m00s",
-        ])
+            list(
+                progress(
+                    range(5),
+                    "Checking",
+                    unit="project",
+                    logger=logger,
+                    interval=15,
+                    clock=FakeClock(10),
+                )
+            )
+        self.assertEqual(
+            [r.getMessage() for r in logs.records],
+            [
+                "Checking: 5 projects",
+                "Checking: 2/5 projects (40%), 20s elapsed, ~30s left",
+                "Checking: 4/5 projects (80%), 40s elapsed, ~10s left",
+                "Checking: 5 projects done in 1m00s",
+            ],
+        )
 
     def test_no_intermediate_line_for_the_last_item(self):
         with self.assertLogs(logger, level="INFO") as logs:
-            list(progress(range(1), "Checking", logger=logger, interval=1, clock=FakeClock(10)))
+            list(
+                progress(
+                    range(1), "Checking", logger=logger, interval=1, clock=FakeClock(10)
+                )
+            )
         self.assertEqual(len(logs.records), 2)
 
     def test_one_item_is_singular(self):

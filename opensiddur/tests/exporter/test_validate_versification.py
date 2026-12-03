@@ -40,7 +40,9 @@ class VersificationTestCase(unittest.TestCase):
         directory = self.root / project
         directory.mkdir(parents=True, exist_ok=True)
         body = "".join(milestone(book, chapter, verse) for verse in verses)
-        (directory / f"{book}.xml").write_text(TEMPLATE.format(milestones=body), encoding="utf-8")
+        (directory / f"{book}.xml").write_text(
+            TEMPLATE.format(milestones=body), encoding="utf-8"
+        )
 
 
 class TestAgreement(VersificationTestCase):
@@ -133,7 +135,9 @@ class TestCollectVerseUrns(VersificationTestCase):
             + '<tei:milestone unit="chapter" corresp="urn:x-opensiddur:text:bible:exodus/20"/>'
             + '<tei:seg corresp="urn:x-opensiddur:condition:bible:taam-elyon"/>'
         )
-        (directory / "exodus.xml").write_text(TEMPLATE.format(milestones=body), encoding="utf-8")
+        (directory / "exodus.xml").write_text(
+            TEMPLATE.format(milestones=body), encoding="utf-8"
+        )
         self.assertEqual(
             collect_verse_urns(WLC, project_directory=self.root),
             {("exodus", 20, 1): 1},

@@ -14,11 +14,17 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parents[2]
 
 # Modules whose own ``open`` takes no text encoding.
-NON_TEXT_MODULES = frozenset({"gzip", "bz2", "lzma", "tarfile", "zipfile", "Image", "os"})
+NON_TEXT_MODULES = frozenset(
+    {"gzip", "bz2", "lzma", "tarfile", "zipfile", "Image", "os"}
+)
 
 
 def _constant(node: ast.expr | None) -> str | None:
-    return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+    return (
+        node.value
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        else None
+    )
 
 
 def _mode(call: ast.Call, position: int) -> str | None:
@@ -48,7 +54,10 @@ def unspecified_encodings(source: str) -> list[tuple[int, str]]:
             if isinstance(owner, ast.Name) and owner.id in NON_TEXT_MODULES:
                 continue
             mode = _mode(node, 0)  # Path.open(mode)
-        elif isinstance(function, ast.Attribute) and function.attr in ("read_text", "write_text"):
+        elif isinstance(function, ast.Attribute) and function.attr in (
+            "read_text",
+            "write_text",
+        ):
             # read_text(encoding) and write_text(data, encoding) can name it positionally.
             if len(node.args) > (0 if function.attr == "read_text" else 1):
                 continue
@@ -63,27 +72,38 @@ def unspecified_encodings(source: str) -> list[tuple[int, str]]:
 
 class TestUnspecifiedEncodings(unittest.TestCase):
     def test_finds_each_kind_of_call(self):
-        source = "\n".join([
-            "open(p)",
-            "open(p, 'w')",
-            "p.open()",
-            "p.read_text()",
-            "p.write_text(t)",
-        ])
+        source = "\n".join(
+            [
+                "open(p)",
+                "open(p, 'w')",
+                "p.open()",
+                "p.read_text()",
+                "p.write_text(t)",
+            ]
+        )
         self.assertEqual(
-            [(1, "open"), (2, "open"), (3, "open"), (4, "read_text"), (5, "write_text")],
-            unspecified_encodings(source))
+            [
+                (1, "open"),
+                (2, "open"),
+                (3, "open"),
+                (4, "read_text"),
+                (5, "write_text"),
+            ],
+            unspecified_encodings(source),
+        )
 
     def test_passes_binary_modes_named_encodings_and_other_modules(self):
-        source = "\n".join([
-            "open(p, 'rb')",
-            "p.open('wb')",
-            "open(p, encoding='utf-8')",
-            "p.read_text('utf-8')",
-            "p.write_text(t, 'utf-8')",
-            "gzip.open(p)",
-            "open(p, **options)",
-        ])
+        source = "\n".join(
+            [
+                "open(p, 'rb')",
+                "p.open('wb')",
+                "open(p, encoding='utf-8')",
+                "p.read_text('utf-8')",
+                "p.write_text(t, 'utf-8')",
+                "gzip.open(p)",
+                "open(p, **options)",
+            ]
+        )
         self.assertEqual([], unspecified_encodings(source))
 
     def test_the_package_names_every_text_encoding(self):
@@ -92,8 +112,10 @@ class TestUnspecifiedEncodings(unittest.TestCase):
             if "tests" in path.relative_to(PACKAGE).parts:
                 continue
             for line, call in unspecified_encodings(path.read_text(encoding="utf-8")):
-                problems.append(f"{path.relative_to(PACKAGE.parent).as_posix()}:{line}: {call}")
-        self.assertEqual([], problems, "pass encoding=\"utf-8\" (or open in binary mode)")
+                problems.append(
+                    f"{path.relative_to(PACKAGE.parent).as_posix()}:{line}: {call}"
+                )
+        self.assertEqual([], problems, 'pass encoding="utf-8" (or open in binary mode)')
 
 
 if __name__ == "__main__":

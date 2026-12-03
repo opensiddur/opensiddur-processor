@@ -27,7 +27,9 @@ class CalendarDay:
         if time is not None:
             declarations["opensiddur:time"] = dict(zip(("hour", "minute"), time))
         linear_data = get_linear_data()
-        CompilerProcessor.load_init_settings(linear_data, yaml_to_declaration_entries(declarations))
+        CompilerProcessor.load_init_settings(
+            linear_data, yaml_to_declaration_entries(declarations)
+        )
         self.processor = CompilerProcessor.__new__(CompilerProcessor)
         self.processor.linear_data = linear_data
 

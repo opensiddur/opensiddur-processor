@@ -33,6 +33,7 @@ The target's subtree is complete at every insertion site, so this resolves durin
 compilation and needs no deferred pass; contrast ``place_milestone_annotations``,
 where the scope ends at a later milestone that may be in another file.
 """
+
 from lxml import etree
 
 from opensiddur.exporter.constants import (
@@ -44,15 +45,17 @@ from opensiddur.exporter.constants import (
 
 HEAD = f"{{{TEI_NS}}}head"
 #: Skipped whole, but for their tails: a heading, and a retained condition's data.
-_SKIPPED_TAGS = frozenset({
-    HEAD,
-    f"{{{TEI_NS}}}fs",
-    f"{{{JLPTEI_NAMESPACE}}}all",
-    f"{{{JLPTEI_NAMESPACE}}}any",
-    f"{{{JLPTEI_NAMESPACE}}}none",
-    f"{{{JLPTEI_NAMESPACE}}}one",
-    f"{{{PROCESSING_NAMESPACE}}}pinned",
-})
+_SKIPPED_TAGS = frozenset(
+    {
+        HEAD,
+        f"{{{TEI_NS}}}fs",
+        f"{{{JLPTEI_NAMESPACE}}}all",
+        f"{{{JLPTEI_NAMESPACE}}}any",
+        f"{{{JLPTEI_NAMESPACE}}}none",
+        f"{{{JLPTEI_NAMESPACE}}}one",
+        f"{{{PROCESSING_NAMESPACE}}}pinned",
+    }
+)
 MILESTONE = f"{{{TEI_NS}}}milestone"
 NOTE = f"{{{TEI_NS}}}note"
 
@@ -60,12 +63,14 @@ P_SUSPEND = f"{{{PROCESSING_NAMESPACE}}}suspend"
 
 # Content the target does not own: crossing one of these would anchor the note in a
 # different alignment row, or inside another document's text.
-_BOUNDARY_TAGS = frozenset({
-    f"{{{PROCESSING_NAMESPACE}}}transclude",
-    f"{{{PROCESSING_NAMESPACE}}}transcludeInline",
-    f"{{{PROCESSING_NAMESPACE}}}parallel",
-    f"{{{JLPTEI_NAMESPACE}}}transclude",
-})
+_BOUNDARY_TAGS = frozenset(
+    {
+        f"{{{PROCESSING_NAMESPACE}}}transclude",
+        f"{{{PROCESSING_NAMESPACE}}}transcludeInline",
+        f"{{{PROCESSING_NAMESPACE}}}parallel",
+        f"{{{JLPTEI_NAMESPACE}}}transclude",
+    }
+)
 
 # Returned by the scan when it ran into a boundary, as distinct from finding nothing:
 # both mean "no slot", but keeping them apart documents why.
@@ -82,19 +87,19 @@ def _scan(nodes):
             if node.tag in _BOUNDARY_TAGS or node.get(P_SUSPEND) is not None:
                 return _ABORT
             if node.tag == NOTE:
-                return (node, 'before')
+                return (node, "before")
             if node.tag not in _SKIPPED_TAGS and node.tag != MILESTONE:
                 if _has_text(node.text):
-                    return (node, 'text')
+                    return (node, "text")
                 found = _scan(list(node))
                 if found is not None:
                     return found
         if _has_text(node.tail):
-            return (node, 'tail')
+            return (node, "tail")
     return None
 
 
-def find_text_slot(nodes, owner=None, owner_attr='text'):
+def find_text_slot(nodes, owner=None, owner_attr="text"):
     """Locate the first substantive text slot in ``nodes``.
 
     ``owner`` is the element whose content ``nodes`` is, when there is one: its
@@ -126,31 +131,32 @@ def insert_at_slot(slot, notes, container=None):
         in_container = container is not None and any(n is node for n in container)
         parent = None if in_container else node.getparent()
         if parent is None:
-            index = ([n is node for n in container].index(True) + offset_of_first)
+            index = [n is node for n in container].index(True) + offset_of_first
             container[index:index] = notes
         else:
             index = parent.index(node) + offset_of_first
             for offset, note in enumerate(notes):
                 parent.insert(index + offset, note)
 
-    if attr == 'before':
+    if attr == "before":
         place_siblings(0)
         return
 
-    value = getattr(node, attr) or ''
-    leading = value[:len(value) - len(value.lstrip())]
+    value = getattr(node, attr) or ""
+    leading = value[: len(value) - len(value.lstrip())]
     rest = value.lstrip()
     setattr(node, attr, leading)
-    if attr == 'text':
+    if attr == "text":
         for offset, note in enumerate(notes):
             node.insert(offset, note)
     else:
         place_siblings(1)
-    notes[-1].tail = (notes[-1].tail or '') + rest
+    notes[-1].tail = (notes[-1].tail or "") + rest
 
 
-def place_structural_annotations(nodes, notes, owner=None, owner_attr='text',
-                                 container=None):
+def place_structural_annotations(
+    nodes, notes, owner=None, owner_attr="text", container=None
+):
     """Anchor ``notes`` on the first words of the target described by ``nodes``.
 
     Returns True when a slot was found and the notes were placed, False when the caller
@@ -167,13 +173,18 @@ def place_structural_annotations(nodes, notes, owner=None, owner_attr='text',
 
 def place_structural_annotations_in_tree(target: etree.ElementBase, notes) -> bool:
     """Tree form: ``target`` is the compiled element the notes annotate."""
-    return place_structural_annotations(list(target), notes, owner=target,
-                                        owner_attr='text')
+    return place_structural_annotations(
+        list(target), notes, owner=target, owner_attr="text"
+    )
 
 
 def place_structural_annotations_in_stream(stream, start_marker, notes) -> bool:
     """Flat marker form: ``stream`` opens with ``start_marker`` and holds its scope."""
     index = stream.index(start_marker)
-    return place_structural_annotations(stream[index + 1:], notes,
-                                        owner=start_marker, owner_attr='tail',
-                                        container=stream)
+    return place_structural_annotations(
+        stream[index + 1 :],
+        notes,
+        owner=start_marker,
+        owner_attr="tail",
+        container=stream,
+    )

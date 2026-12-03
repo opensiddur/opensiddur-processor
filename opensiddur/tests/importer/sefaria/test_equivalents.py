@@ -41,7 +41,12 @@ def equivalents(text: str = TABLE):
 
 
 def items(segments):
-    leaf = Leaf(("Six",), (("Six", "Six"),), tuple(h for h, _ in segments), tuple(e for _, e in segments))
+    leaf = Leaf(
+        ("Six",),
+        (("Six", "Six"),),
+        tuple(h for h, _ in segments),
+        tuple(e for _, e in segments),
+    )
     return divide(align_leaf(leaf).pairs)
 
 
@@ -58,7 +63,9 @@ class TestEquivalents(unittest.TestCase):
         table = equivalents()
         opening = words("לְמַעַן תִּזְכֹּר אֶת יוֹם צֵאתְךָ מֵאֶרֶץ מִצְרַיִם")
         self.assertEqual(table.choice("Six", opening).urn, T + "prayer:six_longer")
-        self.assertEqual(table.choice("Other", opening).urn, T + "prayer:shesh_zekhirot")
+        self.assertEqual(
+            table.choice("Other", opening).urn, T + "prayer:shesh_zekhirot"
+        )
         self.assertIsNone(table.choice("Six", words("דָּבָר אַחֵר")))
 
     def test_a_list_of_leaves_finds_the_text_where_each_volume_prints_it(self):
@@ -69,7 +76,9 @@ texts:
     urn: {T}prayer:shesh_zekhirot
 """)
         opening = words("לְמַעַן תִּזְכֹּר אֶת יוֹם")
-        self.assertEqual(table.choice("Morning / Six", opening).urn, T + "prayer:shesh_zekhirot")
+        self.assertEqual(
+            table.choice("Morning / Six", opening).urn, T + "prayer:shesh_zekhirot"
+        )
         self.assertIsNone(table.choice("Other", opening))
 
     def test_a_section_stands_for_every_leaf_in_it(self):
@@ -80,7 +89,9 @@ texts:
     urn: {T}prayer:shesh_zekhirot
 """)
         opening = words("לְמַעַן תִּזְכֹּר אֶת יוֹם")
-        self.assertEqual(table.choice("First Day / 3", opening).urn, T + "prayer:shesh_zekhirot")
+        self.assertEqual(
+            table.choice("First Day / 3", opening).urn, T + "prayer:shesh_zekhirot"
+        )
         self.assertEqual(table.choice("Six", opening).urn, T + "prayer:shesh_zekhirot")
         # Not a leaf whose name only begins with the section's.
         self.assertIsNone(table.choice("First Days / 3", opening))
@@ -93,7 +104,11 @@ texts:
         self.assertEqual(len(text.phrases), 2)
         # The second heading is now a pair inside the text, naming the passage after it.
         self.assertTrue(any(is_heading(p) for p in text.pairs))
-        self.assertFalse(any(isinstance(i, (Heading, Rubric)) for i in found[found.index(text) + 1:]))
+        self.assertFalse(
+            any(
+                isinstance(i, (Heading, Rubric)) for i in found[found.index(text) + 1 :]
+            )
+        )
 
     def test_a_join_applies_only_in_its_leaf(self):
         found = apply_joins("Elsewhere", items(SIX), equivalents())
@@ -106,10 +121,15 @@ texts:
     texts: [urn:x-opensiddur:text:mishnah:shabbat/2]
     note: "Given from another book."
 """)
-        self.assertEqual(found.borrowed_for("w")["A / B"].texts, ("urn:x-opensiddur:text:mishnah:shabbat/2",))
+        self.assertEqual(
+            found.borrowed_for("w")["A / B"].texts,
+            ("urn:x-opensiddur:text:mishnah:shabbat/2",),
+        )
         self.assertEqual(found.borrowed_for("other"), {})
-        for bad in ("borrowed:\n  - work: w\n    leaf: L\n    texts: [x]\n    note: n\n",
-                    "borrowed:\n  - work: w\n    leaf: L\n    texts: [urn:x-opensiddur:text:a]\n"):
+        for bad in (
+            "borrowed:\n  - work: w\n    leaf: L\n    texts: [x]\n    note: n\n",
+            "borrowed:\n  - work: w\n    leaf: L\n    texts: [urn:x-opensiddur:text:a]\n",
+        ):
             with self.assertRaises(EquivalentsError, msg=bad):
                 equivalents(bad)
 
@@ -121,7 +141,12 @@ texts:
   - opens: עלינו לשבח
     urn: urn:x-opensiddur:text:prayer:aleinu
 """)
-        self.assertEqual(found.titles(), {"urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar": "Rabbi Elazar said"})
+        self.assertEqual(
+            found.titles(),
+            {
+                "urn:x-opensiddur:text:talmud:berakhot/64a/amar_rabbi_elazar": "Rabbi Elazar said"
+            },
+        )
 
     def test_a_borrowed_leaf_may_leave_the_heading_to_its_texts(self):
         found = equivalents("""borrowed:
@@ -141,14 +166,33 @@ texts:
     note: "Conflated with Jeremiah 10:25."
 """)
         quoted = words("כִּי אָכְלוּ אֶת יַעֲקֹב וְאֶת נָוֵהוּ הֵשַׁמּוּ")
-        self.assertTrue(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/7", quoted, "Erev Rosh Hashana"))
-        self.assertFalse(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/7", quoted, "First Day"))
-        self.assertFalse(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/6", quoted, "Erev Rosh Hashana"))
-        self.assertFalse(found.is_misquoted("urn:x-opensiddur:text:bible:psalms/79/7", words("שְׁפֹךְ חֲמָתְךָ"),
-                                            "Erev Rosh Hashana"))
+        self.assertTrue(
+            found.is_misquoted(
+                "urn:x-opensiddur:text:bible:psalms/79/7", quoted, "Erev Rosh Hashana"
+            )
+        )
+        self.assertFalse(
+            found.is_misquoted(
+                "urn:x-opensiddur:text:bible:psalms/79/7", quoted, "First Day"
+            )
+        )
+        self.assertFalse(
+            found.is_misquoted(
+                "urn:x-opensiddur:text:bible:psalms/79/6", quoted, "Erev Rosh Hashana"
+            )
+        )
+        self.assertFalse(
+            found.is_misquoted(
+                "urn:x-opensiddur:text:bible:psalms/79/7",
+                words("שְׁפֹךְ חֲמָתְךָ"),
+                "Erev Rosh Hashana",
+            )
+        )
         self.assertIn("Erev Rosh Hashana", found.scopes())
-        for bad in ("misquoted:\n  - opens: א\n    verse: urn:x-opensiddur:text:prayer:x\n    note: n\n",
-                    "misquoted:\n  - opens: א\n    verse: urn:x-opensiddur:text:bible:psalms/1/1\n"):
+        for bad in (
+            "misquoted:\n  - opens: א\n    verse: urn:x-opensiddur:text:prayer:x\n    note: n\n",
+            "misquoted:\n  - opens: א\n    verse: urn:x-opensiddur:text:bible:psalms/1/1\n",
+        ):
             with self.assertRaises(EquivalentsError, msg=bad):
                 equivalents(bad)
 
@@ -159,11 +203,14 @@ texts:
             equivalents("joins:\n  - opens: ''\n")
         # A string for ``with`` would be read letter by letter: a run in every block.
         with self.assertRaises(EquivalentsError):
-            equivalents("texts:\n  - opens: אבג\n    with: דהו\n    urn: urn:x-opensiddur:text:prayer:x\n")
+            equivalents(
+                "texts:\n  - opens: אבג\n    with: דהו\n    urn: urn:x-opensiddur:text:prayer:x\n"
+            )
 
 
 class TestEnds(unittest.TestCase):
     """A choice that names the words its text ends with (the Selichot's full Kaddish)."""
+
     TABLE = """
 texts:
   - opens: יתגדל ויתקדש
@@ -173,18 +220,28 @@ texts:
 
     def test_only_a_block_with_the_words_is_the_text(self):
         table = equivalents(self.TABLE)
-        self.assertIsNotNone(table.choice("L", words("יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ עֹשֶׂה שָׁלוֹם בִּמְרוֹמָיו")))
+        self.assertIsNotNone(
+            table.choice("L", words("יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ עֹשֶׂה שָׁלוֹם בִּמְרוֹמָיו"))
+        )
         self.assertIsNone(table.choice("L", words("יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ רַבָּא")))
 
     def test_the_text_ends_after_the_phrase_its_words_end(self):
         (choice,) = equivalents(self.TABLE).texts
-        phrases = [words("יִתְגַּדַּל וְיִתְקַדַּשׁ"), words("עֹשֶׂה שָׁלוֹם"), words("בִּמְרוֹמָיו"), words("אַחֵר")]
+        phrases = [
+            words("יִתְגַּדַּל וְיִתְקַדַּשׁ"),
+            words("עֹשֶׂה שָׁלוֹם"),
+            words("בִּמְרוֹמָיו"),
+            words("אַחֵר"),
+        ]
         self.assertEqual(choice.end(phrases), 3)
-        self.assertIsNone(choice.end(phrases[:3]))  # the block ends with them: nothing to cut
+        self.assertIsNone(
+            choice.end(phrases[:3])
+        )  # the block ends with them: nothing to cut
 
 
 class TestKaddishChoices(unittest.TestCase):
     """Each Kaddish whole, told apart by its ending and the words it has."""
+
     TABLE = """
 texts:
   - opens: יתגדל ויתקדש
@@ -210,18 +267,26 @@ joins:
     def test_the_kaddish_that_reaches_furthest_with_its_words(self):
         self.assertEqual(self.choice(self.HALF), "chatzi")
         self.assertEqual(self.choice(self.HALF + self.PEACE), "yatom")
-        self.assertEqual(self.choice(self.HALF + " תִּתְקַבֵּל צְלוֹתְהוֹן" + self.PEACE), "shalem")
+        self.assertEqual(
+            self.choice(self.HALF + " תִּתְקַבֵּל צְלוֹתְהוֹן" + self.PEACE), "shalem"
+        )
 
     def test_a_part_joins_only_a_kaddish(self):
         table = equivalents(self.TABLE)
-        self.assertTrue(table.joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא"), words("יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ")))
-        self.assertFalse(table.joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא"), words("בָּרְכוּ אֶת יְהֹוָה")))
+        self.assertTrue(
+            table.joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא"), words("יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ"))
+        )
+        self.assertFalse(
+            table.joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא"), words("בָּרְכוּ אֶת יְהֹוָה"))
+        )
         self.assertFalse(table.joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא")))
 
     def test_a_kaddish_running_on_at_the_end_of_the_block_before(self):
         # Ashrei, and the half Kaddish after it in the same block.
         before = words("אַשְׁרֵי יוֹשְׁבֵי בֵיתֶךָ הַלְלוּיָהּ יִתְגַּדַּל וְיִתְקַדַּשׁ שְׁמֵהּ")
-        self.assertTrue(equivalents(self.TABLE).joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא"), before))
+        self.assertTrue(
+            equivalents(self.TABLE).joins_previous("L", words("יְהֵא שְׁמֵהּ רַבָּא"), before)
+        )
 
 
 if __name__ == "__main__":

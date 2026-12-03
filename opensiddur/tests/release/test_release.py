@@ -67,7 +67,10 @@ class ReleaseSandbox:
         self.sub_b_remote = tmp / "remotes" / "sub-b.git"
         self.main = tmp / "main"
 
-        for remote, branch in ((self.sub_a_remote, "master"), (self.sub_b_remote, "main")):
+        for remote, branch in (
+            (self.sub_a_remote, "master"),
+            (self.sub_b_remote, "main"),
+        ):
             work = tmp / f"{remote.stem}-work"
             _init_repo(work)
             if branch != "main":
@@ -76,7 +79,9 @@ class ReleaseSandbox:
             _commit_all(work, "Initial commit")
             subprocess.run(
                 ["git", "init", "-q", "--bare", "-b", branch, str(remote)],
-                check=True, capture_output=True, text=True,
+                check=True,
+                capture_output=True,
+                text=True,
             )
             _git("push", "-q", str(remote), branch, cwd=work)
 
@@ -84,13 +89,25 @@ class ReleaseSandbox:
         (self.main / "pyproject.toml").write_text(PYPROJECT)
         (self.main / "CHANGELOG.md").write_text(CHANGELOG)
         _git(
-            "-c", "protocol.file.allow=always",
-            "submodule", "add", "-b", "master", str(self.sub_a_remote), "sub-a",
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-b",
+            "master",
+            str(self.sub_a_remote),
+            "sub-a",
             cwd=self.main,
         )
         _git(
-            "-c", "protocol.file.allow=always",
-            "submodule", "add", "-b", "main", str(self.sub_b_remote), "sub-b",
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-b",
+            "main",
+            str(self.sub_b_remote),
+            "sub-b",
             cwd=self.main,
         )
         _commit_all(self.main, "Initial commit")
@@ -98,7 +115,9 @@ class ReleaseSandbox:
         origin = tmp / "remotes" / "main.git"
         subprocess.run(
             ["git", "init", "-q", "--bare", "-b", "main", str(origin)],
-            check=True, capture_output=True, text=True,
+            check=True,
+            capture_output=True,
+            text=True,
         )
         _git("remote", "add", "origin", str(origin), cwd=self.main)
         _git("config", "protocol.file.allow", "always", cwd=self.main)
@@ -111,7 +130,11 @@ class ReleaseSandbox:
         _commit_all(work, "An upstream update")
         _git("push", "-q", str(remote), branch, cwd=work)
         return subprocess.run(
-            ["git", "rev-parse", branch], cwd=work, check=True, capture_output=True, text=True
+            ["git", "rev-parse", branch],
+            cwd=work,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
 
     def repository(self, dry_run: bool = False) -> Repository:
@@ -139,7 +162,11 @@ class TestReleaseDryRun(unittest.TestCase):
 
         origin = self.sandbox.tmp / "remotes" / "main.git"
         tags = subprocess.run(
-            ["git", "tag", "--list"], cwd=origin, check=True, capture_output=True, text=True
+            ["git", "tag", "--list"],
+            cwd=origin,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout
         self.assertEqual(tags.strip(), "")
 
@@ -180,7 +207,9 @@ class TestReleaseReal(unittest.TestCase):
         plan = release(repo, publish=False)
 
         self.assertEqual(plan.version, Version(0, 2, 0))
-        self.assertIn('version = "0.2.0"', (self.sandbox.main / "pyproject.toml").read_text())
+        self.assertIn(
+            'version = "0.2.0"', (self.sandbox.main / "pyproject.toml").read_text()
+        )
 
         changelog = (self.sandbox.main / "CHANGELOG.md").read_text()
         self.assertIn("## [0.2.0]", changelog)
@@ -189,13 +218,20 @@ class TestReleaseReal(unittest.TestCase):
 
         origin = self.sandbox.tmp / "remotes" / "main.git"
         tags = subprocess.run(
-            ["git", "tag", "--list"], cwd=origin, check=True, capture_output=True, text=True
+            ["git", "tag", "--list"],
+            cwd=origin,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout
         self.assertIn("v0.2.0", tags)
 
         sub_a_pointer = subprocess.run(
             ["git", "rev-parse", "HEAD:sub-a"],
-            cwd=self.sandbox.main, check=True, capture_output=True, text=True,
+            cwd=self.sandbox.main,
+            check=True,
+            capture_output=True,
+            text=True,
         ).stdout.strip()
         self.assertEqual(sub_a_pointer, new_head)
 
@@ -207,13 +243,23 @@ class TestReleaseReal(unittest.TestCase):
 
         self.assertEqual(plan.version, Version(0, 2, 0))
         # The tag is the release; the branch goes on as the development of the next.
-        tagged = subprocess.run(["git", "show", "v0.2.0:pyproject.toml"], cwd=self.sandbox.main,
-                                check=True, capture_output=True, text=True).stdout
+        tagged = subprocess.run(
+            ["git", "show", "v0.2.0:pyproject.toml"],
+            cwd=self.sandbox.main,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
         self.assertIn('version = "0.2.0"', tagged)
         self.assertIn('version = "0.3.0.dev0"', pyproject.read_text())
         origin = self.sandbox.tmp / "remotes" / "main.git"
-        pushed = subprocess.run(["git", "show", "main:pyproject.toml"], cwd=origin,
-                                check=True, capture_output=True, text=True).stdout
+        pushed = subprocess.run(
+            ["git", "show", "main:pyproject.toml"],
+            cwd=origin,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
         self.assertIn('version = "0.3.0.dev0"', pushed)
 
     def test_a_patch_release_from_a_development_version_leaves_it(self):
@@ -221,18 +267,27 @@ class TestReleaseReal(unittest.TestCase):
         pyproject = self.sandbox.main / "pyproject.toml"
         pyproject.write_text(PYPROJECT.replace('"0.1.0"', '"0.2.0.dev0"'))
         _commit_all(self.sandbox.main, "Begin 0.2.0.dev0")
-        plan = release(self.sandbox.repository(dry_run=False), level="patch", publish=False)
+        plan = release(
+            self.sandbox.repository(dry_run=False), level="patch", publish=False
+        )
 
         self.assertEqual(plan.version, Version(0, 1, 1))
-        tagged = subprocess.run(["git", "show", "v0.1.1:pyproject.toml"], cwd=self.sandbox.main,
-                                check=True, capture_output=True, text=True).stdout
+        tagged = subprocess.run(
+            ["git", "show", "v0.1.1:pyproject.toml"],
+            cwd=self.sandbox.main,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
         self.assertIn('version = "0.1.1"', tagged)
         self.assertIn('version = "0.2.0.dev0"', pyproject.read_text())
 
     def test_a_release_from_a_release_version_leaves_it(self):
         """A patch release, cut from the last release's tag, is not followed by development."""
         release(self.sandbox.repository(dry_run=False), level="patch", publish=False)
-        self.assertIn('version = "0.1.1"', (self.sandbox.main / "pyproject.toml").read_text())
+        self.assertIn(
+            'version = "0.1.1"', (self.sandbox.main / "pyproject.toml").read_text()
+        )
 
     def test_refuses_to_reuse_an_existing_tag(self):
         # Simulate the version the release would compute (0.1.0 -> 0.2.0, the default minor

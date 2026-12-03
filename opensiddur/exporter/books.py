@@ -1,4 +1,4 @@
-""" Build the electronic book (HTML) and the printed one (PDF) for every settings file in a
+"""Build the electronic book (HTML) and the printed one (PDF) for every settings file in a
 settings directory.
 
 The settings directory (opensiddur-projects/settings/) has one subdirectory per book, named for
@@ -70,12 +70,12 @@ class BookResult:
 
 
 def default_settings_directory(project_directory: Path) -> Path:
-    """ The settings directory is a sibling of the project directory. """
+    """The settings directory is a sibling of the project directory."""
     return project_directory.parent / "settings"
 
 
 def discover(settings_directory: Path) -> list[Path]:
-    """ Every settings file under the directory, in name order.
+    """Every settings file under the directory, in name order.
 
     Includes files that are not where a book's settings belong (directly in the settings
     directory, or nested deeper than a book's subdirectory), so that `check` reports them
@@ -87,7 +87,7 @@ def discover(settings_directory: Path) -> list[Path]:
 
 
 def book_name(settings_file: Path, settings_directory: Path) -> str:
-    """ <book>/<settings>, e.g. chumash-opensiddur-he/annual. """
+    """<book>/<settings>, e.g. chumash-opensiddur-he/annual."""
     return settings_file.relative_to(settings_directory).with_suffix("").as_posix()
 
 
@@ -100,7 +100,7 @@ def output_name(name: str, suffix: str | None = None, extension: str = "pdf") ->
 
 
 def _check_fonts(settings: SettingsYaml) -> str | None:
-    """ Every font chain the book is typeset with, defaults included, has an installed font.
+    """Every font chain the book is typeset with, defaults included, has an installed font.
 
     Settings validation checks only the chains a file names, and skips even those when
     fontconfig is unavailable; here, a chain nothing on this machine can set is an error,
@@ -116,13 +116,17 @@ def _check_fonts(settings: SettingsYaml) -> str | None:
     return None
 
 
-def check(settings_file: Path, settings_directory: Path, project_directory: Path) -> BookResult:
-    """ Validate a settings file and the book it names, without building anything. """
+def check(
+    settings_file: Path, settings_directory: Path, project_directory: Path
+) -> BookResult:
+    """Validate a settings file and the book it names, without building anything."""
     name = book_name(settings_file, settings_directory)
     result = BookResult(settings_file=settings_file, name=name)
     if name.count("/") != 1:
-        result.error = ("misplaced: a book's settings files go in its own subdirectory, "
-                        "settings/<book>/<settings>.yaml")
+        result.error = (
+            "misplaced: a book's settings files go in its own subdirectory, "
+            "settings/<book>/<settings>.yaml"
+        )
         return result
     try:
         settings = read_settings(settings_file, project_directory=project_directory)
@@ -133,11 +137,15 @@ def check(settings_file: Path, settings_directory: Path, project_directory: Path
         result.error = f"unreadable settings: {e}"
         return result
     if settings.book is None:
-        result.error = "no `book:` key; every file in the settings directory must name its book"
+        result.error = (
+            "no `book:` key; every file in the settings directory must name its book"
+        )
         return result
     if settings.requires_processor is None:
-        result.error = ("no `requires_processor:` key; every book must declare the "
-                        "opensiddur-processor versions that build it, such as `>=0.7.0`")
+        result.error = (
+            "no `requires_processor:` key; every book must declare the "
+            "opensiddur-processor versions that build it, such as `>=0.7.0`"
+        )
         return result
     result.book = settings.book
     result.formats = tuple(settings.formats)
@@ -146,8 +154,8 @@ def check(settings_file: Path, settings_directory: Path, project_directory: Path
 
 
 def read_raw(settings_file: Path) -> dict:
-    """ A settings file's YAML, unvalidated. Raises OSError or yaml.YAMLError if it cannot be
-    read, and TypeError if it is not a mapping. """
+    """A settings file's YAML, unvalidated. Raises OSError or yaml.YAMLError if it cannot be
+    read, and TypeError if it is not a mapping."""
     with open(settings_file, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     if not isinstance(data, dict):
@@ -156,7 +164,7 @@ def read_raw(settings_file: Path) -> dict:
 
 
 def buildable(settings_file: Path) -> bool:
-    """ Whether this processor meets the `requires_processor:` a settings file declares.
+    """Whether this processor meets the `requires_processor:` a settings file declares.
 
     Read from the YAML before it is validated: a book that waits for a newer processor usually
     uses a key this one refuses. A file whose requirement cannot be read counts as buildable,
@@ -171,7 +179,7 @@ def buildable(settings_file: Path) -> bool:
 
 
 def _check_logo(settings: SettingsYaml, settings_file: Path) -> str | None:
-    """ Why the distribution notice's logo cannot be set, or None if it can. """
+    """Why the distribution notice's logo cannot be set, or None if it can."""
     notice = notices.distribution_notice(settings.distribution)
     if notice is None:
         return None
@@ -202,7 +210,7 @@ def build(
     suffix: str | None = None,
     formats: tuple[str, ...] | None = None,
 ) -> BookResult:
-    """ Compile and render one book, in each of `formats` its settings list (default: all of
+    """Compile and render one book, in each of `formats` its settings list (default: all of
     those). A format asked for that the settings do not list is skipped, not failed.
 
     The compiler and output stages run as subprocesses: each book gets fresh linear data,
@@ -220,18 +228,37 @@ def build(
     common = ["-s", str(settings_file), "--project-directory", str(project_directory)]
     stages = {
         "pdf": ([], "opensiddur.exporter.pdf.pdf", "typesetting"),
-        "html": (["--destination", "electronic"], "opensiddur.exporter.html.html", "rendering"),
+        "html": (
+            ["--destination", "electronic"],
+            "opensiddur.exporter.html.html",
+            "rendering",
+        ),
     }
-    with tempfile.TemporaryDirectory() as temp, open(log_file, "w", encoding="utf-8") as log:
+    with (
+        tempfile.TemporaryDirectory() as temp,
+        open(log_file, "w", encoding="utf-8") as log,
+    ):
         for extension in (f for f in requested if f in result.formats):
             compile_options, stage, doing = stages[extension]
             compiled = Path(temp) / f"compiled-{extension}.xml"
             output = output_directory / output_name(result.name, suffix, extension)
-            if not _run([sys.executable, "-m", "opensiddur.exporter.compiler",
-                         "-o", str(compiled), *compile_options, *common], log):
+            if not _run(
+                [
+                    sys.executable,
+                    "-m",
+                    "opensiddur.exporter.compiler",
+                    "-o",
+                    str(compiled),
+                    *compile_options,
+                    *common,
+                ],
+                log,
+            ):
                 result.error = f"compilation failed; see {log_file}"
                 return result
-            if not _run([sys.executable, "-m", stage, str(compiled), str(output), *common], log):
+            if not _run(
+                [sys.executable, "-m", stage, str(compiled), str(output), *common], log
+            ):
                 result.error = f"{doing} failed; see {log_file}"
                 return result
             setattr(result, f"output_{extension}", output)
@@ -253,14 +280,19 @@ def _report(results: list[BookResult]) -> None:
     print(f"{len(results) - failed} of {len(results)} books ok")
 
 
-def _select(settings_files: list[Path], settings_directory: Path, names: list[str]) -> list[Path]:
-    """ The settings files named: a book (chumash-opensiddur-he) selects all its settings, or one
-    (chumash-opensiddur-he/annual). """
+def _select(
+    settings_files: list[Path], settings_directory: Path, names: list[str]
+) -> list[Path]:
+    """The settings files named: a book (chumash-opensiddur-he) selects all its settings, or one
+    (chumash-opensiddur-he/annual)."""
     selected: list[Path] = []
     for name in names:
-        matches = [p for p in settings_files
-                   if book_name(p, settings_directory) == name
-                   or book_name(p, settings_directory).startswith(f"{name}/")]
+        matches = [
+            p
+            for p in settings_files
+            if book_name(p, settings_directory) == name
+            or book_name(p, settings_directory).startswith(f"{name}/")
+        ]
         if not matches:
             raise LookupError(name)
         selected.extend(p for p in matches if p not in selected)
@@ -270,51 +302,98 @@ def _select(settings_files: list[Path], settings_directory: Path, names: list[st
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build a PDF for every settings file in the settings directory. "
-                    "The reference database must be built first (python -m opensiddur.exporter.refdb).")
-    parser.add_argument("names", nargs="*",
-                        help="Build only these: a book (chumash-opensiddur-he) or one of its settings (chumash-opensiddur-he/annual). "
-                             "Default: all.")
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY,
-                        help="Base directory containing project subdirectories "
-                             "(default: <repo>/opensiddur-projects/project).")
-    parser.add_argument("--settings-directory", type=Path, default=None,
-                        help="Directory of book settings (default: settings/ beside the project directory).")
-    parser.add_argument("--output-directory", "-o", type=Path, default=Path("books"),
-                        help="Where to write the PDFs and per-book logs (default: ./books).")
-    parser.add_argument("--suffix", default=None,
-                        help="Appended to each output's name, e.g. the release tag: chumash-opensiddur-he-annual-v20261201.pdf.")
-    parser.add_argument("--format", dest="formats", action="append", choices=FORMATS,
-                        help="Build only this format, pdf or html (the electronic book), for "
-                             "the books whose settings list it. Repeatable. "
-                             "Default: each book's own `formats:`.")
+        "The reference database must be built first (python -m opensiddur.exporter.refdb)."
+    )
+    parser.add_argument(
+        "names",
+        nargs="*",
+        help="Build only these: a book (chumash-opensiddur-he) or one of its settings (chumash-opensiddur-he/annual). "
+        "Default: all.",
+    )
+    parser.add_argument(
+        "--project-directory",
+        type=Path,
+        default=PROJECT_DIRECTORY,
+        help="Base directory containing project subdirectories "
+        "(default: <repo>/opensiddur-projects/project).",
+    )
+    parser.add_argument(
+        "--settings-directory",
+        type=Path,
+        default=None,
+        help="Directory of book settings (default: settings/ beside the project directory).",
+    )
+    parser.add_argument(
+        "--output-directory",
+        "-o",
+        type=Path,
+        default=Path("books"),
+        help="Where to write the PDFs and per-book logs (default: ./books).",
+    )
+    parser.add_argument(
+        "--suffix",
+        default=None,
+        help="Appended to each output's name, e.g. the release tag: chumash-opensiddur-he-annual-v20261201.pdf.",
+    )
+    parser.add_argument(
+        "--format",
+        dest="formats",
+        action="append",
+        choices=FORMATS,
+        help="Build only this format, pdf or html (the electronic book), for "
+        "the books whose settings list it. Repeatable. "
+        "Default: each book's own `formats:`.",
+    )
     action = parser.add_mutually_exclusive_group()
-    action.add_argument("--check", action="store_true",
-                        help="Only validate the settings, the books they name and their fonts; build nothing.")
-    action.add_argument("--list", action="store_true",
-                        help="Print the names of the settings files (e.g. chumash-opensiddur-he/annual) as a JSON list, "
-                             "leaving out those whose requires_processor this processor does not meet; "
-                             "build nothing. The release workflow builds one book per name.")
-    action.add_argument("--formats", dest="list_formats", action="store_true",
-                        help="Print the formats one settings file lists (e.g. [\"html\"]) as JSON; "
-                             "build nothing. The release workflow builds only those.")
+    action.add_argument(
+        "--check",
+        action="store_true",
+        help="Only validate the settings, the books they name and their fonts; build nothing.",
+    )
+    action.add_argument(
+        "--list",
+        action="store_true",
+        help="Print the names of the settings files (e.g. chumash-opensiddur-he/annual) as a JSON list, "
+        "leaving out those whose requires_processor this processor does not meet; "
+        "build nothing. The release workflow builds one book per name.",
+    )
+    action.add_argument(
+        "--formats",
+        dest="list_formats",
+        action="store_true",
+        help='Print the formats one settings file lists (e.g. ["html"]) as JSON; '
+        "build nothing. The release workflow builds only those.",
+    )
     args = parser.parse_args(argv)
 
     project_directory = args.project_directory.resolve()
-    settings_directory = (args.settings_directory or default_settings_directory(project_directory)).resolve()
+    settings_directory = (
+        args.settings_directory or default_settings_directory(project_directory)
+    ).resolve()
     settings_files = discover(settings_directory)
     if args.names:
         try:
             settings_files = _select(settings_files, settings_directory, args.names)
         except LookupError as e:
-            parser.error(f"no book or settings file named {e.args[0]} in {settings_directory}")
+            parser.error(
+                f"no book or settings file named {e.args[0]} in {settings_directory}"
+            )
     if args.list:
-        print(json.dumps([book_name(f, settings_directory) for f in settings_files
-                          if buildable(f)]))
+        print(
+            json.dumps(
+                [
+                    book_name(f, settings_directory)
+                    for f in settings_files
+                    if buildable(f)
+                ]
+            )
+        )
         return 0
     if args.list_formats:
         if len(settings_files) != 1:
-            parser.error("--formats needs exactly one settings file, "
-                         f"not {len(settings_files)}")
+            parser.error(
+                f"--formats needs exactly one settings file, not {len(settings_files)}"
+            )
         result = check(settings_files[0], settings_directory, project_directory)
         if not result.ok:
             print(f"FAILED  {result.name}: {result.error}", file=sys.stderr)
@@ -326,14 +405,24 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.check:
-        results = [check(f, settings_directory, project_directory) for f in settings_files]
+        results = [
+            check(f, settings_directory, project_directory) for f in settings_files
+        ]
     else:
         args.output_directory.mkdir(parents=True, exist_ok=True)
         output_directory = args.output_directory.resolve()
         formats = tuple(dict.fromkeys(args.formats)) if args.formats else None
-        results = [build(f, settings_directory, project_directory, output_directory, args.suffix,
-                         formats)
-                   for f in settings_files]
+        results = [
+            build(
+                f,
+                settings_directory,
+                project_directory,
+                output_directory,
+                args.suffix,
+                formats,
+            )
+            for f in settings_files
+        ]
     _report(results)
     return 0 if all(r.ok for r in results) else 1
 

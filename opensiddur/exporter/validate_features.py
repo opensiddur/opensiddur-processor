@@ -24,10 +24,12 @@ from opensiddur.exporter.feature_registry import check_fs_element
 
 _TEI_FS = f"{{{TEI_NS}}}fs"
 _J_DECLARE = f"{{{JLPTEI_NAMESPACE}}}declare"
-_J_CONDITIONS = frozenset({
-    f"{{{JLPTEI_NAMESPACE}}}conditional",
-    f"{{{JLPTEI_NAMESPACE}}}condition",
-})
+_J_CONDITIONS = frozenset(
+    {
+        f"{{{JLPTEI_NAMESPACE}}}conditional",
+        f"{{{JLPTEI_NAMESPACE}}}condition",
+    }
+)
 
 
 def settings_problems(path: Path) -> Iterator[tuple[int, str]]:
@@ -54,7 +56,9 @@ def settings_problems(path: Path) -> Iterator[tuple[int, str]]:
 
 def validate(project_directory: Path, projects: list[str] | None = None) -> int:
     """Report every violation under the project directory; the number found."""
-    roots = [project_directory / p for p in projects] if projects else [project_directory]
+    roots = (
+        [project_directory / p for p in projects] if projects else [project_directory]
+    )
     found = 0
     for root in roots:
         if not root.is_dir():
@@ -63,22 +67,31 @@ def validate(project_directory: Path, projects: list[str] | None = None) -> int:
             continue
         for path in sorted(root.rglob("*.xml")):
             for line, problem in settings_problems(path):
-                print(f"{path.relative_to(project_directory).as_posix()}:{line}: {problem}")
+                print(
+                    f"{path.relative_to(project_directory).as_posix()}:{line}: {problem}"
+                )
                 found += 1
     return found
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("projects", nargs="*",
-                        help="Check only these projects. Default: all.")
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY,
-                        help="Base directory containing project subdirectories.")
+    parser.add_argument(
+        "projects", nargs="*", help="Check only these projects. Default: all."
+    )
+    parser.add_argument(
+        "--project-directory",
+        type=Path,
+        default=PROJECT_DIRECTORY,
+        help="Base directory containing project subdirectories.",
+    )
     args = parser.parse_args(argv)
     found = validate(args.project_directory, args.projects)
     if found:
-        print(f"{found} setting(s) break the registry (opensiddur/exporter/features.yaml)",
-              file=sys.stderr)
+        print(
+            f"{found} setting(s) break the registry (opensiddur/exporter/features.yaml)",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

@@ -1,4 +1,4 @@
-""" Escaping literal text for LaTeX.
+"""Escaping literal text for LaTeX.
 
 Shared by everything that puts user-supplied strings — running-head templates,
 section separators, conditional markers — into the emitted document.

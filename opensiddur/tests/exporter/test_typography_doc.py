@@ -62,7 +62,9 @@ class TestEverySettingIsDocumented(unittest.TestCase):
         """Written in full, so that searching the document for the key you have
         in your settings file finds it."""
         missing = [
-            path for path in _setting_paths(TypographyConfig) if f"`{path}`" not in self.doc
+            path
+            for path in _setting_paths(TypographyConfig)
+            if f"`{path}`" not in self.doc
         ]
         self.assertEqual(
             missing,
@@ -78,7 +80,9 @@ class TestEverySettingIsDocumented(unittest.TestCase):
             for role in Styles.model_fields
             if f"styles.{role}" not in self.doc
         ]
-        self.assertEqual(missing, [], "roles missing from doc/typography.md: " + ", ".join(missing))
+        self.assertEqual(
+            missing, [], "roles missing from doc/typography.md: " + ", ".join(missing)
+        )
 
     def test_every_style_attribute_is_documented(self):
         for attribute in TextStyle.model_fields:

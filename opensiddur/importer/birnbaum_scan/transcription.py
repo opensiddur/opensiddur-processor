@@ -22,6 +22,7 @@ about how he sets two Torah portions, with no word to substitute. A value that d
 look like a short run of pointed Hebrew is treated as a comment: the positional stands,
 and the comment is reported so the reading can record it.
 """
+
 import re
 from dataclasses import dataclass, field
 
@@ -57,6 +58,7 @@ def _templates(text: str):
             return
         start = text.find(TEMPLATE_OPEN, i)
 
+
 #: A value is a reading if it is short and made of Hebrew letters, points and separators.
 READING = re.compile(r"^[֐-׿\u200f\s/\[\]|,.;׳״־-]+$")
 MAX_READING_WORDS = 4
@@ -65,6 +67,7 @@ MAX_READING_WORDS = 4
 @dataclass
 class Resolution:
     """The resolved text, and what was set aside to get it."""
+
     text: str
     comments: list[str] = field(default_factory=list)
     substitutions: list[tuple[str, str]] = field(default_factory=list)
@@ -167,7 +170,11 @@ def section(page_text: str, name: str) -> str | None:
     slice error. Close only on the end tag that names this span.
     """
     m = re.search(
-        r"<קטע התחלה=" + re.escape(name) + r"/>(.*?)<קטע סוף=" + re.escape(name) + r"/>",
+        r"<קטע התחלה="
+        + re.escape(name)
+        + r"/>(.*?)<קטע סוף="
+        + re.escape(name)
+        + r"/>",
         page_text,
         re.S,
     )
@@ -201,8 +208,10 @@ SKIP_SUFFIXES = (" מקור", " מקורות")
 #: rather than guessed: the first is a rename, the second a typo corrected in the
 #: foundation page and left standing in the page that transcludes it.
 RENAMED_SPANS = {
-    ("קידוש והבדלה וסעודות שבת ויום טוב", "ברכת המבדיל בין קודש לקודש"):
-        "ברכת המבדיל בין קודש לקודש הכל",
+    (
+        "קידוש והבדלה וסעודות שבת ויום טוב",
+        "ברכת המבדיל בין קודש לקודש",
+    ): "ברכת המבדיל בין קודש לקודש הכל",
     ("קריאת התורה", "ואתם הדבקים"): "ואתם הדבקים מילים",
     ("ברכות השחר וקרבנות", "הוראה לתפילה פני שמתעטפים בטלית"): (
         "הוראה לתפילה לפני שמתעטפים בטלית"
@@ -236,6 +245,7 @@ INNERMOST = re.compile(r"\{\{([^{}|]*)(?:\|([^{}]*))?\}\}")
 
 def _evaluate_templates(text: str) -> str:
     """Collapse templates from the inside out, keeping what the work itself sets."""
+
     def _one(match: re.Match) -> str:
         name, body = match.group(1).strip(), match.group(2) or ""
         if name == "ש":  # an explicit line break
@@ -324,7 +334,9 @@ def _cli(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--scan-offset", type=int, default=25, help="scan leaf = printed page + this."
     )
-    parser.add_argument("--stdout", action="store_true", help="Print instead of writing.")
+    parser.add_argument(
+        "--stdout", action="store_true", help="Print instead of writing."
+    )
     parser.add_argument(
         "--allow-missing",
         action="store_true",
@@ -343,6 +355,7 @@ def _cli(argv: list[str] | None = None) -> int:
     for printed in args.pages:
         page_file = book / "text" / f"{printed + args.scan_offset:03d}.txt"
         sliced = page_slice(page_file.read_text(encoding="utf-8"), load)
+
         def report(message: str, printed=printed) -> None:
             print(f"{printed}: {message}", file=sys.stderr)
 
@@ -359,7 +372,9 @@ def _cli(argv: list[str] | None = None) -> int:
         if args.stdout:
             print(sliced.text)
         else:
-            (out_dir / f"{printed}.txt").write_text(sliced.text + "\n", encoding="utf-8")
+            (out_dir / f"{printed}.txt").write_text(
+                sliced.text + "\n", encoding="utf-8"
+            )
             report(f"{len(sliced.text.split())} words -> {out_dir}/{printed}.txt")
     return status
 

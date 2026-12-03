@@ -149,7 +149,10 @@ def read_wlc_chapter(book_path: Path, chapter: int) -> list[tuple[int, str]]:
     verses: list[tuple[int, list[str]]] = []
     current: list[str] | None = None
     for element in tree.iter():
-        if etree.QName(element).localname == "milestone" and element.get("unit") == "verse":
+        if (
+            etree.QName(element).localname == "milestone"
+            and element.get("unit") == "verse"
+        ):
             urn = element.get("corresp", "")
             _, _, reference = urn.partition("text:bible:")
             parts = reference.split("/")
@@ -170,7 +173,9 @@ def read_wlc_chapter(book_path: Path, chapter: int) -> list[tuple[int, str]]:
     return [(n, "".join(parts)) for n, parts in verses]
 
 
-def verse_offsets(section_text: str, wlc_verses: list[tuple[int, str]]) -> dict[int, int]:
+def verse_offsets(
+    section_text: str, wlc_verses: list[tuple[int, str]]
+) -> dict[int, int]:
     """Map verse number -> offset in ``section_text`` where that verse begins.
 
     The haggadah text is WLC with at most a letter or two of orthographic drift, so a character
@@ -268,12 +273,16 @@ def regenerate(project_dir: Path, targets: dict[str, int]) -> list[BiblicalSecti
         if slug not in texts:
             raise SystemExit(f"no section {slug} in the compilation")
         sections.append(
-            build_section(slug, "psalms", chapter, texts[slug], read_wlc_chapter(wlc, chapter))
+            build_section(
+                slug, "psalms", chapter, texts[slug], read_wlc_chapter(wlc, chapter)
+            )
         )
     return sections
 
 
-def write_verse_anchors(sections: list[BiblicalSection], path: Path | None = None) -> Path:
+def write_verse_anchors(
+    sections: list[BiblicalSection], path: Path | None = None
+) -> Path:
     target = path or VERSE_ANCHORS_FILE
     payload = {
         "_comment": [
@@ -291,14 +300,20 @@ def write_verse_anchors(sections: list[BiblicalSection], path: Path | None = Non
                 "book": section.book,
                 "chapter": section.chapter,
                 "verses": [
-                    {"n": verse.n, "before_text": verse.before_text, "after_text": verse.after_text}
+                    {
+                        "n": verse.n,
+                        "before_text": verse.before_text,
+                        "after_text": verse.after_text,
+                    }
                     for verse in section.verses
                 ],
             }
             for section in sections
         ],
     }
-    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    target.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     return target
 
 

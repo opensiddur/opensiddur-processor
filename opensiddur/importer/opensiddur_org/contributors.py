@@ -49,7 +49,9 @@ ROLE_KEYS: tuple[tuple[str, str, str], ...] = (
 #: text; a translator made the translation. Anything else is credited everywhere.
 RESP_COLUMN_ROLES: dict[str, frozenset[str]] = {
     "trl": frozenset({"translation", "adaptation"}),
-    "trc": frozenset({"source", "transliteration", "hebraization", "reconstruction", ""}),
+    "trc": frozenset(
+        {"source", "transliteration", "hebraization", "reconstruction", ""}
+    ),
 }
 
 
@@ -82,7 +84,8 @@ class Credits:
         return tuple(
             credit
             for credit in self.responsibilities
-            if credit.key not in RESP_COLUMN_ROLES or role in RESP_COLUMN_ROLES[credit.key]
+            if credit.key not in RESP_COLUMN_ROLES
+            or role in RESP_COLUMN_ROLES[credit.key]
         )
 
 
@@ -163,10 +166,16 @@ def post_credits(post: Post, contributors: Contributors) -> Credits:
             continue
         key, resp = role
         credit = Credit(key=key, resp=resp, name=name, slug=slug)
-        target = responsibilities if contributors.is_active(coauthor.profile_slug) else source_responsibilities
+        target = (
+            responsibilities
+            if contributors.is_active(coauthor.profile_slug)
+            else source_responsibilities
+        )
         if credit not in target:
             target.append(credit)
-    return Credits(tuple(responsibilities), tuple(authors), tuple(source_responsibilities))
+    return Credits(
+        tuple(responsibilities), tuple(authors), tuple(source_responsibilities)
+    )
 
 
 def registered_contributors(registry_directory: Path = REGISTRY_DIRECTORY) -> set[str]:
@@ -185,7 +194,10 @@ def candidate_line(credit: Credit) -> str:
     """A ``contributor.jsonl`` line for a person not yet registered, for review. Directional
     marks the site leaves after a name in another script are dropped from the label."""
     label = strip_bidi_formatting(credit.name).strip()
-    return json.dumps({"urn": credit.urn, "status": "canonical", "label_en": label}, ensure_ascii=False)
+    return json.dumps(
+        {"urn": credit.urn, "status": "canonical", "label_en": label},
+        ensure_ascii=False,
+    )
 
 
 def unregistered(credits: Credits, registered: set[str]) -> list[Credit]:

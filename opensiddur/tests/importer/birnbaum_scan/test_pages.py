@@ -154,9 +154,7 @@ class FetchTestCase(unittest.TestCase):
     def test_fetches_the_leaf_the_printed_page_resolves_to(self):
         response = FakeResponse(b"\xff\xd8jpeg")
         with mock.patch.object(pages, "http_get", return_value=response) as http_get:
-            path = pages.fetch(
-                81, archive=mock.Mock(), pages_json=self.pages_json
-            )
+            path = pages.fetch(81, archive=mock.Mock(), pages_json=self.pages_json)
         self.assertEqual(b"\xff\xd8jpeg", path.read_bytes())
         self.assertTrue(http_get.call_args.args[1].endswith("/page/n105.jpg"))
         self.assertTrue(response.closed)
@@ -174,12 +172,8 @@ class FetchTestCase(unittest.TestCase):
         cached = pages.image_path(81)
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(b"stale")
-        with mock.patch.object(
-            pages, "http_get", return_value=FakeResponse(b"fresh")
-        ):
-            pages.fetch(
-                81, archive=mock.Mock(), pages_json=self.pages_json, force=True
-            )
+        with mock.patch.object(pages, "http_get", return_value=FakeResponse(b"fresh")):
+            pages.fetch(81, archive=mock.Mock(), pages_json=self.pages_json, force=True)
         self.assertEqual(b"fresh", cached.read_bytes())
 
     def test_an_empty_body_leaves_nothing_behind(self):
@@ -213,9 +207,7 @@ class BandsTestCase(unittest.TestCase):
     def test_one_band_per_slice_in_reading_order(self):
         written = pages.bands(81, count=4, source=self.source)
         self.assertEqual(4, len(written))
-        self.assertEqual(
-            [pages.band_path(81, i) for i in range(4)], written
-        )
+        self.assertEqual([pages.band_path(81, i) for i in range(4)], written)
         self.assertTrue(all(path.is_file() for path in written))
 
     def test_enlarged_by_the_scale(self):
@@ -266,9 +258,15 @@ class CommandLineTestCase(unittest.TestCase):
 
     def _run(self, *arguments):
         output = io.StringIO()
-        with mock.patch.object(pages, "fetch", side_effect=lambda p, **kw: Path(f"/scan/{p}.jpg")) as fetch, \
-             mock.patch.object(pages, "bands", return_value=[Path("/scan/81-1.jpg")]) as bands, \
-             redirect_stdout(output):
+        with (
+            mock.patch.object(
+                pages, "fetch", side_effect=lambda p, **kw: Path(f"/scan/{p}.jpg")
+            ) as fetch,
+            mock.patch.object(
+                pages, "bands", return_value=[Path("/scan/81-1.jpg")]
+            ) as bands,
+            redirect_stdout(output),
+        ):
             self.assertEqual(0, pages.main(list(arguments)))
         return output.getvalue(), fetch, bands
 

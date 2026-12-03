@@ -39,14 +39,22 @@ def require_node(test_case: unittest.TestCase) -> str:
     node = node_executable()
     if node is None:
         if os.environ.get("OPENSIDDUR_REQUIRE_JS") == "1":
-            test_case.fail("Node is required ($OPENSIDDUR_REQUIRE_JS=1) but was not found")
-        test_case.skipTest("Node not found; set $OPENSIDDUR_NODE or put node on the PATH")
+            test_case.fail(
+                "Node is required ($OPENSIDDUR_REQUIRE_JS=1) but was not found"
+            )
+        test_case.skipTest(
+            "Node not found; set $OPENSIDDUR_NODE or put node on the PATH"
+        )
     return node
 
 
-def run_js(node: str, body: str, args: Any = None,
-           scripts: tuple[str, ...] = ("calendar.js", "condition.js"),
-           timeout: float = 60) -> Any:
+def run_js(
+    node: str,
+    body: str,
+    args: Any = None,
+    scripts: tuple[str, ...] = ("calendar.js", "condition.js"),
+    timeout: float = 60,
+) -> Any:
     """Load `scripts` from the assets directory, then run `body` as a function of `args`.
 
     `body` returns a JSON-serialisable value, which is returned decoded.

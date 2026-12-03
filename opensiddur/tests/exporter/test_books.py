@@ -19,7 +19,6 @@ _FONTS = frozenset({"linux libertine o", "freeserif"})
 
 
 class TestBooks(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -31,7 +30,9 @@ class TestBooks(unittest.TestCase):
         for project in ("proj-a", "proj-b"):
             (self.project_dir / project).mkdir(parents=True)
             (self.project_dir / project / "index.xml").write_text("<TEI/>")
-        fonts = patch.object(typography, "_installed_font_families", return_value=_FONTS)
+        fonts = patch.object(
+            typography, "_installed_font_families", return_value=_FONTS
+        )
         fonts.start()
         self.addCleanup(fonts.stop)
 
@@ -42,9 +43,15 @@ class TestBooks(unittest.TestCase):
         return path
 
     def _book(self, name: str, project: str = "proj-a", **extra) -> Path:
-        return self._settings(name, {"book": {"project": project, "file_name": "index.xml"},
-                                     "priority": {"transclusion": [project]},
-                                     "requires_processor": ">=0.1.0", **extra})
+        return self._settings(
+            name,
+            {
+                "book": {"project": project, "file_name": "index.xml"},
+                "priority": {"transclusion": [project]},
+                "requires_processor": ">=0.1.0",
+                **extra,
+            },
+        )
 
     def _check(self, path: Path) -> books.BookResult:
         return books.check(path, self.settings_dir, self.project_dir)
@@ -58,15 +65,22 @@ class TestBooks(unittest.TestCase):
     # ── discovery and naming ────────────────────────────────────────────────
 
     def test_default_settings_directory_is_beside_projects(self):
-        self.assertEqual(books.default_settings_directory(self.project_dir), self.settings_dir)
+        self.assertEqual(
+            books.default_settings_directory(self.project_dir), self.settings_dir
+        )
 
     def test_discover_sorted_yaml_only(self):
         self._book("b/one")
         self._book("a/two")
         self._book("a/one")
         (self.settings_dir / "a" / "README.md").write_text("not a book")
-        self.assertEqual([books.book_name(p, self.settings_dir) for p in books.discover(self.settings_dir)],
-                         ["a/one", "a/two", "b/one"])
+        self.assertEqual(
+            [
+                books.book_name(p, self.settings_dir)
+                for p in books.discover(self.settings_dir)
+            ],
+            ["a/one", "a/two", "b/one"],
+        )
 
     def test_discover_includes_misplaced_files(self):
         self._book("loose")
@@ -78,7 +92,9 @@ class TestBooks(unittest.TestCase):
 
     def test_output_name(self):
         self.assertEqual(books.output_name("humash/annual"), "humash-annual.pdf")
-        self.assertEqual(books.output_name("humash/annual", "v0.5.0"), "humash-annual-v0.5.0.pdf")
+        self.assertEqual(
+            books.output_name("humash/annual", "v0.5.0"), "humash-annual-v0.5.0.pdf"
+        )
 
     # ── check ───────────────────────────────────────────────────────────────
 
@@ -99,41 +115,63 @@ class TestBooks(unittest.TestCase):
         self.assertIn("no `book:` key", result.error)
 
     def test_check_requires_requires_processor(self):
-        result = self._check(self._settings("a/one", {
-            "book": {"project": "proj-a", "file_name": "index.xml"}, "priority": {}}))
+        result = self._check(
+            self._settings(
+                "a/one",
+                {
+                    "book": {"project": "proj-a", "file_name": "index.xml"},
+                    "priority": {},
+                },
+            )
+        )
         self.assertIn("no `requires_processor:` key", result.error)
 
     def test_check_unmet_requirement_fails(self):
-        with patch("opensiddur.exporter.settings.processor_version", return_value="0.6.0"):
+        with patch(
+            "opensiddur.exporter.settings.processor_version", return_value="0.6.0"
+        ):
             result = self._check(self._book("a/one", requires_processor=">=0.7.0"))
-        self.assertIn("requires opensiddur-processor >=0.7.0; this is 0.6.0", result.error)
+        self.assertIn(
+            "requires opensiddur-processor >=0.7.0; this is 0.6.0", result.error
+        )
 
     def test_buildable(self):
         cases = {">=0.7.0": True, ">=0.6.0,<0.7": False, ">=0.8.0": False}
         for requirement, expected in cases.items():
-            with self.subTest(requirement=requirement), \
-                    patch.object(books, "processor_version", return_value="0.7.0"):
+            with (
+                self.subTest(requirement=requirement),
+                patch.object(books, "processor_version", return_value="0.7.0"),
+            ):
                 self.assertEqual(
-                    books.buildable(self._book("a/one", requires_processor=requirement)), expected)
+                    books.buildable(
+                        self._book("a/one", requires_processor=requirement)
+                    ),
+                    expected,
+                )
 
     def test_buildable_dev_version_is_its_release(self):
         with patch.object(books, "processor_version", return_value="0.8.0.dev0"):
-            self.assertTrue(books.buildable(self._book("a/one", requires_processor=">=0.8.0")))
+            self.assertTrue(
+                books.buildable(self._book("a/one", requires_processor=">=0.8.0"))
+            )
 
     def test_buildable_reads_the_requirement_before_validation(self):
-        """ A book waiting for a newer processor usually uses a key this one refuses. """
+        """A book waiting for a newer processor usually uses a key this one refuses."""
         path = self._book("a/one", requires_processor=">=0.8.0", new_setting=True)
         with patch.object(books, "processor_version", return_value="0.7.0"):
             self.assertFalse(books.buildable(path))
 
     def test_buildable_when_the_requirement_cannot_be_read(self):
-        """ Its build is left to fail, and to say why. """
+        """Its build is left to fail, and to say why."""
         unreadable = self.settings_dir / "a" / "bad.yaml"
         unreadable.parent.mkdir(parents=True)
         unreadable.write_text("priority: [unclosed\n")
         with patch.object(books, "processor_version", return_value="0.7.0"):
-            for path in (unreadable, self._settings("a/none", {"priority": {}}),
-                         self._book("a/malformed", requires_processor="0.7")):
+            for path in (
+                unreadable,
+                self._settings("a/none", {"priority": {}}),
+                self._book("a/malformed", requires_processor="0.7"),
+            ):
                 with self.subTest(path=path.name):
                     self.assertTrue(books.buildable(path))
 
@@ -146,8 +184,15 @@ class TestBooks(unittest.TestCase):
         self.assertIn("invalid settings", result.error)
 
     def test_check_missing_file(self):
-        result = self._check(self._settings("a/one", {
-            "book": {"project": "proj-a", "file_name": "missing.xml"}, "priority": {}}))
+        result = self._check(
+            self._settings(
+                "a/one",
+                {
+                    "book": {"project": "proj-a", "file_name": "missing.xml"},
+                    "priority": {},
+                },
+            )
+        )
         self.assertIn("File missing.xml does not exist", result.error)
 
     def test_check_unparseable_yaml(self):
@@ -157,14 +202,20 @@ class TestBooks(unittest.TestCase):
         self.assertIn("unreadable settings", self._check(path).error)
 
     def test_check_default_font_chain_missing(self):
-        """ A default chain is not checked by settings validation, but the book can't be set without it. """
+        """A default chain is not checked by settings validation, but the book can't be set without it."""
         path = self._book("a/one")
-        with patch.object(typography, "_installed_font_families", return_value=frozenset({"freeserif"})):
+        with patch.object(
+            typography,
+            "_installed_font_families",
+            return_value=frozenset({"freeserif"}),
+        ):
             result = self._check(path)
         self.assertIn("font `latin`", result.error)
 
     def test_check_declared_font_chain_missing(self):
-        path = self._book("a/one", typography={"fonts": {"hebrew": ["Nonesuch Hebrew"]}})
+        path = self._book(
+            "a/one", typography={"fonts": {"hebrew": ["Nonesuch Hebrew"]}}
+        )
         self.assertIn("Nonesuch Hebrew", self._check(path).error)
 
     def test_check_without_fontconfig_fails(self):
@@ -193,82 +244,144 @@ class TestBooks(unittest.TestCase):
 
     def _build(self, path: Path, suffix=None, formats=("pdf",)) -> books.BookResult:
         self.output_dir.mkdir(exist_ok=True)
-        return books.build(path, self.settings_dir, self.project_dir, self.output_dir, suffix,
-                           formats)
+        return books.build(
+            path, self.settings_dir, self.project_dir, self.output_dir, suffix, formats
+        )
 
     def test_build_runs_compiler_then_pdf(self):
         path = self._book("a/one")
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)) as run:
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
             result = self._build(path, "v1.0.0")
         self.assertTrue(result.ok)
         self.assertEqual(result.output_pdf, self.output_dir / "a-one-v1.0.0.pdf")
         compile_cmd, pdf_cmd = (c.args[0] for c in run.call_args_list)
-        self.assertEqual(compile_cmd[:3], [sys.executable, "-m", "opensiddur.exporter.compiler"])
+        self.assertEqual(
+            compile_cmd[:3], [sys.executable, "-m", "opensiddur.exporter.compiler"]
+        )
         compiled = compile_cmd[compile_cmd.index("-o") + 1]
-        self.assertEqual(pdf_cmd[:3], [sys.executable, "-m", "opensiddur.exporter.pdf.pdf"])
-        self.assertEqual(pdf_cmd[3:5], [compiled, str(self.output_dir / "a-one-v1.0.0.pdf")])
+        self.assertEqual(
+            pdf_cmd[:3], [sys.executable, "-m", "opensiddur.exporter.pdf.pdf"]
+        )
+        self.assertEqual(
+            pdf_cmd[3:5], [compiled, str(self.output_dir / "a-one-v1.0.0.pdf")]
+        )
         for cmd in (compile_cmd, pdf_cmd):
             self.assertEqual(cmd[cmd.index("-s") + 1], str(path))
-            self.assertEqual(cmd[cmd.index("--project-directory") + 1], str(self.project_dir))
+            self.assertEqual(
+                cmd[cmd.index("--project-directory") + 1], str(self.project_dir)
+            )
         self.assertTrue((self.output_dir / "a-one.log").exists())
 
     def test_build_html_compiles_for_the_reader(self):
         path = self._book("a/one")
         self.output_dir.mkdir(exist_ok=True)
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)) as run:
-            result = books.build(path, self.settings_dir, self.project_dir, self.output_dir,
-                                 "v1.0.0", formats=("html",))
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
+            result = books.build(
+                path,
+                self.settings_dir,
+                self.project_dir,
+                self.output_dir,
+                "v1.0.0",
+                formats=("html",),
+            )
         self.assertTrue(result.ok)
         self.assertIsNone(result.output_pdf)
         self.assertEqual(result.output_html, self.output_dir / "a-one-v1.0.0.html")
         compile_cmd, html_cmd = (c.args[0] for c in run.call_args_list)
-        self.assertEqual(compile_cmd[compile_cmd.index("--destination") + 1], "electronic")
-        self.assertEqual(html_cmd[:3], [sys.executable, "-m", "opensiddur.exporter.html.html"])
-        self.assertEqual(html_cmd[3:5], [compile_cmd[compile_cmd.index("-o") + 1],
-                                         str(self.output_dir / "a-one-v1.0.0.html")])
+        self.assertEqual(
+            compile_cmd[compile_cmd.index("--destination") + 1], "electronic"
+        )
+        self.assertEqual(
+            html_cmd[:3], [sys.executable, "-m", "opensiddur.exporter.html.html"]
+        )
+        self.assertEqual(
+            html_cmd[3:5],
+            [
+                compile_cmd[compile_cmd.index("-o") + 1],
+                str(self.output_dir / "a-one-v1.0.0.html"),
+            ],
+        )
 
     def test_build_both_compiles_each_separately(self):
         path = self._book("a/one")
         self.output_dir.mkdir(exist_ok=True)
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)) as run:
-            result = books.build(path, self.settings_dir, self.project_dir, self.output_dir,
-                                 formats=("pdf", "html"))
-        self.assertEqual((result.output_pdf.name, result.output_html.name),
-                         ("a-one.pdf", "a-one.html"))
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
+            result = books.build(
+                path,
+                self.settings_dir,
+                self.project_dir,
+                self.output_dir,
+                formats=("pdf", "html"),
+            )
+        self.assertEqual(
+            (result.output_pdf.name, result.output_html.name),
+            ("a-one.pdf", "a-one.html"),
+        )
         stages = [c.args[0][2] for c in run.call_args_list]
-        self.assertEqual(stages, ["opensiddur.exporter.compiler", "opensiddur.exporter.pdf.pdf",
-                                  "opensiddur.exporter.compiler", "opensiddur.exporter.html.html"])
-        print_compile, electronic_compile = run.call_args_list[0].args[0], run.call_args_list[2].args[0]
+        self.assertEqual(
+            stages,
+            [
+                "opensiddur.exporter.compiler",
+                "opensiddur.exporter.pdf.pdf",
+                "opensiddur.exporter.compiler",
+                "opensiddur.exporter.html.html",
+            ],
+        )
+        print_compile, electronic_compile = (
+            run.call_args_list[0].args[0],
+            run.call_args_list[2].args[0],
+        )
         self.assertNotIn("--destination", print_compile)
         self.assertIn("--destination", electronic_compile)
 
     def test_build_reports_failed_html(self):
-        with patch.object(books.subprocess, "run",
-                          side_effect=[subprocess.CompletedProcess([], 0),
-                                       subprocess.CompletedProcess([], 1)]):
+        with patch.object(
+            books.subprocess,
+            "run",
+            side_effect=[
+                subprocess.CompletedProcess([], 0),
+                subprocess.CompletedProcess([], 1),
+            ],
+        ):
             self.output_dir.mkdir(exist_ok=True)
-            result = books.build(self._book("a/one"), self.settings_dir, self.project_dir,
-                                 self.output_dir, formats=("html",))
+            result = books.build(
+                self._book("a/one"),
+                self.settings_dir,
+                self.project_dir,
+                self.output_dir,
+                formats=("html",),
+            )
         self.assertIn("rendering failed", result.error)
         self.assertIsNone(result.output_html)
 
     def test_output_name_extension(self):
-        self.assertEqual(books.output_name("humash/annual", "v1", "html"), "humash-annual-v1.html")
+        self.assertEqual(
+            books.output_name("humash/annual", "v1", "html"), "humash-annual-v1.html"
+        )
 
     def test_build_stops_at_failed_compile(self):
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 1)) as run:
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)
+        ) as run:
             result = self._build(self._book("a/one"))
         self.assertEqual(run.call_count, 1)
         self.assertIn("compilation failed", result.error)
 
     def test_build_reports_failed_pdf(self):
-        with patch.object(books.subprocess, "run",
-                          side_effect=[subprocess.CompletedProcess([], 0),
-                                       subprocess.CompletedProcess([], 1)]):
+        with patch.object(
+            books.subprocess,
+            "run",
+            side_effect=[
+                subprocess.CompletedProcess([], 0),
+                subprocess.CompletedProcess([], 1),
+            ],
+        ):
             result = self._build(self._book("a/one"))
         self.assertIn("typesetting failed", result.error)
         self.assertIsNone(result.output_pdf)
@@ -284,10 +397,16 @@ class TestBooks(unittest.TestCase):
         self._book("b/one", project="proj-b")
         # a/one: compile fails. b/one: compile and pdf succeed.
         returncodes = iter([1, 0, 0])
-        with patch.object(books.subprocess, "run",
-                          side_effect=lambda *a, **k: subprocess.CompletedProcess([], next(returncodes))):
-            code, out = self._main("-o", str(self.output_dir), "--suffix", "v1",
-                                   "--format", "pdf")
+        with patch.object(
+            books.subprocess,
+            "run",
+            side_effect=lambda *a, **k: subprocess.CompletedProcess(
+                [], next(returncodes)
+            ),
+        ):
+            code, out = self._main(
+                "-o", str(self.output_dir), "--suffix", "v1", "--format", "pdf"
+            )
         self.assertEqual(code, 1)
         self.assertIn("FAILED  a/one: compilation failed", out)
         self.assertIn("ok      b/one: proj-b/index.xml -> ", out)
@@ -296,47 +415,67 @@ class TestBooks(unittest.TestCase):
 
     def test_main_all_ok(self):
         self._book("a/one")
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)):
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ):
             code, _ = self._main("-o", str(self.output_dir))
         self.assertEqual(code, 0)
 
     def test_main_format_html(self):
         self._book("a/one")
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)) as run:
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
             code, out = self._main("-o", str(self.output_dir), "--format", "html")
         self.assertEqual(code, 0)
-        self.assertEqual([c.args[0][2] for c in run.call_args_list],
-                         ["opensiddur.exporter.compiler", "opensiddur.exporter.html.html"])
+        self.assertEqual(
+            [c.args[0][2] for c in run.call_args_list],
+            ["opensiddur.exporter.compiler", "opensiddur.exporter.html.html"],
+        )
         self.assertIn("a-one.html", out)
 
     def test_check_records_formats(self):
         self.assertEqual(self._check(self._book("a/one")).formats, ("html", "pdf"))
-        self.assertEqual(self._check(self._book("a/two", formats=["html"])).formats, ("html",))
+        self.assertEqual(
+            self._check(self._book("a/two", formats=["html"])).formats, ("html",)
+        )
 
     def test_build_defaults_to_the_books_formats(self):
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)) as run:
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
             result = self._build(self._book("a/one"), formats=None)
-        self.assertEqual((result.output_html.name, result.output_pdf.name),
-                         ("a-one.html", "a-one.pdf"))
-        self.assertEqual([c.args[0][2] for c in run.call_args_list],
-                         ["opensiddur.exporter.compiler", "opensiddur.exporter.html.html",
-                          "opensiddur.exporter.compiler", "opensiddur.exporter.pdf.pdf"])
+        self.assertEqual(
+            (result.output_html.name, result.output_pdf.name),
+            ("a-one.html", "a-one.pdf"),
+        )
+        self.assertEqual(
+            [c.args[0][2] for c in run.call_args_list],
+            [
+                "opensiddur.exporter.compiler",
+                "opensiddur.exporter.html.html",
+                "opensiddur.exporter.compiler",
+                "opensiddur.exporter.pdf.pdf",
+            ],
+        )
 
     def test_build_electronic_only_book_has_no_pdf(self):
-        with patch.object(books.subprocess, "run",
-                          return_value=subprocess.CompletedProcess([], 0)) as run:
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
             result = self._build(self._book("a/one", formats=["html"]), formats=None)
         self.assertTrue(result.ok)
         self.assertIsNone(result.output_pdf)
         self.assertEqual(result.skipped, ())
-        self.assertNotIn("opensiddur.exporter.pdf.pdf", [c.args[0][2] for c in run.call_args_list])
+        self.assertNotIn(
+            "opensiddur.exporter.pdf.pdf", [c.args[0][2] for c in run.call_args_list]
+        )
 
     def test_build_skips_a_format_the_book_does_not_list(self):
         with patch.object(books.subprocess, "run") as run:
-            result = self._build(self._book("a/one", formats=["html"]), formats=("pdf",))
+            result = self._build(
+                self._book("a/one", formats=["html"]), formats=("pdf",)
+            )
         run.assert_not_called()
         self.assertTrue(result.ok)
         self.assertIsNone(result.output_pdf)

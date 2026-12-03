@@ -118,7 +118,9 @@ class Repository:
 
     def last_release(self) -> Version | None:
         """The latest release tagged here, vX.Y.Z; None before the first."""
-        for tag in self.capture("git", "tag", "--list", "v*", "--sort=-v:refname").splitlines():
+        for tag in self.capture(
+            "git", "tag", "--list", "v*", "--sort=-v:refname"
+        ).splitlines():
             try:
                 found = Version.parse(tag.removeprefix("v"))
             except ValueError:
@@ -182,8 +184,9 @@ def release(
 ) -> ReleasePlan:
     """Cut a release from the checkout `repo` points at, and return what it did."""
     current = read_pyproject_version(repo.read("pyproject.toml"))
-    version = next_version(current, level=level, explicit=explicit,
-                           last_release=repo.last_release())
+    version = next_version(
+        current, level=level, explicit=explicit, last_release=repo.last_release()
+    )
     if repo.tag_exists(version.tag):
         raise ReleaseError(f"{version.tag} already exists locally or on origin.")
 
@@ -209,22 +212,32 @@ def release(
             # Main goes on as the development of the next release, so that a settings file
             # can require what main has (`requires_processor`) before it is released. A patch
             # release of the last one leaves it the development it was.
-            following = (version.development_of_next() if version >= current.release
-                         else current)
-            repo.write("pyproject.toml",
-                       write_pyproject_version(repo.read("pyproject.toml"), following))
+            following = (
+                version.development_of_next() if version >= current.release else current
+            )
+            repo.write(
+                "pyproject.toml",
+                write_pyproject_version(repo.read("pyproject.toml"), following),
+            )
             repo.run("git", "add", "pyproject.toml")
             repo.run("git", "commit", "-m", f"Begin {following}")
         repo.run("git", "push", "origin", branch)
         repo.run("git", "push", "origin", version.tag)
         if publish:
             repo.run(
-                "gh", "release", "create", version.tag,
-                "--title", version.tag,
-                "--notes-file", str(notes_path),
+                "gh",
+                "release",
+                "create",
+                version.tag,
+                "--title",
+                version.tag,
+                "--notes-file",
+                str(notes_path),
             )
 
-    return ReleasePlan(current=current, version=version, pinned=pinned, notes=rolled.notes)
+    return ReleasePlan(
+        current=current, version=version, pinned=pinned, notes=rolled.notes
+    )
 
 
 class _notes_file:

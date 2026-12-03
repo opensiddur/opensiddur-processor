@@ -32,17 +32,25 @@ from opensiddur.importer.util.pages import hebcal_leyning_data_directory
 logger = logging.getLogger(__name__)
 
 # hebcal numbers the books 1-5 in its aliyot.json.
-_HEBCAL_BOOK_NUMBERS = {1: "genesis", 2: "exodus", 3: "leviticus", 4: "numbers", 5: "deuteronomy"}
+_HEBCAL_BOOK_NUMBERS = {
+    1: "genesis",
+    2: "exodus",
+    3: "leviticus",
+    4: "numbers",
+    5: "deuteronomy",
+}
 
 # Aliyot where MAM and hebcal deliberately differ. hebcal's own note names MAM's division as
 # what "some sources use", so these are two live traditions, not an error in either.
-KNOWN_DIVERGENCES: frozenset[tuple[str, str, str]] = frozenset({
-    # (parshah slug, unit, label)
-    ("bereshit", UNIT_ALIYAH, "5"),   # hebcal 4:19-4:22; MAM 4:19-4:26
-    ("bereshit", UNIT_ALIYAH, "6"),   # hebcal 4:23-5:24; MAM 5:1-5:24
-    ("terumah", UNIT_ALIYAH, "2"),    # hebcal 25:16-25:30; MAM 25:17-25:30
-    ("terumah", UNIT_ALIYAH, "3"),    # hebcal 25:31-26:14; MAM 25:31-26:14
-})
+KNOWN_DIVERGENCES: frozenset[tuple[str, str, str]] = frozenset(
+    {
+        # (parshah slug, unit, label)
+        ("bereshit", UNIT_ALIYAH, "5"),  # hebcal 4:19-4:22; MAM 4:19-4:26
+        ("bereshit", UNIT_ALIYAH, "6"),  # hebcal 4:23-5:24; MAM 5:1-5:24
+        ("terumah", UNIT_ALIYAH, "2"),  # hebcal 25:16-25:30; MAM 25:17-25:30
+        ("terumah", UNIT_ALIYAH, "3"),  # hebcal 25:31-26:14; MAM 25:31-26:14
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -75,7 +83,10 @@ def _hebcal_spans(entry: dict) -> dict[tuple[str, str], tuple[str, str | None]]:
             end = parse_hebcal_ref(book, value[1])
             target_unit = UNIT_MAFTIR if label == "M" else unit
             target_label = "maftir" if label == "M" else label
-            spans[(target_unit, target_label)] = (f"{start.chapter}:{start.verse}-{end.chapter}:{end.verse}", note)
+            spans[(target_unit, target_label)] = (
+                f"{start.chapter}:{start.verse}-{end.chapter}:{end.verse}",
+                note,
+            )
     return spans
 
 
@@ -100,20 +111,28 @@ def compare(sourcetexts_root: Path | None = None) -> list[Divergence]:
             label = "maftir" if span.unit == UNIT_MAFTIR else span.label
             key = (span.unit, label)
             if key not in expected:
-                divergences.append(Divergence(
-                    parsha.slug, span.unit, label,
-                    f"{span.start.chapter}:{span.start.verse}-{span.end.chapter}:{span.end.verse}",
-                    "absent",
-                ))
+                divergences.append(
+                    Divergence(
+                        parsha.slug,
+                        span.unit,
+                        label,
+                        f"{span.start.chapter}:{span.start.verse}-{span.end.chapter}:{span.end.verse}",
+                        "absent",
+                    )
+                )
                 continue
             hebcal_range, note = expected.pop(key)
             mam_range = f"{span.start.chapter}:{span.start.verse}-{span.end.chapter}:{span.end.verse}"
             if mam_range != hebcal_range:
                 divergences.append(
-                    Divergence(parsha.slug, span.unit, label, mam_range, hebcal_range, note)
+                    Divergence(
+                        parsha.slug, span.unit, label, mam_range, hebcal_range, note
+                    )
                 )
         for (unit, label), (hebcal_range, note) in expected.items():
-            divergences.append(Divergence(parsha.slug, unit, label, "absent", hebcal_range, note))
+            divergences.append(
+                Divergence(parsha.slug, unit, label, "absent", hebcal_range, note)
+            )
     return divergences
 
 

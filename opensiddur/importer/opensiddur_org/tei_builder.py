@@ -96,10 +96,10 @@ def text_file_stem(urn: str) -> str:
 #: site sets titles "Hebrew | English"; a part in another script names no language we can
 #: tell, only its script.
 TITLE_SCRIPTS: tuple[tuple[str, str], ...] = (
-    ("[\u0590-\u05FF]", "he"),
-    ("[\u0600-\u06FF]", "und-Arab"),
-    ("[\u0400-\u04FF]", "und-Cyrl"),
-    ("[\u0370-\u03FF]", "und-Grek"),
+    ("[\u0590-\u05ff]", "he"),
+    ("[\u0600-\u06ff]", "und-Arab"),
+    ("[\u0400-\u04ff]", "und-Cyrl"),
+    ("[\u0370-\u03ff]", "und-Grek"),
 )
 
 
@@ -148,15 +148,17 @@ class _Notes:
         When no setting decides the condition, both readings stand, set off."""
         self.conditions += 1
         cond_id = f"cond_{self.conditions}"
-        return (f'<j:conditional xml:id="{cond_id}" type="marked">{condition_fs(kind, self.condition_base)}'
-                f'</j:conditional>{inner}<j:endConditional target="#{cond_id}"/>')
-
-
+        return (
+            f'<j:conditional xml:id="{cond_id}" type="marked">{condition_fs(kind, self.condition_base)}'
+            f'</j:conditional>{inner}<j:endConditional target="#{cond_id}"/>'
+        )
 
 
 def condition_base(text_urn: str) -> str:
     """The condition URNs of a text's variants: ``…:text:prayer:x`` -> ``…:condition:prayer:x``."""
-    return "urn:x-opensiddur:condition:" + text_urn.split("urn:x-opensiddur:text:", 1)[-1]
+    return (
+        "urn:x-opensiddur:condition:" + text_urn.split("urn:x-opensiddur:text:", 1)[-1]
+    )
 
 
 def condition_fs(kind: str, base: str) -> str:
@@ -165,13 +167,17 @@ def condition_fs(kind: str, base: str) -> str:
     ``rite:ashkenaz`` test the features JLPTEI has for them."""
     family, name, *rest = kind.split(":") + [""]
     if family == "gender":
-        return (f'<tei:fs type="opensiddur:person"><tei:f name="gender">'
-                f'<tei:symbol value="{attr(name)}"/></tei:f></tei:fs>')
+        return (
+            f'<tei:fs type="opensiddur:person"><tei:f name="gender">'
+            f'<tei:symbol value="{attr(name)}"/></tei:f></tei:fs>'
+        )
     if family == "rite":
         return f'<tei:fs type="opensiddur:rite"><tei:f name="{attr(name)}"><tei:binary value="true"/></tei:f></tei:fs>'
     value = "false" if "original" in rest else "true"
-    return (f'<tei:fs type="opensiddur:variant"><tei:f name="{attr(base)}/{attr(name)}">'
-            f'<tei:binary value="{value}"/></tei:f></tei:fs>')
+    return (
+        f'<tei:fs type="opensiddur:variant"><tei:f name="{attr(base)}/{attr(name)}">'
+        f'<tei:binary value="{value}"/></tei:f></tei:fs>'
+    )
 
 
 def _render_span(kind: str, inner: str, notes: _Notes | None) -> str:
@@ -184,13 +190,17 @@ def _render_span(kind: str, inner: str, notes: _Notes | None) -> str:
         subtype = f' subtype="{attr(particular)}"' if particular else ""
         return f'<tei:seg type="{family}"{subtype}>{inner}</tei:seg>'
     if family in ("variant", "gender", "rite", "concealed") and notes is not None:
-        return notes.conditional(kind if family != "concealed" else "variant:concealed", inner)
+        return notes.conditional(
+            kind if family != "concealed" else "variant:concealed", inner
+        )
     if family in ("variant", "gender", "rite", "concealed"):
         return inner  # in a note: the condition belongs to the text
     raise ValueError(f"no encoding for a span of kind {kind!r}")
 
 
-def render_inline(nodes: tuple[Node, ...] | Line, notes: _Notes | None, *, in_note: bool = False) -> str:
+def render_inline(
+    nodes: tuple[Node, ...] | Line, notes: _Notes | None, *, in_note: bool = False
+) -> str:
     out: list[str] = []
     for node in nodes:
         if isinstance(node, Text):
@@ -199,7 +209,9 @@ def render_inline(nodes: tuple[Node, ...] | Line, notes: _Notes | None, *, in_no
             if notes is not None and not in_note:
                 out.append(notes.anchor(node))
         elif isinstance(node, Span):
-            inner = render_inline(node.children, notes, in_note=in_note or node.kind == "instruction")
+            inner = render_inline(
+                node.children, notes, in_note=in_note or node.kind == "instruction"
+            )
             if in_note and node.kind in _NOTE_UNSAFE:
                 out.append(inner)
                 continue
@@ -232,7 +244,9 @@ def _lang_attr(cell_lang: str | None, document_lang: str) -> str:
 
 def render_block(block: Block, notes: _Notes, lang_attr: str = "") -> str:
     if block.kind == "stanza":
-        lines = "".join(f"<tei:l>{render_inline(line, notes)}</tei:l>" for line in block.lines)
+        lines = "".join(
+            f"<tei:l>{render_inline(line, notes)}</tei:l>" for line in block.lines
+        )
         return f"<tei:lg{lang_attr}>{lines}</tei:lg>"
     if block.kind == "paragraph":
         body = "<tei:lb/>".join(render_inline(line, notes) for line in block.lines)
@@ -275,13 +289,23 @@ def hosted_notes(post: Post, column_index: int) -> list[tuple[int, Column]]:
 def _note(kind: str, cell: Cell, notes: _Notes, lang: str) -> str:
     """A cell of a commentary or description column, as a note. A description is a rubric,
     set inline like the source's ("Reader:"); a commentary may run to paragraphs."""
-    lines = ["<tei:lb/>".join(render_inline(line, notes, in_note=True) for line in block.lines)
-             for block in cell.blocks]
-    body = "<tei:lb/>".join(lines) if kind == "description" else "".join(f"<tei:p>{p}</tei:p>" for p in lines)
+    lines = [
+        "<tei:lb/>".join(
+            render_inline(line, notes, in_note=True) for line in block.lines
+        )
+        for block in cell.blocks
+    ]
+    body = (
+        "<tei:lb/>".join(lines)
+        if kind == "description"
+        else "".join(f"<tei:p>{p}</tei:p>" for p in lines)
+    )
     return f'<tei:note type="{kind}"{_lang_attr(cell.lang, lang)}>{body}</tei:note>'
 
 
-def text_body(post: Post, column_index: int, column: Column, urns: PostUrns) -> tuple[str, str]:
+def text_body(
+    post: Post, column_index: int, column: Column, urns: PostUrns
+) -> tuple[str, str]:
     """The body ``tei:div`` of one column, and its ``tei:standOff`` (or "").
 
     A heading row opens a section in every language; a heading inside a cell opens one in its
@@ -293,7 +317,9 @@ def text_body(post: Post, column_index: int, column: Column, urns: PostUrns) -> 
     numbers = row_numbers(post)
     hosted = hosted_notes(post, column_index)
     parts: list[str] = [f'<tei:div corresp="{attr(urns.urn)}">']
-    head = next((title for lang, title in titles_by_language(post) if lang == column.lang), "")
+    head = next(
+        (title for lang, title in titles_by_language(post) if lang == column.lang), ""
+    )
     if head:
         parts.append(f"<tei:head>{esc(head)}</tei:head>")
     in_section = False
@@ -307,7 +333,9 @@ def text_body(post: Post, column_index: int, column: Column, urns: PostUrns) -> 
         parts.append("<tei:div>")
         in_section = True
         if heading_lines:
-            heading = "<tei:lb/>".join(render_inline(line, notes) for line in heading_lines)
+            heading = "<tei:lb/>".join(
+                render_inline(line, notes) for line in heading_lines
+            )
             parts.append(f"<tei:head{lang_attr}>{heading}</tei:head>")
 
     for index, row in enumerate(post.rows):
@@ -327,9 +355,15 @@ def text_body(post: Post, column_index: int, column: Column, urns: PostUrns) -> 
             # corresponding to the span of the original they stand in for; added material
             # corresponds to nothing, and its milestone only ends the scope before it.
             span = urns.spans.get(numbers[index], "")
-            milestone = "" if span == departure else (
-                f'<tei:milestone unit="{unit}" corresp="{attr(span)}"/>' if span
-                else f'<tei:milestone unit="{unit}"/>')
+            milestone = (
+                ""
+                if span == departure
+                else (
+                    f'<tei:milestone unit="{unit}" corresp="{attr(span)}"/>'
+                    if span
+                    else f'<tei:milestone unit="{unit}"/>'
+                )
+            )
         else:
             milestone = ""
         blocks = list(cell.blocks)
@@ -341,15 +375,21 @@ def text_body(post: Post, column_index: int, column: Column, urns: PostUrns) -> 
         parts.append(milestone)
         # Only a milestone set down opens (or continues) a departing run.
         departure = span
-        parts.extend(_note("description", row.cells[i], notes, column.lang)
-                     for i, c in hosted if c.role == "description" and not row.cells[i].is_empty)
+        parts.extend(
+            _note("description", row.cells[i], notes, column.lang)
+            for i, c in hosted
+            if c.role == "description" and not row.cells[i].is_empty
+        )
         for block in blocks:
             if block.kind == "heading":
                 open_section(block.lines, lang_attr)
             else:
                 parts.append(render_block(block, notes, lang_attr))
-        parts.extend(_note("commentary", row.cells[i], notes, column.lang)
-                     for i, c in hosted if c.role == "commentary" and not row.cells[i].is_empty)
+        parts.extend(
+            _note("commentary", row.cells[i], notes, column.lang)
+            for i, c in hosted
+            if c.role == "commentary" and not row.cells[i].is_empty
+        )
     if in_section:
         parts.append("</tei:div>")
     parts.append("</tei:div>")
@@ -363,13 +403,18 @@ def essay_body(post: Post, lang: str, urns: PostUrns) -> tuple[str, str]:
     # Passage k is row k of the table, numbered as its milestones are (headings skipped).
     numbers = row_numbers(post)
     parts = [f'<tei:div corresp="{attr(urns.urn)}">']
-    head = next((title for title_lang, title in titles_by_language(post) if title_lang == lang), "")
+    head = next(
+        (title for title_lang, title in titles_by_language(post) if title_lang == lang),
+        "",
+    )
     if head:
         parts.append(f"<tei:head>{esc(head)}</tei:head>")
     for item in post.essay:
         if isinstance(item, int):
             if item - 1 in numbers:
-                parts.append(f'<j:transclude type="external" target="{attr(quoted.row_urn(numbers[item - 1]))}"/>')
+                parts.append(
+                    f'<j:transclude type="external" target="{attr(quoted.row_urn(numbers[item - 1]))}"/>'
+                )
         else:
             parts.append(f"<tei:p>{render_inline(item, notes)}</tei:p>")
     parts.append("</tei:div>")
@@ -401,11 +446,15 @@ def standoff(notes: _Notes, lang: str) -> str:
 
 def _titles(post: Post, lang: str) -> str:
     titles = titles_by_language(post)
-    main_index = next((i for i, (title_lang, _) in enumerate(titles) if title_lang == lang), 0)
+    main_index = next(
+        (i for i, (title_lang, _) in enumerate(titles) if title_lang == lang), 0
+    )
     out = []
     for index, (title_lang, title) in enumerate(titles):
         kind = "main" if index == main_index else "alt"
-        out.append(f'<tei:title type="{kind}" xml:lang="{title_lang}">{esc(title)}</tei:title>')
+        out.append(
+            f'<tei:title type="{kind}" xml:lang="{title_lang}">{esc(title)}</tei:title>'
+        )
     return "".join(out)
 
 
@@ -464,16 +513,19 @@ def source_bibl(
     post: Post, credits: Credits, *, upstream_commit: str, upstream_commit_date: str
 ) -> str:
     titles = "".join(
-        f'<tei:title xml:lang="{lang}">{esc(title)}</tei:title>' for lang, title in titles_by_language(post)
+        f'<tei:title xml:lang="{lang}">{esc(title)}</tei:title>'
+        for lang, title in titles_by_language(post)
     )
-    authors = "".join(f"<tei:author>{esc(name)}</tei:author>" for name in credits.authors)
+    authors = "".join(
+        f"<tei:author>{esc(name)}</tei:author>" for name in credits.authors
+    )
     authors += "".join(
         f'<tei:respStmt><tei:resp key="{credit.key}">{esc(credit.resp)}</tei:resp>'
         f"<tei:name>{esc(credit.name)}</tei:name></tei:respStmt>"
         for credit in credits.source_responsibilities
     )
     sources = "".join(
-        f'<tei:note>Source: {esc(source.caption) + " " if source.caption else ""}'
+        f"<tei:note>Source: {esc(source.caption) + ' ' if source.caption else ''}"
         f'<tei:ref target="{attr(source.url)}">{esc(source.url)}</tei:ref></tei:note>'
         for source in post.sources
     )
@@ -518,8 +570,14 @@ def header(
 # --------------------------------------------------------------------------------------------
 
 
-def front(post: Post, lang: str, id_prefix: str, *, shared: bool = True,
-          own_introduction: bool = False) -> tuple[str, str]:
+def front(
+    post: Post,
+    lang: str,
+    id_prefix: str,
+    *,
+    shared: bool = True,
+    own_introduction: bool = False,
+) -> tuple[str, str]:
     """The post's own words, the paragraphs before and after its table, as colophon divisions
     gated on paratext, and the standOff of their footnotes. They are about the digital edition,
     not part of the source, so ``type="colophon"`` keeps them apart from front matter a source
@@ -529,12 +587,18 @@ def front(post: Post, lang: str, id_prefix: str, *, shared: bool = True,
     ``own_introduction``."""
     notes = _Notes([])
     sections = []
-    intro = (post.intro if shared else []) + (post.intros_by_language.get(lang, []) if own_introduction else [])
-    for name, lines in (("introduction", intro), ("notes", post.notes if shared else [])):
+    intro = (post.intro if shared else []) + (
+        post.intros_by_language.get(lang, []) if own_introduction else []
+    )
+    for name, lines in (
+        ("introduction", intro),
+        ("notes", post.notes if shared else []),
+    ):
         if not lines:
             continue
         paragraphs = "".join(
-            f'<j:transclude type="external" target="{attr(urn)}"/>' if (urn := transcluded_urn(line))
+            f'<j:transclude type="external" target="{attr(urn)}"/>'
+            if (urn := transcluded_urn(line))
             else f"<tei:p>{render_inline(line, notes)}</tei:p>"
             for line in lines
         )
@@ -566,7 +630,9 @@ def _written_language(lines: list[Line], languages: list[str]) -> str | None:
     if not text.strip():
         return None
     if re.search(r"[A-Za-z]", text):
-        latin = [lang for lang in languages if _is_latin(lang) and not lang.endswith("-Latn")]
+        latin = [
+            lang for lang in languages if _is_latin(lang) and not lang.endswith("-Latn")
+        ]
         candidates = (["en"] if "en" in latin else []) + latin
     else:
         candidates = [_script_language(text)]
@@ -613,37 +679,65 @@ def build_project(
     pid = project_id
     column_credits = credits.for_column_role(column.role)
     text_header = header(
-        post, lang=lang, credits=column_credits, licence=licence,
+        post,
+        lang=lang,
+        credits=column_credits,
+        licence=licence,
         source_desc=f'<tei:bibl><tei:ptr target="{xml_id_ref(pid, "index", PROJECT_SOURCE_BIBL_ID)}"/></tei:bibl>',
     )
     views = table_views(post)
     files: dict[str, str] = {}
     transclusions: list[str] = []
     for number, view in enumerate(views, 1):
-        index = next((i for i, c in imported_columns(view) if c.key == column.key), None)
+        index = next(
+            (i for i, c in imported_columns(view) if c.key == column.key), None
+        )
         if index is None:
             continue
         text_urns = urns.quoted() if post.essay else urns.table(number, len(views))
         body, notes = text_body(view, index, view.columns[index], text_urns)
-        files[text_file_stem(text_urns.urn)] = tei_document(text_header, body, lang=lang, standoff_xml=notes)
-        transclusions.append(f'<j:transclude type="external" target="{attr(text_urns.urn)}"/>')
+        files[text_file_stem(text_urns.urn)] = tei_document(
+            text_header, body, lang=lang, standoff_xml=notes
+        )
+        transclusions.append(
+            f'<j:transclude type="external" target="{attr(text_urns.urn)}"/>'
+        )
     if post.essay and with_essay:
         body, notes = essay_body(post, lang, urns)
-        files[text_file_stem(urns.urn)] = tei_document(text_header, body, lang=lang, standoff_xml=notes)
+        files[text_file_stem(urns.urn)] = tei_document(
+            text_header, body, lang=lang, standoff_xml=notes
+        )
         transclusions = [f'<j:transclude type="external" target="{attr(urns.urn)}"/>']
 
     index_header = header(
-        post, lang=lang, credits=column_credits, licence=licence,
+        post,
+        lang=lang,
+        credits=column_credits,
+        licence=licence,
         source_desc=source_bibl(
-            post, credits, upstream_commit=upstream_commit, upstream_commit_date=upstream_commit_date
+            post,
+            credits,
+            upstream_commit=upstream_commit,
+            upstream_commit_date=upstream_commit_date,
         ),
     )
     index_body = f"<tei:body><tei:div>{''.join(transclusions)}</tei:div></tei:body>"
     front_xml, front_notes = (
-        front(post, lang, f"osp_{post.post_id}", shared=with_front, own_introduction=with_own_introduction)
-        if with_front or with_own_introduction else ("", "")
+        front(
+            post,
+            lang,
+            f"osp_{post.post_id}",
+            shared=with_front,
+            own_introduction=with_own_introduction,
+        )
+        if with_front or with_own_introduction
+        else ("", "")
     )
     index_document = tei_document(
-        index_header, index_body, lang=lang, front_xml=front_xml, standoff_xml=front_notes
+        index_header,
+        index_body,
+        lang=lang,
+        front_xml=front_xml,
+        standoff_xml=front_notes,
     )
     return ProjectFiles(pid, lang, {"index": index_document, **files})

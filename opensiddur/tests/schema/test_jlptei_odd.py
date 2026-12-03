@@ -19,7 +19,9 @@ class TestJlpteiOddConstraints(unittest.TestCase):
             "//tei:elementSpec[@ident='TEI']//sch:assert[@test='@xml:lang']",
             namespaces=self.ns,
         )
-        self.assertTrue(asserts, "Expected schematron assert requiring tei:TEI/@xml:lang")
+        self.assertTrue(
+            asserts, "Expected schematron assert requiring tei:TEI/@xml:lang"
+        )
 
     def test_standoff_type_is_closed_list(self):
         vals = self.tree.xpath(
@@ -67,7 +69,9 @@ class TestJlpteiOddConstraints(unittest.TestCase):
             "//tei:elementSpec[@ident='divineName']//tei:memberOf[@key='model.nameLike.agent']",
             namespaces=self.ns,
         )
-        self.assertTrue(member, "Expected j:divineName to be member of model.nameLike.agent")
+        self.assertTrue(
+            member, "Expected j:divineName to be member of model.nameLike.agent"
+        )
 
     def test_corresp_is_unique_within_a_document(self):
         """A repeated URN breaks alignment and resolution silently, so the schema rejects it."""
@@ -97,7 +101,6 @@ class TestJlpteiOddConstraints(unittest.TestCase):
         )
         self.assertIn("not(@corresp)", asserts)
         self.assertIn("@n", asserts)
-
 
 
 class TestContributorRefConstraints(unittest.TestCase):
@@ -140,7 +143,7 @@ class TestContributorRefValidation(unittest.TestCase):
         ' xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he">'
         "<tei:teiHeader><tei:fileDesc>"
         '<tei:titleStmt><tei:title type="main" xml:lang="en">t</tei:title>'
-        "<tei:respStmt><tei:resp key=\"trl\">Translated by</tei:resp>"
+        '<tei:respStmt><tei:resp key="trl">Translated by</tei:resp>'
         '<tei:name ref="{ref}">Someone</tei:name></tei:respStmt></tei:titleStmt>'
         "<tei:publicationStmt><tei:distributor>d</tei:distributor></tei:publicationStmt>"
         "<tei:sourceDesc><tei:bibl><tei:title>s</tei:title></tei:bibl></tei:sourceDesc>"
@@ -153,7 +156,9 @@ class TestContributorRefValidation(unittest.TestCase):
         from opensiddur.importer.util.validation import validate
 
         is_valid, errors = validate(self.SKELETON.format(ref=ref))
-        self.assertEqual(is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}")
+        self.assertEqual(
+            is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}"
+        )
 
     def test_a_well_formed_contributor_ref_validates(self):
         for ref in (
@@ -201,7 +206,7 @@ class TestNoteConditionValidation(unittest.TestCase):
         "<tei:sourceDesc><tei:bibl><tei:title>s</tei:title></tei:bibl></tei:sourceDesc>"
         "</tei:fileDesc></tei:teiHeader>"
         "{standoff}"
-        '<tei:text><tei:body><tei:p>x{inline}</tei:p></tei:body></tei:text>'
+        "<tei:text><tei:body><tei:p>x{inline}</tei:p></tei:body></tei:text>"
         "</tei:TEI>"
     )
     CONDITION = (
@@ -210,39 +215,68 @@ class TestNoteConditionValidation(unittest.TestCase):
     )
     TARGET = 'target="urn:x-opensiddur:text:prayer:demo"'
 
-    def assertValidity(self, valid: bool, message: str, standoff: str = "", inline: str = ""):
+    def assertValidity(
+        self, valid: bool, message: str, standoff: str = "", inline: str = ""
+    ):
         from opensiddur.importer.util.validation import validate
 
-        is_valid, errors = validate(self.SKELETON.format(standoff=standoff, inline=inline))
-        self.assertEqual(is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}")
+        is_valid, errors = validate(
+            self.SKELETON.format(standoff=standoff, inline=inline)
+        )
+        self.assertEqual(
+            is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}"
+        )
 
     def notes(self, note: str) -> str:
         return f'<tei:standOff type="notes">{note}</tei:standOff>'
 
     def test_a_condition_first_in_a_standoff_note_validates(self):
-        self.assertValidity(True, "a conditioned commentary note should validate", self.notes(
-            f'<tei:note type="commentary" {self.TARGET}>\n  {self.CONDITION}'
-            "<tei:p>Only on weekdays.</tei:p></tei:note>"))
+        self.assertValidity(
+            True,
+            "a conditioned commentary note should validate",
+            self.notes(
+                f'<tei:note type="commentary" {self.TARGET}>\n  {self.CONDITION}'
+                "<tei:p>Only on weekdays.</tei:p></tei:note>"
+            ),
+        )
 
     def test_a_condition_combinator_validates(self):
-        self.assertValidity(True, "combinators are conditions too", self.notes(
-            f'<tei:note type="editorial" {self.TARGET}><j:condition><j:none>'
-            '<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="shabbat">'
-            '<tei:binary value="true"/></tei:f></tei:fs></j:none></j:condition>'
-            "Text.</tei:note>"))
+        self.assertValidity(
+            True,
+            "combinators are conditions too",
+            self.notes(
+                f'<tei:note type="editorial" {self.TARGET}><j:condition><j:none>'
+                '<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="shabbat">'
+                '<tei:binary value="true"/></tei:f></tei:fs></j:none></j:condition>'
+                "Text.</tei:note>"
+            ),
+        )
 
     def test_a_condition_after_note_text_is_rejected(self):
-        self.assertValidity(False, "j:condition must come first", self.notes(
-            f'<tei:note type="commentary" {self.TARGET}><tei:p>Text.</tei:p>'
-            f"{self.CONDITION}</tei:note>"))
+        self.assertValidity(
+            False,
+            "j:condition must come first",
+            self.notes(
+                f'<tei:note type="commentary" {self.TARGET}><tei:p>Text.</tei:p>'
+                f"{self.CONDITION}</tei:note>"
+            ),
+        )
 
     def test_a_condition_on_an_instruction_is_rejected(self):
-        self.assertValidity(False, "instructions use j:conditional", self.notes(
-            f'<tei:note type="instruction" {self.TARGET}>{self.CONDITION}Stand.</tei:note>'))
+        self.assertValidity(
+            False,
+            "instructions use j:conditional",
+            self.notes(
+                f'<tei:note type="instruction" {self.TARGET}>{self.CONDITION}Stand.</tei:note>'
+            ),
+        )
 
     def test_a_condition_on_an_inline_note_is_rejected(self):
-        self.assertValidity(False, "j:condition is for standoff notes",
-                            inline=f'<tei:note type="commentary">{self.CONDITION}Text.</tei:note>')
+        self.assertValidity(
+            False,
+            "j:condition is for standoff notes",
+            inline=f'<tei:note type="commentary">{self.CONDITION}Text.</tei:note>',
+        )
 
     def test_a_condition_outside_a_note_is_rejected(self):
         self.assertValidity(False, "j:condition is not text", inline=self.CONDITION)
@@ -271,7 +305,9 @@ class TestSubverseValidation(unittest.TestCase):
         from opensiddur.importer.util.validation import validate
 
         is_valid, errors = validate(self.SKELETON.format(body=body))
-        self.assertEqual(is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}")
+        self.assertEqual(
+            is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}"
+        )
 
     def test_a_well_formed_half_verse_validates(self):
         for n in ("a", "b"):
@@ -301,7 +337,9 @@ class TestSubverseValidation(unittest.TestCase):
         for unit, n in (("half-verse", "a"), ("verse-part", "tzapeh")):
             with self.subTest(unit):
                 self.assertValidity(
-                    False, f'<tei:milestone unit="{unit}" n="{n}"/>x', f"{unit} needs @corresp"
+                    False,
+                    f'<tei:milestone unit="{unit}" n="{n}"/>x',
+                    f"{unit} needs @corresp",
                 )
 
     def test_bare_subverse_terminators_validate(self):

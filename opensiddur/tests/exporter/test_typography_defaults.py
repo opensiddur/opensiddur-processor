@@ -69,6 +69,7 @@ def _leaves(model: BaseModel, prefix: str = "") -> list[tuple[str, object]]:
 # The reference agrees with the model
 # ---------------------------------------------------------------------------
 
+
 def _documented_defaults() -> dict[str, str]:
     """The Default column of every `| `a.b.c` | type | default | effect |` row."""
     rows: dict[str, str] = {}
@@ -130,7 +131,8 @@ class TestTheReferenceStatesTheModelsDefaults(unittest.TestCase):
         for role in type(styles).model_fields:
             with self.subTest(role=role):
                 self.assertEqual(
-                    _style_as_documented(getattr(styles, role)), documented[role].strip()
+                    _style_as_documented(getattr(styles, role)),
+                    documented[role].strip(),
                 )
 
 
@@ -203,7 +205,9 @@ _EXPECTED: dict[str, list[Expect]] = {
     "paragraphs.line_spacing": [_preamble(lambda v: rf"\linespread{{{v:g}}}")],
     # Justified is what TeX does anyway.
     "paragraphs.alignment": [_preamble(lambda v: r"\AtBeginDocument{", present=False)],
-    "line_numbers.enabled": [_preamble(lambda v: r"\renewcommand*{\linenumberlist}{-1}", present=False)],
+    "line_numbers.enabled": [
+        _preamble(lambda v: r"\renewcommand*{\linenumberlist}{-1}", present=False)
+    ],
     "line_numbers.unit": [
         _preamble(lambda v: rf"\lineation{{{_v(v)}}}"),
         _parallel(lambda v: rf"\lineationR{{{_v(v)}}}"),
@@ -223,27 +227,52 @@ _EXPECTED: dict[str, list[Expect]] = {
         _parallel(lambda v: rf"\linenummarginR{{{_bound(v)}}}"),
         _interleaved(lambda v: rf"\linenummargin{{{_bound(v)}}}"),
     ],
-    "line_numbers.separation": [_preamble(lambda v: rf"\setlength{{\linenumsep}}{{{v}}}")],
+    "line_numbers.separation": [
+        _preamble(lambda v: rf"\setlength{{\linenumsep}}{{{v}}}")
+    ],
     # Arabic is reledmac's own numeral in the main series; reledpar's right-hand
     # series is told to set its digits left to right.
     "line_numbers.numerals": [
         _preamble(lambda v: r"\linenumrep}", present=False),
-        _parallel(lambda v: r"\renewcommand*{\linenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}"),
+        _parallel(
+            lambda v: (
+                r"\renewcommand*{\linenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}"
+            )
+        ),
     ],
     "notes.placement": [_parameter("notes-placement")],
-    "notes.anchor": [_preamble(lambda v: r"\newcommand{\OSInterlinearNotemark}[1]{%"
-                               "\n" r"  \leavevmode\hbox to 0pt{\hss{\textdir TLT\raisebox{\dimexpr\ht\strutbox+0.15ex\relax}")],
+    "notes.anchor": [
+        _preamble(
+            lambda v: (
+                r"\newcommand{\OSInterlinearNotemark}[1]{%"
+                "\n"
+                r"  \leavevmode\hbox to 0pt{\hss{\textdir TLT\raisebox{\dimexpr\ht\strutbox+0.15ex\relax}"
+            )
+        )
+    ],
     "notes.mark": [_parameter("notes-mark")],
     "markers.section_separator": [
-        _preamble(lambda v: rf"\newcommand{{\OSSectionSeparator}}{{\OSSectionSeparatorStyle{{{v}}}}}")
+        _preamble(
+            lambda v: (
+                rf"\newcommand{{\OSSectionSeparator}}{{\OSSectionSeparatorStyle{{{v}}}}}"
+            )
+        )
     ],
-    "markers.verse_numbers": [_preamble(lambda v: r"\newcommand{\vno}[1]{\if\relax\detokenize{#1}\relax\else\textsuperscript")],
+    "markers.verse_numbers": [
+        _preamble(
+            lambda v: (
+                r"\newcommand{\vno}[1]{\if\relax\detokenize{#1}\relax\else\textsuperscript"
+            )
+        )
+    ],
     "markers.chapter_numbers": [_preamble(lambda v: r"\newcommand{\chno}[1]{{\large")],
     "markers.conditional.inline_open": [
         _preamble(lambda v: rf"\newcommand{{\OSCondStartInline}}{{{{\bfseries{v}}}}}")
     ],
     "markers.conditional.inline_close": [
-        _preamble(lambda v: rf"\newcommand{{\OSCondEndInline}}{{\unskip{{\bfseries{v}}}}}")
+        _preamble(
+            lambda v: rf"\newcommand{{\OSCondEndInline}}{{\unskip{{\bfseries{v}}}}}"
+        )
     ],
     "markers.conditional.block": [
         _preamble(lambda v: r"\newcommand{\OSCondStartBlock}{\OSCondRule}"),
@@ -252,9 +281,13 @@ _EXPECTED: dict[str, list[Expect]] = {
     "markers.conditional.rule_width": [
         _preamble(lambda v: rf"\rule{{{_fraction(v)}\hsize}}")
     ],
-    "markers.conditional.rule_thickness": [_preamble(lambda v: rf"\hsize}}{{{v}}}\hss")],
+    "markers.conditional.rule_thickness": [
+        _preamble(lambda v: rf"\hsize}}{{{v}}}\hss")
+    ],
     "markers.scan_links.placement": [_parameter("scan-links")],
-    "markers.scan_links.symbol": [_preamble(lambda v: rf"\newcommand{{\OSScanLinkSymbol}}{{{v}}}")],
+    "markers.scan_links.symbol": [
+        _preamble(lambda v: rf"\newcommand{{\OSScanLinkSymbol}}{{{v}}}")
+    ],
     "lists.item_indent": [_preamble(lambda v: rf"\newcommand{{\OSListIndent}}{{{v}}}")],
     "parallel.layout": [_parameter("layout")],
     "parallel.column_width": [
@@ -275,7 +308,9 @@ _EXPECTED: dict[str, list[Expect]] = {
     ],
     "parallel.interleaved.line_numbers": [
         _interleaved(
-            lambda v: r"\newcommand{\OSInterleavedNumbering}{\numberlinefalse\let\skipnumbering\relax}"
+            lambda v: (
+                r"\newcommand{\OSInterleavedNumbering}{\numberlinefalse\let\skipnumbering\relax}"
+            )
         )
     ],
     "table_of_contents.enabled": [_parameter("table-of-contents")],
@@ -339,9 +374,15 @@ _ROLES: dict[str, tuple[str, str | None]] = {
 }
 
 _SIZES = {
-    "xxx-small": r"\tiny", "xx-small": r"\scriptsize", "x-small": r"\footnotesize",
-    "small": r"\small", "normal": r"\normalsize", "large": r"\large",
-    "x-large": r"\Large", "xx-large": r"\LARGE", "xxx-large": r"\huge",
+    "xxx-small": r"\tiny",
+    "xx-small": r"\scriptsize",
+    "x-small": r"\footnotesize",
+    "small": r"\small",
+    "normal": r"\normalsize",
+    "large": r"\large",
+    "x-large": r"\Large",
+    "xx-large": r"\LARGE",
+    "xxx-large": r"\huge",
     "xxxx-large": r"\Huge",
 }
 
@@ -352,7 +393,7 @@ def _definition(preamble: str, macro: str) -> str | None:
     for index, line in enumerate(lines):
         if re.match(r"\\(re)?newcommand\*?\{" + re.escape(macro) + r"\}", line):
             if line.endswith("%"):
-                return "\n".join(lines[index:index + 3])
+                return "\n".join(lines[index : index + 3])
             return line
     return None
 
@@ -360,14 +401,18 @@ def _definition(preamble: str, macro: str) -> str | None:
 class TestEveryDefaultReachesTheStylesheet(unittest.TestCase):
     def test_every_setting_has_an_expectation(self):
         """A new setting must say where its default shows, or that it shows nowhere."""
-        missing = [path for path, _ in _leaves(TypographyConfig()) if path not in _EXPECTED]
+        missing = [
+            path for path, _ in _leaves(TypographyConfig()) if path not in _EXPECTED
+        ]
         self.assertEqual([], missing)
 
     def test_every_default_appears_in_the_parameters(self):
         defaults = dict(_leaves(TypographyConfig()))
         for path, expectations in _EXPECTED.items():
             for expect in expectations:
-                with self.subTest(path=path, where=expect.where, document=expect.document):
+                with self.subTest(
+                    path=path, where=expect.where, document=expect.document
+                ):
                     parameter = str(
                         _parameters(expect.document, expect.settings)[expect.where]
                     )
@@ -393,12 +438,20 @@ class TestEveryDefaultReachesTheStylesheet(unittest.TestCase):
                     self.assertIsNone(definition)
                     continue
                 self.assertIsNotNone(definition, f"{macro} is not defined")
-                tokens = "".join((
-                    _SIZES[style.size] if style.size else "",
-                    r"\bfseries" if style.weight and style.weight.value == "bold" else "",
-                    r"\itshape" if style.style and style.style.value == "italic" else "",
-                    r"\scshape" if style.variant and style.variant.value == "small-caps" else "",
-                ))
+                tokens = "".join(
+                    (
+                        _SIZES[style.size] if style.size else "",
+                        r"\bfseries"
+                        if style.weight and style.weight.value == "bold"
+                        else "",
+                        r"\itshape"
+                        if style.style and style.style.value == "italic"
+                        else "",
+                        r"\scshape"
+                        if style.variant and style.variant.value == "small-caps"
+                        else "",
+                    )
+                )
                 self.assertIn(tokens, definition)
                 if alignment and style.align is not None:
                     self.assertIn(alignment, definition)
@@ -426,7 +479,9 @@ class TestTheStylesheetKeepsNoCopy(unittest.TestCase):
     def setUp(self):
         # What it emits, not what its comments say: they show callers how to
         # redefine a macro, which is not a definition.
-        self.stylesheet = re.sub(r"<!--.*?-->", "", XSLT_FILE.read_text(encoding="utf-8"), flags=re.S)
+        self.stylesheet = re.sub(
+            r"<!--.*?-->", "", XSLT_FILE.read_text(encoding="utf-8"), flags=re.S
+        )
         self.preambles = [
             _parameters(_SINGLE)["typography-preamble"],
             _parameters(_PARALLEL)["typography-preamble"],
@@ -445,18 +500,29 @@ class TestTheStylesheetKeepsNoCopy(unittest.TestCase):
                 # \providecommand (starred or not), \def or \let.
                 found = re.search(
                     r"\\(?:(?:re|provide|new)command\*?\s*\{|def\s*|let\s*)"
-                    + re.escape(macro) + r"(?![A-Za-z])",
+                    + re.escape(macro)
+                    + r"(?![A-Za-z])",
                     self.stylesheet,
                 )
                 self.assertIsNone(found and found.group(0))
 
     def test_it_sets_no_length_or_declaration_a_setting_controls(self):
         for declaration in (
-            r"\setlength{\parindent}", r"\setlength{\linenumsep}",
-            r"\setlength{\Lcolwidth}", r"\setlength{\Rcolwidth}", r"\columnsposition{",
-            r"\lineation{", r"\lineationR{", r"\linenummargin{", r"\linenummarginR{",
-            r"\linenumincrement", r"\firstlinenum", r"\linespread",
-            r"\setmainfont", r"\newfontfamily\hebrewfont", r"\IfFontExistsTF",
+            r"\setlength{\parindent}",
+            r"\setlength{\linenumsep}",
+            r"\setlength{\Lcolwidth}",
+            r"\setlength{\Rcolwidth}",
+            r"\columnsposition{",
+            r"\lineation{",
+            r"\lineationR{",
+            r"\linenummargin{",
+            r"\linenummarginR{",
+            r"\linenumincrement",
+            r"\firstlinenum",
+            r"\linespread",
+            r"\setmainfont",
+            r"\newfontfamily\hebrewfont",
+            r"\IfFontExistsTF",
         ):
             with self.subTest(declaration=declaration):
                 self.assertFalse(declaration in self.stylesheet, declaration)

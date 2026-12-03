@@ -159,7 +159,8 @@ BARECH_SUBSECTION_PREFIXES: list[tuple[str, str]] = [
 
 INDEX_CHILDREN["maggid"] = [slug for _, slug in MAGID_SUBSECTION_PREFIXES]
 INDEX_CHILDREN["hallel"] = [
-    slug for _, slug in HALLEL_SUBSECTION_PREFIXES
+    slug
+    for _, slug in HALLEL_SUBSECTION_PREFIXES
     # The fourth-cup blessings are printed on 38r, among the Nirtzah songs, not with Hallel.
     if slug not in ("kos_revii", "al_hagefen")
 ]
@@ -224,11 +225,19 @@ class SectionContent:
     @property
     def hebrew_lines(self) -> list[str]:
         """Paragraph Hebrew text in order (for page-break alignment)."""
-        return [block.hebrew for block in self.blocks if block.kind == "paragraph" and block.hebrew]
+        return [
+            block.hebrew
+            for block in self.blocks
+            if block.kind == "paragraph" and block.hebrew
+        ]
 
     @property
     def english_lines(self) -> list[str]:
-        return [block.english for block in self.blocks if block.kind == "paragraph" and block.english]
+        return [
+            block.english
+            for block in self.blocks
+            if block.kind == "paragraph" and block.english
+        ]
 
 
 def parent_index_slug(slug: str) -> str | None:
@@ -268,8 +277,14 @@ SHARED_PARAGRAPHS = {
     ("barekh", 1): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/hav_lan",
     ("barekh", 2): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/yehi_shem",
     ("barekh", 3): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/nevarekh",
-    ("barekh", 4): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/barukh_sheakhalnu",
-    ("barekh", 5): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/barukh_umevorakh",
+    (
+        "barekh",
+        4,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/barukh_sheakhalnu",
+    (
+        "barekh",
+        5,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/barukh_umevorakh",
     ("barekh", 6): "urn:x-opensiddur:text:prayer:birkat_hamazon/zimmun/barukh_hu",
     ("barekh", 7): "urn:x-opensiddur:text:prayer:birkat_hamazon/hazan",
     ("barekh", 8): "urn:x-opensiddur:text:prayer:birkat_hamazon/nodeh_lekha",
@@ -282,15 +297,36 @@ SHARED_PARAGRAPHS = {
     ("barekh", 15): "urn:x-opensiddur:text:prayer:birkat_hamazon/hatov_vehametiv",
     ("barekh", 16): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yimlokh",
     ("barekh", 17): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yitbarakh",
-    ("barekh", 18): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishtabbach",
-    ("barekh", 19): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yefarnesenu",
-    ("barekh", 20): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishbor_ullenu",
-    ("barekh", 21): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishlach_berakhah",
-    ("barekh", 22): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishlach_lanu",
+    (
+        "barekh",
+        18,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishtabbach",
+    (
+        "barekh",
+        19,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yefarnesenu",
+    (
+        "barekh",
+        20,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishbor_ullenu",
+    (
+        "barekh",
+        21,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishlach_berakhah",
+    (
+        "barekh",
+        22,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yishlach_lanu",
     ("barekh", 23): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yevarekh",
     ("barekh", 24): "urn:x-opensiddur:text:prayer:birkat_hamazon/bamarom",
-    ("barekh", 25): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yanchilenu_shabbat",
-    ("barekh", 26): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yanchilenu_tov",
+    (
+        "barekh",
+        25,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yanchilenu_shabbat",
+    (
+        "barekh",
+        26,
+    ): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yanchilenu_tov",
     ("barekh", 27): "urn:x-opensiddur:text:prayer:birkat_hamazon/harachaman/yezakkenu",
     ("barekh", 28): "urn:x-opensiddur:text:prayer:birkat_hamazon/yiru_et_adonai",
     ("qaddesh", 1): "urn:x-opensiddur:text:prayer:kiddush/vayekhulu",

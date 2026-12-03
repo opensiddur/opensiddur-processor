@@ -79,14 +79,16 @@ def download(
         # Parse before writing: a 200 carrying an error page would otherwise be stored as data.
         parsed = json.loads(payload)
         (data_dir / file_name).write_bytes(payload)
-        entries.append({
-            "repository": repository,
-            "url": url,
-            "path": file_name,
-            "bytes": len(payload),
-            "top_level_keys": len(parsed),
-            "sha256": _sha256_bytes(payload),
-        })
+        entries.append(
+            {
+                "repository": repository,
+                "url": url,
+                "path": file_name,
+                "bytes": len(payload),
+                "top_level_keys": len(parsed),
+                "sha256": _sha256_bytes(payload),
+            }
+        )
 
     manifest = {
         "source": "hebcal",

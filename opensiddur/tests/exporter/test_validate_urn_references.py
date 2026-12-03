@@ -23,7 +23,9 @@ JLPTEI_NS = "http://jewishliturgy.org/ns/jlptei/2"
 NSMAP = {"tei": TEI_NS, "j": JLPTEI_NS}
 
 
-def _write_project_xml(base: Path, project: str, filename: str, root: etree._Element) -> Path:
+def _write_project_xml(
+    base: Path, project: str, filename: str, root: etree._Element
+) -> Path:
     project_path = base / project
     project_path.mkdir(parents=True, exist_ok=True)
     xml_path = project_path / filename
@@ -50,8 +52,12 @@ class TestValidateUrnReferences(unittest.TestCase):
             xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
             text = etree.SubElement(xml, f"{{{TEI_NS}}}text")
             body = etree.SubElement(text, f"{{{TEI_NS}}}body")
-            etree.SubElement(body, f"{{{TEI_NS}}}ptr", target="urn:x-opensiddur:test:doc1")
-            etree.SubElement(body, f"{{{TEI_NS}}}ref", target="urn:x-opensiddur:test:doc2/1")
+            etree.SubElement(
+                body, f"{{{TEI_NS}}}ptr", target="urn:x-opensiddur:test:doc1"
+            )
+            etree.SubElement(
+                body, f"{{{TEI_NS}}}ref", target="urn:x-opensiddur:test:doc2/1"
+            )
 
             _write_project_xml(base, project, "a.xml", xml)
 
@@ -75,7 +81,9 @@ class TestValidateUrnReferences(unittest.TestCase):
             xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
             text = etree.SubElement(xml, f"{{{TEI_NS}}}text")
             body = etree.SubElement(text, f"{{{TEI_NS}}}body")
-            etree.SubElement(body, f"{{{TEI_NS}}}ptr", target="urn:x-opensiddur:test:missing")
+            etree.SubElement(
+                body, f"{{{TEI_NS}}}ptr", target="urn:x-opensiddur:test:missing"
+            )
 
             _write_project_xml(base, project, "a.xml", xml)
 
@@ -96,35 +104,64 @@ class TestValidateUrnReferences(unittest.TestCase):
         with TemporaryDirectory() as td:
             base = Path(td)
             root = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
-            optional = etree.SubElement(root, f"{{{TEI_NS}}}seg", type="optional-page-reference")
+            optional = etree.SubElement(
+                root, f"{{{TEI_NS}}}seg", type="optional-page-reference"
+            )
             foreign = etree.SubElement(optional, f"{{{TEI_NS}}}foreign")
             prefix = "urn:x-opensiddur:text:prayer:"
-            etree.SubElement(foreign, f"{{{TEI_NS}}}ref", type="page", target=prefix+"optional@proj1")
-            etree.SubElement(optional, f"{{{TEI_NS}}}ref", target=prefix+"ordinary@proj1")
-            etree.SubElement(optional, f"{{{JLPTEI_NS}}}transclude", target=prefix+"prayer@proj1")
-            etree.SubElement(root, f"{{{TEI_NS}}}ref", type="page", target=prefix+"required@proj1")
+            etree.SubElement(
+                foreign,
+                f"{{{TEI_NS}}}ref",
+                type="page",
+                target=prefix + "optional@proj1",
+            )
+            etree.SubElement(
+                optional, f"{{{TEI_NS}}}ref", target=prefix + "ordinary@proj1"
+            )
+            etree.SubElement(
+                optional, f"{{{JLPTEI_NS}}}transclude", target=prefix + "prayer@proj1"
+            )
+            etree.SubElement(
+                root, f"{{{TEI_NS}}}ref", type="page", target=prefix + "required@proj1"
+            )
             _write_project_xml(base, "proj1", "a.xml", root)
             db_path = base / "ref.db"
             ReferenceDatabase(db_path).close()
             failures = validate_project_urn_references(
-                "proj1", project_directory=base, reference_db_path=db_path)
-            self.assertEqual([f.urn for f in failures], [
-                prefix+"ordinary@proj1", prefix+"prayer@proj1", prefix+"required@proj1"])
+                "proj1", project_directory=base, reference_db_path=db_path
+            )
+            self.assertEqual(
+                [f.urn for f in failures],
+                [
+                    prefix + "ordinary@proj1",
+                    prefix + "prayer@proj1",
+                    prefix + "required@proj1",
+                ],
+            )
 
     def test_optional_page_reference_still_reports_a_malformed_range(self):
         with TemporaryDirectory() as td:
             base = Path(td)
             root = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
-            optional = etree.SubElement(root, f"{{{TEI_NS}}}seg", type="optional-page-reference")
-            etree.SubElement(optional, f"{{{TEI_NS}}}ref", type="page",
-                             target="urn:x-opensiddur:text:prayer:bad@proj1")
+            optional = etree.SubElement(
+                root, f"{{{TEI_NS}}}seg", type="optional-page-reference"
+            )
+            etree.SubElement(
+                optional,
+                f"{{{TEI_NS}}}ref",
+                type="page",
+                target="urn:x-opensiddur:text:prayer:bad@proj1",
+            )
             _write_project_xml(base, "proj1", "a.xml", root)
             db_path = base / "ref.db"
             ReferenceDatabase(db_path).close()
-            with patch("opensiddur.exporter.validate_urn_references.UrnResolver.resolve_range",
-                       side_effect=ValueError("malformed range")):
+            with patch(
+                "opensiddur.exporter.validate_urn_references.UrnResolver.resolve_range",
+                side_effect=ValueError("malformed range"),
+            ):
                 failures = validate_project_urn_references(
-                    "proj1", project_directory=base, reference_db_path=db_path)
+                    "proj1", project_directory=base, reference_db_path=db_path
+                )
             self.assertEqual(len(failures), 1)
             self.assertEqual(failures[0].reason, "malformed range")
 
@@ -132,14 +169,22 @@ class TestValidateUrnReferences(unittest.TestCase):
         with TemporaryDirectory() as td:
             base = Path(td)
             root = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
-            optional = etree.SubElement(root, f"{{{TEI_NS}}}seg", type="optional-page-reference")
+            optional = etree.SubElement(
+                root, f"{{{TEI_NS}}}seg", type="optional-page-reference"
+            )
             target = "urn:x-opensiddur:text:prayer:existing"
-            etree.SubElement(optional, f"{{{TEI_NS}}}ref", type="page", target=target+"@proj1")
+            etree.SubElement(
+                optional, f"{{{TEI_NS}}}ref", type="page", target=target + "@proj1"
+            )
             _write_project_xml(base, "proj1", "a.xml", root)
             db_path = base / "ref.db"
             _add_urn_mapping(db_path, "proj1", "a.xml", target)
-            self.assertEqual(validate_project_urn_references(
-                "proj1", project_directory=base, reference_db_path=db_path), [])
+            self.assertEqual(
+                validate_project_urn_references(
+                    "proj1", project_directory=base, reference_db_path=db_path
+                ),
+                [],
+            )
 
     def test_raises_when_project_directory_missing(self):
         with TemporaryDirectory() as td:
@@ -188,7 +233,9 @@ class TestValidateUrnReferences(unittest.TestCase):
             xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
             text = etree.SubElement(xml, f"{{{TEI_NS}}}text")
             body = etree.SubElement(text, f"{{{TEI_NS}}}body")
-            etree.SubElement(body, f"{{{TEI_NS}}}note", target="urn:x-opensiddur:test:missing")
+            etree.SubElement(
+                body, f"{{{TEI_NS}}}note", target="urn:x-opensiddur:test:missing"
+            )
 
             _write_project_xml(base, project, "a.xml", xml)
 
@@ -400,8 +447,12 @@ class TestValidateUrnReferences(unittest.TestCase):
             _write_project_xml(base, project, "a.xml", xml)
 
             db_path = base / "ref.db"
-            _add_urn_mapping(db_path, project, "a.xml", "urn:x-opensiddur:test:doc1/9/7")
-            _add_urn_mapping(db_path, project, "a.xml", "urn:x-opensiddur:test:doc1/9/15")
+            _add_urn_mapping(
+                db_path, project, "a.xml", "urn:x-opensiddur:test:doc1/9/7"
+            )
+            _add_urn_mapping(
+                db_path, project, "a.xml", "urn:x-opensiddur:test:doc1/9/15"
+            )
 
             failures = validate_project_urn_references(
                 project,
@@ -428,7 +479,9 @@ class TestValidateUrnReferences(unittest.TestCase):
             _write_project_xml(base, project, "a.xml", xml)
 
             db_path = base / "ref.db"
-            _add_urn_mapping(db_path, project, "a.xml", "urn:x-opensiddur:test:doc1/9/7")
+            _add_urn_mapping(
+                db_path, project, "a.xml", "urn:x-opensiddur:test:doc1/9/7"
+            )
 
             failures = validate_project_urn_references(
                 project,
@@ -484,7 +537,9 @@ class TestValidateUrnReferences(unittest.TestCase):
 
             leaf_xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
             etree.SubElement(
-                leaf_xml, f"{{{TEI_NS}}}ptr", target=f"/{project}/index#project_source_bibl"
+                leaf_xml,
+                f"{{{TEI_NS}}}ptr",
+                target=f"/{project}/index#project_source_bibl",
             )
             _write_project_xml(base, project, "leaf.xml", leaf_xml)
 
@@ -492,7 +547,10 @@ class TestValidateUrnReferences(unittest.TestCase):
             ReferenceDatabase(db_path).close()
 
             failures = validate_project_urn_references(
-                project, project_directory=base, reference_db_path=db_path, check_urns=False
+                project,
+                project_directory=base,
+                reference_db_path=db_path,
+                check_urns=False,
             )
             self.assertEqual(failures, [])
 
@@ -506,7 +564,9 @@ class TestValidateUrnReferences(unittest.TestCase):
 
             leaf_xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
             etree.SubElement(
-                leaf_xml, f"{{{TEI_NS}}}ptr", target=f"/{project}/index#project_source_bibl"
+                leaf_xml,
+                f"{{{TEI_NS}}}ptr",
+                target=f"/{project}/index#project_source_bibl",
             )
             _write_project_xml(base, project, "leaf.xml", leaf_xml)
 
@@ -514,13 +574,14 @@ class TestValidateUrnReferences(unittest.TestCase):
             ReferenceDatabase(db_path).close()
 
             failures = validate_project_urn_references(
-                project, project_directory=base, reference_db_path=db_path, check_urns=False
+                project,
+                project_directory=base,
+                reference_db_path=db_path,
+                check_urns=False,
             )
             self.assertEqual(len(failures), 1)
             self.assertEqual(failures[0].file_name, "leaf.xml")
-            self.assertEqual(
-                failures[0].urn, f"/{project}/index#project_source_bibl"
-            )
+            self.assertEqual(failures[0].urn, f"/{project}/index#project_source_bibl")
 
     def test_check_urns_false_ignores_urn_targets_without_touching_refdb(self):
         with TemporaryDirectory() as td:
@@ -528,14 +589,19 @@ class TestValidateUrnReferences(unittest.TestCase):
             project = "proj1"
 
             xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
-            etree.SubElement(xml, f"{{{TEI_NS}}}ptr", target="urn:x-opensiddur:test:missing")
+            etree.SubElement(
+                xml, f"{{{TEI_NS}}}ptr", target="urn:x-opensiddur:test:missing"
+            )
             _write_project_xml(base, project, "a.xml", xml)
 
             # No reference.db is ever created at this path -- check_urns=False must not open it.
             db_path = base / "does-not-exist" / "ref.db"
 
             failures = validate_project_urn_references(
-                project, project_directory=base, reference_db_path=db_path, check_urns=False
+                project,
+                project_directory=base,
+                reference_db_path=db_path,
+                check_urns=False,
             )
             self.assertEqual(failures, [])
 
@@ -551,7 +617,6 @@ class TestValidateUrnReferences(unittest.TestCase):
             _format_failure(failure),
             "proj1/a.xml: /TEI/text/body/ptr[1] @target=urn:x-opensiddur:test:missing",
         )
-
 
 
 class TestCoarsenedUrnReferences(unittest.TestCase):
@@ -604,7 +669,9 @@ class TestCoarsenedUrnReferences(unittest.TestCase):
             self._project_referring_to(base, f"{self.VERSE}/b")
 
             db_path = base / "ref.db"
-            _add_urn_mapping(db_path, "mam", "exodus.xml", "urn:x-opensiddur:text:bible:exodus/1/1")
+            _add_urn_mapping(
+                db_path, "mam", "exodus.xml", "urn:x-opensiddur:text:bible:exodus/1/1"
+            )
 
             self.assertEqual(
                 find_coarsened_urn_references(
@@ -621,8 +688,10 @@ class TestCoarsenedUrnReferences(unittest.TestCase):
             )
 
             db_path = base / "ref.db"
-            for urn in ("urn:x-opensiddur:text:bible:nahum/2/2",
-                        "urn:x-opensiddur:text:bible:nahum/2/3"):
+            for urn in (
+                "urn:x-opensiddur:text:bible:nahum/2/2",
+                "urn:x-opensiddur:text:bible:nahum/2/3",
+            ):
                 _add_urn_mapping(db_path, "jps1917", "nahum.xml", urn)
 
             coarsened = find_coarsened_urn_references(
@@ -648,7 +717,8 @@ def _write_registry(base: Path, *urns: str) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "contributor.jsonl").write_text(
         "".join(
-            json.dumps({"urn": urn, "status": "canonical", "label_en": "Someone"}) + "\n"
+            json.dumps({"urn": urn, "status": "canonical", "label_en": "Someone"})
+            + "\n"
             for urn in urns
         ),
         encoding="utf-8",
@@ -664,7 +734,9 @@ def _write_credits(base: Path, project: str, filename: str, *refs: str) -> Path:
     title_stmt = etree.SubElement(file_desc, f"{{{TEI_NS}}}titleStmt")
     for ref in refs:
         resp_stmt = etree.SubElement(title_stmt, f"{{{TEI_NS}}}respStmt")
-        etree.SubElement(resp_stmt, f"{{{TEI_NS}}}resp", key="trl").text = "Translated by"
+        etree.SubElement(
+            resp_stmt, f"{{{TEI_NS}}}resp", key="trl"
+        ).text = "Translated by"
         etree.SubElement(resp_stmt, f"{{{TEI_NS}}}name", ref=ref).text = "Someone"
     return _write_project_xml(base, project, filename, xml)
 
@@ -705,7 +777,9 @@ class TestContributorReferences(unittest.TestCase):
 
     def test_an_unregistered_wiki_username_passes(self):
         # Wikisource usernames are harvested by importers, so the roster does not gate them.
-        self.assertEqual(self._failures([CONTRIBUTOR + "en.wikisource.org/Prosody"]), [])
+        self.assertEqual(
+            self._failures([CONTRIBUTOR + "en.wikisource.org/Prosody"]), []
+        )
 
     def test_a_bad_ref_on_another_element_is_still_caught(self):
         with TemporaryDirectory() as td:
@@ -715,7 +789,8 @@ class TestContributorReferences(unittest.TestCase):
             text = etree.SubElement(xml, f"{{{TEI_NS}}}text")
             body = etree.SubElement(text, f"{{{TEI_NS}}}body")
             etree.SubElement(
-                body, f"{{{TEI_NS}}}persName",
+                body,
+                f"{{{TEI_NS}}}persName",
                 ref="urn:x-opensiddur:opensiddur.org/eve-feinstein",
             )
             _write_project_xml(base / "project", "proj", "a.xml", xml)
@@ -752,16 +827,22 @@ class TestMainExitCode(unittest.TestCase):
             base = Path(td)
             project_directory = base / "project"
             _write_credits(
-                project_directory, "proj", "a.xml",
+                project_directory,
+                "proj",
+                "a.xml",
                 "urn:x-opensiddur:opensiddur.org/eve-feinstein",
             )
             stdout = io.StringIO()
             with patch("sys.stdout", stdout):
-                code = main([
-                    "proj",
-                    "--project-directory", str(project_directory),
-                    "--reference-db", str(base / "ref.db"),
-                ])
+                code = main(
+                    [
+                        "proj",
+                        "--project-directory",
+                        str(project_directory),
+                        "--reference-db",
+                        str(base / "ref.db"),
+                    ]
+                )
             self.assertEqual(code, 2)
             self.assertIn("a.xml", stdout.getvalue())
 
@@ -770,15 +851,21 @@ class TestMainExitCode(unittest.TestCase):
             base = Path(td)
             project_directory = base / "project"
             _write_credits(
-                project_directory, "proj", "a.xml",
+                project_directory,
+                "proj",
+                "a.xml",
                 CONTRIBUTOR + "en.wikisource.org/Prosody",
             )
             with patch("sys.stdout", io.StringIO()):
-                code = main([
-                    "proj",
-                    "--project-directory", str(project_directory),
-                    "--reference-db", str(base / "ref.db"),
-                ])
+                code = main(
+                    [
+                        "proj",
+                        "--project-directory",
+                        str(project_directory),
+                        "--reference-db",
+                        str(base / "ref.db"),
+                    ]
+                )
             self.assertEqual(code, 0)
 
     def test_logs_progress_by_project(self):
@@ -786,15 +873,26 @@ class TestMainExitCode(unittest.TestCase):
             base = Path(td)
             project_directory = base / "project"
             for project in ("one", "two"):
-                _write_credits(project_directory, project, "a.xml",
-                               CONTRIBUTOR + "en.wikisource.org/Prosody")
-            with patch("sys.stdout", io.StringIO()), \
-                    self.assertLogs(validate_urn_references.logger, level="INFO") as logs:
-                main([
-                    "one", "two",
-                    "--project-directory", str(project_directory),
-                    "--reference-db", str(base / "ref.db"),
-                ])
+                _write_credits(
+                    project_directory,
+                    project,
+                    "a.xml",
+                    CONTRIBUTOR + "en.wikisource.org/Prosody",
+                )
+            with (
+                patch("sys.stdout", io.StringIO()),
+                self.assertLogs(validate_urn_references.logger, level="INFO") as logs,
+            ):
+                main(
+                    [
+                        "one",
+                        "two",
+                        "--project-directory",
+                        str(project_directory),
+                        "--reference-db",
+                        str(base / "ref.db"),
+                    ]
+                )
             messages = [r.getMessage() for r in logs.records]
             self.assertIn("URN reference validation: 2 projects", messages)
             self.assertTrue(any("2 projects done" in m for m in messages), messages)
@@ -803,14 +901,29 @@ class TestMainExitCode(unittest.TestCase):
         with TemporaryDirectory() as td:
             base = Path(td)
             project_directory = base / "project"
-            _write_credits(project_directory, "good", "a.xml", CONTRIBUTOR + "en.wikisource.org/Prosody")
-            _write_credits(project_directory, "bad", "b.xml", "urn:x-opensiddur:opensiddur.org/eve-feinstein")
+            _write_credits(
+                project_directory,
+                "good",
+                "a.xml",
+                CONTRIBUTOR + "en.wikisource.org/Prosody",
+            )
+            _write_credits(
+                project_directory,
+                "bad",
+                "b.xml",
+                "urn:x-opensiddur:opensiddur.org/eve-feinstein",
+            )
             stdout = io.StringIO()
             with patch("sys.stdout", stdout):
-                code = main([
-                    "bad", "good",
-                    "--project-directory", str(project_directory),
-                    "--reference-db", str(base / "ref.db"),
-                ])
+                code = main(
+                    [
+                        "bad",
+                        "good",
+                        "--project-directory",
+                        str(project_directory),
+                        "--reference-db",
+                        str(base / "ref.db"),
+                    ]
+                )
             self.assertEqual(code, 2)
             self.assertIn("b.xml", stdout.getvalue())

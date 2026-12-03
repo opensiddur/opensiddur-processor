@@ -51,18 +51,28 @@ class TestDivisionPath(unittest.TestCase):
 
     def test_a_triennial_division_is_a_path_of_cycle_year_and_aliyah(self):
         self.assertEqual(self.path("aliyah.triennial.1", "1.1"), "triennial/1/1")
-        self.assertEqual(self.path("aliyah.triennial.chukat.C.2", "c.2.1"), "triennial/c/2/1")
-        self.assertEqual(self.path("aliyah.triennial.behar.IL1.1", "il1.1.1", "behar"),
-                         "triennial/il1/1/1")
-        self.assertEqual(self.path("aliyah.triennial.combined.1", "combined.1.3", "a_b"),
-                         "triennial/combined/1/3")
+        self.assertEqual(
+            self.path("aliyah.triennial.chukat.C.2", "c.2.1"), "triennial/c/2/1"
+        )
+        self.assertEqual(
+            self.path("aliyah.triennial.behar.IL1.1", "il1.1.1", "behar"),
+            "triennial/il1/1/1",
+        )
+        self.assertEqual(
+            self.path("aliyah.triennial.combined.1", "combined.1.3", "a_b"),
+            "triennial/combined/1/3",
+        )
 
     def test_the_parshah_a_pair_file_repeats_is_not_repeated(self):
-        self.assertEqual(self.path("aliyah.triennial.nitzavim.1", "1.2", "nitzavim"),
-                         "triennial/1/2")
+        self.assertEqual(
+            self.path("aliyah.triennial.nitzavim.1", "1.2", "nitzavim"), "triennial/1/2"
+        )
 
     def test_a_maftir_is_named_maftir(self):
-        self.assertEqual(self.path("maftir.triennial.chukat.G.1", "g.1.maftir"), "triennial/g/1/maftir")
+        self.assertEqual(
+            self.path("maftir.triennial.chukat.G.1", "g.1.maftir"),
+            "triennial/g/1/maftir",
+        )
         self.assertEqual(self.path("maftir.annual", "מפטיר"), "maftir_annual/maftir")
 
     def test_other_divisions_keep_their_unit_and_number(self):
@@ -83,13 +93,19 @@ class TestMilestoneUrn(unittest.TestCase):
 
     def test_a_division_without_an_owner_is_under_the_file(self):
         span = _span("aliyah.triennial.behar.IL3.2", "il3.2.7", (1, 1), (1, 2))
-        self.assertEqual(self.corresp(span, f"{build.URN_PREFIX}:parsha/behar"),
-                         f"{build.URN_PREFIX}:parsha/behar/triennial/il3/2/7")
+        self.assertEqual(
+            self.corresp(span, f"{build.URN_PREFIX}:parsha/behar"),
+            f"{build.URN_PREFIX}:parsha/behar/triennial/il3/2/7",
+        )
 
     def test_a_division_with_an_owner_is_under_its_owner(self):
-        span = _span("aliyah.triennial.behar.IL3.2", "il3.2.7", (1, 1), (1, 2), owner="behar")
-        self.assertEqual(self.corresp(span, f"{build.URN_PREFIX}:parsha/behar_bechukotai"),
-                         f"{build.URN_PREFIX}:parsha/behar/triennial/il3/2/7")
+        span = _span(
+            "aliyah.triennial.behar.IL3.2", "il3.2.7", (1, 1), (1, 2), owner="behar"
+        )
+        self.assertEqual(
+            self.corresp(span, f"{build.URN_PREFIX}:parsha/behar_bechukotai"),
+            f"{build.URN_PREFIX}:parsha/behar/triennial/il3/2/7",
+        )
 
 
 class TestPairFile(unittest.TestCase):
@@ -100,24 +116,44 @@ class TestPairFile(unittest.TestCase):
         directory = self.root / "hebcal_leyning"
         directory.mkdir(parents=True)
         (directory / "numverses.json").write_text(
-            json.dumps({name: [0] + [17] * 30 for name in
-                        ("Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy")}),
+            json.dumps(
+                {
+                    name: [0] + [17] * 30
+                    for name in (
+                        "Genesis",
+                        "Exodus",
+                        "Leviticus",
+                        "Numbers",
+                        "Deuteronomy",
+                    )
+                }
+            ),
             encoding="utf-8",
         )
 
         self.tazria = Parsha(
-            slug="tazria", hebrew_name="תזריע", book="leviticus",
-            start=_ref(12, 1), end=_ref(13, 17),
+            slug="tazria",
+            hebrew_name="תזריע",
+            book="leviticus",
+            start=_ref(12, 1),
+            end=_ref(13, 17),
             spans=[_span(UNIT_ALIYAH, "1", (12, 1), (13, 17))],
         )
         self.metzora = Parsha(
-            slug="metzora", hebrew_name="מצֹרע", book="leviticus",
-            start=_ref(14, 1), end=_ref(15, 17),
+            slug="metzora",
+            hebrew_name="מצֹרע",
+            book="leviticus",
+            start=_ref(14, 1),
+            end=_ref(15, 17),
             spans=[_span(UNIT_ALIYAH, "1", (14, 1), (15, 17))],
         )
         self.pair = CombinedParsha(
-            slug=PAIR, hebrew_name="תזריע–מצֹרע", book="leviticus",
-            members=("tazria", "metzora"), start=_ref(12, 1), end=_ref(15, 17),
+            slug=PAIR,
+            hebrew_name="תזריע–מצֹרע",
+            book="leviticus",
+            members=("tazria", "metzora"),
+            start=_ref(12, 1),
+            end=_ref(15, 17),
             spans=[
                 # Runs from Tazria into Metzora, which is why the pair needs its own file.
                 _span(UNIT_ALIYAH_COMBINED, "1", (12, 1), (14, 4)),
@@ -125,17 +161,38 @@ class TestPairFile(unittest.TestCase):
             ],
         )
         self.divisions = {
-            "tazria": {("A", 3): [_span(
-                triennial_unit(3, variation="A", owner="tazria"), "A.3.1",
-                (13, 1), (13, 17), owner="tazria",
-            )]},
-            "metzora": {("A", 3): [_span(
-                triennial_unit(3, variation="A", owner="metzora"), "A.3.1",
-                (14, 1), (14, 9), owner="metzora",
-            )]},
-            PAIR: {("combined", 1): [_span(
-                triennial_unit(1, variation="combined"), "combined.1.1", (12, 1), (12, 9),
-            )]},
+            "tazria": {
+                ("A", 3): [
+                    _span(
+                        triennial_unit(3, variation="A", owner="tazria"),
+                        "A.3.1",
+                        (13, 1),
+                        (13, 17),
+                        owner="tazria",
+                    )
+                ]
+            },
+            "metzora": {
+                ("A", 3): [
+                    _span(
+                        triennial_unit(3, variation="A", owner="metzora"),
+                        "A.3.1",
+                        (14, 1),
+                        (14, 9),
+                        owner="metzora",
+                    )
+                ]
+            },
+            PAIR: {
+                ("combined", 1): [
+                    _span(
+                        triennial_unit(1, variation="combined"),
+                        "combined.1.1",
+                        (12, 1),
+                        (12, 9),
+                    )
+                ]
+            },
         }
         name, document = build.pair_file(
             self.pair, [self.tazria, self.metzora], self.divisions, PATTERNS, self.root
@@ -161,8 +218,10 @@ class TestPairFile(unittest.TestCase):
         by_unit = self._by_unit()
         self.assertEqual(
             [m.get("corresp") for m in by_unit["parsha.annual"]],
-            ["urn:x-opensiddur:text:bible:parsha/tazria",
-             "urn:x-opensiddur:text:bible:parsha/metzora"],
+            [
+                "urn:x-opensiddur:text:bible:parsha/tazria",
+                "urn:x-opensiddur:text:bible:parsha/metzora",
+            ],
         )
         # The pair's own URN is on the file's div, which covers exactly the same text, so the
         # marker does not claim it a second time.
@@ -170,16 +229,16 @@ class TestPairFile(unittest.TestCase):
         # Both parshiyot have a first aliyah, so the two must not land on one URN.
         self.assertEqual(
             [m.get("corresp") for m in by_unit["aliyah.annual"]],
-            ["urn:x-opensiddur:text:bible:parsha/tazria/aliyah_annual/1",
-             "urn:x-opensiddur:text:bible:parsha/metzora/aliyah_annual/1"],
+            [
+                "urn:x-opensiddur:text:bible:parsha/tazria/aliyah_annual/1",
+                "urn:x-opensiddur:text:bible:parsha/metzora/aliyah_annual/1",
+            ],
         )
 
     def test_a_variation_is_conditioned_on_the_patterns_that_select_it(self):
         conditionals = self.tree.findall(f".//{J}conditional")
         self.assertEqual(len(conditionals), 2)  # one per single's variation A
-        strings = [
-            element.text for element in conditionals[0].iter(f"{TEI}string")
-        ]
+        strings = [element.text for element in conditionals[0].iter(f"{TEI}string")]
         self.assertEqual(strings, ["TTS"])
         feature = conditionals[0].find(f".//{TEI}f")
         self.assertEqual(feature.get("name"), "triennial-pattern-tazria-metzora")
@@ -215,20 +274,29 @@ class TestPairFile(unittest.TestCase):
             start, _, end = target.partition("-")
             _, chapter, verse = start.split("/")
             end_chapter, end_verse = end.split("/")
-            ranges.append(((int(chapter), int(verse)), (int(end_chapter), int(end_verse))))
+            ranges.append(
+                ((int(chapter), int(verse)), (int(end_chapter), int(end_verse)))
+            )
         self.assertEqual(ranges[0][0], (12, 1))
         self.assertEqual(ranges[-1][1], (15, 17))
         for earlier, later in zip(ranges, ranges[1:]):
-            self.assertGreater(later[0], earlier[1], "the text is emitted more than once")
+            self.assertGreater(
+                later[0], earlier[1], "the text is emitted more than once"
+            )
 
 
 def _passage(book: str, start, end, **kwargs) -> Passage:
     return Passage(
         key="test",
-        spans=[ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef(book, *start), end=VerseRef(book, *end), **kwargs,
-        )],
+        spans=[
+            ReadingSpan(
+                unit="haftarah",
+                label="1",
+                start=VerseRef(book, *start),
+                end=VerseRef(book, *end),
+                **kwargs,
+            )
+        ],
     )
 
 
@@ -244,7 +312,8 @@ class TestHaftarahFile(unittest.TestCase):
     def _features(self, conditional) -> list[str]:
         """The reading-cycle features a conditional tests for, in order."""
         return [
-            f.get("name") for f in conditional.iter(f"{TEI}f")
+            f.get("name")
+            for f in conditional.iter(f"{TEI}f")
             if f.getparent().get("type") == "opensiddur:reading-cycle"
         ]
 
@@ -254,25 +323,33 @@ class TestHaftarahFile(unittest.TestCase):
         self.assertEqual(tree.findall(f".//{J}conditional"), [])
 
     def test_each_year_becomes_a_headed_division_of_its_own(self):
-        tree = self._tree("bereshit", {
-            1: _passage("isaiah", (42, 5), (42, 21)),
-            2: _passage("isaiah", (40, 25), (40, 31)),
-            3: _passage("kings_2", (2, 1), (2, 13)),
-        })
+        tree = self._tree(
+            "bereshit",
+            {
+                1: _passage("isaiah", (42, 5), (42, 21)),
+                2: _passage("isaiah", (40, 25), (40, 31)),
+                3: _passage("kings_2", (2, 1), (2, 13)),
+            },
+        )
         divisions = [
-            div for div in tree.iter(f"{TEI}div")
+            div
+            for div in tree.iter(f"{TEI}div")
             if (div.get("n") or "").startswith("triennial_")
         ]
         self.assertEqual(
             [div.get("corresp") for div in divisions],
-            [f"urn:x-opensiddur:text:bible:haftarah/bereshit/triennial/{year}"
-             for year in (1, 2, 3)],
+            [
+                f"urn:x-opensiddur:text:bible:haftarah/bereshit/triennial/{year}"
+                for year in (1, 2, 3)
+            ],
         )
         self.assertEqual(
             [div.find(f"{J}transclude").get("target") for div in divisions],
-            ["urn:x-opensiddur:text:bible:isaiah/42/5-42/21",
-             "urn:x-opensiddur:text:bible:isaiah/40/25-40/31",
-             "urn:x-opensiddur:text:bible:kings_2/2/1-2/13"],
+            [
+                "urn:x-opensiddur:text:bible:isaiah/42/5-42/21",
+                "urn:x-opensiddur:text:bible:isaiah/40/25-40/31",
+                "urn:x-opensiddur:text:bible:kings_2/2/1-2/13",
+            ],
         )
 
     def test_a_triennial_reading_turns_on_one_decisive_feature(self):
@@ -286,9 +363,10 @@ class TestHaftarahFile(unittest.TestCase):
 
     def test_a_year_is_selected_independently_of_the_others(self):
         """A volume for a whole cycle turns on all three, so they cannot be one year number."""
-        tree = self._tree("bereshit", {
-            year: _passage("isaiah", (40, year), (40, year)) for year in (1, 2, 3)
-        })
+        tree = self._tree(
+            "bereshit",
+            {year: _passage("isaiah", (40, year), (40, year)) for year in (1, 2, 3)},
+        )
         triennial = tree.findall(f".//{J}conditional")[1:]
         self.assertEqual(
             [self._features(c) for c in triennial],
@@ -297,25 +375,32 @@ class TestHaftarahFile(unittest.TestCase):
 
     def test_the_annual_reading_stands_in_for_the_years_that_have_none(self):
         """Tazria is read alone in years 1 and 2 only, so year 3 falls back to the annual."""
-        tree = self._tree("tazria", {
-            1: _passage("isaiah", (46, 3), (46, 13)),
-            2: _passage("jeremiah", (30, 1), (30, 9)),
-        })
+        tree = self._tree(
+            "tazria",
+            {
+                1: _passage("isaiah", (46, 3), (46, 13)),
+                2: _passage("jeremiah", (30, 1), (30, 9)),
+            },
+        )
         annual = tree.findall(f".//{J}conditional")[0]
         self.assertEqual(annual.find(f"{J}any").tag, f"{J}any")
         self.assertEqual(self._features(annual), ["annual", "triennial-year-3"])
 
-    def test_a_parshah_with_every_year_yields_the_annual_only_to_the_annual_feature(self):
-        tree = self._tree("bereshit", {
-            year: _passage("isaiah", (40, year), (40, year)) for year in (1, 2, 3)
-        })
+    def test_a_parshah_with_every_year_yields_the_annual_only_to_the_annual_feature(
+        self,
+    ):
+        tree = self._tree(
+            "bereshit",
+            {year: _passage("isaiah", (40, year), (40, year)) for year in (1, 2, 3)},
+        )
         annual = tree.findall(f".//{J}conditional")[0]
         self.assertEqual(self._features(annual), ["annual"])
 
     def test_every_conditional_is_closed(self):
-        tree = self._tree("bereshit", {
-            year: _passage("isaiah", (40, year), (40, year)) for year in (1, 2, 3)
-        })
+        tree = self._tree(
+            "bereshit",
+            {year: _passage("isaiah", (40, year), (40, year)) for year in (1, 2, 3)},
+        )
         opened = [c.get(f"{XML}id") for c in tree.findall(f".//{J}conditional")]
         closed = [
             c.get("target").lstrip("#") for c in tree.findall(f".//{J}endConditional")
@@ -330,9 +415,12 @@ class TestHaftarahFile(unittest.TestCase):
         stays: a volume whose text comes from a project that marks no half-verses falls back
         on the whole verse, and there the printed instruction is all a reader has.
         """
-        tree = self._tree("emor", {
-            3: _passage("nahum", (2, 2, "b"), (2, 3, "a")),
-        })
+        tree = self._tree(
+            "emor",
+            {
+                3: _passage("nahum", (2, 2, "b"), (2, 3, "a")),
+            },
+        )
         division = tree.findall(f".//{TEI}div[@n='triennial_3']")[0]
         self.assertEqual(
             [child.tag for child in division][1:],
@@ -359,27 +447,35 @@ class TestCitation(unittest.TestCase):
 
     def test_a_single_verse_span_has_no_dash(self):
         span = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("isaiah", 42, 5), end=VerseRef("isaiah", 42, 5),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("isaiah", 42, 5),
+            end=VerseRef("isaiah", 42, 5),
         )
         self.assertEqual(build._citation([span]), "ישעיהו 42:5")
 
     def test_a_multi_verse_span_gives_a_range(self):
         span = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("isaiah", 42, 5), end=VerseRef("isaiah", 43, 10),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("isaiah", 42, 5),
+            end=VerseRef("isaiah", 43, 10),
         )
         self.assertEqual(build._citation([span]), "ישעיהו 42:5–43:10")
 
     def test_a_second_span_in_the_same_book_does_not_repeat_the_name(self):
         spans = [
             ReadingSpan(
-                unit="haftarah", label="1",
-                start=VerseRef("jeremiah", 34, 8), end=VerseRef("jeremiah", 34, 22),
+                unit="haftarah",
+                label="1",
+                start=VerseRef("jeremiah", 34, 8),
+                end=VerseRef("jeremiah", 34, 22),
             ),
             ReadingSpan(
-                unit="haftarah", label="2",
-                start=VerseRef("jeremiah", 33, 25), end=VerseRef("jeremiah", 33, 26),
+                unit="haftarah",
+                label="2",
+                start=VerseRef("jeremiah", 33, 25),
+                end=VerseRef("jeremiah", 33, 26),
             ),
         ]
         self.assertEqual(build._citation(spans), "ירמיהו 34:8–34:22; 33:25–33:26")
@@ -387,12 +483,16 @@ class TestCitation(unittest.TestCase):
     def test_a_span_in_a_different_book_restates_the_name(self):
         spans = [
             ReadingSpan(
-                unit="haftarah", label="1",
-                start=VerseRef("kings_1", 18, 46), end=VerseRef("kings_1", 18, 46),
+                unit="haftarah",
+                label="1",
+                start=VerseRef("kings_1", 18, 46),
+                end=VerseRef("kings_1", 18, 46),
             ),
             ReadingSpan(
-                unit="haftarah", label="2",
-                start=VerseRef("malachi", 3, 4), end=VerseRef("malachi", 3, 24),
+                unit="haftarah",
+                label="2",
+                start=VerseRef("malachi", 3, 4),
+                end=VerseRef("malachi", 3, 24),
             ),
         ]
         self.assertEqual(build._citation(spans), "מלכים א 18:46; מלאכי 3:4–3:24")
@@ -400,7 +500,9 @@ class TestCitation(unittest.TestCase):
     def test_a_torah_book_is_named_too(self):
         """Festival aliyot cite a Torah book, not only the haftarah's prophetic ones."""
         self.assertEqual(
-            build._citation_range("genesis", VerseRef("genesis", 22, 1), VerseRef("genesis", 22, 24)),
+            build._citation_range(
+                "genesis", VerseRef("genesis", 22, 1), VerseRef("genesis", 22, 24)
+            ),
             "בראשית 22:1–22:24",
         )
 
@@ -422,57 +524,77 @@ class TestPassageContiguity(unittest.TestCase):
 
     def test_the_next_verse_of_the_same_book_is_contiguous(self):
         prev = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("isaiah", 42, 1), end=VerseRef("isaiah", 42, 5),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("isaiah", 42, 1),
+            end=VerseRef("isaiah", 42, 5),
         )
         following = ReadingSpan(
-            unit="haftarah", label="2",
-            start=VerseRef("isaiah", 42, 6), end=VerseRef("isaiah", 42, 9),
+            unit="haftarah",
+            label="2",
+            start=VerseRef("isaiah", 42, 6),
+            end=VerseRef("isaiah", 42, 9),
         )
         self.assertTrue(build._is_contiguous(prev, following, self.root))
 
     def test_a_chapter_boundary_is_still_contiguous(self):
         prev = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("isaiah", 42, 1), end=VerseRef("isaiah", 42, 30),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("isaiah", 42, 1),
+            end=VerseRef("isaiah", 42, 30),
         )
         following = ReadingSpan(
-            unit="haftarah", label="2",
-            start=VerseRef("isaiah", 43, 1), end=VerseRef("isaiah", 43, 5),
+            unit="haftarah",
+            label="2",
+            start=VerseRef("isaiah", 43, 1),
+            end=VerseRef("isaiah", 43, 5),
         )
         self.assertTrue(build._is_contiguous(prev, following, self.root))
 
     def test_a_backward_jump_is_not_contiguous(self):
         """Mishpatim's haftarah: Jeremiah 34:8-22, then back to 33:25-26."""
         prev = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("jeremiah", 34, 8), end=VerseRef("jeremiah", 34, 22),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("jeremiah", 34, 8),
+            end=VerseRef("jeremiah", 34, 22),
         )
         following = ReadingSpan(
-            unit="haftarah", label="2",
-            start=VerseRef("jeremiah", 33, 25), end=VerseRef("jeremiah", 33, 26),
+            unit="haftarah",
+            label="2",
+            start=VerseRef("jeremiah", 33, 25),
+            end=VerseRef("jeremiah", 33, 26),
         )
         self.assertFalse(build._is_contiguous(prev, following, self.root))
 
     def test_a_skip_ahead_is_not_contiguous(self):
         prev = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("isaiah", 42, 1), end=VerseRef("isaiah", 42, 5),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("isaiah", 42, 1),
+            end=VerseRef("isaiah", 42, 5),
         )
         following = ReadingSpan(
-            unit="haftarah", label="2",
-            start=VerseRef("isaiah", 42, 10), end=VerseRef("isaiah", 42, 15),
+            unit="haftarah",
+            label="2",
+            start=VerseRef("isaiah", 42, 10),
+            end=VerseRef("isaiah", 42, 15),
         )
         self.assertFalse(build._is_contiguous(prev, following, self.root))
 
     def test_a_change_of_book_is_not_contiguous(self):
         prev = ReadingSpan(
-            unit="haftarah", label="1",
-            start=VerseRef("isaiah", 42, 1), end=VerseRef("isaiah", 42, 5),
+            unit="haftarah",
+            label="1",
+            start=VerseRef("isaiah", 42, 1),
+            end=VerseRef("isaiah", 42, 5),
         )
         following = ReadingSpan(
-            unit="haftarah", label="2",
-            start=VerseRef("jeremiah", 1, 1), end=VerseRef("jeremiah", 1, 5),
+            unit="haftarah",
+            label="2",
+            start=VerseRef("jeremiah", 1, 1),
+            end=VerseRef("jeremiah", 1, 5),
         )
         self.assertFalse(build._is_contiguous(prev, following, self.root))
 
@@ -488,13 +610,18 @@ class TestPassageCitationMilestones(unittest.TestCase):
         directory = self.root / "hebcal_leyning"
         directory.mkdir(parents=True)
         (directory / "numverses.json").write_text(
-            json.dumps({"Jeremiah": [0] + [30] * 52}), encoding="utf-8",
+            json.dumps({"Jeremiah": [0] + [30] * 52}),
+            encoding="utf-8",
         )
 
     def _citations(self, passages) -> list[str]:
         _, document = build.haftarah_file("mishpatim", passages, None, self.root)
         tree = etree.fromstring(document.encode("utf-8"))
-        return [m.get("n") for m in tree.iter(f"{TEI}milestone") if m.get("unit") == "citation"]
+        return [
+            m.get("n")
+            for m in tree.iter(f"{TEI}milestone")
+            if m.get("unit") == "citation"
+        ]
 
     def test_a_continuous_passage_gets_one_citation(self):
         passage = _passage("isaiah", (42, 5), (43, 10))
@@ -505,12 +632,16 @@ class TestPassageCitationMilestones(unittest.TestCase):
             key="mishpatim",
             spans=[
                 ReadingSpan(
-                    unit="haftarah", label="1",
-                    start=VerseRef("jeremiah", 34, 8), end=VerseRef("jeremiah", 34, 22),
+                    unit="haftarah",
+                    label="1",
+                    start=VerseRef("jeremiah", 34, 8),
+                    end=VerseRef("jeremiah", 34, 22),
                 ),
                 ReadingSpan(
-                    unit="haftarah", label="2",
-                    start=VerseRef("jeremiah", 33, 25), end=VerseRef("jeremiah", 33, 26),
+                    unit="haftarah",
+                    label="2",
+                    start=VerseRef("jeremiah", 33, 25),
+                    end=VerseRef("jeremiah", 33, 26),
                 ),
             ],
         )
@@ -524,12 +655,16 @@ class TestPassageCitationMilestones(unittest.TestCase):
             key="test",
             spans=[
                 ReadingSpan(
-                    unit="haftarah", label="1",
-                    start=VerseRef("jeremiah", 1, 1), end=VerseRef("jeremiah", 1, 5),
+                    unit="haftarah",
+                    label="1",
+                    start=VerseRef("jeremiah", 1, 1),
+                    end=VerseRef("jeremiah", 1, 5),
                 ),
                 ReadingSpan(
-                    unit="haftarah", label="2",
-                    start=VerseRef("jeremiah", 1, 6), end=VerseRef("jeremiah", 1, 10),
+                    unit="haftarah",
+                    label="2",
+                    start=VerseRef("jeremiah", 1, 6),
+                    end=VerseRef("jeremiah", 1, 10),
                 ),
             ],
         )
@@ -545,7 +680,9 @@ class TestBookFile(unittest.TestCase):
         _, document = build.book_file("leviticus", parshiyot)
         targets = [
             element.get("target")
-            for element in etree.fromstring(document.encode("utf-8")).iter(f"{J}transclude")
+            for element in etree.fromstring(document.encode("utf-8")).iter(
+                f"{J}transclude"
+            )
         ]
         self.assertEqual(
             [target.rsplit("/", 1)[1] for target in targets],
@@ -577,7 +714,9 @@ class TestIndexFile(unittest.TestCase):
         _, document = build.index_file({})
         root = etree.fromstring(document.encode("utf-8"))
         ptr = root.find(f'.//{TEI}bibl[@{XML}id="source_mam"]/{TEI}ptr')
-        self.assertEqual(ptr.get("target"), f"{build.URN_PREFIX}:tanakh@{build.MIQRA_PROJECT}")
+        self.assertEqual(
+            ptr.get("target"), f"{build.URN_PREFIX}:tanakh@{build.MIQRA_PROJECT}"
+        )
 
     def _body(self, sections: dict) -> object:
         _, document = build.index_file(sections)
@@ -591,14 +730,17 @@ class TestIndexFile(unittest.TestCase):
         self.assertTrue(all("bible:chumash/" in target for target in targets))
 
     def test_each_group_becomes_a_headed_section(self):
-        body = self._body({
-            "haftarot": [f"{build.URN_PREFIX}:haftarah/bereshit"],
-            "megillot": [f"{build.URN_PREFIX}:megillah/esther"],
-            "readings": [f"{build.URN_PREFIX}:reading/pesach_i"],
-        })
+        body = self._body(
+            {
+                "haftarot": [f"{build.URN_PREFIX}:haftarah/bereshit"],
+                "megillot": [f"{build.URN_PREFIX}:megillah/esther"],
+                "readings": [f"{build.URN_PREFIX}:reading/pesach_i"],
+            }
+        )
         sections = body.findall(f"{TEI}div")
         self.assertEqual(
-            [section.get("n") for section in sections], ["haftarot", "megillot", "readings"]
+            [section.get("n") for section in sections],
+            ["haftarot", "megillot", "readings"],
         )
         self.assertEqual(
             [section.find(f"{TEI}head").text for section in sections],
@@ -638,7 +780,9 @@ class TestMaftirMilestoneTitle(unittest.TestCase):
 
     def test_each_day_gets_a_distinct_title(self):
         titles = {
-            build._milestone_title(_span(UNIT_MAFTIR, f"maftir_day{day}", (1, 1), (1, 1)))
+            build._milestone_title(
+                _span(UNIT_MAFTIR, f"maftir_day{day}", (1, 1), (1, 1))
+            )
             for day in (1, 2, 3, 4, 5)
         }
         self.assertEqual(len(titles), 5)
@@ -676,7 +820,7 @@ class TestDayMaftirCondition(unittest.TestCase):
         for day in range(1, 6):
             conditional = etree.fromstring(
                 f'<root xmlns:tei="{TEI[1:-1]}" xmlns:j="{J[1:-1]}">'
-                f'{build._day_maftir_conditional(day, "")}</root>'
+                f"{build._day_maftir_conditional(day, '')}</root>"
             )[0]
             result = evaluate_condition(
                 parse_condition_element(conditional), _Settings(israel, sukkot)
@@ -711,7 +855,9 @@ class TestDayMaftirCondition(unittest.TestCase):
         self.assertEqual(self._kept(False, 0), [])
         self.assertEqual(self._kept(True, 0), [])
 
-    def _kept_on(self, year: int, month: int, day: int, place: tuple | None) -> list[int]:
+    def _kept_on(
+        self, year: int, month: int, day: int, place: tuple | None
+    ) -> list[int]:
         """The maftirs kept for a declared date and place, through the calendar derivation."""
         from opensiddur.exporter.calendar.compute import (
             FS_GREGORIAN,
@@ -721,10 +867,16 @@ class TestDayMaftirCondition(unittest.TestCase):
             compute_israel,
         )
 
-        declared = {(FS_GREGORIAN, "year"): year, (FS_GREGORIAN, "month"): month,
-                    (FS_GREGORIAN, "day"): day}
+        declared = {
+            (FS_GREGORIAN, "year"): year,
+            (FS_GREGORIAN, "month"): month,
+            (FS_GREGORIAN, "day"): day,
+        }
         if place is not None:
-            declared[(FS_LOCATION, "latitude")], declared[(FS_LOCATION, "longitude")] = place
+            (
+                declared[(FS_LOCATION, "latitude")],
+                declared[(FS_LOCATION, "longitude")],
+            ) = place
         snapshot = SettingSnapshot(get_setting=lambda fs, f: declared.get((fs, f)))
         sukkot = (compute_holiday(snapshot) or {}).get("sukkot")
         israel = (compute_israel(snapshot) or {}).get("is-israel")
@@ -742,20 +894,35 @@ class TestDayMaftirCondition(unittest.TestCase):
 
     def test_each_maftir_is_printed_inside_its_condition(self):
         spans = [
-            ReadingSpan(UNIT_MAFTIR, f"maftir_day{day}", VerseRef("numbers", 29, start),
-                        VerseRef("numbers", 29, start + 5))
+            ReadingSpan(
+                UNIT_MAFTIR,
+                f"maftir_day{day}",
+                VerseRef("numbers", 29, start),
+                VerseRef("numbers", 29, start + 5),
+            )
             for day, start in enumerate((17, 20, 23, 26, 29), start=1)
         ]
-        reading = {"name": "Sukkot Shabbat Chol ha-Moed", "aliyot": spans, "haftarot": []}
+        reading = {
+            "name": "Sukkot Shabbat Chol ha-Moed",
+            "aliyot": spans,
+            "haftarot": [],
+        }
         _, document = build.festival_file("sukkot_shabbat_chol_hamoed", reading)
-        division = etree.fromstring(document.encode()).find(f"{TEI}text/{TEI}body/{TEI}div")
-        children = [(child.tag, child.get("unit"), child.get("n")) for child in division][1:]
-        self.assertEqual(children[:4], [
-            (f"{J}conditional", None, None),
-            (f"{TEI}milestone", "citation", "במדבר 29:17–29:22"),
-            (f"{TEI}milestone", "maftir.annual", "מַפְטִיר לְיוֹם א׳"),
-            (f"{J}transclude", None, None),
-        ])
+        division = etree.fromstring(document.encode()).find(
+            f"{TEI}text/{TEI}body/{TEI}div"
+        )
+        children = [
+            (child.tag, child.get("unit"), child.get("n")) for child in division
+        ][1:]
+        self.assertEqual(
+            children[:4],
+            [
+                (f"{J}conditional", None, None),
+                (f"{TEI}milestone", "citation", "במדבר 29:17–29:22"),
+                (f"{TEI}milestone", "maftir.annual", "מַפְטִיר לְיוֹם א׳"),
+                (f"{J}transclude", None, None),
+            ],
+        )
         self.assertEqual(children[4][0], f"{J}endConditional")
         self.assertEqual(len(children), 5 * 5)
 
@@ -842,10 +1009,10 @@ class TestCycleQualifier(unittest.TestCase):
         has no use for the distinction between them there; they need it only against the fourth
         shape, which opens the same aliyah three verses later.
         """
-        qualifier = build._cycle_qualifier({"STS", "SST", "SSS"}, 1, {"STS", "SST", "SSS", "TSS"})
-        self.assertEqual(
-            "נִפְרָדוֹת א׳ וְג׳; א׳ וּב׳; בְּכָל הַשָּׁנִים", qualifier
+        qualifier = build._cycle_qualifier(
+            {"STS", "SST", "SSS"}, 1, {"STS", "SST", "SSS", "TSS"}
         )
+        self.assertEqual("נִפְרָדוֹת א׳ וְג׳; א׳ וּב׳; בְּכָל הַשָּׁנִים", qualifier)
 
     def test_the_label_uses_only_characters_the_hebrew_font_sets(self):
         """A character the font lacks is set as a blank, not as a fallback glyph.
@@ -863,8 +1030,12 @@ class TestCycleQualifier(unittest.TestCase):
     def test_the_shape_list_does_not_depend_on_pattern_order(self):
         """Two markers of one division must come out byte-identical to be deduplicated."""
         self.assertEqual(
-            build._cycle_qualifier({"SSS", "STS", "SST"}, 1, {"STS", "SST", "SSS", "TSS"}),
-            build._cycle_qualifier({"STS", "SST", "SSS"}, 1, {"STS", "SST", "SSS", "TSS"}),
+            build._cycle_qualifier(
+                {"SSS", "STS", "SST"}, 1, {"STS", "SST", "SSS", "TSS"}
+            ),
+            build._cycle_qualifier(
+                {"STS", "SST", "SSS"}, 1, {"STS", "SST", "SSS", "TSS"}
+            ),
         )
 
     def test_an_unconditioned_triennial_marker_is_unchanged(self):
@@ -899,7 +1070,9 @@ class TestHaftarahOrder(unittest.TestCase):
 
     def test_a_pair_follows_both_of_its_members(self):
         parshiyot = self._parshiyot("vayikra", "tazria", "metzora", "emor")
-        available = {slug: [] for slug in ("vayikra", "tazria", "metzora", PAIR, "emor")}
+        available = {
+            slug: [] for slug in ("vayikra", "tazria", "metzora", PAIR, "emor")
+        }
         self.assertEqual(
             build.haftarah_order(parshiyot, available),
             ["vayikra", "tazria", "metzora", PAIR, "emor"],
@@ -914,7 +1087,9 @@ class TestHaftarahOrder(unittest.TestCase):
 
     def test_a_haftarah_belonging_to_no_parshah_is_kept_at_the_end(self):
         parshiyot = self._parshiyot("vayikra", "tzav")
-        order = build.haftarah_order(parshiyot, {"tzav": [], "vayikra": [], "unknown": []})
+        order = build.haftarah_order(
+            parshiyot, {"tzav": [], "vayikra": [], "unknown": []}
+        )
         self.assertEqual(order, ["vayikra", "tzav", "unknown"])
 
 
@@ -941,7 +1116,9 @@ class TestMegillahFile(unittest.TestCase):
         _, document = build.megillah_file(book, hebrew, holiday, self.root)
         return [
             element.get("target")
-            for element in etree.fromstring(document.encode("utf-8")).iter(f"{J}transclude")
+            for element in etree.fromstring(document.encode("utf-8")).iter(
+                f"{J}transclude"
+            )
         ]
 
     def test_the_whole_book_is_transcluded_as_a_verse_range(self):
@@ -952,11 +1129,13 @@ class TestMegillahFile(unittest.TestCase):
         targets = self._targets("esther", "אֶסְתֵּר", "purim")
         self.assertNotIn(f"{build.URN_PREFIX}:esther", targets)
 
-
     def test_esther_is_read_on_the_day_celebrated_as_purim(self):
         esther = next(row for row in build.MEGILLOT if row[0] == "esther")
         _, document = build.megillah_file(*esther, self.root)
-        names = {f.get("name") for f in etree.fromstring(document.encode("utf-8")).iter(f"{TEI}f")}
+        names = {
+            f.get("name")
+            for f in etree.fromstring(document.encode("utf-8")).iter(f"{TEI}f")
+        }
         self.assertEqual(names, {"purim-observed"})
 
     def test_the_range_ends_on_the_last_verse_of_the_last_chapter(self):
@@ -996,10 +1175,12 @@ class TestVocalizedNames(unittest.TestCase):
             SLUG_TO_HEBREW_BOOK,
             SLUG_TO_VOCALIZED_BOOK,
         )
+
         for slug, pointed in SLUG_TO_VOCALIZED_BOOK.items():
             with self.subTest(slug=slug):
                 self.assertEqual(
-                    normalize_hebrew(pointed), normalize_hebrew(SLUG_TO_HEBREW_BOOK[slug])
+                    normalize_hebrew(pointed),
+                    normalize_hebrew(SLUG_TO_HEBREW_BOOK[slug]),
                 )
 
     def test_every_book_is_pointed(self):
@@ -1007,12 +1188,16 @@ class TestVocalizedNames(unittest.TestCase):
             SLUG_TO_HEBREW_BOOK,
             SLUG_TO_VOCALIZED_BOOK,
         )
+
         self.assertEqual(set(SLUG_TO_VOCALIZED_BOOK), set(SLUG_TO_HEBREW_BOOK))
 
     def test_a_book_heading_is_pointed(self):
         from opensiddur.importer.humash.refs import SLUG_TO_VOCALIZED_BOOK
+
         parshiyot = [
-            Parsha(slug="vayikra", hebrew_name="ויקרא", book="leviticus", start=_ref(1, 1))
+            Parsha(
+                slug="vayikra", hebrew_name="ויקרא", book="leviticus", start=_ref(1, 1)
+            )
         ]
         _, document = build.book_file("leviticus", parshiyot)
         heads = [
@@ -1023,8 +1208,11 @@ class TestVocalizedNames(unittest.TestCase):
 
     def test_a_parshah_heading_is_pointed(self):
         parsha = Parsha(
-            slug="tazria", hebrew_name="תזריע", book="leviticus",
-            start=_ref(12, 1), end=_ref(13, 17),
+            slug="tazria",
+            hebrew_name="תזריע",
+            book="leviticus",
+            start=_ref(12, 1),
+            end=_ref(13, 17),
             spans=[_span(UNIT_ALIYAH, "1", (12, 1), (13, 17))],
         )
         _, document = build.parsha_file(parsha, {}, None)
@@ -1049,10 +1237,14 @@ class TestFestivalHaftarahHeading(unittest.TestCase):
         span = _span(UNIT_ALIYAH, "1", (12, 21), (12, 28))
         passage = Passage(
             key="Pesach I",
-            spans=[ReadingSpan(
-                unit="haftarah", label="1",
-                start=VerseRef("joshua", 5, 2), end=VerseRef("joshua", 6, 1),
-            )],
+            spans=[
+                ReadingSpan(
+                    unit="haftarah",
+                    label="1",
+                    start=VerseRef("joshua", 5, 2),
+                    end=VerseRef("joshua", 6, 1),
+                )
+            ],
             rite=rite,
             title=title,
         )
@@ -1068,8 +1260,11 @@ class TestFestivalHaftarahHeading(unittest.TestCase):
         self.assertLess(heads.index(build.HAFTARAH_TITLE), heads.index("מִנְהַג אַשְׁכְּנַז"))
 
     def test_a_reading_with_no_haftarah_gets_no_haftarah_heading(self):
-        reading = {"name": "Pesach I", "aliyot": [_span(UNIT_ALIYAH, "1", (12, 21), (12, 28))],
-                   "haftarot": []}
+        reading = {
+            "name": "Pesach I",
+            "aliyot": [_span(UNIT_ALIYAH, "1", (12, 21), (12, 28))],
+            "haftarot": [],
+        }
         self.assertNotIn(build.HAFTARAH_TITLE, self._heads(reading))
 
 
@@ -1089,8 +1284,18 @@ class TestParshaUrnIsClaimedOnce(unittest.TestCase):
         directory = self.root / "hebcal_leyning"
         directory.mkdir(parents=True)
         (directory / "numverses.json").write_text(
-            json.dumps({name: [0] + [40] * 30 for name in
-                        ("Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy")}),
+            json.dumps(
+                {
+                    name: [0] + [40] * 30
+                    for name in (
+                        "Genesis",
+                        "Exodus",
+                        "Leviticus",
+                        "Numbers",
+                        "Deuteronomy",
+                    )
+                }
+            ),
             encoding="utf-8",
         )
 
@@ -1099,8 +1304,11 @@ class TestParshaUrnIsClaimedOnce(unittest.TestCase):
 
     def _parsha(self, slug: str, hebrew: str) -> Parsha:
         return Parsha(
-            slug=slug, hebrew_name=hebrew, book="leviticus",
-            start=_ref(12, 1), end=_ref(13, 17),
+            slug=slug,
+            hebrew_name=hebrew,
+            book="leviticus",
+            start=_ref(12, 1),
+            end=_ref(13, 17),
             spans=[
                 _span(UNIT_PARSHA, slug, (12, 1), (13, 17)),
                 _span(UNIT_ALIYAH, "1", (12, 1), (13, 17)),
@@ -1117,7 +1325,9 @@ class TestParshaUrnIsClaimedOnce(unittest.TestCase):
             for element in root.iter()
             if element.get("corresp") == parsha_urn
         ]
-        self.assertEqual(len(claimed), 1, f"{parsha_urn} is claimed {len(claimed)} times")
+        self.assertEqual(
+            len(claimed), 1, f"{parsha_urn} is claimed {len(claimed)} times"
+        )
 
     def test_the_marker_is_still_emitted(self):
         _, document = build.parsha_file(self._parsha("tazria", "תזריע"), {}, self.root)
@@ -1130,18 +1340,28 @@ class TestParshaUrnIsClaimedOnce(unittest.TestCase):
         pair_file marks each member itself, so the members carry only their aliyot here.
         """
         tazria = Parsha(
-            slug="tazria", hebrew_name="תזריע", book="leviticus",
-            start=_ref(12, 1), end=_ref(13, 17),
+            slug="tazria",
+            hebrew_name="תזריע",
+            book="leviticus",
+            start=_ref(12, 1),
+            end=_ref(13, 17),
             spans=[_span(UNIT_ALIYAH, "1", (12, 1), (13, 17))],
         )
         metzora = Parsha(
-            slug="metzora", hebrew_name="מצֹרע", book="leviticus",
-            start=_ref(14, 1), end=_ref(15, 33),
+            slug="metzora",
+            hebrew_name="מצֹרע",
+            book="leviticus",
+            start=_ref(14, 1),
+            end=_ref(15, 33),
             spans=[_span(UNIT_ALIYAH, "1", (14, 1), (15, 33))],
         )
         pair = CombinedParsha(
-            slug=PAIR, hebrew_name="תזריע–מצֹרע", book="leviticus",
-            members=("tazria", "metzora"), start=_ref(12, 1), end=_ref(15, 33),
+            slug=PAIR,
+            hebrew_name="תזריע–מצֹרע",
+            book="leviticus",
+            members=("tazria", "metzora"),
+            start=_ref(12, 1),
+            end=_ref(15, 33),
             spans=[_span(UNIT_ALIYAH_COMBINED, "1", (12, 1), (15, 33))],
         )
         _, document = build.pair_file(pair, [tazria, metzora], {}, {}, self.root)

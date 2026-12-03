@@ -20,7 +20,6 @@ A = "opensiddur:holiday-aggregate"
 
 
 class TestCertain(unittest.TestCase):
-
     def test_only_what_every_day_shares(self):
         days = [{(H, "pesah"): 1, (H, "omer"): 0}, {(H, "pesah"): 1, (H, "omer"): 1}]
         self.assertEqual(certain(days), {H: {"pesah": 1}})
@@ -32,18 +31,21 @@ class TestCertain(unittest.TestCase):
 
 
 class TestGenerate(unittest.TestCase):
-
     DAYS = {
         "israel": [{(H, "pesah"): 1}, {(H, "pesah"): 2}],
         "outside": [{(H, "pesah"): 1}, {(H, "pesah"): 2}],
     }
 
     def test_a_day_kept_only_outside_israel_is_sampled_only_there(self):
-        kinds = (Kind("Second", lambda d: d[(H, "pesah")] == 2, outside_israel_only=True),)
+        kinds = (
+            Kind("Second", lambda d: d[(H, "pesah")] == 2, outside_israel_only=True),
+        )
         original = kinds_of_day.KINDS
         kinds_of_day.KINDS = kinds
         try:
-            self.assertEqual(generate(self.DAYS), [{"label": "Second", "set": {H: {"pesah": 2}}}])
+            self.assertEqual(
+                generate(self.DAYS), [{"label": "Second", "set": {H: {"pesah": 2}}}]
+            )
         finally:
             kinds_of_day.KINDS = original
 

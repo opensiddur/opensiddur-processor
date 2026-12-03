@@ -57,7 +57,9 @@ class Work:
 
 def sefaria_data_directory(sourcetexts_root: Path | None = None) -> Path:
     """Sefaria exports: ``<sourcetexts-root>/sefaria``."""
-    root = sourcetexts_root.resolve() if sourcetexts_root is not None else SOURCETEXTS_ROOT
+    root = (
+        sourcetexts_root.resolve() if sourcetexts_root is not None else SOURCETEXTS_ROOT
+    )
     return root / "sefaria"
 
 
@@ -65,8 +67,12 @@ def load_works(path: Path = WORKS_FILE) -> dict[str, Work]:
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     works: dict[str, Work] = {}
     for key, entry in data.items():
-        missing = [lang for lang in LANGUAGES if lang not in entry.get("versions", {})
-                   or lang not in entry.get("projects", {})]
+        missing = [
+            lang
+            for lang in LANGUAGES
+            if lang not in entry.get("versions", {})
+            or lang not in entry.get("projects", {})
+        ]
         if missing:
             raise ValueError(f"{path}: {key} has no version or project for {missing}")
         works[key] = Work(
@@ -88,7 +94,9 @@ def load_works(path: Path = WORKS_FILE) -> dict[str, Work]:
             translation_note=" ".join(str(entry.get("translation_note", "")).split()),
         )
         if set(works[key].supplements) - set(LANGUAGES):
-            raise ValueError(f"{path}: {key}: supplements are per language ({LANGUAGES})")
+            raise ValueError(
+                f"{path}: {key}: supplements are per language ({LANGUAGES})"
+            )
         if works[key].layout not in ("linear", "paragraph"):
             raise ValueError(f"{path}: {key}: layout is linear or paragraph")
     return works

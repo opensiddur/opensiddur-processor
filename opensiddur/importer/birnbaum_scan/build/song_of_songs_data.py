@@ -2,8 +2,9 @@
 
 One line per biblical verse; paragraph and page boundaries are independent.
 """
+
 HE = {
-1: '''שִׁיר הַשִּׁירִים אֲשֶׁר לִשְׁלֹמֹה.
+    1: """שִׁיר הַשִּׁירִים אֲשֶׁר לִשְׁלֹמֹה.
 יִשָּׁקֵנִי מִנְּשִׁיקוֹת פִּיהוּ, כִּי טוֹבִים דֹּדֶיךָ מִיָּיִן.
 לְרֵיחַ שְׁמָנֶיךָ טוֹבִים, שֶׁמֶן תּוּרַק שְׁמֶךָ; עַל כֵּן עֲלָמוֹת אֲהֵבוּךָ.
 מָשְׁכֵנִי אַחֲרֶיךָ נָרוּצָה; הֱבִיאַנִי הַמֶּלֶךְ {pb:223}חֲדָרָיו, נָגִילָה וְנִשְׂמְחָה בָּךְ; נַזְכִּירָה דֹדֶיךָ מִיַּיִן, מֵישָׁרִים אֲהֵבוּךָ.
@@ -19,8 +20,8 @@ HE = {
 אֶשְׁכֹּל הַכֹּפֶר דּוֹדִי לִי, בְּכַרְמֵי עֵין גֶּדִי.
 הִנָּךְ יָפָה, רַעְיָתִי, הִנָּךְ יָפָה, עֵינַיִךְ יוֹנִים.
 הִנְּךָ יָפֶה, דוֹדִי, אַף נָעִים; אַף עַרְשֵׂנוּ רַעֲנָנָה.
-קֹרוֹת בָּתֵּינוּ אֲרָזִים, רָהִיטֵנוּ בְּרוֹתִים.''',
-2: '''אֲנִי חֲבַצֶּלֶת הַשָּׁרוֹן, שׁוֹשַׁנַּת הָעֲמָקִים.
+קֹרוֹת בָּתֵּינוּ אֲרָזִים, רָהִיטֵנוּ בְּרוֹתִים.""",
+    2: """אֲנִי חֲבַצֶּלֶת הַשָּׁרוֹן, שׁוֹשַׁנַּת הָעֲמָקִים.
 כְּשׁוֹשַׁנָּה בֵּין הַחוֹחִים, כֵּן רַעְיָתִי בֵּין הַבָּנוֹת.
 כְּתַפּוּחַ בַּעֲצֵי הַיַּעַר, כֵּן דּוֹדִי בֵּין הַבָּנִים; בְּצִלּוֹ חִמַּדְתִּי וְיָשַׁבְתִּי, וּפִרְיוֹ מָתוֹק לְחִכִּי.
 הֱבִיאַנִי אֶל בֵּית הַיָּיִן, וְדִגְלוֹ עָלַי אַהֲבָה.
@@ -36,8 +37,8 @@ HE = {
 יוֹנָתִי בְּחַגְוֵי הַסֶּלַע, בְּסֵתֶר הַמַּדְרֵגָה, הַרְאִינִי אֶת מַרְאַיִךְ, הַשְׁמִיעִינִי אֶת קוֹלֵךְ; כִּי קוֹלֵךְ עָרֵב, וּמַרְאֵיךְ נָאוֶה.
 אֶחֱזוּ לָנוּ שׁוּעָלִים, שׁוּעָלִים קְטַנִּים, מְחַבְּלִים כְּרָמִים; וּכְרָמֵינוּ סְמָדַר.
 דּוֹדִי לִי, וַאֲנִי לוֹ, הָרֹעֶה בַּשּׁוֹשַׁנִּים.
-עַד שֶׁיָּפוּחַ הַיּוֹם וְנָסוּ הַצְּלָלִים, סֹב דְּמֵה לְךָ, דוֹדִי, לִצְבִי אוֹ לְעֹפֶר הָאַיָּלִים, עַל הָרֵי בָתֶר.''',
-3: '''עַל מִשְׁכָּבִי בַּלֵּילוֹת בִּקַּשְׁתִּי אֵת שֶׁאָהֲבָה נַפְשִׁי; בִּקַּשְׁתִּיו וְלֹא מְצָאתִיו.
+עַד שֶׁיָּפוּחַ הַיּוֹם וְנָסוּ הַצְּלָלִים, סֹב דְּמֵה לְךָ, דוֹדִי, לִצְבִי אוֹ לְעֹפֶר הָאַיָּלִים, עַל הָרֵי בָתֶר.""",
+    3: """עַל מִשְׁכָּבִי בַּלֵּילוֹת בִּקַּשְׁתִּי אֵת שֶׁאָהֲבָה נַפְשִׁי; בִּקַּשְׁתִּיו וְלֹא מְצָאתִיו.
 אָקוּמָה נָּא וַאֲסוֹבְבָה בָעִיר, בַּשְּׁוָקִים וּבָרְחֹבוֹת, אֲבַקְשָׁה אֵת שֶׁאָהֲבָה נַפְשִׁי; בִּקַּשְׁתִּיו וְלֹא מְצָאתִיו.
 מְצָאוּנִי הַשֹּׁמְרִים הַסֹּבְבִים בָּעִיר; אֵת שֶׁאָהֲבָה נַפְשִׁי רְאִיתֶם.
 כִּמְעַט שֶׁעָבַרְתִּי מֵהֶם, עַד שֶׁמָּצָאתִי אֵת שֶׁאָהֲבָה נַפְשִׁי; אֲחַזְתִּיו וְלֹא אַרְפֶּנּוּ, עַד שֶׁהֲבֵיאתִיו אֶל בֵּית אִמִּי, וְאֶל חֶדֶר הוֹרָתִי.
@@ -47,8 +48,8 @@ HE = {
 כֻּלָּם אֲחֻזֵי חֶרֶב, מְלֻמְּדֵי מִלְחָמָה, אִישׁ חַרְבּוֹ עַל יְרֵכוֹ, מִפַּחַד בַּלֵּילוֹת.
 אַפִּרְיוֹן עָשָׂה לוֹ הַמֶּלֶךְ שְׁלֹמֹה מֵעֲצֵי הַלְּבָנוֹן.
 עַמּוּדָיו עָשָׂה כֶסֶף, רְפִידָתוֹ זָהָב, מֶרְכָּבוֹ אַרְגָּמָן; תּוֹכוֹ רָצוּף אַהֲבָה מִבְּנוֹת יְרוּשָׁלִָם.
-צְאֶינָה וּרְאֶינָה, בְּנוֹת צִיּוֹן, בַּמֶּלֶךְ שְׁלֹמֹה, בָּעֲטָרָה שֶׁעִטְּרָה לּוֹ אִמּוֹ בְּיוֹם חֲתֻנָּתוֹ, וּבְיוֹם שִׂמְחַת לִבּוֹ.''',
-4: '''הִנָּךְ יָפָה, רַעְיָתִי, הִנָּךְ יָפָה, עֵינַיִךְ יוֹנִים מִבַּעַד לְצַמָּתֵךְ; שַׂעְרֵךְ כְּעֵדֶר הָעִזִּים, שֶׁגָּלְשׁוּ מֵהַר גִּלְעָד.
+צְאֶינָה וּרְאֶינָה, בְּנוֹת צִיּוֹן, בַּמֶּלֶךְ שְׁלֹמֹה, בָּעֲטָרָה שֶׁעִטְּרָה לּוֹ אִמּוֹ בְּיוֹם חֲתֻנָּתוֹ, וּבְיוֹם שִׂמְחַת לִבּוֹ.""",
+    4: """הִנָּךְ יָפָה, רַעְיָתִי, הִנָּךְ יָפָה, עֵינַיִךְ יוֹנִים מִבַּעַד לְצַמָּתֵךְ; שַׂעְרֵךְ כְּעֵדֶר הָעִזִּים, שֶׁגָּלְשׁוּ מֵהַר גִּלְעָד.
 שִׁנַּיִךְ כְּעֵדֶר הַקְּצוּבוֹת שֶׁעָלוּ מִן הָרַחְצָה; שֶׁכֻּלָּם מַתְאִימוֹת, וְשַׁכֻּלָה אֵין בָּהֶם.
 כְּחוּט הַשָּׁנִי שִׂפְתֹתַיִךְ, וּמִדְבָּרֵיךְ נָאוֶה; כְּפֶלַח הָרִמּוֹן רַקָּתֵךְ, מִבַּעַד לְצַמָּתֵךְ.
 כְּמִגְדַּל דָּוִיד צַוָּארֵךְ, בָּנוּי לְתַלְפִּיּוֹת; אֶלֶף הַמָּגֵן תָּלוּי עָלָיו, כֹּל שִׁלְטֵי הַגִּבּוֹרִים.
@@ -63,8 +64,8 @@ HE = {
 שְׁלָחַיִךְ פַּרְדֵּס רִמּוֹנִים, עִם פְּרִי מְגָדִים; כְּפָרִים עִם נְרָדִים.
 נֵרְדְּ וְכַרְכֹּם, קָנֶה וְקִנָּמוֹן, עִם כָּל עֲצֵי לְבוֹנָה; מֹר וַאֲהָלוֹת, עִם כָּל רָאשֵׁי בְשָׂמִים.
 מַעְיַן גַּנִּים, בְּאֵר מַיִם חַיִּים, וְנֹזְלִים מִן לְבָנוֹן.
-עוּרִי צָפוֹן וּבוֹאִי תֵימָן, הָפִיחִי גַנִּי, יִזְלוּ בְשָׂמָיו; יָבֹא דוֹדִי לְגַנּוֹ וְיֹאכַל פְּרִי מְגָדָיו.''',
-5: '''בָּאתִי לְגַנִּי, אֲחֹתִי כַלָּה, אָרִיתִי מוֹרִי עִם בְּשָׂמִי, אָכַלְתִּי יַעְרִי עִם דִּבְשִׁי, שָׁתִיתִי יֵינִי עִם חֲלָבִי; אִכְלוּ רֵעִים, שְׁתוּ וְשִׁכְרוּ דּוֹדִים.
+עוּרִי צָפוֹן וּבוֹאִי תֵימָן, הָפִיחִי גַנִּי, יִזְלוּ בְשָׂמָיו; יָבֹא דוֹדִי לְגַנּוֹ וְיֹאכַל פְּרִי מְגָדָיו.""",
+    5: """בָּאתִי לְגַנִּי, אֲחֹתִי כַלָּה, אָרִיתִי מוֹרִי עִם בְּשָׂמִי, אָכַלְתִּי יַעְרִי עִם דִּבְשִׁי, שָׁתִיתִי יֵינִי עִם חֲלָבִי; אִכְלוּ רֵעִים, שְׁתוּ וְשִׁכְרוּ דּוֹדִים.
 אֲנִי יְשֵׁנָה וְלִבִּי עֵר; קוֹל דּוֹדִי דוֹפֵק: פִּתְחִי לִי, אֲחֹתִי, רַעְיָתִי, יוֹנָתִי, תַמָּתִי, שֶׁרֹּאשִׁי נִמְלָא טָל, קְוֻצּוֹתַי רְסִיסֵי לָיְלָה.
 פָּשַׁטְתִּי אֶת כֻּתָּנְתִּי, אֵיכָכָה אֶלְבָּשֶׁנָּה; רָחַצְתִּי אֶת רַגְלַי, אֵיכָכָה אֲטַנְּפֵם.
 דּוֹדִי שָׁלַח יָדוֹ מִן הַחוֹר, וּמֵעַי הָמוּ עָלָיו.
@@ -79,8 +80,8 @@ HE = {
 לְחָיָו כַּעֲרוּגַת הַבֹּשֶׂם, מִגְדְּלוֹת מֶרְקָחִים; שִׂפְתוֹתָיו שׁוֹשַׁנִּים, נֹטְפוֹת מוֹר עֹבֵר.
 יָדָיו גְּלִילֵי זָהָב, מְמֻלָּאִים בַּתַּרְשִׁישׁ; מֵעָיו עֶשֶׁת שֵׁן, מְעֻלֶּפֶת סַפִּירִים.
 שׁוֹקָיו עַמּוּדֵי שֵׁשׁ, מְיֻסָּדִים עַל אַדְנֵי פָז; מַרְאֵהוּ כַּלְּבָנוֹן, בָּחוּר כָּאֲרָזִים.
-חִכּוֹ מַמְתַקִּים, וְכֻלּוֹ מַחֲמַדִּים; זֶה דוֹדִי וְזֶה רֵעִי, בְּנוֹת יְרוּשָׁלִָם.''',
-6: '''אָנָה הָלַךְ דּוֹדֵךְ, הַיָּפָה בַּנָּשִׁים; אָנָה פָּנָה דוֹדֵךְ, וּנְבַקְשֶׁנּוּ עִמָּךְ.
+חִכּוֹ מַמְתַקִּים, וְכֻלּוֹ מַחֲמַדִּים; זֶה דוֹדִי וְזֶה רֵעִי, בְּנוֹת יְרוּשָׁלִָם.""",
+    6: """אָנָה הָלַךְ דּוֹדֵךְ, הַיָּפָה בַּנָּשִׁים; אָנָה פָּנָה דוֹדֵךְ, וּנְבַקְשֶׁנּוּ עִמָּךְ.
 דּוֹדִי יָרַד לְגַנּוֹ, לַעֲרוּגוֹת הַבֹּשֶׂם, לִרְעוֹת בַּגַּנִּים וְלִלְקֹט שׁוֹשַׁנִּים.
 אֲנִי לְדוֹדִי, וְדוֹדִי לִי, הָרֹעֶה בַּשּׁוֹשַׁנִּים.
 יָפָה אַתְּ, רַעְיָתִי, כְּתִרְצָה, נָאוָה כִּירוּשָׁלָם, אֲיֻמָּה כַּנִּדְגָּלוֹת.
@@ -91,8 +92,8 @@ HE = {
 אַחַת הִיא יוֹנָתִי תַמָּתִי, אַחַת הִיא לְאִמָּהּ, בָּרָה הִיא לְיוֹלַדְתָּהּ; רָאוּהָ בָנוֹת וַיְאַשְּׁרוּהָ, מְלָכוֹת וּפִילַגְשִׁים וַיְהַלְלוּהָ.
 מִי זֹאת הַנִּשְׁקָפָה כְּמוֹ שָׁחַר, יָפָה כַלְּבָנָה, בָּרָה כַּחַמָּה, אֲיֻמָּה כַּנִּדְגָּלוֹת.
 אֶל גִּנַּת אֱגוֹז יָרַדְתִּי לִרְאוֹת בְּאִבֵּי הַנָּחַל; לִרְאוֹת {pb:233}הֲפָרְחָה הַגֶּפֶן, הֵנֵצוּ הָרִמֹּנִים.
-לֹא יָדַעְתִּי, נַפְשִׁי שָׂמַתְנִי מַרְכְּבוֹת עַמִּי נָדִיב.''',
-7: '''שׁוּבִי שׁוּבִי, הַשּׁוּלַמִּית, שׁוּבִי שׁוּבִי וְנֶחֱזֶה בָּךְ; מַה תֶּחֱזוּ בַּשּׁוּלַמִּית, כִּמְחֹלַת הַמַּחֲנָיִם.
+לֹא יָדַעְתִּי, נַפְשִׁי שָׂמַתְנִי מַרְכְּבוֹת עַמִּי נָדִיב.""",
+    7: """שׁוּבִי שׁוּבִי, הַשּׁוּלַמִּית, שׁוּבִי שׁוּבִי וְנֶחֱזֶה בָּךְ; מַה תֶּחֱזוּ בַּשּׁוּלַמִּית, כִּמְחֹלַת הַמַּחֲנָיִם.
 מַה יָּפוּ פְעָמַיִךְ בַּנְּעָלִים, בַּת נָדִיב; חַמּוּקֵי יְרֵכַיִךְ כְּמוֹ חֲלָאִים, מַעֲשֵׂה יְדֵי אָמָּן.
 שָׁרְרֵךְ אַגַּן הַסַּהַר אַל יֶחְסַר הַמָּזֶג; בִּטְנֵךְ עֲרֵמַת חִטִּים, סוּגָה בַּשּׁוֹשַׁנִּים.
 שְׁנֵי שָׁדַיִךְ כִּשְׁנֵי עֳפָרִים, תָּאֳמֵי צְבִיָּה.
@@ -105,8 +106,8 @@ HE = {
 אֲנִי לְדוֹדִי, וְעָלַי תְּשׁוּקָתוֹ.
 לְכָה דוֹדִי, נֵצֵא הַשָּׂדֶה, נָלִינָה בַּכְּפָרִים.
 נַשְׁכִּימָה לַכְּרָמִים, נִרְאֶה אִם פָּרְחָה הַגֶּפֶן, פִּתַּח הַסְּמָדַר, הֵנֵצוּ הָרִמּוֹנִים; שָׁם אֶתֵּן אֶת דֹּדַי לָךְ.
-הַדּוּדָאִים נָתְנוּ רֵיחַ, וְעַל פְּתָחֵינוּ כָּל מְגָדִים, חֲדָשִׁים גַּם יְשָׁנִים, דּוֹדִי, צָפַנְתִּי לָךְ.''',
-8: '''מִי יִתֶּנְךָ כְּאָח לִי, יוֹנֵק שְׁדֵי אִמִּי; אֶמְצָאֲךָ בַחוּץ אֶשָּׁקְךָ, גַּם לֹא יָבוּזוּ לִי.
+הַדּוּדָאִים נָתְנוּ רֵיחַ, וְעַל פְּתָחֵינוּ כָּל מְגָדִים, חֲדָשִׁים גַּם יְשָׁנִים, דּוֹדִי, צָפַנְתִּי לָךְ.""",
+    8: """מִי יִתֶּנְךָ כְּאָח לִי, יוֹנֵק שְׁדֵי אִמִּי; אֶמְצָאֲךָ בַחוּץ אֶשָּׁקְךָ, גַּם לֹא יָבוּזוּ לִי.
 אֶנְהָגֲךָ, אֲבִיאֲךָ אֶל בֵּית אִמִּי, תְּלַמְּדֵנִי; אַשְׁקְךָ {pb:235}מִיַּיִן הָרֶקַח, מֵעֲסִיס רִמֹּנִי.
 שְׂמֹאלוֹ תַּחַת רֹאשִׁי, וִימִינוֹ תְּחַבְּקֵנִי.
 הִשְׁבַּעְתִּי אֶתְכֶם, בְּנוֹת יְרוּשָׁלִָם, מַה תָּעִירוּ וּמַה תְּעֹרְרוּ אֶת הָאַהֲבָה עַד שֶׁתֶּחְפָּץ.
@@ -119,11 +120,11 @@ HE = {
 כֶּרֶם הָיָה לִשְׁלֹמֹה בְּבַעַל הָמוֹן; נָתַן אֶת הַכֶּרֶם לַנֹּטְרִים; אִישׁ יָבִא בְּפִרְיוֹ אֶלֶף כָּסֶף.
 כַּרְמִי שֶׁלִּי לְפָנָי; הָאֶלֶף לְךָ שְׁלֹמֹה, וּמָאתַיִם לְנֹטְרִים אֶת פִּרְיוֹ.
 הַיּוֹשֶׁבֶת בַּגַּנִּים, חֲבֵרִים מַקְשִׁיבִים לְקוֹלֵךְ, הַשְׁמִיעִינִי.
-בְּרַח דּוֹדִי, וּדְמֵה לְךָ לִצְבִי אוֹ לְעֹפֶר הָאַיָּלִים, עַל הָרֵי בְשָׂמִים.''',
+בְּרַח דּוֹדִי, וּדְמֵה לְךָ לִצְבִי אוֹ לְעֹפֶר הָאַיָּלִים, עַל הָרֵי בְשָׂמִים.""",
 }
 
 EN = {
-1: '''The Song of Songs by Solomon.
+    1: """The Song of Songs by Solomon.
 O that he would kiss me with his lips! Indeed, your caresses are better than wine.
 Sweet is the fragrance of your perfumes; your very self is a precious perfume; therefore do the maidens love you.
 Take me with you; let us hasten! The king brings me {pb:224}into his chambers. We will thrill with delight over you; we will celebrate your caresses more than wine! Rightly do they love you.
@@ -139,8 +140,8 @@ My beloved is my bunch of myrrh that lies between my breasts.
 My beloved is my cluster of henna-blossom from the gardens of Engedi.
 You are beautiful, my love, you are beautiful; your eyes are dove-like.
 You are handsome, my beloved, and pleasant; and our couch is leafy.
-The beams of our houses are cedars, and our rafters are firs.''',
-2: '''I am a rose of Sharon, a lily of the valleys.
+The beams of our houses are cedars, and our rafters are firs.""",
+    2: """I am a rose of Sharon, a lily of the valleys.
 Like a lily among thorns, so is my loved one among the maidens.
 Like an apple tree among the trees of the forest, so is my beloved among the youths; in his shadow I long to sit, and his fruit is sweet to my taste.
 He brings me to the house of wine, and looks at me with love.
@@ -156,8 +157,8 @@ the fig-tree is ripening its early figs, and the vines in blossom give forth the
 O my dove, in the clefts of the rock, in the covert of the cliff, let me see your form, let me hear your voice; for sweet is your voice, and your form is comely.”
 Seize us the foxes, the little foxes, that spoil the vineyards; for our vineyards are in blossom.
 My beloved is mine, and I am his; he feeds his flock among the lilies.
-When the day grows cool, and the shadows flee, return, my beloved, and be like a gazelle, or like a young deer, on the mountains of Bether.''',
-3: '''On my bed at night I sought him whom my soul loves; I sought him, but I did not find him.
+When the day grows cool, and the shadows flee, return, my beloved, and be like a gazelle, or like a young deer, on the mountains of Bether.""",
+    3: """On my bed at night I sought him whom my soul loves; I sought him, but I did not find him.
 “I will rise [I said] and go about the city, in the streets and in the squares—I will seek him whom my soul loves.” I sought him, but I did not find him.
 The watchmen who go about the city found me: “Have you seen him whom my soul loves?”
 Scarcely had I left them, when I found him whom my soul loves. I held him and would not let him go, until I brought him into my mother’s house, into the chamber of her who conceived me.
@@ -167,8 +168,8 @@ It is Solomon’s palanquin; sixty heroes are around it, heroes of Israel.
 All of them are armed with swords, and are trained in war; each has his sword on his hip, because of danger at night.
 King Solomon made himself a palanquin of the wood of Lebanon.
 He made its columns of silver, its top of gold, its seat of purple, its interior inlaid with love, from the maidens of Jerusalem.
-Go forth, maidens of Zion, and gaze upon King Solomon, wearing a crown with which his mother crowned him on the day of his marriage, on the day of his profound joy.''',
-4: '''You are beautiful, my love, you are beautiful! Your eyes are dove-like behind your veil; your hair is like a flock of goats, trailing down from Mount Gilead.
+Go forth, maidens of Zion, and gaze upon King Solomon, wearing a crown with which his mother crowned him on the day of his marriage, on the day of his profound joy.""",
+    4: """You are beautiful, my love, you are beautiful! Your eyes are dove-like behind your veil; your hair is like a flock of goats, trailing down from Mount Gilead.
 Your teeth are like a flock of sheep all shaped alike, which have come up from the washing; all of them are paired, and not one of them is missing.
 Your lips are like a thread of scarlet, and your mouth is comely; your temples, behind your veil, are like a slice of pomegranate.
 Your neck is like the tower of David built for trophies; a thousand shields hang on it, all armor of heroes.
@@ -183,8 +184,8 @@ A garden inclosed is my sister, my bride, a spring inclosed, a fountain sealed.
 Your plants are an orchard of pomegranates, with precious fruits, henna with nard,
 nard and saffron, calamus and cinnamon, with all trees of frankincense, myrrh and aloes, together with all the finest perfumes.
 You are a fountain of gardens, a well of fresh water, and flowing streams from Lebanon.
-Awake, northwind, and come, southwind! Blow upon my garden, that its perfume may waft out. Let my beloved come into his garden, and eat of its precious fruits.''',
-5: '''I have come into my garden, my sister, my bride; I have gathered my myrrh and my spice; I have eaten my honeycomb with my honey; I have drunk my wine and my milk. Eat, friends; drink, drink abundantly, beloved friends!
+Awake, northwind, and come, southwind! Blow upon my garden, that its perfume may waft out. Let my beloved come into his garden, and eat of its precious fruits.""",
+    5: """I have come into my garden, my sister, my bride; I have gathered my myrrh and my spice; I have eaten my honeycomb with my honey; I have drunk my wine and my milk. Eat, friends; drink, drink abundantly, beloved friends!
 I was asleep, but my heart was awake; hark, my beloved is knocking: “Open to me, my sister, my love, my dove, my innocent one; for my head is drenched with dew, my locks with the drops of the night.”
 But I have taken off my robe; how shall I put it on again? I have washed my feet; how shall I soil them?
 My beloved put his hand through the doorway, and my heart yearned for him.
@@ -199,8 +200,8 @@ His eyes are like doves beside the water-brooks, bathing in milk, and fitly set.
 His cheeks are beds of balsam-flower, producing sweet perfumes; his lips are [red] lilies, breathing the finest myrrh.
 His hands are rods of gold, studded with topaz pink; his body is polished ivory, inlaid with sapphires.
 His legs are pillars of marble, set on bases of fine gold; his form is like Lebanon, excellent as the cedars.
-His mouth is most sweet, and he is altogether lovely. Such is my beloved, and such is my lover, O maidens of Jerusalem.''',
-6: '''Where has your beloved gone, O fairest of women? Where has your beloved turned, that we may seek him with you?
+His mouth is most sweet, and he is altogether lovely. Such is my beloved, and such is my lover, O maidens of Jerusalem.""",
+    6: """Where has your beloved gone, O fairest of women? Where has your beloved turned, that we may seek him with you?
 My beloved has gone down to his garden, to the flower-beds of balsam, to pasture in the gardens, and to gather lilies.
 I am my beloved’s, and my beloved is mine, who pastures among the lilies.
 You are as beautiful as Tirzah, my love, as comely as Jerusalem, as overawing as the most distinguished.
@@ -211,8 +212,8 @@ There are sixty queens, eighty concubines, and maidens without number;
 but one alone is my dove, my innocent one; she is the only one of her mother; she is her mother’s own darling. The maidens look upon her, and bless her; the queens and the concubines praise her.
 Who is she that appears like the dawn, as beautiful as the moon, as bright as the sun, as overawing as the most distinguished?
 I went down to the nut garden, to look at the green plants of {pb:234}the dale, to see if the grapevine was a-budding, whether the pomegranates were in flower.
-Before I was aware, my fancy set me among the chariots of my noble people.''',
-7: '''Return, return, O Shulammite; return, return, that we may gaze at you.{p}Why should you gaze at the Shulammite as upon the dance of Mahanaim?
+Before I was aware, my fancy set me among the chariots of my noble people.""",
+    7: """Return, return, O Shulammite; return, return, that we may gaze at you.{p}Why should you gaze at the Shulammite as upon the dance of Mahanaim?
 How beautiful are your steps in sandals, O princess; the curves of your thighs are like ornaments made by an artist.
 Your chest is like a round goblet ever filled with wine; your body is like a heap of wheat set about with lilies.
 Your two breasts are like two fawns, twins of a gazelle.
@@ -225,8 +226,8 @@ and your soft speech like the best wine—flowing smoothly for my beloved, glidi
 I am my beloved’s, and his longing is for me.
 Come, my beloved, let us go into the field, let us stay in the villages;
 let us go early to the vineyards, to see whether the grapevine has budded, whether the vine blossoms have opened, if the pomegranates are in flower. There I will give my love to you.
-The love-plants yield their fragrance, and at our doors are all kinds of precious fruits, both new and old, which I have kept for you, my beloved.''',
-8: '''O that you were my brother, who had been nursed by my mother! I would meet you in the street and kiss you, and none would despise me.
+The love-plants yield their fragrance, and at our doors are all kinds of precious fruits, both new and old, which I have kept for you, my beloved.""",
+    8: """O that you were my brother, who had been nursed by my mother! I would meet you in the street and kiss you, and none would despise me.
 I would lead you and bring you into my mother’s {pb:236}house, that you might instruct me; I would give you some spiced wine to drink, some of my pomegranate juice.
 O that his left hand were under my head, and his right hand were embracing me!
 I adjure you, maidens of Jerusalem, do not stir up, do not rouse love, until it please.
@@ -239,11 +240,18 @@ Now I am a wall, and my breasts like towers, then I should win his favor.
 Solomon had a vineyard at Baalhamon; he gave over the vineyard to caretakers; each would bring in a thousand silver pieces for its fruits.
 I keep my vineyard to myself; you, Solomon, are welcome to the thousand shekels, and the caretakers of the fruit to the two hundred shekels.
 O you who sit in the gardens, the companions are listening to your voice; let me hear it too!
-Make haste, my beloved, be like a gazelle, or like a young deer, on the mountains of spices.''',
+Make haste, my beloved, be like a gazelle, or like a young deer, on the mountains of spices.""",
 }
 
 # Hebrew is one paragraph per chapter; English has the following paragraph starts.
-EN_PARAGRAPHS = {1: (1, 2, 5, 7, 8, 12, 15, 16), 2: (1, 2, 3, 8, 10, 15, 16),
-    3: (1, 5, 6), 4: (1, 8, 16), 5: (1, 2, 9, 10), 6: (1, 2, 4, 11),
-    7: (1, 2, 11), 8: (1, 3, 5, 8, 10, 11, 13, 14)}
+EN_PARAGRAPHS = {
+    1: (1, 2, 5, 7, 8, 12, 15, 16),
+    2: (1, 2, 3, 8, 10, 15, 16),
+    3: (1, 5, 6),
+    4: (1, 8, 16),
+    5: (1, 2, 9, 10),
+    6: (1, 2, 4, 11),
+    7: (1, 2, 11),
+    8: (1, 3, 5, 8, 10, 11, 13, 14),
+}
 CHAPTER_PAGES = (221, 223, 225, 227, 229, 231, 233, 233)

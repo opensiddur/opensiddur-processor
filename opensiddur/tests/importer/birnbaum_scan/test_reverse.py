@@ -3,6 +3,7 @@
 Every fixture is synthetic. Asserting on the committed reading would test the data rather
 than the code, and CI does not initialise the submodule that holds it.
 """
+
 import pathlib
 import tempfile
 import unittest
@@ -12,8 +13,9 @@ from opensiddur.importer.birnbaum_scan import reverse
 
 class TestPagesOfAPrayer(unittest.TestCase):
     def test_text_before_the_first_break_is_on_the_first_page(self):
-        self.assertEqual(reverse.pages_of("<tei:p>אַלֶף בֵּית</tei:p>", 3),
-                         {3: ["אַלֶף", "בֵּית"]})
+        self.assertEqual(
+            reverse.pages_of("<tei:p>אַלֶף בֵּית</tei:p>", 3), {3: ["אַלֶף", "בֵּית"]}
+        )
 
     def test_a_break_moves_what_follows_to_the_page_it_names(self):
         body = '<tei:p>אַלֶף <tei:pb n="5" ed="x"/>בֵּית</tei:p>'
@@ -39,7 +41,8 @@ class TestTheCheck(unittest.TestCase):
     def test_agreement_reports_nothing(self):
         self.write(3, "אַלֶף בֵּית")
         self.assertEqual(
-            reverse.check([self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3]), {})
+            reverse.check([self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3]), {}
+        )
 
     def test_a_dropped_word_is_reported(self):
         self.write(3, "אַלֶף בֵּית")
@@ -57,7 +60,9 @@ class TestTheCheck(unittest.TestCase):
     def test_words_on_the_wrong_page_are_reported_on_both(self):
         self.write(3, "אַלֶף")
         self.write(5, "בֵּית")
-        report = reverse.check([self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3, 5])
+        report = reverse.check(
+            [self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3, 5]
+        )
         self.assertEqual(sorted(report), [3, 5])
 
     def test_a_declared_transclusion_is_not_counted_against_the_unit(self):
@@ -65,7 +70,9 @@ class TestTheCheck(unittest.TestCase):
         reverse.TRANSCLUDED[3] = ("גִּימֶל",)
         try:
             self.assertEqual(
-                reverse.check([self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3]), {})
+                reverse.check([self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3]),
+                {},
+            )
         finally:
             del reverse.TRANSCLUDED[3]
 
@@ -74,7 +81,9 @@ class TestTheCheck(unittest.TestCase):
         self.write(3, "אַלֶף בֵּית")
         reverse.TRANSCLUDED[3] = ("דָּלֶת",)
         try:
-            report = reverse.check([self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3])
+            report = reverse.check(
+                [self.prayer("<tei:p>אַלֶף בֵּית</tei:p>")], self.dir, [3]
+            )
             self.assertIn(3, report)
         finally:
             del reverse.TRANSCLUDED[3]

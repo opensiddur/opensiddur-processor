@@ -23,7 +23,9 @@ VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:\.dev(\d+))?$")
 
 #: `[project] version = "..."` in pyproject.toml. Anchored to the line so that a version
 #: pin inside a dependency specifier cannot match.
-PYPROJECT_VERSION_RE = re.compile(r'^version = "(\d+\.\d+\.\d+(?:\.dev\d+)?)"$', re.MULTILINE)
+PYPROJECT_VERSION_RE = re.compile(
+    r'^version = "(\d+\.\d+\.\d+(?:\.dev\d+)?)"$', re.MULTILINE
+)
 
 
 @functools.total_ordering
@@ -40,8 +42,13 @@ class Version:
         return release if self.dev is None else f"{release}.dev{self.dev}"
 
     def _key(self) -> tuple:
-        return (self.major, self.minor, self.patch,
-                0 if self.dev is not None else 1, self.dev or 0)
+        return (
+            self.major,
+            self.minor,
+            self.patch,
+            0 if self.dev is not None else 1,
+            self.dev or 0,
+        )
 
     def __lt__(self, other: "Version") -> bool:
         return self._key() < other._key()
@@ -66,7 +73,9 @@ class Version:
         if match is None:
             raise ValueError(f"Not a major.minor.patch[.devN] version: {text!r}")
         major, minor, patch, dev = match.groups()
-        return cls(int(major), int(minor), int(patch), None if dev is None else int(dev))
+        return cls(
+            int(major), int(minor), int(patch), None if dev is None else int(dev)
+        )
 
     def bump(self, level: BumpLevel) -> "Version":
         if level == "major":
@@ -102,7 +111,9 @@ def next_version(
         if level is not None:
             raise ValueError("Give a bump level or an explicit version, not both.")
         if explicit <= current:
-            raise ValueError(f"{explicit} is not later than the current version {current}.")
+            raise ValueError(
+                f"{explicit} is not later than the current version {current}."
+            )
         return explicit
     if level is None:
         if current.major >= 1:
@@ -125,15 +136,21 @@ def _release_development(
         if level is not None:
             raise ValueError("Give a bump level or an explicit version, not both.")
         if explicit < release and (last_release is None or explicit <= last_release):
-            raise ValueError(f"{explicit} is not later than the last release "
-                             f"{last_release or '(none tagged)'}.")
+            raise ValueError(
+                f"{explicit} is not later than the last release "
+                f"{last_release or '(none tagged)'}."
+            )
         return explicit
     if level == "patch" and release.patch == 0:
         if last_release is None:
-            raise ValueError(f"{current} is the development of {release}; a patch release "
-                             "fixes the last release, and none is tagged.")
+            raise ValueError(
+                f"{current} is the development of {release}; a patch release "
+                "fixes the last release, and none is tagged."
+            )
         return last_release.bump("patch")
-    implied: BumpLevel = "patch" if release.patch else "minor" if release.minor else "major"
+    implied: BumpLevel = (
+        "patch" if release.patch else "minor" if release.minor else "major"
+    )
     if level is None:
         if release.major >= 1:
             raise ValueError(
@@ -155,7 +172,7 @@ def read_pyproject_version(text: str) -> Version:
     """The project version declared in the text of a pyproject.toml."""
     match = PYPROJECT_VERSION_RE.search(text)
     if match is None:
-        raise ValueError("No `version = \"X.Y.Z\"` line found in pyproject.toml.")
+        raise ValueError('No `version = "X.Y.Z"` line found in pyproject.toml.')
     return Version.parse(match.group(1))
 
 
@@ -163,5 +180,5 @@ def write_pyproject_version(text: str, version: Version) -> str:
     """The text of a pyproject.toml with its project version replaced. Nothing else moves."""
     new_text, count = PYPROJECT_VERSION_RE.subn(f'version = "{version}"', text, count=1)
     if count != 1:
-        raise ValueError("No `version = \"X.Y.Z\"` line found in pyproject.toml.")
+        raise ValueError('No `version = "X.Y.Z"` line found in pyproject.toml.')
     return new_text

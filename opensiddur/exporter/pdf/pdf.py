@@ -203,10 +203,17 @@ def _run_bibtex(tex_stem: str, output_dir: Path) -> bool:
     cmd = ["bibtex", tex_stem]
     try:
         result = subprocess.run(
-            cmd, capture_output=True, text=True, cwd=output_dir, timeout=BIBTEX_TIMEOUT_SECONDS
+            cmd,
+            capture_output=True,
+            text=True,
+            cwd=output_dir,
+            timeout=BIBTEX_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired:
-        print(f"Error: bibtex did not finish within {BIBTEX_TIMEOUT_SECONDS} seconds", file=sys.stderr)
+        print(
+            f"Error: bibtex did not finish within {BIBTEX_TIMEOUT_SECONDS} seconds",
+            file=sys.stderr,
+        )
         return False
     if result.returncode >= 2 or "error message" in (result.stdout or "").lower():
         print(f"BibTeX errors:\n{result.stdout}", file=sys.stderr)
@@ -299,7 +306,11 @@ def compile_tex_to_pdf(
         else:
             temp_dir = None
 
-        with tempfile.TemporaryDirectory() if temp_dir is None else nullcontext(str(temp_dir)) as temp_dir_str:
+        with (
+            tempfile.TemporaryDirectory()
+            if temp_dir is None
+            else nullcontext(str(temp_dir)) as temp_dir_str
+        ):
             temp_dir = Path(temp_dir_str)
             if not _run_manual_loop(tex_file, temp_dir, max_runs):
                 return False
@@ -386,16 +397,15 @@ Examples:
         """,
     )
 
-    parser.add_argument("input_file", type=Path, help="Path to the input compiled JLPTEI XML file")
+    parser.add_argument(
+        "input_file", type=Path, help="Path to the input compiled JLPTEI XML file"
+    )
     parser.add_argument("output_pdf", type=Path, help="Path to the output PDF file")
     add_settings_arguments(parser, TYPOGRAPHY_SETTINGS_HELP)
     parser.add_argument(
         "--keep-tex",
         action="store_true",
-        help=(
-            "Save the intermediate TeX file next to the output PDF "
-            "as <output>.tex."
-        ),
+        help=("Save the intermediate TeX file next to the output PDF as <output>.tex."),
     )
     parser.add_argument(
         "--tex-output",
@@ -413,7 +423,10 @@ Examples:
     args = parser.parse_args()
 
     if args.keep_tex and args.tex_output is not None:
-        print("Error: --keep-tex and --tex-output are mutually exclusive.", file=sys.stderr)
+        print(
+            "Error: --keep-tex and --tex-output are mutually exclusive.",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     tex_output: Path | None = None

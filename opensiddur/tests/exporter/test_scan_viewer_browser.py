@@ -26,7 +26,9 @@ from opensiddur.tests.exporter.test_html_typography import CHROME
 def _png(width: int, height: int) -> str:
     buffer = io.BytesIO()
     Image.new("RGB", (width, height), (200, 180, 150)).save(buffer, "PNG")
-    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode(
+        "ascii"
+    )
 
 
 # Drives the viewer and records what it sees after each step, in <pre id="viewer-proof">.
@@ -75,7 +77,6 @@ window.addEventListener("load", function () {
 
 @unittest.skipUnless(CHROME, "Chrome or Chromium is required to drive the scan viewer")
 class TestScanViewerInABrowser(unittest.TestCase):
-
     def _run(self, viewer: str) -> dict:
         image = _png(400, 600)
         settings = {
@@ -84,8 +85,10 @@ class TestScanViewerInABrowser(unittest.TestCase):
             "typography": {"markers": {"scan_links": {"placement": "margin"}}},
             "electronic": {"scan_viewer": viewer},
         }
-        body = (f'<tei:p><tei:pb n="7" ed="1" facs="{image}"/>The words of the page.</tei:p>'
-                + "<tei:p>More words.</tei:p>" * 40)
+        body = (
+            f'<tei:p><tei:pb n="7" ed="1" facs="{image}"/>The words of the page.</tei:p>'
+            + "<tei:p>More words.</tei:p>" * 40
+        )
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             (base / "proj").mkdir()
@@ -95,17 +98,33 @@ class TestScanViewerInABrowser(unittest.TestCase):
             config = base / "settings.yaml"
             config.write_text(yaml.safe_dump(settings))
             page = build_book(source, config, base)
-            book = json.loads(re.search(
-                r'<script type="application/json" id="os-book">(.*?)</script>', page, re.S)[1])
+            book = json.loads(
+                re.search(
+                    r'<script type="application/json" id="os-book">(.*?)</script>',
+                    page,
+                    re.S,
+                )[1]
+            )
             script = _SCRIPT % {"book_id": json.dumps(book["id"])}
             output = base / "book.html"
             output.write_text(page.replace("</body>", script + "</body>"))
             result = subprocess.run(
-                [CHROME, "--headless=new", "--no-sandbox", "--disable-gpu",
-                 "--disable-dev-shm-usage", f"--user-data-dir={base / 'profile'}",
-                 "--window-size=1200,800", "--virtual-time-budget=5000",
-                 "--dump-dom", output.as_uri()],
-                capture_output=True, text=True, timeout=60)
+                [
+                    CHROME,
+                    "--headless=new",
+                    "--no-sandbox",
+                    "--disable-gpu",
+                    "--disable-dev-shm-usage",
+                    f"--user-data-dir={base / 'profile'}",
+                    "--window-size=1200,800",
+                    "--virtual-time-budget=5000",
+                    "--dump-dom",
+                    output.as_uri(),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
             self.assertEqual(result.returncode, 0, result.stderr[-2000:])
             match = re.search(r'<pre id="viewer-proof">(.*?)</pre>', result.stdout)
             self.assertIsNotNone(match, result.stderr[-2000:])

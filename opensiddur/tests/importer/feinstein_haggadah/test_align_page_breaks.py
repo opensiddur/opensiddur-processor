@@ -33,9 +33,9 @@ class TestAlignPageBreaksHelpers(unittest.TestCase):
 
     def test_conversion_does_not_depend_on_this_module(self) -> None:
         """The aligner is a draft tool; the converter must read the curated table only."""
-        source = Path(
-            "opensiddur/importer/feinstein_haggadah/convert.py"
-        ).read_text(encoding="utf-8")
+        source = Path("opensiddur/importer/feinstein_haggadah/convert.py").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn("align_page_breaks", source)
 
 

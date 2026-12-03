@@ -62,16 +62,23 @@ def rows_of(annotated: str) -> list[dict]:
 
 class TestUndivergentChapters(unittest.TestCase):
     def test_rows_pass_through_with_their_own_numbering(self):
-        annotated = rows_of(annotate_canonical_verses(
-            book(row(1, 1, "בְּרֵאשִׁית׃"), row(1, 2, "וְהָאָרֶץ׃"), file_name="genesis"),
-            "genesis",
-        ))
-        self.assertEqual([(r["chapter"], r["verse"]) for r in annotated], [(1, 1), (1, 2)])
+        annotated = rows_of(
+            annotate_canonical_verses(
+                book(row(1, 1, "בְּרֵאשִׁית׃"), row(1, 2, "וְהָאָרֶץ׃"), file_name="genesis"),
+                "genesis",
+            )
+        )
+        self.assertEqual(
+            [(r["chapter"], r["verse"]) for r in annotated], [(1, 1), (1, 2)]
+        )
         self.assertTrue(all(r["first"] for r in annotated))
 
     def test_edition_verse_is_recorded_even_when_it_matches(self):
-        annotated = rows_of(annotate_canonical_verses(
-            book(row(1, 1, "בְּרֵאשִׁית׃"), file_name="genesis"), "genesis"))
+        annotated = rows_of(
+            annotate_canonical_verses(
+                book(row(1, 1, "בְּרֵאשִׁית׃"), file_name="genesis"), "genesis"
+            )
+        )
         self.assertEqual(annotated[0]["edition_verse"], 1)
 
 
@@ -95,7 +102,9 @@ class TestDecalogueSplit(unittest.TestCase):
         self.assertEqual({r["edition_verse"] for r in self.build()}, {12})
 
     def test_only_the_first_segment_opens_the_edition_verse(self):
-        self.assertEqual([r["first"] for r in self.build()], [True, False, False, False])
+        self.assertEqual(
+            [r["first"] for r in self.build()], [True, False, False, False]
+        )
 
     def test_the_text_is_partitioned_not_duplicated(self):
         segments = self.build()
@@ -109,7 +118,9 @@ class TestDecalogueSplit(unittest.TestCase):
         self.assertEqual([r["verse"] for r in annotated], [2, 3])
 
     def test_the_rest_of_the_chapter_is_renumbered(self):
-        annotated = rows_of(annotate_canonical_verses(book(row(20, 22, "וְלֹא תַעֲלֶה׃")), "exodus"))
+        annotated = rows_of(
+            annotate_canonical_verses(book(row(20, 22, "וְלֹא תַעֲלֶה׃")), "exodus")
+        )
         self.assertEqual(annotated[0]["verse"], 26)
         self.assertEqual(annotated[0]["edition_verse"], 22)
 
@@ -123,7 +134,9 @@ class TestMidVerseParashahIsNotAVerseBoundary(unittest.TestCase):
             + '<miqra:parashah type="close" midVerse="true"/>'
             + "לֹא תַחְמֹד אֵשֶׁת רֵעֶךָ׃"
         )
-        annotated = rows_of(annotate_canonical_verses(book(row(20, 13, text)), "exodus"))
+        annotated = rows_of(
+            annotate_canonical_verses(book(row(20, 13, text)), "exodus")
+        )
         self.assertEqual(len(annotated), 1)
         self.assertEqual(annotated[0]["verse"], 17)
 
@@ -139,8 +152,11 @@ class TestCrossChapterMerge(unittest.TestCase):
             + "</miqra:display></miqra:variant>"
             + "וַיֹּאמֶר יְהוָה אֶל מֹשֶׁה׃"
         )
-        annotated = rows_of(annotate_canonical_verses(
-            book(row(26, 1, text), file_name="numbers"), "numbers"))
+        annotated = rows_of(
+            annotate_canonical_verses(
+                book(row(26, 1, text), file_name="numbers"), "numbers"
+            )
+        )
         self.assertEqual(
             [(r["chapter"], r["verse"]) for r in annotated], [(25, 19), (26, 1)]
         )
@@ -151,13 +167,19 @@ class TestChapterBoundaryShift(unittest.TestCase):
     """MAM's Jeremiah 30:25 is canonical 31:1, and 31 is renumbered throughout."""
 
     def test_absorbed_verse_moves_to_the_next_chapter(self):
-        annotated = rows_of(annotate_canonical_verses(
-            book(row(30, 25, "בָּעֵת הַהִיא׃"), file_name="jeremiah"), "jeremiah"))
+        annotated = rows_of(
+            annotate_canonical_verses(
+                book(row(30, 25, "בָּעֵת הַהִיא׃"), file_name="jeremiah"), "jeremiah"
+            )
+        )
         self.assertEqual((annotated[0]["chapter"], annotated[0]["verse"]), (31, 1))
 
     def test_following_chapter_is_shifted(self):
-        annotated = rows_of(annotate_canonical_verses(
-            book(row(31, 1, "כֹּה אָמַר יְהוָה׃"), file_name="jeremiah"), "jeremiah"))
+        annotated = rows_of(
+            annotate_canonical_verses(
+                book(row(31, 1, "כֹּה אָמַר יְהוָה׃"), file_name="jeremiah"), "jeremiah"
+            )
+        )
         self.assertEqual((annotated[0]["chapter"], annotated[0]["verse"]), (31, 2))
 
 
@@ -165,8 +187,11 @@ class TestOmittedVerses(unittest.TestCase):
     """Joshua 21:36-37 are absent from MAM, so its 21:36 is canonical 21:38."""
 
     def test_numbering_resumes_past_the_omission(self):
-        annotated = rows_of(annotate_canonical_verses(
-            book(row(21, 36, "וּמִמַּטֵּה גָד׃"), file_name="joshua"), "joshua"))
+        annotated = rows_of(
+            annotate_canonical_verses(
+                book(row(21, 36, "וּמִמַּטֵּה גָד׃"), file_name="joshua"), "joshua"
+            )
+        )
         self.assertEqual(annotated[0]["verse"], 38)
 
 
@@ -179,11 +204,16 @@ class TestSourceAndTableMustAgree(unittest.TestCase):
 
     def test_a_verse_outside_the_table_is_an_error(self):
         with self.assertRaises(CanonicalVerseError):
-            annotate_canonical_verses(book(row(25, 19, "וַיְהִי׃"), file_name="numbers"), "numbers")
+            annotate_canonical_verses(
+                book(row(25, 19, "וַיְהִי׃"), file_name="numbers"), "numbers"
+            )
 
     def test_non_numeric_rows_are_left_alone(self):
         annotated = annotate_canonical_verses(
-            book('<miqra:row chapter="" verse=""><miqra:text/></miqra:row>', file_name="genesis"),
+            book(
+                '<miqra:row chapter="" verse=""><miqra:text/></miqra:row>',
+                file_name="genesis",
+            ),
             "genesis",
         )
         root = etree.fromstring(annotated.encode("utf-8"))

@@ -21,6 +21,7 @@ third rubric that inverts -- "arba kanfoth" is italic against roman on the Hebre
 indistinguishable inside the italic rubric here. Both sides mark the term as foreign and
 leave the rest to the typography.
 """
+
 import functools
 
 from . import common
@@ -74,31 +75,123 @@ PRAYERS = []
 
 
 def prayer(name, title, slug, first, last, body):
-    PRAYERS.append(dict(name=name, title=title, urn=U + slug, first=first, last=last, body=body))
+    PRAYERS.append(
+        dict(name=name, title=title, urn=U + slug, first=first, last=last, body=body)
+    )
 
 
 # ---------------------------------------------------------------- 2
-prayer("yeladim_modeh_ani", "Modeh Ani", "modeh_ani", 2, 2,
-    wrap(U + "modeh_ani", d(None, pb(2) + "I render thanks to thee, everlasting King, who hast mercifully restored my soul within me; thy faithfulness is great.", indent=10)))
+prayer(
+    "yeladim_modeh_ani",
+    "Modeh Ani",
+    "modeh_ani",
+    2,
+    2,
+    wrap(
+        U + "modeh_ani",
+        d(
+            None,
+            pb(2)
+            + "I render thanks to thee, everlasting King, who hast mercifully restored my soul within me; thy faithfulness is great.",
+            indent=10,
+        ),
+    ),
+)
 
-prayer("yeladim_netilat_yadayim", "Blessing for washing the hands", "al_netilat_yadayim", 2, 2,
-    wrap(U + "al_netilat_yadayim", d(None, "Blessed art thou, Lord our God, King of the universe, who hast sanctified us with thy commandments, and commanded us concerning the washing of the hands.", indent=10)))
+prayer(
+    "yeladim_netilat_yadayim",
+    "Blessing for washing the hands",
+    "al_netilat_yadayim",
+    2,
+    2,
+    wrap(
+        U + "al_netilat_yadayim",
+        d(
+            None,
+            "Blessed art thou, Lord our God, King of the universe, who hast sanctified us with thy commandments, and commanded us concerning the washing of the hands.",
+            indent=10,
+        ),
+    ),
+)
 
-prayer("yeladim_tzitzit", "Blessing for the tsitsith", "al_mitzvat_tzitzit", 2, 2,
-    wrap(U + "al_mitzvat_tzitzit", d(None, "Blessed art thou, Lord our God, King of the universe, who hast sanctified us with thy commandments, and commanded us concerning the precept of tsitsith.", indent=10)))
+prayer(
+    "yeladim_tzitzit",
+    "Blessing for the tsitsith",
+    "al_mitzvat_tzitzit",
+    2,
+    2,
+    wrap(
+        U + "al_mitzvat_tzitzit",
+        d(
+            None,
+            "Blessed art thou, Lord our God, King of the universe, who hast sanctified us with thy commandments, and commanded us concerning the precept of tsitsith.",
+            indent=10,
+        ),
+    ),
+)
 
-prayer("yeladim_torah_tzivvah", "The Torah which Moses handed down to us", "torah_tzivvah", 2, 2,
-    wrap(U + "torah_tzivvah", d(None, " ".join([
-        passage("torah_tzivvah/morashah", "The Torah which Moses handed down to us is the heritage of the community of Jacob."),
-        passage("torah_tzivvah/berakhot", "May blessings rest on my head."),
-        passage("torah_tzivvah/shema_beni", "Hear, my son, your father’s instruction, and reject not your mother’s teaching."),
-        passage("torah_tzivvah/torah_tehi", "The Torah shall be my trust, and the Almighty my help."),
-        passage("torah_tzivvah/el_melekh_neeman", "God is a faithful King."),
-        passage("shema/shema_yisrael", "Hear, O Israel, the Lord is our God, the Lord is One."),
-        passage("shema/barukh_shem", "Blessed be the name of his glorious majesty forever and ever."),
-        passage("torah_tzivvah/veattem_hadveqim", "You who cling to the Lord are all alive today."),
-        passage("torah_tzivvah/lishuatekha", "For thy salvation I hope, O Lord."),
-    ]), indent=10)))
+prayer(
+    "yeladim_torah_tzivvah",
+    "The Torah which Moses handed down to us",
+    "torah_tzivvah",
+    2,
+    2,
+    wrap(
+        U + "torah_tzivvah",
+        d(
+            None,
+            " ".join(
+                [
+                    passage(
+                        "torah_tzivvah/morashah",
+                        "The Torah which Moses handed down to us is the heritage of the community of Jacob.",
+                    ),
+                    passage("torah_tzivvah/berakhot", "May blessings rest on my head."),
+                    passage(
+                        "torah_tzivvah/shema_beni",
+                        "Hear, my son, your father’s instruction, and reject not your mother’s teaching.",
+                    ),
+                    passage(
+                        "torah_tzivvah/torah_tehi",
+                        "The Torah shall be my trust, and the Almighty my help.",
+                    ),
+                    passage(
+                        "torah_tzivvah/el_melekh_neeman", "God is a faithful King."
+                    ),
+                    passage(
+                        "shema/shema_yisrael",
+                        "Hear, O Israel, the Lord is our God, the Lord is One.",
+                    ),
+                    passage(
+                        "shema/barukh_shem",
+                        "Blessed be the name of his glorious majesty forever and ever.",
+                    ),
+                    passage(
+                        "torah_tzivvah/veattem_hadveqim",
+                        "You who cling to the Lord are all alive today.",
+                    ),
+                    passage(
+                        "torah_tzivvah/lishuatekha", "For thy salvation I hope, O Lord."
+                    ),
+                ]
+            ),
+            indent=10,
+        ),
+    ),
+)
 
-prayer("yeladim_elohai_netzor", "My God, guard my tongue", "yeladim/elohai_netzor", 2, 2,
-    wrap(U + "yeladim/elohai_netzor", d(None, "My God, guard my tongue from evil, and my lips from speaking falsehood. Open my heart to thy Torah, that my soul may follow thy commands. May the words of my mouth and the meditation of my heart be pleasing before thee, O Lord, my Stronghold and my Redeemer.", indent=10)))
+prayer(
+    "yeladim_elohai_netzor",
+    "My God, guard my tongue",
+    "yeladim/elohai_netzor",
+    2,
+    2,
+    wrap(
+        U + "yeladim/elohai_netzor",
+        d(
+            None,
+            "My God, guard my tongue from evil, and my lips from speaking falsehood. Open my heart to thy Torah, that my soul may follow thy commands. May the words of my mouth and the meditation of my heart be pleasing before thee, O Lord, my Stronghold and my Redeemer.",
+            indent=10,
+        ),
+    ),
+)

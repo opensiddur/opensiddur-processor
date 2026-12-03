@@ -26,31 +26,48 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     level = parser.add_mutually_exclusive_group()
     level.add_argument(
-        "--major", dest="level", action="store_const", const="major",
+        "--major",
+        dest="level",
+        action="store_const",
+        const="major",
         help="Bump the major version (incompatible changes).",
     )
     level.add_argument(
-        "--minor", dest="level", action="store_const", const="minor",
+        "--minor",
+        dest="level",
+        action="store_const",
+        const="minor",
         help="Bump the minor version (the default below 1.0.0).",
     )
     level.add_argument(
-        "--patch", dest="level", action="store_const", const="patch",
+        "--patch",
+        dest="level",
+        action="store_const",
+        const="patch",
         help="Bump the patch version (fixes only).",
     )
     level.add_argument(
-        "--version", dest="explicit", type=Version.parse, metavar="X.Y.Z",
+        "--version",
+        dest="explicit",
+        type=Version.parse,
+        metavar="X.Y.Z",
         help="Release exactly this version instead of bumping.",
     )
     parser.add_argument(
-        "--repo", type=Path, default=REPO_ROOT,
+        "--repo",
+        type=Path,
+        default=REPO_ROOT,
         help="The opensiddur-processor checkout to release from (default: this one).",
     )
     parser.add_argument(
-        "--no-publish", dest="publish", action="store_false",
+        "--no-publish",
+        dest="publish",
+        action="store_false",
         help="Tag and push, but do not create the GitHub release.",
     )
     parser.add_argument(
-        "--dry-run", action="store_true",
+        "--dry-run",
+        action="store_true",
         help="Print every command and file that would change, and change nothing.",
     )
     return parser

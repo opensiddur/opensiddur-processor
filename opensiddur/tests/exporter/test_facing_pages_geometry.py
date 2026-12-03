@@ -28,8 +28,11 @@ def _words(prefix: str, count: int) -> str:
 
 
 def _block(n: int, left: int, right: int, titles: tuple[str, str] | None = None) -> str:
-    heads = (f"<tei:head>{titles[0]}</tei:head>", f"<tei:head>{titles[1]}</tei:head>") \
-        if titles else ("", "")
+    heads = (
+        (f"<tei:head>{titles[0]}</tei:head>", f"<tei:head>{titles[1]}</tei:head>")
+        if titles
+        else ("", "")
+    )
     return f"""
     <p:parallel column-order="primary_first">
       <p:parallelItem role="primary" xml:lang="en">
@@ -72,14 +75,14 @@ _HEAD_BOTTOM = 80.0
     "requires a real lualatex installation and pdftotext",
 )
 class TestFacingPagesGeometry(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "in.xml").write_text(_DOCUMENT)
             transform_xml_to_tex(
-                work / "in.xml", output_file=str(work / "t.tex"),
+                work / "in.xml",
+                output_file=str(work / "t.tex"),
                 typography=TypographyConfig.model_validate(_TYPOGRAPHY),
                 project_directory=work,
                 distribution=NO_NOTICES,
@@ -87,18 +90,28 @@ class TestFacingPagesGeometry(unittest.TestCase):
             for _ in range(3):  # reledpar needs the earlier passes' line counts to pair
                 done = subprocess.run(
                     ["lualatex", "-interaction=nonstopmode", "t.tex"],
-                    cwd=work, capture_output=True, text=True,
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
                 )
             if not (work / "t.pdf").exists():
-                raise AssertionError(f"lualatex produced no PDF:\n{done.stdout[-2000:]}")
+                raise AssertionError(
+                    f"lualatex produced no PDF:\n{done.stdout[-2000:]}"
+                )
             boxes = subprocess.run(
                 ["pdftotext", "-bbox", "t.pdf", "-"],
-                cwd=work, capture_output=True, text=True,
+                cwd=work,
+                capture_output=True,
+                text=True,
             ).stdout
         # pages[i] is page i + 1: a list of (y, word).
         cls.pages = [
-            [(float(y), word) for y, word in re.findall(
-                r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>([^<]*)</word>', page)]
+            [
+                (float(y), word)
+                for y, word in re.findall(
+                    r'<word xMin="[\d.]+" yMin="([\d.]+)"[^>]*>([^<]*)</word>', page
+                )
+            ]
             for page in boxes.split("<page ")[1:]
         ]
 
@@ -124,28 +137,41 @@ class TestFacingPagesGeometry(unittest.TestCase):
     def test_a_block_starts_level_on_both_pages_after_a_longer_one(self):
         """Block 1's right text runs on for pages; the left side is padded through them,
         so block 2 opens on the same spread and the same line on both sides."""
-        self.assertGreater(self._page_of("R1w899"), self._page_of("R1w0") + 2,
-                           "block 1's right text did not run past its first spread")
+        self.assertGreater(
+            self._page_of("R1w899"),
+            self._page_of("R1w0") + 2,
+            "block 1's right text did not run past its first spread",
+        )
         self.assertAlmostEqual(self._y_of("L2w0"), self._y_of("R2w0"), delta=1.0)
 
     def test_a_heading_opens_its_text_on_both_pages(self):
         """No heading is stranded on a page of its own before the spread."""
-        for block, titles in ((1, ("PRIMARYONE", "ParallelOne")),
-                              (3, ("PRIMARYTWO", "ParallelTwo"))):
+        for block, titles in (
+            (1, ("PRIMARYONE", "ParallelOne")),
+            (3, ("PRIMARYTWO", "ParallelTwo")),
+        ):
             for side, title in zip("LR", titles):
                 with self.subTest(block=block, side=side):
                     page = self._page_of(f"{side}{block}w0")
-                    in_body = [w for y, w in self.pages[page - 1]
-                               if y >= _HEAD_BOTTOM and w == title]
-                    self.assertTrue(in_body, f"{title} is not set above {side}{block}w0")
+                    in_body = [
+                        w
+                        for y, w in self.pages[page - 1]
+                        if y >= _HEAD_BOTTOM and w == title
+                    ]
+                    self.assertTrue(
+                        in_body, f"{title} is not set above {side}{block}w0"
+                    )
 
     def test_the_blank_page_before_a_spread_is_wholly_blank(self):
         """The opening ends on a verso, so \\Pages inserts a recto before the spread. It
         carries no running head."""
         last_opening = self._page_of("Open599")
         first_spread = self._page_of("L1w0")
-        self.assertEqual(last_opening + 2, first_spread,
-                         "the measurement needs the opening to end on a verso")
+        self.assertEqual(
+            last_opening + 2,
+            first_spread,
+            "the measurement needs the opening to end on a verso",
+        )
         self.assertEqual([], self.pages[last_opening])
 
     def test_each_page_of_a_spread_heads_its_own_text(self):
@@ -187,32 +213,47 @@ class TestFacingPagesHebrewLineNumbers(unittest.TestCase):
             work = Path(tmp)
             (work / "in.xml").write_text(_HEBREW_DOCUMENT)
             transform_xml_to_tex(
-                work / "in.xml", output_file=str(work / "t.tex"),
+                work / "in.xml",
+                output_file=str(work / "t.tex"),
                 typography=TypographyConfig.model_validate(
-                    {"parallel": {"layout": "pages"}, "page_header": {}}),
+                    {"parallel": {"layout": "pages"}, "page_header": {}}
+                ),
                 project_directory=work,
                 distribution=NO_NOTICES,
             )
             for _ in range(3):
                 done = subprocess.run(
                     ["lualatex", "-interaction=nonstopmode", "t.tex"],
-                    cwd=work, capture_output=True, text=True,
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
                 )
-            self.assertTrue((work / "t.pdf").exists(),
-                            f"lualatex produced no PDF:\n{done.stdout[-2000:]}")
+            self.assertTrue(
+                (work / "t.pdf").exists(),
+                f"lualatex produced no PDF:\n{done.stdout[-2000:]}",
+            )
             boxes = subprocess.run(
                 ["pdftotext", "-bbox", "-f", "2", "-l", "2", "t.pdf", "-"],
-                cwd=work, capture_output=True, text=True,
+                cwd=work,
+                capture_output=True,
+                text=True,
             ).stdout
-        words = [(float(x0), float(x1), w) for x0, x1, w in re.findall(
-            r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([^<]*)</word>',
-            boxes)]
+        words = [
+            (float(x0), float(x1), w)
+            for x0, x1, w in re.findall(
+                r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([^<]*)</word>',
+                boxes,
+            )
+        ]
         numbers = [x1 for _, x1, w in words if w.isdigit()]
         text_left = min(x0 for x0, _, w in words if not w.isdigit())
         self.assertTrue(numbers, "the Hebrew verso has no line numbers")
         for right_edge in numbers:
-            self.assertLess(right_edge, text_left,
-                            "a line number on the Hebrew verso is set over its text")
+            self.assertLess(
+                right_edge,
+                text_left,
+                "a line number on the Hebrew verso is set over its text",
+            )
 
 
 if __name__ == "__main__":

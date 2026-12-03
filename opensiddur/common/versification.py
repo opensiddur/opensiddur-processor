@@ -32,9 +32,11 @@ from functools import cache
 from typing import NamedTuple
 
 # Verse numbering conventions, and the project that follows each.
-NUMBERING_MASORAH = "masorah"       # Miqra al pi ha-Masorah
-NUMBERING_LENINGRAD = "leningrad"   # Westminster Leningrad Codex -- the canonical numbering
-NUMBERING_COMMON = "common"         # common printed editions, which hebcal and jps1917 follow
+NUMBERING_MASORAH = "masorah"  # Miqra al pi ha-Masorah
+NUMBERING_LENINGRAD = (
+    "leningrad"  # Westminster Leningrad Codex -- the canonical numbering
+)
+NUMBERING_COMMON = "common"  # common printed editions, which hebcal and jps1917 follow
 
 NUMBERINGS = (NUMBERING_MASORAH, NUMBERING_LENINGRAD, NUMBERING_COMMON)
 
@@ -53,7 +55,9 @@ NUMBERING_PROJECT = {
     NUMBERING_COMMON: JPS_PROJECT,
 }
 
-PROJECT_NUMBERING = {project: numbering for numbering, project in NUMBERING_PROJECT.items()}
+PROJECT_NUMBERING = {
+    project: numbering for numbering, project in NUMBERING_PROJECT.items()
+}
 
 
 class VerseRef(NamedTuple):
@@ -121,23 +125,32 @@ DIVERGENCES: dict[tuple[str, str, int], ChapterVersification] = {
     # --- The Decalogue: ta'am elyon vs ta'am tachton -------------------------------------
     # MAM numbers by ta'am tachton, which merges אנכי with לא יהיה לך and reads the four
     # short commandments as one verse.
-    (NUMBERING_MASORAH, "exodus", 20): ChapterVersification(26, merges=((2, 3), (13, 16))),
-    (NUMBERING_MASORAH, "deuteronomy", 5): ChapterVersification(33, merges=((6, 7), (17, 20))),
+    (NUMBERING_MASORAH, "exodus", 20): ChapterVersification(
+        26, merges=((2, 3), (13, 16))
+    ),
+    (NUMBERING_MASORAH, "deuteronomy", 5): ChapterVersification(
+        33, merges=((6, 7), (17, 20))
+    ),
     # The common printed editions split אנכי but still merge the four short commandments.
     (NUMBERING_COMMON, "exodus", 20): ChapterVersification(26, merges=((13, 16),)),
     (NUMBERING_COMMON, "deuteronomy", 5): ChapterVersification(33, merges=((17, 20),)),
-
     # --- Divergences unrelated to cantillation -------------------------------------------
     # MAM reads canonical 25:19 ("ויהי אחרי המגפה") as the head of its own 26:1, separated
     # from canonical 26:1 by a parashah break in the middle of the verse.
     (NUMBERING_MASORAH, "numbers", 25): ChapterVersification(19, omits=(19,)),
-    (NUMBERING_MASORAH, "numbers", 26): ChapterVersification(65, merges_previous_chapter_tail=1),
+    (NUMBERING_MASORAH, "numbers", 26): ChapterVersification(
+        65, merges_previous_chapter_tail=1
+    ),
     # Joshua 21:36-37 are absent from MAM, so its numbering runs two short from verse 36 on.
     (NUMBERING_MASORAH, "joshua", 21): ChapterVersification(45, omits=(36, 37)),
     # MAM ends Jeremiah 30 and 1 Samuel 23 one verse later than the Leningrad Codex, which
     # renumbers the whole of the following chapter.
-    (NUMBERING_MASORAH, "jeremiah", 30): ChapterVersification(24, absorbs_next_chapter=1),
-    (NUMBERING_MASORAH, "samuel_1", 23): ChapterVersification(28, absorbs_next_chapter=1),
+    (NUMBERING_MASORAH, "jeremiah", 30): ChapterVersification(
+        24, absorbs_next_chapter=1
+    ),
+    (NUMBERING_MASORAH, "samuel_1", 23): ChapterVersification(
+        28, absorbs_next_chapter=1
+    ),
 }
 
 #: Canonical verse counts for the divergent chapters, so callers can validate a chapter
@@ -159,7 +172,9 @@ def divergent_chapters(numbering: str | None = None) -> set[tuple[str, int]]:
 
 
 @cache
-def _spans(numbering: str, book: str, chapter: int) -> tuple[tuple[VerseRef, VerseRef], ...]:
+def _spans(
+    numbering: str, book: str, chapter: int
+) -> tuple[tuple[VerseRef, VerseRef], ...]:
     """The canonical span of every verse of ``chapter`` in ``numbering``, in edition order.
 
     Index ``n - 1`` holds the ``(first, last)`` canonical refs covered by the edition's
@@ -178,7 +193,9 @@ def _spans(numbering: str, book: str, chapter: int) -> tuple[tuple[VerseRef, Ver
     if spec.merges_previous_chapter_tail:
         previous = _canonical_verse_count(book, chapter - 1)
         borrowed = spec.merges_previous_chapter_tail
-        lead_in = [VerseRef(chapter - 1, previous - borrowed + n + 1) for n in range(borrowed)]
+        lead_in = [
+            VerseRef(chapter - 1, previous - borrowed + n + 1) for n in range(borrowed)
+        ]
 
     canonical = 1
     while canonical <= spec.canonical_verses:
@@ -214,7 +231,9 @@ def _borrowed_by_previous_chapter(numbering: str, book: str, chapter: int) -> in
     return previous.absorbs_next_chapter if previous else 0
 
 
-def to_canonical(numbering: str, book: str, chapter: int, verse: int) -> tuple[VerseRef, VerseRef]:
+def to_canonical(
+    numbering: str, book: str, chapter: int, verse: int
+) -> tuple[VerseRef, VerseRef]:
     """Map a verse stated in ``numbering`` to the canonical verses it covers.
 
     Returns the inclusive ``(first, last)`` canonical refs. They are equal unless the
@@ -231,7 +250,9 @@ def to_canonical(numbering: str, book: str, chapter: int, verse: int) -> tuple[V
     if (numbering, book, chapter) in DIVERGENCES:
         spans = _spans(numbering, book, chapter)
         if verse > len(spans):
-            raise UnknownVerse(f"{book} {chapter}:{verse} does not exist in {numbering!r}")
+            raise UnknownVerse(
+                f"{book} {chapter}:{verse} does not exist in {numbering!r}"
+            )
         return spans[verse - 1]
 
     # A chapter whose predecessor absorbed its opening verses is renumbered throughout even
@@ -256,7 +277,9 @@ def from_canonical(numbering: str, book: str, chapter: int, verse: int) -> Verse
     for candidate_chapter in (chapter - 1, chapter, chapter + 1):
         if (numbering, book, candidate_chapter) not in DIVERGENCES:
             continue
-        for index, (first, last) in enumerate(_spans(numbering, book, candidate_chapter), start=1):
+        for index, (first, last) in enumerate(
+            _spans(numbering, book, candidate_chapter), start=1
+        ):
             if first <= VerseRef(chapter, verse) <= last:
                 return VerseRef(candidate_chapter, index)
 
@@ -273,14 +296,18 @@ def from_canonical(numbering: str, book: str, chapter: int, verse: int) -> Verse
     return VerseRef(chapter, verse)
 
 
-def edition_verse_count(numbering: str, book: str, chapter: int, canonical_verses: int) -> int:
+def edition_verse_count(
+    numbering: str, book: str, chapter: int, canonical_verses: int
+) -> int:
     """How many verses ``numbering`` reads in a chapter of ``canonical_verses`` verses."""
     if (numbering, book, chapter) in DIVERGENCES:
         return len(_spans(numbering, book, chapter))
     return canonical_verses - _borrowed_by_previous_chapter(numbering, book, chapter)
 
 
-def iter_canonical(numbering: str, book: str, chapter: int) -> Iterator[tuple[int, VerseRef, VerseRef]]:
+def iter_canonical(
+    numbering: str, book: str, chapter: int
+) -> Iterator[tuple[int, VerseRef, VerseRef]]:
     """Yield ``(edition_verse, first_canonical, last_canonical)`` for a divergent chapter."""
     for index, (first, last) in enumerate(_spans(numbering, book, chapter), start=1):
         yield index, first, last

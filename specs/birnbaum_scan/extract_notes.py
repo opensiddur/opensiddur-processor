@@ -46,6 +46,7 @@ Run from the repository root:
 
     uv run python specs/birnbaum_scan/extract_notes.py
 """
+
 import os
 import pathlib
 import re
@@ -59,9 +60,15 @@ sys.path.insert(0, ".")
 #: a standalone worktree instead. This was an absolute path into one particular worktree,
 #: which meant the generator stopped running the moment that worktree was closed out --
 #: and a generator that cannot be re-run cannot be corrected.
-ST = pathlib.Path(
-    os.environ.get("OPENSIDDUR_SOURCETEXTS", pathlib.Path(__file__).resolve().parents[2] / "sourcetexts")
-) / "sources/birnbaum_siddur"
+ST = (
+    pathlib.Path(
+        os.environ.get(
+            "OPENSIDDUR_SOURCETEXTS",
+            pathlib.Path(__file__).resolve().parents[2] / "sourcetexts",
+        )
+    )
+    / "sources/birnbaum_siddur"
+)
 
 REF = re.compile(r"<ref>(.*?)</ref>", re.S)
 HE = re.compile(r"\{\{he\|([^|{}]*)(?:\|([^{}]*))?\}\}")
@@ -109,7 +116,9 @@ def _tei(text: str):
     for chunk in text.split("<br>"):
         for piece, rend in _split_centred(chunk):
             piece = HE.sub(
-                lambda m: f'<tei:foreign xml:lang="he">{m.group(1)}</tei:foreign>', piece)
+                lambda m: f'<tei:foreign xml:lang="he">{m.group(1)}</tei:foreign>',
+                piece,
+            )
             piece = ITALIC.sub(r'<tei:hi rend="italic">\1</tei:hi>', piece)
             piece = RANGE.sub("\u2013", piece)
             piece = " ".join(piece.split())
@@ -122,7 +131,7 @@ def _split_centred(chunk: str):
     """A chunk into (text, rend) runs, the `{{c|…}}` ones centred and on their own."""
     pos = 0
     for m in CENTRED.finditer(chunk):
-        yield chunk[pos:m.start()], None
+        yield chunk[pos : m.start()], None
         yield m.group(1), "centred"
         pos = m.end()
     yield chunk[pos:], None
@@ -133,13 +142,19 @@ def _lemma(body: str):
     m = HE.match(body.lstrip())
     if not m:
         return None, body
-    return m.group(1), body[body.index("}}", body.index("{{he|")) + 2:]
+    return m.group(1), body[body.index("}}", body.index("{{he|")) + 2 :]
 
 
 def _fold(text: str) -> str:
     """Quote and dash characters differ between the transcription and the authored text."""
-    for a, b in (("\u201c", '"'), ("\u201d", '"'), ("\u2018", "'"), ("\u2019", "'"),
-                 ("\u2014", "-"), ("\u2013", "-")):
+    for a, b in (
+        ("\u201c", '"'),
+        ("\u201d", '"'),
+        ("\u2018", "'"),
+        ("\u2019", "'"),
+        ("\u2014", "-"),
+        ("\u2013", "-"),
+    ):
         text = text.replace(a, b)
     return text
 
@@ -149,7 +164,7 @@ def anchors(printed: int):
     for was, now in TEXT_CORRECTIONS.items():
         raw = raw.replace(was, now)
     for m in REF.finditer(raw):
-        before = raw[:m.start()]
+        before = raw[: m.start()]
         before = REF.sub("", before)
         before = re.sub(r"<[^>]*>", " ", before)
         before = re.sub(r"\{\{[^{}]*\}\}", " ", before)
@@ -222,8 +237,7 @@ TEXT_CORRECTIONS = {
     # Printed 85's foot, at 8x: `God is to be made in public service only.` The
     # transcription drops both `i`s. Found by ranking the notes against the Archive's OCR
     # -- this one scored 74% where the median is 95%.
-    "kingship of God s to be made n public service only":
-        "kingship of God is to be made in public service only",
+    "kingship of God s to be made n public service only": "kingship of God is to be made in public service only",
     # Printed 48's foot, at 4x: the expression ends `ותשבחות דוד`. The transcription drops
     # `דוד`. It is the phrase from Nishmath, and the last word is the point of the
     # comparison -- the note is about praise contained in *David's* psalms.
@@ -253,8 +267,15 @@ PLENE_LEMMAS = ("עושה שלום", "אלהי נצור", "ברכה המשולש
 
 #: Lemmas that **name** what the note is about instead of quoting it: a section heading,
 #: a prayer's traditional name, or a person.
-NAMING_LEMMAS = ("ציצית", "רבי ישמעאל בן אלישע", "קדיש דרבנן", "שמונה עשרה", "קדושה",
-                 "יעלה ויבוא", "מודים דרבנן")
+NAMING_LEMMAS = (
+    "ציצית",
+    "רבי ישמעאל בן אלישע",
+    "קדיש דרבנן",
+    "שמונה עשרה",
+    "קדושה",
+    "יעלה ויבוא",
+    "מודים דרבנן",
+)
 
 #: Notes on text these projects do not hold, and why. They are **not** dropped silently:
 #: the count has to add up, and a note quietly missing is indistinguishable from a note
@@ -275,12 +296,22 @@ def main():
     bodies = []
     for p in build_en.PRAYERS:
         for m in SEG.finditer(p["body"]):
-            bodies.append((m.group(1),
-                           _fold(" ".join(re.sub(r"<[^>]+>", " ", m.group(2)).split())),
-                           p["first"], p["last"]))
-        bodies.append((p["urn"],
-                       _fold(" ".join(re.sub(r"<[^>]+>", " ", p["body"]).split())),
-                       p["first"], p["last"]))
+            bodies.append(
+                (
+                    m.group(1),
+                    _fold(" ".join(re.sub(r"<[^>]+>", " ", m.group(2)).split())),
+                    p["first"],
+                    p["last"],
+                )
+            )
+        bodies.append(
+            (
+                p["urn"],
+                _fold(" ".join(re.sub(r"<[^>]+>", " ", p["body"]).split())),
+                p["first"],
+                p["last"],
+            )
+        )
 
     out, unmatched = [], 0
     for printed in list(range(2, 49, 2)) + list(range(82, 99, 2)):
@@ -297,16 +328,20 @@ def main():
                 if len(hits) > 1:
                     # Several matched because a seg and the prayer holding it both do:
                     # take the seg, which is the nearer URN.
-                    nested = [u for u in hits
-                              if all(u == v or u.startswith(v + "/") for v in hits)]
+                    nested = [
+                        u
+                        for u in hits
+                        if all(u == v or u.startswith(v + "/") for v in hits)
+                    ]
                     if len(nested) == 1:
                         target = nested[0]
                         break
                     # The same words in two places: the one printed on this page wins.
                     # `days of old and as in former years` closes both the korbanot's
                     # ve-arvah and the Yehi Ratzon after Rabbi Ishmael's rules.
-                    here = [u for u, t, f, l in bodies
-                            if needle in t and f <= printed <= l]
+                    here = [
+                        u for u, t, f, l in bodies if needle in t and f <= printed <= l
+                    ]
                     if len(here) == 1:
                         target = here[0]
                         break
@@ -323,7 +358,7 @@ def main():
                 text = _tei(rest)
             elif illustration:
                 kind, n = "commentary", illustration.group(1)
-                text = _tei(body.strip()[illustration.end():])
+                text = _tei(body.strip()[illustration.end() :])
             elif _is_citation(body):
                 citation_n += 1
                 kind, n = "citation", str(citation_n)
@@ -342,24 +377,41 @@ def main():
             outside = next((why for frag, why in OUTSIDE.items() if frag in flat), None)
             if target is None and outside is None:
                 unmatched += 1
-            out.append(dict(page=printed, kind=kind, n=n, lemma=lemma,
-                            target=target, text=text, outside=outside,
-                            anchor=" ".join(tail[-8:])))
+            out.append(
+                dict(
+                    page=printed,
+                    kind=kind,
+                    n=n,
+                    lemma=lemma,
+                    target=target,
+                    text=text,
+                    outside=outside,
+                    anchor=" ".join(tail[-8:]),
+                )
+            )
     _write_module(out)
     for page, expected in sorted(EXPECTED_CITATIONS.items()):
         got = sum(1 for n in out if n["page"] == page and n["kind"] == "citation")
         if got != expected:
             raise SystemExit(
                 f"printed {page}: the reading records {expected} numbered citation(s) and "
-                f"the transcription yields {got}")
+                f"the transcription yields {got}"
+            )
     outside = sum(1 for n in out if n["outside"])
-    print(f"# {len(out)} notes, {outside} on text these projects do not hold, "
-          f"{unmatched} without a target", file=sys.stderr)
+    print(
+        f"# {len(out)} notes, {outside} on text these projects do not hold, "
+        f"{unmatched} without a target",
+        file=sys.stderr,
+    )
 
 
 UNITS = (
-    ("YELADIM_NOTES", lambda u: u.endswith(("torah_tzivvah", "torah_tzivvah/morashah"))
-     or "/yeladim" in u),
+    (
+        "YELADIM_NOTES",
+        lambda u: (
+            u.endswith(("torah_tzivvah", "torah_tzivvah/morashah")) or "/yeladim" in u
+        ),
+    ),
     ("AMIDAH_NOTES", lambda u: ":prayer:amidah" in u),
     ("BIRCHOT_NOTES", lambda u: True),
 )
@@ -378,17 +430,19 @@ def _write_module(notes):
                 buckets[name].append(n)
                 break
 
-    lines = ['# -*- coding: utf-8 -*-',
-             '"""Birnbaum\'s eighty-six footnotes, keyed to the texts they annotate.',
-             '',
-             'Generated by `specs/birnbaum_scan/extract_notes.py`; see its docstring for how the',
-             'notes are read, how they are told apart and how each one\'s target is found.',
-             '',
-             'Two notes are not here, and the number is what says so: printed 82 carries notes on',
-             'Mi Khamokha and Adonai Yimlokh, which are in the Ge\'ulah blessing of the Shema and',
-             'are not in these projects yet. 86 read, 84 encoded.',
-             '"""',
-             '']
+    lines = [
+        "# -*- coding: utf-8 -*-",
+        '"""Birnbaum\'s eighty-six footnotes, keyed to the texts they annotate.',
+        "",
+        "Generated by `specs/birnbaum_scan/extract_notes.py`; see its docstring for how the",
+        "notes are read, how they are told apart and how each one's target is found.",
+        "",
+        "Two notes are not here, and the number is what says so: printed 82 carries notes on",
+        "Mi Khamokha and Adonai Yimlokh, which are in the Ge'ulah blessing of the Shema and",
+        "are not in these projects yet. 86 read, 84 encoded.",
+        '"""',
+        "",
+    ]
     for name, _ in UNITS:
         lines.append(f"{name} = [")
         for n in buckets[name]:

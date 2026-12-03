@@ -72,7 +72,9 @@ class ValueKind:
             return "a symbol, one of " + ", ".join(sorted(self.values))
         if self.kind == "string" and self.pattern is not None:
             return f"a string matching {self.pattern.pattern}"
-        return {"binary": "binary", "symbol": "a symbol", "string": "a string"}[self.kind]
+        return {"binary": "binary", "symbol": "a symbol", "string": "a string"}[
+            self.kind
+        ]
 
     def number_problem(self, number: float) -> str | None:
         """Why ``number`` is not a value of this numeric kind, or None if it is."""
@@ -115,20 +117,30 @@ def _value_kind(spec: Any, where: str) -> ValueKind:
     if spec == "binary":
         return ValueKind("binary")
     if not isinstance(spec, dict) or len(spec) != 1:
-        raise ValueError(f"{where}: a value kind is `binary` or a one-key mapping, not {spec!r}")
-    (kind, constraints), = spec.items()
+        raise ValueError(
+            f"{where}: a value kind is `binary` or a one-key mapping, not {spec!r}"
+        )
+    ((kind, constraints),) = spec.items()
     constraints = constraints or {}
-    allowed = {"numeric": {"min", "max", "integer"}, "symbol": {"values"},
-               "string": {"pattern"}}.get(kind)
+    allowed = {
+        "numeric": {"min", "max", "integer"},
+        "symbol": {"values"},
+        "string": {"pattern"},
+    }.get(kind)
     if allowed is None:
-        raise ValueError(f"{where}: unknown value kind {kind!r}; known: {', '.join(KINDS)}")
+        raise ValueError(
+            f"{where}: unknown value kind {kind!r}; known: {', '.join(KINDS)}"
+        )
     unknown = set(constraints) - allowed
     if unknown:
         raise ValueError(f"{where}: {kind} takes no {', '.join(sorted(unknown))}")
     if kind == "numeric":
-        return ValueKind("numeric", minimum=constraints.get("min"),
-                         maximum=constraints.get("max"),
-                         integer=constraints.get("integer", True))
+        return ValueKind(
+            "numeric",
+            minimum=constraints.get("min"),
+            maximum=constraints.get("max"),
+            integer=constraints.get("integer", True),
+        )
     if kind == "symbol":
         values = constraints.get("values")
         return ValueKind("symbol", values=frozenset(values) if values else None)
@@ -151,9 +163,12 @@ def _feature_type(name: str, spec: dict[str, Any]) -> FeatureType:
         for feature, kind in (spec.get("features") or {}).items()
     }
     open_spec = spec.get("open")
-    if open_spec is not None and (not isinstance(open_spec, dict)
-                                  or set(open_spec) != {"name", "value"}):
-        raise ValueError(f"{name}: `open` has a `name` pattern and a `value` kind, and nothing else")
+    if open_spec is not None and (
+        not isinstance(open_spec, dict) or set(open_spec) != {"name", "value"}
+    ):
+        raise ValueError(
+            f"{name}: `open` has a `name` pattern and a `value` kind, and nothing else"
+        )
     if open_spec is None and not features:
         raise ValueError(f"{name}: lists no features and is not open")
     return FeatureType(
@@ -162,7 +177,9 @@ def _feature_type(name: str, spec: dict[str, Any]) -> FeatureType:
         supplied=spec["supplied"],
         features=features,
         open_name=re.compile(open_spec["name"]) if open_spec else None,
-        open_value=_value_kind(open_spec["value"], f"{name} (open)") if open_spec else None,
+        open_value=_value_kind(open_spec["value"], f"{name} (open)")
+        if open_spec
+        else None,
     )
 
 
@@ -179,8 +196,9 @@ def is_governed(fs_type: str) -> bool:
     return fs_type.startswith(NAMESPACE)
 
 
-def _lookup(fs_type: str, feature: str,
-            registry: dict[str, FeatureType]) -> tuple[ValueKind | None, str | None]:
+def _lookup(
+    fs_type: str, feature: str, registry: dict[str, FeatureType]
+) -> tuple[ValueKind | None, str | None]:
     """A feature's kind, or why there is none."""
     registered = registry.get(fs_type)
     if registered is None:
@@ -194,21 +212,29 @@ def _lookup(fs_type: str, feature: str,
 # ── Values as YAML gives them ────────────────────────────────────────────────
 
 
-def check_yaml_value(fs_type: str, feature: str, value: Any,
-                     registry: dict[str, FeatureType] | None = None) -> list[str]:
+def check_yaml_value(
+    fs_type: str,
+    feature: str,
+    value: Any,
+    registry: dict[str, FeatureType] | None = None,
+) -> list[str]:
     """What is wrong with declaring ``value`` for a feature in a settings file, if anything."""
     if not is_governed(fs_type):
         return []
-    kind, problem = _lookup(fs_type, feature,
-                            load_registry() if registry is None else registry)
+    kind, problem = _lookup(
+        fs_type, feature, load_registry() if registry is None else registry
+    )
     if problem:
         return [problem]
     if value is None or value is Undefined:
         return []  # undefined is a value of every feature
     where = f"{fs_type}/{feature}"
     if kind.kind == "binary":
-        return [] if isinstance(value, bool) else [
-            f"{where} is binary (true or false), not {value!r}"]
+        return (
+            []
+            if isinstance(value, bool)
+            else [f"{where} is binary (true or false), not {value!r}"]
+        )
     if kind.kind == "numeric":
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return [f"{where} is {kind.describe()}, not {value!r}"]
@@ -230,8 +256,12 @@ def _text_problems(where: str, kind: ValueKind, text: str) -> list[str]:
 # ── Values as JLPTEI gives them ──────────────────────────────────────────────
 
 
-def check_fs_element(fs_element: ElementBase, *, in_condition: bool,
-                     registry: dict[str, FeatureType] | None = None) -> list[str]:
+def check_fs_element(
+    fs_element: ElementBase,
+    *,
+    in_condition: bool,
+    registry: dict[str, FeatureType] | None = None,
+) -> list[str]:
     """What is wrong with a declared or tested ``tei:fs``, if anything.
 
     Only the registry's own questions: the type, the feature names and the kinds of their
@@ -254,13 +284,17 @@ def check_fs_element(fs_element: ElementBase, *, in_condition: bool,
             problems.append(problem)
             continue
         for value in f_element.iter(*_ELEMENT_KINDS):
-            problems.extend(_element_problems(
-                f"{fs_type}/{feature}", kind, value, in_condition=in_condition))
+            problems.extend(
+                _element_problems(
+                    f"{fs_type}/{feature}", kind, value, in_condition=in_condition
+                )
+            )
     return problems
 
 
-def _element_problems(where: str, kind: ValueKind, value: ElementBase, *,
-                      in_condition: bool) -> list[str]:
+def _element_problems(
+    where: str, kind: ValueKind, value: ElementBase, *, in_condition: bool
+) -> list[str]:
     given = _ELEMENT_KINDS[value.tag]
     if given == "symbol" and value.get("value") == "undefined":
         return []

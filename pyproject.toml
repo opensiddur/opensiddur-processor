@@ -70,16 +70,16 @@ target-version = "py312"
 # The submodules hold data, not code.
 extend-exclude = ["sourcetexts", "opensiddur-projects"]
 
+[tool.ruff.format]
+# Code blocks in the Markdown docs are left as written.
+exclude = ["*.md"]
+
 [tool.ruff.lint]
 # Listed explicitly: ruff's default rule set changes between releases.
 # E4/E7/E9: pycodestyle's import, statement and syntax errors; F: pyflakes; B: bugbear;
 # I: import sorting; UP: newer syntax for the target Python; PLE: pylint's errors.
 select = ["E4", "E7", "E9", "F", "B", "I", "UP", "PLE"]
 ignore = [
-    # Several statements on one line. `ruff format` splits them; checked once the code
-    # is formatted.
-    "E701",
-    "E702",
     # Style, not bugs: assigning a lambda, and the variable names l, O and I.
     "E731",
     "E741",

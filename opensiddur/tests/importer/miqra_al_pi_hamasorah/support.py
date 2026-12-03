@@ -66,13 +66,24 @@ def write_source(sourcetexts_root: Path, files: dict[str, list[dict]]) -> Path:
     contents = {"LICENSE.md": LICENSE.encode("utf-8")}
     for name, book39s in files.items():
         plus_file = {"header": HEADER, "book39s": book39s}
-        contents[f"plus/{name}"] = (json.dumps(plus_file, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+        contents[f"plus/{name}"] = (
+            json.dumps(plus_file, ensure_ascii=False, indent=1) + "\n"
+        ).encode("utf-8")
     for path, data in contents.items():
         (data_dir / path).write_bytes(data)
-    entries = [{"path": path, "sha256": hashlib.sha256(data).hexdigest()} for path, data in contents.items()]
+    entries = [
+        {"path": path, "sha256": hashlib.sha256(data).hexdigest()}
+        for path, data in contents.items()
+    ]
     (data_dir / "manifest.json").write_text(
-        json.dumps({"repository": "bdenckla/MAM-basics", "commit": COMMIT, "plus_path": "MAM-parsed/plus",
-                    "files": entries}),
+        json.dumps(
+            {
+                "repository": "bdenckla/MAM-basics",
+                "commit": COMMIT,
+                "plus_path": "MAM-parsed/plus",
+                "files": entries,
+            }
+        ),
         encoding="utf-8",
     )
     return data_dir
@@ -85,7 +96,11 @@ def verse(text: list, nav: list | None = None, label: list | None = None) -> lis
 def with_other_books(files: dict[str, list[dict]]) -> dict[str, list[dict]]:
     """The given files and one more, Z-Other-Books.json, holding a one-verse stand-in for every
     book they do not give, since a run converts all 39 books."""
-    given = {_book_name_he(given_book39) for book39s in files.values() for given_book39 in book39s}
+    given = {
+        _book_name_he(given_book39)
+        for book39s in files.values()
+        for given_book39 in book39s
+    }
     others = [
         book39(f"ספר {book.book_name_he}", {"1": {"1": verse(["א"])}})
         for book in _flatten_books(TANAKH_INDEX)

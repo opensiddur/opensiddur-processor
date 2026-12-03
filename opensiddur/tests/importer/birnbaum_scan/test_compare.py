@@ -44,9 +44,7 @@ class SeparatorsTestCase(unittest.TestCase):
 class BucketTestCase(unittest.TestCase):
     def test_a_dropped_word_is_consonantal(self):
         result = compare.compare(f"{BARUKH} {ATAH} {ADONAI}", f"{BARUKH} {ADONAI}")
-        self.assertEqual(
-            [compare.CONSONANTS], [d.bucket for d in result.differences]
-        )
+        self.assertEqual([compare.CONSONANTS], [d.bucket for d in result.differences])
         self.assertEqual(ATAH, result.differences[0].ours)
         self.assertEqual("", result.differences[0].theirs)
 
@@ -56,17 +54,13 @@ class BucketTestCase(unittest.TestCase):
 
     def test_a_maqqef_where_a_space_stood_is_whitespace(self):
         result = compare.compare(f"{BARUKH} {ATAH}", f"{BARUKH}־{ATAH}")
-        self.assertEqual(
-            [compare.WHITESPACE], [d.bucket for d in result.differences]
-        )
+        self.assertEqual([compare.WHITESPACE], [d.bucket for d in result.differences])
         self.assertIn(BARUKH, result.differences[0].note)
 
     def test_a_different_word_is_never_counted_as_a_different_vowel(self):
         """The whole point of comparing skeletons first."""
         result = compare.compare("מוֹרִיד הַטָּל", "מוֹרִיד הַגֶּשֶׁם")
-        self.assertEqual(
-            [compare.CONSONANTS], [d.bucket for d in result.differences]
-        )
+        self.assertEqual([compare.CONSONANTS], [d.bucket for d in result.differences])
 
     def test_identical_text_has_no_differences(self):
         text = f"{BARUKH} {ATAH} {ADONAI}"
@@ -78,9 +72,7 @@ class BucketTestCase(unittest.TestCase):
 
     def test_a_paragraph_run_together_is_whitespace(self):
         result = compare.compare(f"{BARUKH}\n\n{ATAH}", f"{BARUKH}\n{ATAH}")
-        self.assertEqual(
-            [compare.WHITESPACE], [d.bucket for d in result.differences]
-        )
+        self.assertEqual([compare.WHITESPACE], [d.bucket for d in result.differences])
 
 
 class SizeTestCase(unittest.TestCase):
@@ -90,9 +82,7 @@ class SizeTestCase(unittest.TestCase):
         self.assertEqual(1, one.size)
 
     def test_a_consonantal_difference_is_sized_in_words(self):
-        result = compare.compare(
-            f"{BARUKH} {ATAH} {ADONAI}", BARUKH
-        )
+        result = compare.compare(f"{BARUKH} {ATAH} {ADONAI}", BARUKH)
         self.assertEqual(2, result.differences[0].size)
 
     def test_word_count_is_recorded_so_a_count_can_be_read_as_a_proportion(self):
@@ -166,7 +156,9 @@ class CommandLineTestCase(unittest.TestCase):
     def _run(self, *arguments):
         output = io.StringIO()
         with redirect_stdout(output):
-            self.assertEqual(0, compare.main([self.reading, self.transcription, *arguments]))
+            self.assertEqual(
+                0, compare.main([self.reading, self.transcription, *arguments])
+            )
         return output.getvalue()
 
     def test_prints_the_tally_as_a_table(self):
@@ -184,14 +176,23 @@ class CommandLineTestCase(unittest.TestCase):
         )
 
     def test_applies_verdicts_and_reports_the_ones_that_match_nothing(self):
-        key = compare.compare(*(Path(f).read_text(encoding="utf-8")
-                                for f in (self.reading, self.transcription))
-                              ).differences[0].key
-        verdicts = self._write("verdicts.json",
-                               json.dumps({key: compare.PRINT, "no/such/key": compare.READING}))
+        key = (
+            compare.compare(
+                *(
+                    Path(f).read_text(encoding="utf-8")
+                    for f in (self.reading, self.transcription)
+                )
+            )
+            .differences[0]
+            .key
+        )
+        verdicts = self._write(
+            "verdicts.json",
+            json.dumps({key: compare.PRINT, "no/such/key": compare.READING}),
+        )
         printed = self._run("--json", "--verdicts", verdicts)
         self.assertIn("no difference matches the verdict 'no/such/key'", printed)
-        payload = json.loads(printed[printed.index("{"):])
+        payload = json.loads(printed[printed.index("{") :])
         self.assertEqual(compare.PRINT, payload["differences"][0]["verdict"])
 
 

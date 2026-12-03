@@ -32,8 +32,14 @@ class TestNoteShape(unittest.TestCase):
         """Birnbaum keys each commentary note by a Hebrew catchword, which is how a
         reader finds it. That catchword is a quotation of the text, not prose about
         it, so it is a `tei:label` rather than the first words of the note."""
-        out = notes.note(dict(kind="commentary", target=common.PRAYER + "x",
-                             lemma="לֶמָּה", paras=[dict(text="is explained.")]))
+        out = notes.note(
+            dict(
+                kind="commentary",
+                target=common.PRAYER + "x",
+                lemma="לֶמָּה",
+                paras=[dict(text="is explained.")],
+            )
+        )
         el = etree.fromstring(f'<r xmlns:tei="{TEI}">{out}</r>')
         note = el[0]
         self.assertEqual(note.get("type"), "commentary")
@@ -46,9 +52,14 @@ class TestNoteShape(unittest.TestCase):
         """The numbered series is keyed to a superscript in the English text, so it has
         a numeral and nothing to quote. The numeral is evidence of what the page
         printed; the renderer draws its own series, because a PDF repaginates."""
-        out = notes.note(dict(kind="citation", target=common.PRAYER + "x",
-                             n="3",
-                             paras=[dict(text="<tei:bibl>Psalm 51:17</tei:bibl>")]))
+        out = notes.note(
+            dict(
+                kind="citation",
+                target=common.PRAYER + "x",
+                n="3",
+                paras=[dict(text="<tei:bibl>Psalm 51:17</tei:bibl>")],
+            )
+        )
         note = etree.fromstring(f'<r xmlns:tei="{TEI}">{out}</r>')[0]
         self.assertEqual(note.get("type"), "citation")
         self.assertEqual(note.get("n"), "3")
@@ -70,8 +81,9 @@ class TestApparatusPlacement(unittest.TestCase):
         self._tmp = TemporaryDirectory()
         self.directory = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
-        patcher = mock.patch.object(front, "FRAGMENTS",
-                                    write_synthetic_front(self.directory))
+        patcher = mock.patch.object(
+            front, "FRAGMENTS", write_synthetic_front(self.directory)
+        )
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -84,8 +96,12 @@ class TestApparatusPlacement(unittest.TestCase):
         One side realises it and the other reaches it by resolution; realising it twice
         would print it twice."""
         self._build()
-        en = sorted(p.name for p in (self.directory / common.PROJECT_EN).glob("notes_*.xml"))
-        he = sorted(p.name for p in (self.directory / common.PROJECT_HE).glob("notes_*.xml"))
+        en = sorted(
+            p.name for p in (self.directory / common.PROJECT_EN).glob("notes_*.xml")
+        )
+        he = sorted(
+            p.name for p in (self.directory / common.PROJECT_HE).glob("notes_*.xml")
+        )
         self.assertTrue(en)
         self.assertEqual(he, [])
 
@@ -110,7 +126,9 @@ class TestApparatusPlacement(unittest.TestCase):
                 for el in etree.parse(str(path)).iter():
                     if el.get("corresp"):
                         realised.add(el.get("corresp"))
-        targeted = {e["target"] for a in build_en.APPARATUS.values() for e in a["entries"]}
+        targeted = {
+            e["target"] for a in build_en.APPARATUS.values() for e in a["entries"]
+        }
         self.assertTrue(targeted)
         self.assertEqual(targeted - realised, set())
 
@@ -120,9 +138,17 @@ class TestApparatusPlacement(unittest.TestCase):
         self._build()
         # Several notes on one text is the print's own practice -- printed 4 sets three
         # on Mah Tovu alone -- so the key is the note, not the text it points at.
-        seen = [(e["target"], e["kind"], e.get("n"), e.get("lemma"),
-                 tuple(p["text"] for p in e["paras"]))
-                for a in build_en.APPARATUS.values() for e in a["entries"]]
+        seen = [
+            (
+                e["target"],
+                e["kind"],
+                e.get("n"),
+                e.get("lemma"),
+                tuple(p["text"] for p in e["paras"]),
+            )
+            for a in build_en.APPARATUS.values()
+            for e in a["entries"]
+        ]
         self.assertEqual(len(seen), len(set(seen)))
 
 
@@ -130,31 +156,60 @@ class TestTheApparatusIsBlockContent(unittest.TestCase):
     """A note is not a paragraph of inline prose, and printed 41 proves it."""
 
     def test_a_note_emits_one_paragraph_per_para(self):
-        xml = notes.note(dict(kind="commentary", target="urn:x", lemma="אלף",
-                              paras=[dict(text="First."), dict(text="Second.")]))
+        xml = notes.note(
+            dict(
+                kind="commentary",
+                target="urn:x",
+                lemma="אלף",
+                paras=[dict(text="First."), dict(text="Second.")],
+            )
+        )
         self.assertEqual(xml.count("<tei:p"), 2)
 
     def test_a_centred_sub_heading_is_a_paragraph_and_not_a_head(self):
         # `tei:head` must be a direct child of `tei:div`, and a note is not one, so
         # `ILLUSTRATIONS` is a `tei:p[@rend]`. Emitting `tei:head` here fails Schematron.
-        xml = notes.note(dict(kind="commentary", target="urn:x",
-                              paras=[dict(rend="centred", text="ILLUSTRATIONS")]))
+        xml = notes.note(
+            dict(
+                kind="commentary",
+                target="urn:x",
+                paras=[dict(rend="centred", text="ILLUSTRATIONS")],
+            )
+        )
         self.assertIn('<tei:p rend="centred">ILLUSTRATIONS</tei:p>', xml)
         self.assertNotIn("tei:head", xml)
 
     def test_the_catchword_takes_no_space_before_punctuation(self):
-        xml = notes.note(dict(kind="commentary", target="urn:x", lemma="אלף",
-                              paras=[dict(text=", a contemporary of Rabbi Akiba")]))
+        xml = notes.note(
+            dict(
+                kind="commentary",
+                target="urn:x",
+                lemma="אלף",
+                paras=[dict(text=", a contemporary of Rabbi Akiba")],
+            )
+        )
         self.assertIn("</tei:label>, a contemporary", xml)
 
     def test_the_catchword_takes_a_space_before_a_word(self):
-        xml = notes.note(dict(kind="commentary", target="urn:x", lemma="אלף",
-                              paras=[dict(text="is taken to mean")]))
+        xml = notes.note(
+            dict(
+                kind="commentary",
+                target="urn:x",
+                lemma="אלף",
+                paras=[dict(text="is taken to mean")],
+            )
+        )
         self.assertIn("</tei:label> is taken", xml)
 
     def test_a_citation_carries_its_printed_numeral(self):
-        xml = notes.note(dict(kind="citation", n="3", target="urn:x",
-                              paras=[dict(text="Leviticus 6:5.")]))
+        xml = notes.note(
+            dict(
+                kind="citation",
+                n="3",
+                target="urn:x",
+                paras=[dict(text="Leviticus 6:5.")],
+            )
+        )
         self.assertIn('type="citation"', xml)
         self.assertIn('n="3"', xml)
         self.assertNotIn("tei:label", xml)
@@ -165,8 +220,12 @@ class TestEveryNoteIsWellFormedAndKeyed(unittest.TestCase):
 
     def all_notes(self):
         from opensiddur.importer.birnbaum_scan.build import notes_data
-        return (notes_data.YELADIM_NOTES + notes_data.BIRCHOT_NOTES
-                + notes_data.AMIDAH_NOTES)
+
+        return (
+            notes_data.YELADIM_NOTES
+            + notes_data.BIRCHOT_NOTES
+            + notes_data.AMIDAH_NOTES
+        )
 
     def test_eighty_five_notes_are_encoded(self):
         # The original 84 notes plus the recovered Havineinu commentary (printed 97).
@@ -175,8 +234,9 @@ class TestEveryNoteIsWellFormedAndKeyed(unittest.TestCase):
 
     def test_every_note_targets_a_urn_and_never_an_id(self):
         for entry in self.all_notes():
-            self.assertTrue(entry["target"].startswith("urn:x-opensiddur:text:"),
-                            entry["target"])
+            self.assertTrue(
+                entry["target"].startswith("urn:x-opensiddur:text:"), entry["target"]
+            )
 
     def test_every_note_has_content(self):
         for entry in self.all_notes():
@@ -187,14 +247,18 @@ class TestEveryNoteIsWellFormedAndKeyed(unittest.TestCase):
         # The print keys commentary three ways: a Hebrew catchword, a number matching the
         # text it explains (Rabbi Ishmael's illustrations), or the section heading it sits
         # under. Only the third leaves a note with neither.
-        neither = [e for e in self.all_notes()
-                   if e["kind"] == "commentary" and not e.get("lemma") and not e.get("n")]
+        neither = [
+            e
+            for e in self.all_notes()
+            if e["kind"] == "commentary" and not e.get("lemma") and not e.get("n")
+        ]
         self.assertLessEqual(len(neither), 5, [e["target"] for e in neither])
 
     def test_every_citation_is_numbered(self):
         for entry in self.all_notes():
             if entry["kind"] == "citation":
                 self.assertTrue(entry.get("n"), entry["target"])
+
 
 if __name__ == "__main__":
     unittest.main()

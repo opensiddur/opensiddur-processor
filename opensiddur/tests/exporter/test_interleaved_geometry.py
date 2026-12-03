@@ -41,11 +41,15 @@ _TEI = """<?xml version="1.0" encoding="UTF-8"?>
   <tei:text><tei:body>
 {blocks}
   </tei:body></tei:text>
-</tei:TEI>""".format(blocks="\n".join(
-    f"""    <p:parallel column-order="primary_first">
+</tei:TEI>""".format(
+    blocks="\n".join(
+        f"""    <p:parallel column-order="primary_first">
       <p:parallelItem role="primary" xml:lang="he"><tei:p>{_HEBREW}</tei:p></p:parallelItem>
       <p:parallelItem role="parallel" xml:lang="en"><tei:p>{_ENGLISH}</tei:p></p:parallelItem>
-    </p:parallel>""" for _ in range(_BLOCKS)))
+    </p:parallel>"""
+        for _ in range(_BLOCKS)
+    )
+)
 
 # A Hebrew text with no parallel at all: reledmac sets its lines the same way.
 _SINGLE_TEI = """<?xml version="1.0" encoding="UTF-8"?>
@@ -53,13 +57,19 @@ _SINGLE_TEI = """<?xml version="1.0" encoding="UTF-8"?>
   <tei:text><tei:body>
 {paragraphs}
   </tei:body></tei:text>
-</tei:TEI>""".format(paragraphs="\n".join(f"    <tei:p>{_HEBREW}</tei:p>" for _ in range(3 * _BLOCKS)))
+</tei:TEI>""".format(
+    paragraphs="\n".join(f"    <tei:p>{_HEBREW}</tei:p>" for _ in range(3 * _BLOCKS))
+)
 
 # reledmac's stock definitions: the state before each repair, for the self-checks.
-_STOCK_LINE_BOX = (r"\makeatletter\patchcmd{\print@line}{\hbox dir TLT to\linewidth}"
-                   r"{\hb@xt@ \linewidth}{}{\PatchFailed}\makeatother")
-_STOCK_LINE_LIST = (r"\makeatletter\patchcmd{\new@line}{\iftrue}{\ifnumberline}{}"
-                    r"{\PatchFailed}\makeatother")
+_STOCK_LINE_BOX = (
+    r"\makeatletter\patchcmd{\print@line}{\hbox dir TLT to\linewidth}"
+    r"{\hb@xt@ \linewidth}{}{\PatchFailed}\makeatother"
+)
+_STOCK_LINE_LIST = (
+    r"\makeatletter\patchcmd{\new@line}{\iftrue}{\ifnumberline}{}"
+    r"{\PatchFailed}\makeatother"
+)
 
 _WORD = re.compile(
     r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)</word>'
@@ -83,7 +93,9 @@ class Page:
     def __init__(self, boxes: list[Box]):
         self.numbers = [b for b in boxes if re.fullmatch(r"\d+", b.text)]
         self.english = [b for b in boxes if b.text.startswith("word")]
-        self.hebrew = [b for b in boxes if b not in self.numbers and b not in self.english]
+        self.hebrew = [
+            b for b in boxes if b not in self.numbers and b not in self.english
+        ]
 
     @property
     def text(self) -> list[Box]:
@@ -100,25 +112,36 @@ class Page:
 
 
 @cache
-def _typeset(line_numbers: str = "primary", macros: str = "",
-             single: bool = False) -> tuple[Page, ...]:
-    settings = TypographyConfig.model_validate({
-        # Number every line: the defects are per line, and a sparse sample would only
-        # catch them where a numbered line happened to fall.
-        "line_numbers": {"first": 1, "increment": 1},
-        "parallel": {"layout": "interleaved",
-                     "interleaved": {"line_numbers": line_numbers}},
-    })
-    tex = transform(_SINGLE_TEI if single else _TEI, settings, **{
-        "additional-preamble": macros,
-    })
+def _typeset(
+    line_numbers: str = "primary", macros: str = "", single: bool = False
+) -> tuple[Page, ...]:
+    settings = TypographyConfig.model_validate(
+        {
+            # Number every line: the defects are per line, and a sparse sample would only
+            # catch them where a numbered line happened to fall.
+            "line_numbers": {"first": 1, "increment": 1},
+            "parallel": {
+                "layout": "interleaved",
+                "interleaved": {"line_numbers": line_numbers},
+            },
+        }
+    )
+    tex = transform(
+        _SINGLE_TEI if single else _TEI,
+        settings,
+        **{
+            "additional-preamble": macros,
+        },
+    )
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         (work / "t.tex").write_text(tex)
         for _ in range(3):  # line numbers need the aux file to settle
             done = subprocess.run(
                 ["lualatex", "-interaction=nonstopmode", "t.tex"],
-                cwd=work, capture_output=True, text=True,
+                cwd=work,
+                capture_output=True,
+                text=True,
             )
         if not (work / "t.pdf").exists():
             raise AssertionError(f"lualatex produced no PDF:\n{done.stdout[-2000:]}")
@@ -126,14 +149,21 @@ def _typeset(line_numbers: str = "primary", macros: str = "",
             raise AssertionError("a self-check could not restore reledmac's definition")
         boxes = subprocess.run(
             ["pdftotext", "-bbox", "t.pdf", "-"],
-            cwd=work, capture_output=True, text=True,
+            cwd=work,
+            capture_output=True,
+            text=True,
         ).stdout
 
     pages = []
     for chunk in boxes.split("<page")[1:]:
         found = [
-            Box(float(m.group(1)), float(m.group(2)), float(m.group(3)),
-                float(m.group(4)), m.group(5))
+            Box(
+                float(m.group(1)),
+                float(m.group(2)),
+                float(m.group(3)),
+                float(m.group(4)),
+                m.group(5),
+            )
             for m in _WORD.finditer(chunk)
             if float(m.group(2)) > 85 and m.group(5).strip()  # not the running head
         ]
@@ -147,10 +177,11 @@ def _typeset(line_numbers: str = "primary", macros: str = "",
     "requires a real lualatex installation and pdftotext",
 )
 class TestInterleavedLineNumbers(unittest.TestCase):
-
     def pages(self, **kwargs) -> tuple[Page, ...]:
         pages = _typeset(**kwargs)
-        self.assertGreater(len(pages), 2, "wanted several pages to check the restart on")
+        self.assertGreater(
+            len(pages), 2, "wanted several pages to check the restart on"
+        )
         return pages
 
     # -- the invariants ---------------------------------------------------------------
@@ -164,14 +195,19 @@ class TestInterleavedLineNumbers(unittest.TestCase):
             left = [b for b in page.numbers if b.x1 <= lo]
             right = [b for b in page.numbers if b.x0 >= hi]
             inside = [b for b in page.numbers if b not in left and b not in right]
-            self.assertEqual([], inside, f"page {n}: numbers inside the text [{lo:.1f},{hi:.1f}]")
+            self.assertEqual(
+                [], inside, f"page {n}: numbers inside the text [{lo:.1f},{hi:.1f}]"
+            )
             self.assertFalse(left and right, f"page {n}: numbers in both margins")
 
     def assertNumbersRunFromOneOnEveryPage(self, pages) -> None:
         for n, page in enumerate(pages, 1):
             seen = [int(b.text) for b in sorted(page.numbers, key=lambda b: b.y0)]
-            self.assertEqual(list(range(1, len(seen) + 1)), seen,
-                             f"page {n}: numbering does not run 1, 2, 3 ... down the page")
+            self.assertEqual(
+                list(range(1, len(seen) + 1)),
+                seen,
+                f"page {n}: numbering does not run 1, 2, 3 ... down the page",
+            )
 
     # -- the tests ----------------------------------------------------------------------
 
@@ -183,17 +219,25 @@ class TestInterleavedLineNumbers(unittest.TestCase):
         for n, page in enumerate(pages, 1):
             hebrew_lines = Page.lines(page.hebrew)
             for number in page.numbers:
-                self.assertTrue(any(number.on_line_of(line) for line in hebrew_lines),
-                                f"page {n}: {number} is not on a Hebrew line")
-            self.assertEqual(len(hebrew_lines), len(page.numbers),
-                             f"page {n}: not every Hebrew line is numbered")
+                self.assertTrue(
+                    any(number.on_line_of(line) for line in hebrew_lines),
+                    f"page {n}: {number} is not on a Hebrew line",
+                )
+            self.assertEqual(
+                len(hebrew_lines),
+                len(page.numbers),
+                f"page {n}: not every Hebrew line is numbered",
+            )
         self.assertNumbersRunFromOneOnEveryPage(pages)
 
     def test_both_numbers_every_line_in_one_series(self):
         pages = self.pages(line_numbers="both")
         for n, page in enumerate(pages, 1):
-            self.assertEqual(len(Page.lines(page.text)), len(page.numbers),
-                             f"page {n}: not every line is numbered")
+            self.assertEqual(
+                len(Page.lines(page.text)),
+                len(page.numbers),
+                f"page {n}: not every line is numbered",
+            )
         self.assertNumbersRunFromOneOnEveryPage(pages)
         self.assertNumbersInOneMarginOutsideTheText(pages)
 
@@ -207,10 +251,16 @@ class TestInterleavedLineNumbers(unittest.TestCase):
         for n, page in enumerate(self.pages(), 1):
             if not (page.hebrew and page.english):
                 continue
-            self.assertGreater(min(b.x0 for b in page.english),
-                               min(b.x0 for b in page.hebrew) + 5, f"page {n}")
-            self.assertLess(max(b.x1 for b in page.english),
-                            max(b.x1 for b in page.hebrew) - 5, f"page {n}")
+            self.assertGreater(
+                min(b.x0 for b in page.english),
+                min(b.x0 for b in page.hebrew) + 5,
+                f"page {n}",
+            )
+            self.assertLess(
+                max(b.x1 for b in page.english),
+                max(b.x1 for b in page.hebrew) - 5,
+                f"page {n}",
+            )
 
     # -- self-checks: an assertion that cannot fail proves nothing ------------------------
 
@@ -219,7 +269,9 @@ class TestInterleavedLineNumbers(unittest.TestCase):
         with self.assertRaises(AssertionError):
             self.assertNumbersInOneMarginOutsideTheText(pages)
 
-    def test_the_measurement_would_notice_a_single_hebrew_text_numbered_over_its_words(self):
+    def test_the_measurement_would_notice_a_single_hebrew_text_numbered_over_its_words(
+        self,
+    ):
         pages = self.pages(single=True, macros=_STOCK_LINE_BOX)
         with self.assertRaises(AssertionError):
             self.assertNumbersInOneMarginOutsideTheText(pages)

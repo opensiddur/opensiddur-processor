@@ -100,9 +100,7 @@ class TestConvertProducesValidJlptei(unittest.TestCase):
             project_root = root / "project"
             convert_all(sourcetexts_root=sources, project_root=project_root)
 
-            self._assert_psalms_follow_the_1822_print(
-                project_root / HE_PROJECT
-            )
+            self._assert_psalms_follow_the_1822_print(project_root / HE_PROJECT)
             self._assert_only_the_index_holds_the_bibliography(
                 project_root / HE_PROJECT
             )
@@ -234,7 +232,10 @@ class TestDocumentHeaders(unittest.TestCase):
                 )
             },
         )
-        self.assertIn(f'<tei:ptr target="urn:x-opensiddur:text:bible:psalms@{WLC_PROJECT}"/>', header)
+        self.assertIn(
+            f'<tei:ptr target="urn:x-opensiddur:text:bible:psalms@{WLC_PROJECT}"/>',
+            header,
+        )
         self.assertIn('<tei:biblScope unit="chapter" from="126" to="126"/>', header)
 
     def test_minimal_index_header_cites_the_project_by_pointer(self) -> None:
@@ -245,7 +246,8 @@ class TestDocumentHeaders(unittest.TestCase):
         )
         self.assertIn('<tei:title type="main" xml:lang="he">Magid</tei:title>', header)
         self.assertIn(
-            '<tei:idno type="urn">urn:x-opensiddur:text:haggadah:maggid@p</tei:idno>', header
+            '<tei:idno type="urn">urn:x-opensiddur:text:haggadah:maggid@p</tei:idno>',
+            header,
         )
         self.assertIn('<tei:biblScope unit="pages" from="5r" to="9v"/>', header)
         self.assertNotIn('xml:id="project_source_bibl"', header)
@@ -255,7 +257,9 @@ class TestDocumentHeaders(unittest.TestCase):
         self.assertIn('<tei:ptr target="/p/index#project_source_bibl"/>', header)
         self.assertNotIn("biblScope", header)
 
-    def test_header_with_only_bibls_rejects_a_header_without_a_source_desc(self) -> None:
+    def test_header_with_only_bibls_rejects_a_header_without_a_source_desc(
+        self,
+    ) -> None:
         with self.assertRaises(ValueError):
             header_with_only_bibls("<tei:teiHeader/>", ["<tei:bibl/>"])
 

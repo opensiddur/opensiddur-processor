@@ -44,7 +44,9 @@ def pinned_sources_note(pinned: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
-def roll(text: str, version: Version, date: str, pinned: dict[str, str] | None = None) -> RolledChangelog:
+def roll(
+    text: str, version: Version, date: str, pinned: dict[str, str] | None = None
+) -> RolledChangelog:
     """Move the `[Unreleased]` entries into a `## [version] - date` section beneath it.
 
     `pinned` maps a submodule path to the commit this release pins it to; it is appended to

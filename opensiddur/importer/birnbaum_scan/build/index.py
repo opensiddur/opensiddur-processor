@@ -4,6 +4,7 @@ One function for both projects. The English index used to be derived from the He
 by byte-exact string replacement, which meant reflowing the Hebrew literal silently
 changed the English file; the two now differ only in the arguments passed here.
 """
+
 from opensiddur.importer.util.occasion import (
     DAY_OF_WEEK,
     HEBREW_DATE,
@@ -28,12 +29,14 @@ S = SIDDUR
 #: *digitised* a text rather than who wrote the one being digitised.
 EDITION = {
     PROJECT_HE: "Read directly from the scanned 1949 printing, page by page. "
-                "Not derived from any transcription of it.",
+    "Not derived from any transcription of it.",
     PROJECT_EN: "Birnbaum’s own English, read from the facing pages of the scanned "
-                "1949 printing",
+    "1949 printing",
 }
-TRANSLATION_NOTE = ("The English of this project is Birnbaum’s own translation, printed "
-                    "on the pages facing the Hebrew.")
+TRANSLATION_NOTE = (
+    "The English of this project is Birnbaum’s own translation, printed "
+    "on the pages facing the Hebrew."
+)
 
 #: The occasions the running order gates its sections on. Each is a condition on what the
 #: calendar derives (schema/JLPTEI-3.md, *Conditions on a running order*); a section with none
@@ -49,8 +52,15 @@ WEEKDAY = none_of(SHABBAT, YOM_TOV)
 SHABBAT_OR_FESTIVAL = any_of(SHABBAT, YOM_TOV)
 #: A festival day of the three pilgrimage festivals, Shemini Atzeret with them; the same
 #: condition as the festival service's own (festival.py, REGALIM).
-FESTIVAL = all_of(YOM_TOV, any_of(holiday("pesah", 1, 8), holiday("shavuot", 1, 2),
-                                  holiday("sukkot", 1, 7), holiday("shmini-atzeret", 1, 2)))
+FESTIVAL = all_of(
+    YOM_TOV,
+    any_of(
+        holiday("pesah", 1, 8),
+        holiday("shavuot", 1, 2),
+        holiday("sukkot", 1, 7),
+        holiday("shmini-atzeret", 1, 2),
+    ),
+)
 #: Candle lighting and Kabbalat Shabbat come before nightfall, on the Hebrew Friday.
 SHABBAT_EVENING = any_of(
     all_of(Feature(DAY_OF_WEEK, "hebrew-day", 6), service("minha")),
@@ -80,26 +90,49 @@ SHABBAT_SECTIONS = (
     # The Sabbath Musaf, and the prayers after Musaf on festivals and Hol ha-Moed too: the
     # festival Musaf ends with its Amidah, and this section chooses its own Amidah by
     # conditions on both. So it declares neither.
-    ("shabbat/musaf", all_of(any_of(SHABBAT, YOM_TOV, aggregate("chol-hamoed")), DAYTIME)),
+    (
+        "shabbat/musaf",
+        all_of(any_of(SHABBAT, YOM_TOV, aggregate("chol-hamoed")), DAYTIME),
+    ),
     ("shabbat/day_meal", all_of(SHABBAT, DAYTIME)),
 )
 #: Minha and the Pirkei Avot that follows it on summer Sabbath afternoons share one gate.
 SHABBAT_MINCHAH = all_of(SHABBAT_OR_FESTIVAL, service("minha"))
 #: Saturday night is a distinct occasion, tested before its local Sunday declaration.
-SHABBAT_CONCLUSION = all_of(aggregate("motzaei-shabbat"), service("maariv"), none_of(YOM_TOV))
+SHABBAT_CONCLUSION = all_of(
+    aggregate("motzaei-shabbat"), service("maariv"), none_of(YOM_TOV)
+)
 OCCASIONS = (
     # Birnbaum gives no window; the Ashkenazic custom is from the third day of the month to
     # the middle of it.
     ("berakhot/birkat_halevanah", Feature(HEBREW_DATE, "day", 3, 15)),
-    ("hallel", all_of(service("shaharit"), any_of(holiday("rosh-hodesh", 1, 2), holiday("hanukkah", 1, 8),
-        holiday("pesah", 1, 8), holiday("shavuot", 1, 2), holiday("sukkot", 1, 7), holiday("shmini-atzeret", 1, 2)))),
+    (
+        "hallel",
+        all_of(
+            service("shaharit"),
+            any_of(
+                holiday("rosh-hodesh", 1, 2),
+                holiday("hanukkah", 1, 8),
+                holiday("pesah", 1, 8),
+                holiday("shavuot", 1, 2),
+                holiday("sukkot", 1, 7),
+                holiday("shmini-atzeret", 1, 2),
+            ),
+        ),
+    ),
     ("rosh_chodesh/musaf", all_of(holiday("rosh-hodesh", 1, 2), DAYTIME)),
     # The festival service opens with the eruv tavshilin, made on the eve of the festival.
     ("regalim", any_of(FESTIVAL, aggregate("eruv-tavshilin"))),
     # The same days as yizkor.py's own OCCASION.
-    ("yizkor", any_of(holiday("yom-kippur", 1), holiday("shmini-atzeret", 1),
-                      all_of(IN_ISRAEL, any_of(holiday("pesah", 7), holiday("shavuot", 1))),
-                      all_of(IN_DIASPORA, any_of(holiday("pesah", 8), holiday("shavuot", 2))))),
+    (
+        "yizkor",
+        any_of(
+            holiday("yom-kippur", 1),
+            holiday("shmini-atzeret", 1),
+            all_of(IN_ISRAEL, any_of(holiday("pesah", 7), holiday("shavuot", 1))),
+            all_of(IN_DIASPORA, any_of(holiday("pesah", 8), holiday("shavuot", 2))),
+        ),
+    ),
     # Musaf of Hol ha-Moed is the festival Musaf.
     ("regalim/musaf", all_of(any_of(FESTIVAL, aggregate("chol-hamoed")), DAYTIME)),
     ("regalim/morning_meal", all_of(FESTIVAL, DAYTIME)),
@@ -122,10 +155,13 @@ def _entry(target: str, condition, indent: int = 8) -> str:
     """One section of the running order, inside its occasion's gate."""
     pad = " " * indent
     xml_id = "occasion_" + target.replace("/", "_")
-    return pad + gated(xml_id, condition,
-                       f'\n{pad}<j:transclude type="external" target="{S}{target}"/>\n{pad}'
-                       if condition is not None else
-                       f'<j:transclude type="external" target="{S}{target}"/>')
+    return pad + gated(
+        xml_id,
+        condition,
+        f'\n{pad}<j:transclude type="external" target="{S}{target}"/>\n{pad}'
+        if condition is not None
+        else f'<j:transclude type="external" target="{S}{target}"/>',
+    )
 
 
 def _entries(entries, indent: int) -> str:
@@ -135,7 +171,9 @@ def _entries(entries, indent: int) -> str:
 BODY = f"""      <tei:div corresp="{S}siddur">
         <tei:div corresp="{S}all">
           <tei:div corresp="{S}all/shacharit">
-            <j:conditional xml:id="occasion_yeladim">{service("shaharit").markup()}</j:conditional>
+            <j:conditional xml:id="occasion_yeladim">{
+    service("shaharit").markup()
+}</j:conditional>
             <j:transclude type="external" target="{S}all/shacharit/yeladim"/>
             <j:endConditional target="#occasion_yeladim"/>
           </tei:div>
@@ -145,8 +183,13 @@ BODY = f"""      <tei:div corresp="{S}siddur">
         </tei:div>
         <tei:div corresp="{S}shabbat">
 {_entries(SHABBAT_SECTIONS, 10)}
-          {gated("occasion_shabbat_minchah", SHABBAT_MINCHAH,
-                 f'<j:transclude type="external" target="{S}shabbat/minchah"/>{avot_caller()}')}
+          {
+    gated(
+        "occasion_shabbat_minchah",
+        SHABBAT_MINCHAH,
+        f'<j:transclude type="external" target="{S}shabbat/minchah"/>{avot_caller()}',
+    )
+}
 {_entry("shabbat/conclusion", SHABBAT_CONCLUSION, 10)}
         </tei:div>
 {_entries(OCCASIONS, 8)}

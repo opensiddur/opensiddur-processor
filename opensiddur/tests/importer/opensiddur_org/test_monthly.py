@@ -42,14 +42,22 @@ class TestLiveLogging(unittest.TestCase):
                 "sys.exit(7)\n"
             )
             console = Console()
-            with mock.patch("sys.stdout", console), mock.patch.dict("os.environ", {"PYTHONUNBUFFERED": "0"}):
-                code = monthly.logged([sys.executable, "-c", script, str(acknowledgement)], log, root)
+            with (
+                mock.patch("sys.stdout", console),
+                mock.patch.dict("os.environ", {"PYTHONUNBUFFERED": "0"}),
+            ):
+                code = monthly.logged(
+                    [sys.executable, "-c", script, str(acknowledgement)], log, root
+                )
             self.assertEqual(code, 7)
             self.assertEqual(log.read_text(), "child stdout\nchild stderr\n")
             self.assertIn("Starting update", console.getvalue())
             self.assertIn("Finished update in ", console.getvalue())
             self.assertIn("(exit 7)", console.getvalue())
-            self.assertLess(console.getvalue().index("child stdout"), console.getvalue().index("child stderr"))
+            self.assertLess(
+                console.getvalue().index("child stdout"),
+                console.getvalue().index("child stderr"),
+            )
 
 
 class MonthlyTestCase(unittest.TestCase):
@@ -65,14 +73,26 @@ class MonthlyTestCase(unittest.TestCase):
         (self.export / "marker").write_text("baseline")
         self.baseline = self.commit(self.export)
         self.upstream = self.directory / "upstream"
-        subprocess.run(["git", "clone", "-q", "--no-checkout", str(self.export), str(self.upstream)], check=True)
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "-q",
+                "--no-checkout",
+                str(self.export),
+                str(self.upstream),
+            ],
+            check=True,
+        )
         for repo in monthly.repositories(self.root):
             directory = Path(repo["directory"])
             directory.mkdir(parents=True, exist_ok=True)
             git(directory, "init", "-q", "-b", repo["base"])
             (directory / "marker").write_text("baseline")
             if repo["key"] == "processor":
-                (directory / ".gitignore").write_text("sourcetexts/\nopensiddur-projects/\n")
+                (directory / ".gitignore").write_text(
+                    "sourcetexts/\nopensiddur-projects/\n"
+                )
             self.commit(directory)
             remote = self.directory / f"{repo['key']}.git"
             git(directory, "clone", "-q", "--bare", str(directory), str(remote))
@@ -112,7 +132,9 @@ class TestPreflight(MonthlyTestCase):
     def test_each_relevant_path_and_pinned_sha(self):
         for path in monthly.RELEVANT_PATHS:
             with self.subTest(path=path):
-                commit = self.change_export(path + "new.json" if path.endswith("/") else path)
+                commit = self.change_export(
+                    path + "new.json" if path.endswith("/") else path
+                )
                 state = self.preflight()
                 self.assertEqual(state["phase"], "eligible")
                 self.assertEqual(state["upstream_commit"], commit)
@@ -149,14 +171,21 @@ class TestPreflight(MonthlyTestCase):
 
             def api(args, **kwargs):
                 if args[0] == "gh":
-                    return subprocess.CompletedProcess(args, 0, '[{"url":"https://example.org/pr/1"}]', "")
+                    return subprocess.CompletedProcess(
+                        args, 0, '[{"url":"https://example.org/pr/1"}]', ""
+                    )
                 return original(args, **kwargs)
 
             command.side_effect = api
             state = self.preflight()
         self.assertEqual(state["phase"], "existing-branches")
-        self.assertEqual(state["existing"][0]["prs"][0]["url"], "https://example.org/pr/1")
-        self.assertEqual(git(sources, "rev-parse", "HEAD"), git(sources, "ls-remote", "origin", branch).split()[0])
+        self.assertEqual(
+            state["existing"][0]["prs"][0]["url"], "https://example.org/pr/1"
+        )
+        self.assertEqual(
+            git(sources, "rev-parse", "HEAD"),
+            git(sources, "ls-remote", "origin", branch).split()[0],
+        )
 
     def test_dirty_checkout_is_rejected(self):
         (self.root / "unrelated").write_text("user edit")
@@ -165,7 +194,10 @@ class TestPreflight(MonthlyTestCase):
 
     def test_remote_error_is_not_treated_as_absent(self):
         repos = monthly.repositories(self.root)
-        with mock.patch(f"{MODULE}.git", return_value=subprocess.CompletedProcess([], 128, "", "failure")):
+        with mock.patch(
+            f"{MODULE}.git",
+            return_value=subprocess.CompletedProcess([], 128, "", "failure"),
+        ):
             with self.assertRaises(subprocess.CalledProcessError):
                 monthly.existing_branches(repos, "feat/update")
 
@@ -175,32 +207,53 @@ class TestPrepare(MonthlyTestCase):
         path.write_text("test log")
         if "opensiddur.importer.opensiddur_org.update" in args:
             self.update_args = args
-            status = {"schema_version": 1, "upstream_commit": self.state["upstream_commit"],
-                      "review_reasons": [], "needs_review": False}
+            status = {
+                "schema_version": 1,
+                "upstream_commit": self.state["upstream_commit"],
+                "review_reasons": [],
+                "needs_review": False,
+            }
             Path(args[args.index("--report") + 1]).write_text("# Update report\n")
             Path(args[args.index("--status-json") + 1]).write_text(json.dumps(status))
-            self.manifest.write_text(json.dumps({"upstream_commit": self.state["upstream_commit"]}))
+            self.manifest.write_text(
+                json.dumps({"upstream_commit": self.state["upstream_commit"]})
+            )
         return 0
 
     def prepare(self, effect=None):
         self.change_export()
         self.state = self.preflight()
-        with mock.patch("opensiddur.importer.opensiddur_org.naming.imported_projects", return_value={}), \
-                mock.patch(f"{MODULE}.logged", side_effect=effect or self.fake_update):
+        with (
+            mock.patch(
+                "opensiddur.importer.opensiddur_org.naming.imported_projects",
+                return_value={},
+            ),
+            mock.patch(f"{MODULE}.logged", side_effect=effect or self.fake_update),
+        ):
             return monthly.prepare(self.root, self.state_path)
 
     def test_pins_update_validates_and_commits_only_changed_repo(self):
         state = self.prepare()
-        self.assertEqual(self.update_args[self.update_args.index("--ref") + 1], self.state["upstream_commit"])
+        self.assertEqual(
+            self.update_args[self.update_args.index("--ref") + 1],
+            self.state["upstream_commit"],
+        )
         self.assertIn("--no-fetch", self.update_args)
         self.assertIn("--prune", self.update_args)
         self.assertEqual(state["phase"], "prepared")
         self.assertFalse(state["draft"])
-        self.assertEqual(set(state["checks"]), {"update", "refdb", "registry", "names", "references"})
+        self.assertEqual(
+            set(state["checks"]), {"update", "refdb", "registry", "names", "references"}
+        )
         changed = [r for r in state["repositories"] if r.get("commit")]
         self.assertEqual([r["key"] for r in changed], ["sources"])
         self.assertTrue((self.state_path.parent / changed[0]["bundle"]).is_file())
-        git(Path(changed[0]["directory"]), "bundle", "verify", str(self.state_path.parent / changed[0]["bundle"]))
+        git(
+            Path(changed[0]["directory"]),
+            "bundle",
+            "verify",
+            str(self.state_path.parent / changed[0]["bundle"]),
+        )
 
     def test_failed_validation_still_prepares_drafts(self):
         def fail(args, path, root):
@@ -218,7 +271,9 @@ class TestPrepare(MonthlyTestCase):
             if "--status-json" in args:
                 status_path = Path(args[args.index("--status-json") + 1])
                 status = json.loads(status_path.read_text())
-                status["review_reasons"] = [{"code": "urn-proposal", "post_id": 101, "message": "review"}]
+                status["review_reasons"] = [
+                    {"code": "urn-proposal", "post_id": 101, "message": "review"}
+                ]
                 status_path.write_text(json.dumps(status))
             return code
 
@@ -240,7 +295,9 @@ class TestPrepare(MonthlyTestCase):
         with self.assertRaisesRegex(RuntimeError, "Unexpected changes"):
             self.prepare(unrelated)
         for repo in self.state["repositories"]:
-            self.assertEqual(git(Path(repo["directory"]), "rev-parse", "HEAD"), repo["base_sha"])
+            self.assertEqual(
+                git(Path(repo["directory"]), "rev-parse", "HEAD"), repo["base_sha"]
+            )
 
 
 class TestPublish(unittest.TestCase):
@@ -251,23 +308,36 @@ class TestPublish(unittest.TestCase):
         self.path = root / "state.json"
         report = root / "report.md"
         report.write_text("# Original update report\n")
-        self.state = {"phase": "prepared", "branch": "feat/update", "month": "2026-12", "draft": False,
-                      "checks": {"update": 0, "references": 0}, "review_reasons": [],
-                      "report_path": str(report), "repositories": monthly.repositories(root)}
+        self.state = {
+            "phase": "prepared",
+            "branch": "feat/update",
+            "month": "2026-12",
+            "draft": False,
+            "checks": {"update": 0, "references": 0},
+            "review_reasons": [],
+            "report_path": str(report),
+            "repositories": monthly.repositories(root),
+        }
         self.calls = []
 
     def api(self, args, **kwargs):
         self.calls.append(args)
         output = ""
         if args[:3] == ["gh", "pr", "create"]:
-            output = "https://example.org/" + args[args.index("--repo") + 1] + "/pull/1\n"
+            output = (
+                "https://example.org/" + args[args.index("--repo") + 1] + "/pull/1\n"
+            )
         return subprocess.CompletedProcess(args, 0, output, "")
 
     def publish(self):
         monthly.save(self.path, self.state)
-        with mock.patch(f"{MODULE}.existing_branches", return_value=[]), \
-                mock.patch(f"{MODULE}.command", side_effect=self.api):
-            return monthly.publish(self.path, "maintainer", "https://example.org/run/123")
+        with (
+            mock.patch(f"{MODULE}.existing_branches", return_value=[]),
+            mock.patch(f"{MODULE}.command", side_effect=self.api),
+        ):
+            return monthly.publish(
+                self.path, "maintainer", "https://example.org/run/123"
+            )
 
     def test_clean_set_is_linked_assigned_then_made_ready(self):
         for repo in self.state["repositories"]:
@@ -286,13 +356,17 @@ class TestPublish(unittest.TestCase):
         self.assertIn("https://example.org/opensiddur/sourcetexts/pull/1", body)
         self.assertIn("delete its companion branch", body)
         pushes = [c for c in self.calls if c[:2] == ["git", "push"]]
-        self.assertTrue(all("--force-with-lease=refs/heads/feat/update:" in c for c in pushes))
+        self.assertTrue(
+            all("--force-with-lease=refs/heads/feat/update:" in c for c in pushes)
+        )
 
     def test_drafts_remain_drafts_and_unchanged_repos_are_skipped(self):
         self.state["repositories"][2]["commit"] = "abc"
         self.state["draft"] = True
         self.publish()
-        self.assertEqual(len([c for c in self.calls if c[:3] == ["gh", "pr", "create"]]), 1)
+        self.assertEqual(
+            len([c for c in self.calls if c[:3] == ["gh", "pr", "create"]]), 1
+        )
         self.assertFalse(any(c[:3] == ["gh", "pr", "ready"] for c in self.calls))
         assigned = next(c for c in self.calls if "--add-assignee" in c)
         self.assertIn("opensiddur/opensiddur-projects", assigned)
@@ -316,8 +390,10 @@ class TestPublish(unittest.TestCase):
 
     def test_existing_branch_prevents_all_remote_writes(self):
         monthly.save(self.path, self.state)
-        with mock.patch(f"{MODULE}.existing_branches", return_value=[{}]), \
-                mock.patch(f"{MODULE}.command") as api:
+        with (
+            mock.patch(f"{MODULE}.existing_branches", return_value=[{}]),
+            mock.patch(f"{MODULE}.command") as api,
+        ):
             with self.assertRaisesRegex(RuntimeError, "preserving"):
                 monthly.publish(self.path, "maintainer", "https://example.org/run")
             api.assert_not_called()

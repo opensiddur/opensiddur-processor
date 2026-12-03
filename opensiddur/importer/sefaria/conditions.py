@@ -102,7 +102,12 @@ class ConditionsError(ValueError):
 
 
 def _attr(text: str) -> str:
-    return (text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;"))
+    return (
+        text.replace("&", "&amp;")
+        .replace('"', "&quot;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
 
 
 def _value_xml(value: Any, where: str) -> str:
@@ -110,7 +115,11 @@ def _value_xml(value: Any, where: str) -> str:
         return f'<tei:binary value="{"true" if value else "false"}"/>'
     if isinstance(value, int):
         return f'<tei:numeric value="{value}"/>'
-    if isinstance(value, list) and len(value) == 2 and all(isinstance(v, int) for v in value):
+    if (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(isinstance(v, int) for v in value)
+    ):
         return f'<tei:numeric value="{value[0]}" max="{value[1]}"/>'
     if isinstance(value, str):
         return f'<tei:symbol value="{_attr(value)}"/>'
@@ -131,9 +140,13 @@ def condition_xml(when: Any, where: str = "condition") -> str:
         else:
             if not isinstance(value, dict) or not value:
                 raise ConditionsError(f"{where}: {key} takes a mapping of features")
-            features = "".join(f'<tei:f name="{_attr(name)}">{_value_xml(v, where)}</tei:f>'
-                               for name, v in value.items())
-            parts.append(f'<tei:fs type="{FEATURE_PREFIX}{_attr(key)}">{features}</tei:fs>')
+            features = "".join(
+                f'<tei:f name="{_attr(name)}">{_value_xml(v, where)}</tei:f>'
+                for name, v in value.items()
+            )
+            parts.append(
+                f'<tei:fs type="{FEATURE_PREFIX}{_attr(key)}">{features}</tei:fs>'
+            )
     return parts[0] if len(parts) == 1 else f"<j:all>{''.join(parts)}</j:all>"
 
 
@@ -183,7 +196,10 @@ class RubricCondition:
     def same_entry(self, other: Any) -> bool:
         """Whether ``other`` is this entry: two rubrics matched by one entry are wordings of one
         label; two entries for the same condition say different things."""
-        return isinstance(other, RubricCondition) and other.pattern.pattern == self.pattern.pattern
+        return (
+            isinstance(other, RubricCondition)
+            and other.pattern.pattern == self.pattern.pattern
+        )
 
 
 @dataclass(frozen=True)
@@ -245,6 +261,7 @@ class Insertion:
     prints (``after``, as printed, in each language), under a condition, after an editorial note
     of where they come from (a combined form the book leaves to the reader: the Shabbat blessing
     for a forgotten Retzeh, on Shabbat Rosh Chodesh)."""
+
     leaf: str
     urn: str
     after: str
@@ -286,6 +303,7 @@ class Inside:
 class Translation:
     """The English of a phrase the English leaves untranslated (``translations``), and the
     editorial note saying where it comes from."""
+
     hebrew: tuple[str, ...]
     english: str
     note: str
@@ -311,9 +329,12 @@ class Conditions:
 
     def named_leaves(self) -> set[str]:
         """Every leaf an entry names: each must be a leaf of a work, matched whole."""
-        return ({leaf for rubric in self.rubrics for leaf in rubric.leaves}
-                | {gate.leaf for gate in self.leaves} | {insertion.leaf for insertion in self.insertions}
-                | {name for entry in self.inside for name in (entry.leaf, entry.into)})
+        return (
+            {leaf for rubric in self.rubrics for leaf in rubric.leaves}
+            | {gate.leaf for gate in self.leaves}
+            | {insertion.leaf for insertion in self.insertions}
+            | {name for entry in self.inside for name in (entry.leaf, entry.into)}
+        )
 
     def said_texts(self) -> set[str]:
         """The texts a rubric says are said where it stands (``says``), though printed elsewhere."""
@@ -352,14 +373,25 @@ class Conditions:
         """The work's texts gated wherever they are transcluded, or in ``place``, by URN (a gate
         for the place over one for everywhere)."""
         gates = {g.urn: g for g in self.texts if g.work == work and not g.places}
-        gates.update({g.urn: g for g in self.texts if g.work == work and place in g.places})
+        gates.update(
+            {g.urn: g for g in self.texts if g.work == work and place in g.places}
+        )
         return gates
 
     def for_rubric(self, english: str) -> RubricCondition | None:
         """The rubric ``english`` is: one scoped to this table's leaf before any for every leaf."""
         text = _rubric_text(english)
-        return next((r for r in self.rubrics if self.leaf in r.leaves and r.pattern.search(text)),
-                    next((r for r in self.rubrics if not r.leaves and r.pattern.search(text)), None))
+        return next(
+            (
+                r
+                for r in self.rubrics
+                if self.leaf in r.leaves and r.pattern.search(text)
+            ),
+            next(
+                (r for r in self.rubrics if not r.leaves and r.pattern.search(text)),
+                None,
+            ),
+        )
 
     def translation(self, hebrew: str) -> Translation | None:
         found = tuple(words(hebrew))
@@ -370,11 +402,14 @@ class Conditions:
         matched = [c for c in self.labels if c.label == found]
         # (labels that read alike but for a vav or yod -- כ"ו and כ -- are told apart by their
         # letters; one that is neither is no label of theirs, rather than the first)
-        return next((c for c in matched if c.letters == _letters(hebrew)), matched[0] if len(matched) == 1 else None)
+        return next(
+            (c for c in matched if c.letters == _letters(hebrew)),
+            matched[0] if len(matched) == 1 else None,
+        )
 
     def for_inline(self, hebrew: str) -> LabelCondition | None:
         found = tuple(words(hebrew))
-        return next((c for c in self.inline if found[:len(c.label)] == c.label), None)
+        return next((c for c in self.inline if found[: len(c.label)] == c.label), None)
 
     def replaced(self, alternative: str) -> Replacement | None:
         found = tuple(words(alternative))
@@ -389,8 +424,11 @@ def _rubric_text(english: str) -> str:
 
 def _letters(hebrew: str) -> str:
     """The Hebrew letters of ``hebrew``, words apart: no points, marks or punctuation."""
-    return " ".join("".join(ch for ch in w if "\u05d0" <= ch <= "\u05ea") for w in hebrew.split()
-                    if any("\u05d0" <= ch <= "\u05ea" for ch in w))
+    return " ".join(
+        "".join(ch for ch in w if "\u05d0" <= ch <= "\u05ea")
+        for w in hebrew.split()
+        if any("\u05d0" <= ch <= "\u05ea" for ch in w)
+    )
 
 
 def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
@@ -403,25 +441,48 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
         try:
             pattern = re.compile(entry["match"])
         except (KeyError, re.error) as exc:
-            raise ConditionsError(f"{where}: a regular expression is needed in match ({exc})") from exc
+            raise ConditionsError(
+                f"{where}: a regular expression is needed in match ({exc})"
+            ) from exc
         condition_xml(entry.get("when"), where)
         until = _pattern(entry["until"], where) if entry.get("until") else None
         section = bool(entry.get("section")) or until is not None
-        rubrics.append(RubricCondition(pattern, entry["when"], section, until,
-                                       bool(entry.get("instead_of_previous")),
-                                       tuple(words(str(entry.get("through") or ""))),
-                                       bool(entry.get("until_included")),
-                                       str(entry.get("source") or ""), str(entry.get("otherwise_source") or ""),
-                                       tuple(str(leaf) for leaf in entry.get("leaves") or ()),
-                                       int(entry.get("count") or 0),
-                                       bool(entry.get("navigation")) or bool(entry.get("moved")),
-                                       _urns(entry.get("says"), where), bool(entry.get("moved")),
-                                       _urns(entry.get("not_at"), where, "not_at", "urn:x-opensiddur:text:siddur:")))
+        rubrics.append(
+            RubricCondition(
+                pattern,
+                entry["when"],
+                section,
+                until,
+                bool(entry.get("instead_of_previous")),
+                tuple(words(str(entry.get("through") or ""))),
+                bool(entry.get("until_included")),
+                str(entry.get("source") or ""),
+                str(entry.get("otherwise_source") or ""),
+                tuple(str(leaf) for leaf in entry.get("leaves") or ()),
+                int(entry.get("count") or 0),
+                bool(entry.get("navigation")) or bool(entry.get("moved")),
+                _urns(entry.get("says"), where),
+                bool(entry.get("moved")),
+                _urns(
+                    entry.get("not_at"),
+                    where,
+                    "not_at",
+                    "urn:x-opensiddur:text:siddur:",
+                ),
+            )
+        )
         if rubrics[-1].not_at and not rubrics[-1].says:
             raise ConditionsError(f"{where}: not_at is for a rubric that says texts")
-        if rubrics[-1].says and (section or rubrics[-1].instead_of_previous or rubrics[-1].count
-                                 or rubrics[-1].through or rubrics[-1].navigation):
-            raise ConditionsError(f"{where}: a rubric that says texts governs only them")
+        if rubrics[-1].says and (
+            section
+            or rubrics[-1].instead_of_previous
+            or rubrics[-1].count
+            or rubrics[-1].through
+            or rubrics[-1].navigation
+        ):
+            raise ConditionsError(
+                f"{where}: a rubric that says texts governs only them"
+            )
     labels, inline = [], []
     for kind, found in (("labels", labels), ("inline", inline)):
         for n, entry in enumerate(data.get(kind) or (), start=1):
@@ -431,88 +492,179 @@ def load_conditions(path: Path = CONDITIONS_FILE) -> Conditions:
                 raise ConditionsError(f"{where}: a label is needed")
             condition_xml(entry.get("when"), where)
             until = _pattern(entry["until"], where) if entry.get("until") else None
-            found.append(LabelCondition(label, entry["when"], bool(entry.get("ending")),
-                                        bool(entry.get("section")) or until is not None, until,
-                                        bool(entry.get("instead_of_previous")),
-                                        bool(entry.get("until_included")),
-                                        bool(entry.get("instruction")),
-                                        _letters(str(entry.get("label", "")))))
-    replacements = [Replacement(tuple(words(str(e["alternative"]))), tuple(words(str(e.get("replaces") or ""))),
-                                e.get("when"), str(e.get("source") or ""), str(e.get("replaces_source") or ""),
-                                str(e.get("english") or ""), str(e.get("english_note") or ""))
-                    for e in data.get("replacements") or ()]
-    directives = tuple(_pattern(m, f"{path.name} directives #{n}")
-                       for n, m in enumerate(data.get("directives") or (), start=1))
+            found.append(
+                LabelCondition(
+                    label,
+                    entry["when"],
+                    bool(entry.get("ending")),
+                    bool(entry.get("section")) or until is not None,
+                    until,
+                    bool(entry.get("instead_of_previous")),
+                    bool(entry.get("until_included")),
+                    bool(entry.get("instruction")),
+                    _letters(str(entry.get("label", ""))),
+                )
+            )
+    replacements = [
+        Replacement(
+            tuple(words(str(e["alternative"]))),
+            tuple(words(str(e.get("replaces") or ""))),
+            e.get("when"),
+            str(e.get("source") or ""),
+            str(e.get("replaces_source") or ""),
+            str(e.get("english") or ""),
+            str(e.get("english_note") or ""),
+        )
+        for e in data.get("replacements") or ()
+    ]
+    directives = tuple(
+        _pattern(m, f"{path.name} directives #{n}")
+        for n, m in enumerate(data.get("directives") or (), start=1)
+    )
     leaves = []
     for n, entry in enumerate(data.get("leaves") or (), start=1):
         where = f"{path.name} leaves #{n}"
         if not entry.get("work") or not entry.get("leaf"):
             raise ConditionsError(f"{where}: a work and a leaf are needed")
         condition_xml(entry.get("when"), where)
-        leaves.append(LeafGate(str(entry["work"]), str(entry["leaf"]), entry["when"], str(entry.get("note") or "")))
+        leaves.append(
+            LeafGate(
+                str(entry["work"]),
+                str(entry["leaf"]),
+                entry["when"],
+                str(entry.get("note") or ""),
+            )
+        )
     texts = []
     for n, entry in enumerate(data.get("texts") or (), start=1):
         where = f"{path.name} texts #{n}"
         if not entry.get("work") or not entry.get("urn"):
             raise ConditionsError(f"{where}: a work and a urn are needed")
         condition_xml(entry.get("when"), where)
-        texts.append(TextGate(str(entry["work"]), str(entry["urn"]), entry["when"], str(entry.get("note") or ""),
-                              tuple(str(p) for p in entry.get("places") or ())))
+        texts.append(
+            TextGate(
+                str(entry["work"]),
+                str(entry["urn"]),
+                entry["when"],
+                str(entry.get("note") or ""),
+                tuple(str(p) for p in entry.get("places") or ()),
+            )
+        )
     translations = []
     for n, entry in enumerate(data.get("translations") or (), start=1):
         if not entry.get("hebrew") or not entry.get("english") or not entry.get("note"):
-            raise ConditionsError(f"{path.name} translations #{n}: hebrew, english and a note are needed")
-        translations.append(Translation(tuple(words(str(entry["hebrew"]))), str(entry["english"]), str(entry["note"])))
+            raise ConditionsError(
+                f"{path.name} translations #{n}: hebrew, english and a note are needed"
+            )
+        translations.append(
+            Translation(
+                tuple(words(str(entry["hebrew"]))),
+                str(entry["english"]),
+                str(entry["note"]),
+            )
+        )
     insertions = []
     for n, entry in enumerate(data.get("insertions") or (), start=1):
         where = f"{path.name} insertions #{n}"
         needed = ("leaf", "urn", "after", "after_en", "hebrew", "english", "note")
         if any(not entry.get(key) for key in needed):
-            raise ConditionsError(f"{where}: {', '.join(needed)} and a condition are needed")
+            raise ConditionsError(
+                f"{where}: {', '.join(needed)} and a condition are needed"
+            )
         condition_xml(entry.get("when"), where)
-        insertions.append(Insertion(*(str(entry[key]) for key in needed[:6]), entry["when"], str(entry["note"])))
+        insertions.append(
+            Insertion(
+                *(str(entry[key]) for key in needed[:6]),
+                entry["when"],
+                str(entry["note"]),
+            )
+        )
     paratext = data.get("paratext") or {}
     paratext_when = paratext.get("when")
     if paratext_when is not None:
         condition_xml(paratext_when, f"{path.name} paratext")
-    paratext_rubrics = tuple(_pattern(m, f"{path.name} paratext #{n}")
-                             for n, m in enumerate(paratext.get("rubrics") or (), start=1))
+    paratext_rubrics = tuple(
+        _pattern(m, f"{path.name} paratext #{n}")
+        for n, m in enumerate(paratext.get("rubrics") or (), start=1)
+    )
     if paratext_rubrics and paratext_when is None:
         raise ConditionsError(f"{path.name} paratext: a condition (when) is needed")
     inside = []
     for n, entry in enumerate(data.get("inside") or (), start=1):
         where = f"{path.name} inside #{n}"
-        if not entry.get("work") or not entry.get("leaf") or not entry.get("into") or not entry.get("parts"):
+        if (
+            not entry.get("work")
+            or not entry.get("leaf")
+            or not entry.get("into")
+            or not entry.get("parts")
+        ):
             raise ConditionsError(f"{where}: a work, a leaf, into and parts are needed")
         condition_xml(entry.get("when"), where)
         parts = []
         own = 0
         for k, part in enumerate(entry["parts"], start=1):
             if bool(part.get("rubric")) == bool(part.get("after")):
-                raise ConditionsError(f"{where} part {k}: either a rubric or a text (after) is needed")
+                raise ConditionsError(
+                    f"{where} part {k}: either a rubric or a text (after) is needed"
+                )
             if k > 1 and not part.get("opens"):
-                raise ConditionsError(f"{where} part {k}: the rubric that opens it is needed")
+                raise ConditionsError(
+                    f"{where} part {k}: the rubric that opens it is needed"
+                )
             own += not part.get("place")
-            parts.append(InsidePart(str(part["place"]) if part.get("place") else None,
-                                    _pattern(part["opens"], where) if part.get("opens") else None,
-                                    _pattern(part["rubric"], where) if part.get("rubric") else None,
-                                    str(part.get("after") or ""), str(part.get("note") or ""),
-                                    str(part.get("instead_of") or ""), str(part.get("otherwise_note") or "")))
+            parts.append(
+                InsidePart(
+                    str(part["place"]) if part.get("place") else None,
+                    _pattern(part["opens"], where) if part.get("opens") else None,
+                    _pattern(part["rubric"], where) if part.get("rubric") else None,
+                    str(part.get("after") or ""),
+                    str(part.get("note") or ""),
+                    str(part.get("instead_of") or ""),
+                    str(part.get("otherwise_note") or ""),
+                )
+            )
         if own != 1:
-            raise ConditionsError(f"{where}: exactly one part takes the leaf's own place (no place)")
-        inside.append(Inside(str(entry["work"]), str(entry["leaf"]), str(entry["into"]), entry["when"], tuple(parts)))
-    kept = tuple(_pattern(m, f"{path.name} kept_asterisks #{n}")
-                 for n, m in enumerate(data.get("kept_asterisks") or (), start=1))
-    return Conditions(tuple(rubrics), tuple(labels), tuple(inline), tuple(replacements), directives,
-                      tuple(leaves), tuple(texts), translations=tuple(translations), insertions=tuple(insertions),
-                      paratext=paratext_rubrics, paratext_when=paratext_when, inside=tuple(inside), kept_asterisks=kept)
+            raise ConditionsError(
+                f"{where}: exactly one part takes the leaf's own place (no place)"
+            )
+        inside.append(
+            Inside(
+                str(entry["work"]),
+                str(entry["leaf"]),
+                str(entry["into"]),
+                entry["when"],
+                tuple(parts),
+            )
+        )
+    kept = tuple(
+        _pattern(m, f"{path.name} kept_asterisks #{n}")
+        for n, m in enumerate(data.get("kept_asterisks") or (), start=1)
+    )
+    return Conditions(
+        tuple(rubrics),
+        tuple(labels),
+        tuple(inline),
+        tuple(replacements),
+        directives,
+        tuple(leaves),
+        tuple(texts),
+        translations=tuple(translations),
+        insertions=tuple(insertions),
+        paratext=paratext_rubrics,
+        paratext_when=paratext_when,
+        inside=tuple(inside),
+        kept_asterisks=kept,
+    )
 
 
-def _urns(value: Any, where: str, key: str = "says",
-          prefix: str = "urn:x-opensiddur:text:") -> tuple[str, ...]:
+def _urns(
+    value: Any, where: str, key: str = "says", prefix: str = "urn:x-opensiddur:text:"
+) -> tuple[str, ...]:
     if value is None:
         return ()
-    if not isinstance(value, list) or not all(isinstance(v, str) and v.startswith(prefix) for v in value):
+    if not isinstance(value, list) or not all(
+        isinstance(v, str) and v.startswith(prefix) for v in value
+    ):
         raise ConditionsError(f"{where}: {key} takes a list of URNs beginning {prefix}")
     return tuple(value)
 
@@ -521,4 +673,6 @@ def _pattern(text: Any, where: str) -> re.Pattern[str]:
     try:
         return re.compile(str(text))
     except re.error as exc:
-        raise ConditionsError(f"{where}: {text!r} is not a regular expression ({exc})") from exc
+        raise ConditionsError(
+            f"{where}: {text!r} is not a regular expression ({exc})"
+        ) from exc

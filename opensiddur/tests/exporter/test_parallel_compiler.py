@@ -44,26 +44,35 @@ _MINIMAL_TEI = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 # ── _build_parallel_urn ─────────────────────────────────────────────────────
 
-class TestBuildParallelUrn(unittest.TestCase):
 
+class TestBuildParallelUrn(unittest.TestCase):
     def test_appends_project_when_no_suffix(self):
-        r = ExternalCompilerProcessor._build_parallel_urn("urn:x-opensiddur:foo", "trans")
+        r = ExternalCompilerProcessor._build_parallel_urn(
+            "urn:x-opensiddur:foo", "trans"
+        )
         self.assertEqual(r, "urn:x-opensiddur:foo@trans")
 
     def test_replaces_existing_suffix(self):
-        r = ExternalCompilerProcessor._build_parallel_urn("urn:x-opensiddur:foo@orig", "trans")
+        r = ExternalCompilerProcessor._build_parallel_urn(
+            "urn:x-opensiddur:foo@orig", "trans"
+        )
         self.assertEqual(r, "urn:x-opensiddur:foo@trans")
 
     def test_preserves_path_components(self):
-        r = ExternalCompilerProcessor._build_parallel_urn("urn:x-opensiddur:foo/bar@orig", "trans")
+        r = ExternalCompilerProcessor._build_parallel_urn(
+            "urn:x-opensiddur:foo/bar@orig", "trans"
+        )
         self.assertEqual(r, "urn:x-opensiddur:foo/bar@trans")
 
     def test_hyphenated_project_name(self):
-        r = ExternalCompilerProcessor._build_parallel_urn("urn:foo@original-example", "translation-example")
+        r = ExternalCompilerProcessor._build_parallel_urn(
+            "urn:foo@original-example", "translation-example"
+        )
         self.assertEqual(r, "urn:foo@translation-example")
 
 
 # ── _assemble_parallel_streams ──────────────────────────────────────────────
+
 
 def assert_parallel_invariants(test, elements):
     """The two compiled-output invariants (specs/COMPILER_SPECIFICATION.md, Parallel Compilation).
@@ -75,21 +84,25 @@ def assert_parallel_invariants(test, elements):
         for par in el.iter(f"{{{P_NS}}}parallel"):
             ancestors = [a.tag for a in par.iterancestors()]
             test.assertNotIn(
-                f"{{{P_NS}}}parallel", ancestors,
-                "p:parallel must never have a p:parallel ancestor")
+                f"{{{P_NS}}}parallel",
+                ancestors,
+                "p:parallel must never have a p:parallel ancestor",
+            )
         for item in el.iter(f"{{{P_NS}}}parallelItem"):
             nested = [
-                t for t in item.iter(f"{{{P_NS}}}transclude")
+                t
+                for t in item.iter(f"{{{P_NS}}}transclude")
                 if t.get("type") in (None, "external")
             ]
             test.assertEqual(
-                nested, [],
+                nested,
+                [],
                 "p:parallelItem must not contain an external p:transclude; "
-                "the parallel block ends at that boundary")
+                "the parallel block ends at that boundary",
+            )
 
 
 class TestAssembleParallelStreams(unittest.TestCase):
-
     def setUp(self):
         self.ns = {"p": P_NS, "tei": TEI_NS}
 
@@ -104,15 +117,22 @@ class TestAssembleParallelStreams(unittest.TestCase):
         el.set("type", "external")
         if lang:
             el.set(f"{{{XML_NS}}}lang", lang)
-        for child in (children or (self._div("inner"),)):
+        for child in children or (self._div("inner"),):
             el.append(child)
         return el
 
     def _assemble(self, prim, par, column_order="primary_first"):
         return ExternalCompilerProcessor._assemble_parallel_streams(
-            prim, "he", "proj-a", "a.xml",
-            par, "en", "proj-b", "b.xml",
-            column_order, self.ns,
+            prim,
+            "he",
+            "proj-a",
+            "a.xml",
+            par,
+            "en",
+            "proj-b",
+            "b.xml",
+            column_order,
+            self.ns,
         )
 
     def test_no_transcludes_produces_one_parallel(self):
@@ -125,7 +145,9 @@ class TestAssembleParallelStreams(unittest.TestCase):
         self.assertEqual(items[1].get("role"), "parallel")
 
     def test_column_order_attribute_set(self):
-        result = self._assemble([self._div()], [self._div()], column_order="primary_last")
+        result = self._assemble(
+            [self._div()], [self._div()], column_order="primary_last"
+        )
         self.assertEqual(result[0].get("column-order"), "primary_last")
 
     def test_xml_lang_and_project_on_parallelItem(self):
@@ -164,19 +186,25 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_transclusions_pair_by_what_they_transclude(self):
         """The parallel side transcludes one file more; nothing is dropped or mispaired."""
         prim = [self._transclude("urn:y@orig", self._div("Y-he"))]
-        par = [self._transclude("urn:x@trans", self._div("X-en")),
-               self._transclude("urn:y@trans", self._div("Y-en"))]
+        par = [
+            self._transclude("urn:x@trans", self._div("X-en")),
+            self._transclude("urn:y@trans", self._div("Y-en")),
+        ]
         result = self._assemble(prim, par)
         transcludes = [el for el in result if el.tag == f"{{{P_NS}}}transclude"]
-        self.assertEqual([t.get("target") for t in transcludes], ["urn:x@trans", "urn:y@orig"])
+        self.assertEqual(
+            [t.get("target") for t in transcludes], ["urn:x@trans", "urn:y@orig"]
+        )
         self.assertEqual(self._texts(transcludes[0]), "X-en")
         # Y's translation is beside Y, not beside nothing.
         y_items = list(transcludes[1].find(f"{{{P_NS}}}parallel"))
         self.assertEqual([self._texts(item) for item in y_items], ["Y-he", "Y-en"])
 
     def test_a_primary_transclusion_without_a_counterpart_is_set_alone(self):
-        prim = [self._transclude("urn:x@orig", self._div("X-he")),
-                self._transclude("urn:y@orig", self._div("Y-he"))]
+        prim = [
+            self._transclude("urn:x@orig", self._div("X-he")),
+            self._transclude("urn:y@orig", self._div("Y-he")),
+        ]
         par = [self._transclude("urn:y@trans", self._div("Y-en"))]
         result = self._assemble(prim, par)
         transcludes = [el for el in result if el.tag == f"{{{P_NS}}}transclude"]
@@ -189,29 +217,42 @@ class TestAssembleParallelStreams(unittest.TestCase):
         """[X, A, B] beside [A, B, X]: A and B pair; X is set alone on each side."""
         prim = [self._transclude(f"urn:{k}@orig", self._div(f"{k}-he")) for k in "XAB"]
         par = [self._transclude(f"urn:{k}@trans", self._div(f"{k}-en")) for k in "ABX"]
-        with self.assertLogs("opensiddur.exporter.external_compiler", level="WARNING") as logs:
+        with self.assertLogs(
+            "opensiddur.exporter.external_compiler", level="WARNING"
+        ) as logs:
             result = self._assemble(prim, par)
-        self.assertEqual(self._transcluded_texts(result), ["X-he", "A-heA-en", "B-heB-en", "X-en"])
+        self.assertEqual(
+            self._transcluded_texts(result), ["X-he", "A-heA-en", "B-heB-en", "X-en"]
+        )
         self.assertEqual(sum("no counterpart" in line for line in logs.output), 2)
 
     def test_unrelated_transclusions_are_not_paired_by_position(self):
-        for left, right in [("urn:prayer:qedushah", "urn:prayer:eruv"),
-                            ("urn:prayer:modim", "urn:prayer:modim_extra")]:
+        for left, right in [
+            ("urn:prayer:qedushah", "urn:prayer:eruv"),
+            ("urn:prayer:modim", "urn:prayer:modim_extra"),
+        ]:
             with self.subTest(left=left, right=right):
                 prim = [self._transclude(left + "@orig", self._div("Hebrew only"))]
                 par = [self._transclude(right + "@trans", self._div("Other English"))]
                 result = self._assemble(prim, par)
-                self.assertEqual(self._transcluded_texts(result),
-                                 ["Hebrew only", "Other English"])
+                self.assertEqual(
+                    self._transcluded_texts(result), ["Hebrew only", "Other English"]
+                )
 
     def test_unrelated_gaps_between_shared_transclusions_stay_separate(self):
-        prim = [self._transclude("urn:" + k + "@orig", self._div(k + "-he"))
-                for k in ("a", "hebrew_only", "b")]
-        par = [self._transclude("urn:" + k + "@trans", self._div(k + "-en"))
-               for k in ("a", "english_only", "b")]
+        prim = [
+            self._transclude("urn:" + k + "@orig", self._div(k + "-he"))
+            for k in ("a", "hebrew_only", "b")
+        ]
+        par = [
+            self._transclude("urn:" + k + "@trans", self._div(k + "-en"))
+            for k in ("a", "english_only", "b")
+        ]
         result = self._assemble(prim, par)
-        self.assertEqual(self._transcluded_texts(result),
-                         ["a-hea-en", "hebrew_only-he", "english_only-en", "b-heb-en"])
+        self.assertEqual(
+            self._transcluded_texts(result),
+            ["a-hea-en", "hebrew_only-he", "english_only-en", "b-heb-en"],
+        )
 
     def test_the_same_text_at_different_granularity_still_pairs(self):
         """A chapter beside its first verse: their ancestor relationship allows pairing."""
@@ -227,8 +268,10 @@ class TestAssembleParallelStreams(unittest.TestCase):
         for transclusion in (prim[1], par[1]):
             transclusion.set("type", "")
         result = self._assemble(prim, par)
-        self.assertEqual([el.tag for el in result],
-                         [f"{{{P_NS}}}parallel", f"{{{P_NS}}}transclude", f"{{{P_NS}}}parallel"])
+        self.assertEqual(
+            [el.tag for el in result],
+            [f"{{{P_NS}}}parallel", f"{{{P_NS}}}transclude", f"{{{P_NS}}}parallel"],
+        )
 
     def test_a_repeated_alignment_key_is_reported(self):
         def verse(urn):
@@ -236,10 +279,13 @@ class TestAssembleParallelStreams(unittest.TestCase):
             milestone.set("unit", "verse")
             milestone.set("corresp", urn)
             return milestone
+
         one = "urn:x-opensiddur:text:t/1"
         prim = [verse(one), self._div("one"), verse(one), self._div("again")]
         par = [verse(one), self._div("eins")]
-        with self.assertLogs("opensiddur.exporter.external_compiler", level="WARNING") as logs:
+        with self.assertLogs(
+            "opensiddur.exporter.external_compiler", level="WARNING"
+        ) as logs:
             self._assemble(prim, par)
         self.assertIn("more than once", "".join(logs.output))
 
@@ -253,9 +299,11 @@ class TestAssembleParallelStreams(unittest.TestCase):
         prim_inner = self._transclude("urn:inner@orig", self._div("deep"))
         par_inner = self._transclude("urn:inner@trans", self._div("deep-par"))
         prim_outer = self._transclude(
-            "urn:outer@orig", self._div("a"), prim_inner, self._div("b"))
+            "urn:outer@orig", self._div("a"), prim_inner, self._div("b")
+        )
         par_outer = self._transclude(
-            "urn:outer@trans", self._div("pa"), par_inner, self._div("pb"))
+            "urn:outer@trans", self._div("pa"), par_inner, self._div("pb")
+        )
 
         result = self._assemble([prim_outer], [par_outer])
 
@@ -264,15 +312,22 @@ class TestAssembleParallelStreams(unittest.TestCase):
         self.assertEqual(outer.tag, f"{{{P_NS}}}transclude")
         self.assertEqual(
             [etree.QName(c).localname for c in outer],
-            ["parallel", "transclude", "parallel"])
+            ["parallel", "transclude", "parallel"],
+        )
         inner = list(outer)[1]
         self.assertTrue(all(c.tag == f"{{{P_NS}}}parallel" for c in inner))
 
     def test_three_level_nesting_keeps_invariants(self):
-        prim = self._transclude("urn:1@o", self._transclude(
-            "urn:2@o", self._transclude("urn:3@o", self._div("deep"))))
-        par = self._transclude("urn:1@t", self._transclude(
-            "urn:2@t", self._transclude("urn:3@t", self._div("deep-par"))))
+        prim = self._transclude(
+            "urn:1@o",
+            self._transclude("urn:2@o", self._transclude("urn:3@o", self._div("deep"))),
+        )
+        par = self._transclude(
+            "urn:1@t",
+            self._transclude(
+                "urn:2@t", self._transclude("urn:3@t", self._div("deep-par"))
+            ),
+        )
 
         result = self._assemble([prim], [par])
 
@@ -283,7 +338,8 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_nested_transclude_only_in_primary(self):
         """An inner transclude with no parallel counterpart still yields a well-formed row."""
         prim = self._transclude(
-            "urn:outer@orig", self._div("a"), self._transclude("urn:inner@orig"))
+            "urn:outer@orig", self._div("a"), self._transclude("urn:inner@orig")
+        )
         par = self._transclude("urn:outer@trans", self._div("pa"))
 
         result = self._assemble([prim], [par])
@@ -301,15 +357,21 @@ class TestAssembleParallelStreams(unittest.TestCase):
         reledmac.xslt wrapped the genuinely-English text in \\begin{hebrew}, and pdfTeX's
         \\textdir primitive mirrored it (backwards English on the printed page).
         """
-        prim_inner = self._transclude("urn:inner@orig", self._div("english text"), lang="en")
-        par_inner = self._transclude("urn:inner@trans", self._div("hebrew parallel"), lang="he")
+        prim_inner = self._transclude(
+            "urn:inner@orig", self._div("english text"), lang="en"
+        )
+        par_inner = self._transclude(
+            "urn:inner@trans", self._div("hebrew parallel"), lang="he"
+        )
         prim_outer = self._transclude("urn:outer@orig", self._div("a"), prim_inner)
         par_outer = self._transclude("urn:outer@trans", self._div("pa"), par_inner)
 
         result = self._assemble([prim_outer], [par_outer])
 
         outer = result[0]
-        inner_transclude = [c for c in outer if etree.QName(c).localname == "transclude"][0]
+        inner_transclude = [
+            c for c in outer if etree.QName(c).localname == "transclude"
+        ][0]
         inner_parallel = list(inner_transclude)[0]
         prim_item, par_item = list(inner_parallel)
         self.assertEqual(prim_item.get(f"{{{XML_NS}}}lang"), "en")
@@ -325,7 +387,9 @@ class TestAssembleParallelStreams(unittest.TestCase):
         result = self._assemble([prim_outer], [par_outer])
 
         outer = result[0]
-        inner_transclude = [c for c in outer if etree.QName(c).localname == "transclude"][0]
+        inner_transclude = [
+            c for c in outer if etree.QName(c).localname == "transclude"
+        ][0]
         inner_parallel = list(inner_transclude)[0]
         prim_item, par_item = list(inner_parallel)
         self.assertEqual(prim_item.get(f"{{{XML_NS}}}lang"), "he")
@@ -339,9 +403,19 @@ class TestAssembleParallelStreams(unittest.TestCase):
             return el
 
         prim = self._transclude(
-            "urn:o@orig", _ms("urn:v:1"), self._div("v1"), _ms("urn:v:2"), self._div("v2"))
+            "urn:o@orig",
+            _ms("urn:v:1"),
+            self._div("v1"),
+            _ms("urn:v:2"),
+            self._div("v2"),
+        )
         par = self._transclude(
-            "urn:o@trans", _ms("urn:v:1"), self._div("t1"), _ms("urn:v:2"), self._div("t2"))
+            "urn:o@trans",
+            _ms("urn:v:1"),
+            self._div("t1"),
+            _ms("urn:v:2"),
+            self._div("t2"),
+        )
 
         result = self._assemble([prim], [par])
 
@@ -379,7 +453,8 @@ class TestAssembleParallelStreams(unittest.TestCase):
             self._div("second-half"),
         )
         par = self._transclude(
-            "urn:o@trans", self._milestone("urn:v/1"), self._div("whole-verse"))
+            "urn:o@trans", self._milestone("urn:v/1"), self._div("whole-verse")
+        )
 
         result = self._assemble([prim], [par])
 
@@ -395,7 +470,8 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_folding_happens_in_both_directions(self):
         """Whichever side is divided more finely is the one that folds."""
         prim = self._transclude(
-            "urn:o@orig", self._milestone("urn:v/1"), self._div("whole-verse"))
+            "urn:o@orig", self._milestone("urn:v/1"), self._div("whole-verse")
+        )
         par = self._transclude(
             "urn:o@trans",
             self._milestone("urn:v/1"),
@@ -415,6 +491,7 @@ class TestAssembleParallelStreams(unittest.TestCase):
 
     def test_both_sides_divided_alike_still_align_at_the_finer_division(self):
         """Folding is a fallback, not a ceiling: matching halves keep their own rows."""
+
         def stream(prefix):
             return self._transclude(
                 f"urn:o@{prefix}",
@@ -450,14 +527,18 @@ class TestAssembleParallelStreams(unittest.TestCase):
             self._div("second-half"),
         )
         par = self._transclude(
-            "urn:o@trans", self._milestone("urn:v/1"), self._div("whole-verse"))
+            "urn:o@trans", self._milestone("urn:v/1"), self._div("whole-verse")
+        )
 
         result = self._assemble([prim], [par])
 
         primary = list(result[0].iter(f"{{{P_NS}}}parallel"))[0][0]
         self.assertEqual(
-            [el.get(f"{{{P_NS}}}suspend") for el in primary.iter()
-             if el.get(f"{{{P_NS}}}suspend")],
+            [
+                el.get(f"{{{P_NS}}}suspend")
+                for el in primary.iter()
+                if el.get(f"{{{P_NS}}}suspend")
+            ],
             [],
             "the half-verses should not have suspended anything",
         )
@@ -465,8 +546,12 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def _assert_no_half_empty_row(self, rows):
         """Both sides had content, so no row may face an empty cell."""
         for i, (primary_text, parallel_text) in enumerate(rows):
-            self.assertTrue(primary_text.strip(), f"row {i} has an empty primary: {rows}")
-            self.assertTrue(parallel_text.strip(), f"row {i} has an empty parallel: {rows}")
+            self.assertTrue(
+                primary_text.strip(), f"row {i} has an empty primary: {rows}"
+            )
+            self.assertTrue(
+                parallel_text.strip(), f"row {i} has an empty parallel: {rows}"
+            )
 
     def test_a_division_the_other_side_does_not_mark_is_not_a_row_boundary(self):
         """Folding only ever moves text onto a URN both sides actually mark.
@@ -475,9 +560,13 @@ class TestAssembleParallelStreams(unittest.TestCase):
         against each other whole, which is the only correspondence declared.
         """
         prim = self._transclude(
-            "urn:o@orig", self._milestone("urn:v/9/a", unit="half-verse"), self._div("orphan"))
+            "urn:o@orig",
+            self._milestone("urn:v/9/a", unit="half-verse"),
+            self._div("orphan"),
+        )
         par = self._transclude(
-            "urn:o@trans", self._milestone("urn:v/1"), self._div("elsewhere"))
+            "urn:o@trans", self._milestone("urn:v/1"), self._div("elsewhere")
+        )
 
         result = self._assemble([prim], [par])
 
@@ -507,7 +596,8 @@ class TestAssembleParallelStreams(unittest.TestCase):
         par = self._transclude(
             "urn:o@trans",
             self._milestone(
-                "urn:x-opensiddur:text:haggadah:barech/psalm_126/1", unit="paragraph"),
+                "urn:x-opensiddur:text:haggadah:barech/psalm_126/1", unit="paragraph"
+            ),
             self._div("the whole translation"),
         )
 
@@ -525,9 +615,12 @@ class TestAssembleParallelStreams(unittest.TestCase):
         """An undivided translation faces the whole of what it translates."""
         prim = self._transclude(
             "urn:o@orig",
-            self._milestone("urn:v/1"), self._div("one"),
-            self._milestone("urn:v/2"), self._div("two"),
-            self._milestone("urn:v/3"), self._div("three"),
+            self._milestone("urn:v/1"),
+            self._div("one"),
+            self._milestone("urn:v/2"),
+            self._div("two"),
+            self._milestone("urn:v/3"),
+            self._div("three"),
         )
         par = self._transclude("urn:o@trans", self._div("undivided"))
 
@@ -546,14 +639,19 @@ class TestAssembleParallelStreams(unittest.TestCase):
         """
         prim = self._transclude(
             "urn:o@orig",
-            self._milestone("urn:b/1"), self._div("orig-one"),
-            self._milestone("urn:b/2"), self._div("orig-two"),
+            self._milestone("urn:b/1"),
+            self._div("orig-one"),
+            self._milestone("urn:b/2"),
+            self._div("orig-two"),
         )
         par = self._transclude(
             "urn:o@trans",
-            self._milestone("urn:b/1"), self._div("trans-one"),
-            self._milestone("urn:b/bereshit", unit="parsha"), self._div("parsha-text"),
-            self._milestone("urn:b/2"), self._div("trans-two"),
+            self._milestone("urn:b/1"),
+            self._div("trans-one"),
+            self._milestone("urn:b/bereshit", unit="parsha"),
+            self._div("parsha-text"),
+            self._milestone("urn:b/2"),
+            self._div("trans-two"),
         )
 
         result = self._assemble([prim], [par])
@@ -572,14 +670,18 @@ class TestAssembleParallelStreams(unittest.TestCase):
         """Leading text belongs at the top of the block, not after every row of it."""
         prim = self._transclude(
             "urn:o@orig",
-            self._milestone("urn:v/1"), self._div("orig-one"),
-            self._milestone("urn:v/2"), self._div("orig-two"),
+            self._milestone("urn:v/1"),
+            self._div("orig-one"),
+            self._milestone("urn:v/2"),
+            self._div("orig-two"),
         )
         par = self._transclude(
             "urn:o@trans",
             self._div("leading-translation"),
-            self._milestone("urn:v/1"), self._div("trans-one"),
-            self._milestone("urn:v/2"), self._div("trans-two"),
+            self._milestone("urn:v/1"),
+            self._div("trans-one"),
+            self._milestone("urn:v/2"),
+            self._div("trans-two"),
         )
 
         result = self._assemble([prim], [par])
@@ -591,13 +693,17 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_disjoint_divisions_are_reported(self):
         """The fold is right, but the encoding that forced it is worth naming."""
         prim = self._transclude(
-            "urn:o@orig", self._milestone("urn:bible:psalms/126/1"), self._div("hebrew"))
+            "urn:o@orig", self._milestone("urn:bible:psalms/126/1"), self._div("hebrew")
+        )
         par = self._transclude(
             "urn:o@trans",
-            self._milestone("urn:haggadah:barech/psalm_126/1"), self._div("english"))
+            self._milestone("urn:haggadah:barech/psalm_126/1"),
+            self._div("english"),
+        )
 
         with self.assertLogs(
-                "opensiddur.exporter.external_compiler", level="WARNING") as logged:
+            "opensiddur.exporter.external_compiler", level="WARNING"
+        ) as logged:
             self._assemble([prim], [par])
 
         message = "\n".join(logged.output)
@@ -607,22 +713,27 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_a_shared_division_is_not_reported(self):
         """The warning names a real encoding gap, so it must not cry wolf."""
         prim = self._transclude(
-            "urn:o@orig", self._milestone("urn:v/1"), self._div("hebrew"))
+            "urn:o@orig", self._milestone("urn:v/1"), self._div("hebrew")
+        )
         par = self._transclude(
-            "urn:o@trans", self._milestone("urn:v/1"), self._div("english"))
+            "urn:o@trans", self._milestone("urn:v/1"), self._div("english")
+        )
 
         with self.assertNoLogs(
-                "opensiddur.exporter.external_compiler", level="WARNING"):
+            "opensiddur.exporter.external_compiler", level="WARNING"
+        ):
             self._assemble([prim], [par])
 
     def test_an_undivided_side_is_not_reported(self):
         """Unsegmented prose is not a mismatch of axes."""
         prim = self._transclude(
-            "urn:o@orig", self._milestone("urn:v/1"), self._div("hebrew"))
+            "urn:o@orig", self._milestone("urn:v/1"), self._div("hebrew")
+        )
         par = self._transclude("urn:o@trans", self._div("english"))
 
         with self.assertNoLogs(
-                "opensiddur.exporter.external_compiler", level="WARNING"):
+            "opensiddur.exporter.external_compiler", level="WARNING"
+        ):
             self._assemble([prim], [par])
 
     def _bounded_stream(self, prefix, corresp="urn:insertion", rubric=False):
@@ -635,7 +746,9 @@ class TestAssembleParallelStreams(unittest.TestCase):
         stream = [before]
         if rubric:
             condition = etree.Element(f"{{{J_NS}}}conditional")
-            instruction = etree.SubElement(condition, f"{{{TEI_NS}}}note", type="instruction")
+            instruction = etree.SubElement(
+                condition, f"{{{TEI_NS}}}note", type="instruction"
+            )
             instruction.text = prefix + " rubric"
             stream.append(condition)
         stream.extend([start, self._div(prefix + " insertion"), end])
@@ -644,11 +757,14 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_bounded_correspondences_align_insertion_and_continuation(self):
         result = self._assemble(self._bounded_stream("he"), self._bounded_stream("en"))
         rows = [["".join(item.itertext()) for item in row] for row in result]
-        self.assertEqual(rows, [
-            ["he before", "en before"],
-            ["he insertion", "en insertion"],
-            ["he continuation", "en continuation"],
-        ])
+        self.assertEqual(
+            rows,
+            [
+                ["he before", "en before"],
+                ["he insertion", "en insertion"],
+                ["he continuation", "en continuation"],
+            ],
+        )
         assert_parallel_invariants(self, result)
         insertion = result[1][0]
         self.assertEqual(insertion[-1].get(f"{{{P_NS}}}suspend"), "he-insertion")
@@ -657,22 +773,30 @@ class TestAssembleParallelStreams(unittest.TestCase):
 
     def test_conditional_rubric_follows_its_structural_alignment_boundary(self):
         result = self._assemble(
-            self._bounded_stream("he", rubric=True), self._bounded_stream("en", rubric=True))
+            self._bounded_stream("he", rubric=True),
+            self._bounded_stream("en", rubric=True),
+        )
         rows = [["".join(item.itertext()) for item in row] for row in result]
         self.assertEqual(rows[0], ["he before", "en before"])
-        self.assertEqual(rows[1], ["he rubriche insertion",
-                                  "en rubricen insertion"])
+        self.assertEqual(rows[1], ["he rubriche insertion", "en rubricen insertion"])
 
     def test_structural_correspondence_can_align_with_a_milestone(self):
         result = self._assemble(
             self._bounded_stream("he"),
-            [self._div("en before"), self._milestone("urn:insertion"),
-             self._div("en insertion and continuation")])
+            [
+                self._div("en before"),
+                self._milestone("urn:insertion"),
+                self._div("en insertion and continuation"),
+            ],
+        )
         rows = [["".join(item.itertext()) for item in row] for row in result]
-        self.assertEqual(rows, [
-            ["he before", "en before"],
-            ["he insertionhe continuation", "en insertion and continuation"],
-        ])
+        self.assertEqual(
+            rows,
+            [
+                ["he before", "en before"],
+                ["he insertionhe continuation", "en insertion and continuation"],
+            ],
+        )
 
     def test_nested_structural_correspondences_preserve_all_text(self):
         def stream(prefix):
@@ -685,16 +809,21 @@ class TestAssembleParallelStreams(unittest.TestCase):
 
         result = self._assemble(stream("he"), stream("en"))
         rows = [["".join(item.itertext()) for item in row] for row in result]
-        self.assertEqual(rows, [
-            ["he before", "en before"],
-            ["he insertion", "en insertion"],
-            ["he continuation", "en continuation"],
-            ["he outside", "en outside"],
-        ])
+        self.assertEqual(
+            rows,
+            [
+                ["he before", "en before"],
+                ["he insertion", "en insertion"],
+                ["he continuation", "en continuation"],
+                ["he outside", "en outside"],
+            ],
+        )
 
     def test_unshared_bounded_correspondence_does_not_split(self):
         result = self._assemble(
-            self._bounded_stream("he"), self._bounded_stream("en", corresp="urn:different"))
+            self._bounded_stream("he"),
+            self._bounded_stream("en", corresp="urn:different"),
+        )
         self.assertEqual(len(result), 1)
         self.assertIn("he continuation", "".join(result[0][0].itertext()))
         self.assertIn("en insertion", "".join(result[0][1].itertext()))
@@ -702,7 +831,7 @@ class TestAssembleParallelStreams(unittest.TestCase):
     def test_mismatched_transclude_counts(self):
         t1 = self._transclude()
         prim = [self._div("a"), t1, self._div("b")]  # 1 transclude
-        par = [self._div("c")]                        # 0 transcludes
+        par = [self._div("c")]  # 0 transcludes
         # Should not raise
         result = self._assemble(prim, par)
         self.assertGreaterEqual(len(result), 2)
@@ -712,8 +841,8 @@ class TestAssembleParallelStreams(unittest.TestCase):
 
 # ── Base for tests that need a real processor ───────────────────────────────
 
-class _ProcessorBase(unittest.TestCase):
 
+class _ProcessorBase(unittest.TestCase):
     def setUp(self):
         reset_linear_data()
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -730,17 +859,20 @@ class _ProcessorBase(unittest.TestCase):
     def _make_processor(self, in_parallel_compilation=False):
         # Suppression is ambient on LinearData, not a processor kwarg, so that nested
         # processors inherit it.
-        self.linear_data.parallel_compilation_depth = 1 if in_parallel_compilation else 0
+        self.linear_data.parallel_compilation_depth = (
+            1 if in_parallel_compilation else 0
+        )
         return ExternalCompilerProcessor(
-            self.project, "index.xml",
+            self.project,
+            "index.xml",
             linear_data=self.linear_data,
         )
 
 
 # ── _shared_split_points ────────────────────────────────────────────────────
 
-class TestSharedSplitPoints(unittest.TestCase):
 
+class TestSharedSplitPoints(unittest.TestCase):
     def test_is_symmetric(self):
         """Both streams are cut at one key set, so the argument order cannot matter."""
         a = {"urn:v/1", "urn:v/1/a", "urn:v/2"}
@@ -773,8 +905,8 @@ class TestSharedSplitPoints(unittest.TestCase):
 
 # ── _split_at_milestones ────────────────────────────────────────────────────
 
-class TestSplitAtMilestones(unittest.TestCase):
 
+class TestSplitAtMilestones(unittest.TestCase):
     def setUp(self):
         self.ns = {"p": P_NS, "tei": TEI_NS}
 
@@ -843,12 +975,18 @@ class TestSplitAtMilestones(unittest.TestCase):
         result = self._split(elements)
         # preamble should have d1 and p1 suspends (LIFO: p1 first, then d1)
         preamble_els = result[0][1]
-        suspend_ids = [el.get(f"{{{P_NS}}}suspend") for el in preamble_els if el.get(f"{{{P_NS}}}suspend")]
+        suspend_ids = [
+            el.get(f"{{{P_NS}}}suspend")
+            for el in preamble_els
+            if el.get(f"{{{P_NS}}}suspend")
+        ]
         self.assertEqual(suspend_ids, ["p1", "d1"])  # LIFO
 
         # milestone sub-segment should have d1 and p1 resumes (FIFO: d1 first, then p1)
         ms_els = result[1][1]
-        resume_ids = [el.get(f"{{{P_NS}}}resume") for el in ms_els if el.get(f"{{{P_NS}}}resume")]
+        resume_ids = [
+            el.get(f"{{{P_NS}}}resume") for el in ms_els if el.get(f"{{{P_NS}}}resume")
+        ]
         self.assertEqual(resume_ids, ["d1", "p1"])  # FIFO
 
     def test_milestone_tail_preserved(self):
@@ -878,28 +1016,34 @@ class TestSplitAtMilestones(unittest.TestCase):
 
         result = self._split([resume, ms, end])
         preamble_els = result[0][1]
-        suspend_ids = [el.get(f"{{{P_NS}}}suspend") for el in preamble_els if el.get(f"{{{P_NS}}}suspend")]
+        suspend_ids = [
+            el.get(f"{{{P_NS}}}suspend")
+            for el in preamble_els
+            if el.get(f"{{{P_NS}}}suspend")
+        ]
         self.assertIn("d1", suspend_ids)
 
 
 # ── _process_element_as_marker ──────────────────────────────────────────────
 
-class TestProcessElementAsMarker(_ProcessorBase):
 
+class TestProcessElementAsMarker(_ProcessorBase):
     def _push_context(self, proc):
         """Push a minimal processing context so _get_path_hash works."""
-        proc.linear_data.processing_context.append(_ProcessingContext(
-            project=proc.project,
-            file_name=proc.file_name,
-            element_path=None,
-            from_start=None,
-            to_end=None,
-            before_start=False,
-            after_end=False,
-            include_tail_after_end=False,
-            inside_deepest_common_ancestor=False,
-            command=_ProcessingCommand.COPY_AND_RECURSE,
-        ))
+        proc.linear_data.processing_context.append(
+            _ProcessingContext(
+                project=proc.project,
+                file_name=proc.file_name,
+                element_path=None,
+                from_start=None,
+                to_end=None,
+                before_start=False,
+                after_end=False,
+                include_tail_after_end=False,
+                inside_deepest_common_ancestor=False,
+                command=_ProcessingCommand.COPY_AND_RECURSE,
+            )
+        )
 
     def _pop_context(self, proc):
         proc.linear_data.processing_context.pop()
@@ -999,7 +1143,9 @@ class TestProcessElementAsMarker(_ProcessorBase):
         self.assertEqual(len(p_end_markers), 1)
 
         # All markers use the same element tag (tei:p)
-        for marker in p_start_markers + p_suspend_markers + p_resume_markers + p_end_markers:
+        for marker in (
+            p_start_markers + p_suspend_markers + p_resume_markers + p_end_markers
+        ):
             self.assertEqual(marker.tag, f"{{{TEI_NS}}}p")
 
     def test_hash_reproducible_for_same_element(self):
@@ -1007,7 +1153,9 @@ class TestProcessElementAsMarker(_ProcessorBase):
         proc.marker_stack = []
         self._push_context(proc)
         try:
-            tei_p = etree.fromstring(b'<tei:p xmlns:tei="http://www.tei-c.org/ns/1.0">text</tei:p>')
+            tei_p = etree.fromstring(
+                b'<tei:p xmlns:tei="http://www.tei-c.org/ns/1.0">text</tei:p>'
+            )
             result1 = proc._process_element_as_marker(tei_p)
             proc.marker_stack = []  # reset for second call
             result2 = proc._process_element_as_marker(tei_p)
@@ -1027,7 +1175,8 @@ class TestProcessElementAsMarker(_ProcessorBase):
                 b'<tei:div xmlns:tei="http://www.tei-c.org/ns/1.0"'
                 b'         xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
                 b'  <j:transclude type="external" target="urn:x-test:nope"/>'
-                b'</tei:div>')
+                b"</tei:div>"
+            )
             # Mock _transclude to avoid URN resolution failure
             with patch.object(proc, "_transclude", return_value=None):
                 result = proc._process_element_as_marker(outer)
@@ -1035,8 +1184,16 @@ class TestProcessElementAsMarker(_ProcessorBase):
             self._pop_context(proc)
 
         # outer div markers
-        div_starts = [el for el in result if el.tag == f"{{{TEI_NS}}}div" and el.get(f"{{{P_NS}}}start")]
-        div_ends = [el for el in result if el.tag == f"{{{TEI_NS}}}div" and el.get(f"{{{P_NS}}}end")]
+        div_starts = [
+            el
+            for el in result
+            if el.tag == f"{{{TEI_NS}}}div" and el.get(f"{{{P_NS}}}start")
+        ]
+        div_ends = [
+            el
+            for el in result
+            if el.tag == f"{{{TEI_NS}}}div" and el.get(f"{{{P_NS}}}end")
+        ]
         self.assertEqual(len(div_starts), 1)
         self.assertEqual(len(div_ends), 1)
 
@@ -1048,20 +1205,21 @@ class TestProcessElementAsMarker(_ProcessorBase):
         try:
             tei_p = etree.fromstring(
                 b'<tei:p xmlns:tei="http://www.tei-c.org/ns/1.0">'
-                b'text<!-- an editorial remark --> after comment</tei:p>')
+                b"text<!-- an editorial remark --> after comment</tei:p>"
+            )
             result = proc._process_element_as_marker(tei_p)
         finally:
             self._pop_context(proc)
 
-        serialized = ''.join(etree.tostring(el, encoding='unicode') for el in result)
-        self.assertNotIn('an editorial remark', serialized)
-        self.assertIn(' after comment', ''.join(el.tail or '' for el in result))
+        serialized = "".join(etree.tostring(el, encoding="unicode") for el in result)
+        self.assertNotIn("an editorial remark", serialized)
+        self.assertIn(" after comment", "".join(el.tail or "" for el in result))
 
 
 # ── parallel-compilation suppression ────────────────────────────────────────
 
-class TestParallelCompilationFlag(_ProcessorBase):
 
+class TestParallelCompilationFlag(_ProcessorBase):
     def test_in_parallel_compilation_suppresses_root_trigger(self):
         """A non-zero parallel_compilation_depth means process() skips _process_parallel_root."""
         self.linear_data.parallel_projects = ["some-proj"]
@@ -1089,7 +1247,9 @@ class TestParallelCompilationFlag(_ProcessorBase):
         self.linear_data.parallel_projects = ["some-proj"]
         proc = self._make_processor(in_parallel_compilation=False)
 
-        with patch.object(proc, "_process_parallel_root", return_value=None) as mock_root:
+        with patch.object(
+            proc, "_process_parallel_root", return_value=None
+        ) as mock_root:
             result = proc.process()
             mock_root.assert_called_once()
 
@@ -1124,10 +1284,12 @@ class TestParallelCompilationDepth(_ProcessorBase):
         with outer._parallel_sub_compilation():
             self.assertTrue(outer._in_parallel_compilation)
             nested = ExternalCompilerProcessor(
-                self.project, "index.xml", linear_data=self.linear_data)
+                self.project, "index.xml", linear_data=self.linear_data
+            )
             self.assertTrue(
                 nested._in_parallel_compilation,
-                "a nested processor must inherit parallel suppression")
+                "a nested processor must inherit parallel suppression",
+            )
 
         self.assertFalse(outer._in_parallel_compilation)
 

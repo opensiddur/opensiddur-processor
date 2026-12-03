@@ -30,6 +30,7 @@ leaf's page break is lifted out in front of its gate, so the foliation still run
 unbroken when the title page is left out. A prose section's page breaks are its own, and
 go with it.
 """
+
 import re
 from pathlib import Path
 
@@ -38,27 +39,81 @@ from opensiddur.importer.util.occasion import gate, paratext, title_page
 from .common import FRONT, FRONT_SIGIL, PROJECT_EN, PROJECT_HE, pb
 
 #: The committed reading. Outside this repository, in the sourcetexts submodule.
-FRAGMENTS = (Path(__file__).resolve().parents[4] / "sourcetexts" / "sources"
-             / "birnbaum_siddur" / "scan_reading" / "front")
+FRAGMENTS = (
+    Path(__file__).resolve().parents[4]
+    / "sourcetexts"
+    / "sources"
+    / "birnbaum_siddur"
+    / "scan_reading"
+    / "front"
+)
 
 #: Leaf -> the designation the book prints on it, or implies. See the module docstring.
 DESIGNATION = {1: "[1]", 2: "[2]"}
-DESIGNATION.update({leaf: f"[{r}]" for leaf, r in enumerate(
-    ("I", "II", "III", "IV", "V", "VI", "VII", "VIII"), start=3)})
-DESIGNATION.update({leaf: r for leaf, r in enumerate(
-    ("IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII",
-     "XIX", "XX", "XXI", "XXII", "XXIII"), start=11)})
+DESIGNATION.update(
+    {
+        leaf: f"[{r}]"
+        for leaf, r in enumerate(
+            ("I", "II", "III", "IV", "V", "VI", "VII", "VIII"), start=3
+        )
+    }
+)
+DESIGNATION.update(
+    {
+        leaf: r
+        for leaf, r in enumerate(
+            (
+                "IX",
+                "X",
+                "XI",
+                "XII",
+                "XIII",
+                "XIV",
+                "XV",
+                "XVI",
+                "XVII",
+                "XVIII",
+                "XIX",
+                "XX",
+                "XXI",
+                "XXII",
+                "XXIII",
+            ),
+            start=11,
+        )
+    }
+)
 
 #: Sections written as their own file and reached by transclusion. `leaf` is where the
 #: section starts; `first`/`last` are the designations its pages carry.
 SECTIONS = (
-    dict(name="front_dedication", slug="dedication", fragment="dedication.xml",
-         leaf=5, first="[III]", last="[III]", title="Dedication"),
-    dict(name="front_acknowledgements", slug="acknowledgements",
-         fragment="acknowledgments.xml",
-         leaf=9, first="[VII]", last="[VII]", title="Acknowledgments"),
-    dict(name="front_introduction", slug="introduction", fragment="introduction.xml",
-         leaf=11, first="IX", last="XXIII", title="Introduction"),
+    dict(
+        name="front_dedication",
+        slug="dedication",
+        fragment="dedication.xml",
+        leaf=5,
+        first="[III]",
+        last="[III]",
+        title="Dedication",
+    ),
+    dict(
+        name="front_acknowledgements",
+        slug="acknowledgements",
+        fragment="acknowledgments.xml",
+        leaf=9,
+        first="[VII]",
+        last="[VII]",
+        title="Acknowledgments",
+    ),
+    dict(
+        name="front_introduction",
+        slug="introduction",
+        fragment="introduction.xml",
+        leaf=11,
+        first="IX",
+        last="XXIII",
+        title="Introduction",
+    ),
 )
 
 #: Title leaves, written into a project's own ``tei:front``. Keyed by project.
@@ -90,9 +145,12 @@ def title_leaf(name: str, leaf: int) -> list[str]:
     if match is None:
         # Left inside, the leaf's page break would go with the title page it is gated on.
         raise ValueError(f"{name}: a title leaf must open with its own tei:pb")
-    text = match.group(1) + text[match.end():]
+    text = match.group(1) + text[match.end() :]
     body = "\n".join("        " + line if line else line for line in text.split("\n"))
-    return ["      " + match.group(2), *gated_lines(f"title_page_{leaf}", title_page(), [body])]
+    return [
+        "      " + match.group(2),
+        *gated_lines(f"title_page_{leaf}", title_page(), [body]),
+    ]
 
 
 def section_body(section) -> str:
@@ -116,10 +174,16 @@ def front_block(project: str) -> str:
             lines.extend(title_leaf(titles[leaf], leaf))
         elif leaf in starts:
             slug = starts[leaf]["slug"]
-            lines.extend(gated_lines(f"paratext_{slug}", paratext(), [
-                f'        <j:transclude type="external" target="{FRONT}{slug}"/>']))
+            lines.extend(
+                gated_lines(
+                    f"paratext_{slug}",
+                    paratext(),
+                    [f'        <j:transclude type="external" target="{FRONT}{slug}"/>'],
+                )
+            )
         else:
-            lines.append("      " + pb(f"s{leaf}", sigil=FRONT_SIGIL,
-                                       n=DESIGNATION[leaf]))
+            lines.append(
+                "      " + pb(f"s{leaf}", sigil=FRONT_SIGIL, n=DESIGNATION[leaf])
+            )
     lines.append("    </tei:front>")
     return "\n".join(lines)

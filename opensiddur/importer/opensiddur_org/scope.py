@@ -30,11 +30,15 @@ from opensiddur.importer.opensiddur_org.post_decisions import (
 PRAYERS_CATEGORY = 1132
 
 
-def descendant_categories(categories: list[dict[str, Any]], roots: set[int]) -> set[int]:
+def descendant_categories(
+    categories: list[dict[str, Any]], roots: set[int]
+) -> set[int]:
     """``roots`` and every category below them."""
     children: dict[int, list[int]] = {}
     for category in categories:
-        children.setdefault(int(category.get("parent_id") or 0), []).append(int(category["id"]))
+        children.setdefault(int(category.get("parent_id") or 0), []).append(
+            int(category["id"])
+        )
     found: set[int] = set()
     pending = list(roots)
     while pending:
@@ -46,7 +50,9 @@ def descendant_categories(categories: list[dict[str, Any]], roots: set[int]) -> 
     return found
 
 
-def posts_in_categories(categories: list[dict[str, Any]], category_ids: set[int]) -> set[int]:
+def posts_in_categories(
+    categories: list[dict[str, Any]], category_ids: set[int]
+) -> set[int]:
     """The IDs of posts filed in any of ``category_ids``."""
     post_ids: set[int] = set()
     for category in categories:
@@ -109,7 +115,9 @@ def table_view(post: Post, table_index: int) -> Post:
     """The post as if it had only its table ``table_index``: every per-table function reads
     ``post.columns`` and ``post.rows``."""
     table = post.tables[table_index]
-    return dataclasses.replace(post, columns=table.columns, rows=table.rows, tables=[table])
+    return dataclasses.replace(
+        post, columns=table.columns, rows=table.rows, tables=[table]
+    )
 
 
 def table_views(post: Post) -> list[Post]:
@@ -156,7 +164,9 @@ def irregularities(post: Post) -> list[str]:
     if post.between_blocks:
         reasons.append("text between its blocks")
     if post.undecided_colours:
-        reasons.append("colour-coded text: " + ", ".join(sorted(post.undecided_colours)))
+        reasons.append(
+            "colour-coded text: " + ", ".join(sorted(post.undecided_colours))
+        )
     for view in table_views(post):
         for _index, column in imported_columns(view):
             if not column.role:

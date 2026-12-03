@@ -157,7 +157,9 @@ def _verse_label_aliyah(label_column: Any, where: str) -> dict[str, str] | None:
     The column is empty, or holds one ``מ:פסוק``, bare or as the target of a ``נוסח``.
     """
     if not isinstance(label_column, list) or len(label_column) > 1:
-        raise PlusFormatError(f"{where}: unexpected verse label column {label_column!r}")
+        raise PlusFormatError(
+            f"{where}: unexpected verse label column {label_column!r}"
+        )
     if not label_column:
         return None
     name, params = template_params(label_column[0])
@@ -201,7 +203,9 @@ def read_markers(sourcetexts_root: Path | None = None) -> list[_Marker]:
 
 def _end_of_book(book: str, sourcetexts_root: Path | None) -> VerseRef:
     last_chapter = chapters_in_book(book, sourcetexts_root)
-    return VerseRef(book, last_chapter, verses_in_chapter(book, last_chapter, sourcetexts_root))
+    return VerseRef(
+        book, last_chapter, verses_in_chapter(book, last_chapter, sourcetexts_root)
+    )
 
 
 def _close_spans(
@@ -221,7 +225,9 @@ def _close_spans(
             end = previous_verse(starts[index + 1][1], sourcetexts_root)
         else:
             end = final_end
-        spans.append(ReadingSpan(unit=unit, label=label, start=start, end=end, note=note))
+        spans.append(
+            ReadingSpan(unit=unit, label=label, start=start, end=end, note=note)
+        )
     return spans
 
 
@@ -255,7 +261,9 @@ def _parse_parshiyot(
         slug = slug_for_hebrew(name)
         parsha = by_slug.get(slug)
         if parsha is None:
-            parsha = Parsha(slug=slug, hebrew_name=name, book=marker.ref.book, start=marker.ref)
+            parsha = Parsha(
+                slug=slug, hebrew_name=name, book=marker.ref.book, start=marker.ref
+            )
             by_slug[slug] = parsha
             parshiyot.append(parsha)
             grouped[slug] = []
@@ -311,7 +319,9 @@ def _parse_combined(
             start=first.start,
             end=second.end,
         )
-        pair.spans = _spans_for(grouped[slug], pair.end, COMBINED_DIVISION, sourcetexts_root)
+        pair.spans = _spans_for(
+            grouped[slug], pair.end, COMBINED_DIVISION, sourcetexts_root
+        )
         combined.append(pair)
     return combined
 
@@ -343,9 +353,14 @@ def _spans_for(
         if params.get(division.maftir_key) == MAFTIR:
             maftir_start = marker.ref
 
-    spans = _close_spans(aliyah_starts, division.aliyah_unit, reading_end, sourcetexts_root)
+    spans = _close_spans(
+        aliyah_starts, division.aliyah_unit, reading_end, sourcetexts_root
+    )
     spans += _close_spans(
-        weekday_starts, division.weekday_unit, weekday_end or reading_end, sourcetexts_root
+        weekday_starts,
+        division.weekday_unit,
+        weekday_end or reading_end,
+        sourcetexts_root,
     )
     if maftir_start is not None:
         # The maftir runs to the end of the reading, overlapping the seventh aliyah.

@@ -74,11 +74,25 @@ NS = {"tei": TEI, "j": J}
 
 #: Elements whose text runs on with the text around them: a word may be split across them
 #: (``לַ<j:divineName>יהוה</j:divineName>``). Every other element bounds a word.
-INLINE = frozenset({
-    f"{{{TEI}}}hi", f"{{{J}}}divineName", f"{{{TEI}}}foreign", f"{{{TEI}}}seg", f"{{{TEI}}}ref",
-    f"{{{TEI}}}anchor", f"{{{TEI}}}milestone", f"{{{TEI}}}w", f"{{{TEI}}}title", f"{{{TEI}}}name",
-    f"{{{TEI}}}date", f"{{{TEI}}}abbr", f"{{{TEI}}}expan", f"{{{TEI}}}emph", f"{{{TEI}}}pc",
-})
+INLINE = frozenset(
+    {
+        f"{{{TEI}}}hi",
+        f"{{{J}}}divineName",
+        f"{{{TEI}}}foreign",
+        f"{{{TEI}}}seg",
+        f"{{{TEI}}}ref",
+        f"{{{TEI}}}anchor",
+        f"{{{TEI}}}milestone",
+        f"{{{TEI}}}w",
+        f"{{{TEI}}}title",
+        f"{{{TEI}}}name",
+        f"{{{TEI}}}date",
+        f"{{{TEI}}}abbr",
+        f"{{{TEI}}}expan",
+        f"{{{TEI}}}emph",
+        f"{{{TEI}}}pc",
+    }
+)
 #: Elements whose content is not the text: the header, and the markers inside a ``choice``
 #: are each their own words (``sic`` and ``corr`` both).
 SKIPPED = frozenset({f"{{{TEI}}}teiHeader"})
@@ -99,7 +113,9 @@ MIN_RUN = 2
 #: words, and inside it a quotation mark (an abbreviation's gershayim) or a zero-width joiner --
 #: or a run of Latin letters and digits: a dash or a tag between a Latin word and a Hebrew one
 #: separates them.
-_RUN = re.compile("[\u0590-\u05ff\ufb1d-\ufb4f][\u0590-\u05ff\ufb1d-\ufb4f\u200c\u200d\"']*|[a-z0-9]+")
+_RUN = re.compile(
+    "[\u0590-\u05ff\ufb1d-\ufb4f][\u0590-\u05ff\ufb1d-\ufb4f\u200c\u200d\"']*|[a-z0-9]+"
+)
 
 
 def tokens(text: str) -> list[str]:
@@ -137,7 +153,9 @@ def leaf_segments(leaf: Leaf) -> list[Segment]:
             if found := tokens(plain_text(nodes)):
                 out.append(Segment(lang, n, "text", tuple(found)))
             for node in walk(nodes):
-                if isinstance(node, Footnote) and (found := tokens(plain_text(node.children))):
+                if isinstance(node, Footnote) and (
+                    found := tokens(plain_text(node.children))
+                ):
                     out.append(Segment(lang, n, "footnote", tuple(found)))
     return out
 
@@ -159,7 +177,9 @@ class Missing:
     reason: str = ""
 
     def describe(self) -> str:
-        where = f"{self.lang} {self.index}" + (f" ({self.kind})" if self.kind != "text" else "")
+        where = f"{self.lang} {self.index}" + (
+            f" ({self.kind})" if self.kind != "text" else ""
+        )
         why = f" [{self.reason}]" if self.reason else ""
         return f"{self.work} / {self.leaf} / {where}: missing {' '.join(self.words)!r}{why}"
 
@@ -199,15 +219,24 @@ class Projects:
             tree = self.tree(path)
             if tree is None:
                 continue
-            for element in tree.getroot().iter(f"{{{TEI}}}div", f"{{{TEI}}}milestone", f"{{{TEI}}}ab", f"{{{TEI}}}seg"):
+            for element in tree.getroot().iter(
+                f"{{{TEI}}}div", f"{{{TEI}}}milestone", f"{{{TEI}}}ab", f"{{{TEI}}}seg"
+            ):
                 urn = element.get("corresp")
                 # A division named by the URN is the text; a milestone with it marks the text
                 # inside another's words (a variant's own passage), and is taken only failing one.
-                if urn and (urn not in where or (where[urn][1].tag == f"{{{TEI}}}milestone"
-                                                 and element.tag != f"{{{TEI}}}milestone")):
+                if urn and (
+                    urn not in where
+                    or (
+                        where[urn][1].tag == f"{{{TEI}}}milestone"
+                        and element.tag != f"{{{TEI}}}milestone"
+                    )
+                ):
                     where[urn] = (path, element)
 
-    def find(self, urn: str, preferred: Iterable[Path] = ()) -> tuple[Path, etree._Element] | None:
+    def find(
+        self, urn: str, preferred: Iterable[Path] = ()
+    ) -> tuple[Path, etree._Element] | None:
         """Where ``urn`` is set: in one of ``preferred`` projects first, then anywhere."""
         urn = urn.split("@", 1)[0]
         for project in preferred:
@@ -263,7 +292,9 @@ class Reader:
     def stream(self, urn: str) -> list[str]:
         pieces: list[str] = []
         self._element(urn, pieces, ())
-        return tokens("".join(pieces))  # (a word split across inline elements is one word)
+        return tokens(
+            "".join(pieces)
+        )  # (a word split across inline elements is one word)
 
     def _element(self, urn: str, pieces: list[str], stack: tuple[str, ...]) -> None:
         if urn in stack:
@@ -285,7 +316,10 @@ class Reader:
             tree = self.projects.tree(path)
             assert tree is not None
             for standoff in tree.getroot().iter(f"{{{TEI}}}standOff"):
-                if standoff not in element.iterancestors() and element not in standoff.iterancestors():
+                if (
+                    standoff not in element.iterancestors()
+                    and element not in standoff.iterancestors()
+                ):
                     self._walk(standoff, pieces, stack + (urn,))
         # (a scope a file opens and does not close ends with the file)
         self.skipping = skipping
@@ -314,11 +348,20 @@ class Reader:
                     return None
                 values.append(declared == (binary.get("value") == "true"))
             return all(values)
-        if tag not in (f"{{{J}}}conditional", f"{{{J}}}condition", f"{{{J}}}all", f"{{{J}}}any", f"{{{J}}}none",
-                       f"{{{J}}}one"):
+        if tag not in (
+            f"{{{J}}}conditional",
+            f"{{{J}}}condition",
+            f"{{{J}}}all",
+            f"{{{J}}}any",
+            f"{{{J}}}none",
+            f"{{{J}}}one",
+        ):
             return None
-        values = [self.decide(child) for child in element
-                  if not isinstance(child, etree._Comment) and child.tag != f"{{{TEI}}}note"]
+        values = [
+            self.decide(child)
+            for child in element
+            if not isinstance(child, etree._Comment) and child.tag != f"{{{TEI}}}note"
+        ]
         if not values:
             return None
         if tag == f"{{{J}}}any" or tag == f"{{{J}}}none":
@@ -328,31 +371,52 @@ class Reader:
             return None if None in values else values.count(True) == 1
         return False if False in values else None if None in values else True
 
-    def _walk(self, element: etree._Element, pieces: list[str], stack: tuple[str, ...]) -> None:
+    def _walk(
+        self, element: etree._Element, pieces: list[str], stack: tuple[str, ...]
+    ) -> None:
         if element.tag in SKIPPED or isinstance(element, etree._Comment):
             return
         if self.skipping is not None:
-            if element.tag == f"{{{J}}}endConditional" and element.get("target") == self.skipping:
+            if (
+                element.tag == f"{{{J}}}endConditional"
+                and element.get("target") == self.skipping
+            ):
                 self.skipping = None
             else:
                 for child in element:  # (the end may stand deeper)
                     self._walk(child, pieces, stack)
             return
         if element.tag == f"{{{J}}}declare":
-            self.declared.append({
-                feature.get("name", ""): feature.find(f"{{{TEI}}}binary").get("value") == "true"
-                for fs in element.findall(f"{{{TEI}}}fs") if fs.get("type") == VARIANT
-                for feature in fs.findall(f"{{{TEI}}}f") if feature.find(f"{{{TEI}}}binary") is not None})
+            self.declared.append(
+                {
+                    feature.get("name", ""): feature.find(f"{{{TEI}}}binary").get(
+                        "value"
+                    )
+                    == "true"
+                    for fs in element.findall(f"{{{TEI}}}fs")
+                    if fs.get("type") == VARIANT
+                    for feature in fs.findall(f"{{{TEI}}}f")
+                    if feature.find(f"{{{TEI}}}binary") is not None
+                }
+            )
             return
         if element.tag == f"{{{J}}}endDeclare":
             if self.declared:
                 self.declared.pop()
             return
-        if element.tag == f"{{{J}}}conditional" and element.get(XML_ID) and self.decide(element) is False:
+        if (
+            element.tag == f"{{{J}}}conditional"
+            and element.get(XML_ID)
+            and self.decide(element) is False
+        ):
             self.skipping = "#" + element.get(XML_ID)
             return
-        if element.tag == f"{{{TEI}}}note" and len(element) and element[0].tag == f"{{{J}}}condition" \
-                and self.decide(element[0]) is False:
+        if (
+            element.tag == f"{{{TEI}}}note"
+            and len(element)
+            and element[0].tag == f"{{{J}}}condition"
+            and self.decide(element[0]) is False
+        ):
             return
         if element.tag == f"{{{J}}}transclude":
             target = element.get("target")
@@ -447,7 +511,9 @@ class Stream:
             self._align_runs(segment, best, span)
         return best
 
-    def _align_runs(self, segment: tuple[str, ...], matched: list[bool], span: tuple[int, int]) -> None:
+    def _align_runs(
+        self, segment: tuple[str, ...], matched: list[bool], span: tuple[int, int]
+    ) -> None:
         """Look for each run of unmatched words on its own, near the rest of the segment
         (``span``, within ``RESCUE_WINDOW``): the files move a run whole -- a label to its
         conditional's note before the words, a footnote to the standoff notes, an alternative
@@ -464,12 +530,15 @@ class Stream:
                 end += 1
             run = segment[k:end]
             if MIN_RUN <= len(run) < len(segment) and self.contains(
-                    run, (span[0] - RESCUE_WINDOW, span[1] + RESCUE_WINDOW)):
+                run, (span[0] - RESCUE_WINDOW, span[1] + RESCUE_WINDOW)
+            ):
                 for j in range(k, end):
                     matched[j] = True
             k = end
 
-    def contains(self, run: tuple[str, ...], within: tuple[int, int] | None = None) -> bool:
+    def contains(
+        self, run: tuple[str, ...], within: tuple[int, int] | None = None
+    ) -> bool:
         """Whether ``run`` stands in the stream word for word, starting inside ``within``
         (anywhere, if None)."""
         counts = [(len(self.positions.get(w, ())), k) for k, w in enumerate(run)]
@@ -477,8 +546,11 @@ class Stream:
         if n == 0:
             return False
         low, high = within or (0, len(self.words))
-        return any(self.words[p - a:p - a + len(run)] == list(run) for p in self.positions[run[a]]
-                   if p >= a and low <= p - a <= high)
+        return any(
+            self.words[p - a : p - a + len(run)] == list(run)
+            for p in self.positions[run[a]]
+            if p >= a and low <= p - a <= high
+        )
 
 
 def missing_runs(segment: Segment, matched: list[bool]) -> Iterator[tuple[str, ...]]:
@@ -522,11 +594,16 @@ class Coverage:
     def report(self, *, transformed: bool = True) -> str:
         lines = [m.describe() for m in self.missing]
         for leaf, urns in sorted(self.unresolved.items()):
-            lines.append(f"{leaf}: transclusion target(s) found in no project: " + ", ".join(sorted(set(urns))))
+            lines.append(
+                f"{leaf}: transclusion target(s) found in no project: "
+                + ", ".join(sorted(set(urns)))
+            )
         if transformed and self.transformed:
-            lines.append(f"transformed, not kept ({len(self.transformed)}): [wording] a later printing's condition "
-                         "rubric saying what the first printing's says, which gates the phrase; [navigation] a "
-                         "rubric saying where to continue, which its conditional does:")
+            lines.append(
+                f"transformed, not kept ({len(self.transformed)}): [wording] a later printing's condition "
+                "rubric saying what the first printing's says, which gates the phrase; [navigation] a "
+                "rubric saying where to continue, which its conditional does:"
+            )
             lines += [m.describe() for m in self.transformed]
         return "\n".join(lines)
 
@@ -571,30 +648,44 @@ def transformed_segments(plan: WorkPlan) -> Transformed:
 
     def add(leaf_path: str, pair, reason: str) -> None:
         if pair.en_index is not None and (words_ := tokens(plain_text(pair.en))):
-            found.setdefault(leaf_path, {}).setdefault(("en", pair.en_index), []).append((tuple(words_), reason))
+            found.setdefault(leaf_path, {}).setdefault(
+                ("en", pair.en_index), []
+            ).append((tuple(words_), reason))
 
     for leaf_path, items in plan.items.items():
         table = plan.conditions.in_leaf(leaf_path)
         for item in items:
-            for pair in (item.pairs if isinstance(item, (Rubric, TextBlock)) else ()):
+            for pair in item.pairs if isinstance(item, (Rubric, TextBlock)) else ():
                 if is_phrase(pair):
                     continue
                 condition = rubric_condition(table, pair)
                 if condition is not None and getattr(condition, "navigation", False):
                     add(leaf_path, pair, "navigation")
-    leaf_of = {id(item): leaf_path for leaf_path, items in plan.items.items() for item in items
-               if isinstance(item, TextBlock)}
+    leaf_of = {
+        id(item): leaf_path
+        for leaf_path, items in plan.items.items()
+        for item in items
+        if isinstance(item, TextBlock)
+    }
     first = first_printings(plan)
-    printings = later_printings(plan, opening_transclusions(plan, text_printings(plan), first), first)
+    printings = later_printings(
+        plan, opening_transclusions(plan, text_printings(plan), first), first
+    )
     for urn, later in printings.items():
         block = first.get(urn)
         if block is None or id(block) not in leaf_of:
             continue
         first_leaf = leaf_of[id(block)]
-        numbers = plan.record(first_leaf, block).phrases or list(range(1, len(block.phrases) + 1))
+        numbers = plan.record(first_leaf, block).phrases or list(
+            range(1, len(block.phrases) + 1)
+        )
         first_table = plan.conditions.in_leaf(first_leaf)
-        gates = {anchor: [c for p in pairs if (c := rubric_condition(first_table, p)) is not None]
-                 for anchor, pairs in _rubrics_before(block, [(n,) for n in numbers]).items()}
+        gates = {
+            anchor: [
+                c for p in pairs if (c := rubric_condition(first_table, p)) is not None
+            ]
+            for anchor, pairs in _rubrics_before(block, [(n,) for n in numbers]).items()
+        }
         for _, printing in later:
             leaf_path = leaf_of.get(id(printing.block))
             pairing = pair_phrases(printing, block, numbers)
@@ -602,20 +693,37 @@ def transformed_segments(plan: WorkPlan) -> Transformed:
                 continue
             table = plan.conditions.in_leaf(leaf_path)
             opens_with = leading_condition(plan, printing.block)
-            whole = rubric_condition(table, opens_with) if opens_with is not None else None
+            whole = (
+                rubric_condition(table, opens_with) if opens_with is not None else None
+            )
             if whole is None:
                 # (or the condition rubric between texts just before it, which gates it the same way)
                 items = plan.items[leaf_path]
-                at = next((k for k, item in enumerate(items) if item is printing.block), 0)
+                at = next(
+                    (k for k, item in enumerate(items) if item is printing.block), 0
+                )
                 if at and isinstance(items[at - 1], Rubric):
-                    whole = next((c for pair in reversed(items[at - 1].pairs)
-                                  if (c := rubric_condition(table, pair)) is not None), None)
+                    whole = next(
+                        (
+                            c
+                            for pair in reversed(items[at - 1].pairs)
+                            if (c := rubric_condition(table, pair)) is not None
+                        ),
+                        None,
+                    )
             for anchor, pairs in _rubrics_before(printing.block, pairing).items():
                 for pair in pairs:
                     condition = rubric_condition(table, pair)
-                    if pair is opens_with or condition is None or getattr(condition, "navigation", False):
+                    if (
+                        pair is opens_with
+                        or condition is None
+                        or getattr(condition, "navigation", False)
+                    ):
                         continue
-                    if any(_same_label(condition, c) for c in [*gates.get(anchor, []), *([whole] if whole else [])]):
+                    if any(
+                        _same_label(condition, c)
+                        for c in [*gates.get(anchor, []), *([whole] if whole else [])]
+                    ):
                         add(leaf_path, pair, "wording")
     return found
 
@@ -633,11 +741,16 @@ def _same_label(condition, other) -> bool:
 
 def _within(run: tuple[str, ...], words_: tuple[str, ...]) -> bool:
     """Whether ``run`` stands in ``words_``, word for word."""
-    return any(words_[k:k + len(run)] == run for k in range(len(words_) - len(run) + 1))
+    return any(
+        words_[k : k + len(run)] == run for k in range(len(words_) - len(run) + 1)
+    )
 
 
-def _split_run(run: tuple[str, ...], rubrics: Collection[tuple[tuple[str, ...], str]],
-               segment_length: int) -> list[tuple[tuple[str, ...], str]]:
+def _split_run(
+    run: tuple[str, ...],
+    rubrics: Collection[tuple[tuple[str, ...], str]],
+    segment_length: int,
+) -> list[tuple[tuple[str, ...], str]]:
     """A missing run divided at the bounds of the transformed rubrics' words: each piece, and
     the reason it is transformed, or an empty string for a missing piece. The rubric's words are
     the longest stretches of the run that stand in a rubric word for word; what is left is
@@ -646,7 +759,7 @@ def _split_run(run: tuple[str, ...], rubrics: Collection[tuple[tuple[str, ...], 
     for words_, reason in rubrics:
         for start in range(len(run)):
             end = start
-            while end < len(run) and _within(run[start:end + 1], words_):
+            while end < len(run) and _within(run[start : end + 1], words_):
                 end += 1
             if end > start:
                 inside[start:end] = [reason] * (end - start)
@@ -663,8 +776,11 @@ def _split_run(run: tuple[str, ...], rubrics: Collection[tuple[tuple[str, ...], 
     return pieces
 
 
-def unmatch_navigation(segment: tuple[str, ...], matched: list[bool],
-                       rubrics: Collection[tuple[tuple[str, ...], str]]) -> None:
+def unmatch_navigation(
+    segment: tuple[str, ...],
+    matched: list[bool],
+    rubrics: Collection[tuple[tuple[str, ...], str]],
+) -> None:
     """A navigation rubric's words are never written (its conditional says where to continue),
     so where they seem to stand in the stream they are the next text's words that the rubric
     quotes ("Continue: 'The sprout of David'"): they are taken as not found, and so reported as
@@ -673,25 +789,42 @@ def unmatch_navigation(segment: tuple[str, ...], matched: list[bool],
         if reason != "navigation" or not words_:
             continue
         for start in range(len(segment) - len(words_) + 1):
-            if segment[start:start + len(words_)] == words_:
-                matched[start:start + len(words_)] = [False] * len(words_)
+            if segment[start : start + len(words_)] == words_:
+                matched[start : start + len(words_)] = [False] * len(words_)
 
 
-def check_plan(plan: WorkPlan, project_directory: Path = PROJECT_DIRECTORY,
-               projects: Projects | None = None) -> Coverage:
+def check_plan(
+    plan: WorkPlan,
+    project_directory: Path = PROJECT_DIRECTORY,
+    projects: Projects | None = None,
+) -> Coverage:
     """:func:`check_work` for a work as planned: its leaves as placed, its borrowed leaves set
     aside, and the condition rubrics told apart (:func:`transformed_segments`)."""
     from opensiddur.importer.sefaria.convert import leaf_places
 
-    return check_work(plan.work, plan.source.leaves, plan.structure, set(plan.borrowed), project_directory,
-                      projects, transformed=transformed_segments(plan), places=leaf_places(plan))
+    return check_work(
+        plan.work,
+        plan.source.leaves,
+        plan.structure,
+        set(plan.borrowed),
+        project_directory,
+        projects,
+        transformed=transformed_segments(plan),
+        places=leaf_places(plan),
+    )
 
 
-def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | None],
-               skipped: Collection[str], project_directory: Path = PROJECT_DIRECTORY,
-               projects: Projects | None = None, *,
-               transformed: Transformed | None = None,
-               places: dict[str, list[str]] | None = None) -> Coverage:
+def check_work(
+    work: Work,
+    leaves: Iterable[Leaf],
+    structure: dict[str, str | None],
+    skipped: Collection[str],
+    project_directory: Path = PROJECT_DIRECTORY,
+    projects: Projects | None = None,
+    *,
+    transformed: Transformed | None = None,
+    places: dict[str, list[str]] | None = None,
+) -> Coverage:
     """Look for every segment of every placed leaf (``structure``: leaf path -> ``siddur:`` path,
     None for an unplaced leaf) in the text reachable from the leaf's place file in each
     language's project -- or, for a leaf written in parts (``places``: leaf path -> the URNs of
@@ -715,21 +848,40 @@ def check_work(work: Work, leaves: Iterable[Leaf], structure: dict[str, str | No
         for lang in LANGUAGES:
             if not any(s.lang == lang for s in segments):
                 continue
-            reader = Reader(projects, [own[lang], *(p for p in own.values() if p != own[lang])])
-            streams[lang] = Stream([w for urn in places.get(leaf.path) or [siddur_urn(place)]
-                                    for w in reader.stream(urn)])
+            reader = Reader(
+                projects, [own[lang], *(p for p in own.values() if p != own[lang])]
+            )
+            streams[lang] = Stream(
+                [
+                    w
+                    for urn in places.get(leaf.path) or [siddur_urn(place)]
+                    for w in reader.stream(urn)
+                ]
+            )
             if reader.unresolved:
                 coverage.unresolved.setdefault(leaf.path, []).extend(reader.unresolved)
         in_transformed = transformed.get(leaf.path, {})
         for segment in segments:
             coverage.checked[segment.lang] += 1
             matched = streams[segment.lang].align(segment.words)
-            rubrics = in_transformed.get((segment.lang, segment.index), ()) if segment.lang == "en" else ()
+            rubrics = (
+                in_transformed.get((segment.lang, segment.index), ())
+                if segment.lang == "en"
+                else ()
+            )
             unmatch_navigation(segment.words, matched, rubrics)
             for run in missing_runs(segment, matched):
                 for piece, reason in _split_run(run, rubrics, len(segment.words)):
-                    found = Missing(work.key, leaf.path, segment.lang, segment.index, segment.kind, piece,
-                                    segment.words, reason)
+                    found = Missing(
+                        work.key,
+                        leaf.path,
+                        segment.lang,
+                        segment.index,
+                        segment.kind,
+                        piece,
+                        segment.words,
+                        reason,
+                    )
                     (coverage.transformed if reason else coverage.missing).append(found)
     return coverage
 
@@ -739,20 +891,37 @@ def main(argv: list[str] | None = None) -> int:
     from opensiddur.importer.sefaria.works import select_works
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--work", action="append", help="a key from works.yaml; repeatable. Default: all")
+    parser.add_argument(
+        "--work",
+        action="append",
+        help="a key from works.yaml; repeatable. Default: all",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument("--transformed", action="store_true",
-                        help="also list the runs the files transform (condition rubrics), which are not errors")
+    parser.add_argument(
+        "--transformed",
+        action="store_true",
+        help="also list the runs the files transform (condition rubrics), which are not errors",
+    )
     args = parser.parse_args(argv)
     projects = Projects(args.project_directory)
     failed = False
     for work in select_works(args.work):
-        plan = plan_for(work, sourcetexts_root=args.sourcetexts_root, project_directory=args.project_directory)
+        plan = plan_for(
+            work,
+            sourcetexts_root=args.sourcetexts_root,
+            project_directory=args.project_directory,
+        )
         coverage = check_plan(plan, args.project_directory, projects)
-        print(f"{work.key}: {coverage.checked['he']} Hebrew and {coverage.checked['en']} English segments checked; "
-              f"{len(coverage.missing)} missing run(s); {len(coverage.transformed)} transformed")
-        if coverage.missing or coverage.unresolved or (args.transformed and coverage.transformed):
+        print(
+            f"{work.key}: {coverage.checked['he']} Hebrew and {coverage.checked['en']} English segments checked; "
+            f"{len(coverage.missing)} missing run(s); {len(coverage.transformed)} transformed"
+        )
+        if (
+            coverage.missing
+            or coverage.unresolved
+            or (args.transformed and coverage.transformed)
+        ):
             failed = failed or bool(coverage.missing or coverage.unresolved)
             print(coverage.report(transformed=args.transformed))
     return 1 if failed else 0

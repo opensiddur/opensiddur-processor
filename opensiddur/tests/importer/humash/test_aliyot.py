@@ -28,9 +28,30 @@ from opensiddur.importer.miqra_al_pi_hamasorah.miqra_plus import PlusFormatError
 from opensiddur.tests.importer.miqra_al_pi_hamasorah.support import book39, write_source
 
 HEBREW_NUMERALS = {
-    1: "א", 2: "ב", 3: "ג", 4: "ד", 5: "ה", 6: "ו", 7: "ז", 8: "ח", 9: "ט", 10: "י",
-    11: "יא", 12: "יב", 13: "יג", 14: "יד", 15: "טו", 16: "טז", 17: "יז", 19: "יט", 20: "כ",
-    22: "כב", 25: "כה", 26: "כו", 31: "לא", 32: "לב",
+    1: "א",
+    2: "ב",
+    3: "ג",
+    4: "ד",
+    5: "ה",
+    6: "ו",
+    7: "ז",
+    8: "ח",
+    9: "ט",
+    10: "י",
+    11: "יא",
+    12: "יב",
+    13: "יג",
+    14: "יד",
+    15: "טו",
+    16: "טז",
+    17: "יז",
+    19: "יט",
+    20: "כ",
+    22: "כב",
+    25: "כה",
+    26: "כו",
+    31: "לא",
+    32: "לב",
 }
 
 
@@ -46,7 +67,10 @@ TORAH_FILES = (
 def _row(book: str, chapter: int, verse: int, documented: bool = False, **params: str):
     """One verse label (column D) carrying an aliyah marker, as MAM-parsed plus has it."""
     # א, the label MAM prints in the margin, is in every marker; the parse does not read it.
-    params = {"א": params.get("ב1") or params.get("ב2") or params.get("ב3") or params["ב0"], **params}
+    params = {
+        "א": params.get("ב1") or params.get("ב2") or params.get("ב3") or params["ב0"],
+        **params,
+    }
     label = {
         "tmpl_name": "מ:פסוק",
         "tmpl_params": {
@@ -69,7 +93,11 @@ def _write_torah(root: Path, rows) -> None:
         chapters: dict[str, dict[str, list]] = {}
         for row_book, chapter, verse, label in rows:
             if row_book == book:
-                chapters.setdefault(str(chapter), {})[str(verse)] = [["__"], [label], ["text"]]
+                chapters.setdefault(str(chapter), {})[str(verse)] = [
+                    ["__"],
+                    [label],
+                    ["text"],
+                ]
         files[file_name] = [book39(f"ספר {book}", chapters)]
     write_source(root, files)
 
@@ -84,13 +112,15 @@ def _write_verse_counts(root: Path) -> None:
     directory = root / "hebcal_leyning"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "numverses.json").write_text(
-        json.dumps({
-            "Genesis": genesis,
-            "Exodus": [0] + [22] * 40,
-            "Leviticus": [0] + [17] * 27,
-            "Numbers": [0] + [23] * 36,
-            "Deuteronomy": [0] + [22] * 34,
-        }),
+        json.dumps(
+            {
+                "Genesis": genesis,
+                "Exodus": [0] + [22] * 40,
+                "Leviticus": [0] + [17] * 27,
+                "Numbers": [0] + [23] * 36,
+                "Deuteronomy": [0] + [22] * 34,
+            }
+        ),
         encoding="utf-8",
     )
 
@@ -111,11 +141,13 @@ class TestParseParshiyot(unittest.TestCase):
         return aliyot.parse_parshiyot(self.root)
 
     def test_shabbat_aliyot_end_where_the_next_one_starts(self):
-        self._write([
-            _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון"),
-            _row("בראשית", 2, 4, ב0="בראשית", ב1="שני"),
-            _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
-        ])
+        self._write(
+            [
+                _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון"),
+                _row("בראשית", 2, 4, ב0="בראשית", ב1="שני"),
+                _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
+            ]
+        )
         parshiyot = self._parse()
         self.assertEqual([p.slug for p in parshiyot], ["bereshit", "noach"])
         bereshit = parshiyot[0]
@@ -129,22 +161,26 @@ class TestParseParshiyot(unittest.TestCase):
 
     def test_a_span_ending_at_a_chapter_boundary_uses_that_chapters_verse_count(self):
         """Closing a span means stepping back a verse, which may cross into the chapter before."""
-        self._write([
-            _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון"),
-            _row("בראשית", 2, 1, ב0="בראשית", ב1="שני"),
-            _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
-        ])
+        self._write(
+            [
+                _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון"),
+                _row("בראשית", 2, 1, ב0="בראשית", ב1="שני"),
+                _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
+            ]
+        )
         first = self._parse()[0].spans_in(UNIT_ALIYAH)[0]
         # Genesis 1 has 31 verses in the fixture, so stepping back from 2:1 lands on 1:31.
         self.assertEqual(first.end, VerseRef("genesis", 1, 31))
 
     def test_maftir_overlaps_the_seventh_aliyah_instead_of_ending_it(self):
         """The maftir re-reads the close of the parshah, so both run to the same last verse."""
-        self._write([
-            _row("בראשית", 5, 25, ב0="בראשית", ב1="שביעי"),
-            _row("בראשית", 6, 5, ב0="בראשית", ב3="מפטיר"),
-            _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
-        ])
+        self._write(
+            [
+                _row("בראשית", 5, 25, ב0="בראשית", ב1="שביעי"),
+                _row("בראשית", 6, 5, ב0="בראשית", ב3="מפטיר"),
+                _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
+            ]
+        )
         bereshit = self._parse()[0]
         seventh = bereshit.spans_in(UNIT_ALIYAH)[0]
         maftir = bereshit.spans_in(UNIT_MAFTIR)[0]
@@ -158,13 +194,15 @@ class TestParseParshiyot(unittest.TestCase):
 
     def test_weekday_reading_stops_at_the_end_marker(self):
         """ע"כ ישראל closes the weekday reading rather than opening a fourth aliyah."""
-        self._write([
-            _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון", ב2="כהן"),
-            _row("בראשית", 1, 6, ב0="בראשית", ב2="לוי"),
-            _row("בראשית", 1, 9, ב0="בראשית", ב2="ישראל"),
-            _row("בראשית", 1, 14, ב0="בראשית", ב2='ע"כ ישראל'),
-            _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
-        ])
+        self._write(
+            [
+                _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון", ב2="כהן"),
+                _row("בראשית", 1, 6, ב0="בראשית", ב2="לוי"),
+                _row("בראשית", 1, 9, ב0="בראשית", ב2="ישראל"),
+                _row("בראשית", 1, 14, ב0="בראשית", ב2='ע"כ ישראל'),
+                _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
+            ]
+        )
         weekday = self._parse()[0].spans_in(UNIT_WEEKDAY)
         self.assertEqual([span.label for span in weekday], ["1", "2", "3"])
         self.assertEqual(weekday[0].start, VerseRef("genesis", 1, 1))
@@ -175,24 +213,30 @@ class TestParseParshiyot(unittest.TestCase):
 
     def test_weekday_and_shabbat_aliyot_do_not_truncate_each_other(self):
         """The two schemes are closed independently, so a weekday start stays inside aliyah 1."""
-        self._write([
-            _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון", ב2="כהן"),
-            _row("בראשית", 1, 6, ב0="בראשית", ב2="לוי"),
-            _row("בראשית", 2, 4, ב0="בראשית", ב1="שני"),
-            _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
-        ])
+        self._write(
+            [
+                _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון", ב2="כהן"),
+                _row("בראשית", 1, 6, ב0="בראשית", ב2="לוי"),
+                _row("בראשית", 2, 4, ב0="בראשית", ב1="שני"),
+                _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
+            ]
+        )
         bereshit = self._parse()[0]
         first_aliyah = bereshit.spans_in(UNIT_ALIYAH)[0]
         self.assertEqual(first_aliyah.end, VerseRef("genesis", 2, 3))
-        self.assertEqual(bereshit.spans_in(UNIT_WEEKDAY)[0].end, VerseRef("genesis", 1, 5))
+        self.assertEqual(
+            bereshit.spans_in(UNIT_WEEKDAY)[0].end, VerseRef("genesis", 1, 5)
+        )
 
     def test_a_label_wrapped_in_a_documentation_note_is_read(self):
         """MAM documents some labels (נוסח around the מ:פסוק); their markers count too."""
-        self._write([
-            _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון"),
-            _row("בראשית", 2, 4, documented=True, ב0="בראשית", ב1="שני"),
-            _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
-        ])
+        self._write(
+            [
+                _row("בראשית", 1, 1, ב0="בראשית", ב1="ראשון"),
+                _row("בראשית", 2, 4, documented=True, ב0="בראשית", ב1="שני"),
+                _row("בראשית", 6, 9, ב0="נֹח", ב1="ראשון"),
+            ]
+        )
         second = self._parse()[0].spans_in(UNIT_ALIYAH)[1]
         self.assertEqual(second.start, VerseRef("genesis", 2, 4))
 
@@ -232,8 +276,17 @@ class TestParseCombined(unittest.TestCase):
         self.root = Path(self.temp_dir.name)
         _write_verse_counts(self.root)
         rows = [
-            _row("ויקרא", 12, 1, ב0="תזריע", ב1="ראשון", ב2="כהן",
-                 ג0=self.PAIR, ג1="ראשון", ג2="כהן"),
+            _row(
+                "ויקרא",
+                12,
+                1,
+                ב0="תזריע",
+                ב1="ראשון",
+                ב2="כהן",
+                ג0=self.PAIR,
+                ג1="ראשון",
+                ג2="כהן",
+            ),
             _row("ויקרא", 12, 5, ב0="תזריע", ב2="לוי", ג0=self.PAIR, ג2="לוי"),
             _row("ויקרא", 13, 1, ב0="תזריע", ב1="שני", ג0=self.PAIR, ג1="שני"),
             _row("ויקרא", 13, 5, ב0="תזריע", ג0=self.PAIR, ג2='ע"כ ישראל'),
@@ -269,7 +322,9 @@ class TestParseCombined(unittest.TestCase):
         self.assertEqual(second.start, VerseRef("leviticus", 13, 1))
         # Where the combined aliyah carries on, Tazria's own ends with Tazria.
         self.assertEqual(second.end, VerseRef("leviticus", 13, 17))
-        self.assertEqual(metzora.spans_in(UNIT_MAFTIR)[0].start, VerseRef("leviticus", 14, 9))
+        self.assertEqual(
+            metzora.spans_in(UNIT_MAFTIR)[0].start, VerseRef("leviticus", 14, 9)
+        )
 
     def test_the_combined_maftir_runs_to_the_end_of_the_pair(self):
         maftir = self.combined[0].spans_in(UNIT_MAFTIR_COMBINED)
@@ -289,11 +344,15 @@ class TestParseCombined(unittest.TestCase):
 class TestReadingSpan(unittest.TestCase):
     def test_a_span_may_not_cross_books(self):
         with self.assertRaises(ValueError):
-            ReadingSpan(UNIT_ALIYAH, "1", VerseRef("genesis", 50, 1), VerseRef("exodus", 1, 1))
+            ReadingSpan(
+                UNIT_ALIYAH, "1", VerseRef("genesis", 50, 1), VerseRef("exodus", 1, 1)
+            )
 
     def test_a_span_may_not_end_before_it_starts(self):
         with self.assertRaises(ValueError):
-            ReadingSpan(UNIT_ALIYAH, "1", VerseRef("genesis", 2, 1), VerseRef("genesis", 1, 1))
+            ReadingSpan(
+                UNIT_ALIYAH, "1", VerseRef("genesis", 2, 1), VerseRef("genesis", 1, 1)
+            )
 
     def test_range_urn_is_unsuffixed_and_abbreviates_the_end(self):
         start, end = VerseRef("genesis", 1, 1), VerseRef("genesis", 6, 8)

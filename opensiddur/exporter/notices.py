@@ -39,8 +39,10 @@ def _url_end(url: str) -> int:
     """Where a URL found running to the next space really ends: a sentence's closing
     punctuation is not part of it, nor a closing parenthesis that the URL did not open."""
     end = len(url)
-    while end and (url[end - 1] in ".,;:!?"
-                   or (url[end - 1] == ")" and url.count("(", 0, end) < url.count(")", 0, end))):
+    while end and (
+        url[end - 1] in ".,;:!?"
+        or (url[end - 1] == ")" and url.count("(", 0, end) < url.count(")", 0, end))
+    ):
         end -= 1
     return end
 
@@ -50,7 +52,7 @@ def _emphasis_runs(text: str) -> list[tuple[RunKind, str]]:
     position = 0
     for match in _EMPHASIS.finditer(text):
         if match.start() > position:
-            runs.append((RunKind.TEXT, text[position:match.start()]))
+            runs.append((RunKind.TEXT, text[position : match.start()]))
         runs.append((RunKind.EMPHASIS, match.group("emphasis")))
         position = match.end()
     if position < len(text):
@@ -65,8 +67,8 @@ def notice_runs(text: str) -> list[tuple[RunKind, str]]:
     position = 0
     for match in _URL.finditer(text):
         end = match.start() + _url_end(match.group())
-        runs += _emphasis_runs(text[position:match.start()])
-        runs.append((RunKind.URL, text[match.start():end]))
+        runs += _emphasis_runs(text[position : match.start()])
+        runs.append((RunKind.URL, text[match.start() : end]))
         position = end
     runs += _emphasis_runs(text[position:])
     # Adjacent text runs (around a URL that was all punctuation) are one run.
@@ -79,7 +81,9 @@ def notice_runs(text: str) -> list[tuple[RunKind, str]]:
     return merged
 
 
-def distribution_notice(distribution: DistributionSettings) -> DistributionNotice | None:
+def distribution_notice(
+    distribution: DistributionSettings,
+) -> DistributionNotice | None:
     """The notice the book carries, or None if it carries none."""
     notice = distribution.notice
     return None if notice == "none" else notice
@@ -96,10 +100,16 @@ def resolve_logo(notice: DistributionNotice, settings_file: Path | None) -> Path
         return None
     if notice.logo == DEFAULT_LOGO:
         return OPEN_SIDDUR_LOGO
-    base = Path(settings_file).resolve().parent if settings_file is not None else Path.cwd()
+    base = (
+        Path(settings_file).resolve().parent
+        if settings_file is not None
+        else Path.cwd()
+    )
     logo = (base / notice.logo).resolve()
     if not logo.is_file():
-        raise FileNotFoundError(f"distribution notice logo {notice.logo!r} not found at {logo}")
+        raise FileNotFoundError(
+            f"distribution notice logo {notice.logo!r} not found at {logo}"
+        )
     return logo
 
 

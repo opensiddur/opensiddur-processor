@@ -106,26 +106,20 @@ VERSE_PARTS: dict[tuple[str, int, int], tuple[tuple[str, dict[str, str]], ...]] 
     ),
     # Kiddush opens on the last two words of the sixth day rather than on the half-verse,
     # so that it does not begin with "and there was evening".
-    ("genesis", 1, 31): (
-        ("yom_hashishi", {"he": "יום הששי"}),
-    ),
+    ("genesis", 1, 31): (("yom_hashishi", {"he": "יום הששי"}),),
     # The Thirteen Attributes. They begin at the second יהוה — the first belongs to
     # "and the LORD passed by before him and proclaimed" — and end at ונקה, since
     # "he will by no means clear the guilty" is not among the attributes recited.
     # notzer_chesed bounds the prefix before venakeh, so an edition quoting both
     # clauses can mark each precisely rather than claiming the complete verse.
-    ("exodus", 34, 6): (
-        ("adonai_adonai", {"he": "יהוה יהוה אל"}),
-    ),
+    ("exodus", 34, 6): (("adonai_adonai", {"he": "יהוה יהוה אל"}),),
     ("exodus", 34, 7): (
         ("notzer_chesed", {"he": "נצר חסד"}),
         ("venakeh", {"he": "ונקה"}),
         ("lo_yenakeh", {"he": "לא ינקה"}),
     ),
     # The scroll-lifting formula appends only the closing words of this verse.
-    ("numbers", 9, 23): (
-        ("al_pi", {"he": "על פי יהוה ביד משה"}),
-    ),
+    ("numbers", 9, 23): (("al_pi", {"he": "על פי יהוה ביד משה"}),),
     # Entrance prayers quote these clauses without the rest of the verse.
     ("psalms", 39, 13): (
         ("shimah", {"he": "שמעה תפלתי"}),
@@ -225,8 +219,10 @@ _VERSE_MILESTONE_UNITS = _VERSE_TERMINATING_UNITS
 
 
 def _attributes(attrs: str) -> dict[str, str]:
-    return {m.group(1): m.group(3) if m.group(3) is not None else m.group(4)
-            for m in _ATTRIBUTE.finditer(attrs)}
+    return {
+        m.group(1): m.group(3) if m.group(3) is not None else m.group(4)
+        for m in _ATTRIBUTE.finditer(attrs)
+    }
 
 
 def _ends_a_word(match: re.Match[str]) -> bool:
@@ -247,9 +243,9 @@ def _ends_a_word(match: re.Match[str]) -> bool:
 class _Run:
     """One run of character data in the source, and where it came from."""
 
-    source: int      # offset of this run in the source text
-    offset: int      # offset of this run within the verse's assembled text
-    text: str        # the character data, exactly as it stands in the source
+    source: int  # offset of this run in the source text
+    offset: int  # offset of this run within the verse's assembled text
+    text: str  # the character data, exactly as it stands in the source
     # Where a boundary at this run's very start must go instead, when the run sits inside an
     # element that may not be split: the offset of that element's start tag. None otherwise.
     before: int | None = None
@@ -315,7 +311,9 @@ class _VerseText:
         )
 
 
-def _choice_extent(xml: str, choice_start: int, after_open_tag: int) -> tuple[int, int, int]:
+def _choice_extent(
+    xml: str, choice_start: int, after_open_tag: int
+) -> tuple[int, int, int]:
     """(end of the choice, start of its read text, end of its read text).
 
     A ketiv and a qere are two readings of one word, not two words: taking both would put the
@@ -405,10 +403,19 @@ def _verses(xml: str) -> list[_VerseText]:
                 choice_start, keep_start, keep_end = choice
                 keep = keep_start <= data_start < keep_end
                 splittable = False
-                before = choice_start if not runs or runs[-1].source < choice_start else None
+                before = (
+                    choice_start if not runs or runs[-1].source < choice_start else None
+                )
             if keep:
-                runs.append(_Run(source=data_start, offset=length, text=text,
-                                 before=before, splittable=splittable))
+                runs.append(
+                    _Run(
+                        source=data_start,
+                        offset=length,
+                        text=text,
+                        before=before,
+                        splittable=splittable,
+                    )
+                )
                 length += len(text)
 
         name = match.group("name")
@@ -417,8 +424,7 @@ def _verses(xml: str) -> list[_VerseText]:
 
         # Line and paragraph boundaries separate words without changing source text.
         # Inside a choice, only boundaries in the selected reading count.
-        if urn and (_ends_a_word(match) or
-                    (name == "tei:p" and match.group("close"))):
+        if urn and (_ends_a_word(match) or (name == "tei:p" and match.group("close"))):
             if choice is None or choice[1] <= match.start() < choice[2]:
                 breaks.append(length)
 
@@ -426,10 +432,12 @@ def _verses(xml: str) -> list[_VerseText]:
             if name == "tei:text":
                 in_text = True
             elif name == _CHOICE_TAG and choice is None:
-                end, keep_start, keep_end = _choice_extent(xml, match.start(), match.end())
+                end, keep_start, keep_end = _choice_extent(
+                    xml, match.start(), match.end()
+                )
                 choice = (match.start(), keep_start, keep_end)
                 skip_until = end
-                if _OPTION_TAG in xml[match.end():end]:
+                if _OPTION_TAG in xml[match.end() : end]:
                     variant = True
         elif match.group("close") and name == _CHOICE_TAG:
             choice = None
@@ -482,7 +490,9 @@ def _splice(xml: str, insertions: list[tuple[int, str]]) -> str:
 
 def _verse_urn_parts(corresp: str) -> tuple[str, int, int] | None:
     """(book, chapter, verse) from a verse milestone's URN, or None if it is not one."""
-    match = re.fullmatch(r"urn:x-opensiddur:text:bible:([^/]+)/(\d+)/(\d+)", corresp or "")
+    match = re.fullmatch(
+        r"urn:x-opensiddur:text:bible:([^/]+)/(\d+)/(\d+)", corresp or ""
+    )
     if match is None:
         return None
     return match.group(1), int(match.group(2)), int(match.group(3))
@@ -545,11 +555,14 @@ def insert_half_verses(xml: str, *, project: str = "") -> tuple[str, list[Unplac
             unplaceable.append(Unplaceable(urn=f"{verse.urn}/b", reason=str(error)))
             continue
 
-        insertions.append((verse.opens_at, _milestone_xml("half-verse", "a", f"{verse.urn}/a")))
+        insertions.append(
+            (verse.opens_at, _milestone_xml("half-verse", "a", f"{verse.urn}/a"))
+        )
         insertions.append((source, _milestone_xml("half-verse", "b", f"{verse.urn}/b")))
 
     logger.info(
-        "%s: divided %d verses at the etnachta%s", project or "sub-verse",
+        "%s: divided %d verses at the etnachta%s",
+        project or "sub-verse",
         len(insertions) // 2,
         f", {len(unplaceable)} not expressible" if unplaceable else "",
     )
@@ -557,7 +570,10 @@ def insert_half_verses(xml: str, *, project: str = "") -> tuple[str, list[Unplac
 
 
 def insert_verse_parts(
-    xml: str, *, language: str, project: str = "",
+    xml: str,
+    *,
+    language: str,
+    project: str = "",
 ) -> tuple[str, list[Unplaceable]]:
     """`xml` with the `verse-part` milestones `VERSE_PARTS` declares for `language`.
 
@@ -583,19 +599,27 @@ def insert_verse_parts(
         for name, incipit in declared:
             offset = _incipit_offset(verse, incipit)
             if offset is None:
-                unplaceable.append(Unplaceable(
-                    urn=f"{verse.urn}/{name}",
-                    reason=f"no word boundary in the verse begins {incipit!r}",
-                ))
+                unplaceable.append(
+                    Unplaceable(
+                        urn=f"{verse.urn}/{name}",
+                        reason=f"no word boundary in the verse begins {incipit!r}",
+                    )
+                )
                 continue
             try:
                 source = verse.source_offset(offset)
             except ValueError as error:
-                unplaceable.append(Unplaceable(urn=f"{verse.urn}/{name}", reason=str(error)))
+                unplaceable.append(
+                    Unplaceable(urn=f"{verse.urn}/{name}", reason=str(error))
+                )
                 continue
-            insertions.append((source, _milestone_xml("verse-part", name, f"{verse.urn}/{name}")))
+            insertions.append(
+                (source, _milestone_xml("verse-part", name, f"{verse.urn}/{name}"))
+            )
 
-    logger.info("%s: placed %d declared verse parts", project or "sub-verse", len(insertions))
+    logger.info(
+        "%s: placed %d declared verse parts", project or "sub-verse", len(insertions)
+    )
     return _splice(xml, insertions), unplaceable
 
 

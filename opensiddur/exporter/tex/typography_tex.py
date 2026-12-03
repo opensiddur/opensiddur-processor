@@ -1,4 +1,4 @@
-""" Translating typography settings into LuaLaTeX.
+"""Translating typography settings into LuaLaTeX.
 
 ``opensiddur/exporter/typography.py`` describes how a document should look in
 renderer-agnostic terms. This module turns that description into TeX for the
@@ -264,9 +264,14 @@ def documentclass_options(config: TypographyConfig) -> str:
 
 
 def _font_declaration(
-    command: str, options: str, names: list[str],
-    entries: list[FontFace] | None = None, selector: str = "",
-    *, at_compile_time: bool = False, optional: bool = False,
+    command: str,
+    options: str,
+    names: list[str],
+    entries: list[FontFace] | None = None,
+    selector: str = "",
+    *,
+    at_compile_time: bool = False,
+    optional: bool = False,
 ) -> list[str]:
     """Declare a font family, falling back through the chain if need be.
 
@@ -281,6 +286,7 @@ def _font_declaration(
     to TeX, and ``optional`` guards the last name too, declaring nothing when
     none is present — the class's own font then stands.
     """
+
     def declaration(index: int) -> str:
         result = f"{command}{options}{{{names[index]}}}"
         if entries is not None and entries[index].normal_size is not None:
@@ -315,13 +321,18 @@ _HEBREW_FONT_OPTIONS = "[Renderer=HarfBuzz,Script=Hebrew,BoldFont={*},AutoFakeBo
 def _fonts_section(config: TypographyConfig) -> list[str]:
     sized = any(
         entry.normal_size is not None
-        for spec in config.fonts.values() for entry in spec.entries
+        for spec in config.fonts.values()
+        for entry in spec.entries
     )
-    lines: list[str] = [
-        r"\makeatletter",
-        r"\newcommand{\OSRegisterFontSize}[2]{{#1\expandafter\xdef\csname OSnormal@\f@family\endcsname{#2}}}",
-        r"\makeatother",
-    ] if sized else []
+    lines: list[str] = (
+        [
+            r"\makeatletter",
+            r"\newcommand{\OSRegisterFontSize}[2]{{#1\expandafter\xdef\csname OSnormal@\f@family\endcsname{#2}}}",
+            r"\makeatother",
+        ]
+        if sized
+        else []
+    )
     for family, spec in sorted(config.fonts.items()):
         # A default the settings file did not name was never checked against the
         # installed fonts (TypographyConfig.apply_font_defaults), so TeX chooses.
@@ -331,13 +342,20 @@ def _fonts_section(config: TypographyConfig) -> list[str]:
             # fontspec otherwise shares NFSS identities for identical faces. Two
             # configured families may choose that same face at different sizes.
             identity = "OS" + family.encode("utf-8").hex()
-            options = (options[:-1] + "," if options else "[") + f"NFSSFamily={identity}]"
+            options = (
+                options[:-1] + "," if options else "["
+            ) + f"NFSSFamily={identity}]"
         if family == LATIN_FAMILY:
             # Without any of the default faces, the class's own font is the Latin one.
             lines.extend(
                 _font_declaration(
-                    r"\setmainfont", options, spec.names, spec.entries, r"\rmfamily",
-                    at_compile_time=default, optional=default,
+                    r"\setmainfont",
+                    options,
+                    spec.names,
+                    spec.entries,
+                    r"\rmfamily",
+                    at_compile_time=default,
+                    optional=default,
                 )
             )
         elif family == HEBREW_FAMILY:
@@ -345,8 +363,12 @@ def _fonts_section(config: TypographyConfig) -> list[str]:
             # declared whether or not any of its faces is present.
             lines.extend(
                 _font_declaration(
-                    r"\newfontfamily\hebrewfont", options, spec.names, spec.entries,
-                    r"\hebrewfont", at_compile_time=default,
+                    r"\newfontfamily\hebrewfont",
+                    options,
+                    spec.names,
+                    spec.entries,
+                    r"\hebrewfont",
+                    at_compile_time=default,
                 )
             )
             # Polyglossia expects \hebrewfontsf if anything uses \sffamily inside
@@ -355,8 +377,11 @@ def _fonts_section(config: TypographyConfig) -> list[str]:
         else:
             lines.extend(
                 _font_declaration(
-                    "\\newfontfamily\\" + _family_macro_name(family), options, spec.names,
-                    spec.entries, _font_command(family)
+                    "\\newfontfamily\\" + _family_macro_name(family),
+                    options,
+                    spec.names,
+                    spec.entries,
+                    _font_command(family),
                 )
             )
     if sized:
@@ -524,9 +549,11 @@ def _styles_section(config: TypographyConfig) -> list[str]:
     ):
         define(
             role,
-            lambda s, macro=macro: rf"\newcommand{{{macro}}}[1]{{"
-            + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
-            + "}",
+            lambda s, macro=macro: (
+                rf"\newcommand{{{macro}}}[1]{{"
+                + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
+                + "}"
+            ),
         )
 
     # A translated title, under the heading it translates. \par first, because it is a
@@ -543,16 +570,20 @@ def _styles_section(config: TypographyConfig) -> list[str]:
     # column and "TURES" under the Hebrew. The keep is not lost there: \OSKeepHeadBegin
     # tags both lines as heading, and the line-level keep holds them to what follows.
     # reledmac's own single stream copes with the penalty and keeps it.
-    lines.extend([
-        r"\makeatletter",
-        r"\newcommand{\OSheadNobreak}{\ifl@dpairing\else\nobreak\fi}",
-        r"\makeatother",
-    ])
+    lines.extend(
+        [
+            r"\makeatletter",
+            r"\newcommand{\OSheadNobreak}{\ifl@dpairing\else\nobreak\fi}",
+            r"\makeatother",
+        ]
+    )
     define(
         "heading_translation",
-        lambda s: r"\newcommand{\OSheadTranslation}[1]{\par\OSheadNobreak"
-        + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
-        + "}",
+        lambda s: (
+            r"\newcommand{\OSheadTranslation}[1]{\par\OSheadNobreak"
+            + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
+            + "}"
+        ),
     )
 
     # Title page: set outside all numbering, so real paragraphs are safe.
@@ -572,9 +603,11 @@ def _styles_section(config: TypographyConfig) -> list[str]:
     ):
         define(
             role,
-            lambda s, macro=macro: rf"\newcommand{{{macro}}}[1]{{"
-            + _block_paragraph(s, "#1", spacing)
-            + "}",
+            lambda s, macro=macro: (
+                rf"\newcommand{{{macro}}}[1]{{"
+                + _block_paragraph(s, "#1", spacing)
+                + "}"
+            ),
         )
 
     # Verse and chapter numbers force LTR: digits laid out in an RTL context
@@ -586,28 +619,37 @@ def _styles_section(config: TypographyConfig) -> list[str]:
     else:
         define(
             "verse_number",
-            lambda s: r"\newcommand{\vno}[1]{\if\relax\detokenize{#1}\relax\else\textsuperscript{{\textdir TLT"
-            r"\foreignlanguage{english}{" + tokens(s) + r"#1}}}\,\fi}",
+            lambda s: (
+                r"\newcommand{\vno}[1]{\if\relax\detokenize{#1}\relax\else\textsuperscript{{\textdir TLT"
+                r"\foreignlanguage{english}{" + tokens(s) + r"#1}}}\,\fi}"
+            ),
         )
     if markers.verse_numbers is not Visibility.HIDDEN:
         define(
             "verse_number",
-            lambda s: r"\newcommand{\vnoint}[1]{\textsuperscript{{\textdir TLT"
-            r"\foreignlanguage{english}{" + tokens(s) + r"#1}}}}",
+            lambda s: (
+                r"\newcommand{\vnoint}[1]{\textsuperscript{{\textdir TLT"
+                r"\foreignlanguage{english}{" + tokens(s) + r"#1}}}}"
+            ),
         )
     if markers.chapter_numbers is Visibility.HIDDEN:
         lines.append(r"\newcommand{\chno}[1]{}")
     else:
         define(
             "chapter_number",
-            lambda s: r"\newcommand{\chno}[1]{{" + tokens(s)
-            + r"{\textdir TLT\foreignlanguage{english}{#1}}}\,}",
+            lambda s: (
+                r"\newcommand{\chno}[1]{{"
+                + tokens(s)
+                + r"{\textdir TLT\foreignlanguage{english}{#1}}}\,}"
+            ),
         )
     define(
         "citation",
-        lambda s: r"\newcommand{\OScitation}[1]{"
-        + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
-        + "}",
+        lambda s: (
+            r"\newcommand{\OScitation}[1]{"
+            + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
+            + "}"
+        ),
     )
     define(
         "aliyah",
@@ -628,19 +670,24 @@ def _styles_section(config: TypographyConfig) -> list[str]:
     # the numeral system write the same macro, so they have to be combined.
     define(
         "section_separator",
-        lambda s: r"\newcommand{\OSSectionSeparatorStyle}[1]{"
-        + _display_block(s, "#1", spacing)
-        + "}",
+        lambda s: (
+            r"\newcommand{\OSSectionSeparatorStyle}[1]{"
+            + _display_block(s, "#1", spacing)
+            + "}"
+        ),
     )
     # A list label, like a heading, is paragraph content inside a \pstart, so it
     # takes inline alignment for the same reason the heading roles do: a block
     # environment's \par escapes reledmac's per-line capture.
     define(
         "list_label",
-        lambda s: r"\newcommand{\OSListLabelStyle}[1]{"
-        + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
-        + "}",
+        lambda s: (
+            r"\newcommand{\OSListLabelStyle}[1]{"
+            + _inline_aligned(s, r"{\normalfont" + tokens(s) + " #1}")
+            + "}"
+        ),
     )
+
     # Words inside running text: a group around the argument, nothing more. Not
     # \normalfont, because they inherit the text they sit in -- italic inside a bold
     # heading stays bold. The superscript's raise is the stylesheet's, around this.
@@ -660,8 +707,10 @@ def _styles_section(config: TypographyConfig) -> list[str]:
     # has no symbols, and \normalfont would only return to it.
     define(
         "scan_link",
-        lambda s: r"\newcommand{\OSScanLinkStyle}[1]{{\textdir TLT"
-        r"\foreignlanguage{english}{\normalfont" + tokens(s) + " #1}}}",
+        lambda s: (
+            r"\newcommand{\OSScanLinkStyle}[1]{{\textdir TLT"
+            r"\foreignlanguage{english}{\normalfont" + tokens(s) + " #1}}}"
+        ),
     )
     return lines
 
@@ -819,7 +868,9 @@ def _line_number_format_tex(config: TypographyConfig, uses_reledpar: bool) -> li
         lines.append(r"\renewcommand*{\linenumrep}[1]{\hbox{" + body + "}}")
     if uses_reledpar:
         lines.append(r"\renewcommand*{\linenumrepR}[1]{\hbox{" + body + "}}")
-        lines.append(r"\renewcommand*{\sublinenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}")
+        lines.append(
+            r"\renewcommand*{\sublinenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}"
+        )
     return [r"\makeatletter", *lines, r"\makeatother"] if lines else []
 
 
@@ -842,7 +893,9 @@ def _markers_section(config: TypographyConfig) -> list[str]:
         + "}}"
     )
     lines.append(
-        r"\newcommand{\OSCondEndInline}{" + (r"\unskip" if conditional.inline_close else "") + r"{\bfseries"
+        r"\newcommand{\OSCondEndInline}{"
+        + (r"\unskip" if conditional.inline_close else "")
+        + r"{\bfseries"
         + escape_tex(conditional.inline_close)
         + "}}"
     )
@@ -980,10 +1033,13 @@ def _scan_links_section(config: TypographyConfig, uses_reledpar: bool) -> list[s
         margin = _MIRRORED_LINE_NUMBER_MARGIN.get(margin, margin)
     side = rf"\OSScanLink@resolve{{{margin.value}}}"
     if uses_reledpar and config.parallel.layout is ParallelLayout.PAIRS:
-        side = (r"\ifl@dpairing\ifledRcol\OSScanLink@resolve{right}"
-                r"\else\OSScanLink@resolve{left}\fi\else" + side + r"\fi")
-    separation = (r"\dimexpr\linenumsep+2em\relax" if config.line_numbers.enabled
-                  else "1em")
+        side = (
+            r"\ifl@dpairing\ifledRcol\OSScanLink@resolve{right}"
+            r"\else\OSScanLink@resolve{left}\fi\else" + side + r"\fi"
+        )
+    separation = (
+        r"\dimexpr\linenumsep+2em\relax" if config.line_numbers.enabled else "1em"
+    )
     lines += [
         r"\usepackage{zref-savepos}",
         r"\usepackage{zref-abspage}",
@@ -1088,7 +1144,8 @@ def build_typography_preamble(
     ]
     sized = any(
         entry.normal_size is not None
-        for spec in config.fonts.values() for entry in spec.entries
+        for spec in config.fonts.values()
+        for entry in spec.entries
     )
     lines: list[str] = []
     for title, section in sections:
@@ -1097,6 +1154,8 @@ def build_typography_preamble(
             # All explicit style sizes originate in _size_command; mark them
             # absolute without changing legacy preambles or the support macros.
             if sized and title != "Fonts":
-                section = [line.replace(r"\fontsize{", r"\OSabsoluteSize{") for line in section]
+                section = [
+                    line.replace(r"\fontsize{", r"\OSabsoluteSize{") for line in section
+                ]
             lines.extend(section)
     return "\n".join(lines) + "\n" if lines else ""

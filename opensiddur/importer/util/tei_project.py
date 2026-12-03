@@ -49,21 +49,31 @@ def xml_id_ref(project_id: str, file_stem: str, fragment: str) -> str:
 
 
 def validate_and_write(
-    tei_content: str, file_name: str, project_dir: Path, *, keep_blank_text: bool = False,
+    tei_content: str,
+    file_name: str,
+    project_dir: Path,
+    *,
+    keep_blank_text: bool = False,
     keep_blank_text_in: Collection[str] = (),
 ) -> Path:
     """Validate, write, and validate again on disk. See :func:`prettify_xml` for
     ``keep_blank_text`` and ``keep_blank_text_in``."""
     out_path = project_dir / f"{file_name}.xml"
-    pretty_xml = prettify_xml(tei_content, remove_xml_declaration=True, keep_blank_text=keep_blank_text,
-                              keep_blank_text_in=keep_blank_text_in)
+    pretty_xml = prettify_xml(
+        tei_content,
+        remove_xml_declaration=True,
+        keep_blank_text=keep_blank_text,
+        keep_blank_text_in=keep_blank_text_in,
+    )
     is_valid, errors = validate(pretty_xml)
     if not is_valid:
         raise RuntimeError(f"JLPTEI validation failed for {file_name}: {errors}")
     out_path.write_text(pretty_xml, encoding="utf-8")
     is_valid_on_disk, disk_errors = validate(out_path)
     if not is_valid_on_disk:
-        raise RuntimeError(f"JLPTEI validation failed after write for {file_name}: {disk_errors}")
+        raise RuntimeError(
+            f"JLPTEI validation failed after write for {file_name}: {disk_errors}"
+        )
     return out_path
 
 
@@ -94,7 +104,9 @@ def prune_stale_files(project_dir: Path, written: set[str]) -> list[Path]:
     A leftover file from an earlier run is not harmless: it still validates, still carries the
     URNs it was written with, and so quietly duplicates them across the project.
     """
-    stale = [path for path in sorted(project_dir.glob("*.xml")) if path.stem not in written]
+    stale = [
+        path for path in sorted(project_dir.glob("*.xml")) if path.stem not in written
+    ]
     for path in stale:
         path.unlink()
     return stale

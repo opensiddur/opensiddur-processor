@@ -72,9 +72,7 @@ class BirnbaumDownloadTestCase(unittest.TestCase):
         source_patcher = patch.multiple(
             wikisource,
             fetch_contributors=MagicMock(side_effect=self.fake_fetch_contributors),
-            list_pages_with_prefix=MagicMock(
-                return_value=[FOUNDATION, REDIRECT_PAGE]
-            ),
+            list_pages_with_prefix=MagicMock(return_value=[FOUNDATION, REDIRECT_PAGE]),
             download_closure=MagicMock(side_effect=self.fake_download_closure),
         )
         for patcher in (scan_patcher, source_patcher):
@@ -223,7 +221,9 @@ class TestIncrementalUpdate(BirnbaumDownloadTestCase):
 
         self.run_download()
 
-        self.assertEqual((self.text_dir / "001.txt").read_text(encoding="utf-8"), "existing")
+        self.assertEqual(
+            (self.text_dir / "001.txt").read_text(encoding="utf-8"), "existing"
+        )
 
     def test_keeps_the_old_entry_and_records_the_new_one(self):
         self.seed_page(FIRST, "001", revid=111)
@@ -314,7 +314,9 @@ class TestSourceLayout(BirnbaumDownloadTestCase):
             / "קדיש.txt"
         )
         self.assertTrue(expected.is_file())
-        self.assertEqual(expected.read_text(encoding="utf-8"), SOURCE_WIKITEXT[FOUNDATION])
+        self.assertEqual(
+            expected.read_text(encoding="utf-8"), SOURCE_WIKITEXT[FOUNDATION]
+        )
 
     def test_credits_mirror_the_text_tree(self):
         self.run_download()
@@ -322,7 +324,9 @@ class TestSourceLayout(BirnbaumDownloadTestCase):
         self.assertTrue(
             (
                 wikisource.birnbaum_siddur_source_credits_directory(self.root)
-                / "אשכנז" / "דפי יסוד" / "קדיש.txt"
+                / "אשכנז"
+                / "דפי יסוד"
+                / "קדיש.txt"
             ).is_file()
         )
 
@@ -330,7 +334,10 @@ class TestSourceLayout(BirnbaumDownloadTestCase):
         self.run_download()
 
         self.assertTrue(
-            (wikisource.birnbaum_siddur_source_text_directory(self.root) / "index.txt").is_file()
+            (
+                wikisource.birnbaum_siddur_source_text_directory(self.root)
+                / "index.txt"
+            ).is_file()
         )
 
     def test_pages_outside_the_subtree_go_in_the_external_tree(self):
@@ -338,7 +345,8 @@ class TestSourceLayout(BirnbaumDownloadTestCase):
 
         expected = (
             wikisource.birnbaum_siddur_external_text_directory(self.root)
-            / "עשרת הדברות" / "ניקוד.txt"
+            / "עשרת הדברות"
+            / "ניקוד.txt"
         )
         self.assertTrue(expected.is_file())
 
@@ -349,7 +357,9 @@ class TestSourceLayout(BirnbaumDownloadTestCase):
 
         entry = self.read_manifest()["source_pages"][REDIRECT_PAGE]
         self.assertEqual(entry["redirect_target"], FOUNDATION)
-        self.assertIsNone(self.read_manifest()["source_pages"][FOUNDATION]["redirect_target"])
+        self.assertIsNone(
+            self.read_manifest()["source_pages"][FOUNDATION]["redirect_target"]
+        )
 
 
 class TestClosureBoundary(BirnbaumDownloadTestCase):
@@ -374,7 +384,9 @@ class TestStructure(BirnbaumDownloadTestCase):
     def test_records_the_sections_a_page_defines(self):
         self.run_download()
 
-        self.assertEqual(self.read_structure()["pages"][FOUNDATION]["defines"], [SECTION])
+        self.assertEqual(
+            self.read_structure()["pages"][FOUNDATION]["defines"], [SECTION]
+        )
 
     def test_records_what_the_scan_pages_transclude(self):
         # This is the link between printed pagination and liturgical text, and the
@@ -382,7 +394,9 @@ class TestStructure(BirnbaumDownloadTestCase):
         self.run_download()
 
         scan = self.read_structure()["pages"][TITLES[FIRST]]
-        self.assertEqual(scan["transcludes"], [{"title": FOUNDATION, "section": SECTION}])
+        self.assertEqual(
+            scan["transcludes"], [{"title": FOUNDATION, "section": SECTION}]
+        )
 
     def test_reports_references_that_resolve_to_nothing(self):
         self.assertEqual(self.run_download() and self.read_structure()["dangling"], [])
@@ -431,7 +445,9 @@ class TestCli(unittest.TestCase):
     def test_passes_the_contact_address_through(self):
         with patch.dict("os.environ", {}, clear=True):
             with patch.object(wikisource, "download_book") as download:
-                exit_code = main(["--contact-email", "example@opensiddur.org", "--dry-run"])
+                exit_code = main(
+                    ["--contact-email", "example@opensiddur.org", "--dry-run"]
+                )
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(download.call_args.args[0], "example@opensiddur.org")
