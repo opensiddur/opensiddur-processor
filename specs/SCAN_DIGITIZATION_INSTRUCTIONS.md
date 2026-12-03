@@ -549,3 +549,27 @@ and preserve the occurrence-specific evidence for both decisions.
   On narrow screens both headings must precede either column's preface.
   Exercise actual date-aware branches in the browser with a fixed time and
   place, separately from the volume's declared day and print defaults.
+
+
+### Complete fine-mark and range-layout checks
+
+- A blind transcription that omits a class of marks, such as metegs or
+  cantillation, does not independently verify that class. Complete an explicit
+  image comparison across the affected leaves, using enlarged word or half-line
+  crops and the authorized replacement reader when necessary. Keep qualified
+  or failed reviews alongside the supplement; do not relabel them as approval.
+- Preserve the distinction between a chapter opener and an empty scope
+  terminator before suppressing unprinted chapter numbers. A later bounded
+  Scripture quotation must not turn a terminator into a new chapter scope.
+- Inspect actual compiled range boundaries. A singleton verse can lose its
+  source line container even when a longer range from the same poem preserves
+  it. Supply a caller line group/line where necessary. Preserve explicit
+  untranslated rows rather than joining them to neighboring translations to
+  repair layout. A poetry flag alone is insufficient: check that the generated
+  line structure represents the poem, rather than one line containing the whole
+  work. Distinguish responsive logical verse lines from exact printed brickwork.
+- The shared page inventory takes zero-based `facing_leaf` input and derives
+  one-based `facing_scan_page` output. Record reciprocal source evidence, then
+  regenerate and inspect the derived map. An unrecognized correction key can
+  silently leave verified pairs unset. Keep metadata-only repairs to previously
+  accepted leaves explicit and separate from changes to their words.
