@@ -210,6 +210,17 @@ def main(argv=None):
                 str(args.project_directory),
             ]
         )
+    if (source / "batches/nishmat_s58_s101/encoding_recipe.json").exists():
+        from .continuation import main as build_continuation
+
+        build_continuation(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
     return 0
 
 

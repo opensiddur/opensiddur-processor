@@ -92,6 +92,10 @@ witnesses they describe.
   identities. Differences of edition, pointing or placement alone do not create
   new prayer identities. Reuse the canonical URN in `@corresp`; distinguish the
   publication through edition-qualified URNs.
+- Do not mint a duplicate text identity merely to improve a legacy canonical
+  URN's namespace. Record the existing registry status and providers. If a
+  coordinated rename is warranted, replace that identity and its providers
+  together; preserve the rationale for any user-directed legacy exception.
 - Shared identity does not authorize replacing this edition's wording with
   another edition's text. Record compatible external witnesses when a referenced
   text is not printed in the book.
@@ -106,6 +110,26 @@ witnesses they describe.
   extent. Omit Hebrew linkage words from English prayer text; use milestones
   for linkage and retain the cues in reading evidence. Split modules at genuine
   omissions so neighboring translations cannot drift into untranslated text.
+- Give responsive stanzas and each repeated response stable identities derived
+  from their textual occurrence, not positions in language-specific arrays.
+  A missing translated reader line must not shift later response identities or
+  discard an extant translated response. Verify the compiler extracts the reader
+  and response ranges separately, including their first words and page provenance.
+  Bound spoken text where adjacent milestones would otherwise leave only a text
+  tail for the range processor to extract.
+- A complete responsive poem can stay in one source file while its service spine
+  supplies shared stanza boundaries for paired rows. Check every row in both
+  languages, including longer translations and Hebrew-only cues. Do not mix
+  aligned and unaligned ranges in one row group or silently drop every part of
+  an aligned row in one language.
+- A printed condition label governs its complete passage, including consecutive
+  continuation files. Keep its scope open through those files when the condition
+  is identical; do not print the closing rule after the first fragment alone.
+  Keep scope markers outside sibling structural divisions.
+- Align bilingual range boundaries by textual extent, not each language's page
+  wrap. Preserve the original scan marker on any fragment moved into the coherent
+  continuation. A below-rule alternative does not justify aligning half a clause
+  against an unrelated translation; record how its documentary position is kept.
 - Leave missing English absent. Do not supply another translator, placeholder
   prayer text or empty counterpart merely to make parallel output symmetrical.
   When a later batch adds a translation of the same canonical text, recheck earlier
@@ -285,6 +309,12 @@ witnesses they describe.
   changing between columns and full width is not a source-page change. Test a
   Hebrew-only gap between bilingual passages, including an optional page change
   followed by a required return to the previous page.
+- When a physical page begins inside an optional clause, keep its marker at
+  that exact word boundary. Repeat the same page event after the condition where
+  necessary so unconditional following words retain their source when the clause
+  is omitted. Do not move the original marker beyond the optional words. A
+  resumption names the final page inside that scope, once; check true, false and
+  undecided output. Redundant visible backlinks remain the exporter's concern.
 - Use `typography.markers.scan_links.placement: margin` for marginal backlinks
   when desired. Check both PDF outer margins and HTML gutters, including RTL,
   LTR, narrow displays, link targets and annotation bounds. Preserve source
@@ -440,7 +470,16 @@ including full-width RTL paragraphs. Correct numbering and note order alone
 do not prove attachment. When the default interlinear placement drifts, test
 the existing `typography.notes.anchor: superscript` setting and independently
 review the rebuilt configured outputs before accepting them. Record the chosen
-book setting and preserve the rejected-output evidence.
+book setting and preserve the rejected-output evidence. A variant of a final
+word needs an anchor beside that word, rather than the containing paragraph's
+start. When using a literal anchor, match a complete printed word and reject
+absent or ambiguous occurrences; unprinted expansions and corrections are not
+additional printed occurrences. Check trailing spaces at conditional brackets
+in both PDF and HTML, including source page markers between the closer and the
+following word. A separating space can belong after the conditional closer but
+before the next canonical boundary: keeping it at the start of a separately
+transcluded part can indent a new PDF row after its margin source marker. Check
+both continuous prayer text and the independently selected parts.
 
 ### Dedicated readers before human pointing questions
 
