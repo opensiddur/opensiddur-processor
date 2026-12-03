@@ -263,6 +263,16 @@ witnesses they describe.
 - Preserve word boundaries across line breaks, except `break="no"`; do not add
   spaces inside a word or after a source maqaf. Verify quotation and verse
   boundaries without destroying coherent stanza alignment.
+- A milestone range can extract words without their source paragraph wrapper.
+  When a service recites that range as a complete paragraph, supply the paragraph
+  at the caller; verify that consecutive works remain separate in both monolingual
+  and parallel exports. Do not add nested source paragraphs to solve a caller issue.
+- Check the paragraph direction of foreign-language conditional rubrics, not only
+  their inline language spans. A block instruction needs its own paragraph direction;
+  a rubric inside running text remains inline.
+- Check apparent punctuation-spacing defects against the source before normalizing
+  them. A gap printed before a period may be documentary typography rather than an
+  exporter-inserted space; record the image evidence and preserve the reading.
 - Carry page-marker-only fragments into the next non-empty fragment in the
   same column while preserving order, facsimile identity and conditional scope.
   Do not discard leading markers or manufacture empty parallel rows. A marker

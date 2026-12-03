@@ -29,7 +29,7 @@ and per-batch checklists; no historical plan grants acceptance.
 - [x] Inventory all 703 scans with shared scan/Archive utilities.
 - [x] Cache scans1–28 and preflight images outside Git.
 - [x] Accept front matter scans1–4 as coherent preliminary unit.
-- [ ] Accept opening morning preparation scans5–25, before Barukh Sheamar.
+- [x] Accept opening morning preparation scans5–25, before Barukh Sheamar.
 - [ ] Survey subsequent large coherent batches from their actual page boundaries.
 
 For every batch, complete and record:
@@ -53,3 +53,13 @@ For every batch, complete and record:
 Do not count partial excerpts or drafts as accepted scans. Do not fill translation
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
+
+Current accepted coverage: physical scans1–25 of703; next scan26 begins Barukh
+Sheamar. Morning source review includes the exact human-confirmed attribution
+“תפלת רבי נחוניא בן הקנה.” Final presentation fixes retain complete stanza
+alignment and supply place-level paragraphs around Eizehu/Middot range calls.
+Scans20–25 remain Hebrew-only; missing English is not filled. Source typography
+includes the printed spaces before the periods on scans11 and13.
+Acceptance evidence and all gates are in batches/morning_s5_s25; final proofs
+depend on isolated exporter PR365 (commit7dd9499). Complete/expanded Shacharit
+remains outside this opening batch's accepted scope.

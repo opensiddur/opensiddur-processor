@@ -188,6 +188,17 @@ def main(argv=None):
     ]
     for path in write_documents(targets, validator=validate):
         print(path)
+    if (source / "batches/morning_s5_s25/encoding_recipe.json").exists():
+        from .morning import main as build_morning
+
+        build_morning(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
     return 0
 
 
