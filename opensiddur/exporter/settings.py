@@ -1,4 +1,4 @@
-""" Exporter settings management utilities. """
+"""Exporter settings management utilities."""
 
 from pathlib import Path
 from typing import Literal
@@ -59,7 +59,9 @@ def _validate_project_list(
 ) -> list[str]:
     """Validate a list of projects."""
     if project_directory is None:
-        project_directory = PROJECT_DIRECTORY  # looked up at call time so tests can patch it
+        project_directory = (
+            PROJECT_DIRECTORY  # looked up at call time so tests can patch it
+        )
     for project in project_list:
         if not (project_directory / project).exists():
             raise ValueError(f"Project {project} does not exist")
@@ -95,6 +97,7 @@ class Prioritizations(BaseModel):
     def validate_instructions(cls, v: list[str], info: ValidationInfo) -> list[str]:
         return _validate_projects(v, info)
 
+
 class ParallelConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -108,23 +111,24 @@ class ParallelConfig(BaseModel):
 
 
 class PrintOnceSettings(BaseModel):
-    """ Annotation types printed only the first time the book reaches them.
+    """Annotation types printed only the first time the book reaches them.
 
     Each flag governs the notes whose @type has the same name. Instructions and
     citations belong to every occurrence of their text and cannot be listed.
     """
+
     model_config = ConfigDict(extra="forbid")
 
     commentary: bool = False
     editorial: bool = False
 
     def note_types(self) -> set[str]:
-        """ The note @type values that are printed once. """
+        """The note @type values that are printed once."""
         return {note_type for note_type, once in self.model_dump().items() if once}
 
 
 class BookTarget(BaseModel):
-    """ The book a settings file formats: the root file it is compiled from.
+    """The book a settings file formats: the root file it is compiled from.
 
     A settings file that names its book can be compiled without -p/-f, and is what the
     release builds into a book (see opensiddur.exporter.books).
@@ -210,12 +214,14 @@ _LOGO_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 def _no_blank_lines(lines: list[str]) -> list[str]:
     if any(not line.strip() for line in lines):
-        raise ValueError("a notice's lines must not be blank: to leave the notice out, use `none`")
+        raise ValueError(
+            "a notice's lines must not be blank: to leave the notice out, use `none`"
+        )
     return lines
 
 
 class DistributionNotice(BaseModel):
-    """ Who distributes the book, set on the verso of the title page.
+    """Who distributes the book, set on the verso of the title page.
 
     A book with no title page has it on a page of its own at the start of the front matter.
     """
@@ -252,13 +258,15 @@ class DistributionNotice(BaseModel):
                 f"logo {v!r} must be `default`, `none` or a {', '.join(_LOGO_SUFFIXES)} file"
             )
         if unsafe := sorted(TEX_UNSAFE_PATH_CHARACTERS.intersection(v)):
-            raise ValueError(f"logo {v!r} has characters TeX cannot take in a file name: "
-                             f"{' '.join(unsafe)}")
+            raise ValueError(
+                f"logo {v!r} has characters TeX cannot take in a file name: "
+                f"{' '.join(unsafe)}"
+            )
         return v
 
 
 class BackNotice(BaseModel):
-    """ A statement on the book's last page, after the colophon, one for each kind of book.
+    """A statement on the book's last page, after the colophon, one for each kind of book.
 
     Each is a list of statements, set as a bulleted list; `_words_` are emphasised.
     """
@@ -297,7 +305,7 @@ _GENIZAH_STATEMENT = (
 
 
 class DistributionSettings(BaseModel):
-    """ Who distributes the book, and how to treat it once read.
+    """Who distributes the book, and how to treat it once read.
 
     Either part is `none` to leave it out.
     """
@@ -310,7 +318,7 @@ class DistributionSettings(BaseModel):
 
 
 class SettingsYaml(BaseModel):
-    """ A settings file, whole.
+    """A settings file, whole.
 
     Unknown keys are refused at every level: a mistyped setting that is quietly
     ignored produces a document that is missing what was asked for, with nothing
@@ -335,12 +343,16 @@ class SettingsYaml(BaseModel):
     parallel: ParallelConfig | None = None
     readings: ReadingSettings = Field(default_factory=ReadingSettings)
     typography: TypographyConfig = Field(default_factory=TypographyConfig)
-    declarations: dict[str, dict[str, DeclarationFeatureValue]] = Field(default_factory=dict)
+    declarations: dict[str, dict[str, DeclarationFeatureValue]] = Field(
+        default_factory=dict
+    )
     electronic: ElectronicSettings = Field(default_factory=ElectronicSettings)
     distribution: DistributionSettings = Field(default_factory=DistributionSettings)
     # The forms a release builds this book in: `html`, the electronic book, and `pdf`, the
     # printed one. A book read only on a device, its day chosen there, lists just `html`.
-    formats: list[Literal["html", "pdf"]] = Field(default_factory=lambda: ["html", "pdf"])
+    formats: list[Literal["html", "pdf"]] = Field(
+        default_factory=lambda: ["html", "pdf"]
+    )
 
     @field_validator("requires_processor")
     @classmethod
@@ -353,22 +365,27 @@ class SettingsYaml(BaseModel):
             raise ValueError(
                 f"this settings file requires opensiddur-processor {v}, and this "
                 "opensiddur-processor is not installed, so its version is unknown "
-                "(uv sync installs it)")
+                "(uv sync installs it)"
+            )
         if not satisfies(v, installed):
             raise ValueError(
                 f"this settings file requires opensiddur-processor {v}; this is {installed}. "
                 "Build it with a later processor (in a checkout of main, `uv sync` updates "
-                "the version installed)")
+                "the version installed)"
+            )
         return v
 
     @model_validator(mode="after")
     def validate_scan_viewer_has_links(self) -> "SettingsYaml":
-        if (self.electronic.scan_viewer != "off"
-                and self.typography.markers.scan_links.placement is ScanLinkPlacement.NONE):
+        if (
+            self.electronic.scan_viewer != "off"
+            and self.typography.markers.scan_links.placement is ScanLinkPlacement.NONE
+        ):
             raise ValueError(
                 "electronic.scan_viewer opens the links to the scans, and "
                 "typography.markers.scan_links.placement is `none`, so there are none to "
-                "open. Set a placement (inline or margin), or leave the viewer off.")
+                "open. Set a placement (inline or margin), or leave the viewer off."
+            )
         return self
 
     @field_validator("formats")
@@ -402,13 +419,14 @@ class SettingsYaml(BaseModel):
             raise ValueError("; ".join(problems))
         return v
 
+
 def read_settings(
     settings_file: Path,
     project_directory: Path | None = None,
     resolve_fonts: bool = True,
     check_projects: bool = True,
 ) -> SettingsYaml:
-    """ Read and validate a settings file, without loading it into linear data. """
+    """Read and validate a settings file, without loading it into linear data."""
     with open(settings_file, encoding="utf-8") as f:
         data = yaml.safe_load(f)
     return validate_settings(data, project_directory, resolve_fonts, check_projects)
@@ -420,7 +438,7 @@ def validate_settings(
     resolve_fonts: bool = True,
     check_projects: bool = True,
 ) -> SettingsYaml:
-    """ Validate a settings file's contents, as YAML has read them.
+    """Validate a settings file's contents, as YAML has read them.
 
     ``resolve_fonts=False`` skips checking that the font chains it names are installed
     here — for a reader that never selects a font, such as the compiler.
@@ -442,7 +460,7 @@ def load_settings(
     linear_data: LinearData | None = None,
     project_directory: Path | None = None,
 ) -> LinearData:
-    """ Load settings into linear data from a YAML file. """
+    """Load settings into linear data from a YAML file."""
     project_directory = Path(project_directory or PROJECT_DIRECTORY).resolve()
     # The compiler typesets nothing, so whether this machine has a font is the output
     # stage's question, asked there (an electronic book never asks it at all).
@@ -469,7 +487,8 @@ def load_settings(
             # not override them, any more than it would in print.
             entries = [
                 entry.model_copy(update={"value": Undefined})
-                if is_reader_supplied(entry.fs_type) else entry
+                if is_reader_supplied(entry.fs_type)
+                else entry
                 for entry in entries
             ]
         CompilerProcessor.load_init_settings(linear_data, entries)
@@ -484,7 +503,7 @@ def load_default_settings(
     linear_data: LinearData | None = None,
     project_directory: Path | None = None,
 ) -> LinearData:
-    """ Load default settings into linear data. """
+    """Load default settings into linear data."""
     project_directory = Path(project_directory or PROJECT_DIRECTORY).resolve()
     linear_data = linear_data or get_linear_data()
     _apply_project_directory(linear_data, project_directory)

@@ -30,16 +30,26 @@ class TestBcp47(unittest.TestCase):
 class TestHeaders(unittest.TestCase):
     def test_role_and_language(self) -> None:
         self.assertEqual(language_from_header("Source (Hebrew)"), ("source", "he"))
-        self.assertEqual(language_from_header("Translation (English)"), ("translation", "en"))
+        self.assertEqual(
+            language_from_header("Translation (English)"), ("translation", "en")
+        )
 
     def test_romanized_language_is_latin_script(self) -> None:
-        self.assertEqual(language_from_header("Transliteration (romanized Hebrew)"), ("transliteration", "he-Latn"))
+        self.assertEqual(
+            language_from_header("Transliteration (romanized Hebrew)"),
+            ("transliteration", "he-Latn"),
+        )
 
     def test_transliteration_is_latin_whatever_the_header_says(self) -> None:
-        self.assertEqual(language_from_header("Transliteration (Ge’ez)"), ("transliteration", "gez-Latn"))
+        self.assertEqual(
+            language_from_header("Transliteration (Ge’ez)"),
+            ("transliteration", "gez-Latn"),
+        )
 
     def test_transliteration_headed_english_names_no_language(self) -> None:
-        self.assertEqual(language_from_header("Transliteration (English)"), ("transliteration", ""))
+        self.assertEqual(
+            language_from_header("Transliteration (English)"), ("transliteration", "")
+        )
 
     def test_reversed_header(self) -> None:
         self.assertEqual(language_from_header("Yiddish (source)"), ("source", "yi"))
@@ -49,10 +59,14 @@ class TestHeaders(unittest.TestCase):
 
     def test_typos_in_the_role(self) -> None:
         self.assertEqual(language_from_header("Souce (Hebrew)"), ("source", "he"))
-        self.assertEqual(language_from_header("Tranlsation (English)"), ("translation", "en"))
+        self.assertEqual(
+            language_from_header("Tranlsation (English)"), ("translation", "en")
+        )
 
     def test_contribute_column(self) -> None:
-        self.assertEqual(language_from_header("Contribute a translation"), ("contribute", ""))
+        self.assertEqual(
+            language_from_header("Contribute a translation"), ("contribute", "")
+        )
 
 
 class TestSameLanguage(unittest.TestCase):

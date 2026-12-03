@@ -64,11 +64,15 @@ REPOSITORY = "bdenckla/MAM-basics"
 COMMIT = "632ff4b65aac33436e8fb96281b798d774c5e092"
 PLUS_PATH = "MAM-parsed/plus"
 LICENSE_PATH = "MAM-parsed/LICENSE.md"
-DOCUMENTATION_URL = "https://bdenckla.github.io/MAM-basics/MAM-parsed/plus/html/mpplus.html"
+DOCUMENTATION_URL = (
+    "https://bdenckla.github.io/MAM-basics/MAM-parsed/plus/html/mpplus.html"
+)
 
 API_URL = "https://api.github.com"
 RAW_URL = "https://raw.githubusercontent.com"
-USER_AGENT = "OpenSiddur-Processor/1.0 (https://github.com/opensiddur/opensiddur-processor)"
+USER_AGENT = (
+    "OpenSiddur-Processor/1.0 (https://github.com/opensiddur/opensiddur-processor)"
+)
 #: The longest wait, in seconds, that the downloader sleeps through when GitHub asks it to
 #: wait; a longer one fails the download at once, saying when to try again.
 MAX_WAIT = 60.0
@@ -90,7 +94,9 @@ def _rate_limited(response: requests.Response) -> bool:
     primary one with ``X-RateLimit-Remaining: 0``.
     """
     headers = response.headers
-    return bool(headers.get("Retry-After")) or headers.get("X-RateLimit-Remaining") == "0"
+    return (
+        bool(headers.get("Retry-After")) or headers.get("X-RateLimit-Remaining") == "0"
+    )
 
 
 def _retry_delay(response: requests.Response, attempt: int, now: float) -> float:
@@ -105,11 +111,13 @@ def _retry_delay(response: requests.Response, attempt: int, now: float) -> float
     try:
         if headers.get("Retry-After"):
             return max(0.0, float(headers["Retry-After"]))
-        if headers.get("X-RateLimit-Remaining") == "0" and headers.get("X-RateLimit-Reset"):
+        if headers.get("X-RateLimit-Remaining") == "0" and headers.get(
+            "X-RateLimit-Reset"
+        ):
             return max(0.0, float(headers["X-RateLimit-Reset"]) - now)
     except ValueError:
         logger.debug("Ignoring an uninterpretable retry header in %r", dict(headers))
-    return float(2 ** attempt)
+    return float(2**attempt)
 
 
 def _rate_limit_reset(response: requests.Response) -> str:
@@ -129,10 +137,16 @@ class Client:
     ``X-RateLimit-Reset``, until when.
     """
 
-    def __init__(self, session: requests.Session | None = None, *, retries: int = 4,
-                 timeout: float = 60.0, max_wait: float = MAX_WAIT,
-                 sleep: Callable[[float], None] = time.sleep,
-                 clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        *,
+        retries: int = 4,
+        timeout: float = 60.0,
+        max_wait: float = MAX_WAIT,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self.session = session or requests.Session()
         # Assigned, not set by default: a requests session already has a User-Agent of its own.
         self.session.headers["User-Agent"] = USER_AGENT
@@ -146,7 +160,7 @@ class Client:
         headers = {"Accept": accept} if accept else {}
         problem = ""
         for attempt in range(self.retries):
-            delay = float(2 ** attempt)
+            delay = float(2**attempt)
             try:
                 response = self.session.get(url, headers=headers, timeout=self.timeout)
                 status = response.status_code
@@ -164,15 +178,24 @@ class Client:
                         raise DownloadError(
                             f"GET {url}: HTTP {status}: {who} asks for a wait of {delay:.0f} s"
                             f"{_rate_limit_reset(response)}, more than the {self.max_wait:.0f} s "
-                            "the downloader waits; try again then")
+                            "the downloader waits; try again then"
+                        )
             except requests.RequestException as exc:
                 problem = str(exc) or type(exc).__name__
             # No wait after the last attempt: nothing follows it.
             if attempt + 1 < self.retries:
-                logger.warning("GET %s: %s; retrying in %.0f s (attempt %d of %d)",
-                               url, problem, delay, attempt + 1, self.retries)
+                logger.warning(
+                    "GET %s: %s; retrying in %.0f s (attempt %d of %d)",
+                    url,
+                    problem,
+                    delay,
+                    attempt + 1,
+                    self.retries,
+                )
                 self.sleep(delay)
-        raise DownloadError(f"GET {url} failed after {self.retries} attempts: {problem}")
+        raise DownloadError(
+            f"GET {url} failed after {self.retries} attempts: {problem}"
+        )
 
     def get_json(self, url: str) -> Any:
         return json.loads(self.get_bytes(url, accept="application/vnd.github+json"))
@@ -183,7 +206,11 @@ def resolve_commit(client: Client, ref: str) -> str:
     if _FULL_SHA.fullmatch(ref):
         return ref
     url = f"{API_URL}/repos/{REPOSITORY}/commits/{quote(ref, safe='')}"
-    sha = client.get_bytes(url, accept="application/vnd.github.sha").decode("ascii").strip()
+    sha = (
+        client.get_bytes(url, accept="application/vnd.github.sha")
+        .decode("ascii")
+        .strip()
+    )
     if not _FULL_SHA.fullmatch(sha):
         raise DownloadError(f"{url} did not give a commit SHA: {sha!r}")
     return sha
@@ -200,7 +227,9 @@ def git_blob_sha(data: bytes) -> str:
 
 def _listing(client: Client, commit: str, directory: str) -> dict[str, dict[str, Any]]:
     """The files of a repository directory at a commit, by name: each with size and blob SHA."""
-    entries = client.get_json(f"{API_URL}/repos/{REPOSITORY}/contents/{quote(directory)}?ref={commit}")
+    entries = client.get_json(
+        f"{API_URL}/repos/{REPOSITORY}/contents/{quote(directory)}?ref={commit}"
+    )
     if not isinstance(entries, list):
         raise DownloadError(f"{directory} at {commit} is not a directory")
     return {entry["name"]: entry for entry in entries if entry.get("type") == "file"}
@@ -274,25 +303,35 @@ def download(
     data_dir = miqra_al_pi_hamasorah_data_directory(sourcetexts_root)
     plus_dir = miqra_al_pi_hamasorah_plus_directory(sourcetexts_root)
     if dry_run:
-        logger.info("Would download %s and %s of %s at %s into %s",
-                    PLUS_PATH, LICENSE_PATH, REPOSITORY, commit, data_dir)
+        logger.info(
+            "Would download %s and %s of %s at %s into %s",
+            PLUS_PATH,
+            LICENSE_PATH,
+            REPOSITORY,
+            commit,
+            data_dir,
+        )
         return DownloadResult(commit)
 
     client = client or Client()
     sha = resolve_commit(client, commit)
     manifest = load_manifest(data_dir)
     if (data_dir / "sheets").exists():
-        logger.warning("%s holds the retired Google Sheet export, which the importer no longer "
-                       "reads and whose manifest.json the first download replaces; it is left "
-                       "for the maintainer to remove in the sourcetexts commit that adds the "
-                       "download", data_dir / "sheets")
+        logger.warning(
+            "%s holds the retired Google Sheet export, which the importer no longer "
+            "reads and whose manifest.json the first download replaces; it is left "
+            "for the maintainer to remove in the sourcetexts commit that adds the "
+            "download",
+            data_dir / "sheets",
+        )
     if manifest.get("commit") == sha and _intact(data_dir, manifest):
         logger.info("MAM-parsed plus at %s is already downloaded", sha)
         return DownloadResult(sha)
 
     result = DownloadResult(sha)
     plus_listing = {
-        name: entry for name, entry in _listing(client, sha, PLUS_PATH).items()
+        name: entry
+        for name, entry in _listing(client, sha, PLUS_PATH).items()
         if name.endswith(".json")
     }
     if not plus_listing:
@@ -302,8 +341,10 @@ def download(
     if licence_listed is None:
         raise DownloadError(f"no {LICENSE_PATH} at {sha}")
 
-    downloads = [(f"{PLUS_PATH}/{name}", f"{plus_dir.name}/{name}", entry)
-                 for name, entry in sorted(plus_listing.items())]
+    downloads = [
+        (f"{PLUS_PATH}/{name}", f"{plus_dir.name}/{name}", entry)
+        for name, entry in sorted(plus_listing.items())
+    ]
     downloads.append((LICENSE_PATH, LICENSE_NAME, licence_listed))
     contents: list[tuple[str, bytes]] = []
     entries = []
@@ -311,12 +352,14 @@ def download(
         logger.info("Downloading %s", remote_path)
         data = _fetch(client, sha, remote_path, listed)
         contents.append((local_path, data))
-        entries.append({
-            "path": local_path,
-            "url": raw_url(sha, remote_path),
-            "bytes": len(data),
-            "sha256": file_sha256(data),
-        })
+        entries.append(
+            {
+                "path": local_path,
+                "url": raw_url(sha, remote_path),
+                "bytes": len(data),
+                "sha256": file_sha256(data),
+            }
+        )
 
     # Every file has been fetched and checked before any is written, and the manifest is
     # written last: a download that fails leaves the previous one and its manifest as they were.
@@ -329,7 +372,9 @@ def download(
     for entry in _recorded_files(manifest):
         stale = data_dir / entry["path"]
         if entry["path"] not in kept and stale.is_file():
-            logger.info("Deleting %s, which MAM-parsed plus at %s does not have", stale, sha)
+            logger.info(
+                "Deleting %s, which MAM-parsed plus at %s does not have", stale, sha
+            )
             stale.unlink()
             result.deleted.append(entry["path"])
 
@@ -384,9 +429,11 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     result = download(args.sourcetexts_root, commit=args.commit, dry_run=args.dry_run)
     if not args.dry_run:
-        print(f"{REPOSITORY} at {result.commit}: fetched {result.fetched or 'nothing'}; "
-              f"deleted {result.deleted or 'nothing'}; "
-              f"manifest {'written' if result.manifest_written else 'unchanged'}")
+        print(
+            f"{REPOSITORY} at {result.commit}: fetched {result.fetched or 'nothing'}; "
+            f"deleted {result.deleted or 'nothing'}; "
+            f"manifest {'written' if result.manifest_written else 'unchanged'}"
+        )
     return 0
 
 

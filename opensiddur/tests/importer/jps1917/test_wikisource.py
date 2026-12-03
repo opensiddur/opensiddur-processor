@@ -95,9 +95,7 @@ class JpsDownloadTestCase(unittest.TestCase):
             (self.credits_dir / f"{key}.txt").write_text("Outlier59", encoding="utf-8")
             pages[key] = {"revid": self.revids[TITLES[number]]}
         self.manifest_file.parent.mkdir(parents=True, exist_ok=True)
-        self.manifest_file.write_text(
-            json.dumps({"pages": pages}), encoding="utf-8"
-        )
+        self.manifest_file.write_text(json.dumps({"pages": pages}), encoding="utf-8")
 
 
 class TestFirstRun(JpsDownloadTestCase):

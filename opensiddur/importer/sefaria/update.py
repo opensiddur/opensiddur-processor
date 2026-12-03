@@ -91,7 +91,13 @@ class Changes:
 
     @property
     def needs_review(self) -> bool:
-        return bool(self.curated or self.resegmented or self.added or self.removed or self.metadata)
+        return bool(
+            self.curated
+            or self.resegmented
+            or self.added
+            or self.removed
+            or self.metadata
+        )
 
     @property
     def failed(self) -> bool:
@@ -102,20 +108,36 @@ class Changes:
         return bool(self.text_changed) or self.needs_review
 
 
-def _curated_notes(path: str, a: dict[str, Any], b: dict[str, Any],
-                   corrections: list[SegmentCorrection], decision: LeafDecision | None) -> list[str]:
+def _curated_notes(
+    path: str,
+    a: dict[str, Any],
+    b: dict[str, Any],
+    corrections: list[SegmentCorrection],
+    decision: LeafDecision | None,
+) -> list[str]:
     """What curated data a changed leaf's new text may have made stale: a correction of a version
     that changed, or a decision whose ``as_of`` hashes are not the new leaf's."""
-    notes = [f"misprint correction ({c.lang} {c.segment}: {c.sic!r})" for c in corrections
-             if c.leaf == path and a[c.lang] != b[c.lang]]
-    if decision is not None and (decision.he_hash, decision.en_hash) != (b["he"], b["en"]):
+    notes = [
+        f"misprint correction ({c.lang} {c.segment}: {c.sic!r})"
+        for c in corrections
+        if c.leaf == path and a[c.lang] != b[c.lang]
+    ]
+    if decision is not None and (decision.he_hash, decision.en_hash) != (
+        b["he"],
+        b["en"],
+    ):
         notes.append("alignment decision")
     return notes
 
 
-def classify(work: str, before: dict[str, Any], after: dict[str, Any], *,
-             corrections: list[SegmentCorrection] | None = None,
-             decisions: dict[str, LeafDecision] | None = None) -> Changes:
+def classify(
+    work: str,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    *,
+    corrections: list[SegmentCorrection] | None = None,
+    decisions: dict[str, LeafDecision] | None = None,
+) -> Changes:
     """``corrections`` and ``decisions`` are the work's entries in ``corrections.yaml`` and
     ``alignment_decisions.yaml``."""
     changes = Changes(work)
@@ -133,14 +155,19 @@ def classify(work: str, before: dict[str, Any], after: dict[str, Any], *,
         if (a["he_segments"], a["en_segments"]) != (b["he_segments"], b["en_segments"]):
             changes.resegmented.append(path)
         elif (a["he"], a["en"]) != (b["he"], b["en"]):
-            (changes.curated if path in changes.notes else changes.text_changed).append(path)
+            (changes.curated if path in changes.notes else changes.text_changed).append(
+                path
+            )
         else:
             changes.unchanged.append(path)
     changes.removed = [path for path in old if path not in new]
     old_files, new_files = before.get("files", {}), after.get("files", {})
     for name in ("he.json", "en.json"):
         for key in METADATA_FIELDS:
-            was, now = old_files.get(name, {}).get(key), new_files.get(name, {}).get(key)
+            was, now = (
+                old_files.get(name, {}).get(key),
+                new_files.get(name, {}).get(key),
+            )
             if old_files and was != now:
                 changes.metadata.append(f"{name} {key}: {was!r} -> {now!r}")
     return changes
@@ -152,7 +179,10 @@ def committed_manifest(directory: Path) -> dict[str, Any]:
     try:
         text = subprocess.run(
             ["git", "-C", str(directory), "show", f"HEAD:./{MANIFEST_NAME}"],
-            check=True, capture_output=True, text=True).stdout
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
         return {}
     return json.loads(text)
@@ -165,34 +195,58 @@ def report(all_changes: list[Changes], converted: dict[str, str]) -> str:
         if not changes.changed:
             lines += ["No leaf changed.", ""]
             continue
-        for title, paths in (("Text changed (reconverted)", changes.text_changed),
-                             ("Text changed where a misprint correction or alignment decision "
-                              "applies (review before converting)", changes.curated),
-                             ("Resegmented (review alignment and phrase numbers)", changes.resegmented),
-                             ("Added (place in the structure table)", changes.added),
-                             ("Removed", changes.removed),
-                             ("Version metadata changed (decide before converting)", changes.metadata)):
+        for title, paths in (
+            ("Text changed (reconverted)", changes.text_changed),
+            (
+                "Text changed where a misprint correction or alignment decision "
+                "applies (review before converting)",
+                changes.curated,
+            ),
+            ("Resegmented (review alignment and phrase numbers)", changes.resegmented),
+            ("Added (place in the structure table)", changes.added),
+            ("Removed", changes.removed),
+            ("Version metadata changed (decide before converting)", changes.metadata),
+        ):
             if paths:
                 lines.append(f"### {title}")
-                lines += [f"- {p}" + (f" ({changes.notes[p]})" if p in changes.notes else "")
-                          for p in paths]
+                lines += [
+                    f"- {p}" + (f" ({changes.notes[p]})" if p in changes.notes else "")
+                    for p in paths
+                ]
                 lines.append("")
         if changes.error:
             lines += ["Not converted:", "", "```", changes.error, "```", ""]
         else:
-            lines += [converted.get(changes.work, "Not converted: review the changes above first."), ""]
+            lines += [
+                converted.get(
+                    changes.work, "Not converted: review the changes above first."
+                ),
+                "",
+            ]
     return "\n".join(lines)
 
 
-def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bool = True,
-           client: Client | None = None, convert: bool = True,
-           output_directory: Path = OUTPUT_DIRECTORY, corrections_path: Path | None = None,
-           decisions_path: Path | None = None) -> tuple[list[Changes], Path]:
-    befores = {work.key: committed_manifest(work.data_directory(sourcetexts_root))
-               or load_manifest(work.data_directory(sourcetexts_root)) for work in works}
+def update(
+    works: list[Work],
+    *,
+    sourcetexts_root: Path | None = None,
+    fetch: bool = True,
+    client: Client | None = None,
+    convert: bool = True,
+    output_directory: Path = OUTPUT_DIRECTORY,
+    corrections_path: Path | None = None,
+    decisions_path: Path | None = None,
+) -> tuple[list[Changes], Path]:
+    befores = {
+        work.key: committed_manifest(work.data_directory(sourcetexts_root))
+        or load_manifest(work.data_directory(sourcetexts_root))
+        for work in works
+    }
     if fetch:
         download(works, client or Client(), sourcetexts_root)
-    corrections = load_corrections(corrections_path) if corrections_path else load_corrections()
+    corrections = (
+        load_corrections(corrections_path) if corrections_path else load_corrections()
+    )
     decisions = load_decisions(decisions_path) if decisions_path else load_decisions()
     leaf_error: str | None = None
     if convert:
@@ -210,8 +264,13 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
     converted: dict[str, str] = {}
     for work in works:
         after = load_manifest(work.data_directory(sourcetexts_root))
-        changes = classify(work.key, befores[work.key], after,
-                           corrections=corrections.get(work.key), decisions=decisions.get(work.key))
+        changes = classify(
+            work.key,
+            befores[work.key],
+            after,
+            corrections=corrections.get(work.key),
+            decisions=decisions.get(work.key),
+        )
         all_changes.append(changes)
         if convert and changes.changed and not changes.needs_review:
             from opensiddur.importer.sefaria.convert import ConvertError, convert_work
@@ -220,14 +279,27 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
                 changes.error = leaf_error
                 continue
             try:
-                plan = convert_work(work, sourcetexts_root=sourcetexts_root, do_register=True,
-                                    corrections_path=corrections_path, decisions_path=decisions_path)
-            except (CorrectionError, AlignmentError, ConvertError, CoverageError, DecisionError) as exc:
+                plan = convert_work(
+                    work,
+                    sourcetexts_root=sourcetexts_root,
+                    do_register=True,
+                    corrections_path=corrections_path,
+                    decisions_path=decisions_path,
+                )
+            except (
+                CorrectionError,
+                AlignmentError,
+                ConvertError,
+                CoverageError,
+                DecisionError,
+            ) as exc:
                 logger.error("%s: not converted: %s", work.key, exc)
                 changes.error = f"{type(exc).__name__}: {exc}"
                 continue
-            converted[work.key] = (f"Converted: {len(plan.decisions.decided)} text URN(s) decided again; "
-                                   f"see output/sefaria_{work.key}_report.md.")
+            converted[work.key] = (
+                f"Converted: {len(plan.decisions.decided)} text URN(s) decided again; "
+                f"see output/sefaria_{work.key}_report.md."
+            )
     output_directory.mkdir(parents=True, exist_ok=True)
     path = output_directory / f"sefaria_update_{datetime.date.today().isoformat()}.md"
     path.write_text(report(all_changes, converted), encoding="utf-8")
@@ -236,13 +308,22 @@ def update(works: list[Work], *, sourcetexts_root: Path | None = None, fetch: bo
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--work", action="append", help="a key from works.yaml; repeatable. Default: all")
+    parser.add_argument(
+        "--work",
+        action="append",
+        help="a key from works.yaml; repeatable. Default: all",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
-    parser.add_argument("--no-download", action="store_true", help="compare what is on disk")
+    parser.add_argument(
+        "--no-download", action="store_true", help="compare what is on disk"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    changes, path = update(select_works(args.work), sourcetexts_root=args.sourcetexts_root,
-                           fetch=not args.no_download)
+    changes, path = update(
+        select_works(args.work),
+        sourcetexts_root=args.sourcetexts_root,
+        fetch=not args.no_download,
+    )
     print(f"Report: {path}")
     return 1 if any(c.failed for c in changes) else 0
 

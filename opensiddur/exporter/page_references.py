@@ -1,4 +1,5 @@
 """Resolve page and literal text pointers against surviving compiled content."""
+
 import hashlib
 
 from lxml import etree
@@ -21,7 +22,8 @@ def _remove_preserving_tail(node):
 
 # Destinations with no content of their own: the label goes after them, not inside.
 _EMPTY_DESTINATIONS = frozenset(
-    "{" + TEI + "}" + name for name in ("milestone", "anchor", "pb", "lb", "cb", "ptr"))
+    "{" + TEI + "}" + name for name in ("milestone", "anchor", "pb", "lb", "cb", "ptr")
+)
 
 
 def _insert_label(node, label, repeat=False):
@@ -48,26 +50,43 @@ def resolve_page_references(root, every_occurrence=False):
     """
     ns = {"tei": TEI}
     page_refs = root.xpath(".//tei:ref[@type='page']", namespaces=ns)
-    text_refs = [ref for ref in root.xpath(".//tei:ref[@target]", namespaces=ns)
-                 if ref.get("type") != "page"
-                 and ref.get("target", "").startswith("urn:x-opensiddur:text:")
-                 and "@" in ref.get("target", "")]
+    text_refs = [
+        ref
+        for ref in root.xpath(".//tei:ref[@target]", namespaces=ns)
+        if ref.get("type") != "page"
+        and ref.get("target", "").startswith("urn:x-opensiddur:text:")
+        and "@" in ref.get("target", "")
+    ]
     if not page_refs and not text_refs:
         return
     destinations = {}
     for node in root.iter():
-        project = next((a.get("{" + P + "}project") for a in
-                        [node, *node.iterancestors()] if a.get("{" + P + "}project")), None)
+        project = next(
+            (
+                a.get("{" + P + "}project")
+                for a in [node, *node.iterancestors()]
+                if a.get("{" + P + "}project")
+            ),
+            None,
+        )
         for urn in node.get("corresp", "").split():
             if project and node.tag != "{" + TEI + "}note":
                 destinations.setdefault(urn + "@" + project, []).append(node)
-    for span in list(root.xpath(".//tei:seg[@type='optional-page-reference']", namespaces=ns)):
-        if any(ref.get("target") not in destinations for ref in
-               span.xpath(".//tei:ref[@type='page']", namespaces=ns)):
+    for span in list(
+        root.xpath(".//tei:seg[@type='optional-page-reference']", namespaces=ns)
+    ):
+        if any(
+            ref.get("target") not in destinations
+            for ref in span.xpath(".//tei:ref[@type='page']", namespaces=ns)
+        ):
             note = span.getparent()
             _remove_preserving_tail(span)
-            if (note.tag == "{" + TEI + "}note" and note.get("type") in RUBRIC_NOTE_TYPES
-                    and not len(note) and not (note.text or "").strip()):
+            if (
+                note.tag == "{" + TEI + "}note"
+                and note.get("type") in RUBRIC_NOTE_TYPES
+                and not len(note)
+                and not (note.text or "").strip()
+            ):
                 _remove_preserving_tail(note)
     labelled = set()
     surviving_pages = root.xpath(".//tei:ref[@type='page']", namespaces=ns)

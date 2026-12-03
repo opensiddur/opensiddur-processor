@@ -125,7 +125,9 @@ def parse_running_header(wikitext: str) -> tuple[str | None, str | None]:
     number = None
     number_at = None
     for position, argument in enumerate(arguments):
-        if argument and (_ARABIC_RE.fullmatch(argument) or _ROMAN_RE.fullmatch(argument)):
+        if argument and (
+            _ARABIC_RE.fullmatch(argument) or _ROMAN_RE.fullmatch(argument)
+        ):
             number, number_at = argument, position
             break
 
@@ -184,7 +186,9 @@ def resolve_printed_pages(records: list[dict[str, Any]]) -> list[dict[str, Any]]
         archive = record["printed_page_ia"]
         record["printed_page"] = wikisource or archive
         record["printed_page_source"] = (
-            "wikisource_header" if wikisource else ("ia_page_numbers" if archive else None)
+            "wikisource_header"
+            if wikisource
+            else ("ia_page_numbers" if archive else None)
         )
         record["printed_page_conflict"] = bool(
             wikisource and archive and wikisource != archive
@@ -194,7 +198,10 @@ def resolve_printed_pages(records: list[dict[str, Any]]) -> list[dict[str, Any]]
     # from both metadata layers. Evidence: scan_reading/concluding_prayers in
     # sourcetexts, final three facing English pages of the 1949 volume.
     for record in records:
-        if record["scan_page"] in DIRECT_SCAN_NUMBERS and record["printed_page"] is None:
+        if (
+            record["scan_page"] in DIRECT_SCAN_NUMBERS
+            and record["printed_page"] is None
+        ):
             record["printed_page"] = DIRECT_SCAN_NUMBERS[record["scan_page"]]
             record["printed_page_source"] = "direct_scan_reading"
 
@@ -311,7 +318,8 @@ def _classify_matter(records: list[dict[str, Any]]) -> None:
     )
     last_body = (
         max(hebrew[-1]["scan_page"], hebrew[-1].get("facing_scan_page") or 0)
-        if hebrew else None
+        if hebrew
+        else None
     )
 
     for record in records:
@@ -458,7 +466,9 @@ def _text_source(record: dict[str, Any]) -> str:
 
 
 def _serialise(correspondence: dict[str, Any]) -> str:
-    return json.dumps(correspondence, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    return (
+        json.dumps(correspondence, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    )
 
 
 def save_correspondence(
@@ -512,7 +522,9 @@ def resolve_page_text(
     root = birnbaum_siddur_data_directory(sourcetexts_root)
     source = record["text_source"]
     if source == SOURCE_EN_WIKISOURCE:
-        return page_body((root / record["en"]["path"]).read_text(encoding="utf-8")), source
+        return page_body(
+            (root / record["en"]["path"]).read_text(encoding="utf-8")
+        ), source
     if source in (SOURCE_IA_OCR, SOURCE_IA_OCR_UNSEGMENTED):
         return (root / record["ia"]["path"]).read_text(encoding="utf-8"), source
     return None, SOURCE_NONE

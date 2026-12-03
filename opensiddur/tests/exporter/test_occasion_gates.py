@@ -30,7 +30,6 @@ RUNNING_ORDER = (
 
 
 class TestAGatedRunningOrder(unittest.TestCase):
-
     def setUp(self):
         reset_linear_data()
         temp_dir = tempfile.TemporaryDirectory()
@@ -40,17 +39,23 @@ class TestAGatedRunningOrder(unittest.TestCase):
         (base / "book" / "index.xml").write_text(
             f'<tei:TEI xmlns:tei="{TEI_NS}" xmlns:j="{JLPTEI_NAMESPACE}" xml:lang="en">'
             f"<tei:text><tei:body>{RUNNING_ORDER}</tei:body></tei:text></tei:TEI>",
-            encoding="utf-8")
+            encoding="utf-8",
+        )
         get_linear_data().xml_cache.base_path = base
 
     def _compile(self, date=None) -> etree.ElementBase:
         if date is not None:
             CompilerProcessor.load_init_settings(
                 get_linear_data(),
-                yaml_to_declaration_entries({
-                    "opensiddur:gregorian-date": dict(zip(("year", "month", "day"), date)),
-                    "opensiddur:location": {"latitude": 31.78, "longitude": 35.22},
-                }))
+                yaml_to_declaration_entries(
+                    {
+                        "opensiddur:gregorian-date": dict(
+                            zip(("year", "month", "day"), date)
+                        ),
+                        "opensiddur:location": {"latitude": 31.78, "longitude": 35.22},
+                    }
+                ),
+            )
         return CompilerProcessor("book", "index.xml").process()
 
     @staticmethod
@@ -79,15 +84,19 @@ class TestAGatedRunningOrder(unittest.TestCase):
         root = self._compile()
         mark_silent_scopes(root)
         self.assertEqual(
-            {marker.get(f"{{{PROCESSING_NAMESPACE}}}silent")
-             for marker in root.iter(f"{{{JLPTEI_NAMESPACE}}}conditional",
-                                     f"{{{JLPTEI_NAMESPACE}}}endConditional")},
-            {"true"})
+            {
+                marker.get(f"{{{PROCESSING_NAMESPACE}}}silent")
+                for marker in root.iter(
+                    f"{{{JLPTEI_NAMESPACE}}}conditional",
+                    f"{{{JLPTEI_NAMESPACE}}}endConditional",
+                )
+            },
+            {"true"},
+        )
         tex = transform(etree.tostring(root, encoding="unicode"))
         body = tex.split(r"\begin{document}", 1)[1]
         self.assertNotIn(r"\OSCond", body)
         self.assertIn("Sabbath service", body)
-
 
 
 class TestARubricTheScopeOpensWith(unittest.TestCase):
@@ -97,17 +106,23 @@ class TestARubricTheScopeOpensWith(unittest.TestCase):
         from lxml import etree
 
         from opensiddur.exporter.conditional_markers import is_silent
+
         root = etree.fromstring(
             '<r xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
-            f'<j:conditional xml:id="c"/>{opening}<tei:p>x</tei:p><j:endConditional target="#c"/></r>')
+            f'<j:conditional xml:id="c"/>{opening}<tei:p>x</tei:p><j:endConditional target="#c"/></r>'
+        )
         return is_silent(root[0])
 
     def test_a_description_announces_it(self):
         self.assertFalse(self._scope('<tei:note type="description">Reader:</tei:note>'))
 
     def test_even_after_an_annotation_anchored_there(self):
-        self.assertFalse(self._scope('<tei:note type="commentary">A remark.</tei:note>'
-                                     '<tei:note type="description">Reader:</tei:note>'))
+        self.assertFalse(
+            self._scope(
+                '<tei:note type="commentary">A remark.</tei:note>'
+                '<tei:note type="description">Reader:</tei:note>'
+            )
+        )
 
     def test_a_scope_with_no_rubric_is_silent(self):
         self.assertTrue(self._scope('<tei:note type="commentary">A remark.</tei:note>'))

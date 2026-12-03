@@ -28,7 +28,9 @@ J = "http://jewishliturgy.org/ns/jlptei/2"
 
 def _no_fontconfig():
     """Mock out the installed-font lookup: whether this machine has a font is not under test."""
-    return patch.object(typography_module, "_installed_font_families", return_value=None)
+    return patch.object(
+        typography_module, "_installed_font_families", return_value=None
+    )
 
 
 class TestLoadOutputSettings(unittest.TestCase):
@@ -75,7 +77,9 @@ class TestLoadOutputSettings(unittest.TestCase):
     def test_invalid_typography_is_an_error_not_a_silent_default(self):
         """Substituting defaults for a mistyped running-head code would produce a
         PDF missing what was asked for, explained only by a warning on stderr."""
-        path = self._settings('typography:\n  page_header:\n    all:\n      left: "{no-such-code}"\n')
+        path = self._settings(
+            'typography:\n  page_header:\n    all:\n      left: "{no-such-code}"\n'
+        )
         with self.assertRaises(ValidationError) as caught:
             self._load(path)
         self.assertIn("Unknown header/footer code", str(caught.exception))
@@ -88,7 +92,8 @@ class TestLoadOutputSettings(unittest.TestCase):
     def test_all_combined_with_odd_is_an_error(self):
         path = self._settings(
             'typography:\n  page_footer:\n    all:\n      center: "{page}"\n'
-            '    odd:\n      left: "{page}"\n')
+            '    odd:\n      left: "{page}"\n'
+        )
         with self.assertRaises(ValidationError):
             self._load(path)
 
@@ -103,7 +108,11 @@ class TestLoadOutputSettings(unittest.TestCase):
 
     def test_an_unregistered_declaration_is_an_error(self):
         with self.assertRaises(ValidationError):
-            self._load(self._settings("declarations:\n  opensiddur:no-such-type:\n    x: true\n"))
+            self._load(
+                self._settings(
+                    "declarations:\n  opensiddur:no-such-type:\n    x: true\n"
+                )
+            )
 
     # ── What is not checked ─────────────────────────────────────────────────
 
@@ -115,7 +124,8 @@ class TestLoadOutputSettings(unittest.TestCase):
             "  instructions: [another-missing-project]\n"
             "annotations: [a-missing-annotation-project]\n"
             "parallel:\n  projects: [a-missing-parallel-project]\n"
-            "typography:\n  page:\n    paper: a5paper\n")
+            "typography:\n  page:\n    paper: a5paper\n"
+        )
         settings = self._load(path)
         self.assertEqual(settings.book.project, "a-project-that-does-not-exist")
         self.assertEqual(settings.typography.page.paper, PaperType.A5PAPER)
@@ -125,18 +135,25 @@ class TestLoadOutputSettings(unittest.TestCase):
         self.assertIn("does not exist", str(caught.exception))
 
     def test_fonts_are_not_resolved_for_a_stage_that_selects_none(self):
-        path = self._settings("typography:\n  fonts:\n    hebrew: [No Such Font At All]\n")
-        with patch.object(typography_module, "_installed_font_families",
-                          return_value={"freeserif"}):
+        path = self._settings(
+            "typography:\n  fonts:\n    hebrew: [No Such Font At All]\n"
+        )
+        with patch.object(
+            typography_module, "_installed_font_families", return_value={"freeserif"}
+        ):
             with self.assertRaises(ValidationError):
                 load_output_settings(path, resolve_fonts=True)
             settings = load_output_settings(path, resolve_fonts=False)
-        self.assertEqual(settings.typography.fonts["hebrew"].names, ["No Such Font At All"])
+        self.assertEqual(
+            settings.typography.fonts["hebrew"].names, ["No Such Font At All"]
+        )
 
     # ── The typography section ──────────────────────────────────────────────
 
     def test_a_file_of_typography_alone_is_valid(self):
-        settings = self._load(self._settings("typography:\n  page:\n    paper: a5paper\n"))
+        settings = self._load(
+            self._settings("typography:\n  page:\n    paper: a5paper\n")
+        )
         self.assertEqual(settings.typography.page.paper, PaperType.A5PAPER)
         self.assertEqual(settings.priority.transclusion, [])
 
@@ -191,7 +208,6 @@ typography:
 
 
 class TestAddSettingsArguments(unittest.TestCase):
-
     def _parser(self):
         parser = argparse.ArgumentParser()
         add_settings_arguments(parser, "help")
@@ -203,7 +219,9 @@ class TestAddSettingsArguments(unittest.TestCase):
         self.assertEqual(args.project_directory, PROJECT_DIRECTORY)
 
     def test_both_given(self):
-        args = self._parser().parse_args(["-s", "x.yaml", "--project-directory", "projects"])
+        args = self._parser().parse_args(
+            ["-s", "x.yaml", "--project-directory", "projects"]
+        )
         self.assertEqual(args.settings_file, Path("x.yaml"))
         self.assertEqual(args.project_directory, Path("projects"))
         args = self._parser().parse_args(["--settings", "y.yaml"])
@@ -211,7 +229,6 @@ class TestAddSettingsArguments(unittest.TestCase):
 
 
 class TestPrepareCompiledTree(unittest.TestCase):
-
     def _document(self):
         return etree.fromstring(f'''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
             xmlns:p="{P}" xmlns:j="{J}" p:project="he">
@@ -258,19 +275,25 @@ class TestRelocateColophons(unittest.TestCase):
             <tei:body><tei:p>Text</tei:p></tei:body></tei:text></tei:TEI>''')
 
     def _names(self, element):
-        return [etree.QName(child).localname + (f"[{child.get('type')}]" if child.get("type") else "")
-                for child in element]
+        return [
+            etree.QName(child).localname
+            + (f"[{child.get('type')}]" if child.get("type") else "")
+            for child in element
+        ]
 
     def test_a_gated_colophon_moves_with_its_markers(self):
         root = self._document(
             '<tei:div type="preface"><tei:p>Preface</tei:p></tei:div>'
             '<j:conditional xml:id="c1"/><tei:div type="colophon"><tei:p>Ours</tei:p></tei:div>'
-            '<j:endConditional target="#c1"/>')
+            '<j:endConditional target="#c1"/>'
+        )
         back = relocate_colophons(root)
         text = root.find("{http://www.tei-c.org/ns/1.0}text")
         self.assertEqual(self._names(text), ["front", "body", "back"])
         self.assertEqual(back.get(COLOPHON_BACK), "true")
-        self.assertEqual(self._names(back), ["conditional", "div[colophon]", "endConditional"])
+        self.assertEqual(
+            self._names(back), ["conditional", "div[colophon]", "endConditional"]
+        )
         self.assertEqual(self._names(text[0]), ["div[preface]"])
 
     def test_front_matter_left_empty_is_removed(self):
@@ -279,7 +302,9 @@ class TestRelocateColophons(unittest.TestCase):
         self.assertEqual(self._names(root[0]), ["body", "back"])
 
     def test_without_colophons_nothing_changes(self):
-        root = self._document('<tei:div type="preface"><tei:p>Preface</tei:p></tei:div>')
+        root = self._document(
+            '<tei:div type="preface"><tei:p>Preface</tei:p></tei:div>'
+        )
         before = etree.tostring(root)
         self.assertIsNone(relocate_colophons(root))
         self.assertEqual(etree.tostring(root), before)
@@ -287,14 +312,19 @@ class TestRelocateColophons(unittest.TestCase):
     def test_one_gate_around_two_colophons_moves_whole(self):
         root = self._document(
             '<j:conditional xml:id="c1"/><tei:div type="colophon"><tei:p>A</tei:p></tei:div>'
-            '<tei:div type="colophon"><tei:p>B</tei:p></tei:div><j:endConditional target="#c1"/>')
+            '<tei:div type="colophon"><tei:p>B</tei:p></tei:div><j:endConditional target="#c1"/>'
+        )
         back = relocate_colophons(root)
-        self.assertEqual(self._names(back), ["conditional", "div[colophon]", "div[colophon]", "endConditional"])
+        self.assertEqual(
+            self._names(back),
+            ["conditional", "div[colophon]", "div[colophon]", "endConditional"],
+        )
 
     def test_a_colophon_leaving_a_transclusion_keeps_its_language_and_project(self):
         root = self._document(
             '<p:transclude xml:lang="en" p:project="osp"><tei:div type="colophon"><tei:p>A</tei:p>'
-            '</tei:div></p:transclude>')
+            "</tei:div></p:transclude>"
+        )
         back = relocate_colophons(root)
         div = back[0]
         self.assertEqual(div.get("{http://www.w3.org/XML/1998/namespace}lang"), "en")

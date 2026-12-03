@@ -72,7 +72,9 @@ class TestRoshHodesh(unittest.TestCase):
             (FS_GREGORIAN, "day"): day,
             (FS_LOCATION, "latitude"): 31.78 if israel else 40.71,
             (FS_LOCATION, "longitude"): 35.22 if israel else -74.01,
-            (FS_LOCATION, "timezone"): "Asia/Jerusalem" if israel else "America/New_York",
+            (FS_LOCATION, "timezone"): "Asia/Jerusalem"
+            if israel
+            else "America/New_York",
         }
         if hour is not None:
             data[(FS_TIME, "hour")] = hour
@@ -85,8 +87,10 @@ class TestRoshHodesh(unittest.TestCase):
                 heb = pyluach_dates.HebrewDate(5786, 7, day)
                 greg = heb.to_greg()
                 expected = 1 if day == 22 else 2 if day == 23 and not israel else 0
-                with self.subTest(israel=israel,day=day):
-                    found = compute_holiday(self._snap(greg.year, greg.month, greg.day, israel=israel))
+                with self.subTest(israel=israel, day=day):
+                    found = compute_holiday(
+                        self._snap(greg.year, greg.month, greg.day, israel=israel)
+                    )
                     self.assertEqual(found["shmini-atzeret"], expected)
 
     def test_hanukkah_all_eight_days_and_rosh_hodesh_overlap(self):
@@ -98,8 +102,12 @@ class TestRoshHodesh(unittest.TestCase):
                 greg = heb.to_greg()
                 for israel in (True, False):
                     with self.subTest(year=year, offset=offset, israel=israel):
-                        found = compute_holiday(self._snap(greg.year, greg.month, greg.day, israel=israel))
-                        self.assertEqual(found["hanukkah"], offset + 1 if 0 <= offset < 8 else 0)
+                        found = compute_holiday(
+                            self._snap(greg.year, greg.month, greg.day, israel=israel)
+                        )
+                        self.assertEqual(
+                            found["hanukkah"], offset + 1 if 0 <= offset < 8 else 0
+                        )
                         if heb.day in (1, 30):
                             self.assertGreater(found["rosh-hodesh"], 0)
 
@@ -107,17 +115,23 @@ class TestRoshHodesh(unittest.TestCase):
         # Issue #125: all 17 days, with the bounding Rosh Hashanah dates.
         cases = (
             (2025, 9, 23, 0),
-            (2025, 10, 22, 1), (2025, 10, 23, 2),
+            (2025, 10, 22, 1),
+            (2025, 10, 23, 2),
             (2025, 11, 21, 1),
-            (2025, 12, 20, 1), (2025, 12, 21, 2),
+            (2025, 12, 20, 1),
+            (2025, 12, 21, 2),
             (2026, 1, 19, 1),
-            (2026, 2, 17, 1), (2026, 2, 18, 2),
+            (2026, 2, 17, 1),
+            (2026, 2, 18, 2),
             (2026, 3, 19, 1),
-            (2026, 4, 17, 1), (2026, 4, 18, 2),
+            (2026, 4, 17, 1),
+            (2026, 4, 18, 2),
             (2026, 5, 17, 1),
-            (2026, 6, 15, 1), (2026, 6, 16, 2),
+            (2026, 6, 15, 1),
+            (2026, 6, 16, 2),
             (2026, 7, 15, 1),
-            (2026, 8, 13, 1), (2026, 8, 14, 2),
+            (2026, 8, 13, 1),
+            (2026, 8, 14, 2),
             (2026, 9, 12, 0),
         )
         for year, month, day, expected in cases:
@@ -127,7 +141,12 @@ class TestRoshHodesh(unittest.TestCase):
                     self.assertEqual(found["rosh-hodesh"], expected)
 
     def test_ordinary_days_and_rosh_hashana(self):
-        for month, day, rosh_hashana in ((4, 16, 0), (4, 19, 0), (9, 12, 1), (9, 13, 2)):
+        for month, day, rosh_hashana in (
+            (4, 16, 0),
+            (4, 19, 0),
+            (9, 12, 1),
+            (9, 13, 2),
+        ):
             with self.subTest(month=month, day=day):
                 found = compute_holiday(self._snap(2026, month, day))
                 self.assertEqual(found["rosh-hodesh"], 0)
@@ -135,16 +154,23 @@ class TestRoshHodesh(unittest.TestCase):
 
     def test_leap_adars_and_variable_month_lengths(self):
         cases = (
-            (5784, 11, 30, 1), (5784, 12, 1, 2),  # Adar I
-            (5784, 12, 30, 1), (5784, 13, 1, 2),  # Adar II
-            (5784, 9, 1, 1), (5784, 10, 1, 1),  # Both preceding months short
-            (5785, 8, 30, 1), (5785, 9, 1, 2),
-            (5785, 9, 30, 1), (5785, 10, 1, 2),  # Both preceding months long
+            (5784, 11, 30, 1),
+            (5784, 12, 1, 2),  # Adar I
+            (5784, 12, 30, 1),
+            (5784, 13, 1, 2),  # Adar II
+            (5784, 9, 1, 1),
+            (5784, 10, 1, 1),  # Both preceding months short
+            (5785, 8, 30, 1),
+            (5785, 9, 1, 2),
+            (5785, 9, 30, 1),
+            (5785, 10, 1, 2),  # Both preceding months long
         )
         for year, month, day, expected in cases:
             with self.subTest(hebrew=(year, month, day)):
                 gregorian = pyluach_dates.HebrewDate(year, month, day).to_pydate()
-                found = compute_holiday(self._snap(gregorian.year, gregorian.month, gregorian.day))
+                found = compute_holiday(
+                    self._snap(gregorian.year, gregorian.month, gregorian.day)
+                )
                 self.assertEqual(found["rosh-hodesh"], expected)
 
     def test_nightfall_enters_advances_and_leaves_rosh_hodesh(self):
@@ -165,18 +191,22 @@ class TestRoshHodesh(unittest.TestCase):
             for days_before in range(7):
                 current = shabbat - timedelta(days=days_before)
                 with self.subTest(date=current):
-                    found = compute_torah_reading(self._snap(current.year, current.month, current.day))
+                    found = compute_torah_reading(
+                        self._snap(current.year, current.month, current.day)
+                    )
                     self.assertEqual(found["shabbat-rosh-hodesh"], rosh_hodesh)
                     self.assertEqual(found["shabbat-mahar-hodesh"], mahar_hodesh)
 
 
 class TestSettingSnapshot(unittest.TestCase):
     def test_get_int_coercions(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): NumericValue(value=2024),
-            (FS_GREGORIAN, "month"): True,
-            (FS_GREGORIAN, "day"): 3.0,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): NumericValue(value=2024),
+                (FS_GREGORIAN, "month"): True,
+                (FS_GREGORIAN, "day"): 3.0,
+            }
+        )
         self.assertEqual(snap.get_int(FS_GREGORIAN, "year"), 2024)
         self.assertEqual(snap.get_int(FS_GREGORIAN, "month"), 1)
         self.assertEqual(snap.get_int(FS_GREGORIAN, "day"), 3)
@@ -186,35 +216,45 @@ class TestSettingSnapshot(unittest.TestCase):
         self.assertEqual(snap.get_int(FS_GREGORIAN, "day"), 3)
 
     def test_invalid_gregorian_and_time(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 2,
-            (FS_GREGORIAN, "day"): 30,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 2,
+                (FS_GREGORIAN, "day"): 30,
+            }
+        )
         self.assertIsNone(snap.gregorian_date())
-        snap2 = _snapshot({
-            (FS_TIME, "hour"): 25,
-            (FS_TIME, "minute"): 0,
-        })
+        snap2 = _snapshot(
+            {
+                (FS_TIME, "hour"): 25,
+                (FS_TIME, "minute"): 0,
+            }
+        )
         self.assertIsNone(snap2.time_of_day())
 
     def test_time_defaults_second_to_zero(self):
-        snap = _snapshot({
-            (FS_TIME, "hour"): 10,
-            (FS_TIME, "minute"): 30,
-        })
+        snap = _snapshot(
+            {
+                (FS_TIME, "hour"): 10,
+                (FS_TIME, "minute"): 30,
+            }
+        )
         self.assertEqual(snap.time_of_day().second, 0)
 
     def test_israel_and_diaspora(self):
-        jerusalem = _snapshot({
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-        })
+        jerusalem = _snapshot(
+            {
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+            }
+        )
         self.assertTrue(jerusalem.in_israel())
-        nyc = _snapshot({
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-        })
+        nyc = _snapshot(
+            {
+                (FS_LOCATION, "latitude"): 40.71,
+                (FS_LOCATION, "longitude"): -74.01,
+            }
+        )
         self.assertFalse(nyc.in_israel())
         explicit = _snapshot({(FS_ISRAEL, "is-israel"): True})
         self.assertTrue(explicit.in_israel())
@@ -233,17 +273,21 @@ class TestSettingSnapshot(unittest.TestCase):
             ("Quneitra", 33.13, 35.82, False),
         ):
             with self.subTest(place=name):
-                snap = _snapshot({(FS_LOCATION, "latitude"): lat, (FS_LOCATION, "longitude"): lon})
+                snap = _snapshot(
+                    {(FS_LOCATION, "latitude"): lat, (FS_LOCATION, "longitude"): lon}
+                )
                 self.assertEqual(snap.in_israel(), israel)
                 self.assertEqual(compute_israel(snap), {"is-israel": israel})
 
     def test_declared_undefined_is_unknown_not_true(self):
-        snap = _snapshot({
-            (FS_ISRAEL, "is-israel"): Undefined,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-            (FS_GREGORIAN, "year"): Undefined,
-        })
+        snap = _snapshot(
+            {
+                (FS_ISRAEL, "is-israel"): Undefined,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+                (FS_GREGORIAN, "year"): Undefined,
+            }
+        )
         # Declared unknown: the coordinates are not consulted behind the volume's back.
         self.assertIsNone(snap.in_israel())
         self.assertIsNone(snap.get_bool(FS_ISRAEL, "is-israel"))
@@ -251,9 +295,17 @@ class TestSettingSnapshot(unittest.TestCase):
         self.assertIsNone(snap.get_float(FS_GREGORIAN, "year"))
 
     def test_get_bool_reads_strings_as_words(self):
-        for raw, expected in (("false", False), ("False", False), ("0", False),
-                              ("true", True), (" TRUE ", True), ("1", True), ("maybe", None),
-                              (NumericValue(value=0), False), (NumericValue(value=1), True)):
+        for raw, expected in (
+            ("false", False),
+            ("False", False),
+            ("0", False),
+            ("true", True),
+            (" TRUE ", True),
+            ("1", True),
+            ("maybe", None),
+            (NumericValue(value=0), False),
+            (NumericValue(value=1), True),
+        ):
             with self.subTest(raw=raw):
                 snap = _snapshot({(FS_ISRAEL, "is-israel"): raw})
                 self.assertEqual(snap.get_bool(FS_ISRAEL, "is-israel"), expected)
@@ -261,32 +313,38 @@ class TestSettingSnapshot(unittest.TestCase):
 
 class TestComputeFunctions(unittest.TestCase):
     def test_hebrew_date_requires_location(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 3,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 3,
+            }
+        )
         self.assertIsNone(compute_hebrew_date(snap))
 
     def test_hebrew_date_from_gregorian(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 3,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 3,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+            }
+        )
         result = compute_hebrew_date(snap)
         self.assertEqual(_date_only(result), {"year": 5785, "month": 7, "day": 1})
         # 5785 has twelve months; 5784 had thirteen.
         self.assertFalse(result["leap-year"])
 
     def test_hebrew_from_explicit_date(self):
-        snap = _snapshot({
-            (FS_HEBREW_DATE, "year"): 5784,
-            (FS_HEBREW_DATE, "month"): 99,
-            (FS_HEBREW_DATE, "day"): 1,
-        })
+        snap = _snapshot(
+            {
+                (FS_HEBREW_DATE, "year"): 5784,
+                (FS_HEBREW_DATE, "month"): 99,
+                (FS_HEBREW_DATE, "day"): 1,
+            }
+        )
         self.assertIsNone(compute_holiday(snap))
 
     def test_hebrew_time_day_and_night(self):
@@ -297,25 +355,48 @@ class TestComputeFunctions(unittest.TestCase):
             (FS_LOCATION, "latitude"): 31.78,
             (FS_LOCATION, "longitude"): 35.22,
         }
-        morning = _snapshot({**base, (FS_TIME, "hour"): 5, (FS_TIME, "minute"): 0, (FS_TIME, "second"): 0})
-        noon = _snapshot({**base, (FS_TIME, "hour"): 12, (FS_TIME, "minute"): 0, (FS_TIME, "second"): 0})
-        evening = _snapshot({**base, (FS_TIME, "hour"): 20, (FS_TIME, "minute"): 0, (FS_TIME, "second"): 0})
+        morning = _snapshot(
+            {
+                **base,
+                (FS_TIME, "hour"): 5,
+                (FS_TIME, "minute"): 0,
+                (FS_TIME, "second"): 0,
+            }
+        )
+        noon = _snapshot(
+            {
+                **base,
+                (FS_TIME, "hour"): 12,
+                (FS_TIME, "minute"): 0,
+                (FS_TIME, "second"): 0,
+            }
+        )
+        evening = _snapshot(
+            {
+                **base,
+                (FS_TIME, "hour"): 20,
+                (FS_TIME, "minute"): 0,
+                (FS_TIME, "second"): 0,
+            }
+        )
         self.assertIn("variable-hour", compute_hebrew_time(morning))
         self.assertIn("variable-hour", compute_hebrew_time(noon))
         night = compute_hebrew_time(evening)
         self.assertGreaterEqual(night["variable-hour"], 12)
 
     def test_day_of_week_bayn_hashmashot(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 3,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-            (FS_TIME, "hour"): 18,
-            (FS_TIME, "minute"): 30,
-            (FS_TIME, "second"): 0,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 3,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+                (FS_TIME, "hour"): 18,
+                (FS_TIME, "minute"): 30,
+                (FS_TIME, "second"): 0,
+            }
+        )
         result = compute_day_of_week(snap)
         self.assertEqual(result["secular-day"], 5)
         self.assertIn("hebrew-day", result)
@@ -323,25 +404,31 @@ class TestComputeFunctions(unittest.TestCase):
 
     def test_compute_israel(self):
         self.assertEqual(
-            compute_israel(_snapshot({
-                (FS_LOCATION, "latitude"): 31.78,
-                (FS_LOCATION, "longitude"): 35.22,
-            })),
+            compute_israel(
+                _snapshot(
+                    {
+                        (FS_LOCATION, "latitude"): 31.78,
+                        (FS_LOCATION, "longitude"): 35.22,
+                    }
+                )
+            ),
             {"is-israel": True},
         )
         self.assertIsNone(compute_israel(_snapshot({})))
 
     def test_service_time(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 4,
-            (FS_GREGORIAN, "day"): 15,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-            (FS_TIME, "hour"): 8,
-            (FS_TIME, "minute"): 0,
-            (FS_TIME, "second"): 0,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 4,
+                (FS_GREGORIAN, "day"): 15,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+                (FS_TIME, "hour"): 8,
+                (FS_TIME, "minute"): 0,
+                (FS_TIME, "second"): 0,
+            }
+        )
         result = compute_service_time(snap)
         self.assertIsNotNone(result)
         self.assertIn("shaharit", result)
@@ -351,17 +438,22 @@ class TestComputeFunctions(unittest.TestCase):
     def test_service_time_slihot_runs_from_nightfall_to_the_end_of_shaharit(self):
         """Selichot may be said from nightfall -- the first night's are at midnight -- until
         the end of the time for Shacharit (about 9:40 in Jerusalem at the end of September)."""
+
         def slihot_at(hour):
-            return compute_service_time(_snapshot({
-                (FS_GREGORIAN, "year"): 2024,
-                (FS_GREGORIAN, "month"): 9,
-                (FS_GREGORIAN, "day"): 25,
-                (FS_LOCATION, "latitude"): 31.78,
-                (FS_LOCATION, "longitude"): 35.22,
-                (FS_TIME, "hour"): hour,
-                (FS_TIME, "minute"): 0,
-                (FS_TIME, "second"): 0,
-            }))["slihot"]
+            return compute_service_time(
+                _snapshot(
+                    {
+                        (FS_GREGORIAN, "year"): 2024,
+                        (FS_GREGORIAN, "month"): 9,
+                        (FS_GREGORIAN, "day"): 25,
+                        (FS_LOCATION, "latitude"): 31.78,
+                        (FS_LOCATION, "longitude"): 35.22,
+                        (FS_TIME, "hour"): hour,
+                        (FS_TIME, "minute"): 0,
+                        (FS_TIME, "second"): 0,
+                    }
+                )
+            )["slihot"]
 
         self.assertTrue(slihot_at(0))
         self.assertTrue(slihot_at(5))
@@ -371,43 +463,49 @@ class TestComputeFunctions(unittest.TestCase):
         self.assertTrue(slihot_at(23))
 
     def test_service_time_yom_kippur_neila(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 12,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-            # Neila runs from plag hamincha (16:59 in Jerusalem this day) until nightfall
-            # (18:28), at which point Yom Kippur is over and the date has rolled to the next
-            # day. Times are local to opensiddur:location.
-            (FS_TIME, "hour"): 17,
-            (FS_TIME, "minute"): 30,
-            (FS_TIME, "second"): 0,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 12,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+                # Neila runs from plag hamincha (16:59 in Jerusalem this day) until nightfall
+                # (18:28), at which point Yom Kippur is over and the date has rolled to the next
+                # day. Times are local to opensiddur:location.
+                (FS_TIME, "hour"): 17,
+                (FS_TIME, "minute"): 30,
+                (FS_TIME, "second"): 0,
+            }
+        )
         result = compute_service_time(snap)
         self.assertTrue(result["neila"])
 
     def test_service_time_after_nightfall_is_the_next_day(self):
         """Nightfall in Jerusalem is 18:28, so by 19:00 Yom Kippur is over and there is no neila."""
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 12,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-            (FS_TIME, "hour"): 19,
-            (FS_TIME, "minute"): 0,
-            (FS_TIME, "second"): 0,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 12,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+                (FS_TIME, "hour"): 19,
+                (FS_TIME, "minute"): 0,
+                (FS_TIME, "second"): 0,
+            }
+        )
         self.assertFalse(compute_service_time(snap)["neila"])
         self.assertEqual(compute_holiday(snap)["yom-kippur"], 0)
 
     def test_torah_reading_special_shabbatot(self):
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 9,
-            (FS_GREGORIAN, "day"): 21,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 9,
+                (FS_GREGORIAN, "day"): 21,
+            }
+        )
         result = compute_torah_reading(snap)
         self.assertIn("diaspora-parsha", result)
         self.assertIn("shabbat-shuva", result)
@@ -416,11 +514,13 @@ class TestComputeFunctions(unittest.TestCase):
 
     def test_triennial_pattern_describes_the_whole_cycle(self):
         """One character per year of the cycle: T where the pair was read together, S apart."""
-        snap = _snapshot({
-            (FS_GREGORIAN, "year"): 2025,
-            (FS_GREGORIAN, "month"): 11,
-            (FS_GREGORIAN, "day"): 1,
-        })
+        snap = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2025,
+                (FS_GREGORIAN, "month"): 11,
+                (FS_GREGORIAN, "day"): 1,
+            }
+        )
         result = compute_torah_reading(snap)
         # 5786 opens a cycle. Vayakhel and Pekudei are read together in its first and third
         # years and apart in its second, so only that year's variation of each is read.
@@ -436,80 +536,99 @@ class TestComputeFunctions(unittest.TestCase):
             (FS_GREGORIAN, "month"): 11,
             (FS_GREGORIAN, "day"): 1,
         }
-        diaspora = compute_torah_reading(_snapshot({**date, (FS_ISRAEL, "is-israel"): False}))
-        israel = compute_torah_reading(_snapshot({**date, (FS_ISRAEL, "is-israel"): True}))
+        diaspora = compute_torah_reading(
+            _snapshot({**date, (FS_ISRAEL, "is-israel"): False})
+        )
+        israel = compute_torah_reading(
+            _snapshot({**date, (FS_ISRAEL, "is-israel"): True})
+        )
         self.assertEqual(diaspora["triennial-pattern-chukat-balak"], "TTS")
         # Chukat and Balak are never combined in Israel.
         self.assertEqual(israel["triennial-pattern-chukat-balak"], "SSS")
 
     def test_omer_counts_total_days_across_week_boundaries(self):
         from pyluach.dates import HebrewDate
+
         first = HebrewDate(5786, 1, 16)
         for israel in (False, True):
             for offset in range(-1, 50):
                 heb = first.add(days=offset)
                 greg = heb.to_greg()
-                snapshot = _snapshot({
-                    (FS_GREGORIAN, "year"): greg.year,
-                    (FS_GREGORIAN, "month"): greg.month,
-                    (FS_GREGORIAN, "day"): greg.day,
-                    (FS_ISRAEL, "is-israel"): israel,
-                    (FS_HEBREW_DATE, "year"): heb.year,
-                    (FS_HEBREW_DATE, "month"): heb.month,
-                    (FS_HEBREW_DATE, "day"): heb.day,
-                })
+                snapshot = _snapshot(
+                    {
+                        (FS_GREGORIAN, "year"): greg.year,
+                        (FS_GREGORIAN, "month"): greg.month,
+                        (FS_GREGORIAN, "day"): greg.day,
+                        (FS_ISRAEL, "is-israel"): israel,
+                        (FS_HEBREW_DATE, "year"): heb.year,
+                        (FS_HEBREW_DATE, "month"): heb.month,
+                        (FS_HEBREW_DATE, "day"): heb.day,
+                    }
+                )
                 with self.subTest(offset=offset, israel=israel):
-                    self.assertEqual(compute_holiday(snapshot)["omer"],
-                                     offset + 1 if 0 <= offset < 49 else 0)
+                    self.assertEqual(
+                        compute_holiday(snapshot)["omer"],
+                        offset + 1 if 0 <= offset < 49 else 0,
+                    )
 
     def test_holiday_multiday_pesach_and_sukkot(self):
-        pesach_ii = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 4,
-            (FS_GREGORIAN, "day"): 24,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-        })
+        pesach_ii = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 4,
+                (FS_GREGORIAN, "day"): 24,
+                (FS_LOCATION, "latitude"): 40.71,
+                (FS_LOCATION, "longitude"): -74.01,
+            }
+        )
         self.assertEqual(compute_holiday(pesach_ii)["pesah"], 2)
         self.assertGreater(compute_holiday(pesach_ii)["omer"], 0)
 
-        sukkot = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 17,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-        })
+        sukkot = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 17,
+                (FS_LOCATION, "latitude"): 40.71,
+                (FS_LOCATION, "longitude"): -74.01,
+            }
+        )
         self.assertEqual(compute_holiday(sukkot)["sukkot"], 1)
 
-        simchat = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 25,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-        })
+        simchat = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 25,
+                (FS_LOCATION, "latitude"): 40.71,
+                (FS_LOCATION, "longitude"): -74.01,
+            }
+        )
         self.assertEqual(compute_holiday(simchat)["shmini-atzeret"], 2)
 
     def test_holiday_aggregate_chol_hamoed_and_aseret(self):
-        chol = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 4,
-            (FS_GREGORIAN, "day"): 25,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-        })
+        chol = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 4,
+                (FS_GREGORIAN, "day"): 25,
+                (FS_LOCATION, "latitude"): 40.71,
+                (FS_LOCATION, "longitude"): -74.01,
+            }
+        )
         agg = compute_holiday_aggregate(chol)
         self.assertTrue(agg["chol-hamoed"])
         self.assertTrue(agg["regalim"])
 
-        aseret = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 10,
-            (FS_GREGORIAN, "day"): 5,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-        })
+        aseret = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 10,
+                (FS_GREGORIAN, "day"): 5,
+                (FS_LOCATION, "latitude"): 31.78,
+                (FS_LOCATION, "longitude"): 35.22,
+            }
+        )
         self.assertTrue(compute_holiday_aggregate(aseret)["aseret-ymei-tshuva"])
 
     def test_map_hdate_holidays_named_branches(self):
@@ -575,18 +694,27 @@ class TestDerivedSettingsCleanup(unittest.TestCase):
         ld = get_linear_data()
         CompilerProcessor.load_init_settings(
             ld,
-            yaml_to_declaration_entries({
-                "opensiddur:gregorian-date": {"year": 2024, "month": 10, "day": 3},
-                "opensiddur:location": {"latitude": 31.78, "longitude": 35.22},
-            }),
+            yaml_to_declaration_entries(
+                {
+                    "opensiddur:gregorian-date": {"year": 2024, "month": 10, "day": 3},
+                    "opensiddur:location": {"latitude": 31.78, "longitude": 35.22},
+                }
+            ),
         )
-        self.assertIsNotNone(get_active_setting_entry(ld, "opensiddur:hebrew-date", "year"))
+        self.assertIsNotNone(
+            get_active_setting_entry(ld, "opensiddur:hebrew-date", "year")
+        )
         ld.conditional_settings = [
-            e for e in ld.conditional_settings
+            e
+            for e in ld.conditional_settings
             if not (e.fs_type == "opensiddur:location" and e.source == "init")
         ]
-        recalculate_derived_settings(ld, trigger=SettingChangeTrigger.END_DECLARE, declare_id="x")
-        self.assertIsNone(get_active_setting_entry(ld, "opensiddur:hebrew-date", "year"))
+        recalculate_derived_settings(
+            ld, trigger=SettingChangeTrigger.END_DECLARE, declare_id="x"
+        )
+        self.assertIsNone(
+            get_active_setting_entry(ld, "opensiddur:hebrew-date", "year")
+        )
 
 
 class TestDerivationGraph(unittest.TestCase):
@@ -599,9 +727,12 @@ class TestDerivationGraph(unittest.TestCase):
             DerivationSpec("a:fs", frozenset({("b:fs", "x")}), lambda s: None),
             DerivationSpec("b:fs", frozenset({("a:fs", "x")}), lambda s: None),
         )
-        with patch("opensiddur.exporter.derivation_graph.DERIVATION_SPECS", cyclic), patch(
-            "opensiddur.exporter.derivation_graph.DERIVED_FS_TYPES",
-            frozenset({"a:fs", "b:fs"}),
+        with (
+            patch("opensiddur.exporter.derivation_graph.DERIVATION_SPECS", cyclic),
+            patch(
+                "opensiddur.exporter.derivation_graph.DERIVED_FS_TYPES",
+                frozenset({"a:fs", "b:fs"}),
+            ),
         ):
             with self.assertRaises(RuntimeError):
                 topological_derivation_order()
@@ -635,7 +766,9 @@ class TestNightfallRollover(unittest.TestCase):
     def test_no_rollover_without_a_time(self):
         """A bare date cannot know whether it is yet evening, so it must not roll."""
         snap = self._snap(2025, 4, 12)
-        self.assertEqual(compute_hebrew_date(snap), compute_hebrew_date(self._snap(2025, 4, 12, 10)))
+        self.assertEqual(
+            compute_hebrew_date(snap), compute_hebrew_date(self._snap(2025, 4, 12, 10))
+        )
 
     def test_seder_nights_are_pesah_one_and_two(self):
         """The seders begin after nightfall on the evenings of 12 and 13 April 2025."""
@@ -645,8 +778,12 @@ class TestNightfallRollover(unittest.TestCase):
     def test_friday_evening_is_shabbat_and_saturday_evening_is_not(self):
         # Nightfall in Jerusalem on these dates is 19:21 and 19:23 local.
         jerusalem = {"lat": 31.78, "lon": 35.22}
-        friday_night = compute_holiday_aggregate(self._snap(2025, 4, 11, 20, **jerusalem))
-        saturday_night = compute_holiday_aggregate(self._snap(2025, 4, 12, 20, **jerusalem))
+        friday_night = compute_holiday_aggregate(
+            self._snap(2025, 4, 11, 20, **jerusalem)
+        )
+        saturday_night = compute_holiday_aggregate(
+            self._snap(2025, 4, 12, 20, **jerusalem)
+        )
         self.assertTrue(friday_night["shabbat"])
         self.assertFalse(friday_night["motzaei-shabbat"])
         self.assertFalse(saturday_night["shabbat"])
@@ -683,14 +820,16 @@ class TestLocalTime(unittest.TestCase):
         Read as UTC this is 20:30Z against a 23:36Z nightfall, and the day does not roll.
         """
         snap = self._snap()
-        self.assertEqual(_date_only(compute_hebrew_date(snap)),
-                         {"year": 5786, "month": 1, "day": 15})
+        self.assertEqual(
+            _date_only(compute_hebrew_date(snap)), {"year": 5786, "month": 1, "day": 15}
+        )
         self.assertEqual(compute_holiday(snap)["pesah"], 1)
 
     def test_explicit_timezone_overrides_the_coordinates(self):
         snap = self._snap({(FS_LOCATION, "timezone"): "UTC"})
-        self.assertEqual(_date_only(compute_hebrew_date(snap)),
-                         {"year": 5786, "month": 1, "day": 14})
+        self.assertEqual(
+            _date_only(compute_hebrew_date(snap)), {"year": 5786, "month": 1, "day": 14}
+        )
         self.assertEqual(compute_holiday(snap)["pesah"], 0)
 
     def test_unknown_timezone_name_falls_back_to_the_coordinates(self):
@@ -699,20 +838,24 @@ class TestLocalTime(unittest.TestCase):
 
     def test_coordinates_declared_in_jlptei_arrive_as_numeric_values(self):
         """A j:declare puts NumericValue on the stack where YAML puts a plain number."""
-        snap = self._snap({
-            (FS_LOCATION, "latitude"): NumericValue(value=41),
-            (FS_LOCATION, "longitude"): NumericValue(value=-74),
-        })
+        snap = self._snap(
+            {
+                (FS_LOCATION, "latitude"): NumericValue(value=41),
+                (FS_LOCATION, "longitude"): NumericValue(value=-74),
+            }
+        )
         self.assertEqual(str(snap.timezone()), "America/New_York")
         self.assertEqual(snap.location().latitude, 41.0)
         self.assertEqual(compute_israel(snap), {"is-israel": False})
 
     def test_fractional_coordinates_declared_in_jlptei(self):
         """Whole degrees are not precise enough: 111 km can cross the Israel boundary."""
-        snap = self._snap({
-            (FS_LOCATION, "latitude"): NumericValue(value=31.78),
-            (FS_LOCATION, "longitude"): NumericValue(value=35.22),
-        })
+        snap = self._snap(
+            {
+                (FS_LOCATION, "latitude"): NumericValue(value=31.78),
+                (FS_LOCATION, "longitude"): NumericValue(value=35.22),
+            }
+        )
         self.assertEqual(snap.location().latitude, 31.78)
         self.assertEqual(str(snap.timezone()), "Asia/Jerusalem")
         self.assertEqual(compute_israel(snap), {"is-israel": True})
@@ -723,9 +866,16 @@ class TestLocalTime(unittest.TestCase):
 
     def test_compute_location_derives_the_zone_from_the_coordinates(self):
         # Longitude is negative here, so a swapped argument order would not land in New York.
-        self.assertEqual(compute_location(self._snap()), {"timezone": "America/New_York"})
-        self.assertEqual(compute_location(self._snap(self._JERUSALEM)), {"timezone": "Asia/Jerusalem"})
-        tel_aviv = self._snap({(FS_LOCATION, "latitude"): 32.08, (FS_LOCATION, "longitude"): 34.78})
+        self.assertEqual(
+            compute_location(self._snap()), {"timezone": "America/New_York"}
+        )
+        self.assertEqual(
+            compute_location(self._snap(self._JERUSALEM)),
+            {"timezone": "Asia/Jerusalem"},
+        )
+        tel_aviv = self._snap(
+            {(FS_LOCATION, "latitude"): 32.08, (FS_LOCATION, "longitude"): 34.78}
+        )
         self.assertEqual(compute_location(tel_aviv), {"timezone": "Asia/Jerusalem"})
         self.assertIsNone(compute_location(_snapshot({})))
 
@@ -733,40 +883,56 @@ class TestLocalTime(unittest.TestCase):
         """The same wall clock reading is a different instant either side of a transition."""
         summer = self._snap(self._JERUSALEM | {(FS_GREGORIAN, "month"): 7})
         winter = self._snap(self._JERUSALEM | {(FS_GREGORIAN, "month"): 1})
-        self.assertEqual(_datetime_from_snapshot(summer).utcoffset(), timedelta(hours=3))
-        self.assertEqual(_datetime_from_snapshot(winter).utcoffset(), timedelta(hours=2))
+        self.assertEqual(
+            _datetime_from_snapshot(summer).utcoffset(), timedelta(hours=3)
+        )
+        self.assertEqual(
+            _datetime_from_snapshot(winter).utcoffset(), timedelta(hours=2)
+        )
 
 
 class TestEruvTavshilin(unittest.TestCase):
     @staticmethod
     def _snap(year, month, day):
-        return _snapshot({
-            (FS_GREGORIAN, "year"): year,
-            (FS_GREGORIAN, "month"): month,
-            (FS_GREGORIAN, "day"): day,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-            (FS_TIME, "hour"): 10,
-            (FS_TIME, "minute"): 0,
-        })
+        return _snapshot(
+            {
+                (FS_GREGORIAN, "year"): year,
+                (FS_GREGORIAN, "month"): month,
+                (FS_GREGORIAN, "day"): day,
+                (FS_LOCATION, "latitude"): 40.71,
+                (FS_LOCATION, "longitude"): -74.01,
+                (FS_TIME, "hour"): 10,
+                (FS_TIME, "minute"): 0,
+            }
+        )
 
     def test_true_when_a_festival_runs_into_shabbat(self):
         # Rosh Hashana 5785 fell on Thursday 3 and Friday 4 October 2024.
         for day in (1, 2, 3, 4):
             with self.subTest(day=day):
-                self.assertTrue(compute_holiday_aggregate(self._snap(2024, 10, day))["eruv-tavshilin"])
+                self.assertTrue(
+                    compute_holiday_aggregate(self._snap(2024, 10, day))[
+                        "eruv-tavshilin"
+                    ]
+                )
 
     def test_false_once_shabbat_has_arrived(self):
-        self.assertFalse(compute_holiday_aggregate(self._snap(2024, 10, 5))["eruv-tavshilin"])
+        self.assertFalse(
+            compute_holiday_aggregate(self._snap(2024, 10, 5))["eruv-tavshilin"]
+        )
 
     def test_false_when_no_festival_abuts_shabbat(self):
         # Pesah 5785 began on a Sunday, so nothing runs into Shabbat.
-        self.assertFalse(compute_holiday_aggregate(self._snap(2025, 4, 10))["eruv-tavshilin"])
+        self.assertFalse(
+            compute_holiday_aggregate(self._snap(2025, 4, 10))["eruv-tavshilin"]
+        )
 
 
 class TestQuorumDerivation(unittest.TestCase):
     def test_minyan_implies_zimmun(self):
-        self.assertEqual(compute_quorum(_snapshot({(FS_QUORUM, "minyan"): True})), {"zimmun": True})
+        self.assertEqual(
+            compute_quorum(_snapshot({(FS_QUORUM, "minyan"): True})), {"zimmun": True}
+        )
 
     def test_nothing_is_derived_without_a_minyan(self):
         """Quorum features stay undefined so that unset conditions are retained, not dropped."""
@@ -782,35 +948,44 @@ class TestSpecialShabbatot(unittest.TestCase):
     """
 
     def _reading(self, year: int, month: int, day: int) -> dict:
-        return compute_torah_reading(_snapshot({
-            (FS_GREGORIAN, "year"): year,
-            (FS_GREGORIAN, "month"): month,
-            (FS_GREGORIAN, "day"): day,
-        }))
+        return compute_torah_reading(
+            _snapshot(
+                {
+                    (FS_GREGORIAN, "year"): year,
+                    (FS_GREGORIAN, "month"): month,
+                    (FS_GREGORIAN, "day"): day,
+                }
+            )
+        )
 
     def _assert_only(self, gregorian: tuple[int, int, int], *expected: str):
         """Assert exactly `expected` special-Shabbat flags are set on that date."""
         result = self._reading(*gregorian)
         actual = {
-            name for name, value in result.items()
+            name
+            for name, value in result.items()
             if name.startswith("shabbat-") and value is True
         }
         self.assertEqual(actual, set(expected))
 
     def test_mevarchim_precedes_first_day_of_rosh_hodesh(self):
-        for day, expected in [((2025, 12, 13), True),  # Kislev 23
-                              ((2025, 12, 20), False), # Kislev 30, first RH day
-                              ((2025, 2, 22), True),  # Shevat 24, RH Fri/Sat
-                              ((2025, 3, 1), False),
-                              ((2025, 3, 29), True),  # single-day RH Sunday
-                              ((2023, 9, 9), False),  # never announce Tishrei
-                              ((2023, 9, 16), False)]:
+        for day, expected in [
+            ((2025, 12, 13), True),  # Kislev 23
+            ((2025, 12, 20), False),  # Kislev 30, first RH day
+            ((2025, 2, 22), True),  # Shevat 24, RH Fri/Sat
+            ((2025, 3, 1), False),
+            ((2025, 3, 29), True),  # single-day RH Sunday
+            ((2023, 9, 9), False),  # never announce Tishrei
+            ((2023, 9, 16), False),
+        ]:
             with self.subTest(day=day):
                 self.assertEqual(self._reading(*day)["shabbat-mevarchim"], expected)
 
     def test_four_parshiyot_in_a_leap_year(self):
         """5784 is a leap year, so these hang off Adar II rather than Adar."""
-        self._assert_only((2024, 3, 9), "shabbat-shkalim", "shabbat-mahar-hodesh", "shabbat-mevarchim")
+        self._assert_only(
+            (2024, 3, 9), "shabbat-shkalim", "shabbat-mahar-hodesh", "shabbat-mevarchim"
+        )
         self._assert_only((2024, 3, 23), "shabbat-zachor")
         self._assert_only((2024, 3, 30), "shabbat-parah")
         self._assert_only((2024, 4, 6), "shabbat-hahodesh", "shabbat-mevarchim")
@@ -823,7 +998,12 @@ class TestSpecialShabbatot(unittest.TestCase):
         self._assert_only((2025, 3, 8), "shabbat-zachor")
         self._assert_only((2025, 3, 22), "shabbat-parah")
         # 29 Adar, the last Shabbat before 1 Nisan — which is therefore also Mahar Hodesh.
-        self._assert_only((2025, 3, 29), "shabbat-hahodesh", "shabbat-mahar-hodesh", "shabbat-mevarchim")
+        self._assert_only(
+            (2025, 3, 29),
+            "shabbat-hahodesh",
+            "shabbat-mahar-hodesh",
+            "shabbat-mevarchim",
+        )
 
     def test_shabbat_hagadol_shuva_hazon_and_nahamu(self):
         self._assert_only((2024, 4, 20), "shabbat-hagadol")
@@ -857,8 +1037,14 @@ class TestSpecialShabbatot(unittest.TestCase):
     def test_each_special_shabbat_occurs_once_a_year(self):
         """Sweep whole Hebrew years, leap and ordinary, and count the Shabbatot."""
         names = (
-            "shabbat-shkalim", "shabbat-zachor", "shabbat-parah", "shabbat-hahodesh",
-            "shabbat-hagadol", "shabbat-hazon", "shabbat-nahamu", "shabbat-shuva",
+            "shabbat-shkalim",
+            "shabbat-zachor",
+            "shabbat-parah",
+            "shabbat-hahodesh",
+            "shabbat-hagadol",
+            "shabbat-hazon",
+            "shabbat-nahamu",
+            "shabbat-shuva",
             "shabbat-shira",
         )
         for hebrew_year in (5784, 5785, 5786, 5787):
@@ -895,7 +1081,9 @@ class TestSpecialShabbatot(unittest.TestCase):
     def test_triennial_year_turns_over_at_simhat_torah(self):
         """Early Tishrei still reads the outgoing cycle, though the Hebrew year has advanced."""
         # 5785 is cycle year 3, but its first Shabbatot belong to 5784's cycle year 2.
-        self.assertEqual(self._reading(2024, 10, 5)["triennial-year"], 2)   # 3 Tishrei, Shuva
+        self.assertEqual(
+            self._reading(2024, 10, 5)["triennial-year"], 2
+        )  # 3 Tishrei, Shuva
         self.assertEqual(self._reading(2024, 10, 12)["triennial-year"], 2)  # 10 Tishrei
         self.assertEqual(self._reading(2024, 10, 19)["triennial-year"], 2)  # 17 Tishrei
         # 24 Tishrei: the first Shabbat past Simhat Torah, which reads Bereshit.
@@ -944,12 +1132,14 @@ class TestRainSeasons(unittest.TestCase):
     NEW_YORK = {(FS_LOCATION, "latitude"): 40.71, (FS_LOCATION, "longitude"): -74.01}
 
     def seasons(self, year, month, day, place):
-        snapshot = _snapshot({
-            (FS_GREGORIAN, "year"): year,
-            (FS_GREGORIAN, "month"): month,
-            (FS_GREGORIAN, "day"): day,
-            **place,
-        })
+        snapshot = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): year,
+                (FS_GREGORIAN, "month"): month,
+                (FS_GREGORIAN, "day"): day,
+                **place,
+            }
+        )
         found = compute_holiday_aggregate(snapshot)
         return found.get("geshem"), found.get("tal-umatar")
 
@@ -989,15 +1179,24 @@ class TestRainSeasons(unittest.TestCase):
 
     def test_the_diaspora_begins_at_maariv_on_the_fourth(self):
         """A date with no time is its daytime; the petition begins that evening."""
+
         def at(day, hour):
-            return compute_holiday_aggregate(_snapshot({
-                (FS_GREGORIAN, "year"): 2025, (FS_GREGORIAN, "month"): 12,
-                (FS_GREGORIAN, "day"): day, (FS_TIME, "hour"): hour, (FS_TIME, "minute"): 0,
-                **self.NEW_YORK,
-            }))["tal-umatar"]
-        self.assertFalse(at(3, 21))   # the evening of the third: not yet
-        self.assertFalse(at(4, 12))   # Minhah on the fourth: not yet
-        self.assertTrue(at(4, 21))    # Ma'ariv on the fourth: from now
+            return compute_holiday_aggregate(
+                _snapshot(
+                    {
+                        (FS_GREGORIAN, "year"): 2025,
+                        (FS_GREGORIAN, "month"): 12,
+                        (FS_GREGORIAN, "day"): day,
+                        (FS_TIME, "hour"): hour,
+                        (FS_TIME, "minute"): 0,
+                        **self.NEW_YORK,
+                    }
+                )
+            )["tal-umatar"]
+
+        self.assertFalse(at(3, 21))  # the evening of the third: not yet
+        self.assertFalse(at(4, 12))  # Minhah on the fourth: not yet
+        self.assertTrue(at(4, 21))  # Ma'ariv on the fourth: from now
         self.assertFalse(self.seasons(2025, 12, 4, self.NEW_YORK)[1])
 
     def test_both_seasons_end_at_pesach(self):
@@ -1010,29 +1209,36 @@ class TestRainSeasons(unittest.TestCase):
         # Without a location there is no telling which rule applies, and an omitted
         # feature evaluates as undefined -- which keeps the text and leaves the marker for
         # a later stage. Guessing would print the wrong season silently.
-        snapshot = _snapshot({
-            (FS_GREGORIAN, "year"): 2024,
-            (FS_GREGORIAN, "month"): 11,
-            (FS_GREGORIAN, "day"): 8,
-            (FS_HEBREW_DATE, "year"): 5785,
-            (FS_HEBREW_DATE, "month"): 8,
-            (FS_HEBREW_DATE, "day"): 7,
-        })
+        snapshot = _snapshot(
+            {
+                (FS_GREGORIAN, "year"): 2024,
+                (FS_GREGORIAN, "month"): 11,
+                (FS_GREGORIAN, "day"): 8,
+                (FS_HEBREW_DATE, "year"): 5785,
+                (FS_HEBREW_DATE, "month"): 8,
+                (FS_HEBREW_DATE, "day"): 7,
+            }
+        )
         found = compute_holiday_aggregate(snapshot)
-        self.assertTrue(found["geshem"])          # needs no location
+        self.assertTrue(found["geshem"])  # needs no location
         self.assertIs(found["tal-umatar"], Undefined)  # does
-
 
 
 class TestTorahServiceCalendar(unittest.TestCase):
     def test_tammuz_fast_uses_observed_date_and_minor_fast_aggregate(self):
-        for year, month, day, fast in ((2026, 7, 2, True), (2026, 7, 3, False),
-                                       (2022, 7, 16, False), (2022, 7, 17, True)):
+        for year, month, day, fast in (
+            (2026, 7, 2, True),
+            (2026, 7, 3, False),
+            (2022, 7, 16, False),
+            (2022, 7, 17, True),
+        ):
             for israel in (True, False):
                 with self.subTest(date=(year, month, day), israel=israel):
                     snap = TestRoshHodesh._snap(year, month, day, israel=israel)
                     self.assertEqual(compute_holiday(snap)["tzom-tammuz"], int(fast))
-                    self.assertEqual(compute_holiday_aggregate(snap)["minor-fast"], fast)
+                    self.assertEqual(
+                        compute_holiday_aggregate(snap)["minor-fast"], fast
+                    )
 
     def test_chol_hamoed_boundaries_depend_on_location_and_festival(self):
         for month, last in ((1, 20), (7, 21)):
@@ -1040,13 +1246,21 @@ class TestTorahServiceCalendar(unittest.TestCase):
                 for israel in (True, False):
                     with self.subTest(month=month, day=day, israel=israel):
                         civil = pyluach_dates.HebrewDate(5786, month, day).to_greg()
-                        snap = TestRoshHodesh._snap(civil.year, civil.month, civil.day, israel=israel)
+                        snap = TestRoshHodesh._snap(
+                            civil.year, civil.month, civil.day, israel=israel
+                        )
                         expected = (16 if israel else 17) <= day <= last
-                        self.assertEqual(compute_holiday_aggregate(snap)["chol-hamoed"], expected)
+                        self.assertEqual(
+                            compute_holiday_aggregate(snap)["chol-hamoed"], expected
+                        )
 
     def test_gedaliah_fast_uses_library_name_and_observed_date(self):
-        for year, month, day, fast in ((2025, 9, 25, True), (2024, 10, 5, False),
-                                       (2024, 10, 6, True), (2024, 10, 7, False)):
+        for year, month, day, fast in (
+            (2025, 9, 25, True),
+            (2024, 10, 5, False),
+            (2024, 10, 6, True),
+            (2024, 10, 7, False),
+        ):
             with self.subTest(date=(year, month, day)):
                 snap = TestRoshHodesh._snap(year, month, day)
                 self.assertEqual(compute_holiday(snap)["tzom-gedalia"], int(fast))
@@ -1056,12 +1270,22 @@ class TestTorahServiceCalendar(unittest.TestCase):
 def _civil(hebrew_year, month, day, *, israel=True, hour=None, minute=0):
     """A snapshot for a Hebrew date, given as its civil date at Jerusalem or New York."""
     civil = pyluach_dates.HebrewDate(hebrew_year, month, day).to_greg()
-    snap = TestRoshHodesh._snap(civil.year, civil.month, civil.day, israel=israel, hour=hour)
+    snap = TestRoshHodesh._snap(
+        civil.year, civil.month, civil.day, israel=israel, hour=hour
+    )
     if hour is not None and minute:
-        data = {key: snap.get(*key) for key in (
-            (FS_GREGORIAN, "year"), (FS_GREGORIAN, "month"), (FS_GREGORIAN, "day"),
-            (FS_LOCATION, "latitude"), (FS_LOCATION, "longitude"), (FS_LOCATION, "timezone"),
-            (FS_TIME, "hour"))}
+        data = {
+            key: snap.get(*key)
+            for key in (
+                (FS_GREGORIAN, "year"),
+                (FS_GREGORIAN, "month"),
+                (FS_GREGORIAN, "day"),
+                (FS_LOCATION, "latitude"),
+                (FS_LOCATION, "longitude"),
+                (FS_LOCATION, "timezone"),
+                (FS_TIME, "hour"),
+            )
+        }
         data[(FS_TIME, "minute")] = minute
         snap = _snapshot(data)
     return snap
@@ -1076,8 +1300,9 @@ class TestHolidayCoverage(unittest.TestCase):
         last = pyluach_dates.HebrewDate(5787, 7, 1).to_greg().to_pydate()
         while day < last:
             for israel in (True, False):
-                found = compute_holiday(TestRoshHodesh._snap(day.year, day.month, day.day,
-                                                             israel=israel))
+                found = compute_holiday(
+                    TestRoshHodesh._snap(day.year, day.month, day.day, israel=israel)
+                )
                 seen.update(name for name, value in found.items() if value)
             day += timedelta(days=1)
         self.assertEqual(set(HOLIDAY_FEATURES) - seen, set())
@@ -1092,7 +1317,9 @@ class TestHolidayCoverage(unittest.TestCase):
         self.assertEqual(compute_holiday(_civil(5785, 8, 29))["sigd"], 1)
         # A leap year's first Adar, and only a leap year's.
         self.assertEqual(compute_holiday(_civil(5784, 12, 14))["purim-katan"], 1)
-        self.assertEqual(compute_holiday(_civil(5784, 12, 15))["shushan-purim-katan"], 1)
+        self.assertEqual(
+            compute_holiday(_civil(5784, 12, 15))["shushan-purim-katan"], 1
+        )
         self.assertEqual(compute_holiday(_civil(5785, 12, 14))["purim-katan"], 0)
 
     def test_fast_of_the_firstborn_moves_to_thursday_from_shabbat(self):
@@ -1106,17 +1333,20 @@ class TestHolidayCoverage(unittest.TestCase):
         # Shushan Purim 5785 is Shabbat.
         for day, expected in ((13, 0), (14, 1), (15, 2), (16, 3), (17, 0)):
             with self.subTest(day=day):
-                self.assertEqual(compute_holiday(_civil(5785, 12, day))["purim-meshulash"],
-                                 expected)
+                self.assertEqual(
+                    compute_holiday(_civil(5785, 12, day))["purim-meshulash"], expected
+                )
         self.assertEqual(compute_holiday(_civil(5786, 12, 15))["purim-meshulash"], 0)
 
 
 def _celebrating(snap, day):
     """The same snapshot, for a community that celebrates Purim on `day` (None: unknown)."""
+
     def get_setting(fs_type, feature_name):
         if (fs_type, feature_name) == (FS_PURIM_OBSERVANCE, "day"):
             return day
         return snap.get(fs_type, feature_name)
+
     return SettingSnapshot(get_setting=get_setting)
 
 
@@ -1124,7 +1354,9 @@ class TestPurimObserved(unittest.TestCase):
     """`purim-observed` is the day this community celebrates as Purim."""
 
     def _observed(self, hebrew_year, month, day, celebrated):
-        found = compute_holiday(_celebrating(_civil(hebrew_year, month, day), celebrated))
+        found = compute_holiday(
+            _celebrating(_civil(hebrew_year, month, day), celebrated)
+        )
         return found["purim-observed"]
 
     def test_the_fourteenth_is_purim_where_purim_is_celebrated_on_it(self):
@@ -1166,19 +1398,30 @@ class TestAggregateDefinitions(unittest.TestCase):
         for israel, days in ((True, (22,)), (False, (22, 23))):
             for day in days:
                 with self.subTest(israel=israel, day=day):
-                    self.assertTrue(compute_holiday_aggregate(
-                        _civil(5786, 7, day, israel=israel))["regalim"])
+                    self.assertTrue(
+                        compute_holiday_aggregate(_civil(5786, 7, day, israel=israel))[
+                            "regalim"
+                        ]
+                    )
 
     def test_the_day_before_and_after_a_festival(self):
         erev_pesah = compute_holiday_aggregate(_civil(5786, 1, 14, israel=False))
         self.assertTrue(erev_pesah["day-before-holiday"])
         self.assertFalse(erev_pesah["day-after-holiday"])
         # Isru hag follows the last festival day, which is a day later outside Israel.
-        self.assertTrue(compute_holiday_aggregate(_civil(5786, 1, 22))["day-after-holiday"])
-        self.assertFalse(compute_holiday_aggregate(
-            _civil(5786, 1, 22, israel=False))["day-after-holiday"])
-        self.assertTrue(compute_holiday_aggregate(
-            _civil(5786, 1, 23, israel=False))["day-after-holiday"])
+        self.assertTrue(
+            compute_holiday_aggregate(_civil(5786, 1, 22))["day-after-holiday"]
+        )
+        self.assertFalse(
+            compute_holiday_aggregate(_civil(5786, 1, 22, israel=False))[
+                "day-after-holiday"
+            ]
+        )
+        self.assertTrue(
+            compute_holiday_aggregate(_civil(5786, 1, 23, israel=False))[
+                "day-after-holiday"
+            ]
+        )
         # A festival day is neither, even between two of them.
         second_day = compute_holiday_aggregate(_civil(5786, 1, 16, israel=False))
         self.assertFalse(second_day["day-before-holiday"])
@@ -1194,15 +1437,21 @@ class TestAggregateDefinitions(unittest.TestCase):
             ("first day of chol hamoed, diaspora", (5786, 1, 17), False),
         ):
             with self.subTest(day=label):
-                self.assertFalse(compute_holiday_aggregate(
-                    _civil(*args, israel=israel))["day-after-holiday"])
+                self.assertFalse(
+                    compute_holiday_aggregate(_civil(*args, israel=israel))[
+                        "day-after-holiday"
+                    ]
+                )
         for label, args, israel in (
             ("after Shavuot, Israel", (5786, 3, 7), True),
             ("after Simhat Torah, diaspora", (5786, 7, 24), False),
         ):
             with self.subTest(day=label):
-                self.assertTrue(compute_holiday_aggregate(
-                    _civil(*args, israel=israel))["day-after-holiday"])
+                self.assertTrue(
+                    compute_holiday_aggregate(_civil(*args, israel=israel))[
+                        "day-after-holiday"
+                    ]
+                )
 
     def test_aggregate_features_are_the_listed_ones(self):
         found = compute_holiday_aggregate(_civil(5786, 2, 4))
@@ -1211,8 +1460,13 @@ class TestAggregateDefinitions(unittest.TestCase):
     def test_musaf_days(self):
         def musaf(snap):
             return compute_service_time(snap)["musaf"]
-        for label, args in (("Yom Kippur", (5786, 7, 10)), ("Rosh Hodesh", (5786, 8, 1)),
-                            ("Shemini Atzeret", (5786, 7, 22)), ("Hol ha-Moed", (5786, 7, 17))):
+
+        for label, args in (
+            ("Yom Kippur", (5786, 7, 10)),
+            ("Rosh Hodesh", (5786, 8, 1)),
+            ("Shemini Atzeret", (5786, 7, 22)),
+            ("Hol ha-Moed", (5786, 7, 17)),
+        ):
             with self.subTest(day=label):
                 self.assertTrue(musaf(_civil(*args, hour=10)))
         # A weekday that is none of them.
@@ -1225,14 +1479,16 @@ class TestUnknownLocale(unittest.TestCase):
     @staticmethod
     def _undated_place(hebrew_year, month, day):
         civil = pyluach_dates.HebrewDate(hebrew_year, month, day).to_greg()
-        return _snapshot({
-            (FS_GREGORIAN, "year"): civil.year,
-            (FS_GREGORIAN, "month"): civil.month,
-            (FS_GREGORIAN, "day"): civil.day,
-            (FS_HEBREW_DATE, "year"): hebrew_year,
-            (FS_HEBREW_DATE, "month"): month,
-            (FS_HEBREW_DATE, "day"): day,
-        })
+        return _snapshot(
+            {
+                (FS_GREGORIAN, "year"): civil.year,
+                (FS_GREGORIAN, "month"): civil.month,
+                (FS_GREGORIAN, "day"): civil.day,
+                (FS_HEBREW_DATE, "year"): hebrew_year,
+                (FS_HEBREW_DATE, "month"): month,
+                (FS_HEBREW_DATE, "day"): day,
+            }
+        )
 
     def test_holidays_that_agree_are_kept(self):
         found = compute_holiday(self._undated_place(5786, 9, 25))
@@ -1245,34 +1501,44 @@ class TestUnknownLocale(unittest.TestCase):
         self.assertIs(found["pesah"], Undefined)
         aggregate = compute_holiday_aggregate(self._undated_place(5786, 1, 22))
         self.assertIs(aggregate["yom-tov"], Undefined)
-        self.assertIs(aggregate["regalim"], Undefined)  # true in the diaspora, false in Israel
+        self.assertIs(
+            aggregate["regalim"], Undefined
+        )  # true in the diaspora, false in Israel
         self.assertFalse(aggregate["shabbat"])
 
     def test_musaf_on_a_diaspora_second_day_is_undefined(self):
         civil = pyluach_dates.HebrewDate(5785, 1, 22).to_greg()
-        found = compute_service_time(_snapshot({
-            (FS_GREGORIAN, "year"): civil.year,
-            (FS_GREGORIAN, "month"): civil.month,
-            (FS_GREGORIAN, "day"): civil.day,
-            (FS_TIME, "hour"): 10,
-            (FS_TIME, "minute"): 0,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-            (FS_ISRAEL, "is-israel"): Undefined,
-        }))
+        found = compute_service_time(
+            _snapshot(
+                {
+                    (FS_GREGORIAN, "year"): civil.year,
+                    (FS_GREGORIAN, "month"): civil.month,
+                    (FS_GREGORIAN, "day"): civil.day,
+                    (FS_TIME, "hour"): 10,
+                    (FS_TIME, "minute"): 0,
+                    (FS_LOCATION, "latitude"): 40.71,
+                    (FS_LOCATION, "longitude"): -74.01,
+                    (FS_ISRAEL, "is-israel"): Undefined,
+                }
+            )
+        )
         self.assertIs(found["musaf"], Undefined)
         self.assertTrue(found["shaharit"])
 
     def test_declared_undefined_israel_is_not_israel(self):
         civil = pyluach_dates.HebrewDate(5785, 1, 22).to_greg()
-        found = compute_holiday(_snapshot({
-            (FS_GREGORIAN, "year"): civil.year,
-            (FS_GREGORIAN, "month"): civil.month,
-            (FS_GREGORIAN, "day"): civil.day,
-            (FS_LOCATION, "latitude"): 40.71,
-            (FS_LOCATION, "longitude"): -74.01,
-            (FS_ISRAEL, "is-israel"): Undefined,
-        }))
+        found = compute_holiday(
+            _snapshot(
+                {
+                    (FS_GREGORIAN, "year"): civil.year,
+                    (FS_GREGORIAN, "month"): civil.month,
+                    (FS_GREGORIAN, "day"): civil.day,
+                    (FS_LOCATION, "latitude"): 40.71,
+                    (FS_LOCATION, "longitude"): -74.01,
+                    (FS_ISRAEL, "is-israel"): Undefined,
+                }
+            )
+        )
         self.assertIs(found["pesah"], Undefined)
 
 
@@ -1285,31 +1551,43 @@ class TestTimeOfDayEdges(unittest.TestCase):
 
     def test_part_is_of_the_variable_hour(self):
         """Halfway through a variable hour is 540 parts, however long the hour is."""
-        civil = pyluach_dates.HebrewDate(5786, 3, 20).to_greg().to_pydate()  # a long summer day
+        civil = (
+            pyluach_dates.HebrewDate(5786, 3, 20).to_greg().to_pydate()
+        )  # a long summer day
         snap = TestRoshHodesh._snap(civil.year, civil.month, civil.day)
         zmanim = hdate.Zmanim(civil, location=snap.location())
         sunrise, sunset = zmanim.netz_hachama.local, zmanim.shkia.local
         middle_of_fourth = sunrise + (sunset - sunrise) * (3.5 / 12)
-        found = compute_hebrew_time(_snapshot({
-            (FS_GREGORIAN, "year"): civil.year,
-            (FS_GREGORIAN, "month"): civil.month,
-            (FS_GREGORIAN, "day"): civil.day,
-            (FS_LOCATION, "latitude"): 31.78,
-            (FS_LOCATION, "longitude"): 35.22,
-            (FS_LOCATION, "timezone"): "Asia/Jerusalem",
-            (FS_TIME, "hour"): middle_of_fourth.hour,
-            (FS_TIME, "minute"): middle_of_fourth.minute,
-            (FS_TIME, "second"): middle_of_fourth.second,
-        }))
+        found = compute_hebrew_time(
+            _snapshot(
+                {
+                    (FS_GREGORIAN, "year"): civil.year,
+                    (FS_GREGORIAN, "month"): civil.month,
+                    (FS_GREGORIAN, "day"): civil.day,
+                    (FS_LOCATION, "latitude"): 31.78,
+                    (FS_LOCATION, "longitude"): 35.22,
+                    (FS_LOCATION, "timezone"): "Asia/Jerusalem",
+                    (FS_TIME, "hour"): middle_of_fourth.hour,
+                    (FS_TIME, "minute"): middle_of_fourth.minute,
+                    (FS_TIME, "second"): middle_of_fourth.second,
+                }
+            )
+        )
         self.assertEqual(found["variable-hour"], 3)
         self.assertAlmostEqual(found["part"], 540, delta=3)
 
     def test_motzaei_shabbat_lasts_until_dawn(self):
         # 8 Iyar 5786 is Shabbat; the small hours after it are civil Sunday.
         self.assertEqual(pyluach_dates.HebrewDate(5786, 2, 8).weekday(), 7)
-        self.assertTrue(compute_holiday_aggregate(_civil(5786, 2, 8, hour=21))["motzaei-shabbat"])
-        self.assertTrue(compute_holiday_aggregate(_civil(5786, 2, 9, hour=1))["motzaei-shabbat"])
-        self.assertFalse(compute_holiday_aggregate(_civil(5786, 2, 9, hour=10))["motzaei-shabbat"])
+        self.assertTrue(
+            compute_holiday_aggregate(_civil(5786, 2, 8, hour=21))["motzaei-shabbat"]
+        )
+        self.assertTrue(
+            compute_holiday_aggregate(_civil(5786, 2, 9, hour=1))["motzaei-shabbat"]
+        )
+        self.assertFalse(
+            compute_holiday_aggregate(_civil(5786, 2, 9, hour=10))["motzaei-shabbat"]
+        )
 
     def test_saturday_night_reads_the_coming_week(self):
         saturday = compute_torah_reading(_civil(5786, 2, 8, hour=12))

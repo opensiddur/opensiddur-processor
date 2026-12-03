@@ -208,7 +208,9 @@ def fetch(
 
     if temporary.stat().st_size == 0:
         temporary.unlink(missing_ok=True)
-        raise ScanError(f"archive.org returned an empty image for leaf {reference.leaf}.")
+        raise ScanError(
+            f"archive.org returned an empty image for leaf {reference.leaf}."
+        )
     temporary.replace(destination)
     return destination
 
@@ -231,7 +233,10 @@ def bands(
     Returns the band paths in reading order, top of the page first.
     """
     from opensiddur.importer.scan.pages import cut_bands
-    designation = str(printed_page) if source is not None else lookup(printed_page).designation
+
+    designation = (
+        str(printed_page) if source is not None else lookup(printed_page).designation
+    )
     origin = Path(source) if source is not None else image_path(designation)
     if not origin.is_file():
         raise ScanError(f"{origin} has not been fetched yet.")

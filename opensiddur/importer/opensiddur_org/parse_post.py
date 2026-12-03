@@ -71,7 +71,9 @@ FORMATTING_TAGS: dict[str, str] = {
 }
 
 #: Elements dropped with everything inside them.
-DROPPED_TAGS = frozenset({"script", "style", "noscript", "iframe", "audio", "video", "img"})
+DROPPED_TAGS = frozenset(
+    {"script", "style", "noscript", "iframe", "audio", "video", "img"}
+)
 
 HEADING_TAGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 
@@ -111,8 +113,12 @@ TRANSCLUSION_ATTRIBUTE = "data-opensiddur-transclude"
 
 def transcluded_urn(line: Line) -> str | None:
     """The URN a line transcludes, if it is a transclusion."""
-    if len(line) == 1 and isinstance(line[0], Span) and line[0].kind.startswith(TRANSCLUSION_KIND):
-        return line[0].kind[len(TRANSCLUSION_KIND):]
+    if (
+        len(line) == 1
+        and isinstance(line[0], Span)
+        and line[0].kind.startswith(TRANSCLUSION_KIND)
+    ):
+        return line[0].kind[len(TRANSCLUSION_KIND) :]
     return None
 
 
@@ -234,9 +240,7 @@ class Post:
 # Small text helpers
 # --------------------------------------------------------------------------------------------
 
-_EMOJI_RE = re.compile(
-    "[\U0001F000-\U0001FAFF☀-➿︎️‍]"
-)
+_EMOJI_RE = re.compile("[\U0001f000-\U0001faff☀-➿︎️‍]")
 _WS_RE = re.compile(r"[ \t\r\n\f\v]+")
 
 
@@ -259,7 +263,10 @@ def clean_text(text: str, *, unescape: bool = False) -> str:
 
 def split_title(title: str) -> list[str]:
     """The post title's parts. Titles are set "Hebrew | English"."""
-    parts = [_WS_RE.sub(" ", clean_text(part, unescape=True)).strip() for part in title.split("|")]
+    parts = [
+        _WS_RE.sub(" ", clean_text(part, unescape=True)).strip()
+        for part in title.split("|")
+    ]
     return [part for part in parts if part]
 
 
@@ -352,7 +359,9 @@ def _child_nodes(child: HtmlElement, footnotes: _Footnotes) -> list[Node | str]:
         note: list[Node | str] = _inline_nodes(tooltip[0], footnotes) if tooltip else []
         return [FootnoteRef(footnotes.next(), _join_inline(note))]
     if tag in ("span", "font"):
-        kind = next((SEMANTIC_SPANS[c] for c in sorted(classes) if c in SEMANTIC_SPANS), None)
+        kind = next(
+            (SEMANTIC_SPANS[c] for c in sorted(classes) if c in SEMANTIC_SPANS), None
+        )
         colour = _colour(child)
         if kind is None and colour:
             # What a colour means is the post's own (see apply_colours).
@@ -373,7 +382,9 @@ def _child_nodes(child: HtmlElement, footnotes: _Footnotes) -> list[Node | str]:
 COLOUR_KIND = "colour:"
 _COLOUR_RE = re.compile(r"(?<![-\w])color\s*:\s*([#\w]+)", re.IGNORECASE)
 #: Colours that are the page's own, not the author's.
-_PLAIN_COLOURS = frozenset({"#000000", "#000", "black", "inherit", "initial", "transparent"})
+_PLAIN_COLOURS = frozenset(
+    {"#000000", "#000", "black", "inherit", "initial", "transparent"}
+)
 
 
 def _colour(element: HtmlElement) -> str:
@@ -394,7 +405,11 @@ def _wrap(kind: str, inner: list[Node | str]) -> list[Node | str]:
     def flush() -> None:
         # Spaces at a span's edges are kept: "in<em> Midrash</em>" must not become "inMidrash".
         children = _join_inline(segment, trim=False)
-        if children and node_text(children).strip() or any(not isinstance(c, Text) for c in children):
+        if (
+            children
+            and node_text(children).strip()
+            or any(not isinstance(c, Text) for c in children)
+        ):
             out.append(Span(kind, children))
         elif children:
             out.extend(children)  # a span of nothing but space is just the space
@@ -433,7 +448,9 @@ def _join_inline(nodes: list[Node | str], *, trim: bool = True) -> tuple[Node, .
     return _trim(kept) if trim else kept
 
 
-def _trim(nodes: tuple[Node, ...], *, start: bool = True, end: bool = True) -> tuple[Node, ...]:
+def _trim(
+    nodes: tuple[Node, ...], *, start: bool = True, end: bool = True
+) -> tuple[Node, ...]:
     """Trim the whitespace at the edges of a line, inside an edge span too, and the doubled
     space where a span's edge space meets the text beside it."""
     items = list(nodes)
@@ -473,7 +490,9 @@ def _split_lines(nodes: list[Node | str]) -> list[tuple[Line, bool]]:
 
     def flush() -> None:
         raw = "".join(n.text for n in current if isinstance(n, Text))
-        has_content = any(not isinstance(n, Text) for n in current) or raw.strip(" \t\r\n\f\v" + NBSP)
+        has_content = any(not isinstance(n, Text) for n in current) or raw.strip(
+            " \t\r\n\f\v" + NBSP
+        )
         if has_content:
             lines.append((_join_inline(current), False))
         elif NBSP in raw:
@@ -507,7 +526,9 @@ def _stanzas(nodes: list[Node | str]) -> list[Block]:
 def _cell_blocks(div: HtmlElement, footnotes: _Footnotes) -> list[Block]:
     """A cell's blocks. Children that are paragraphs or headings make the cell prose."""
     block_children = [
-        c for c in div if isinstance(c.tag, str) and (c.tag == "p" or c.tag in HEADING_TAGS)
+        c
+        for c in div
+        if isinstance(c.tag, str) and (c.tag == "p" or c.tag in HEADING_TAGS)
     ]
     if not block_children:
         return _stanzas(_inline_nodes(div, footnotes))
@@ -531,7 +552,11 @@ def _cell_blocks(div: HtmlElement, footnotes: _Footnotes) -> list[Block]:
                 blocks.append(Block("heading", (heading,)))
         elif child.tag == "p":
             flush_loose()
-            lines = [line for line, _gap in _split_lines(_inline_nodes(child, footnotes)) if line]
+            lines = [
+                line
+                for line, _gap in _split_lines(_inline_nodes(child, footnotes))
+                if line
+            ]
             if lines:
                 blocks.append(Block("paragraph", tuple(lines)))
         else:
@@ -572,7 +597,9 @@ def _strip_noise(root: HtmlElement) -> None:
 
 
 def _cell(td: HtmlElement, footnotes: _Footnotes) -> Cell:
-    divs = [c for c in td if isinstance(c.tag, str) and c.tag == "div" and c.get("lang")]
+    divs = [
+        c for c in td if isinstance(c.tag, str) and c.tag == "div" and c.get("lang")
+    ]
     if not divs:
         blocks = _cell_blocks(td, footnotes)
         return Cell(lang=None, css_class=None, blocks=blocks)
@@ -582,8 +609,16 @@ def _cell(td: HtmlElement, footnotes: _Footnotes) -> Cell:
         colour = _colour(div)
         if colour:
             # A cell set in a colour: every line of it is coloured.
-            div_blocks = [Block(b.kind, tuple((Span(f"{COLOUR_KIND}{colour}", line),) if line else line
-                                              for line in b.lines)) for b in div_blocks]
+            div_blocks = [
+                Block(
+                    b.kind,
+                    tuple(
+                        (Span(f"{COLOUR_KIND}{colour}", line),) if line else line
+                        for line in b.lines
+                    ),
+                )
+                for b in div_blocks
+            ]
         blocks.extend(div_blocks)
     first = divs[0]
     return Cell(
@@ -594,7 +629,9 @@ def _cell(td: HtmlElement, footnotes: _Footnotes) -> Cell:
     )
 
 
-def _column_language(header: str, cells: list[Cell], override: str = "") -> tuple[str, str, str]:
+def _column_language(
+    header: str, cells: list[Cell], override: str = ""
+) -> tuple[str, str, str]:
     """A column's role and language, and why, when the header and the markup disagree.
 
     When the ``<th>`` names a language that the ``div@lang`` contradicts,
@@ -611,7 +648,9 @@ def _column_language(header: str, cells: list[Cell], override: str = "") -> tupl
         if cell.lang and not cell.is_empty:
             counts[cell.lang] = counts.get(cell.lang, 0) + 1
     markup_lang = max(sorted(counts), key=lambda k: counts[k]) if counts else ""
-    scripts_given = any(len(c.raw_lang.split("-")) > 1 for c in cells if c.raw_lang and not c.is_empty)
+    scripts_given = any(
+        len(c.raw_lang.split("-")) > 1 for c in cells if c.raw_lang and not c.is_empty
+    )
     if (
         role == "transliteration"
         and header_lang.endswith("-Latn")
@@ -622,8 +661,11 @@ def _column_language(header: str, cells: list[Cell], override: str = "") -> tupl
         # The markup names the language but not the script; a transliteration is Latin.
         return role, header_lang, ""
     if header_lang and markup_lang and not same_language(header_lang, markup_lang):
-        return (role, resolve_disagreement(header_lang, markup_lang),
-                f"header says {header_lang}, markup says {markup_lang}")
+        return (
+            role,
+            resolve_disagreement(header_lang, markup_lang),
+            f"header says {header_lang}, markup says {markup_lang}",
+        )
     # Where they agree the markup is the more precise of the two (a dialect, a script).
     lang = markup_lang or header_lang or UNKNOWN_LANGUAGE
     return role, lang, ""
@@ -639,7 +681,9 @@ def _paragraph_lines(elements: list[HtmlElement], footnotes: _Footnotes) -> list
         if element.tag in ("hr",):
             continue
         if element.get(TRANSCLUSION_ATTRIBUTE):
-            lines.append((Span(f"{TRANSCLUSION_KIND}{element.get(TRANSCLUSION_ATTRIBUTE)}", ()),))
+            lines.append(
+                (Span(f"{TRANSCLUSION_KIND}{element.get(TRANSCLUSION_ATTRIBUTE)}", ()),)
+            )
             continue
         for line, _gap in _split_lines(_inline_nodes(element, footnotes)):
             if line and not _only_download_labels(line):
@@ -650,7 +694,9 @@ def _paragraph_lines(elements: list[HtmlElement], footnotes: _Footnotes) -> list
 # A line that only named the files a post offered ("DOWNLOAD: PDF | ODT", "PDF | TXT (v.3.0)").
 # Its links are not imported, so the labels are left saying nothing. A file's description in
 # parentheses goes with it, unless it credits someone ("PDF (sung by Y)").
-_FILE_TYPE = r"(?:PDF|ODT|TXT|DOCX?|RTF|EPUB|IDML|MP3|ZIP)(?:\s*\((?![^)]*\bby\b)[^)]*\))?"
+_FILE_TYPE = (
+    r"(?:PDF|ODT|TXT|DOCX?|RTF|EPUB|IDML|MP3|ZIP)(?:\s*\((?![^)]*\bby\b)[^)]*\))?"
+)
 _DOWNLOAD_LABELS_RE = re.compile(
     rf"(?i:download)\s*:?\s*|(?:(?i:download)\s*:?\s*)?{_FILE_TYPE}"
     rf"(?:\s*(?:\||/|,|and)\s*{_FILE_TYPE})*"
@@ -658,13 +704,18 @@ _DOWNLOAD_LABELS_RE = re.compile(
 
 
 def _has_footnote(nodes: tuple[Node, ...]) -> bool:
-    return any(isinstance(node, FootnoteRef) or (isinstance(node, Span) and _has_footnote(node.children))
-               for node in nodes)
+    return any(
+        isinstance(node, FootnoteRef)
+        or (isinstance(node, Span) and _has_footnote(node.children))
+        for node in nodes
+    )
 
 
 def _only_download_labels(line: Line) -> bool:
     # A footnote on the line is content of its own.
-    return not _has_footnote(line) and bool(_DOWNLOAD_LABELS_RE.fullmatch(node_text(line).strip()))
+    return not _has_footnote(line) and bool(
+        _DOWNLOAD_LABELS_RE.fullmatch(node_text(line).strip())
+    )
 
 
 _STRAY_PERCENT_RE = re.compile(r"%(?![0-9A-Fa-f]{2})")
@@ -679,10 +730,13 @@ def safe_uri(url: str) -> str:
     url = _STRAY_PERCENT_RE.sub("%25", url.strip())
     authority = _AUTHORITY_RE.match(url)
     host = authority.group(0) if authority else ""
-    base, hash_, fragment = url[len(host):].partition("#")
+    base, hash_, fragment = url[len(host) :].partition("#")
     safe = ":/?&=%@+,;!$'()*~"
-    return (quote(host, safe=safe + "[]") + quote(base, safe=safe)
-            + (hash_ + quote(fragment, safe=safe) if hash_ else ""))
+    return (
+        quote(host, safe=safe + "[]")
+        + quote(base, safe=safe)
+        + (hash_ + quote(fragment, safe=safe) if hash_ else "")
+    )
 
 
 def _source_refs(elements: list[HtmlElement]) -> list[SourceRef]:
@@ -691,13 +745,23 @@ def _source_refs(elements: list[HtmlElement]) -> list[SourceRef]:
     for element in elements:
         if not isinstance(element.tag, str):
             continue
-        for caption_div in element.xpath('descendant-or-self::div[contains(@class, "wp-caption")]'):
+        for caption_div in element.xpath(
+            'descendant-or-self::div[contains(@class, "wp-caption")]'
+        ):
             links = caption_div.xpath(".//a/@href")
-            caption = " ".join(caption_div.xpath('.//*[contains(@class, "wp-caption-text")]//text()'))
+            caption = " ".join(
+                caption_div.xpath('.//*[contains(@class, "wp-caption-text")]//text()')
+            )
             if links and links[0] not in seen:
                 seen.add(links[0])
-                refs.append(SourceRef(_WS_RE.sub(" ", clean_text(caption)).strip(), safe_uri(links[0])))
-        for url in element.xpath("descendant-or-self::iframe/@src | descendant-or-self::a[contains(@class, 'mtli_')]/@href"):
+                refs.append(
+                    SourceRef(
+                        _WS_RE.sub(" ", clean_text(caption)).strip(), safe_uri(links[0])
+                    )
+                )
+        for url in element.xpath(
+            "descendant-or-self::iframe/@src | descendant-or-self::a[contains(@class, 'mtli_')]/@href"
+        ):
             if url not in seen:
                 seen.add(url)
                 refs.append(SourceRef("", safe_uri(url)))
@@ -736,7 +800,9 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
     post.file_links = list(root.xpath("//a[contains(@class, 'mtli_')]/@href"))
     post.embeds = list(root.xpath("//iframe/@src"))
     post.has_colour_alignment = bool(
-        root.xpath('//table[contains(@class, "toggleable-table")]//*[contains(@style, "color")]')
+        root.xpath(
+            '//table[contains(@class, "toggleable-table")]//*[contains(@style, "color")]'
+        )
     )
     _strip_noise(root)
     footnotes = _Footnotes()
@@ -746,36 +812,54 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
     top = _top_level(root)
     tables = root.xpath('//table[contains(@class, "toggleable-table")]')
     post.table_count = len(tables)
+
     def sources_heading(after: int) -> int:
         """The "Source(s)" heading that follows the text, not one in the introduction."""
         return next(
-            (i for i, el in enumerate(top) if i > after and el.tag in HEADING_TAGS
-             and "source" in el.text_content().lower()),
+            (
+                i
+                for i, el in enumerate(top)
+                if i > after
+                and el.tag in HEADING_TAGS
+                and "source" in el.text_content().lower()
+            ),
             len(top),
         )
 
     if tables:
+
         def top_index(table: HtmlElement) -> int:
             table_top = table
-            while table_top.getparent() is not None and table_top.getparent() is not root:
+            while (
+                table_top.getparent() is not None and table_top.getparent() is not root
+            ):
                 table_top = table_top.getparent()
             return top.index(table_top) if table_top in top else 0
 
         table_tops = [top_index(table) for table in tables]
         first_at, last_at = min(table_tops), max(table_tops)
         sources_at = sources_heading(last_at)
-        intro_top = top.index(introduction) if introduction is not None and introduction in top else None
+        intro_top = (
+            top.index(introduction)
+            if introduction is not None and introduction in top
+            else None
+        )
         if intro_top is not None:
             post.intros_by_language = _intros_by_language(introduction, footnotes)
-        post.intro = _paragraph_lines([el for i, el in enumerate(top[:first_at]) if i != intro_top], footnotes)
+        post.intro = _paragraph_lines(
+            [el for i, el in enumerate(top[:first_at]) if i != intro_top], footnotes
+        )
         overrides = decisions.column_languages.get(post.post_id, {})
         post.tables = [_parse_table(table, footnotes, overrides) for table in tables]
         _roles_of_unheaded_columns(post.tables)
         _keys_across_tables(post.tables)
         post.columns, post.rows = post.tables[0].columns, post.tables[0].rows
         # Text between tables is the post's own words too, kept with what follows the last.
-        between = [el for i, el in enumerate(top[first_at:sources_at], first_at)
-                   if i not in table_tops and i != intro_top]
+        between = [
+            el
+            for i, el in enumerate(top[first_at:sources_at], first_at)
+            if i not in table_tops and i != intro_top
+        ]
         if layout and layout.credit_after:
             credits, rest = _credits([el for el in between if top.index(el) > last_at])
             post.sources = credits
@@ -795,23 +879,33 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
                 raw_lang=div.get("lang", "").strip(),
             )
             for div in loose
-            if div.getparent() is not None and not div.getparent().xpath("ancestor-or-self::div[@lang]")
+            if div.getparent() is not None
+            and not div.getparent().xpath("ancestor-or-self::div[@lang]")
         ]
-        loose_tops = [i for i, el in enumerate(top) if el.xpath("descendant-or-self::div[@lang]")]
+        loose_tops = [
+            i for i, el in enumerate(top) if el.xpath("descendant-or-self::div[@lang]")
+        ]
         first_loose = loose_tops[0] if loose_tops else len(top)
         last_loose = loose_tops[-1] if loose_tops else len(top)
         sources_at = sources_heading(last_loose)
         post.intro = _paragraph_lines(top[:first_loose], footnotes)
         post.notes = _paragraph_lines(top[last_loose + 1 : sources_at], footnotes)
         post.between_blocks = _paragraph_lines(
-            [el for el in top[first_loose:last_loose] if not el.xpath("descendant-or-self::div[@lang]")],
-            footnotes)
+            [
+                el
+                for el in top[first_loose:last_loose]
+                if not el.xpath("descendant-or-self::div[@lang]")
+            ],
+            footnotes,
+        )
         table = loose_table(post.loose_cells)
         if table is not None:
             post.tables = [table]
             post.columns, post.rows = table.columns, table.rows
     credited = {source.url for source in post.sources}
-    post.sources += [ref for ref in _source_refs(top[sources_at:]) if ref.url not in credited]
+    post.sources += [
+        ref for ref in _source_refs(top[sources_at:]) if ref.url not in credited
+    ]
     apply_colours(post, decisions.colours.get(post.post_id, {}))
     return post
 
@@ -823,6 +917,7 @@ def _apply_layout(root: HtmlElement, layout: Layout) -> HtmlElement | None:
 
     The introduction and each transcluded passage must be elements of the post's top level,
     where the post's own words are read; a path that finds anything else is an error."""
+
     def one(path: str) -> HtmlElement:
         found = root.xpath(path)
         if len(found) != 1:
@@ -832,13 +927,19 @@ def _apply_layout(root: HtmlElement, layout: Layout) -> HtmlElement | None:
     def top_level(path: str) -> HtmlElement:
         element = one(path)
         if element.getparent() is not root:
-            raise ValueError(f"layout: {path!r} is inside another element, not at the post's top level")
+            raise ValueError(
+                f"layout: {path!r} is inside another element, not at the post's top level"
+            )
         return element
 
     if layout.introduction is not None and not layout.text:
-        raise ValueError("layout: an introduction is read only beside the text it names")
+        raise ValueError(
+            "layout: an introduction is read only beside the text it names"
+        )
     texts = [one(path) for path in layout.text]
-    introduction = top_level(layout.introduction) if layout.introduction is not None else None
+    introduction = (
+        top_level(layout.introduction) if layout.introduction is not None else None
+    )
     quoted = [(top_level(path), urn) for path, urn in layout.transclusions.items()]
     for element, urn in quoted:
         marker = lxml.html.fromstring("<div></div>")
@@ -848,7 +949,9 @@ def _apply_layout(root: HtmlElement, layout: Layout) -> HtmlElement | None:
     for element in texts:
         if element.tag != "table":
             # A text in one language: a table of one column.
-            table = lxml.html.fromstring('<table class="toggleable-table"><tbody><tr><td/></tr></tbody></table>')
+            table = lxml.html.fromstring(
+                '<table class="toggleable-table"><tbody><tr><td/></tr></tbody></table>'
+            )
             element.addprevious(table)
             if (element.tail or "").strip():
                 # Words after the block, at the top level, are a paragraph of the post's own.
@@ -863,42 +966,68 @@ def _apply_layout(root: HtmlElement, layout: Layout) -> HtmlElement | None:
             _split_columns(element, layout.split)
     if introduction is not None:
         divs = introduction.xpath(".//div[@lang][not(ancestor::div[@lang])]")
-        outside = _WS_RE.sub("", introduction.text_content()) != _WS_RE.sub("", "".join(d.text_content() for d in divs))
+        outside = _WS_RE.sub("", introduction.text_content()) != _WS_RE.sub(
+            "", "".join(d.text_content() for d in divs)
+        )
         if outside:
-            raise ValueError(f"layout: the introduction {layout.introduction!r} has text outside its div[@lang]")
+            raise ValueError(
+                f"layout: the introduction {layout.introduction!r} has text outside its div[@lang]"
+            )
     return introduction
 
 
-def _split_columns(table: HtmlElement, split: dict[int, tuple[str | None, ...]]) -> None:
+def _split_columns(
+    table: HtmlElement, split: dict[int, tuple[str | None, ...]]
+) -> None:
     """Make each part of a split column's cells a column of its own, under its header: what
     comes before the cell's first paragraph, then each ``p``. A part under a header that names
     a language is in that language, whatever the cell's markup says."""
     rows = table.xpath("./tbody/tr[td] | ./tr[td]")
     width = max(len(tr.xpath("./td")) for tr in rows)
-    given = [_WS_RE.sub(" ", clean_text(th.text_content())).strip()
-             for th in table.xpath("./thead//th | ./tr[1][th]/th")]
+    given = [
+        _WS_RE.sub(" ", clean_text(th.text_content())).strip()
+        for th in table.xpath("./thead//th | ./tr[1][th]/th")
+    ]
     given += [""] * (width - len(given))
     headers: list[str] = []
     for number in range(1, width + 1):
-        headers.extend(h for h in split.get(number, (given[number - 1],)) if h is not None)
+        headers.extend(
+            h for h in split.get(number, (given[number - 1],)) if h is not None
+        )
     for tr in rows:
         for number, td in reversed(list(enumerate(tr.xpath("./td"), 1))):
             if number not in split:
                 continue
             divs = td.xpath("./div[@lang]")
-            if len(divs) != 1 or _WS_RE.sub("", td.text_content()) != _WS_RE.sub("", divs[0].text_content()):
-                raise ValueError(f"layout: a cell of column {number} is not one div[@lang]")
+            if len(divs) != 1 or _WS_RE.sub("", td.text_content()) != _WS_RE.sub(
+                "", divs[0].text_content()
+            ):
+                raise ValueError(
+                    f"layout: a cell of column {number} is not one div[@lang]"
+                )
             div = divs[0]
             children = list(div)
-            first_p = next((i for i, child in enumerate(children) if child.tag == "p"), len(children))
+            first_p = next(
+                (i for i, child in enumerate(children) if child.tag == "p"),
+                len(children),
+            )
             if any(child.tag != "p" for child in children[first_p:]):
-                raise ValueError(f"layout: a cell of column {number} has more than paragraphs after its first")
+                raise ValueError(
+                    f"layout: a cell of column {number} has more than paragraphs after its first"
+                )
             lead = html.escape(div.text or "", quote=False) + "".join(
-                lxml.html.tostring(child, encoding="unicode") for child in children[:first_p])
-            parts = [lead] + [lxml.html.tostring(p, encoding="unicode", with_tail=False) for p in children[first_p:]]
+                lxml.html.tostring(child, encoding="unicode")
+                for child in children[:first_p]
+            )
+            parts = [lead] + [
+                lxml.html.tostring(p, encoding="unicode", with_tail=False)
+                for p in children[first_p:]
+            ]
             if len(parts) != len(split[number]):
-                raise ValueError(f"layout: a cell of column {number} has {len(parts)} parts, "
-                                 f"not {len(split[number])}")
+                raise ValueError(
+                    f"layout: a cell of column {number} has {len(parts)} parts, "
+                    f"not {len(split[number])}"
+                )
             for part, header in reversed(list(zip(parts, split[number]))):
                 if header is None:
                     continue
@@ -910,17 +1039,23 @@ def _split_columns(table: HtmlElement, split: dict[int, tuple[str | None, ...]])
                     cell.find("div").set("lang", site_lang(header_lang))
                 td.addnext(cell)
             td.getparent().remove(td)
-    thead = lxml.html.fromstring(f"<thead><tr>{''.join(f'<th>{html.escape(h)}</th>' for h in headers)}</tr></thead>")
+    thead = lxml.html.fromstring(
+        f"<thead><tr>{''.join(f'<th>{html.escape(h)}</th>' for h in headers)}</tr></thead>"
+    )
     for old in table.xpath("./thead | ./tr[th]"):
         table.remove(old)
     table.insert(0, thead)
 
 
-def _intros_by_language(element: HtmlElement, footnotes: _Footnotes) -> dict[str, list[Line]]:
+def _intros_by_language(
+    element: HtmlElement, footnotes: _Footnotes
+) -> dict[str, list[Line]]:
     intros: dict[str, list[Line]] = {}
     for div in element.xpath(".//div[@lang][not(ancestor::div[@lang])]"):
         lang = language_from_lang_attribute(div.get("lang", "")) or UNKNOWN_LANGUAGE
-        intros.setdefault(lang, []).extend(line for block in _cell_blocks(div, footnotes) for line in block.lines)
+        intros.setdefault(lang, []).extend(
+            line for block in _cell_blocks(div, footnotes) for line in block.lines
+        )
     return intros
 
 
@@ -940,7 +1075,9 @@ def _credits(elements: list[HtmlElement]) -> tuple[list[SourceRef], list[HtmlEle
     return refs, rest
 
 
-def _parse_table(table: HtmlElement, footnotes: _Footnotes, overrides: dict[str, str]) -> Table:
+def _parse_table(
+    table: HtmlElement, footnotes: _Footnotes, overrides: dict[str, str]
+) -> Table:
     headers = [
         _WS_RE.sub(" ", clean_text(th.text_content()).replace(NBSP, " ")).strip()
         for th in table.xpath("./thead//th | ./tr[1][th]/th")
@@ -955,7 +1092,9 @@ def _parse_table(table: HtmlElement, footnotes: _Footnotes, overrides: dict[str,
     columns = []
     for index, header in enumerate(headers):
         cells = [row.cells[index] for row in rows]
-        role, lang, mismatch = _column_language(header, cells, overrides.get(header, ""))
+        role, lang, mismatch = _column_language(
+            header, cells, overrides.get(header, "")
+        )
         if role == "contribute" and any(not cell.is_empty for cell in cells):
             # The placeholder column is sometimes used for the original of quoted verses.
             role = "source"
@@ -964,24 +1103,44 @@ def _parse_table(table: HtmlElement, footnotes: _Footnotes, overrides: dict[str,
     return Table(columns, rows)
 
 
-def _parse_essay(post: Post, top: list[HtmlElement], footnotes: _Footnotes, sources_heading) -> None:
+def _parse_essay(
+    post: Post, top: list[HtmlElement], footnotes: _Footnotes, sources_heading
+) -> None:
     """An essay about the passages it quotes. Each top-level element holding ``div[lang]``
     blocks is one quoted passage, a row of the post's table with a column per language; the
     paragraphs around them are the essay. What follows the last rule (``<hr>``) is the post's
     own words, as after a table."""
-    passages = [i for i, el in enumerate(top) if el.xpath("descendant-or-self::div[@lang]")]
+    passages = [
+        i for i, el in enumerate(top) if el.xpath("descendant-or-self::div[@lang]")
+    ]
     sources_at = sources_heading(passages[-1] if passages else 0)
-    rules = [i for i, el in enumerate(top[:sources_at]) if el.tag == "hr" and i > (passages[-1] if passages else 0)]
+    rules = [
+        i
+        for i, el in enumerate(top[:sources_at])
+        if el.tag == "hr" and i > (passages[-1] if passages else 0)
+    ]
     end = rules[-1] if rules else sources_at
     cells_by_passage: list[dict[str, Cell]] = []
     for index in range(end):
         element = top[index]
         if index in passages:
             cells: dict[str, Cell] = {}
-            for div in element.xpath("descendant-or-self::div[@lang][not(ancestor::div[@lang])]"):
-                lang = language_from_lang_attribute(div.get("lang", "")) or UNKNOWN_LANGUAGE
-                cell = cells.setdefault(lang, Cell(lang=lang, css_class=div.get("class"), blocks=[],
-                                                   raw_lang=div.get("lang", "")))
+            for div in element.xpath(
+                "descendant-or-self::div[@lang][not(ancestor::div[@lang])]"
+            ):
+                lang = (
+                    language_from_lang_attribute(div.get("lang", ""))
+                    or UNKNOWN_LANGUAGE
+                )
+                cell = cells.setdefault(
+                    lang,
+                    Cell(
+                        lang=lang,
+                        css_class=div.get("class"),
+                        blocks=[],
+                        raw_lang=div.get("lang", ""),
+                    ),
+                )
                 cell.blocks.extend(_cell_blocks(div, footnotes))
             cells_by_passage.append(cells)
             post.essay.append(len(cells_by_passage))
@@ -989,10 +1148,23 @@ def _parse_essay(post: Post, top: list[HtmlElement], footnotes: _Footnotes, sour
             post.essay.extend(_paragraph_lines([element], footnotes))
     post.notes = _paragraph_lines(top[end + 1 : sources_at], footnotes) if rules else []
     post.sources = _source_refs(top[sources_at:])
-    order = sorted({lang for cells in cells_by_passage for lang in cells}, key=lambda l: (l.split("-")[0] != "he", l))
-    columns = [Column(header="", role="source" if i == 0 else "translation", lang=lang) for i, lang in enumerate(order)]
-    rows = [Row([cells.get(lang, Cell(lang=None, css_class=None, blocks=[])) for lang in order])
-            for cells in cells_by_passage]
+    order = sorted(
+        {lang for cells in cells_by_passage for lang in cells},
+        key=lambda l: (l.split("-")[0] != "he", l),
+    )
+    columns = [
+        Column(header="", role="source" if i == 0 else "translation", lang=lang)
+        for i, lang in enumerate(order)
+    ]
+    rows = [
+        Row(
+            [
+                cells.get(lang, Cell(lang=None, css_class=None, blocks=[]))
+                for lang in order
+            ]
+        )
+        for cells in cells_by_passage
+    ]
     if columns:
         post.tables = [Table(columns, rows)]
         post.columns, post.rows = columns, rows
@@ -1007,14 +1179,18 @@ def _keys_across_tables(tables: list[Table]) -> None:
     used: set[str] = set()
     for number, table in enumerate(tables):
         for index, column in enumerate(table.columns):
-            if column.role in NOT_TEXT_ROLES or not any(not row.cells[index].is_empty for row in table.rows):
+            if column.role in NOT_TEXT_ROLES or not any(
+                not row.cells[index].is_empty for row in table.rows
+            ):
                 continue
             work = (column.lang, column.role, _variant_name(column.header))
             if number and work in projects:
                 key = projects[work]
                 column.variant = key.split("/", 1)[1] if "/" in key else ""
             elif number and column.key in used:
-                name = _variant_name(column.header) or column.role or f"table_{number + 1}"
+                name = (
+                    _variant_name(column.header) or column.role or f"table_{number + 1}"
+                )
                 while f"{column.lang}/{name}" in used:
                     name = f"{name}_{number + 1}"
                 column.variant = name
@@ -1038,7 +1214,9 @@ def _roles_of_unheaded_columns(tables: list[Table]) -> None:
             if column.lang in known:
                 column.role = known[column.lang]
             elif hebrew:
-                column.role = "source" if column.lang.split("-")[0] == "he" else "translation"
+                column.role = (
+                    "source" if column.lang.split("-")[0] == "he" else "translation"
+                )
             else:
                 column.role = "source" if index == 0 else "translation"
 
@@ -1051,7 +1229,9 @@ def loose_table(cells: list[Cell]) -> Table | None:
     is not a table (None).
     """
     # An empty block still holds its place: a Hebrew block left empty beside its English.
-    if not any(not cell.is_empty for cell in cells) or any(not cell.lang for cell in cells):
+    if not any(not cell.is_empty for cell in cells) or any(
+        not cell.lang for cell in cells
+    ):
         return None
     order: list[str] = []
     for cell in cells:
@@ -1059,14 +1239,18 @@ def loose_table(cells: list[Cell]) -> Table | None:
             break
         order.append(cell.lang)
     width = len(order)
-    if width > 2 or len(cells) % width or any(
-        cell.lang != order[i % width] for i, cell in enumerate(cells)
+    if (
+        width > 2
+        or len(cells) % width
+        or any(cell.lang != order[i % width] for i, cell in enumerate(cells))
     ):
         return None
     # The Hebrew, where there is one, is the original; otherwise the first.
     source = next((lang for lang in order if lang.split("-")[0] == "he"), order[0])
-    columns = [Column(header="", role="source" if lang == source else "translation", lang=lang)
-               for lang in order]
+    columns = [
+        Column(header="", role="source" if lang == source else "translation", lang=lang)
+        for lang in order
+    ]
     rows = [Row(cells[i : i + width]) for i in range(0, len(cells), width)]
     _finish_columns(columns, rows)
     return Table(columns, rows)
@@ -1084,20 +1268,28 @@ def _finish_columns(columns: list[Column], rows: list[Row]) -> None:
     """
     source = next((c for c in columns if c.role == "source"), None)
     for column in columns:
-        if (column.role == "transliteration" and not language_from_header(column.header)[1]
-                and source is not None and not source.lang.endswith("-Latn")
-                and source.lang != UNKNOWN_LANGUAGE):
+        if (
+            column.role == "transliteration"
+            and not language_from_header(column.header)[1]
+            and source is not None
+            and not source.lang.endswith("-Latn")
+            and source.lang != UNKNOWN_LANGUAGE
+        ):
             column.lang = f"{source.lang.split('-')[0]}-Latn"
 
     seen: dict[str, Column] = {}
     variants: set[str] = set()
     for index, column in enumerate(columns):
-        if column.role in NOT_TEXT_ROLES or not any(not row.cells[index].is_empty for row in rows):
+        if column.role in NOT_TEXT_ROLES or not any(
+            not row.cells[index].is_empty for row in rows
+        ):
             continue
         first = seen.setdefault(column.lang, column)
         if first is column:
             continue
-        name = _variant_name(column.header) or (column.role if column.role != first.role else "")
+        name = _variant_name(column.header) or (
+            column.role if column.role != first.role else ""
+        )
         name = name or str(index + 1)
         while f"{column.lang}/{name}" in variants:
             name = f"{name}_{index + 1}"
@@ -1107,22 +1299,54 @@ def _finish_columns(columns: list[Column], rows: list[Row]) -> None:
     for index, column in enumerate(columns):
         if column.role != "initials":
             continue
-        target = next((i for i, c in enumerate(columns)
-                       if c.lang == column.lang and c.role not in NOT_TEXT_ROLES), None)
+        target = next(
+            (
+                i
+                for i, c in enumerate(columns)
+                if c.lang == column.lang and c.role not in NOT_TEXT_ROLES
+            ),
+            None,
+        )
         if target is None:
             continue
         for row in rows:
-            initial = re.sub(r"[\W\d_]", "", "".join(
-                node_text(line) for block in row.cells[index].blocks for line in block.lines))
+            initial = re.sub(
+                r"[\W\d_]",
+                "",
+                "".join(
+                    node_text(line)
+                    for block in row.cells[index].blocks
+                    for line in block.lines
+                ),
+            )
             _mark_acrostic(row.cells[target], initial[:1])
 
 
 #: Words in a header that do not tell one column from another.
-_GENERIC_HEADER_WORDS = frozenset({
-    "of", "the", "from", "by", "and", "a", "an", "in", "also", "but", "trans", "tanslation",
-    "translation", "source", "adaptation", "transliteration", "romanization", "romanized",
-    "version", "text",
-})
+_GENERIC_HEADER_WORDS = frozenset(
+    {
+        "of",
+        "the",
+        "from",
+        "by",
+        "and",
+        "a",
+        "an",
+        "in",
+        "also",
+        "but",
+        "trans",
+        "tanslation",
+        "translation",
+        "source",
+        "adaptation",
+        "transliteration",
+        "romanization",
+        "romanized",
+        "version",
+        "text",
+    }
+)
 
 
 def _variant_name(header: str) -> str:
@@ -1130,15 +1354,24 @@ def _variant_name(header: str) -> str:
     Stokes & Helena Frank (English)" -> ``1914_rhyming_rose``. Language names are left out."""
     from opensiddur.importer.opensiddur_org.languages import LANGUAGE_NAMES
 
-    folded = "".join(c for c in unicodedata.normalize("NFKD", header.lower()) if not unicodedata.combining(c))
+    folded = "".join(
+        c
+        for c in unicodedata.normalize("NFKD", header.lower())
+        if not unicodedata.combining(c)
+    )
     language_words = {w for name in LANGUAGE_NAMES for w in re.findall(r"[a-z]+", name)}
-    words = [w for w in re.findall(r"[a-z0-9]+", folded)
-             if w not in _GENERIC_HEADER_WORDS and w not in language_words and len(w) > 1]
+    words = [
+        w
+        for w in re.findall(r"[a-z0-9]+", folded)
+        if w not in _GENERIC_HEADER_WORDS and w not in language_words and len(w) > 1
+    ]
     return "_".join(words[:3])
 
 
 def _base_letter(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))[:1]
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
+    )[:1]
 
 
 def _mark_acrostic(cell: Cell, initial: str) -> None:
@@ -1147,13 +1380,21 @@ def _mark_acrostic(cell: Cell, initial: str) -> None:
         return
     block = cell.blocks[0]
     line = block.lines[0]
-    if not line or not isinstance(line[0], Text) or _base_letter(line[0].text) != _base_letter(initial):
+    if (
+        not line
+        or not isinstance(line[0], Text)
+        or _base_letter(line[0].text) != _base_letter(initial)
+    ):
         return
     text = line[0].text
     end = 1
     while end < len(text) and unicodedata.combining(text[end]):
         end += 1
-    marked: Line = (Span("acrostic", (Text(text[:end]),)), *((Text(text[end:]),) if text[end:] else ()), *line[1:])
+    marked: Line = (
+        Span("acrostic", (Text(text[:end]),)),
+        *((Text(text[end:]),) if text[end:] else ()),
+        *line[1:],
+    )
     cell.blocks[0] = Block(block.kind, (marked, *block.lines[1:]))
 
 
@@ -1211,6 +1452,7 @@ def apply_colours(post: Post, meanings: dict[str, str]) -> None:
     after it, or the span after it coloured as the ``qere`` (1548). An amendment followed by
     ``| word`` offers the word as the original it replaces (post 19667), the opposite reading.
     """
+
     def convert_line(line: Line) -> Line:
         out: list[Node] = []
         nodes = list(line)
@@ -1220,7 +1462,7 @@ def apply_colours(post: Post, meanings: dict[str, str]) -> None:
             if isinstance(node, Span):
                 children = convert_line(node.children)
                 if node.kind.startswith(COLOUR_KIND):
-                    colour = node.kind[len(COLOUR_KIND):]
+                    colour = node.kind[len(COLOUR_KIND) :]
                     if colour not in meanings:
                         post.undecided_colours.add(colour)
                         out.append(Span(node.kind, children))
@@ -1232,11 +1474,21 @@ def apply_colours(post: Post, meanings: dict[str, str]) -> None:
                     elif kind == "ketiv":
                         out.extend(_ketiv(out, children))
                     elif kind == "ketiv:first":
-                        consumed, reading, rest = _reading_after(nodes[i + 1:], meanings)
+                        consumed, reading, rest = _reading_after(
+                            nodes[i + 1 :], meanings
+                        )
                         if reading is None:
                             out.extend(children)
                         else:
-                            out.append(Span("choice", (Span("written", children), Span("read", convert_line(reading)))))
+                            out.append(
+                                Span(
+                                    "choice",
+                                    (
+                                        Span("written", children),
+                                        Span("read", convert_line(reading)),
+                                    ),
+                                )
+                            )
                             out.extend(rest)
                             i += 1 + consumed
                             continue
@@ -1244,11 +1496,19 @@ def apply_colours(post: Post, meanings: dict[str, str]) -> None:
                         out.extend(children)  # a reading with no written form beside it
                     else:
                         out.append(Span(kind, children))
-                        if kind.startswith("variant:") and i + 1 < len(nodes) and isinstance(nodes[i + 1], Text):
-                            replaced = re.match(r"^(\s*\|\s*)(\S+)(.*)$", nodes[i + 1].text, re.S)
+                        if (
+                            kind.startswith("variant:")
+                            and i + 1 < len(nodes)
+                            and isinstance(nodes[i + 1], Text)
+                        ):
+                            replaced = re.match(
+                                r"^(\s*\|\s*)(\S+)(.*)$", nodes[i + 1].text, re.S
+                            )
                             if replaced:
                                 out.append(Text(" "))
-                                out.append(Span(kind + ":original", (Text(replaced.group(2)),)))
+                                out.append(
+                                    Span(kind + ":original", (Text(replaced.group(2)),))
+                                )
                                 if replaced.group(3):
                                     out.append(Text(replaced.group(3)))
                                 i += 2
@@ -1265,14 +1525,21 @@ def apply_colours(post: Post, meanings: dict[str, str]) -> None:
     for table in post.tables:
         for row in table.rows:
             for cell in row.cells:
-                cell.blocks = [Block(b.kind, tuple(convert_line(line) for line in b.lines)) for b in cell.blocks]
+                cell.blocks = [
+                    Block(b.kind, tuple(convert_line(line) for line in b.lines))
+                    for b in cell.blocks
+                ]
     # In the post's own words a colour only shows which colour it is explaining ("Adapted text
     # in GREEN above"): it is dropped.
     post.intro = [_uncoloured(line) for line in post.intro]
-    post.intros_by_language = {lang: [_uncoloured(line) for line in lines]
-                               for lang, lines in post.intros_by_language.items()}
+    post.intros_by_language = {
+        lang: [_uncoloured(line) for line in lines]
+        for lang, lines in post.intros_by_language.items()
+    }
     post.notes = [_uncoloured(line) for line in post.notes]
-    post.essay = [item if isinstance(item, int) else _uncoloured(item) for item in post.essay]
+    post.essay = [
+        item if isinstance(item, int) else _uncoloured(item) for item in post.essay
+    ]
 
 
 def _uncoloured(line: Line) -> Line:
@@ -1291,7 +1558,9 @@ def _uncoloured(line: Line) -> Line:
     return tuple(out)
 
 
-def _reading_after(following: list[Node], meanings: dict[str, str]) -> tuple[int, tuple[Node, ...] | None, list[Node]]:
+def _reading_after(
+    following: list[Node], meanings: dict[str, str]
+) -> tuple[int, tuple[Node, ...] | None, list[Node]]:
     """The reading after a written form: a span coloured as the qere, after at most a space,
     or else the next word. Returns how many nodes it took, the reading (None if there is
     none), and what is left of the last node taken."""
@@ -1300,8 +1569,10 @@ def _reading_after(following: list[Node], meanings: dict[str, str]) -> tuple[int
         index = 1
     if index < len(following) and isinstance(following[index], Span):
         span = following[index]
-        if (span.kind.startswith(COLOUR_KIND)
-                and meanings.get(span.kind[len(COLOUR_KIND):], "").split(" ")[0] == "qere"):
+        if (
+            span.kind.startswith(COLOUR_KIND)
+            and meanings.get(span.kind[len(COLOUR_KIND) :], "").split(" ")[0] == "qere"
+        ):
             return index + 1, span.children, [Text(" ")] if index else []
     if following and isinstance(following[0], Text):
         match = re.match(r"^(\s*)(\S+)(.*)$", following[0].text, re.S)
@@ -1319,19 +1590,31 @@ def _ketiv(before: list[Node], written: tuple[Node, ...]) -> list[Node]:
         if match:
             before.pop()
             prefix = [Text(match.group(1))] if match.group(1) else []
-            return [*prefix, Span("choice", (Span("written", written), Span("read", (Text(match.group(2)),)))),
-                    *([Text(match.group(3))] if match.group(3) else [])]
+            return [
+                *prefix,
+                Span(
+                    "choice",
+                    (Span("written", written), Span("read", (Text(match.group(2)),))),
+                ),
+                *([Text(match.group(3))] if match.group(3) else []),
+            ]
     return [Span("written", written)]
 
 
 def load_post(path: Path, decisions: PostDecisions | None = None) -> Post:
     """The post at ``path``, read with the decisions of ``post_decisions.yaml`` unless others
     are given."""
-    return parse_post(json.loads(path.read_text(encoding="utf-8")),
-                      default_post_decisions() if decisions is None else decisions)
+    return parse_post(
+        json.loads(path.read_text(encoding="utf-8")),
+        default_post_decisions() if decisions is None else decisions,
+    )
 
 
 def normalize_key(text: str) -> str:
     """A comparison key: NFKD, marks dropped, case-folded, letters and digits only."""
-    stripped = "".join(c for c in unicodedata.normalize("NFKD", text) if unicodedata.category(c) != "Mn")
+    stripped = "".join(
+        c
+        for c in unicodedata.normalize("NFKD", text)
+        if unicodedata.category(c) != "Mn"
+    )
     return re.sub(r"[^\w]+", " ", stripped.casefold()).strip()

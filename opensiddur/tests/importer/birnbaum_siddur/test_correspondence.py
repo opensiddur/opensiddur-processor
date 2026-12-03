@@ -121,9 +121,7 @@ class CorrespondenceTestCase(unittest.TestCase):
             (en_dir / f"{scan_page:03d}.txt").write_text(wikitext, encoding="utf-8")
 
         (birnbaum_siddur_en_data_directory(self.root) / "manifest.json").write_text(
-            json.dumps(
-                {"pages": {f"{n:03d}": {"revid": 900 + n} for n in ENGLISH}}
-            ),
+            json.dumps({"pages": {f"{n:03d}": {"revid": 900 + n} for n in ENGLISH}}),
             encoding="utf-8",
         )
 
@@ -279,7 +277,10 @@ class PrintedPageTestCase(CorrespondenceTestCase):
     def test_an_unrepairable_number_is_left_alone_and_flagged(self):
         # With the Archive offering nothing better, inventing a number would be
         # worse than surfacing the problem.
-        numbers = birnbaum_siddur_ia_derivatives_directory(self.root) / "Synthetic Book_page_numbers.json"
+        numbers = (
+            birnbaum_siddur_ia_derivatives_directory(self.root)
+            / "Synthetic Book_page_numbers.json"
+        )
         payload = json.loads(numbers.read_text(encoding="utf-8"))
         for entry in payload["pages"]:
             if entry["leafNum"] == 13:
@@ -417,9 +418,7 @@ class MainTestCase(CorrespondenceTestCase):
         self.assertTrue(birnbaum_siddur_correspondence_path(self.root).is_file())
 
     def test_dry_run_writes_nothing(self):
-        self.assertEqual(
-            main(["--sourcetexts-root", str(self.root), "--dry-run"]), 0
-        )
+        self.assertEqual(main(["--sourcetexts-root", str(self.root), "--dry-run"]), 0)
         self.assertFalse(birnbaum_siddur_correspondence_path(self.root).exists())
 
     def test_check_passes_when_every_number_was_settled(self):
@@ -428,7 +427,10 @@ class MainTestCase(CorrespondenceTestCase):
         self.assertFalse(birnbaum_siddur_correspondence_path(self.root).exists())
 
     def test_check_fails_on_an_unresolved_number(self):
-        numbers = birnbaum_siddur_ia_derivatives_directory(self.root) / "Synthetic Book_page_numbers.json"
+        numbers = (
+            birnbaum_siddur_ia_derivatives_directory(self.root)
+            / "Synthetic Book_page_numbers.json"
+        )
         payload = json.loads(numbers.read_text(encoding="utf-8"))
         for entry in payload["pages"]:
             if entry["leafNum"] == 13:

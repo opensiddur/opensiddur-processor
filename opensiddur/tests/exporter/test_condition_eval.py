@@ -20,7 +20,6 @@ TEI = TEI_NS
 J = JLPTEI_NAMESPACE
 
 
-
 def _mock_processor(settings: dict[tuple[str, str], object]) -> MagicMock:
     proc = MagicMock()
 
@@ -139,7 +138,7 @@ class TestLeafComparison(unittest.TestCase):
             '<tei:fs type="t:fs">'
             '<tei:f name="a"><tei:binary value="true"/></tei:f>'
             '<tei:f name="b"><tei:binary value="true"/></tei:f>'
-            '</tei:fs>'
+            "</tei:fs>"
         )
         node = parse_condition_element(el)
         proc = _mock_processor({("t:fs", "a"): True, ("t:fs", "b"): True})
@@ -230,7 +229,7 @@ class TestLeafComparison(unittest.TestCase):
     def test_vnot_with_undefined_inner(self):
         el = _conditional_xml(
             '<tei:fs type="t:fs"><tei:f name="x">'
-            '<tei:vNot><tei:default/></tei:vNot></tei:f></tei:fs>'
+            "<tei:vNot><tei:default/></tei:vNot></tei:f></tei:fs>"
         )
         node = parse_condition_element(el)
         proc = _mock_processor({("t:fs", "x"): True})
@@ -270,7 +269,9 @@ class TestParseErrors(unittest.TestCase):
             parse_condition_element(el)
 
     def test_fs_missing_type(self):
-        el = _conditional_xml('<tei:fs><tei:f name="x"><tei:binary value="true"/></tei:f></tei:fs>')
+        el = _conditional_xml(
+            '<tei:fs><tei:f name="x"><tei:binary value="true"/></tei:f></tei:fs>'
+        )
         with self.assertRaisesRegex(ValueError, "missing required @type"):
             parse_condition_element(el)
 
@@ -302,13 +303,13 @@ class TestParseErrors(unittest.TestCase):
         el = _conditional_xml(
             '<tei:fs type="t:fs"><tei:f name="x">'
             '<tei:vNot><tei:binary value="true"/><tei:binary value="false"/></tei:vNot>'
-            '</tei:f></tei:fs>'
+            "</tei:f></tei:fs>"
         )
         with self.assertRaisesRegex(ValueError, "exactly one value element"):
             parse_condition_element(el)
 
     def test_unexpected_condition_element(self):
-        el = _conditional_xml('<tei:p>not a condition</tei:p>')
+        el = _conditional_xml("<tei:p>not a condition</tei:p>")
         with self.assertRaisesRegex(ValueError, "Unexpected condition element"):
             parse_condition_element(el)
 
@@ -320,7 +321,7 @@ class TestParseErrors(unittest.TestCase):
     def test_vnot_numeric_missing_value(self):
         el = _conditional_xml(
             '<tei:fs type="t:fs"><tei:f name="x">'
-            '<tei:vNot><tei:numeric/></tei:vNot></tei:f></tei:fs>'
+            "<tei:vNot><tei:numeric/></tei:vNot></tei:f></tei:fs>"
         )
         with self.assertRaisesRegex(ValueError, "tei:numeric missing @value"):
             parse_condition_element(el)
@@ -328,7 +329,7 @@ class TestParseErrors(unittest.TestCase):
     def test_unsupported_value_element_in_vnot(self):
         el = _conditional_xml(
             '<tei:fs type="t:fs"><tei:f name="x">'
-            '<tei:vNot><tei:p>bad</tei:p></tei:vNot></tei:f></tei:fs>'
+            "<tei:vNot><tei:p>bad</tei:p></tei:vNot></tei:f></tei:fs>"
         )
         with self.assertRaisesRegex(ValueError, "Unsupported value element"):
             parse_condition_element(el)
@@ -343,27 +344,39 @@ class TestParseErrors(unittest.TestCase):
 
     def test_an_unsupported_element_among_alternatives_is_an_error(self):
         """Not dropped: an empty alternation would make the condition false without a word."""
-        for inner in ('<tei:p/>', '<tei:p/><tei:numeric value="1"/>'):
-            with self.subTest(inner=inner), self.assertRaisesRegex(ValueError, "Unsupported value"):
-                parse_condition_element(_conditional_xml(
-                    f'<tei:fs type="t:fs"><tei:f name="x"><tei:vAlt>{inner}</tei:vAlt></tei:f></tei:fs>'))
+        for inner in ("<tei:p/>", '<tei:p/><tei:numeric value="1"/>'):
+            with (
+                self.subTest(inner=inner),
+                self.assertRaisesRegex(ValueError, "Unsupported value"),
+            ):
+                parse_condition_element(
+                    _conditional_xml(
+                        f'<tei:fs type="t:fs"><tei:f name="x"><tei:vAlt>{inner}</tei:vAlt></tei:f></tei:fs>'
+                    )
+                )
 
     def test_comments_among_alternatives_are_ignored(self):
-        node = parse_condition_element(_conditional_xml(
-            '<tei:fs type="t:fs"><tei:f name="x"><tei:vAlt><!-- either -->'
-            '<tei:numeric value="1"/><tei:numeric value="2"/></tei:vAlt></tei:f></tei:fs>'))
+        node = parse_condition_element(
+            _conditional_xml(
+                '<tei:fs type="t:fs"><tei:f name="x"><tei:vAlt><!-- either -->'
+                '<tei:numeric value="1"/><tei:numeric value="2"/></tei:vAlt></tei:f></tei:fs>'
+            )
+        )
         self.assertEqual(len(node.features[0].value), 2)
 
     def test_a_negation_is_not_negated_again(self):
         with self.assertRaisesRegex(ValueError, "negated again"):
-            parse_condition_element(_conditional_xml(
-                '<tei:fs type="t:fs"><tei:f name="x"><tei:vNot><tei:vNot>'
-                '<tei:numeric value="1"/></tei:vNot></tei:vNot></tei:f></tei:fs>'))
+            parse_condition_element(
+                _conditional_xml(
+                    '<tei:fs type="t:fs"><tei:f name="x"><tei:vNot><tei:vNot>'
+                    '<tei:numeric value="1"/></tei:vNot></tei:vNot></tei:f></tei:fs>'
+                )
+            )
 
     def test_vnot_with_string_value(self):
         el = _conditional_xml(
             '<tei:fs type="t:fs"><tei:f name="x">'
-            '<tei:vNot><tei:string>yes</tei:string></tei:vNot></tei:f></tei:fs>'
+            "<tei:vNot><tei:string>yes</tei:string></tei:vNot></tei:f></tei:fs>"
         )
         node = parse_condition_element(el)
         proc = _mock_processor({("t:fs", "x"): "no"})
@@ -372,11 +385,11 @@ class TestParseErrors(unittest.TestCase):
     def test_vnot_with_symbol_and_default_value_elements(self):
         for inner, active, expected in (
             ('<tei:symbol value="undefined"/>', True, TriState.UNDEFINED),
-            ('<tei:default/>', False, TriState.UNDEFINED),
+            ("<tei:default/>", False, TriState.UNDEFINED),
         ):
             el = _conditional_xml(
                 f'<tei:fs type="t:fs"><tei:f name="x">'
-                f'<tei:vNot>{inner}</tei:vNot></tei:f></tei:fs>'
+                f"<tei:vNot>{inner}</tei:vNot></tei:f></tei:fs>"
             )
             node = parse_condition_element(el)
             proc = _mock_processor({("t:fs", "x"): active})
@@ -397,7 +410,7 @@ class TestParseErrors(unittest.TestCase):
         el = _conditional_xml(
             '<tei:fs type="t:fs"><tei:f name="x">'
             '<tei:vNot><tei:vAlt><tei:numeric value="1"/><tei:numeric value="2"/>'
-            '</tei:vAlt></tei:vNot></tei:f></tei:fs>'
+            "</tei:vAlt></tei:vNot></tei:f></tei:fs>"
         )
         node = parse_condition_element(el)
         proc = _mock_processor({("t:fs", "x"): 3})
@@ -419,7 +432,7 @@ class TestParseErrors(unittest.TestCase):
             '<tei:fs type="t:fs">'
             '<tei:note type="instruction">ignored</tei:note>'
             '<tei:f name="x"><tei:binary value="true"/></tei:f>'
-            '</tei:fs>'
+            "</tei:fs>"
         )
         node = parse_condition_element(el)
         proc = _mock_processor({("t:fs", "x"): True})
@@ -548,9 +561,9 @@ class TestCombinatorEdgeCases(unittest.TestCase):
             f'<j:any xmlns:j="{J}">'
             f'<tei:fs type="t"><tei:f name="a"><tei:binary value="true"/></tei:f></tei:fs>'
             f'<tei:fs type="t"><tei:f name="b"><tei:binary value="true"/></tei:f></tei:fs>'
-            f'</j:any>'
+            f"</j:any>"
             f'<tei:fs type="t"><tei:f name="c"><tei:binary value="true"/></tei:f></tei:fs>'
-            f'</j:all>'
+            f"</j:all>"
         )
         node = parse_condition_element(el)
         proc = _mock_processor({("t", "a"): False, ("t", "b"): True, ("t", "c"): True})

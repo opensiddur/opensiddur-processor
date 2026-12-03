@@ -104,7 +104,10 @@ class BirnbaumIaTestCase(unittest.TestCase):
 
         self.metadata = ItemMetadata(
             identifier=birnbaum_ia.IA_IDENTIFIER,
-            metadata={"identifier": birnbaum_ia.IA_IDENTIFIER, "rights": "public domain"},
+            metadata={
+                "identifier": birnbaum_ia.IA_IDENTIFIER,
+                "rights": "public domain",
+            },
             files={
                 name: ItemFile(name=name, size=len(body), sha1=f"sha1-of-{name}")
                 for name, body in self.contents.items()
@@ -123,7 +126,9 @@ class BirnbaumIaTestCase(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def fake_download_file(self, archive, identifier, item_file, destination, *, force=False):
+    def fake_download_file(
+        self, archive, identifier, item_file, destination, *, force=False
+    ):
         body = self.contents[item_file.name]
         # Mirror the real skip-if-unchanged behaviour, so a second run through the
         # fixture is as quiet as a second run against archive.org.
@@ -156,7 +161,9 @@ class LeafArithmeticTestCase(unittest.TestCase):
         self.assertEqual(scan_page_for_leaf(99), 100)
         self.assertEqual(leaf_for_scan_page(1), 0)
         for scan_page in (1, 27, 738, 815):
-            self.assertEqual(scan_page_for_leaf(leaf_for_scan_page(scan_page)), scan_page)
+            self.assertEqual(
+                scan_page_for_leaf(leaf_for_scan_page(scan_page)), scan_page
+            )
 
 
 class DownloadSetTestCase(BirnbaumIaTestCase):
@@ -221,7 +228,9 @@ class SliceTestCase(BirnbaumIaTestCase):
         # If the slicing had happened on a decoded string these would be truncated
         # or shifted; the accented leaves are the ones that would show it.
         self.assertIn("café", (self.ocr_dir / "002.txt").read_text(encoding="utf-8"))
-        self.assertIn("naïve — dash", (self.ocr_dir / "003.txt").read_text(encoding="utf-8"))
+        self.assertIn(
+            "naïve — dash", (self.ocr_dir / "003.txt").read_text(encoding="utf-8")
+        )
 
     def test_slicing_stops_when_the_derivatives_disagree(self):
         # A scan data file describing a different book length means the two
@@ -261,7 +270,9 @@ class ManifestTestCase(BirnbaumIaTestCase):
 
     def test_item_metadata_is_kept_whole(self):
         self.run_download()
-        payload = json.loads((self.data_dir / "metadata.json").read_text(encoding="utf-8"))
+        payload = json.loads(
+            (self.data_dir / "metadata.json").read_text(encoding="utf-8")
+        )
         # The rights statement and the PDF's sha1 are the evidence for the licensing
         # claims made about this material, so the item's own metadata is preserved.
         self.assertEqual(payload["metadata"]["rights"], "public domain")
@@ -280,7 +291,9 @@ class ManifestTestCase(BirnbaumIaTestCase):
         # Nothing fetched, nothing rewritten -- not even the manifest, whose
         # timestamp would otherwise churn a diff on every run.
         self.assertEqual(self.requested, [])
-        self.assertEqual((self.data_dir / "manifest.json").read_text(encoding="utf-8"), before)
+        self.assertEqual(
+            (self.data_dir / "manifest.json").read_text(encoding="utf-8"), before
+        )
         for path in self.ocr_dir.glob("*.txt"):
             text, mtime = ocr_before[path.name]
             self.assertEqual(path.read_text(encoding="utf-8"), text)

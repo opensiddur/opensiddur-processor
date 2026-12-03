@@ -57,7 +57,6 @@ def _no_fontconfig():
 
 
 class TestExtractLicenses(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -102,7 +101,6 @@ class TestExtractLicenses(unittest.TestCase):
 
 
 class TestGroupLicenses(unittest.TestCase):
-
     def test_dedupes_by_url(self):
         records = {
             Path("a"): LicenseRecord(url="http://x", name="X"),
@@ -127,7 +125,6 @@ class TestGroupLicenses(unittest.TestCase):
 
 
 class TestLicensesToTex(unittest.TestCase):
-
     def test_emits_legal_chapter(self):
         out = licenses_to_tex(
             [LicenseRecord(url="http://creativecommons.org/cc", name="CC")]
@@ -138,7 +135,11 @@ class TestLicensesToTex(unittest.TestCase):
 
     def test_escapes_the_name_but_not_the_url(self):
         out = licenses_to_tex(
-            [LicenseRecord(url="http://example.org/a_b%20c", name="Free & Open_Licence")]
+            [
+                LicenseRecord(
+                    url="http://example.org/a_b%20c", name="Free & Open_Licence"
+                )
+            ]
         )
         self.assertIn(r"\item Free \& Open\_Licence (", out)
         self.assertIn(r"\url{http://example.org/a_b%20c}", out)
@@ -153,7 +154,6 @@ class TestLicensesToTex(unittest.TestCase):
 
 
 class TestExtractCredits(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -230,7 +230,6 @@ class TestExtractCredits(unittest.TestCase):
 
 
 class TestGroupCredits(unittest.TestCase):
-
     def test_groups_by_role_and_namespace(self):
         c = CreditRecord(
             role="aut",
@@ -259,23 +258,34 @@ class TestGroupCredits(unittest.TestCase):
 
 
 class TestCreditsToTex(unittest.TestCase):
-
     def test_pluralizes_role_when_multiple_contributors(self):
         c1 = CreditRecord(
-            role="aut", resp_text="Author", ref="urn:x:ns/a",
-            name_text="A", namespace="ns", contributor="a",
+            role="aut",
+            resp_text="Author",
+            ref="urn:x:ns/a",
+            name_text="A",
+            namespace="ns",
+            contributor="a",
         )
         c2 = CreditRecord(
-            role="aut", resp_text="Author", ref="urn:x:ns/b",
-            name_text="B", namespace="ns", contributor="b",
+            role="aut",
+            resp_text="Author",
+            ref="urn:x:ns/b",
+            name_text="B",
+            namespace="ns",
+            contributor="b",
         )
         out = credits_to_tex(order_credits({"aut": {"ns": [c1, c2]}}))
         self.assertIn(r"\subsection*{Authors}", out)
 
     def test_emits_singular_when_one_contributor(self):
         c1 = CreditRecord(
-            role="aut", resp_text="Author", ref="urn:x:ns/a",
-            name_text="A", namespace="ns", contributor="a",
+            role="aut",
+            resp_text="Author",
+            ref="urn:x:ns/a",
+            name_text="A",
+            namespace="ns",
+            contributor="a",
         )
         out = credits_to_tex(order_credits({"aut": {"ns": [c1]}}))
         self.assertIn(r"\subsection*{Author}", out)
@@ -285,12 +295,20 @@ class TestCreditsToTex(unittest.TestCase):
         """Names are the sources' own text: a TeX special in one must not end the run."""
         credits = [
             CreditRecord(
-                role="trl", resp_text="Translator", ref="urn:x:ns_one/a",
-                name_text="A. & B. Smith_Jones", namespace="ns_one", contributor="a",
+                role="trl",
+                resp_text="Translator",
+                ref="urn:x:ns_one/a",
+                name_text="A. & B. Smith_Jones",
+                namespace="ns_one",
+                contributor="a",
             ),
             CreditRecord(
-                role="trl", resp_text="Translator", ref="urn:x:ns_one/b",
-                name_text="משה בן 100%", namespace="ns_one", contributor="b",
+                role="trl",
+                resp_text="Translator",
+                ref="urn:x:ns_one/b",
+                name_text="משה בן 100%",
+                namespace="ns_one",
+                contributor="b",
             ),
         ]
         out = credits_to_tex(order_credits({"trl": {"ns_one": credits}}))
@@ -300,7 +318,6 @@ class TestCreditsToTex(unittest.TestCase):
 
 
 class TestExtractSources(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -694,7 +711,6 @@ class TestExtractSources(unittest.TestCase):
 
 
 class TestGetFileReferences(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -767,7 +783,9 @@ class TestTransformXmlToTex(unittest.TestCase):
 
     def test_a_failed_transformation_raises_rather_than_exiting(self):
         """A library function that calls sys.exit takes its caller down with it."""
-        f = self._create("p", "input.xml", b"<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'>")
+        f = self._create(
+            "p", "input.xml", b"<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'>"
+        )
         with patch.object(latex_module, "projects_source_root", self.test_dir):
             with self.assertRaises(Exception) as caught:
                 transform_xml_to_tex(f)
@@ -782,7 +800,10 @@ class TestTransformXmlToTex(unittest.TestCase):
         with _no_fontconfig():
             typography = TypographyConfig.model_validate(
                 {
-                    "fonts": {"hebrew": ["Ezra SIL", "FreeSerif"], "latin": "FreeSerif"},
+                    "fonts": {
+                        "hebrew": ["Ezra SIL", "FreeSerif"],
+                        "latin": "FreeSerif",
+                    },
                     "parallel": {"layout": "pairs"},
                     "page": {"paper": "letterpaper", "base_font_size": "12pt"},
                 }
@@ -827,7 +848,7 @@ typography:
 
         self.assertIn(r"\documentclass[10pt,a5paper,oneside]{book}", out)
         self.assertIn("top=2cm", out)
-        self.assertIn("left=25mm", out)   # one-sided, so inner is the left margin
+        self.assertIn("left=25mm", out)  # one-sided, so inner is the left margin
         self.assertIn(r"\linespread{1.4}", out)
         self.assertIn(r"{\normalfont\small\mdseries #1}", out)
         self.assertIn(r"\renewcommand*{\linenumberlist}{-1}", out)
@@ -965,10 +986,15 @@ typography:
           </tei:body></tei:text>
         </tei:TEI>""".encode()
         f = self._create("p", "input.xml", xml)
-        typography = TypographyConfig.model_validate({
-            "parallel": {"layout": "interleaved", "interleaved": {"line_numbers": "both"}},
-            "line_numbers": {"increment": 2},
-        })
+        typography = TypographyConfig.model_validate(
+            {
+                "parallel": {
+                    "layout": "interleaved",
+                    "interleaved": {"line_numbers": "both"},
+                },
+                "line_numbers": {"increment": 2},
+            }
+        )
         with patch.object(latex_module, "projects_source_root", self.test_dir):
             out = transform_xml_to_tex(f, typography=typography)
         self.assertNotIn(r"\usepackage{reledpar}", out)
@@ -985,9 +1011,7 @@ typography:
           <tei:text><tei:body><tei:p>x</tei:p></tei:body></tei:text>
         </tei:TEI>"""
         f = self._create("p", "input.xml", xml)
-        typography = TypographyConfig(
-            table_of_contents={"enabled": True, "depth": 2}
-        )
+        typography = TypographyConfig(table_of_contents={"enabled": True, "depth": 2})
         with patch.object(latex_module, "projects_source_root", self.test_dir):
             out = transform_xml_to_tex(f, typography=typography)
         self.assertIn(r"\tableofcontents", out)

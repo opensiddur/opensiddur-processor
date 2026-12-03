@@ -208,7 +208,9 @@ class TestLengths(unittest.TestCase):
                 _validate({"paragraphs": {"indent": length}})
 
     def test_a_size_may_be_a_named_rung_or_an_absolute_length(self):
-        config = _validate({"styles": {"note": {"size": "9pt"}, "body": {"size": "small"}}})
+        config = _validate(
+            {"styles": {"note": {"size": "9pt"}, "body": {"size": "small"}}}
+        )
         self.assertEqual(config.styles.note.size, "9pt")
         self.assertEqual(config.styles.body.size, NamedSize.SMALL)
 
@@ -273,7 +275,9 @@ class TestFontFamilies(unittest.TestCase):
             _validate({"fonts": {"latin": []}})
 
     def test_a_style_may_only_name_a_declared_family(self):
-        _validate({"fonts": {"sans": "DejaVu Sans"}, "styles": {"note": {"font": "sans"}}})
+        _validate(
+            {"fonts": {"sans": "DejaVu Sans"}, "styles": {"note": {"font": "sans"}}}
+        )
         with self.assertRaises(ValidationError) as caught:
             _validate({"styles": {"note": {"font": "sans"}}})
         self.assertIn("sans", str(caught.exception))
@@ -367,7 +371,9 @@ class TestContradictorySettings(unittest.TestCase):
         """Both intentions cannot hold, and the one that silently wins deletes
         the notes."""
         with self.assertRaises(ValidationError) as caught:
-            _validate({"notes": {"placement": "none"}, "styles": {"note": {"size": "9pt"}}})
+            _validate(
+                {"notes": {"placement": "none"}, "styles": {"note": {"size": "9pt"}}}
+            )
         self.assertIn("placement", str(caught.exception))
 
     def test_switching_notes_off_alone_is_fine(self):
@@ -395,11 +401,17 @@ class TestWhatTheUserWrote(unittest.TestCase):
 
 class TestFontNormalSizes(unittest.TestCase):
     def test_mixed_legacy_and_sized_entries(self):
-        family = FontFamily.model_validate([
-            {"name": "One", "normal_size": 12}, "Two", {"name": "Three"},
-        ])
+        family = FontFamily.model_validate(
+            [
+                {"name": "One", "normal_size": 12},
+                "Two",
+                {"name": "Three"},
+            ]
+        )
         self.assertEqual(family.names, ["One", "Two", "Three"])
-        self.assertEqual([entry.normal_size for entry in family.entries], [12, None, None])
+        self.assertEqual(
+            [entry.normal_size for entry in family.entries], [12, None, None]
+        )
         self.assertEqual(FontFamily.model_validate(family.model_dump()), family)
 
     def test_invalid_sizes_are_rejected(self):
@@ -420,8 +432,9 @@ class TestTextStyle(unittest.TestCase):
 
     def test_a_font_family_accepts_a_list_or_a_string(self):
         self.assertEqual(FontFamily.model_validate("One").names, ["One"])
-        self.assertEqual(FontFamily.model_validate(["One", "Two"]).names, ["One", "Two"])
-
+        self.assertEqual(
+            FontFamily.model_validate(["One", "Two"]).names, ["One", "Two"]
+        )
 
 
 class TestNonNegativeLengths(unittest.TestCase):
@@ -481,21 +494,25 @@ class TestBlockOnlyStyleProperties(unittest.TestCase):
 
     def test_space_on_a_role_set_inside_a_paragraph_is_refused(self):
         _refused(
-            self, {"styles": {"heading1": {"space_before": "1ex"}}}, "styles.heading1.space_before"
+            self,
+            {"styles": {"heading1": {"space_before": "1ex"}}},
+            "styles.heading1.space_before",
         )
 
     def test_an_explicit_null_asks_for_nothing(self):
         _validate({"styles": {"note": {"align": None, "space_before": None}}})
 
     def test_the_roles_that_honour_them_accept_them(self):
-        _validate({
-            "styles": {
-                "heading2": {"align": "left"},
-                "list_label": {"align": "right"},
-                "title_main": {"align": "left", "space_after": "2ex"},
-                "section_separator": {"space_before": "1ex"},
+        _validate(
+            {
+                "styles": {
+                    "heading2": {"align": "left"},
+                    "list_label": {"align": "right"},
+                    "title_main": {"align": "left", "space_after": "2ex"},
+                    "section_separator": {"space_before": "1ex"},
+                }
             }
-        })
+        )
 
 
 class TestHtmlDoesNotResolveFonts(unittest.TestCase):
@@ -529,10 +546,13 @@ class TestBookmarksConfig(unittest.TestCase):
     def test_from_is_read_under_its_yaml_name(self):
         """The field is ``from_`` in Python because ``from`` is a keyword, but the
         settings file must still say ``from``."""
-        self.assertEqual("primary", _validate({"bookmarks": {"from": "primary"}})
-                         .bookmarks.from_.value)
-        self.assertEqual("alt", _validate({"bookmarks": {"from": "alt"}})
-                         .bookmarks.from_.value)
+        self.assertEqual(
+            "primary",
+            _validate({"bookmarks": {"from": "primary"}}).bookmarks.from_.value,
+        )
+        self.assertEqual(
+            "alt", _validate({"bookmarks": {"from": "alt"}}).bookmarks.from_.value
+        )
 
     def test_an_unknown_source_is_refused(self):
         with self.assertRaises(ValidationError) as caught:
@@ -580,17 +600,22 @@ class TestHeadingsConfig(unittest.TestCase):
         self.assertEqual("combined", _validate({}).headings.from_.value)
 
     def test_from_is_read_under_its_yaml_name(self):
-        self.assertEqual("primary", _validate({"headings": {"from": "primary"}})
-                         .headings.from_.value)
-        self.assertEqual("alt", _validate({"headings": {"from": "alt"}})
-                         .headings.from_.value)
+        self.assertEqual(
+            "primary", _validate({"headings": {"from": "primary"}}).headings.from_.value
+        )
+        self.assertEqual(
+            "alt", _validate({"headings": {"from": "alt"}}).headings.from_.value
+        )
 
     def test_it_shares_the_bookmark_vocabulary_and_adds_one(self):
         """One vocabulary for one question, so a settings file reads consistently — plus
         `both`, which only a page can honour."""
         from opensiddur.exporter.typography import BookmarkSource, HeadingSource
-        self.assertEqual({s.value for s in BookmarkSource} | {"both"},
-                         {s.value for s in HeadingSource})
+
+        self.assertEqual(
+            {s.value for s in BookmarkSource} | {"both"},
+            {s.value for s in HeadingSource},
+        )
 
     def test_an_unknown_source_is_refused(self):
         with self.assertRaises(ValidationError) as caught:
@@ -604,8 +629,9 @@ class TestHeadingsConfig(unittest.TestCase):
 
     def test_both_is_accepted_here_and_not_in_bookmarks(self):
         """A page can show two titles in two places; an outline entry is one line."""
-        self.assertEqual("both", _validate({"headings": {"from": "both"}})
-                         .headings.from_.value)
+        self.assertEqual(
+            "both", _validate({"headings": {"from": "both"}}).headings.from_.value
+        )
         with self.assertRaises(ValidationError):
             _validate({"bookmarks": {"from": "both"}})
 
@@ -625,10 +651,15 @@ class TestInstructionsConfig(unittest.TestCase):
     def test_it_takes_the_heading_vocabulary(self):
         """The same question asked of a rubric, so the same four values."""
         from opensiddur.exporter.typography import HeadingSource
+
         for value in (s.value for s in HeadingSource):
             with self.subTest(value=value):
-                self.assertEqual(value, _validate({"instructions": {"from": value}})
-                                 .instructions.from_.value)
+                self.assertEqual(
+                    value,
+                    _validate(
+                        {"instructions": {"from": value}}
+                    ).instructions.from_.value,
+                )
 
     def test_an_unknown_source_is_refused(self):
         with self.assertRaises(ValidationError) as caught:
@@ -646,8 +677,15 @@ class TestParallelColumnSettings(unittest.TestCase):
     error rather than a setting that silently does nothing."""
 
     def test_column_keys_are_accepted_in_pairs(self):
-        config = _validate({"parallel": {"layout": "pairs", "column_width": "40%",
-                                         "column_position": "left"}})
+        config = _validate(
+            {
+                "parallel": {
+                    "layout": "pairs",
+                    "column_width": "40%",
+                    "column_position": "left",
+                }
+            }
+        )
         self.assertEqual(config.parallel.column_width, "40%")
 
     def test_column_keys_are_rejected_elsewhere(self):
@@ -681,7 +719,9 @@ class TestInterleavedLayout(unittest.TestCase):
 
     def test_translation_size_is_named_or_absolute(self):
         for size in ("x-small", "9pt"):
-            config = _validate({"parallel": {"interleaved": {"translation_size": size}}})
+            config = _validate(
+                {"parallel": {"interleaved": {"translation_size": size}}}
+            )
             self.assertEqual(config.parallel.interleaved.translation_size, size)
         for size in ("0.8em", "tiny"):
             with self.assertRaises(ValidationError, msg=size):
@@ -694,8 +734,9 @@ class TestInterleavedLayout(unittest.TestCase):
 
     def test_line_numbers_is_closed(self):
         self.assertIs(
-            _validate({"parallel": {"interleaved": {"line_numbers": "both"}}})
-            .parallel.interleaved.line_numbers,
+            _validate(
+                {"parallel": {"interleaved": {"line_numbers": "both"}}}
+            ).parallel.interleaved.line_numbers,
             InterleavedLineNumbers.BOTH,
         )
         with self.assertRaises(ValidationError):

@@ -29,11 +29,13 @@ class _Reading:
         (self.transcription / f"{page}.txt").write_text(theirs, encoding="utf-8")
         if verdicts is not None:
             (self.verdicts / f"{page}.json").write_text(
-                json.dumps(verdicts, ensure_ascii=False), encoding="utf-8")
+                json.dumps(verdicts, ensure_ascii=False), encoding="utf-8"
+            )
 
     def collect(self):
-        return oq.collect(hebrew=self.hebrew, transcription=self.transcription,
-                          verdicts=self.verdicts)
+        return oq.collect(
+            hebrew=self.hebrew, transcription=self.transcription, verdicts=self.verdicts
+        )
 
 
 class OpenQuestionsTest(unittest.TestCase):
@@ -46,8 +48,7 @@ class OpenQuestionsTest(unittest.TestCase):
 class TestWhatCounts(OpenQuestionsTest):
     def test_a_settled_difference_is_left_out(self):
         """The settled ones are noise to whoever has to decide the rest."""
-        self.r.page("3", "אָ בָּ", "אָ בְּ",
-                    {"vowels:1:בָּ|בְּ": "print"})
+        self.r.page("3", "אָ בָּ", "אָ בְּ", {"vowels:1:בָּ|בְּ": "print"})
         self.assertEqual(self.r.collect(), [])
 
     def test_a_difference_recorded_unresolved_is_open(self):
@@ -138,8 +139,12 @@ class TestAnswers(OpenQuestionsTest):
     def test_answering_writes_the_verdict_to_its_page(self):
         self.r.page("3", "אָ בָּ", "אָ בְּ")
         queue = oq.render(self.r.collect()).replace("answer:", "answer: בְּ")
-        written = oq.apply(queue, verdicts=self.r.verdicts,
-                           hebrew=self.r.hebrew, transcription=self.r.transcription)
+        written = oq.apply(
+            queue,
+            verdicts=self.r.verdicts,
+            hebrew=self.r.hebrew,
+            transcription=self.r.transcription,
+        )
         self.assertEqual(written, {"3": 1})
         recorded = json.loads((self.r.verdicts / "3.json").read_text(encoding="utf-8"))
         self.assertEqual(recorded["vowels:1:בָּ|בְּ"], cmp.READING)
@@ -148,8 +153,12 @@ class TestAnswers(OpenQuestionsTest):
     def test_answering_keeps_the_verdicts_already_in_the_file(self):
         self.r.page("3", "אָ בָּ גּ", "אָ בְּ גִּ", {"vowels:1:בָּ|בְּ": "print"})
         queue = oq.render(self.r.collect()).replace("answer:", "answer: reading")
-        oq.apply(queue, verdicts=self.r.verdicts,
-                 hebrew=self.r.hebrew, transcription=self.r.transcription)
+        oq.apply(
+            queue,
+            verdicts=self.r.verdicts,
+            hebrew=self.r.hebrew,
+            transcription=self.r.transcription,
+        )
         recorded = json.loads((self.r.verdicts / "3.json").read_text(encoding="utf-8"))
         self.assertEqual(recorded["vowels:1:בָּ|בְּ"], "print")
         self.assertEqual(len(recorded), 2)
@@ -160,9 +169,12 @@ class TestAnswers(OpenQuestionsTest):
         was never fixed."""
         self.r.page("3", "אָ בָּ", "אָ בְּ")
         with self.assertRaises(ValueError):
-            oq.apply("    key: vowels:99:x|y\n    answer: print",
-                     verdicts=self.r.verdicts, hebrew=self.r.hebrew,
-                     transcription=self.r.transcription)
+            oq.apply(
+                "    key: vowels:99:x|y\n    answer: print",
+                verdicts=self.r.verdicts,
+                hebrew=self.r.hebrew,
+                transcription=self.r.transcription,
+            )
 
 
 class TestEmptyQueue(OpenQuestionsTest):

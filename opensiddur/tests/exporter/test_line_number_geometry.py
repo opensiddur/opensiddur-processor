@@ -109,7 +109,6 @@ class Page:
     "requires a real lualatex installation and pdftotext",
 )
 class TestLineNumberGeometry(unittest.TestCase):
-
     @staticmethod
     def _preamble() -> str:
         out = transform(_PARALLEL_TEI, layout="pairs")
@@ -125,7 +124,9 @@ class TestLineNumberGeometry(unittest.TestCase):
             for _ in range(3):  # line numbers need the aux file to settle
                 done = subprocess.run(
                     ["lualatex", "-interaction=nonstopmode", "t.tex"],
-                    cwd=work, capture_output=True, text=True,
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
                 )
             self.assertTrue(
                 (work / "t.pdf").exists(),
@@ -137,16 +138,24 @@ class TestLineNumberGeometry(unittest.TestCase):
             self.assertNotIn("! Package", log, "a package error while typesetting")
             boxes = subprocess.run(
                 ["pdftotext", "-bbox", "t.pdf", "-"],
-                cwd=work, capture_output=True, text=True,
+                cwd=work,
+                capture_output=True,
+                text=True,
             ).stdout
 
         pages = []
         for chunk in boxes.split("<page")[1:]:
             found = [
-                Box(float(m.group(1)), float(m.group(2)), float(m.group(3)),
-                    float(m.group(4)), m.group(5))
+                Box(
+                    float(m.group(1)),
+                    float(m.group(2)),
+                    float(m.group(3)),
+                    float(m.group(4)),
+                    m.group(5),
+                )
                 for m in _WORD.finditer(chunk)
-                if float(m.group(2)) > 85 and m.group(5).strip()  # not the running folio
+                if float(m.group(2)) > 85
+                and m.group(5).strip()  # not the running folio
             ]
             if found:
                 pages.append(Page(found))
@@ -190,7 +199,8 @@ class TestLineNumberGeometry(unittest.TestCase):
                 if not seen:
                     continue
                 self.assertEqual(
-                    1, seen[0],
+                    1,
+                    seen[0],
                     f"page {n}, {column} column starts at {seen[0]}, not 1 -- this column "
                     f"is not numbering by page",
                 )
@@ -209,12 +219,14 @@ class TestLineNumberGeometry(unittest.TestCase):
 
     def test_the_measurement_would_notice_a_number_inside_the_column(self):
         """reledmac's own definitions are the pre-fix state, and must be caught."""
-        stock = (r"\makeatletter"
-                 r"\renewcommand*{\leftlinenum}{\ledlinenum\kern\linenumsep}"
-                 r"\renewcommand*{\rightlinenum}{\kern\linenumsep\ledlinenum}"
-                 r"\renewcommand*{\leftlinenumR}{\l@dlinenumR\kern\linenumsep}"
-                 r"\renewcommand*{\rightlinenumR}{\kern\linenumsep\l@dlinenumR}"
-                 r"\makeatother")
+        stock = (
+            r"\makeatletter"
+            r"\renewcommand*{\leftlinenum}{\ledlinenum\kern\linenumsep}"
+            r"\renewcommand*{\rightlinenum}{\kern\linenumsep\ledlinenum}"
+            r"\renewcommand*{\leftlinenumR}{\l@dlinenumR\kern\linenumsep}"
+            r"\renewcommand*{\rightlinenumR}{\kern\linenumsep\l@dlinenumR}"
+            r"\makeatother"
+        )
         with self.assertRaises(AssertionError):
             self.assertNumbersOutsideTheirColumn(self._typeset(macros=stock))
 
@@ -222,7 +234,9 @@ class TestLineNumberGeometry(unittest.TestCase):
         r"""``\bypage@R`` defaults to false, so ``\lineationR{section}`` is a faithful
         reproduction of the pre-fix state rather than an invented one."""
         with self.assertRaises(AssertionError):
-            self.assertNumbersResetEachPage(self._typeset(macros=r"\lineationR{section}"))
+            self.assertNumbersResetEachPage(
+                self._typeset(macros=r"\lineationR{section}")
+            )
 
     # -- polyglossia 2.4 (TeX Live 2024): the direction reledpar's language switch leaves ---
 
@@ -238,7 +252,8 @@ class TestLineNumberGeometry(unittest.TestCase):
             if not hebrew or not english:
                 continue
             self.assertLess(
-                max(b.x1 for b in hebrew), min(b.x0 for b in english),
+                max(b.x1 for b in hebrew),
+                min(b.x0 for b in english),
                 f"page {n}: the Hebrew Leftside is not the left column",
             )
 
@@ -278,7 +293,8 @@ _LEAVE_RIGHT_TO_LEFT = (
     r"{\PackageError{test}{could not select Hebrew before the row}{}}"
     r"\pretocmd{\print@lineR}{\selectlanguage{hebrew}}{}"
     r"{\PackageError{test}{could not select Hebrew before print@lineR}{}}"
-    r"\makeatother" "\n"
+    r"\makeatother"
+    "\n"
 )
 
 # The exporter's two direction patches, taken back out.
@@ -288,5 +304,6 @@ _UNDO_DIRECTION_PATCHES = (
     r"{\PackageError{test}{could not undo the row patch}{}}"
     r"\patchcmd{\print@lineR}{\hbox dir TLT to\Rcolwidth}{\hb@xt@ \Rcolwidth}{}"
     r"{\PackageError{test}{could not undo the print@lineR patch}{}}"
-    r"\makeatother" "\n"
+    r"\makeatother"
+    "\n"
 )

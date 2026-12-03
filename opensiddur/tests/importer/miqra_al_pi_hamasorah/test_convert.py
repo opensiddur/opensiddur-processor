@@ -22,7 +22,15 @@ from opensiddur.tests.importer.miqra_al_pi_hamasorah.support import (
 
 
 def _convert(sourcetexts_root: Path, project_dir: Path, *args: str) -> int:
-    return main(["--sourcetexts-root", str(sourcetexts_root), "--project-dir", str(project_dir), *args])
+    return main(
+        [
+            "--sourcetexts-root",
+            str(sourcetexts_root),
+            "--project-dir",
+            str(project_dir),
+            *args,
+        ]
+    )
 
 
 class TestMiqraConvert(unittest.TestCase):
@@ -58,16 +66,24 @@ class TestMiqraConvert(unittest.TestCase):
                 "5": "ב/ג",
             },
         }
-        genesis = book39("ספר בראשית", {
-            "1": {
-                # Parashah in column C, a documented word with a large letter, then a second verse.
-                "1": verse(
-                    [{"tmpl_name": "נוסח", "tmpl_params": {"1": large_bet, "2": "test note"}}],
-                    nav=[{"tmpl_name": "פפ"}],
-                ),
-                "2": verse(["וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ"]),
-            }
-        })
+        genesis = book39(
+            "ספר בראשית",
+            {
+                "1": {
+                    # Parashah in column C, a documented word with a large letter, then a second verse.
+                    "1": verse(
+                        [
+                            {
+                                "tmpl_name": "נוסח",
+                                "tmpl_params": {"1": large_bet, "2": "test note"},
+                            }
+                        ],
+                        nav=[{"tmpl_name": "פפ"}],
+                    ),
+                    "2": verse(["וְהָאָ֗רֶץ הָיְתָ֥ה תֹ֙הוּ֙ וָבֹ֔הוּ"]),
+                }
+            },
+        )
         xml = self._run({"A1-Genesis.json": [genesis]}, "genesis")
         self.assertIn("<tei:TEI", xml)
         self.assertIn('unit="verse"', xml)
@@ -85,7 +101,9 @@ class TestMiqraConvert(unittest.TestCase):
         # Standoff notes must link to the in-text marker for annotation resolution
         self.assertIn('target="#miqra-note-1-ref', xml)
         # A book's header names the source but not its commit, which only the index does.
-        self.assertIn("MAM-parsed/plus in https://github.com/bdenckla/MAM-basics, which", xml)
+        self.assertIn(
+            "MAM-parsed/plus in https://github.com/bdenckla/MAM-basics, which", xml
+        )
         self.assertNotIn(COMMIT, xml)
 
     @patch("opensiddur.importer.miqra_al_pi_hamasorah.convert.validate")
@@ -150,10 +168,15 @@ class TestMiqraConvert(unittest.TestCase):
             sourcetexts_root = Path(tmp) / "sources"
             write_source(
                 sourcetexts_root,
-                with_other_books({"A1-Genesis.json": [genesis], "A2-Exodus.json": [exodus]}),
+                with_other_books(
+                    {"A1-Genesis.json": [genesis], "A2-Exodus.json": [exodus]}
+                ),
             )
             self.assertEqual(_convert(sourcetexts_root, Path(tmp) / "full"), 0)
-            self.assertEqual(_convert(sourcetexts_root, Path(tmp) / "one", "--only-book", "exodus"), 0)
+            self.assertEqual(
+                _convert(sourcetexts_root, Path(tmp) / "one", "--only-book", "exodus"),
+                0,
+            )
             full = (Path(tmp) / "full" / "exodus.xml").read_bytes()
             one = (Path(tmp) / "one" / "exodus.xml").read_bytes()
         self.assertEqual(one, full)
@@ -186,14 +209,18 @@ class TestMiqraConvert(unittest.TestCase):
         genesis = book39("ספר בראשית", {"1": {"1": verse([{"tmpl_name": "גלגל"}])}})
         with tempfile.TemporaryDirectory() as tmp:
             sourcetexts_root = Path(tmp) / "sources"
-            write_source(sourcetexts_root, with_other_books({"A1-Genesis.json": [genesis]}))
+            write_source(
+                sourcetexts_root, with_other_books({"A1-Genesis.json": [genesis]})
+            )
             with self.assertRaisesRegex(PlusFormatError, "unknown template"):
                 _convert(sourcetexts_root, Path(tmp) / "project", "--check")
 
     def test_book_names_resolve_sub_book_abbreviations(self):
         self.assertEqual(_book_name_he(book39("ספר שמואל", {}, 'שמ"א')), "שמואל א")
         self.assertEqual(_book_name_he(book39("ספר מלכים", {}, 'מל"ב')), "מלכים ב")
-        self.assertEqual(_book_name_he(book39("ספר דברי הימים", {}, 'דה"א')), "דברי הימים א")
+        self.assertEqual(
+            _book_name_he(book39("ספר דברי הימים", {}, 'דה"א')), "דברי הימים א"
+        )
 
     def test_book_names_keep_full_sub_book_names(self):
         self.assertEqual(_book_name_he(book39("ספר תרי עשר", {}, "הושע")), "הושע")
@@ -212,8 +239,11 @@ class TestFrontMatter(unittest.TestCase):
             source = load_source(sourcetexts_root)
         front = front_matter(source)
         self.assertIn(f"at commit {COMMIT}", front)
-        self.assertIn("https://en.wikisource.org/wiki/User:Dovi/Miqra_according_to_the_Masorah#beginning", front)
-        self.assertIn('shall be to &quot;Hebrew Wikisource&quot;', front)
+        self.assertIn(
+            "https://en.wikisource.org/wiki/User:Dovi/Miqra_according_to_the_Masorah#beginning",
+            front,
+        )
+        self.assertIn("shall be to &quot;Hebrew Wikisource&quot;", front)
         self.assertIn("הייחוס בעברית", front)
         self.assertIn(f"at commit {COMMIT}", source.note(with_commit=True))
         self.assertNotIn(COMMIT, source.note())
@@ -236,7 +266,9 @@ class TestFrontMatter(unittest.TestCase):
         )
         self.assertIn("ובעזרת תמיכה טכנית מכרעת מאת אראל סגל-הלוי ובנימין דנקלה", front)
         # Each language's credit comes before its attribution.
-        self.assertLess(front.index("Seth (Avi) Kadish"), front.index("Attribution in English"))
+        self.assertLess(
+            front.index("Seth (Avi) Kadish"), front.index("Attribution in English")
+        )
         self.assertLess(front.index("אבי קדיש"), front.index("הייחוס בעברית"))
 
     def test_a_licence_without_the_credits_is_refused(self):
@@ -266,7 +298,10 @@ class TestLoadSource(unittest.TestCase):
             path = self.data_dir / name
             original = path.read_bytes()
             path.write_bytes(original + b" ")
-            with self.subTest(name=name), self.assertRaisesRegex(PlusFormatError, "is not the file"):
+            with (
+                self.subTest(name=name),
+                self.assertRaisesRegex(PlusFormatError, "is not the file"),
+            ):
                 load_source(self.sourcetexts_root)
             path.write_bytes(original)
 
@@ -276,7 +311,9 @@ class TestLoadSource(unittest.TestCase):
             load_source(self.sourcetexts_root)
 
     def test_a_json_file_the_manifest_does_not_list_is_refused(self):
-        (self.data_dir / "plus" / "E3-Lamentations.json").write_text("{}", encoding="utf-8")
+        (self.data_dir / "plus" / "E3-Lamentations.json").write_text(
+            "{}", encoding="utf-8"
+        )
         with self.assertRaisesRegex(PlusFormatError, "does not list"):
             load_source(self.sourcetexts_root)
 
@@ -290,6 +327,7 @@ class TestLoadSource(unittest.TestCase):
 class TestIndexUrnName(unittest.TestCase):
     def test_the_canon_is_tanakh_and_other_indexes_their_file(self):
         from opensiddur.importer.miqra_al_pi_hamasorah.convert import index_urn_name
+
         self.assertEqual(index_urn_name("index"), "tanakh")
         self.assertEqual(index_urn_name("the_prophets"), "the_prophets")
 
@@ -300,10 +338,16 @@ class TestHeaderUrn(unittest.TestCase):
             MIQRA_PROJECT,
             header,
         )
-        self.assertIn(f">urn:x-opensiddur:text:bible:amos@{MIQRA_PROJECT}<",
-                      header(None, "Amos", entrypoint="amos", source_note="note"))
-        self.assertIn(f">urn:x-opensiddur:text:bible:tanakh@{MIQRA_PROJECT}<",
-                      header(None, "Tanakh", source_note="note"))
+
+        self.assertIn(
+            f">urn:x-opensiddur:text:bible:amos@{MIQRA_PROJECT}<",
+            header(None, "Amos", entrypoint="amos", source_note="note"),
+        )
+        self.assertIn(
+            f">urn:x-opensiddur:text:bible:tanakh@{MIQRA_PROJECT}<",
+            header(None, "Tanakh", source_note="note"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

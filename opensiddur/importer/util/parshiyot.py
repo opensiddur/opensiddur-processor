@@ -106,10 +106,12 @@ _BY_SKELETON = {
     normalize_hebrew(hebrew): (hebrew, hebcal, slug)
     for hebrew, hebcal, slug in PARSHA_NAMES
 }
-_BY_SKELETON.update({
-    normalize_hebrew(variant): _BY_SKELETON[normalize_hebrew(canonical)]
-    for variant, canonical in SPELLING_ALIASES
-})
+_BY_SKELETON.update(
+    {
+        normalize_hebrew(variant): _BY_SKELETON[normalize_hebrew(canonical)]
+        for variant, canonical in SPELLING_ALIASES
+    }
+)
 
 HEBCAL_TO_SLUG = {hebcal: slug for _, hebcal, slug in PARSHA_NAMES}
 HEBCAL_TO_SLUG.update(dict(COMBINED_PARSHIYOT))

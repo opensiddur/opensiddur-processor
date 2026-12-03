@@ -136,7 +136,11 @@ def _escape_outside_tags(fragment: str) -> str:
             if next_close == -1:
                 break
             inner_open = _TAG_OPEN_RE.search(fragment, search, next_close)
-            if inner_open and inner_open.start() < next_close and inner_open.group(4) != "/":
+            if (
+                inner_open
+                and inner_open.start() < next_close
+                and inner_open.group(4) != "/"
+            ):
                 inner_local = inner_open.group(2)
                 if inner_open.group(1) == ns and inner_local == local:
                     depth += 1
@@ -183,7 +187,10 @@ TEMPLATE_SCHEMAS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "מ:אות-ג": (_keys("1"), _keys("1")),
     "מ:אות-ק": (_keys("1"), _keys("1")),
     "מ:אות תלויה": (_keys("1"), _keys("1")),
-    "מ:אות-מיוחדת-במילה": (_keys("1", "2", "3", "4", "5"), _keys("1", "2", "3", "4", "5")),
+    "מ:אות-מיוחדת-במילה": (
+        _keys("1", "2", "3", "4", "5"),
+        _keys("1", "2", "3", "4", "5"),
+    ),
     "מ:נו״ן הפוכה": (_keys("1"), _keys("1")),
     # Choices.
     "מ:דחי": (_keys("1", "2"), _keys("1", "2")),
@@ -242,7 +249,12 @@ _NOTE_TEMPLATES = frozenset({DOCUMENTATION_NOTE, SCROLL_DIFFERENCE_NOTE})
 #: and the good ending in good_ending_plus.
 _PLACED_TEMPLATES = frozenset({VERSE_LABEL, ALIYAH, GOOD_ENDING})
 
-_PARASHAH_TYPES = {"פפ": "open", "פפפ": "open-line", "סס": "close", "ססס": "close-inline"}
+_PARASHAH_TYPES = {
+    "פפ": "open",
+    "פפפ": "open-line",
+    "סס": "close",
+    "ססס": "close-inline",
+}
 _POETIC_LEVELS = {"ר0": "0", "ר1": "1", "ר2": "2", "ר3": "3", "ר4": "4"}
 _LETTER_RENDS = {"מ:אות-ג": "large", "מ:אות-ק": "small", "מ:אות תלויה": "raised"}
 
@@ -301,7 +313,9 @@ def check_aliyah(value: Any) -> dict[str, str]:
     return {key: _string(name, params, key) for key in params}
 
 
-def _check_keys(value: Any, schema: tuple[frozenset[str], frozenset[str]], what: str) -> None:
+def _check_keys(
+    value: Any, schema: tuple[frozenset[str], frozenset[str]], what: str
+) -> None:
     if not isinstance(value, dict):
         raise PlusFormatError(f"{what} is not an object: {value!r}")
     required, allowed = schema
@@ -428,7 +442,10 @@ class PlusToIntermediate:
         """
         if value is None:
             return
-        if not isinstance(value, dict) or value.keys() != {"last_chapnver", "wikitext_element"}:
+        if not isinstance(value, dict) or value.keys() != {
+            "last_chapnver",
+            "wikitext_element",
+        }:
             raise PlusFormatError(f"{where}: unexpected good_ending_plus {value!r}")
         chapnver = value["last_chapnver"]
         if not (
@@ -436,10 +453,14 @@ class PlusToIntermediate:
             and len(chapnver) == 2
             and all(isinstance(n, str) and _NUMBER.fullmatch(n) for n in chapnver)
         ):
-            raise PlusFormatError(f"{where}: unexpected good ending last_chapnver {chapnver!r}")
+            raise PlusFormatError(
+                f"{where}: unexpected good ending last_chapnver {chapnver!r}"
+            )
         name, params = template_params(value["wikitext_element"])
         if name != DOCUMENTATION_NOTE:
-            raise PlusFormatError(f"{where}: the good ending is {name}, not {DOCUMENTATION_NOTE}")
+            raise PlusFormatError(
+                f"{where}: the good ending is {name}, not {DOCUMENTATION_NOTE}"
+            )
         ending_name, ending_params = template_params(params["1"])
         if ending_name != GOOD_ENDING:
             raise PlusFormatError(
@@ -454,10 +475,15 @@ class PlusToIntermediate:
 
     # --- documentation and notes ---
 
-    def _documentation_note(self, name: str, params: dict[str, Any], column: str) -> str:
+    def _documentation_note(
+        self, name: str, params: dict[str, Any], column: str
+    ) -> str:
         """נוסח: 1 is the target, the text documented, rendered in place; 2 is the note."""
         target = params["1"]
-        if isinstance(target, dict) and target.get("tmpl_name") == SCROLL_DIFFERENCE_NOTE:
+        if (
+            isinstance(target, dict)
+            and target.get("tmpl_name") == SCROLL_DIFFERENCE_NOTE
+        ):
             return self._documented_scroll_difference(target, params["2"], column)
         display = self._render(target, column)
         return self._documented(display, self._render(params["2"], column))
@@ -493,7 +519,9 @@ class PlusToIntermediate:
             return marker + self._documented(display, self._render(note, column))
         raise PlusFormatError(f"{name}: unknown marker position {star!r}")
 
-    def _scroll_difference_note(self, name: str, params: dict[str, Any], column: str) -> str:
+    def _scroll_difference_note(
+        self, name: str, params: dict[str, Any], column: str
+    ) -> str:
         """מ:הערה-2: 1 is the target, rendered in place; 2 is the note; 3 says whether the
         note's marker stands after the target or before it."""
         star = _string(name, params, "3")
@@ -513,7 +541,9 @@ class PlusToIntermediate:
             f'<miqra:note xml:id="{note_id}">{body}</miqra:note>'
         )
 
-    def _doc_part_separator(self, name: str, params: dict[str, Any], column: str) -> str:
+    def _doc_part_separator(
+        self, name: str, params: dict[str, Any], column: str
+    ) -> str:
         """ש: separates the parts of a note."""
         return "<miqra:fn-mark/>"
 
@@ -602,7 +632,9 @@ class PlusToIntermediate:
         letter = self._render(params["1"], column)
         return f'<miqra:hi rend="{_LETTER_RENDS[name]}">{letter}</miqra:hi>'
 
-    def _word_with_special_letter(self, name: str, params: dict[str, Any], column: str) -> str:
+    def _word_with_special_letter(
+        self, name: str, params: dict[str, Any], column: str
+    ) -> str:
         """מ:אות-מיוחדת-במילה: 1 is the word spelled around its special letters, rendered;
         2 to 5 (the plain word, a dot mask, the type and a summary) restate it and are not."""
         word = self._render(params["1"], column)
@@ -622,7 +654,9 @@ class PlusToIntermediate:
 
     # --- choices ---
 
-    def _without_stress_helper(self, name: str, params: dict[str, Any], column: str) -> str:
+    def _without_stress_helper(
+        self, name: str, params: dict[str, Any], column: str
+    ) -> str:
         """מ:דחי, מ:צינור: 1 is the word without the stress helper, rendered; 2 with it."""
         word = self._render(params["1"], column)
         self._unrendered(params["2"])
@@ -651,7 +685,9 @@ class PlusToIntermediate:
             "</miqra:dual-accent>"
         )
 
-    def _silluq_before_meteg(self, name: str, params: dict[str, Any], column: str) -> str:
+    def _silluq_before_meteg(
+        self, name: str, params: dict[str, Any], column: str
+    ) -> str:
         """מ:סילוק לפני געיה: 1 is the word, rendered; 2 locates its silluq."""
         word = self._render(params["1"], column)
         _string(name, params, "2")

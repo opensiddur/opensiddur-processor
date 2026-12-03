@@ -45,7 +45,9 @@ CONDITIONAL_CONTROL_TAGS = frozenset(
 #: The lexical forms of xsd:boolean, which tei:binary/@value takes.
 _BINARY_WORDS = {"true": True, "1": True, "false": False, "0": False}
 
-_SIMPLE_VALUE_TAGS = frozenset({TEI_NUMERIC, TEI_BINARY, TEI_STRING, TEI_SYMBOL, TEI_DEFAULT})
+_SIMPLE_VALUE_TAGS = frozenset(
+    {TEI_NUMERIC, TEI_BINARY, TEI_STRING, TEI_SYMBOL, TEI_DEFAULT}
+)
 _VALUE_TAGS = _SIMPLE_VALUE_TAGS | {TEI_VALT, TEI_VNOT}
 
 
@@ -60,8 +62,9 @@ def _parse_numeric(element: ElementBase) -> NumericValue:
     )
 
 
-def parse_value_element(element: ElementBase, *, in_condition: bool,
-                        inside: str | None = None) -> Any:
+def parse_value_element(
+    element: ElementBase, *, in_condition: bool, inside: str | None = None
+) -> Any:
     """The value one feature-value element stands for.
 
     Declarations and conditions read values alike, except that only a condition may give
@@ -75,7 +78,9 @@ def parse_value_element(element: ElementBase, *, in_condition: bool,
     if tag == TEI_BINARY:
         raw = (element.get("value") or "").strip()
         if raw not in _BINARY_WORDS:
-            raise ValueError(f"tei:binary @value must be true or false (or 1 or 0), not {raw!r}")
+            raise ValueError(
+                f"tei:binary @value must be true or false (or 1 or 0), not {raw!r}"
+            )
         return _BINARY_WORDS[raw]
     if tag == TEI_STRING:
         return element.text or ""
@@ -87,8 +92,10 @@ def parse_value_element(element: ElementBase, *, in_condition: bool,
     if tag in (TEI_VALT, TEI_VNOT) and not in_condition:
         raise ValueError("tei:vAlt and tei:vNot belong in conditions, not in j:declare")
     if tag == TEI_VALT:
-        return tuple(parse_value_element(alternative, in_condition=True, inside="vAlt")
-                     for alternative in _element_children(element))
+        return tuple(
+            parse_value_element(alternative, in_condition=True, inside="vAlt")
+            for alternative in _element_children(element)
+        )
     if tag == TEI_VNOT:
         if inside == "vAlt":
             raise ValueError("tei:vNot cannot be one of the alternatives of a tei:vAlt")
@@ -150,7 +157,8 @@ def parse_declare_element(
             continue  # a comment or processing instruction
         if child.tag != TEI_FS:
             raise ValueError(
-                f"j:declare holds only tei:fs, not {child.tag!r} (in {declare_id!r})")
+                f"j:declare holds only tei:fs, not {child.tag!r} (in {declare_id!r})"
+            )
         fs_type, features = fs_features(child)
         entries.extend(
             ConditionalSettingEntry(

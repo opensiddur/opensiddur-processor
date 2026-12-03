@@ -9,8 +9,10 @@ class TestReadWorkSource(unittest.TestCase):
     def test_nodes_and_leaves_in_schema_order(self):
         source = make_source()
         self.assertEqual([n.path for n in source.nodes], ["Morning"])
-        self.assertEqual([leaf.path for leaf in source.leaves],
-                         ["Morning / Upon Arising", "Morning / Amidah", "Blessings"])
+        self.assertEqual(
+            [leaf.path for leaf in source.leaves],
+            ["Morning / Upon Arising", "Morning / Amidah", "Blessings"],
+        )
         amidah = source.leaves[1]
         self.assertEqual(amidah.titles, (("Morning", "שחרית"), ("Amidah", "עמידה")))
         self.assertEqual(amidah.he, tuple(h for h, _ in AMIDAH))
@@ -43,18 +45,28 @@ class TestReadWorkSource(unittest.TestCase):
         he = make_version({"Pesukei Dezimra": [("א", "a")]}, "he")
         en = make_version({"Pesukei Dezimra": [("א", "a")]}, "en")
         (leaf,) = read_work_source(index, he, en).leaves
-        self.assertEqual((leaf.path, leaf.he, leaf.en), ("Pesukei D'Zimra", ("א",), ("a",)))
+        self.assertEqual(
+            (leaf.path, leaf.he, leaf.en), ("Pesukei D'Zimra", ("א",), ("a",))
+        )
 
     def test_a_supplement_fills_only_the_leaves_the_version_leaves_empty(self):
         tree = {"Filled": [("א", "a")], "Empty": [("ב", "")]}
         index = make_index(tree)
         he = make_version(tree, "he")
         he["text"]["Empty"] = [""]
-        supplement = make_version({"Filled": [("other", "")], "Empty": [("ג", "")]}, "he")
-        leaves = {leaf.path: leaf for leaf in read_work_source(index, he, make_version(tree, "en"),
-                                                               {"he": supplement}).leaves}
+        supplement = make_version(
+            {"Filled": [("other", "")], "Empty": [("ג", "")]}, "he"
+        )
+        leaves = {
+            leaf.path: leaf
+            for leaf in read_work_source(
+                index, he, make_version(tree, "en"), {"he": supplement}
+            ).leaves
+        }
         self.assertEqual((leaves["Filled"].he, leaves["Filled"].supplied), (("א",), ()))
-        self.assertEqual((leaves["Empty"].he, leaves["Empty"].supplied), (("ג",), ("he",)))
+        self.assertEqual(
+            (leaves["Empty"].he, leaves["Empty"].supplied), (("ג",), ("he",))
+        )
 
     def test_leaf_hashes(self):
         hashes = leaf_hashes(make_source())
@@ -73,7 +85,11 @@ class TestTitleMarks(unittest.TestCase):
         for title in index["schema"]["nodes"][0]["titles"]:
             if title["lang"] == "he":
                 title["text"] = "קדיש יתום (**)"
-        source = read_work_source(index, make_version(tree, "he"), make_version(tree, "en"))
+        source = read_work_source(
+            index, make_version(tree, "he"), make_version(tree, "en")
+        )
         (leaf,) = source.leaves
         self.assertEqual(leaf.titles[-1], ("Tzitzit", "קדיש יתום"))
-        self.assertEqual(leaf.keys, ("Tzitzit (**Includes Yehi Ratzon)",))  # the key is Sefaria's, unchanged
+        self.assertEqual(
+            leaf.keys, ("Tzitzit (**Includes Yehi Ratzon)",)
+        )  # the key is Sefaria's, unchanged

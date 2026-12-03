@@ -41,15 +41,17 @@ OUTSIDE_ISRAEL = (40.71, -74.01)
 
 #: Not a kind of day's to set. The day of the week has a choice of its own, and Shabbat goes
 #: with it; the seasons of rain and dew change within a day (at Musaf), so no date settles them.
-EXCLUDED = frozenset({
-    (FS_HOLIDAY_AGG, "shabbat"),
-    (FS_HOLIDAY_AGG, "motzaei-shabbat"),
-    (FS_HOLIDAY_AGG, "day-before-holiday"),
-    (FS_HOLIDAY_AGG, "day-after-holiday"),
-    (FS_HOLIDAY_AGG, "eruv-tavshilin"),
-    (FS_HOLIDAY_AGG, "geshem"),
-    (FS_HOLIDAY_AGG, "tal-umatar"),
-})
+EXCLUDED = frozenset(
+    {
+        (FS_HOLIDAY_AGG, "shabbat"),
+        (FS_HOLIDAY_AGG, "motzaei-shabbat"),
+        (FS_HOLIDAY_AGG, "day-before-holiday"),
+        (FS_HOLIDAY_AGG, "day-after-holiday"),
+        (FS_HOLIDAY_AGG, "eruv-tavshilin"),
+        (FS_HOLIDAY_AGG, "geshem"),
+        (FS_HOLIDAY_AGG, "tal-umatar"),
+    }
+)
 
 Day = dict[tuple[str, str], Any]
 
@@ -65,10 +67,28 @@ def aggregate(day: Day, name: str) -> bool:
 #: The holidays an ordinary day is none of. The omer is not here: it is counted on ordinary days.
 #: The minor days on which tahanun is not said are, so that an ordinary day says tahanun.
 NOT_ORDINARY = (
-    "rosh-hodesh", "pesah", "shavuot", "sukkot", "shmini-atzeret", "rosh-hashana", "yom-kippur",
-    "hanukkah", "purim", "shushan-purim", "tzom-gedalia", "asara-btevet", "taanit-esther",
-    "tzom-tammuz", "tisha-bav", "lag-baomer", "tu-bishvat", "tu-bav", "pesah-sheini",
-    "purim-katan", "shushan-purim-katan", "taanit-bchorot",
+    "rosh-hodesh",
+    "pesah",
+    "shavuot",
+    "sukkot",
+    "shmini-atzeret",
+    "rosh-hashana",
+    "yom-kippur",
+    "hanukkah",
+    "purim",
+    "shushan-purim",
+    "tzom-gedalia",
+    "asara-btevet",
+    "taanit-esther",
+    "tzom-tammuz",
+    "tisha-bav",
+    "lag-baomer",
+    "tu-bishvat",
+    "tu-bav",
+    "pesah-sheini",
+    "purim-katan",
+    "shushan-purim-katan",
+    "taanit-bchorot",
 )
 
 
@@ -81,34 +101,74 @@ class Kind:
 
 
 KINDS: tuple[Kind, ...] = (
-    Kind("An ordinary day", lambda d: not any(holiday(d, h) for h in NOT_ORDINARY)
-         and not any(aggregate(d, a) for a in ("yom-tov", "chol-hamoed", "minor-fast",
-                                               "aseret-ymei-tshuva"))),
-    Kind("Rosh Hodesh", lambda d: holiday(d, "rosh-hodesh") > 0 and not aggregate(d, "yom-tov")),
-    Kind("Hol HaMoed Pesah", lambda d: aggregate(d, "chol-hamoed") and holiday(d, "pesah") > 0),
-    Kind("Hol HaMoed Sukkot", lambda d: aggregate(d, "chol-hamoed") and holiday(d, "sukkot") > 0
-         and not aggregate(d, "hoshana-rabba")),
+    Kind(
+        "An ordinary day",
+        lambda d: (
+            not any(holiday(d, h) for h in NOT_ORDINARY)
+            and not any(
+                aggregate(d, a)
+                for a in ("yom-tov", "chol-hamoed", "minor-fast", "aseret-ymei-tshuva")
+            )
+        ),
+    ),
+    Kind(
+        "Rosh Hodesh",
+        lambda d: holiday(d, "rosh-hodesh") > 0 and not aggregate(d, "yom-tov"),
+    ),
+    Kind(
+        "Hol HaMoed Pesah",
+        lambda d: aggregate(d, "chol-hamoed") and holiday(d, "pesah") > 0,
+    ),
+    Kind(
+        "Hol HaMoed Sukkot",
+        lambda d: (
+            aggregate(d, "chol-hamoed")
+            and holiday(d, "sukkot") > 0
+            and not aggregate(d, "hoshana-rabba")
+        ),
+    ),
     Kind("Hoshana Rabba", lambda d: aggregate(d, "hoshana-rabba")),
     Kind("Pesah, first day", lambda d: holiday(d, "pesah") == 1),
-    Kind("Pesah, second day (outside Israel)", lambda d: holiday(d, "pesah") == 2,
-         outside_israel_only=True),
+    Kind(
+        "Pesah, second day (outside Israel)",
+        lambda d: holiday(d, "pesah") == 2,
+        outside_israel_only=True,
+    ),
     Kind("Pesah, seventh day", lambda d: holiday(d, "pesah") == 7),
-    Kind("Pesah, eighth day (outside Israel)", lambda d: holiday(d, "pesah") == 8,
-         outside_israel_only=True),
+    Kind(
+        "Pesah, eighth day (outside Israel)",
+        lambda d: holiday(d, "pesah") == 8,
+        outside_israel_only=True,
+    ),
     Kind("Shavuot, first day", lambda d: holiday(d, "shavuot") == 1),
-    Kind("Shavuot, second day (outside Israel)", lambda d: holiday(d, "shavuot") == 2,
-         outside_israel_only=True),
+    Kind(
+        "Shavuot, second day (outside Israel)",
+        lambda d: holiday(d, "shavuot") == 2,
+        outside_israel_only=True,
+    ),
     Kind("Sukkot, first day", lambda d: holiday(d, "sukkot") == 1),
-    Kind("Sukkot, second day (outside Israel)", lambda d: holiday(d, "sukkot") == 2,
-         outside_israel_only=True),
+    Kind(
+        "Sukkot, second day (outside Israel)",
+        lambda d: holiday(d, "sukkot") == 2,
+        outside_israel_only=True,
+    ),
     Kind("Shemini Atzeret", lambda d: holiday(d, "shmini-atzeret") == 1),
-    Kind("Simhat Torah (outside Israel)", lambda d: holiday(d, "shmini-atzeret") == 2,
-         outside_israel_only=True),
+    Kind(
+        "Simhat Torah (outside Israel)",
+        lambda d: holiday(d, "shmini-atzeret") == 2,
+        outside_israel_only=True,
+    ),
     Kind("Rosh Hashanah", lambda d: holiday(d, "rosh-hashana") > 0),
     Kind("Yom Kippur", lambda d: holiday(d, "yom-kippur") > 0),
-    Kind("The Ten Days of Repentance (a weekday)", lambda d: aggregate(d, "aseret-ymei-tshuva")
-         and not aggregate(d, "yom-tov") and not aggregate(d, "minor-fast")
-         and not holiday(d, "yom-kippur")),
+    Kind(
+        "The Ten Days of Repentance (a weekday)",
+        lambda d: (
+            aggregate(d, "aseret-ymei-tshuva")
+            and not aggregate(d, "yom-tov")
+            and not aggregate(d, "minor-fast")
+            and not holiday(d, "yom-kippur")
+        ),
+    ),
     Kind("Hanukkah", lambda d: holiday(d, "hanukkah") > 0),
     Kind("Purim", lambda d: holiday(d, "purim") > 0),
     Kind("Shushan Purim", lambda d: holiday(d, "shushan-purim") > 0),
@@ -122,12 +182,24 @@ def _derive(day: date, place: tuple[float, float]) -> Day:
     reset_linear_data()
     linear_data = get_linear_data()
     latitude, longitude = place
-    CompilerProcessor.load_init_settings(linear_data, yaml_to_declaration_entries({
-        "opensiddur:gregorian-date": {"year": day.year, "month": day.month, "day": day.day},
-        "opensiddur:location": {"latitude": latitude, "longitude": longitude},
-    }))
-    derived = {(e.fs_type, e.feature_name): e.value for e in linear_data.conditional_settings
-               if e.fs_type in (FS_HOLIDAY, FS_HOLIDAY_AGG)}
+    CompilerProcessor.load_init_settings(
+        linear_data,
+        yaml_to_declaration_entries(
+            {
+                "opensiddur:gregorian-date": {
+                    "year": day.year,
+                    "month": day.month,
+                    "day": day.day,
+                },
+                "opensiddur:location": {"latitude": latitude, "longitude": longitude},
+            }
+        ),
+    )
+    derived = {
+        (e.fs_type, e.feature_name): e.value
+        for e in linear_data.conditional_settings
+        if e.fs_type in (FS_HOLIDAY, FS_HOLIDAY_AGG)
+    }
     reset_linear_data()
     # Which of the two days is the one celebrated as Purim is the volume's to say, not the
     # date's: on either of them, a kind of day cannot settle it.
@@ -171,7 +243,9 @@ def generate(days: dict[str, list[Day]] | None = None) -> list[dict[str, Any]]:
 
 
 def write(path: Path = OUTPUT) -> None:
-    path.write_text(json.dumps(generate(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(generate(), indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

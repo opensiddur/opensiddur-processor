@@ -114,8 +114,22 @@ class TestCommittedManifest(unittest.TestCase):
             directory = write_work_dir(repo / "w")
             subprocess.run(["git", "init", "-q", str(repo)], check=True)
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-            subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org",
-                            "commit", "-q", "-m", "x"], check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@example.org",
+                    "commit",
+                    "-q",
+                    "-m",
+                    "x",
+                ],
+                check=True,
+            )
             committed = manifest(directory)
             (directory / "manifest.json").write_text("{}")
             self.assertEqual(committed_manifest(directory), committed)
@@ -130,19 +144,38 @@ class TestUpdate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             write_work_dir(root / "sefaria" / WORK.key)
-            changes, path = update([WORK], sourcetexts_root=root, fetch=False, convert=False,
-                                   output_directory=root / "out")
+            changes, path = update(
+                [WORK],
+                sourcetexts_root=root,
+                fetch=False,
+                convert=False,
+                output_directory=root / "out",
+            )
             self.assertFalse(changes[0].changed)
             self.assertIn("No leaf changed.", path.read_text())
 
 
 CONVERT = "opensiddur.importer.sefaria.convert.convert_work"
-CURATED_HEADING = "### Text changed where a misprint correction or alignment decision applies"
+CURATED_HEADING = (
+    "### Text changed where a misprint correction or alignment decision applies"
+)
 
 
 def git(repo: Path, *args: str) -> None:
-    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org",
-                    *args], check=True, capture_output=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.org",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+    )
 
 
 class TestUpdateWithChanges(unittest.TestCase):
@@ -172,12 +205,31 @@ class TestUpdateWithChanges(unittest.TestCase):
         return before
 
     def run_update(self, works):
-        return update(works, sourcetexts_root=self.root, fetch=False, output_directory=self.root / "out",
-                      corrections_path=self.corrections, decisions_path=self.decisions)
+        return update(
+            works,
+            sourcetexts_root=self.root,
+            fetch=False,
+            output_directory=self.root / "out",
+            corrections_path=self.corrections,
+            decisions_path=self.decisions,
+        )
 
     def test_correction_is_reported_and_not_converted(self):
-        self.corrections.write_text(yaml.safe_dump({WORK.key: [
-            {"leaf": "Blessings", "lang": "en", "segment": 2, "sic": "Adonoy", "corr": "God"}]}))
+        self.corrections.write_text(
+            yaml.safe_dump(
+                {
+                    WORK.key: [
+                        {
+                            "leaf": "Blessings",
+                            "lang": "en",
+                            "segment": 2,
+                            "sic": "Adonoy",
+                            "corr": "God",
+                        }
+                    ]
+                }
+            )
+        )
         self.change_text(WORK)
         with mock.patch(CONVERT) as convert:
             changes, path = self.run_update([WORK])
@@ -190,8 +242,18 @@ class TestUpdateWithChanges(unittest.TestCase):
 
     def test_alignment_decision_is_reported_and_not_converted(self):
         before = self.change_text(WORK, lang="he")
-        self.decisions.write_text(yaml.safe_dump({WORK.key: {"Blessings": {
-            "as_of": {"he": before["he"], "en": before["en"]}, "opens": [3]}}}))
+        self.decisions.write_text(
+            yaml.safe_dump(
+                {
+                    WORK.key: {
+                        "Blessings": {
+                            "as_of": {"he": before["he"], "en": before["en"]},
+                            "opens": [3],
+                        }
+                    }
+                }
+            )
+        )
         with mock.patch(CONVERT) as convert:
             changes, path = self.run_update([WORK])
         convert.assert_not_called()
@@ -206,7 +268,9 @@ class TestUpdateWithChanges(unittest.TestCase):
         def convert_work(work, **kwargs):
             self.assertEqual(kwargs["corrections_path"], self.corrections)
             if work.key == WORK.key:
-                raise CorrectionError("misprint corrections that no longer apply:\nBlessings (en 2)")
+                raise CorrectionError(
+                    "misprint corrections that no longer apply:\nBlessings (en 2)"
+                )
             return plan
 
         with mock.patch(CONVERT, side_effect=convert_work) as convert:
@@ -223,11 +287,18 @@ class TestUpdateWithChanges(unittest.TestCase):
 
     def test_a_stale_leaf_name_in_the_curated_tables_stops_every_conversion(self):
         from opensiddur.importer.sefaria.convert import LeafNameError
+
         self.change_text(WORK)
         self.change_text(self.other)
-        with mock.patch("opensiddur.importer.sefaria.convert.check_leaf_names",
-                        side_effect=LeafNameError("leaf names in the curated tables that no work has:\nUpon Arising")), \
-                mock.patch(CONVERT) as convert:
+        with (
+            mock.patch(
+                "opensiddur.importer.sefaria.convert.check_leaf_names",
+                side_effect=LeafNameError(
+                    "leaf names in the curated tables that no work has:\nUpon Arising"
+                ),
+            ),
+            mock.patch(CONVERT) as convert,
+        ):
             changes, path = self.run_update([WORK, self.other])
         convert.assert_not_called()
         self.assertTrue(all(change.failed for change in changes))
@@ -238,7 +309,10 @@ class TestUpdateWithChanges(unittest.TestCase):
 
     def test_an_alignment_error_is_reported_too(self):
         self.change_text(WORK)
-        with mock.patch(CONVERT, side_effect=AlignmentError("Blessings: not a run of trailing rubrics")):
+        with mock.patch(
+            CONVERT,
+            side_effect=AlignmentError("Blessings: not a run of trailing rubrics"),
+        ):
             changes, path = self.run_update([WORK])
         self.assertTrue(changes[0].error.startswith("AlignmentError: "))
         self.assertIn("not a run of trailing rubrics", path.read_text())
@@ -246,10 +320,16 @@ class TestUpdateWithChanges(unittest.TestCase):
     def test_main_exits_non_zero_after_a_failed_conversion(self):
         failed = classify(WORK.key, {}, {})
         failed.error = "AlignmentError: stale"
-        with mock.patch("opensiddur.importer.sefaria.update.update",
-                        return_value=([failed], self.root / "report.md")), \
-                mock.patch("opensiddur.importer.sefaria.update.select_works", return_value=[WORK]), \
-                mock.patch("builtins.print"):
+        with (
+            mock.patch(
+                "opensiddur.importer.sefaria.update.update",
+                return_value=([failed], self.root / "report.md"),
+            ),
+            mock.patch(
+                "opensiddur.importer.sefaria.update.select_works", return_value=[WORK]
+            ),
+            mock.patch("builtins.print"),
+        ):
             self.assertEqual(main(["--no-download"]), 1)
 
 

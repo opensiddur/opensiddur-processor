@@ -58,10 +58,30 @@ _PREFIXED_DIVINE_NAME = re.compile(r"(ו?ש?[בכלמ]?)(יהוה|ייי|יי|י
 #: Elements a word never runs across: the start of a scope, a transclusion or a condition.
 #: Words of their own: each alternative of a kri and ketiv, a marked word.
 WORD_ELEMENTS = frozenset({"choice", "written", "read", "w"})
-BOUNDARY_ELEMENTS = frozenset({"milestone", "transclude", "conditional", "endConditional"}) | WORD_ELEMENTS
+BOUNDARY_ELEMENTS = (
+    frozenset({"milestone", "transclude", "conditional", "endConditional"})
+    | WORD_ELEMENTS
+)
 #: Elements whose end ends a word.
-BLOCK_ELEMENTS = frozenset({"p", "div", "head", "l", "lg", "ab", "item", "list", "seg", "table", "row",
-                            "cell"}) | WORD_ELEMENTS
+BLOCK_ELEMENTS = (
+    frozenset(
+        {
+            "p",
+            "div",
+            "head",
+            "l",
+            "lg",
+            "ab",
+            "item",
+            "list",
+            "seg",
+            "table",
+            "row",
+            "cell",
+        }
+    )
+    | WORD_ELEMENTS
+)
 
 
 def _key_word(skeleton: str) -> str:
@@ -84,8 +104,12 @@ def _words(text: str) -> list[str]:
     """A text as compared: word by word, a maqaf or a paseq separating words as a space does
     (``אֶת־צֶמַח`` is ``אֶת צֶמַח``), each word a key word, and a word some sources split in
     two (``הַֽלְלוּ יָהּ``, ``הַלְלוּיָהּ``) made one."""
-    text = text.replace("\u05be", " ").replace("\u05c0", " ")  # a maqaf or a paseq between words
-    found = [_key_word(w) for w in (normalize_hebrew(word) for word in text.split()) if w]
+    text = text.replace("\u05be", " ").replace(
+        "\u05c0", " "
+    )  # a maqaf or a paseq between words
+    found = [
+        _key_word(w) for w in (normalize_hebrew(word) for word in text.split()) if w
+    ]
     joined: list[str] = []
     for word in found:
         if joined and (joined[-1], word) in _JOINED_WORDS:
@@ -109,7 +133,9 @@ def _keys(words: list[str]) -> list[tuple[str, ...]]:
         rest = words[n:]
         lengths = [length for length in AFTER_FORMULA_WORDS if len(rest) >= length]
         if not lengths and len(rest) >= MIN_AFTER_FORMULA_WORDS:
-            lengths = [len(rest)]  # a short blessing: all of it (שהחינו וקימנו והגיענו לזמן הזה)
+            lengths = [
+                len(rest)
+            ]  # a short blessing: all of it (שהחינו וקימנו והגיענו לזמן הזה)
         keys.extend((_AFTER_FORMULA, *rest[:length]) for length in lengths)
     keys.append(tuple(words[:INCIPIT_WORDS]))
     return keys
@@ -183,7 +209,7 @@ class IncipitIndex:
     def add(self, urn: str, words: list[str]) -> None:
         if len(words) < SHORT_INCIPIT_WORDS or urn in self.incipit_of:
             return
-        if not urn[len(TEXT_PREFIX):].startswith(INDEXED_NAMESPACES):
+        if not urn[len(TEXT_PREFIX) :].startswith(INDEXED_NAMESPACES):
             return
         self.incipit_of[urn] = tuple(words[:COLLECTED_WORDS])
         for key in _keys(words):
@@ -209,7 +235,11 @@ class IncipitIndex:
         """Of several candidates, the one whose opening goes on agreeing with ``words``
         longest, when one does. A text and its first part open alike; the part is kept,
         because what is matched is a row, a part of a post."""
-        found = {urn for urn in found if not any(other.startswith(urn + "/") for other in found)}
+        found = {
+            urn
+            for urn in found
+            if not any(other.startswith(urn + "/") for other in found)
+        }
         if len(found) < 2:
             return found
 
@@ -245,7 +275,9 @@ class IncipitIndex:
         for urn in order:
             if urn in collected:
                 self.add(urn, list(collected[urn]))
-        self.length_of = {u: n for u, n in self.length_of.items() if u not in self.opens_with}
+        self.length_of = {
+            u: n for u, n in self.length_of.items() if u not in self.opens_with
+        }
 
     def first_part(self, urn: str) -> str:
         """The text ``urn``'s words begin with: itself, or what it opens by transcluding."""
@@ -257,16 +289,24 @@ class IncipitIndex:
 
     def to_json(self) -> dict:
         # In the order the parts were found, which is the order of the texts.
-        return {"incipits": {urn: list(words) for urn, words in self.incipit_of.items()},
-                "opens_with": dict(sorted(self.opens_with.items())),
-                "compound": sorted(self.compound),
-                "length_of": dict(sorted(self.length_of.items())),
-                "closing_of": {urn: list(words) for urn, words in sorted(self.closing_of.items())},
-                "ends_with": dict(sorted(self.ends_with.items())),
-                "includes": {urn: sorted(targets) for urn, targets in sorted(self.includes.items())},
-                "milestone_scoped": sorted(self.milestone_scoped),
-                "bible_words": {urn: list(words) for urn, words in sorted(self.bible_words.items())},
-                "verse_length_of": dict(sorted(self.verse_length_of.items()))}
+        return {
+            "incipits": {urn: list(words) for urn, words in self.incipit_of.items()},
+            "opens_with": dict(sorted(self.opens_with.items())),
+            "compound": sorted(self.compound),
+            "length_of": dict(sorted(self.length_of.items())),
+            "closing_of": {
+                urn: list(words) for urn, words in sorted(self.closing_of.items())
+            },
+            "ends_with": dict(sorted(self.ends_with.items())),
+            "includes": {
+                urn: sorted(targets) for urn, targets in sorted(self.includes.items())
+            },
+            "milestone_scoped": sorted(self.milestone_scoped),
+            "bible_words": {
+                urn: list(words) for urn, words in sorted(self.bible_words.items())
+            },
+            "verse_length_of": dict(sorted(self.verse_length_of.items())),
+        }
 
     @classmethod
     def from_json(cls, data: dict) -> IncipitIndex:
@@ -274,22 +314,36 @@ class IncipitIndex:
         incipits = data.get("incipits", {}) if "incipits" in data else data
         for urn, words in incipits.items():
             index.add(urn, words)
-        index.opens_with = dict(data.get("opens_with", {})) if "incipits" in data else {}
+        index.opens_with = (
+            dict(data.get("opens_with", {})) if "incipits" in data else {}
+        )
         index.compound = set(data.get("compound", ())) if "incipits" in data else set()
         index.length_of = dict(data.get("length_of", {})) if "incipits" in data else {}
-        index.closing_of = ({urn: tuple(words) for urn, words in data.get("closing_of", {}).items()}
-                            if "incipits" in data else {})
+        index.closing_of = (
+            {urn: tuple(words) for urn, words in data.get("closing_of", {}).items()}
+            if "incipits" in data
+            else {}
+        )
         index.ends_with = dict(data.get("ends_with", {})) if "incipits" in data else {}
-        index.includes = ({urn: set(targets) for urn, targets in data.get("includes", {}).items()}
-                          if "incipits" in data else {})
-        index.milestone_scoped = set(data.get("milestone_scoped", ())) if "incipits" in data else set()
-        index.bible_words = {urn: tuple(words) for urn, words in data.get("bible_words", {}).items()}
+        index.includes = (
+            {urn: set(targets) for urn, targets in data.get("includes", {}).items()}
+            if "incipits" in data
+            else {}
+        )
+        index.milestone_scoped = (
+            set(data.get("milestone_scoped", ())) if "incipits" in data else set()
+        )
+        index.bible_words = {
+            urn: tuple(words) for urn, words in data.get("bible_words", {}).items()
+        }
         index.verse_length_of = dict(data.get("verse_length_of", {}))
         index.open_with_parts()
         return index
 
 
-def index_document(index: IncipitIndex, root: etree._Element, bible: bool = False) -> None:
+def index_document(
+    index: IncipitIndex, root: etree._Element, bible: bool = False
+) -> None:
     """Add the opening words of each ``@corresp`` scope in one document.
 
     A scope's opening is collected past its end, up to :data:`COLLECTED_WORDS`, so that a
@@ -321,14 +375,18 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
             # that quotes part of it (Kiddush Levana's half of Exodus 15:16, after Birnbaum's Az
             # Yashir holds it whole) does not shorten it.
             if verse:
-                own_words = tuple(collected[:COLLECTED_WORDS if own is None else own])
-                if len(own_words) >= SHORT_INCIPIT_WORDS and own_words != index.own_opening(urn):
+                own_words = tuple(collected[: COLLECTED_WORDS if own is None else own])
+                if len(
+                    own_words
+                ) >= SHORT_INCIPIT_WORDS and own_words != index.own_opening(urn):
                     index.bible_words[urn] = own_words
                 set_length(urn, own)
             return
         index.add(urn, collected)
         if verse:
-            set_length(urn, own)  # (over a length a prayer too short to be indexed left)
+            set_length(
+                urn, own
+            )  # (over a length a prayer too short to be indexed left)
         elif own is not None and urn not in index.length_of:
             index.length_of[urn] = own
 
@@ -391,7 +449,9 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
         for entry in pending:
             entry[1].extend(words)
             if len(entry[1]) >= COLLECTED_WORDS:
-                finish(entry)  # still open when its opening is full: a long text, no length
+                finish(
+                    entry
+                )  # still open when its opening is full: a long text, no length
             else:
                 still.append(entry)
         pending[:] = still
@@ -443,14 +503,28 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
             end_word()
             feed(element.tail)
             return
-        if bible and local == "option" and any(isinstance(before.tag, str) and etree.QName(before).localname == "option"
-                                               for before in element.itersiblings(preceding=True)):
+        if (
+            bible
+            and local == "option"
+            and any(
+                isinstance(before.tag, str)
+                and etree.QName(before).localname == "option"
+                for before in element.itersiblings(preceding=True)
+            )
+        ):
             # A Bible's options are one text accented two ways (Miqra al pi ha-Masorah's upper and
             # lower cantillation of the Decalogue): its words are the first's.
             feed(element.tail)
             return
-        if (local in BOUNDARY_ELEMENTS or element.get("corresp", "").startswith(TEXT_PREFIX)
-                or (len(element) == 0 and not element.text and not (bible and local == "anchor"))):
+        if (
+            local in BOUNDARY_ELEMENTS
+            or element.get("corresp", "").startswith(TEXT_PREFIX)
+            or (
+                len(element) == 0
+                and not element.text
+                and not (bible and local == "anchor")
+            )
+        ):
             # An empty element (a note's anchor, a page break) stands between words, though
             # some sources set it with no space; only an element with words in it
             # (j:divineName) can be inside one. A Bible's note anchors mark a letter, inside a
@@ -476,8 +550,14 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
             close(lambda end: end[:2] == ("unit", unit))
             if corresp.startswith(TEXT_PREFIX):
                 index.milestone_scoped.add(corresp.split("@", 1)[0])
-                holder = next((a for a in element.iterancestors() if isinstance(a.tag, str)
-                               and etree.QName(a).localname == "div"), None)
+                holder = next(
+                    (
+                        a
+                        for a in element.iterancestors()
+                        if isinstance(a.tag, str) and etree.QName(a).localname == "div"
+                    ),
+                    None,
+                )
                 ends = ("unit", unit, id(holder))
                 pending.append([corresp.split("@", 1)[0], [], None, ends])
                 open_scopes.append([corresp.split("@", 1)[0], [], ends, None])
@@ -485,8 +565,12 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
             return
         scoped = corresp.startswith(TEXT_PREFIX)
         if scoped:
-            pending.append([corresp.split("@", 1)[0], [], None, ("element", id(element))])
-            open_scopes.append([corresp.split("@", 1)[0], [], ("element", id(element)), None])
+            pending.append(
+                [corresp.split("@", 1)[0], [], None, ("element", id(element))]
+            )
+            open_scopes.append(
+                [corresp.split("@", 1)[0], [], ("element", id(element)), None]
+            )
             enclosing.append(corresp.split("@", 1)[0])
         feed(element.text)
         for child in element:
@@ -497,7 +581,12 @@ def index_document(index: IncipitIndex, root: etree._Element, bible: bool = Fals
             end_word()
         # A milestone's scope ends with the element it was set in, if no milestone of its unit
         # ends it first: a last verse does not run on into the next text.
-        close(lambda end: end == ("element", id(element)) or (end[0] == "unit" and end[2] == id(element)))
+        close(
+            lambda end: (
+                end == ("element", id(element))
+                or (end[0] == "unit" and end[2] == id(element))
+            )
+        )
         feed(element.tail)
 
     walk(root)
@@ -515,15 +604,20 @@ def project_language(project: Path) -> str:
     index_file = project / "index.xml"
     if not index_file.exists():
         return ""
-    return etree.parse(str(index_file)).getroot().get("{http://www.w3.org/XML/1998/namespace}lang", "")
+    return (
+        etree.parse(str(index_file))
+        .getroot()
+        .get("{http://www.w3.org/XML/1998/namespace}lang", "")
+    )
 
 
 #: The Bible's projects: a verse's length is theirs, not that of a prayer that quotes it.
 BIBLE_PROJECTS = ("tanakh-",)
 
 
-def build_incipit_index(project_directory: Path = PROJECT_DIRECTORY,
-                        exclude: Collection[Path] = ()) -> IncipitIndex:
+def build_incipit_index(
+    project_directory: Path = PROJECT_DIRECTORY, exclude: Collection[Path] = ()
+) -> IncipitIndex:
     """The index of every Hebrew project in ``project_directory`` but those in ``exclude``
     (an importer leaves out its own projects, which are not evidence of themselves)."""
     index = IncipitIndex()
@@ -534,8 +628,11 @@ def build_incipit_index(project_directory: Path = PROJECT_DIRECTORY,
         if project_language(project).split("-")[0] not in HEBREW_LANGUAGES:
             continue
         for xml_file in sorted(project.glob("*.xml")):
-            index_document(index, etree.parse(str(xml_file)).getroot(),
-                           bible=project.name.startswith(BIBLE_PROJECTS))
+            index_document(
+                index,
+                etree.parse(str(xml_file)).getroot(),
+                bible=project.name.startswith(BIBLE_PROJECTS),
+            )
     index.open_with_parts()
     return index
 
@@ -572,8 +669,11 @@ def index_signature(project_directory: Path, exclude: Collection[Path] = ()) -> 
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def load_incipit_index(cache: Path, project_directory: Path = PROJECT_DIRECTORY,
-                       exclude: Collection[Path] = ()) -> IncipitIndex:
+def load_incipit_index(
+    cache: Path,
+    project_directory: Path = PROJECT_DIRECTORY,
+    exclude: Collection[Path] = (),
+) -> IncipitIndex:
     """The index, from ``cache`` when it was built from the projects as they are now."""
     signature = index_signature(project_directory, exclude)
     if cache.exists():
@@ -585,12 +685,18 @@ def load_incipit_index(cache: Path, project_directory: Path = PROJECT_DIRECTORY,
             return IncipitIndex.from_json(cached["index"])
     index = build_incipit_index(project_directory, exclude)
     cache.parent.mkdir(parents=True, exist_ok=True)
-    cache.write_text(json.dumps({"signature": signature, "index": index.to_json()}, ensure_ascii=False),
-                     encoding="utf-8")
+    cache.write_text(
+        json.dumps(
+            {"signature": signature, "index": index.to_json()}, ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
     return index
 
 
-def projects_with_source(project_directory: Path, idno_types: Collection[str]) -> set[Path]:
+def projects_with_source(
+    project_directory: Path, idno_types: Collection[str]
+) -> set[Path]:
     """The projects whose own source bibl (``project_source_bibl``) carries an ``idno`` of one
     of ``idno_types``: what an importer made, and so leaves out of the index it matches its
     source against."""

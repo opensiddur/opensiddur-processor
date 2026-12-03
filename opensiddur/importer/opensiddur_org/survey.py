@@ -47,10 +47,17 @@ def _reason_key(reason: str) -> str:
     return reason.split(":")[0]
 
 
-def survey(data_dir: Path, *, posts: list[int] | None, categories: list[int] | None,
-           project_directory: Path = PROJECT_DIRECTORY) -> list[dict[str, Any]]:
+def survey(
+    data_dir: Path,
+    *,
+    posts: list[int] | None,
+    categories: list[int] | None,
+    project_directory: Path = PROJECT_DIRECTORY,
+) -> list[dict[str, Any]]:
     context = load_context(data_dir)
-    index = load_incipit_index(OUTPUT_DIRECTORY / "opensiddur_org_incipits.json", project_directory)
+    index = load_incipit_index(
+        OUTPUT_DIRECTORY / "opensiddur_org_incipits.json", project_directory
+    )
     labels = registry_labels()
     records = []
     for post_id in select_posts(data_dir, posts=posts, categories=categories):
@@ -59,21 +66,23 @@ def survey(data_dir: Path, *, posts: list[int] | None, categories: list[int] | N
         reasons = [r for r in plan.reasons if r != "no URN decision"]
         urns = context.post_urns.get(post_id)
         proposal = None if urns else propose(post, index, labels)
-        records.append({
-            "post_id": post_id,
-            "title": post.title,
-            "permalink": post.permalink,
-            "category": category_path(post.permalink),
-            "languages": [column.key for column in project_columns(post)],
-            "licence": post.licence_url,
-            "columns": {column.key: "allow" for column, _ in plan.columns} | {
-                lang: why for lang, why in plan.skipped_columns.items()},
-            "class": "standard" if not reasons else "irregular",
-            "reasons": reasons,
-            "urn": urns.urn if urns else None,
-            "urn_proposal": json.loads(proposal.to_json()) if proposal else None,
-            "contributor_candidates": plan.candidates,
-        })
+        records.append(
+            {
+                "post_id": post_id,
+                "title": post.title,
+                "permalink": post.permalink,
+                "category": category_path(post.permalink),
+                "languages": [column.key for column in project_columns(post)],
+                "licence": post.licence_url,
+                "columns": {column.key: "allow" for column, _ in plan.columns}
+                | {lang: why for lang, why in plan.skipped_columns.items()},
+                "class": "standard" if not reasons else "irregular",
+                "reasons": reasons,
+                "urn": urns.urn if urns else None,
+                "urn_proposal": json.loads(proposal.to_json()) if proposal else None,
+                "contributor_candidates": plan.candidates,
+            }
+        )
     return records
 
 
@@ -81,7 +90,9 @@ def report(records: list[dict[str, Any]]) -> str:
     out: list[str] = ["# opensiddur.org triage", ""]
     total = len(records)
     standard = sum(r["class"] == "standard" for r in records)
-    out.append(f"{total} in-scope posts: {standard} standard, {total - standard} irregular.")
+    out.append(
+        f"{total} in-scope posts: {standard} standard, {total - standard} irregular."
+    )
     out.append("")
 
     def table(title: str, counter: Counter, limit: int = 40) -> None:
@@ -90,16 +101,26 @@ def report(records: list[dict[str, Any]]) -> str:
             out.append(f"| {count} | {value} |")
         out.append("")
 
-    table("Irregularities", Counter(_reason_key(x) for r in records for x in r["reasons"]))
-    table("Language sets", Counter(" + ".join(r["languages"]) or "(none)" for r in records))
+    table(
+        "Irregularities", Counter(_reason_key(x) for r in records for x in r["reasons"])
+    )
+    table(
+        "Language sets",
+        Counter(" + ".join(r["languages"]) or "(none)" for r in records),
+    )
     table("Licences", Counter(r["licence"] or "(none)" for r in records))
 
     by_category: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for record in records:
         by_category[record["category"]].append(record)
-    out.extend(["## Categories", "",
-                "| category | posts | standard | he + en | standard he + en | URN proposals |",
-                "|---|---:|---:|---:|---:|---:|"])
+    out.extend(
+        [
+            "## Categories",
+            "",
+            "| category | posts | standard | he + en | standard he + en | URN proposals |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+    )
     for category, rows in sorted(by_category.items(), key=lambda kv: -len(kv[1])):
         he_en = [r for r in rows if sorted(r["languages"]) == ["en", "he"]]
         out.append(
@@ -108,11 +129,22 @@ def report(records: list[dict[str, Any]]) -> str:
         )
     out.append("")
 
-    undecided = [r for r in records if any(not v == "allow" and v.startswith("undecided") for v in r["columns"].values())]
+    undecided = [
+        r
+        for r in records
+        if any(
+            not v == "allow" and v.startswith("undecided")
+            for v in r["columns"].values()
+        )
+    ]
     out.extend(["## Licences awaiting a decision", ""])
     for record in undecided:
-        why = "; ".join(f"{lang}: {v}" for lang, v in record["columns"].items() if v != "allow")
-        out.append(f"- [{record['post_id']}]({record['permalink']}) {record['title']} — {why}")
+        why = "; ".join(
+            f"{lang}: {v}" for lang, v in record["columns"].items() if v != "allow"
+        )
+        out.append(
+            f"- [{record['post_id']}]({record['permalink']}) {record['title']} — {why}"
+        )
     out.append("")
     return "\n".join(out) + "\n"
 
@@ -125,10 +157,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
 
-    records = survey(opensiddur_org_data_directory(args.sourcetexts_root),
-                     posts=args.post, categories=args.category, project_directory=args.project_directory)
+    records = survey(
+        opensiddur_org_data_directory(args.sourcetexts_root),
+        posts=args.post,
+        categories=args.category,
+        project_directory=args.project_directory,
+    )
     TRIAGE_JSON.parent.mkdir(parents=True, exist_ok=True)
-    TRIAGE_JSON.write_text(json.dumps(records, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    TRIAGE_JSON.write_text(
+        json.dumps(records, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
     TRIAGE_MD.write_text(report(records), encoding="utf-8")
     print(f"Wrote {TRIAGE_MD} ({len(records)} posts)")
     return 0

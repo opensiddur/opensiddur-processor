@@ -12,5 +12,5 @@ SCHEMA_SCH_XSLT_PATH = SCHEMA_PATH / "jlptei.odd.xml.schematron.xslt"
 
 
 class Page(BaseModel):
-    number: int = Field(description = "Page sequence number")
-    content: str = Field(description = "Page content")
+    number: int = Field(description="Page sequence number")
+    content: str = Field(description="Page content")

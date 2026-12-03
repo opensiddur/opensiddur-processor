@@ -40,11 +40,24 @@ _DOCUMENT = f"""<?xml version="1.0" encoding="UTF-8"?>
 <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
          xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="en">
   <tei:text><tei:body>
-    {_block(1, f"<tei:p>{_words('L1w', 80)}</tei:p>", f"<tei:p>{_words('R1w', 80)}</tei:p>")}
-    {_block(2, f"<tei:p>{_words('L2w', 80)}</tei:p>",
-            '<tei:p><tei:milestone unit="prayer-part" corresp="urn:x-opensiddur:text:t/2"/>'
-            f'<tei:anchor xml:id="a2"><tei:note>{_NOTE}</tei:note></tei:anchor></tei:p>')}
-    {_block(3, f"<tei:p>{_words('L3w', 80)}</tei:p>", f"<tei:p>{_words('R3w', 80)}</tei:p>")}
+    {
+    _block(
+        1, f"<tei:p>{_words('L1w', 80)}</tei:p>", f"<tei:p>{_words('R1w', 80)}</tei:p>"
+    )
+}
+    {
+    _block(
+        2,
+        f"<tei:p>{_words('L2w', 80)}</tei:p>",
+        '<tei:p><tei:milestone unit="prayer-part" corresp="urn:x-opensiddur:text:t/2"/>'
+        f'<tei:anchor xml:id="a2"><tei:note>{_NOTE}</tei:note></tei:anchor></tei:p>',
+    )
+}
+    {
+    _block(
+        3, f"<tei:p>{_words('L3w', 80)}</tei:p>", f"<tei:p>{_words('R3w', 80)}</tei:p>"
+    )
+}
   </tei:body></tei:text>
 </tei:TEI>"""
 
@@ -54,34 +67,44 @@ _DOCUMENT = f"""<?xml version="1.0" encoding="UTF-8"?>
     "requires a real lualatex installation and pdftotext",
 )
 class TestUnpairedPassageGeometry(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "in.xml").write_text(_DOCUMENT)
             transform_xml_to_tex(
-                work / "in.xml", output_file=str(work / "t.tex"),
-                typography=TypographyConfig.model_validate({"parallel": {"layout": "pairs"}}),
+                work / "in.xml",
+                output_file=str(work / "t.tex"),
+                typography=TypographyConfig.model_validate(
+                    {"parallel": {"layout": "pairs"}}
+                ),
                 project_directory=work,
                 distribution=NO_NOTICES,
             )
             for _ in range(3):  # reledpar needs the earlier passes' line counts to pair
                 done = subprocess.run(
                     ["lualatex", "-interaction=nonstopmode", "t.tex"],
-                    cwd=work, capture_output=True, text=True,
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
                 )
             if not (work / "t.pdf").exists():
-                raise AssertionError(f"lualatex produced no PDF:\n{done.stdout[-2000:]}")
+                raise AssertionError(
+                    f"lualatex produced no PDF:\n{done.stdout[-2000:]}"
+                )
             boxes = subprocess.run(
                 ["pdftotext", "-bbox", "t.pdf", "-"],
-                cwd=work, capture_output=True, text=True,
+                cwd=work,
+                capture_output=True,
+                text=True,
             ).stdout
         # (xMin, xMax, word) for every word of the document, on whichever page.
         cls.words = [
-            (float(x0), float(x1), word) for x0, x1, word in re.findall(
+            (float(x0), float(x1), word)
+            for x0, x1, word in re.findall(
                 r'<word xMin="([\d.]+)" yMin="[\d.]+" xMax="([\d.]+)"[^>]*>([^<]*)</word>',
-                boxes)
+                boxes,
+            )
         ]
 
     def _span(self, prefix: str) -> float:

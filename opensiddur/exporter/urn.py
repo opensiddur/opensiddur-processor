@@ -1,5 +1,5 @@
-""" Resolver for urn:x-opensiddur: URIs.
-"""
+"""Resolver for urn:x-opensiddur: URIs."""
+
 from collections.abc import Callable
 from pathlib import Path
 
@@ -33,9 +33,9 @@ def split_project(urn: str) -> tuple[str, str | None]:
     The suffix is everything after the last ``@``, so a project name may hold any character
     but ``@`` itself.
     """
-    if '@' not in urn:
+    if "@" not in urn:
         return urn, None
-    bare, project = urn.rsplit('@', 1)
+    bare, project = urn.rsplit("@", 1)
     return bare, project
 
 
@@ -79,39 +79,39 @@ def split_range(ranged_urn: str) -> tuple[str, str] | None:
     Raises:
         ValueError: if it names a range but not a well-formed one.
     """
-    parts = ranged_urn.split('/')
+    parts = ranged_urn.split("/")
 
     # Index 0 holds the scheme, namespace and work ("urn:x-opensiddur:text:bible:genesis"),
     # whose dashes ("x-opensiddur") never mark a range. Only the path components below it
     # are candidates, and the last dash-bearing one wins.
     range_start_idx = None
     for i in range(len(parts) - 1, 0, -1):
-        if '-' in parts[i]:
+        if "-" in parts[i]:
             range_start_idx = i
             break
 
     if range_start_idx is None:
         return None
 
-    start_value, end_spec_start = parts[range_start_idx].split('-', 1)
+    start_value, end_spec_start = parts[range_start_idx].split("-", 1)
     if not start_value:
         raise ValueError(f"Range has no start: {ranged_urn!r}")
-    start_urn = '/'.join(parts[:range_start_idx] + [start_value])
+    start_urn = "/".join(parts[:range_start_idx] + [start_value])
 
-    remaining_parts = parts[range_start_idx + 1:]
+    remaining_parts = parts[range_start_idx + 1 :]
     end_spec = end_spec_start
     if remaining_parts:
-        end_spec += '/' + '/'.join(remaining_parts)
+        end_spec += "/" + "/".join(remaining_parts)
 
-    if end_spec.startswith('/'):
-        end_components = end_spec[1:].split('/')
+    if end_spec.startswith("/"):
+        end_components = end_spec[1:].split("/")
         if not all(end_components):
             raise ValueError(f"Absolute range end is empty: {ranged_urn!r}")
         end_parts = [parts[0]] + end_components
     else:
         if not end_spec:
             raise ValueError(f"Range has no end: {ranged_urn!r}")
-        end_components = end_spec.split('/')
+        end_components = end_spec.split("/")
         # A relative end replaces trailing components of the start, so it can never be
         # deeper than the start is. Before the absolute form existed this case built an end
         # URN with the scheme sliced off it, which then resolved to nothing, silently.
@@ -123,7 +123,7 @@ def split_range(ranged_urn: str) -> tuple[str, str] | None:
             )
         end_parts = parts[:base] + end_components
 
-    return start_urn, '/'.join(end_parts)
+    return start_urn, "/".join(end_parts)
 
 
 #: The namespace whose URNs reach below a whole division: a Bible verse can be divided into
@@ -143,9 +143,12 @@ def _below_the_verse(urn: str) -> bool:
     """
     if not urn.startswith(_SUB_VERSE_NAMESPACE):
         return False
-    components = urn[len(_SUB_VERSE_NAMESPACE):].split("/")
-    return (len(components) > _VERSE_DEPTH
-            and components[1].isdigit() and components[2].isdigit())
+    components = urn[len(_SUB_VERSE_NAMESPACE) :].split("/")
+    return (
+        len(components) > _VERSE_DEPTH
+        and components[1].isdigit()
+        and components[2].isdigit()
+    )
 
 
 def coarsen(urn: str, resolves: Callable[[str], bool] | None = None) -> str | None:
@@ -181,7 +184,7 @@ def coarsen(urn: str, resolves: Callable[[str], bool] | None = None) -> str | No
             return None
         if resolves is not None and resolves(with_project(one, project_specifier)):
             return None
-        return one.rpartition('/')[0]
+        return one.rpartition("/")[0]
 
     if split is None:
         coarsened = coarser(urn)
@@ -191,7 +194,7 @@ def coarsen(urn: str, resolves: Callable[[str], bool] | None = None) -> str | No
         if new_start is None and new_end is None:
             return None
         start, end = new_start or start, new_end or end
-        _work, _, below = end.partition('/')
+        _work, _, below = end.partition("/")
         coarsened = f"{start}-/{below}"
 
     if coarsened is None:
@@ -201,22 +204,22 @@ def coarsen(urn: str, resolves: Callable[[str], bool] | None = None) -> str | No
 
 class UrnResolver:
     """Resolves URNs to their corresponding project and file paths."""
-    
+
     def __init__(self, reference_database: ReferenceDatabase | None = None):
         """Initialize the URN resolver with a SQLite database.
-        
+
         Args:
             database_path: Path to the SQLite database file
         """
         self.database = reference_database or ReferenceDatabase()
-        
+
     def resolve(self, urn: str) -> list[ResolvedUrn]:
         """Resolve a URN to its project and file name.
-        
+
         Args:
             urn: The URN to resolve (from corresp attribute).
                  Can include project specifier: 'urn@project'
-            
+
         Returns:
             List of ResolvedUrn objects. Empty list if not found.
             May contain multiple entries if URN exists in multiple projects
@@ -228,7 +231,7 @@ class UrnResolver:
             mappings = self.database.get_urn_mappings(actual_urn, project)
         else:
             mappings = self.database.get_urn_mappings(actual_urn)
-        
+
         return [
             ResolvedUrn(
                 project=row.project,
@@ -236,14 +239,14 @@ class UrnResolver:
                 urn=actual_urn,
                 element_path=row.element_path,
                 end_element_path=row.end_element_path,
-                end_includes_tail=row.end_includes_tail
+                end_includes_tail=row.end_includes_tail,
             )
             for row in mappings
         ]
-    
+
     def resolve_range(self, ranged_urn: str) -> list[ResolvedUrnRange | ResolvedUrn]:
         """Resolve a ranged URN to start and end URNs, or a non-ranged URN.
-        
+
         The range notation itself is parsed by `split_range`, which documents the relative
         and absolute forms of a range end.
 
@@ -282,41 +285,50 @@ class UrnResolver:
         if project_specifier:
             start_urn = f"{start_urn}@{project_specifier}"
             end_urn = f"{end_urn}@{project_specifier}"
-        
+
         # Resolve both URNs
         start_resolved_list = self.resolve(start_urn)
         end_resolved_list = self.resolve(end_urn)
-        
+
         # Check if both resolved
         if not start_resolved_list or not end_resolved_list:
             return []
-        
+
         # Find all matching project/file combinations
         # Create a dict to map (project, file_name) -> end_resolved
-        end_dict = {(end_resolved.project, end_resolved.file_name): end_resolved 
-                    for end_resolved in end_resolved_list}
-        ranges = [ResolvedUrnRange(start=start_resolved, end=end_dict.get((start_resolved.project, start_resolved.file_name)))
-                  for start_resolved in start_resolved_list
-                  if (start_resolved.project, start_resolved.file_name) in end_dict]
+        end_dict = {
+            (end_resolved.project, end_resolved.file_name): end_resolved
+            for end_resolved in end_resolved_list
+        }
+        ranges = [
+            ResolvedUrnRange(
+                start=start_resolved,
+                end=end_dict.get((start_resolved.project, start_resolved.file_name)),
+            )
+            for start_resolved in start_resolved_list
+            if (start_resolved.project, start_resolved.file_name) in end_dict
+        ]
 
         if not ranges:
             # Both ends exist, but no project has them in one file. That is not a missing
             # URN, and "not found" would send the author looking for the wrong thing.
-            both = ({r.project for r in start_resolved_list}
-                    & {r.project for r in end_resolved_list})
+            both = {r.project for r in start_resolved_list} & {
+                r.project for r in end_resolved_list
+            }
             if both:
                 raise ValueError(
                     f"The start and end of {ranged_urn} are in different files in "
-                    f"{sorted(both)}; a range must lie within one file")
+                    f"{sorted(both)}; a range must lie within one file"
+                )
 
         return ranges
-    
+
     def get_urns_by_project(self, project: str) -> list[ResolvedUrn]:
         """Get all URN mappings for a specific project.
-        
+
         Args:
             project: The project name to filter by
-            
+
         Returns:
             List of dictionaries containing urn, project, and file_name
         """
@@ -328,19 +340,26 @@ class UrnResolver:
                 urn=mapping.urn,
                 element_path=mapping.element_path,
                 end_element_path=mapping.end_element_path,
-                end_includes_tail=mapping.end_includes_tail
+                end_includes_tail=mapping.end_includes_tail,
             )
             for mapping in mappings
         ]
-    
-    
+
     @classmethod
-    def prioritize_range(cls, 
+    def prioritize_range(
+        cls,
         resolved_urns: list[ResolvedUrn | ResolvedUrnRange | Reference],
         project_priority: list[str],
-        return_all: bool = False) -> ResolvedUrn | ResolvedUrnRange | Reference | list[ResolvedUrn | ResolvedUrnRange | Reference] | None:
+        return_all: bool = False,
+    ) -> (
+        ResolvedUrn
+        | ResolvedUrnRange
+        | Reference
+        | list[ResolvedUrn | ResolvedUrnRange | Reference]
+        | None
+    ):
         """Prioritize a list of resolved URNs or URN ranges based on a project priority list.
-        
+
         Args:
             resolved_urns: List of ResolvedUrn or ResolvedUrnRange objects
             project_priority: List of project names in priority order
@@ -351,27 +370,28 @@ class UrnResolver:
         """
         # map a numeric priority to a project name
         priorities = dict(zip(project_priority, range(len(project_priority))))
+
         def _project_name(urn) -> str:
             return urn.project
-        sorted_urns = sorted([
-            r for r in resolved_urns 
-            if priorities.get(_project_name(r)) is not None
-            ], 
-            key=lambda x: priorities.get(_project_name(x)))
+
+        sorted_urns = sorted(
+            [r for r in resolved_urns if priorities.get(_project_name(r)) is not None],
+            key=lambda x: priorities.get(_project_name(x)),
+        )
         if len(sorted_urns) > 0:
             return sorted_urns[0] if not return_all else sorted_urns
         return None
 
     @classmethod
-    def get_path_from_urn(cls, resolved_urn: ResolvedUrn, project_directory: Path = PROJECT_DIRECTORY) -> Path:
+    def get_path_from_urn(
+        cls, resolved_urn: ResolvedUrn, project_directory: Path = PROJECT_DIRECTORY
+    ) -> Path:
         """Get the path from a URN.
-    
+
         Args:
             resolved_urn: The ResolvedUrn
-            
+
         Returns:
             The path
         """
         return project_directory / resolved_urn.project / resolved_urn.file_name
-
-

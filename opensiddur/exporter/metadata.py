@@ -17,12 +17,14 @@ from pydantic import BaseModel
 
 class LicenseRecord(BaseModel):
     """Record of the license for a given file."""
+
     url: str  # License URL is required
     name: str
 
 
 class CreditRecord(BaseModel):
     """Record of the credit for a given file."""
+
     role: str  # Role is required (e.g., "aut", "edt")
     resp_text: str
     ref: str  # Reference URI is required
@@ -82,15 +84,19 @@ def group_licenses(licenses: dict[Path, LicenseRecord]) -> list[LicenseRecord]:
         by_url.setdefault(licenses[path].url, licenses[path])
     # A licence a file names by its URL alone is called by its URL: an unnamed entry in a
     # list of licences says nothing.
-    named = [record if record.name else record.model_copy(update={"name": record.url})
-             for record in by_url.values()]
+    named = [
+        record if record.name else record.model_copy(update={"name": record.url})
+        for record in by_url.values()
+    ]
     return sorted(named, key=lambda record: (record.name.casefold(), record.url))
 
 
 CONTRIBUTOR_URN = "urn:x-opensiddur:contributor:"
 
 
-def _contributor_of(ref: str | None, name_text: str, file_path: Path) -> tuple[str, str]:
+def _contributor_of(
+    ref: str | None, name_text: str, file_path: Path
+) -> tuple[str, str]:
     """The namespace a contributor's identifier belongs to, and the identifier.
 
     A reference that is not a contributor URN is reported rather than guessed at. Reading
@@ -98,14 +104,19 @@ def _contributor_of(ref: str | None, name_text: str, file_path: Path) -> tuple[s
     last colon-delimited piece of ``https://he.wikisource.org/`` is not a namespace.
     """
     if not ref:
-        print(f"Warning: {file_path}: {name_text or 'a contributor'} is credited with no "
-              "reference; listed without one", file=sys.stderr)
+        print(
+            f"Warning: {file_path}: {name_text or 'a contributor'} is credited with no "
+            "reference; listed without one",
+            file=sys.stderr,
+        )
         return "", name_text
     tail = ref.removeprefix(CONTRIBUTOR_URN)
     if tail == ref or "/" not in tail:
-        print(f"Warning: {file_path}: {ref!r} is not a contributor URN "
-              f"({CONTRIBUTOR_URN}<namespace>/<identifier>); listed without a namespace",
-              file=sys.stderr)
+        print(
+            f"Warning: {file_path}: {ref!r} is not a contributor URN "
+            f"({CONTRIBUTOR_URN}<namespace>/<identifier>); listed without a namespace",
+            file=sys.stderr,
+        )
         return "", name_text or ref
     namespace, contributor = tail.split("/", 1)
     return namespace, contributor
@@ -135,9 +146,11 @@ def extract_credits(xml_file_paths: list[Path]) -> dict[Path, list[CreditRecord]
                 name_text = "".join(name.itertext()).strip()
 
                 if not role:
-                    print(f"Warning: {file_path}: a credit for {name_text or 'someone'} "
-                          "has no resp/@key saying what they did; not listed",
-                          file=sys.stderr)
+                    print(
+                        f"Warning: {file_path}: a credit for {name_text or 'someone'} "
+                        "has no resp/@key saying what they did; not listed",
+                        file=sys.stderr,
+                    )
                     continue
                 # A credit with no reference is not silently dropped: a respStmt records
                 # who digitised a text, and one without a reference is malformed data
@@ -173,7 +186,9 @@ def group_credits(
             if key in seen:
                 continue
             seen.add(key)
-            grouped.setdefault(credit.role, {}).setdefault(credit.namespace, []).append(credit)
+            grouped.setdefault(credit.role, {}).setdefault(credit.namespace, []).append(
+                credit
+            )
     return grouped
 
 
@@ -191,7 +206,6 @@ contributor_keys_to_roles = {
 }
 
 
-
 def role_order(role: str) -> tuple[int, str]:
     """Roles in the order the schema lists them, then anything unrecognised."""
     keys = list(contributor_keys_to_roles)
@@ -207,30 +221,43 @@ def role_name(role: str, namespace_dict: dict[str, list[CreditRecord]]) -> str:
     """
     if role in contributor_keys_to_roles:
         return contributor_keys_to_roles[role]
-    said = [c.resp_text for group in namespace_dict.values() for c in group if c.resp_text]
+    said = [
+        c.resp_text for group in namespace_dict.values() for c in group if c.resp_text
+    ]
     return said[0] if said else role
 
 
 class NamespaceCredits(BaseModel):
     """The people credited in one role from one namespace, in a stable order."""
+
     namespace: str  # "" for credits whose reference could not be read
     credits: list[CreditRecord]
 
 
 class RoleCredits(BaseModel):
     """Everyone credited in one role."""
+
     role: str  # the MARC key
-    heading: str  # what to call them: the role's name, plural when there is more than one
+    heading: (
+        str  # what to call them: the role's name, plural when there is more than one
+    )
     namespaces: list[NamespaceCredits]
 
     @property
     def names(self) -> list[str]:
         """Each credited person's name, once, in the order they are listed."""
-        return list(dict.fromkeys(credit.name_text
-                                  for group in self.namespaces for credit in group.credits))
+        return list(
+            dict.fromkeys(
+                credit.name_text
+                for group in self.namespaces
+                for credit in group.credits
+            )
+        )
 
 
-def order_credits(credits: dict[str, dict[str, list[CreditRecord]]]) -> list[RoleCredits]:
+def order_credits(
+    credits: dict[str, dict[str, list[CreditRecord]]],
+) -> list[RoleCredits]:
     """Grouped credits, in the order a colophon lists them.
 
     Roles in schema order, namespaces alphabetically and people by their identifier: the file
@@ -240,20 +267,28 @@ def order_credits(credits: dict[str, dict[str, list[CreditRecord]]]) -> list[Rol
     ordered: list[RoleCredits] = []
     for role in sorted(credits, key=role_order):
         namespace_dict = credits[role]
-        people = {credit.name_text for group in namespace_dict.values() for credit in group}
+        people = {
+            credit.name_text for group in namespace_dict.values() for credit in group
+        }
         # Only a role's own name takes a plural: an unrecognised role is headed by the
         # document's wording ("Illuminated by"), which does not.
         plural = role in contributor_keys_to_roles and len(people) > 1
-        ordered.append(RoleCredits(
-            role=role,
-            heading=role_name(role, namespace_dict) + ("s" if plural else ""),
-            namespaces=[
-                NamespaceCredits(namespace=namespace,
-                                 credits=sorted(namespace_dict[namespace],
-                                                key=lambda credit: credit.contributor))
-                for namespace in sorted(namespace_dict)
-            ],
-        ))
+        ordered.append(
+            RoleCredits(
+                role=role,
+                heading=role_name(role, namespace_dict) + ("s" if plural else ""),
+                namespaces=[
+                    NamespaceCredits(
+                        namespace=namespace,
+                        credits=sorted(
+                            namespace_dict[namespace],
+                            key=lambda credit: credit.contributor,
+                        ),
+                    )
+                    for namespace in sorted(namespace_dict)
+                ],
+            )
+        )
     return ordered
 
 
@@ -269,6 +304,7 @@ class SourceRecord(BaseModel):
     The values are plain text, whitespace-normalised and unescaped: escaping them is the
     business of whatever they are written into.
     """
+
     key: str  # cite key, unique among the book's sources
     entry_type: Literal["book", "online", "misc"]
     title: str = ""
@@ -316,7 +352,9 @@ def _children(bibl: etree._Element, name: str) -> list[etree._Element]:
 
 
 def _first_text(bibl: etree._Element, name: str) -> str:
-    return next((text for element in _children(bibl, name) if (text := _text(element))), "")
+    return next(
+        (text for element in _children(bibl, name) if (text := _text(element))), ""
+    )
 
 
 def _is_citable(bibl: etree._Element) -> bool:
@@ -326,9 +364,19 @@ def _is_citable(bibl: etree._Element) -> bool:
     AGENTS.md *Project layout*) is a bibl too, and printed as a source it is an empty entry.
     """
     for child in bibl:
-        if child.tag in {TEI + name for name in (
-                "title", "author", "editor", "publisher", "distributor", "edition", "idno",
-                "date")} and _text(child):
+        if child.tag in {
+            TEI + name
+            for name in (
+                "title",
+                "author",
+                "editor",
+                "publisher",
+                "distributor",
+                "edition",
+                "idno",
+                "date",
+            )
+        } and _text(child):
             return True
         if child.tag == TEI + "ref" and child.get("target") is not None:
             return True
@@ -345,16 +393,20 @@ def _date_value(date: etree._Element) -> str:
 def _published(bibl: etree._Element) -> etree._Element | None:
     """The date of publication. The date of consultation belongs to the URL, not to the work,
     so it is never taken as the work's date."""
-    return next((date for date in _children(bibl, "date") if date.get("type") != "accessed"),
-                None)
+    return next(
+        (date for date in _children(bibl, "date") if date.get("type") != "accessed"),
+        None,
+    )
 
 
 def _entry_type(bibl: etree._Element) -> str:
     if _children(bibl, "publisher") or _children(bibl, "edition"):
         return "book"
-    if (bibl.find(f"{TEI}idno[@type='url']") is not None
-            or bibl.find(f"{TEI}distributor/{TEI}ref") is not None
-            or bibl.find(f"{TEI}ref[@target]") is not None):
+    if (
+        bibl.find(f"{TEI}idno[@type='url']") is not None
+        or bibl.find(f"{TEI}distributor/{TEI}ref") is not None
+        or bibl.find(f"{TEI}ref[@target]") is not None
+    ):
         return "online"
     return "misc"
 
@@ -362,10 +414,14 @@ def _entry_type(bibl: etree._Element) -> str:
 def _url(bibl: etree._Element) -> str:
     """An explicit idno, else the target of the distributor's link, else the target of a bare
     link in the bibl."""
-    candidates = ([_text(idno) for idno in bibl.findall(f"{TEI}idno[@type='url']")]
-                  + [_normalize(ref.get("target"))
-                     for ref in bibl.findall(f"{TEI}distributor/{TEI}ref[@target]")]
-                  + [_normalize(ref.get("target")) for ref in bibl.findall(f"{TEI}ref[@target]")])
+    candidates = (
+        [_text(idno) for idno in bibl.findall(f"{TEI}idno[@type='url']")]
+        + [
+            _normalize(ref.get("target"))
+            for ref in bibl.findall(f"{TEI}distributor/{TEI}ref[@target]")
+        ]
+        + [_normalize(ref.get("target")) for ref in bibl.findall(f"{TEI}ref[@target]")]
+    )
     return next((candidate for candidate in candidates if candidate), "")
 
 
@@ -379,12 +435,20 @@ def _base_key(bibl: etree._Element) -> str:
     A key is read up to its first comma, so a display date ("March 3, 1822") or a name with a
     brace in it would otherwise end the key early and corrupt the entry.
     """
-    named = next((elements[0] for name in ("author", "editor", "publisher", "distributor")
-                  if (elements := _children(bibl, name))), None)
+    named = next(
+        (
+            elements[0]
+            for name in ("author", "editor", "publisher", "distributor")
+            if (elements := _children(bibl, name))
+        ),
+        None,
+    )
     first_word = _text(named).split(" ")[0] if named is not None else "unknown"
     published = _published(bibl)
     year = _date_value(published) if published is not None else "nd"
-    return ((_letters_and_digits(first_word) or "unknown") + _letters_and_digits(year)).lower()
+    return (
+        (_letters_and_digits(first_word) or "unknown") + _letters_and_digits(year)
+    ).lower()
 
 
 def _source_records(root: etree._Element) -> list[SourceRecord]:
@@ -400,7 +464,9 @@ def _source_records(root: etree._Element) -> list[SourceRecord]:
     base_keys = [_base_key(bibl) for bibl in bibls]
     records: list[SourceRecord] = []
     for bibl, base in zip(bibls, base_keys):
-        same_key = [other for other, other_base in zip(bibls, base_keys) if other_base == base]
+        same_key = [
+            other for other, other_base in zip(bibls, base_keys) if other_base == base
+        ]
         if len(same_key) == 1:
             key = base
         elif bibl.get(XML_ID) is not None:
@@ -408,39 +474,79 @@ def _source_records(root: etree._Element) -> list[SourceRecord]:
         else:
             key = f"{base}-{same_key.index(bibl) + 1}"
 
-        title = next((_text(element) for element in _children(bibl, "title")
-                      if element.get("type") in (None, "main")), "")
-        subtitle = next((_text(element) for element in _children(bibl, "title")
-                         if element.get("type") in ("sub", "alt-sub")), "")
+        title = next(
+            (
+                _text(element)
+                for element in _children(bibl, "title")
+                if element.get("type") in (None, "main")
+            ),
+            "",
+        )
+        subtitle = next(
+            (
+                _text(element)
+                for element in _children(bibl, "title")
+                if element.get("type") in ("sub", "alt-sub")
+            ),
+            "",
+        )
         published = _published(bibl)
         accessed = bibl.find(f"{TEI}date[@type='accessed']")
-        idnos = [(idno.get("type") or "", _text(idno)) for idno in _children(bibl, "idno")
-                 if idno.get("type") != "url" and _text(idno)]
-        notes = ([_text(note) for note in _children(bibl, "note")
-                  # A note typed "encoding" documents how the project encodes the source, for
-                  # whoever reads the XML. It is no part of a citation of the book.
-                  if note.get("type") != "encoding" and _text(note)]
-                 + [f"Accession: {value}" for kind, value in idnos if kind == "Accession"])
-        records.append(SourceRecord(
-            key=key,
-            entry_type=_entry_type(bibl),
-            title=title,
-            subtitle=subtitle,
-            authors=[text for author in _children(bibl, "author") if (text := _text(author))],
-            editors=[text for editor in _children(bibl, "editor") if (text := _text(editor))],
-            edition=_first_text(bibl, "edition"),
-            publisher=_first_text(bibl, "publisher"),
-            distributor=("" if _children(bibl, "publisher")
-                         else _first_text(bibl, "distributor")),
-            address=[text for place in _children(bibl, "pubPlace")
-                     if (text := _text(place.find(TEI + "ref")
-                                       if place.find(TEI + "ref") is not None else place))],
-            date=_date_value(published) if published is not None else "",
-            url=_url(bibl),
-            urldate=_date_value(accessed) if accessed is not None else "",
-            identifiers=[(kind, value) for kind, value in idnos if kind != "Accession"],
-            notes=notes,
-        ))
+        idnos = [
+            (idno.get("type") or "", _text(idno))
+            for idno in _children(bibl, "idno")
+            if idno.get("type") != "url" and _text(idno)
+        ]
+        notes = [
+            _text(note)
+            for note in _children(bibl, "note")
+            # A note typed "encoding" documents how the project encodes the source, for
+            # whoever reads the XML. It is no part of a citation of the book.
+            if note.get("type") != "encoding" and _text(note)
+        ] + [f"Accession: {value}" for kind, value in idnos if kind == "Accession"]
+        records.append(
+            SourceRecord(
+                key=key,
+                entry_type=_entry_type(bibl),
+                title=title,
+                subtitle=subtitle,
+                authors=[
+                    text
+                    for author in _children(bibl, "author")
+                    if (text := _text(author))
+                ],
+                editors=[
+                    text
+                    for editor in _children(bibl, "editor")
+                    if (text := _text(editor))
+                ],
+                edition=_first_text(bibl, "edition"),
+                publisher=_first_text(bibl, "publisher"),
+                distributor=(
+                    ""
+                    if _children(bibl, "publisher")
+                    else _first_text(bibl, "distributor")
+                ),
+                address=[
+                    text
+                    for place in _children(bibl, "pubPlace")
+                    if (
+                        text := _text(
+                            place.find(TEI + "ref")
+                            if place.find(TEI + "ref") is not None
+                            else place
+                        )
+                    )
+                ],
+                date=_date_value(published) if published is not None else "",
+                url=_url(bibl),
+                urldate=_date_value(accessed) if accessed is not None else "",
+                identifiers=[
+                    (kind, value) for kind, value in idnos if kind != "Accession"
+                ],
+                notes=notes,
+            )
+        )
     return records
 
 
@@ -452,7 +558,9 @@ def extract_sources(xml_file_paths: list[Path]) -> list[SourceRecord]:
     that happens to share an author and a year is a source in its own right, and is given a
     key of its own — unless an earlier rename already gave this same work one.
     """
-    index_files = sorted({file_path.parent / "index.xml" for file_path in xml_file_paths})
+    index_files = sorted(
+        {file_path.parent / "index.xml" for file_path in xml_file_paths}
+    )
     sources: list[SourceRecord] = []
     work_by_key: dict[str, dict] = {}
     for index_xml in index_files:
@@ -473,7 +581,6 @@ def extract_sources(xml_file_paths: list[Path]) -> list[SourceRecord]:
                 work_by_key[candidate] = work
                 sources.append(record.model_copy(update={"key": candidate}))
     return sources
-
 
 
 def get_file_references(input_file: Path, project_directory: Path) -> list[Path]:
@@ -499,7 +606,9 @@ def get_file_references(input_file: Path, project_directory: Path) -> list[Path]
     return list(
         set(
             [
-                project_directory / element.attrib[p_project] / element.attrib[p_file_name]
+                project_directory
+                / element.attrib[p_project]
+                / element.attrib[p_file_name]
                 for element in elements_with_references
             ]
             + [
@@ -512,6 +621,7 @@ def get_file_references(input_file: Path, project_directory: Path) -> list[Path]
 
 class Colophon(BaseModel):
     """What a book says about itself: whose work it is, under which licences, from where."""
+
     licenses: list[LicenseRecord]
     credits: list[RoleCredits]
     sources: list[SourceRecord]

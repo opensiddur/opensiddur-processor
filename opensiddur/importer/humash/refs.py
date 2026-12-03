@@ -65,6 +65,7 @@ def triennial_unit(
     parts = [base, owner, variation, str(year)]
     return ".".join(part for part in parts if part)
 
+
 # The five books, in order, as MAM names them in Hebrew.
 TORAH_BOOKS: tuple[tuple[str, str, str], ...] = (
     # (MAM Hebrew name, opensiddur slug, hebcal English name)
@@ -164,7 +165,10 @@ HEBREW_BOOK_TO_SLUG = {hebrew: slug for hebrew, slug, _ in TORAH_BOOKS}
 SLUG_TO_HEBREW_BOOK = {slug: hebrew for hebrew, slug, _ in TORAH_BOOKS}
 
 # Every book the humash reads from, Torah or not, for citations (build._citation).
-SLUG_TO_HEBREW_ANY_BOOK: dict[str, str] = {**SLUG_TO_HEBREW_BOOK, **SLUG_TO_HEBREW_OTHER_BOOK}
+SLUG_TO_HEBREW_ANY_BOOK: dict[str, str] = {
+    **SLUG_TO_HEBREW_BOOK,
+    **SLUG_TO_HEBREW_OTHER_BOOK,
+}
 
 SLUG_TO_HEBCAL_BOOK = {slug: english for _, slug, english in TORAH_BOOKS}
 HEBCAL_BOOK_TO_SLUG = {english: slug for _, slug, english in TORAH_BOOKS}
@@ -174,7 +178,9 @@ HEBCAL_BOOK_TO_SLUG.update(dict(OTHER_BOOKS))
 SLUG_TO_HEBCAL_BOOK.update({slug: english for english, slug in OTHER_BOOKS})
 
 # hebcal numbers the Torah books 1-5 in the festival readings.
-BOOK_NUMBER_TO_SLUG = {number: slug for number, (_, slug, _) in enumerate(TORAH_BOOKS, start=1)}
+BOOK_NUMBER_TO_SLUG = {
+    number: slug for number, (_, slug, _) in enumerate(TORAH_BOOKS, start=1)
+}
 
 
 # The bible URN space has one canonical verse division (opensiddur.common.versification), so
@@ -216,7 +222,12 @@ class VerseRef:
 
     @property
     def _sort_key(self) -> tuple:
-        return (self.book, self.chapter, self.verse, {"a": 0, None: 1, "b": 2}[self.half])
+        return (
+            self.book,
+            self.chapter,
+            self.verse,
+            {"a": 0, None: 1, "b": 2}[self.half],
+        )
 
     def __lt__(self, other: VerseRef) -> bool:
         return self._sort_key < other._sort_key
@@ -258,7 +269,9 @@ class VerseRef:
         if end.book != self.book:
             raise ValueError(f"A range may not cross books: {self} to {end}")
         if (self.half is None) == (end.half is None):
-            end_spec = f"{end.chapter}/{end.verse}" + (f"/{end.half}" if end.half else "")
+            end_spec = f"{end.chapter}/{end.verse}" + (
+                f"/{end.half}" if end.half else ""
+            )
             return f"{self.urn}-{end_spec}"
         return f"{self.urn}-/{end._path_below_book}"
 
@@ -277,14 +290,15 @@ class ReadingSpan:
     # for the two parshiyot of a pair, which share a file but keep their own URN spaces:
     # without it their identically numbered aliyot would both be .../vayakhel_pekudei/1.
     owner: str | None = None
+
     @property
     def start_half(self) -> str | None:
-        """"b" when the span begins at the second half of its first verse, else None."""
+        """ "b" when the span begins at the second half of its first verse, else None."""
         return self.start.half
 
     @property
     def end_half(self) -> str | None:
-        """"a" when the span ends at the first half of its last verse, else None."""
+        """ "a" when the span ends at the first half of its last verse, else None."""
         return self.end.half
 
     @property
@@ -294,9 +308,13 @@ class ReadingSpan:
 
     def __post_init__(self):
         if self.start.book != self.end.book:
-            raise ValueError(f"{self.unit} {self.label} crosses books: {self.start}-{self.end}")
+            raise ValueError(
+                f"{self.unit} {self.label} crosses books: {self.start}-{self.end}"
+            )
         if self.end < self.start:
-            raise ValueError(f"{self.unit} {self.label} ends before it starts: {self.start}-{self.end}")
+            raise ValueError(
+                f"{self.unit} {self.label} ends before it starts: {self.start}-{self.end}"
+            )
 
 
 @functools.cache
@@ -313,7 +331,9 @@ def canonical_ref(numbering: str, ref: VerseRef, at_end: bool = False) -> VerseR
     as a single verse where the canonical division has four — so a reference that opens a
     reading takes the first of them and one that closes it takes the last.
     """
-    first, last = versification.to_canonical(numbering, ref.book, ref.chapter, ref.verse)
+    first, last = versification.to_canonical(
+        numbering, ref.book, ref.chapter, ref.verse
+    )
     chosen = last if at_end else first
     return VerseRef(ref.book, chosen.chapter, chosen.verse)
 
@@ -395,6 +415,8 @@ def parse_hebcal_ref(book: str, spec: str, at_end: bool = False) -> VerseRef:
     if match is None:
         raise ValueError(f"Unparseable hebcal reference {spec!r} in {book}")
     canonical = canonical_ref(
-        NUMBERING_COMMON, VerseRef(book, int(match.group(1)), int(match.group(2))), at_end
+        NUMBERING_COMMON,
+        VerseRef(book, int(match.group(1)), int(match.group(2))),
+        at_end,
     )
     return replace(canonical, half=match.group(3) or None)

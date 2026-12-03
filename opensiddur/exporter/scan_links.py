@@ -64,7 +64,9 @@ _DIV = f"{{{TEI_NS}}}div"
 _TRANSCLUDE = f"{{{PROCESSING_NAMESPACE}}}transclude"
 #: Ordinary notes, standoff annotations and headers do not mark the running text.
 #: Visible instruction/description notes are handled explicitly by _candidates.
-_EXCLUDED = frozenset({f"{{{TEI_NS}}}note", f"{{{TEI_NS}}}standOff", f"{{{TEI_NS}}}teiHeader"})
+_EXCLUDED = frozenset(
+    {f"{{{TEI_NS}}}note", f"{{{TEI_NS}}}standOff", f"{{{TEI_NS}}}teiHeader"}
+)
 _SIDDUR = "urn:x-opensiddur:text:siddur:"
 _PARALLEL_ITEM = f"{{{PROCESSING_NAMESPACE}}}parallelItem"
 _PROJECT = f"{{{PROCESSING_NAMESPACE}}}project"
@@ -72,12 +74,40 @@ _PROJECT = f"{{{PROCESSING_NAMESPACE}}}project"
 _NOT_RUNNING = _EXCLUDED | {f"{{{TEI_NS}}}head", f"{{{TEI_NS}}}label"}
 #: Elements that are set as blocks: a break before one goes inside, to its first words.
 _BLOCKS = frozenset(
-    [f"{{{TEI_NS}}}{name}" for name in (
-        "p", "div", "lg", "l", "ab", "head", "list", "item", "label", "titlePage",
-        "docTitle", "titlePart", "docImprint", "docEdition", "docAuthor", "byline",
-        "epigraph", "imprimatur", "front", "body", "back", "table", "row", "cell")]
-    + [f"{{{PROCESSING_NAMESPACE}}}{name}" for name in (
-        "parallel", "parallelItem", "transclude")])
+    [
+        f"{{{TEI_NS}}}{name}"
+        for name in (
+            "p",
+            "div",
+            "lg",
+            "l",
+            "ab",
+            "head",
+            "list",
+            "item",
+            "label",
+            "titlePage",
+            "docTitle",
+            "titlePart",
+            "docImprint",
+            "docEdition",
+            "docAuthor",
+            "byline",
+            "epigraph",
+            "imprimatur",
+            "front",
+            "body",
+            "back",
+            "table",
+            "row",
+            "cell",
+        )
+    ]
+    + [
+        f"{{{PROCESSING_NAMESPACE}}}{name}"
+        for name in ("parallel", "parallelItem", "transclude")
+    ]
+)
 
 
 @dataclass(frozen=True)
@@ -98,7 +128,9 @@ def _parse(pb: etree.ElementBase) -> _Break:
 
 def _is_rubric(element: etree.ElementBase) -> bool:
     return element.tag == f"{{{TEI_NS}}}note" and element.get("type") in {
-        "instruction", "description"}
+        "instruction",
+        "description",
+    }
 
 
 def _candidates(root: etree.ElementBase) -> list[_Break]:
@@ -106,8 +138,10 @@ def _candidates(root: etree.ElementBase) -> list[_Break]:
     for pb in root.iter(_PB):
         if not pb.get("facs"):
             continue
-        if any(ancestor.tag in _EXCLUDED and not _is_rubric(ancestor)
-               for ancestor in pb.iterancestors()):
+        if any(
+            ancestor.tag in _EXCLUDED and not _is_rubric(ancestor)
+            for ancestor in pb.iterancestors()
+        ):
             continue
         found.append(_parse(pb))
     return found
@@ -127,7 +161,7 @@ def _siddur_path(element: etree.ElementBase) -> str | None:
         return None
     if not urn.startswith(_SIDDUR):
         return None
-    return urn[len(_SIDDUR):].split("#")[0].strip("/") or None
+    return urn[len(_SIDDUR) :].split("#")[0].strip("/") or None
 
 
 def _segments(path: str) -> list[str]:
@@ -145,8 +179,11 @@ def _shared(printing: str, context: str) -> int:
 
 
 def _matches(printing: str, context: str) -> bool:
-    return (printing == context or printing.startswith(context + "/")
-            or context.startswith(printing + "/"))
+    return (
+        printing == context
+        or printing.startswith(context + "/")
+        or context.startswith(printing + "/")
+    )
 
 
 def _is_path(printing: str) -> bool:
@@ -156,13 +193,20 @@ def _is_path(printing: str) -> bool:
 
 def _best(printings: list[str], contexts: set[str]) -> str | None:
     """The printing matching a context most closely, the first in document order on a tie."""
-    matched = [(max(_shared(p, c) for c in contexts if _matches(p, c)), -i, p)
-               for i, p in enumerate(printings) if any(_matches(p, c) for c in contexts)]
+    matched = [
+        (max(_shared(p, c) for c in contexts if _matches(p, c)), -i, p)
+        for i, p in enumerate(printings)
+        if any(_matches(p, c) for c in contexts)
+    ]
     return max(matched)[2] if matched else None
 
 
-def _choose(printings: list[str], units: Iterable[set[str]], earlier: set[str] = frozenset(),
-            edition: set[str] = frozenset()) -> set[str] | None:
+def _choose(
+    printings: list[str],
+    units: Iterable[set[str]],
+    earlier: set[str] = frozenset(),
+    edition: set[str] = frozenset(),
+) -> set[str] | None:
     """The printings the context chooses (possibly none), or None when it cannot tell.
 
     `printings` are the group's, in document order. `units` are the ``siddur:`` paths of the
@@ -195,16 +239,19 @@ def _choose(printings: list[str], units: Iterable[set[str]], earlier: set[str] =
     # The edition prints none of the context: the book arranges the text its own way, and
     # the scan of the nearest printing shows the same words.
     contexts = set().union(*units, earlier)
-    scored = [(max((_shared(p, c) for c in contexts), default=0), -i, p)
-              for i, p in enumerate(paths)]
+    scored = [
+        (max((_shared(p, c) for c in contexts), default=0), -i, p)
+        for i, p in enumerate(paths)
+    ]
     best = max(scored, default=None)
     if best is not None and best[0] > 0:
         return {best[2]}
     return None
 
 
-def _context(group: etree.ElementBase | None,
-             earlier: Iterable[_Break]) -> tuple[list[set[str]], set[str]]:
+def _context(
+    group: etree.ElementBase | None, earlier: Iterable[_Break]
+) -> tuple[list[set[str]], set[str]]:
     """The context of a group: the enclosing units, nearest first; and an earlier break's
     printings."""
     units: list[set[str]] = []
@@ -241,7 +288,6 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     _suppress_repeated_pages(root)
 
 
-
 def _suppress_repeated_pages(root: etree.ElementBase) -> None:
     """Link only when a column's source page changes, across module boundaries.
 
@@ -270,15 +316,17 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
 
     def lane(node, column):
         group = _group(node)
-        project = ((column.get(_PROJECT) if column is not None else None)
-                   or (group.get(_PROJECT) if group is not None else None))
+        project = (column.get(_PROJECT) if column is not None else None) or (
+            group.get(_PROJECT) if group is not None else None
+        )
         return project, column.get("role") if column is not None else "primary"
 
     def merge(before, scope_project=None):
         for key in states.keys() | before.keys():
             if scope_project is None or key[0] == scope_project:
-                states[key] = (states.get(key, frozenset({None}))
-                               | before.get(key, frozenset({None})))
+                states[key] = states.get(key, frozenset({None})) | before.get(
+                    key, frozenset({None})
+                )
 
     def column_project(node):
         column = next(node.iterancestors(_PARALLEL_ITEM), None)
@@ -302,8 +350,10 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
             scopes.append((node, node.getparent(), dict(states)))
         elif node.tag == closing:
             start = pairs.get(node)
-            index = next((i for i in range(len(scopes)-1, -1, -1)
-                          if scopes[i][0] is start), None)
+            index = next(
+                (i for i in range(len(scopes) - 1, -1, -1) if scopes[i][0] is start),
+                None,
+            )
             if index is None:
                 states.clear()
             else:
@@ -329,8 +379,12 @@ def _within_rubric(element: etree.ElementBase) -> bool:
     return any(_is_rubric(a) for a in element.iterancestors())
 
 
-def _mark_choices(candidates: list[_Break], context: list[_Break],
-                  position: dict[int, int], choices: list[_Break] | None = None) -> None:
+def _mark_choices(
+    candidates: list[_Break],
+    context: list[_Break],
+    position: dict[int, int],
+    choices: list[_Break] | None = None,
+) -> None:
     choice_groups: dict[tuple[etree.ElementBase | None, str], list[_Break]] = {}
     for brk in choices if choices is not None else candidates:
         choice_groups.setdefault((_group(brk.element), brk.edition), []).append(brk)
@@ -351,11 +405,14 @@ def _mark_choices(candidates: list[_Break], context: list[_Break],
         if not sets:
             chosen = None
         else:
-            printings = list(dict.fromkeys(p for brk in selection for p in sorted(brk.printings)))
+            printings = list(
+                dict.fromkeys(p for brk in selection for p in sorted(brk.printings))
+            )
             first = position[id(selection[0].element)]
             units, earlier = _context(
                 group_elements[group_id],
-                (brk for brk in reversed(context) if position[id(brk.element)] < first))
+                (brk for brk in reversed(context) if position[id(brk.element)] < first),
+            )
             chosen = _choose(printings, units, earlier, editions.get(edition, set()))
         for brk in breaks:
             if chosen is None or not brk.printings or brk.printings & chosen:
@@ -372,8 +429,13 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
     and each keeps its link.
     """
     following = pb.getnext()
-    if not (pb.get(SCAN_LINK) and not (pb.tail or "").strip() and following is not None
-            and following.tag == _PB and following.get(SCAN_LINK)):
+    if not (
+        pb.get(SCAN_LINK)
+        and not (pb.tail or "").strip()
+        and following is not None
+        and following.tag == _PB
+        and following.get(SCAN_LINK)
+    ):
         return
     this, that = _parse(pb), _parse(following)
     same_printing = (this.edition, this.printings) == (that.edition, that.printings)
@@ -395,7 +457,7 @@ class _Columns:
     def following(self, item: etree.ElementBase):
         """The later items of the same column (role), in document order."""
         role = item.get("role")
-        for later in self.items[self.index[id(item)] + 1:]:
+        for later in self.items[self.index[id(item)] + 1 :]:
             if later.get("role") == role:
                 yield later
 
@@ -407,7 +469,9 @@ def _attach(pb: etree.ElementBase, columns: _Columns, rubric_ids: set[int]) -> N
     target = _next_words(pb, columns)
     if target is None:
         del pb.attrib[SCAN_LINK]
-    elif not _in_line(pb, *target) and not _crosses_rubric_break(pb, target, rubric_ids):
+    elif not _in_line(pb, *target) and not _crosses_rubric_break(
+        pb, target, rubric_ids
+    ):
         _move(pb, *target)
 
 
@@ -416,15 +480,24 @@ def _crosses_rubric_break(pb: etree.ElementBase, target, rubric_ids: set[int]) -
     column = next(pb.iterancestors(_PARALLEL_ITEM), None)
     group = _group(pb)
     project = (column.get(_PROJECT) if column is not None else None) or (
-        group.get(_PROJECT) if group is not None else None)
+        group.get(_PROJECT) if group is not None else None
+    )
     for element, where in _positions_after(pb, None, project):
         if element is target[0] and where == target[1]:
             return False
-        if where != "text" or element.tag != _PB or not element.get(SCAN_LINK) \
-                or id(element) not in rubric_ids:
+        if (
+            where != "text"
+            or element.tag != _PB
+            or not element.get(SCAN_LINK)
+            or id(element) not in rubric_ids
+        ):
             continue
         other = next(element.iterancestors(_PARALLEL_ITEM), None)
-        if column is not None and other is not None and column.get("role") != other.get("role"):
+        if (
+            column is not None
+            and other is not None
+            and column.get("role") != other.get("role")
+        ):
             continue
         return True
     return False
@@ -515,8 +588,11 @@ def _is_inside(element: etree.ElementBase, ancestor: etree.ElementBase) -> bool:
 def _first_words(positions):
     for element, where in positions:
         if where == "text":
-            if isinstance(element.tag, str) and (element.text or "").strip() \
-                    and _running(element):
+            if (
+                isinstance(element.tag, str)
+                and (element.text or "").strip()
+                and _running(element)
+            ):
                 return element, where
         else:
             parent = element.getparent()
@@ -525,8 +601,9 @@ def _first_words(positions):
     return None
 
 
-def _positions_after(node: etree.ElementBase, scope: etree.ElementBase | None,
-                     project: str | None = None):
+def _positions_after(
+    node: etree.ElementBase, scope: etree.ElementBase | None, project: str | None = None
+):
     """Each place text can be, in document order, after a node and within `scope`."""
     current = node
     while current is not None and current is not scope:
@@ -542,8 +619,11 @@ def _positions_after(node: etree.ElementBase, scope: etree.ElementBase | None,
 def _positions_within(element: etree.ElementBase, project: str | None = None):
     """Each place text can be, in document order, within an element. A column of another
     project than `project` is passed over: its words are another text's."""
-    if (element.tag == _PARALLEL_ITEM and project is not None
-            and element.get(_PROJECT) not in (None, project)):
+    if (
+        element.tag == _PARALLEL_ITEM
+        and project is not None
+        and element.get(_PROJECT) not in (None, project)
+    ):
         return
     yield element, "text"
     for child in element:

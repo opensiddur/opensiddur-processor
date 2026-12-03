@@ -34,9 +34,11 @@ _CONDITIONAL_MARKERS = (
     f"{{{JLPTEI_NAMESPACE}}}endConditional",
 )
 
-_SCOPE_MARKERS = (*_CONDITIONAL_MARKERS,
-                  f"{{{JLPTEI_NAMESPACE}}}declare",
-                  f"{{{JLPTEI_NAMESPACE}}}endDeclare")
+_SCOPE_MARKERS = (
+    *_CONDITIONAL_MARKERS,
+    f"{{{JLPTEI_NAMESPACE}}}declare",
+    f"{{{JLPTEI_NAMESPACE}}}endDeclare",
+)
 
 
 def _structural_marker_map(el: etree.ElementBase) -> dict[str, str]:
@@ -64,6 +66,7 @@ def substantive_content(el: etree.ElementBase) -> bool:
     erased chapter numbers whenever one landed alone in its own parallel-aligned segment.
     Page breaks are nonprinting: normalization relocates them before pruning wrappers.
     """
+
     def walk(x: etree.ElementBase) -> bool:
         if x.tag == _TEI_MILESTONE:
             return True
@@ -99,7 +102,11 @@ def _absorb_marker_strings(frame: _Frame, el: etree.ElementBase) -> None:
 def _carrier_attrs_from_marker_el(el: etree.ElementBase) -> dict[str, str]:
     p_pref = f"{{{PROCESSING_NAMESPACE}}}"
     xml_id_key = "{http://www.w3.org/XML/1998/namespace}id"
-    return {k: v for k, v in el.attrib.items() if k != xml_id_key and not k.startswith(p_pref)}
+    return {
+        k: v
+        for k, v in el.attrib.items()
+        if k != xml_id_key and not k.startswith(p_pref)
+    }
 
 
 def _new_wrapped_segment(
@@ -208,7 +215,6 @@ def reconstruct_container(
     # documents, only to migrate them again when the fragments are appended.
     # The snapshot also avoids repeatedly counting lxml's linked child list.
     for el in list(pi):
-
         mmap = _structural_marker_map(el)
 
         if el.tag not in STRUCTURAL_BLOCKS:
@@ -234,17 +240,33 @@ def reconstruct_container(
             continue
 
         if "suspend" in mmap:
-            _close_open_segment(stack, fragments, pid_state, pid=mmap["suspend"], kind="suspend", makeelement=pi.makeelement)
+            _close_open_segment(
+                stack,
+                fragments,
+                pid_state,
+                pid=mmap["suspend"],
+                kind="suspend",
+                makeelement=pi.makeelement,
+            )
             continue
 
         if "end" in mmap:
-            _close_open_segment(stack, fragments, pid_state, pid=mmap["end"], kind="end", makeelement=pi.makeelement)
+            _close_open_segment(
+                stack,
+                fragments,
+                pid_state,
+                pid=mmap["end"],
+                kind="end",
+                makeelement=pi.makeelement,
+            )
             continue
 
         _move_plain_content(el, stack, fragments)
 
     if stack:
-        raise ValueError(f"unclosed structural frames remain in container: {[f.pid for f in stack]}")
+        raise ValueError(
+            f"unclosed structural frames remain in container: {[f.pid for f in stack]}"
+        )
 
     retained = set(fragments)
     for el in list(pi):
@@ -254,7 +276,9 @@ def reconstruct_container(
         pi.append(frag)
 
 
-def _collect_logical_buckets(root: etree.ElementBase) -> dict[str, list[etree.ElementBase]]:
+def _collect_logical_buckets(
+    root: etree.ElementBase,
+) -> dict[str, list[etree.ElementBase]]:
     buckets: dict[str, list[etree.ElementBase]] = defaultdict(list)
     for el in root.iter():
         lid = el.get(_P_LOGICAL)
@@ -286,11 +310,24 @@ def _hoist_nonprinting_markers(segment: etree.ElementBase) -> None:
 def _page_marker_context(element: etree.ElementBase) -> tuple:
     """A column's identity and its enclosing transclusion/scope instances."""
     ancestors = list(element.iterancestors())
-    column = (element if element.tag == _PARALLEL_ITEM else
-              next((a for a in ancestors if a.tag == _PARALLEL_ITEM), None))
-    column_key = None if column is None else tuple(column.get(k) for k in (
-        'role', '{http://www.w3.org/XML/1998/namespace}lang',
-        f'{{{PROCESSING_NAMESPACE}}}project', f'{{{PROCESSING_NAMESPACE}}}file_name'))
+    column = (
+        element
+        if element.tag == _PARALLEL_ITEM
+        else next((a for a in ancestors if a.tag == _PARALLEL_ITEM), None)
+    )
+    column_key = (
+        None
+        if column is None
+        else tuple(
+            column.get(k)
+            for k in (
+                "role",
+                "{http://www.w3.org/XML/1998/namespace}lang",
+                f"{{{PROCESSING_NAMESPACE}}}project",
+                f"{{{PROCESSING_NAMESPACE}}}file_name",
+            )
+        )
+    )
     scopes = tuple(a for a in ancestors if a.tag in (_TRANSCLUDE, *_SCOPE_MARKERS))
     return column_key, scopes
 
@@ -298,14 +335,17 @@ def _page_marker_context(element: etree.ElementBase) -> tuple:
 def _forward_page_markers(segment, destination, nodes, positions, forwarded) -> bool:
     """Prepend leading page markers to a continuation, without passing text or scopes."""
     markers = list(segment.iter(_TEI_PB))
-    if (not markers or (segment.tail or '').strip()
-            or next(segment.iter(*_SCOPE_MARKERS), None) is not None):
+    if (
+        not markers
+        or (segment.tail or "").strip()
+        or next(segment.iter(*_SCOPE_MARKERS), None) is not None
+    ):
         return False
     context = _page_marker_context(segment)
     if context != _page_marker_context(destination):
         return False
     moved = {marker for group in forwarded.values() for marker in group}
-    for node in nodes[positions[segment] + 1:positions[destination]]:
+    for node in nodes[positions[segment] + 1 : positions[destination]]:
         if node in moved:
             continue
         node_context = _page_marker_context(node)
@@ -314,20 +354,20 @@ def _forward_page_markers(segment, destination, nodes, positions, forwarded) -> 
             continue
         if node.tag in (_TRANSCLUDE, *_SCOPE_MARKERS):
             return False
-        if (node.text or '').strip() or (node.tail or '').strip():
+        if (node.text or "").strip() or (node.tail or "").strip():
             return False
     previous = forwarded.setdefault(destination, [])
-    prefix = destination.text or ''
+    prefix = destination.text or ""
     destination.text = None
     if previous:
-        prefix = (previous[-1].tail or '') + prefix
+        prefix = (previous[-1].tail or "") + prefix
         previous[-1].tail = None
     for index, marker in enumerate(markers, len(previous)):
         marker.tail = None  # Discard indentation from the empty source wrapper.
         destination.insert(index, marker)
     previous.extend(markers)
     if prefix:
-        markers[-1].tail = (markers[-1].tail or '') + prefix
+        markers[-1].tail = (markers[-1].tail or "") + prefix
     return True
 
 
@@ -345,11 +385,19 @@ def normalize_segment_parts(root: etree.ElementBase) -> None:
             parent = e.getparent()
             if parent is not None:
                 if next(e.iter(_TEI_PB), None) is not None:
-                    destination = next((candidate for candidate in elems[index + 1:]
-                                        if candidate.getparent() is not None
-                                        and substantive_content(candidate)), None)
+                    destination = next(
+                        (
+                            candidate
+                            for candidate in elems[index + 1 :]
+                            if candidate.getparent() is not None
+                            and substantive_content(candidate)
+                        ),
+                        None,
+                    )
                     if destination is not None:
-                        _forward_page_markers(e, destination, nodes, positions, forwarded)
+                        _forward_page_markers(
+                            e, destination, nodes, positions, forwarded
+                        )
                 # Trailing markers and markers blocked by a scope stay where they were,
                 # but without the otherwise empty paragraph/division around them.
                 _hoist_nonprinting_markers(e)
@@ -411,7 +459,10 @@ def _marker_containers(root: etree.ElementBase) -> list[etree.ElementBase]:
     for el in root.iter():
         if el.tag == _PARALLEL_ITEM:
             continue
-        if any(child.tag in STRUCTURAL_BLOCKS and _structural_marker_map(child) for child in el):
+        if any(
+            child.tag in STRUCTURAL_BLOCKS and _structural_marker_map(child)
+            for child in el
+        ):
             containers.append(el)
     return containers
 
@@ -445,4 +496,3 @@ def reconstruct_markered_document(root: etree.ElementBase) -> None:
     header = root.find(".//{http://www.tei-c.org/ns/1.0}teiHeader")
     if header is not None:
         _strip_stray_processing_markers_under(header)
-

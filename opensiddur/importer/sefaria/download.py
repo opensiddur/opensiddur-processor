@@ -53,21 +53,32 @@ from opensiddur.importer.util.internet_archive import write_if_changed
 
 logger = logging.getLogger(__name__)
 
-BOOKS_INDEX_URL = "https://raw.githubusercontent.com/Sefaria/Sefaria-Export/master/books.json"
+BOOKS_INDEX_URL = (
+    "https://raw.githubusercontent.com/Sefaria/Sefaria-Export/master/books.json"
+)
 BUCKET = "sefaria-export"
 BUCKET_URL = f"https://storage.googleapis.com/{BUCKET}"
 OBJECT_METADATA_URL = f"https://storage.googleapis.com/storage/v1/b/{BUCKET}/o/{{name}}"
 LAST_EXPORT_URL = f"{BUCKET_URL}/last_export.txt"
-USER_AGENT = "OpenSiddur-Processor/1.0 (https://github.com/opensiddur/opensiddur-processor)"
+USER_AGENT = (
+    "OpenSiddur-Processor/1.0 (https://github.com/opensiddur/opensiddur-processor)"
+)
 
 MANIFEST_NAME = "manifest.json"
-FILE_NAMES = {"schema": "schema.json", "he": "he.json", "en": "en.json",
-              "he_supplement": "he_supplement.json", "en_supplement": "en_supplement.json"}
+FILE_NAMES = {
+    "schema": "schema.json",
+    "he": "he.json",
+    "en": "en.json",
+    "he_supplement": "he_supplement.json",
+    "en_supplement": "en_supplement.json",
+}
 
 
 def roles(work: Work) -> list[str]:
     """The files a work downloads: its schema, its versions and its supplements."""
-    return ["schema", "he", "en"] + [f"{lang}_supplement" for lang in sorted(work.supplements)]
+    return ["schema", "he", "en"] + [
+        f"{lang}_supplement" for lang in sorted(work.supplements)
+    ]
 
 
 def version_title(work: Work, role: str) -> str:
@@ -82,8 +93,14 @@ class DownloadError(RuntimeError):
 class Client:
     """HTTP for the bucket and the index, with timeouts and a few retries."""
 
-    def __init__(self, session: requests.Session | None = None, *, retries: int = 4,
-                 timeout: float = 60.0, sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(
+        self,
+        session: requests.Session | None = None,
+        *,
+        retries: int = 4,
+        timeout: float = 60.0,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.session = session or requests.Session()
         self.session.headers.setdefault("User-Agent", USER_AGENT)
         self.retries = retries
@@ -102,7 +119,7 @@ class Client:
                 last = DownloadError(f"GET {url}: HTTP {response.status_code}")
             except requests.RequestException as exc:
                 last = exc
-            self.sleep(2 ** attempt)
+            self.sleep(2**attempt)
         raise DownloadError(f"GET {url} failed after {self.retries} attempts: {last}")
 
     def get_json(self, url: str) -> Any:
@@ -127,7 +144,7 @@ def object_name(url: str) -> str:
     prefix = BUCKET_URL + "/"
     if not url.startswith(prefix):
         raise DownloadError(f"{url} is not in the {BUCKET} bucket")
-    return unquote(url[len(prefix):])
+    return unquote(url[len(prefix) :])
 
 
 def locate(work: Work, books: dict[str, Any]) -> dict[str, RemoteFile]:
@@ -137,21 +154,25 @@ def locate(work: Work, books: dict[str, Any]) -> dict[str, RemoteFile]:
         lang, title = role, version_title(work, role)
         wanted = _normalized_version_title(title)
         matches = [
-            entry for entry in books.get("books", [])
+            entry
+            for entry in books.get("books", [])
             if entry.get("title") == work.title
             and _normalized_version_title(entry.get("versionTitle", "")) == wanted
         ]
         if len(matches) != 1:
             raise DownloadError(
                 f"{work.key}: expected one {lang} version titled {title!r} in books.json, "
-                f"found {len(matches)}")
+                f"found {len(matches)}"
+            )
         url = matches[0]["json_url"]
         found[lang] = RemoteFile(lang, url, object_name(url), title)
     schema_path = f"schemas/{work.schema_file_title}.json"
     schema = [f for f in books.get("special_files", []) if f.get("path") == schema_path]
     if len(schema) != 1:
         raise DownloadError(f"{work.key}: {schema_path} is not in books.json")
-    found["schema"] = RemoteFile("schema", schema[0]["url"], object_name(schema[0]["url"]))
+    found["schema"] = RemoteFile(
+        "schema", schema[0]["url"], object_name(schema[0]["url"])
+    )
     return found
 
 
@@ -169,7 +190,8 @@ def _check_version(work: Work, role: str, data: dict[str, Any]) -> None:
     expected = version_title(work, role)
     if data.get("versionTitle") != expected:
         raise DownloadError(
-            f"{work.key}: the {role} file is version {data.get('versionTitle')!r}, not {expected!r}")
+            f"{work.key}: the {role} file is version {data.get('versionTitle')!r}, not {expected!r}"
+        )
 
 
 def load_manifest(directory: Path) -> dict[str, Any]:
@@ -191,7 +213,8 @@ def readme(work: Work) -> str:
     supplements = "".join(
         f"- `{lang}_supplement.json`: the {'Hebrew' if lang == 'he' else 'English'} version "
         f'"{title}", for the leaves the main version leaves empty\n'
-        for lang, title in sorted(work.supplements.items()))
+        for lang, title in sorted(work.supplements.items())
+    )
     return f"""# {work.title} (Sefaria)
 
 Source: the Sefaria export bucket, `gs://{BUCKET}` ({BUCKET_URL}/), located through
@@ -200,13 +223,13 @@ Source: the Sefaria export bucket, `gs://{BUCKET}` ({BUCKET_URL}/), located thro
 Issue: https://github.com/opensiddur/opensiddur-processor/issues/307
 
 - `schema.json`: the work's Sefaria index record
-- `he.json`: the Hebrew version "{work.versions['he']}"
-- `en.json`: the English version "{work.versions['en']}"
+- `he.json`: the Hebrew version "{work.versions["he"]}"
+- `en.json`: the English version "{work.versions["en"]}"
 {supplements}- `manifest.json`: URLs, the bucket's md5Hash and generation, sha256 as stored, the export
   date, and a hash of every leaf
 
 The versions are published by Sefaria under CC-BY (Creative Commons Attribution 3.0,
-{work.licence}). Credit: {work.publisher}{', ' + work.place if work.place else ''}, {work.date};
+{work.licence}). Credit: {work.publisher}{", " + work.place if work.place else ""}, {work.date};
 translated by {work.translator}. Digitized by Sefaria (https://www.sefaria.org).
 
 These files are regenerated by `uv run python -m opensiddur.importer.sefaria.download`.
@@ -214,8 +237,14 @@ Edit nothing here by hand: the JSON is Sefaria's, re-indented.
 """
 
 
-def download_work(work: Work, client: Client, books: dict[str, Any], directory: Path, *,
-                  force: bool = False) -> DownloadResult:
+def download_work(
+    work: Work,
+    client: Client,
+    books: dict[str, Any],
+    directory: Path,
+    *,
+    force: bool = False,
+) -> DownloadResult:
     """Bring ``directory`` up to the bucket's copy of ``work``."""
     result = DownloadResult(work.key)
     directory.mkdir(parents=True, exist_ok=True)
@@ -228,17 +257,25 @@ def download_work(work: Work, client: Client, books: dict[str, Any], directory: 
     for role in roles(work):
         file = remote[role]
         name = FILE_NAMES[role]
-        meta = client.get_json(OBJECT_METADATA_URL.format(name=quote(file.object_name, safe="")))
+        meta = client.get_json(
+            OBJECT_METADATA_URL.format(name=quote(file.object_name, safe=""))
+        )
         previous = recorded.get(name, {})
         path = directory / name
-        if (not force and previous.get("md5Hash") == meta["md5Hash"] and path.exists()
-                and hashlib.sha256(path.read_bytes()).hexdigest() == previous.get("sha256")):
+        if (
+            not force
+            and previous.get("md5Hash") == meta["md5Hash"]
+            and path.exists()
+            and hashlib.sha256(path.read_bytes()).hexdigest() == previous.get("sha256")
+        ):
             entries[name] = dict(previous)
             result.unchanged.append(name)
             continue
         data = client.get_bytes(file.url)
         if md5_base64(data) != meta["md5Hash"]:
-            raise DownloadError(f"{file.url}: the download does not match the bucket's md5Hash")
+            raise DownloadError(
+                f"{file.url}: the download does not match the bucket's md5Hash"
+            )
         if role != "schema":
             _check_version(work, role, json.loads(data))
         contents[name] = stored_json(data)
@@ -274,28 +311,49 @@ def download_work(work: Work, client: Client, books: dict[str, Any], directory: 
         "leaves": leaf_hashes(source),
     }
     result.manifest_written = write_if_changed(
-        directory / MANIFEST_NAME, json.dumps(new_manifest, ensure_ascii=False, indent=1) + "\n")
+        directory / MANIFEST_NAME,
+        json.dumps(new_manifest, ensure_ascii=False, indent=1) + "\n",
+    )
     return result
 
 
-def download(works: list[Work], client: Client, sourcetexts_root: Path | None = None, *,
-             force: bool = False) -> list[DownloadResult]:
+def download(
+    works: list[Work],
+    client: Client,
+    sourcetexts_root: Path | None = None,
+    *,
+    force: bool = False,
+) -> list[DownloadResult]:
     books = client.get_json(BOOKS_INDEX_URL)
-    return [download_work(work, client, books, work.data_directory(sourcetexts_root), force=force)
-            for work in works]
+    return [
+        download_work(
+            work, client, books, work.data_directory(sourcetexts_root), force=force
+        )
+        for work in works
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--work", action="append", help="a key from works.yaml; repeatable. Default: all")
+    parser.add_argument(
+        "--work",
+        action="append",
+        help="a key from works.yaml; repeatable. Default: all",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
-    parser.add_argument("--force", action="store_true", help="fetch every file even when unchanged")
+    parser.add_argument(
+        "--force", action="store_true", help="fetch every file even when unchanged"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    for result in download(select_works(args.work), Client(), args.sourcetexts_root, force=args.force):
-        print(f"{result.work}: fetched {result.fetched or 'nothing'}; "
-              f"unchanged {result.unchanged or 'nothing'}; "
-              f"manifest {'written' if result.manifest_written else 'unchanged'}")
+    for result in download(
+        select_works(args.work), Client(), args.sourcetexts_root, force=args.force
+    ):
+        print(
+            f"{result.work}: fetched {result.fetched or 'nothing'}; "
+            f"unchanged {result.unchanged or 'nothing'}; "
+            f"manifest {'written' if result.manifest_written else 'unchanged'}"
+        )
     return 0
 
 

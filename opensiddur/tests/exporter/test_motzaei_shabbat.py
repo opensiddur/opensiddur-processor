@@ -1,4 +1,5 @@
 """Upcoming-week conditions for Birnbaum's Saturday-night additions."""
+
 import unittest
 
 from pyluach.dates import HebrewDate
@@ -55,17 +56,29 @@ class TestMotzaeiShabbat(unittest.TestCase):
 
     def test_unknown_date_or_locale_stays_maybe(self):
         self.assertIsNone(compute_motzaei_shabbat(SettingSnapshot(lambda f, k: None)))
-        values = {'year': 5784, 'month': 2, 'day': 4}
-        self.assertIsNone(compute_motzaei_shabbat(SettingSnapshot(
-            lambda f, k: values.get(k) if f == FS_HEBREW_DATE else None)))
+        values = {"year": 5784, "month": 2, "day": 4}
+        self.assertIsNone(
+            compute_motzaei_shabbat(
+                SettingSnapshot(
+                    lambda f, k: values.get(k) if f == FS_HEBREW_DATE else None
+                )
+            )
+        )
 
     def test_snapshot_uses_hebrew_night_date(self):
-        values = {'year': 5781, 'month': 1, 'day': 22}
-        result = compute_motzaei_shabbat(SettingSnapshot(
-            lambda f, k: values.get(k) if f == FS_HEBREW_DATE else
-            False if (f, k) == (FS_ISRAEL, 'is-israel') else None))
-        self.assertEqual(result, {'omit-vihi-noam': True})
-
+        values = {"year": 5781, "month": 1, "day": 22}
+        result = compute_motzaei_shabbat(
+            SettingSnapshot(
+                lambda f, k: (
+                    values.get(k)
+                    if f == FS_HEBREW_DATE
+                    else False
+                    if (f, k) == (FS_ISRAEL, "is-israel")
+                    else None
+                )
+            )
+        )
+        self.assertEqual(result, {"omit-vihi-noam": True})
 
     def test_rule_is_registered_with_calendar_derivation(self):
         from opensiddur.exporter.calendar.motzaei_shabbat import FS_MOTZAEI_SHABBAT
@@ -86,12 +99,18 @@ class TestMotzaeiShabbat(unittest.TestCase):
             reset_linear_data()
             try:
                 state = get_linear_data()
-                state.conditional_settings.extend(yaml_to_declaration_entries({
-                    FS_HEBREW_DATE: dict(year=year, month=month, day=day),
-                    FS_ISRAEL: {'is-israel': israel},
-                }))
+                state.conditional_settings.extend(
+                    yaml_to_declaration_entries(
+                        {
+                            FS_HEBREW_DATE: dict(year=year, month=month, day=day),
+                            FS_ISRAEL: {"is-israel": israel},
+                        }
+                    )
+                )
                 recalculate_derived_settings(state, trigger=SettingChangeTrigger.INIT)
-                entry = get_active_setting_entry(state, FS_MOTZAEI_SHABBAT, 'omit-vihi-noam')
+                entry = get_active_setting_entry(
+                    state, FS_MOTZAEI_SHABBAT, "omit-vihi-noam"
+                )
                 self.assertIsNotNone(entry)
                 self.assertIs(entry.value, expected)
             finally:
@@ -103,12 +122,14 @@ class TestMotzaeiEncoding(unittest.TestCase):
         # The Hamavdil blessing and hymn are distinct texts; a collision silently
         # overwrites one during regeneration and leaves its URN unresolved.
         from opensiddur.importer.birnbaum_scan.build import build_en, build_he
+
         for module in (build_he, build_en):
-            language = 'he' if module is build_he else 'en'
-            project = {'he': PROJECT_HE, 'en': PROJECT_EN}[language]
+            language = "he" if module is build_he else "en"
+            project = {"he": PROJECT_HE, "en": PROJECT_EN}[language]
             from opensiddur.importer.birnbaum_scan.build.motzaei_shabbat import units
-            names = [p['name'] for p in module.PRAYERS]
-            names += [p['name'] for p in units(project, module.BY_NAME)]
+
+            names = [p["name"] for p in module.PRAYERS]
+            names += [p["name"] for p in units(project, module.BY_NAME)]
             self.assertEqual(len(names), len(set(names)), language)
 
     def test_printed_kaddish_retains_its_own_titkabal(self):
@@ -116,16 +137,29 @@ class TestMotzaeiEncoding(unittest.TestCase):
 
         from opensiddur.importer.birnbaum_scan.build import build_en, build_he
         from opensiddur.importer.birnbaum_scan.build.motzaei_shabbat import ROOT, units
-        ns = {'tei': 'http://www.tei-c.org/ns/1.0'}
+
+        ns = {"tei": "http://www.tei-c.org/ns/1.0"}
         for language, module, expected in (
-            ('he', build_he, 'תִּתְקַבַּל'),
-            ('en', build_en, 'whole household of Israel'),
+            ("he", build_he, "תִּתְקַבַּל"),
+            ("en", build_en, "whole household of Israel"),
         ):
-            project = {'he': PROJECT_HE, 'en': PROJECT_EN}[language]
-            body = next(u['body'] for u in units(project, module.BY_NAME)
-                        if u['urn'] == ROOT + '/kaddish')
-            root = etree.fromstring(('<root xmlns:tei="http://www.tei-c.org/ns/1.0" '
-                'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">' + body + '</root>').encode())
-            self.assertIn(expected, ''.join(root.itertext()))
-            self.assertTrue(root.xpath('//tei:milestone[@corresp=$urn]',
-                namespaces=ns, urn=ROOT + '/kaddish/titqabbal'))
+            project = {"he": PROJECT_HE, "en": PROJECT_EN}[language]
+            body = next(
+                u["body"]
+                for u in units(project, module.BY_NAME)
+                if u["urn"] == ROOT + "/kaddish"
+            )
+            root = etree.fromstring(
+                (
+                    '<root xmlns:tei="http://www.tei-c.org/ns/1.0" '
+                    'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">' + body + "</root>"
+                ).encode()
+            )
+            self.assertIn(expected, "".join(root.itertext()))
+            self.assertTrue(
+                root.xpath(
+                    "//tei:milestone[@corresp=$urn]",
+                    namespaces=ns,
+                    urn=ROOT + "/kaddish/titqabbal",
+                )
+            )

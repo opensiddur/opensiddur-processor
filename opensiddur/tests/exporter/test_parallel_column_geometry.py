@@ -120,14 +120,18 @@ _RTL_ENGLISH = " ".join(f"word{n}" for n in range(30))
 # Wrapped as the exporter wraps it: a Latin rubric inside \begin{hebrew} needs the
 # direction and language switch, or it is set in the Hebrew font and comes out as
 # missing glyphs.
-_RTL_RUBRIC = r"{{\textdir TLT\foreignlanguage{english}{On Rosh Hodesh and Hol ha-Moed add:}}}"
+_RTL_RUBRIC = (
+    r"{{\textdir TLT\foreignlanguage{english}{On Rosh Hodesh and Hol ha-Moed add:}}}"
+)
 
 # What the exporter emitted before the inline language switch was fixed. The split this
 # module checks for needed both ingredients -- \leavevmode breaking where no line was in
 # progress, and \selectlanguage, a block-level command used inline, contributing vertical
 # material of its own. With either one gone the document sets cleanly, so the self-check
 # has to reproduce both or it would be asserting against a state that never existed.
-_RTL_RUBRIC_BEFORE = r"{{\textdir TLT\selectlanguage{english} On Rosh Hodesh and Hol ha-Moed add:}}"
+_RTL_RUBRIC_BEFORE = (
+    r"{{\textdir TLT\selectlanguage{english} On Rosh Hodesh and Hol ha-Moed add:}}"
+)
 
 _RTL_BODY = r"""%(macros)s
 \begin{document}
@@ -151,12 +155,12 @@ _RTL_BODY = r"""%(macros)s
 \end{document}
 """
 
+
 @unittest.skipUnless(
     shutil.which("lualatex") and shutil.which("pdftotext"),
     "requires a real lualatex installation and pdftotext",
 )
 class TestParallelColumnGeometry(unittest.TestCase):
-
     def _leading(self, left: str, right: str, macros: str) -> list[float]:
         """Typeset the two columns and return the right column's line-to-line advances."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -167,7 +171,9 @@ class TestParallelColumnGeometry(unittest.TestCase):
             for _ in range(2):  # reledpar needs a second pass to pair the columns
                 done = subprocess.run(
                     ["lualatex", "-interaction=nonstopmode", "t.tex"],
-                    cwd=work, capture_output=True, text=True,
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
                 )
             self.assertTrue(
                 (work / "t.pdf").exists(),
@@ -175,7 +181,9 @@ class TestParallelColumnGeometry(unittest.TestCase):
             )
             boxes = subprocess.run(
                 ["pdftotext", "-bbox-layout", "t.pdf", "-"],
-                cwd=work, capture_output=True, text=True,
+                cwd=work,
+                capture_output=True,
+                text=True,
             ).stdout
 
         # Only the filler's own lines: every one of its words is "wordN", which keeps
@@ -196,7 +204,8 @@ class TestParallelColumnGeometry(unittest.TestCase):
         """One paragraph, so every line sits one line below the last."""
         smallest = min(advances)
         self.assertLessEqual(
-            max(advances), smallest + 2.0,
+            max(advances),
+            smallest + 2.0,
             f"the facing column is not evenly leaded: {advances} -- a row is taller "
             f"than the rest, which is spacing that escaped the other column",
         )
@@ -236,19 +245,34 @@ class TestParallelColumnGeometry(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "t.tex").write_text(
-                _DOCUMENT % {
-                    "macros": _ATTRIBUTE + "\n" + _macro("OSInstructionBlock") + "\n" + macros,
+                _DOCUMENT
+                % {
+                    "macros": _ATTRIBUTE
+                    + "\n"
+                    + _macro("OSInstructionBlock")
+                    + "\n"
+                    + macros,
                     "left": r"\par\mbox{}\par\OSInstructionBlock{" + rubric + "}",
                     "right": r"\par\mbox{}\par" + rubric,
                 }
             )
             for _ in range(2):
-                done = subprocess.run(["lualatex", "-interaction=nonstopmode", "t.tex"],
-                                      cwd=work, capture_output=True, text=True)
-            self.assertTrue((work / "t.pdf").exists(),
-                            f"lualatex produced no PDF:\n{done.stdout[-2000:]}")
-            boxes = subprocess.run(["pdftotext", "-bbox", "t.pdf", "-"],
-                                   cwd=work, capture_output=True, text=True).stdout
+                done = subprocess.run(
+                    ["lualatex", "-interaction=nonstopmode", "t.tex"],
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
+                )
+            self.assertTrue(
+                (work / "t.pdf").exists(),
+                f"lualatex produced no PDF:\n{done.stdout[-2000:]}",
+            )
+            boxes = subprocess.run(
+                ["pdftotext", "-bbox", "t.pdf", "-"],
+                cwd=work,
+                capture_output=True,
+                text=True,
+            ).stdout
         left, right = [], []
         for m in re.finditer(
             r'<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)</word>', boxes
@@ -261,7 +285,8 @@ class TestParallelColumnGeometry(unittest.TestCase):
     def assertRubricsShareRows(self, left, right) -> None:
         self.assertTrue(left and right, "one column set no rubric at all")
         self.assertEqual(
-            left, right,
+            left,
+            right,
             f"the same rubric is set on different rows: left {left}, right {right} -- "
             f"a break taken where no line was in progress spends a row in one column only",
         )
@@ -272,8 +297,10 @@ class TestParallelColumnGeometry(unittest.TestCase):
 
     def test_the_measurement_would_notice_a_rubric_pushed_down(self):
         r"""\leavevmode is the pre-fix definition: it breaks even in vertical mode."""
-        leaky = (r"\renewcommand{\OSInstructionBlock}[1]"
-                 r"{\leavevmode\unskip\strut\newline{\bfseries #1}\newline\ignorespaces}")
+        leaky = (
+            r"\renewcommand{\OSInstructionBlock}[1]"
+            r"{\leavevmode\unskip\strut\newline{\bfseries #1}\newline\ignorespaces}"
+        )
         left, right = self._rubric_rows(leaky)
         with self.assertRaises(AssertionError):
             self.assertRubricsShareRows(left, right)
@@ -292,18 +319,33 @@ class TestParallelColumnGeometry(unittest.TestCase):
         preamble = transform(_RTL_TEI, layout="pairs").split(r"\begin{document}")[0]
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
-            (work / "t.tex").write_text(preamble + _RTL_BODY % {
-                "macros": macros, "hebrew": _RTL_HEBREW,
-                "english": _RTL_ENGLISH,
-                "rubric": _RTL_RUBRIC_BEFORE if legacy else _RTL_RUBRIC,
-            })
+            (work / "t.tex").write_text(
+                preamble
+                + _RTL_BODY
+                % {
+                    "macros": macros,
+                    "hebrew": _RTL_HEBREW,
+                    "english": _RTL_ENGLISH,
+                    "rubric": _RTL_RUBRIC_BEFORE if legacy else _RTL_RUBRIC,
+                }
+            )
             for _ in range(3):
-                done = subprocess.run(["lualatex", "-interaction=nonstopmode", "t.tex"],
-                                      cwd=work, capture_output=True, text=True)
-            self.assertTrue((work / "t.pdf").exists(),
-                            f"lualatex produced no PDF:\n{done.stdout[-2000:]}")
-            boxes = subprocess.run(["pdftotext", "-bbox", "t.pdf", "-"],
-                                   cwd=work, capture_output=True, text=True).stdout
+                done = subprocess.run(
+                    ["lualatex", "-interaction=nonstopmode", "t.tex"],
+                    cwd=work,
+                    capture_output=True,
+                    text=True,
+                )
+            self.assertTrue(
+                (work / "t.pdf").exists(),
+                f"lualatex produced no PDF:\n{done.stdout[-2000:]}",
+            )
+            boxes = subprocess.run(
+                ["pdftotext", "-bbox", "t.pdf", "-"],
+                cwd=work,
+                capture_output=True,
+                text=True,
+            ).stdout
         seen: dict[str, list[float]] = {}
         for m in re.finditer(
             r'<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>([^<]*)</word>', boxes
@@ -318,7 +360,8 @@ class TestParallelColumnGeometry(unittest.TestCase):
     def assertRubricIsNotSplit(self, gap: float) -> None:
         """A rubric is one utterance. Its lines sit one row apart, never two."""
         self.assertLess(
-            gap, 20.0,
+            gap,
+            20.0,
             f"the rubric's two lines are {gap:.1f}pt apart, more than the 13.5pt row -- "
             f"a blank row has opened inside a single rubric",
         )
@@ -329,8 +372,10 @@ class TestParallelColumnGeometry(unittest.TestCase):
     def test_the_measurement_would_notice_a_split_rubric(self):
         r"""\leavevmode is the pre-fix definition, and on this document it splits: 34.0pt
         against the 13.5pt the fixed macro gives."""
-        leaky = (r"\renewcommand{\OSInstructionBlock}[1]"
-                 r"{\leavevmode\unskip\strut\newline{\bfseries #1}\newline\ignorespaces}")
+        leaky = (
+            r"\renewcommand{\OSInstructionBlock}[1]"
+            r"{\leavevmode\unskip\strut\newline{\bfseries #1}\newline\ignorespaces}"
+        )
         # Measured outside assertRaises on purpose: _rubric_line_gap raises AssertionError
         # of its own when the rubric fails to render, and catching that here would let a
         # document that typesets nothing masquerade as a document that splits.
@@ -342,8 +387,10 @@ class TestParallelColumnGeometry(unittest.TestCase):
     def test_the_measurement_would_notice(self):
         r"""The check has to be able to fail, or the two tests above prove nothing.
         An unstrutted rubric macro is the pre-fix definition, and it must be caught."""
-        leaky = (r"\newcommand{\OSInstructionBlock}[1]"
-                 r"{\leavevmode\unskip\newline{\bfseries #1}\newline\ignorespaces}")
+        leaky = (
+            r"\newcommand{\OSInstructionBlock}[1]"
+            r"{\leavevmode\unskip\newline{\bfseries #1}\newline\ignorespaces}"
+        )
         advances = self._leading(
             left=r"\OSInstructionBlock{AAA aaa aaa aaa}\OSInstructionBlock{BBB bbb bbb}",
             right=_FILLER,

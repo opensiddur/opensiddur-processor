@@ -112,14 +112,21 @@ def _apply_corrections(name: str, data: dict) -> dict:
                 node = node[step]
             found = node[path[-1]]
         except (KeyError, IndexError, TypeError):
-            logger.warning("%s: %s is gone, so its correction no longer applies", name, path)
+            logger.warning(
+                "%s: %s is gone, so its correction no longer applies", name, path
+            )
             continue
         if found == right:
             continue
         if found != wrong:
             logger.warning(
                 "%s: %s reads %r, neither the %r this corrects nor the %r it corrects it to; "
-                "leaving it alone", name, path, found, wrong, right,
+                "leaving it alone",
+                name,
+                path,
+                found,
+                wrong,
+                right,
             )
             continue
         node[path[-1]] = right
@@ -138,13 +145,15 @@ def _haftarah_spans(raw, unit: str = "haftarah") -> list[ReadingSpan]:
     spans: list[ReadingSpan] = []
     for index, part in enumerate(parts, start=1):
         book = HEBCAL_BOOK_TO_SLUG[part["k"]]
-        spans.append(ReadingSpan(
-            unit=unit,
-            label=str(index),
-            start=parse_hebcal_ref(book, part["b"]),
-            end=parse_hebcal_ref(book, part["e"], at_end=True),
-            note=part.get("note"),
-        ))
+        spans.append(
+            ReadingSpan(
+                unit=unit,
+                label=str(index),
+                start=parse_hebcal_ref(book, part["b"]),
+                end=parse_hebcal_ref(book, part["e"], at_end=True),
+                note=part.get("note"),
+            )
+        )
     return spans
 
 
@@ -170,7 +179,10 @@ def _without_anchor_verses(key: str, spans: list[ReadingSpan]) -> list[ReadingSp
         if anchor:
             logger.debug(
                 "%s: %s-%s lies inside an earlier span, so it is the verse the pairing turns "
-                "on rather than part of the reading", key, span.start, span.end,
+                "on rather than part of the reading",
+                key,
+                span.start,
+                span.end,
             )
             continue
         kept.append(span)
@@ -204,13 +216,15 @@ def haftarot(sourcetexts_root: Path | None = None) -> dict[str, list[Passage]]:
             if hebcal_key not in entry:
                 continue
             spans = _haftarah_spans(entry[hebcal_key])
-            passages.append(Passage(
-                key=name,
-                spans=spans,
-                rite=rite,
-                title=RITE_TITLES[rite],
-                repeated=_repeated_span(name, spans),
-            ))
+            passages.append(
+                Passage(
+                    key=name,
+                    spans=spans,
+                    rite=rite,
+                    title=RITE_TITLES[rite],
+                    repeated=_repeated_span(name, spans),
+                )
+            )
         if passages:
             # A parshah with only one recorded haftarah has no rite variation to show.
             if len(passages) == 1:
@@ -238,7 +252,9 @@ def festival_readings(sourcetexts_root: Path | None = None) -> dict[str, dict]:
             # following the pointer here would print the same text under thirty-one more
             # headings; which occasions fall on which day is the calendar's business, not a
             # division of the text.
-            logger.debug("%s reads %s, so it is not a reading of its own", name, entry["key"])
+            logger.debug(
+                "%s reads %s, so it is not a reading of its own", name, entry["key"]
+            )
             continue
         aliyot_spans: list[ReadingSpan] = []
         for label, value in entry.get("fullkriyah", {}).items():
@@ -250,24 +266,31 @@ def festival_readings(sourcetexts_root: Path | None = None) -> dict[str, dict]:
             if label == "M":
                 normalized_label = "maftir"
             elif is_maftir:
-                normalized_label = f"maftir_{label[len('M-'):]}"
+                normalized_label = f"maftir_{label[len('M-') :]}"
             else:
                 normalized_label = label
-            aliyot_spans.append(ReadingSpan(
-                unit=unit,
-                label=normalized_label,
-                start=parse_hebcal_ref(book, value["b"]),
-                end=parse_hebcal_ref(book, value["e"], at_end=True),
-            ))
+            aliyot_spans.append(
+                ReadingSpan(
+                    unit=unit,
+                    label=normalized_label,
+                    start=parse_hebcal_ref(book, value["b"]),
+                    end=parse_hebcal_ref(book, value["e"], at_end=True),
+                )
+            )
         passages: list[Passage] = []
         for hebcal_key, rite in HEBCAL_RITE_KEYS.items():
             if hebcal_key not in entry:
                 continue
             spans = _haftarah_spans(entry[hebcal_key])
-            passages.append(Passage(
-                key=name, spans=spans, rite=rite, title=RITE_TITLES[rite],
-                repeated=_repeated_span(name, spans),
-            ))
+            passages.append(
+                Passage(
+                    key=name,
+                    spans=spans,
+                    rite=rite,
+                    title=RITE_TITLES[rite],
+                    repeated=_repeated_span(name, spans),
+                )
+            )
         if len(passages) == 1:
             passages[0].rite = None
             passages[0].title = None
@@ -296,13 +319,19 @@ def _division_spans(
         # The maftir re-reads the close of that year's seventh aliyah, so like the annual
         # maftir it needs a unit-space of its own or it would cut the aliyah short; and each
         # cycle year needs one because the years overlap each other.
-        spans.append(ReadingSpan(
-            unit=triennial_unit(year, maftir=maftir, variation=variation, owner=owner),
-            label=f"{year}.{name}" if variation is None else f"{variation}.{year}.{name}",
-            start=parse_hebcal_ref(book, value[0]),
-            end=parse_hebcal_ref(book, value[1], at_end=True),
-            owner=owner,
-        ))
+        spans.append(
+            ReadingSpan(
+                unit=triennial_unit(
+                    year, maftir=maftir, variation=variation, owner=owner
+                ),
+                label=f"{year}.{name}"
+                if variation is None
+                else f"{variation}.{year}.{name}",
+                start=parse_hebcal_ref(book, value[0]),
+                end=parse_hebcal_ref(book, value[1], at_end=True),
+                owner=owner,
+            )
+        )
     return spans
 
 
@@ -366,7 +395,9 @@ def triennial(
     return result
 
 
-def triennial_patterns(sourcetexts_root: Path | None = None) -> dict[str, dict[str, str]]:
+def triennial_patterns(
+    sourcetexts_root: Path | None = None,
+) -> dict[str, dict[str, str]]:
     """Which variation each combine/separate pattern selects, by pair slug.
 
     The pattern is one character per year of the cycle — ``T`` where the pair was read
@@ -388,7 +419,9 @@ def triennial_patterns(sourcetexts_root: Path | None = None) -> dict[str, dict[s
     return result
 
 
-def triennial_haftarot(sourcetexts_root: Path | None = None) -> dict[str, dict[int, Passage]]:
+def triennial_haftarot(
+    sourcetexts_root: Path | None = None,
+) -> dict[str, dict[int, Passage]]:
     """The triennial haftarah of each parshah, by slug then cycle year.
 
     These are alternatives to the annual haftarah, not additions to it, and unlike the Torah
@@ -418,8 +451,10 @@ def triennial_haftarot(sourcetexts_root: Path | None = None) -> dict[str, dict[i
             # discontinuous — Toldot's third year is Judges 3:15-27 and then 3:30. The
             # mnemonic hebcal notes against each piece rides along on the span.
             parts = value if isinstance(value, list) else [value]
-            if not year_key.isdigit() or not parts or not all(
-                isinstance(part, dict) and "k" in part for part in parts
+            if (
+                not year_key.isdigit()
+                or not parts
+                or not all(isinstance(part, dict) and "k" in part for part in parts)
             ):
                 continue
             passage_key = f"{name}:triennial:{year_key}"

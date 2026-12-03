@@ -86,9 +86,13 @@ CONDITIONS: dict[str, str] = {
     "bediqat_chametz": all_of(
         Feature(HEBREW_DATE, "month", 1),
         any_of(
-            all_of(Feature(HEBREW_DATE, "day", 14),
-                   none_of(Feature(DAY_OF_WEEK, "hebrew-day", 7))),
-            all_of(Feature(HEBREW_DATE, "day", 13), Feature(DAY_OF_WEEK, "hebrew-day", 6)),
+            all_of(
+                Feature(HEBREW_DATE, "day", 14),
+                none_of(Feature(DAY_OF_WEEK, "hebrew-day", 7)),
+            ),
+            all_of(
+                Feature(HEBREW_DATE, "day", 13), Feature(DAY_OF_WEEK, "hebrew-day", 6)
+            ),
         ),
     ).markup(),
     # The leaven is burned on the morning of the 14th, on the Friday before when the 14th is
@@ -96,8 +100,12 @@ CONDITIONS: dict[str, str] = {
     # 14th either way.
     "biur_chametz": all_of(
         Feature(HEBREW_DATE, "month", 1),
-        any_of(Feature(HEBREW_DATE, "day", 14),
-               all_of(Feature(HEBREW_DATE, "day", 13), Feature(DAY_OF_WEEK, "hebrew-day", 6))),
+        any_of(
+            Feature(HEBREW_DATE, "day", 14),
+            all_of(
+                Feature(HEBREW_DATE, "day", 13), Feature(DAY_OF_WEEK, "hebrew-day", 6)
+            ),
+        ),
     ).markup(),
     "zimmun": (
         '<tei:fs type="opensiddur:quorum">'
@@ -136,7 +144,10 @@ def variant_urn(slug: str, name: str) -> str:
     ``schema/JLPTEI-3.md``.
     """
     text_urn = urn_for_section(slug)
-    return text_urn.replace("urn:x-opensiddur:text:", "urn:x-opensiddur:condition:", 1) + f"/{name}"
+    return (
+        text_urn.replace("urn:x-opensiddur:text:", "urn:x-opensiddur:condition:", 1)
+        + f"/{name}"
+    )
 
 
 def variant_condition(slug: str, name: str) -> str:
@@ -287,8 +298,12 @@ CONDITIONALS: tuple[Conditional, ...] = (
         # Shabbat insertion of this kiddush as "(on Shabbat say: ...)", as the Hebrew brackets
         # this one: the marking and its rubric were lost, and are restored.
         scope_en=Inline(
-            "of our liberation", "with love", "with love", "a holy convocation",
-            bracketed=False, marked=True,
+            "of our liberation",
+            "with love",
+            "with love",
+            "a holy convocation",
+            bracketed=False,
+            marked=True,
         ),
         rubric_en="on Shabbat say:",
     ),
@@ -343,10 +358,13 @@ CONDITIONALS: tuple[Conditional, ...] = (
         slug="al_hagefen",
         cond_id="al_hagefen_retzeh",
         condition="shabbat",
-        scope_he=Inline(
-            "וְבְׇטָׇהֳרָה", "וּרְצֵה", "בְּיוֹם הַשַּׁבָּת הַזֶּה", "וְשַׂמְחֵֽנוּ"
+        scope_he=Inline("וְבְׇטָׇהֳרָה", "וּרְצֵה", "בְּיוֹם הַשַּׁבָּת הַזֶּה", "וְשַׂמְחֵֽנוּ"),
+        scope_en=Inline(
+            "in holiness and purity.",
+            "May it be",
+            "this Sabbath day.",
+            "Let us rejoice",
         ),
-        scope_en=Inline("in holiness and purity.", "May it be", "this Sabbath day.", "Let us rejoice"),
     ),
     # -- The two seder nights ------------------------------------------------------------
     Conditional(
@@ -432,17 +450,17 @@ CONDITIONALS: tuple[Conditional, ...] = (
         slug="barekh",
         cond_id="barekh_minyan_nevarech",
         condition="minyan",
-        scope_he=Inline(
-            "נְבָרֵךְ", "אֱלֹהֵֽינוּ", "נְבָרֵךְ אֱלֹהֵֽינוּ", "שֶׁאָכַֽלְנוּ"
-        ),
+        scope_he=Inline("נְבָרֵךְ", "אֱלֹהֵֽינוּ", "נְבָרֵךְ אֱלֹהֵֽינוּ", "שֶׁאָכַֽלְנוּ"),
     ),
     Conditional(
         slug="barekh",
         cond_id="barekh_minyan_barukh",
         condition="minyan",
         scope_he=Inline(
-            "מִשֶּׁלּוֹ בָּרוּךְ", "אֱלֹהֵֽינוּ",
-            "בָּרוּךְ אֱלֹהֵֽינוּ", "שֶׁאָכַֽלְנוּ מִשֶּׁלּוֹ וּבְטוּבוֹ",
+            "מִשֶּׁלּוֹ בָּרוּךְ",
+            "אֱלֹהֵֽינוּ",
+            "בָּרוּךְ אֱלֹהֵֽינוּ",
+            "שֶׁאָכַֽלְנוּ מִשֶּׁלּוֹ וּבְטוּבוֹ",
         ),
     ),
     # The response of those present who have not eaten.
@@ -479,16 +497,19 @@ CONDITIONALS: tuple[Conditional, ...] = (
         slug="avadim_hayinu",
         cond_id="avadim_hayinu_lefaroh",
         condition=variant_condition("avadim_hayinu", "lefaroh"),
-        scope_he=Inline(
-            "מְשֻׁעְבָּדִים הָיִינוּ", "לְפַרְעֹה", "לְפַרְעֹה", "בְּמִצְרָיִם. וַאֲפִילוּ"
-        ),
+        scope_he=Inline("מְשֻׁעְבָּדִים הָיִינוּ", "לְפַרְעֹה", "לְפַרְעֹה", "בְּמִצְרָיִם. וַאֲפִילוּ"),
     ),
     Conditional(
         slug="korekh",
         cond_id="korekh_pesach",
         condition=variant_condition("korekh", "pesach"),
         scope_he=Inline("כּוֹרֵךְ", "פֶּסַח", "פֶּסַח", "מַצָּה וּמָרוֹר"),
-        scope_en=Inline("a sandwich of", "the Passover sacrifice,", "the Passover sacrifice,", "the matzah"),
+        scope_en=Inline(
+            "a sandwich of",
+            "the Passover sacrifice,",
+            "the Passover sacrifice,",
+            "the matzah",
+        ),
     ),
     Conditional(
         slug="yehallelukha",

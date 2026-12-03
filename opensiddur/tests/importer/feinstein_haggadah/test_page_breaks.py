@@ -215,9 +215,7 @@ class TestSectionOrder(unittest.TestCase):
         self.assertLess(order.index("yehallelukha"), order.index("psalm_136"))
 
     def test_second_cup_blessings_close_magid(self) -> None:
-        self.assertEqual(
-            INDEX_CHILDREN["maggid"][-2:], ["asher_gealanu", "kos_sheni"]
-        )
+        self.assertEqual(INDEX_CHILDREN["maggid"][-2:], ["asher_gealanu", "kos_sheni"])
 
     def test_barekh_transcludes_psalm_126(self) -> None:
         self.assertEqual(INDEX_CHILDREN["barekh"], ["psalm_126"])
@@ -347,12 +345,15 @@ class TestContentBody(unittest.TestCase):
             anchors=page_break_anchors(
                 [
                     PageBreak(
-                        page="4r", section="karpas", before_text="אבגד", after_text="הוזח"
+                        page="4r",
+                        section="karpas",
+                        before_text="אבגד",
+                        after_text="הוזח",
                     )
                 ]
             ),
         )
-        self.assertIn(f'אבגד {_pb("4r")}הוזח', body)
+        self.assertIn(f"אבגד {_pb('4r')}הוזח", body)
 
     def test_anchored_break_against_an_empty_section_is_an_error(self) -> None:
         with self.assertRaises(PageBreakError):
@@ -363,7 +364,10 @@ class TestContentBody(unittest.TestCase):
                 anchors=page_break_anchors(
                     [
                         PageBreak(
-                            page="4r", section="urechatz", before_text="א", after_text="ב"
+                            page="4r",
+                            section="urechatz",
+                            before_text="א",
+                            after_text="ב",
                         )
                     ]
                 ),
@@ -378,7 +382,10 @@ class TestContentBody(unittest.TestCase):
                 anchors=page_break_anchors(
                     [
                         PageBreak(
-                            page="9v", section="karpas", before_text="קץ", after_text="סוף"
+                            page="9v",
+                            section="karpas",
+                            before_text="קץ",
+                            after_text="סוף",
                         )
                     ]
                 ),
@@ -446,11 +453,15 @@ class TestCitationBibl(unittest.TestCase):
         scoped = header_with_page_scope(
             header, project_id="p", from_page="2r", to_page="3v"
         )
-        self.assertLess(scoped.index("<tei:biblScope"), scoped.index("</tei:sourceDesc>"))
+        self.assertLess(
+            scoped.index("<tei:biblScope"), scoped.index("</tei:sourceDesc>")
+        )
 
     def test_header_without_source_desc_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
-            header_with_page_scope("<tei:teiHeader/>", project_id="p", from_page="2r", to_page="3v")
+            header_with_page_scope(
+                "<tei:teiHeader/>", project_id="p", from_page="2r", to_page="3v"
+            )
 
 
 class TestLoading(unittest.TestCase):

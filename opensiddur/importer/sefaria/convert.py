@@ -134,19 +134,31 @@ class ConvertError(RuntimeError):
     pass
 
 
-def load_structure(work: Work, source: WorkSource, path: Path | None = None) -> dict[str, str | None]:
+def load_structure(
+    work: Work, source: WorkSource, path: Path | None = None
+) -> dict[str, str | None]:
     """The work's structure table, checked against its schema: every node and leaf placed,
     nothing placed that the schema lacks, a leaf with text never left unplaced."""
     path = path or work.structure_file()
     table = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     paths = [node.path for node in source.nodes] + [leaf.path for leaf in source.leaves]
     problems = [f"{p}: not placed in {path.name}" for p in paths if p not in table]
-    problems += [f"{p}: placed in {path.name} but not in the schema" for p in table if p not in paths]
+    problems += [
+        f"{p}: placed in {path.name} but not in the schema"
+        for p in table
+        if p not in paths
+    ]
     for leaf in source.leaves:
-        if leaf.path in table and table[leaf.path] is None and any(s.strip() for s in leaf.he + leaf.en):
+        if (
+            leaf.path in table
+            and table[leaf.path] is None
+            and any(s.strip() for s in leaf.he + leaf.en)
+        ):
             problems.append(f"{leaf.path}: has text but no place in {path.name}")
     places = [v for v in table.values() if v]
-    problems += [f"{p}: placed twice" for p in sorted({p for p in places if places.count(p) > 1})]
+    problems += [
+        f"{p}: placed twice" for p in sorted({p for p in places if places.count(p) > 1})
+    ]
     if problems:
         raise ConvertError("\n".join(problems))
     return {k: (str(v) if v else None) for k, v in table.items()}
@@ -163,7 +175,9 @@ class WorkPlan:
     items: dict[str, list[Item]]
     decisions: Decisions
     #: the verses of scripture each text quotes: (leaf, block) -> (phrase position, segment) -> verse URN
-    verses: dict[tuple[str, int], dict[tuple[int, int], str]] = field(default_factory=dict)
+    verses: dict[tuple[str, int], dict[tuple[int, int], str]] = field(
+        default_factory=dict
+    )
     #: the length in words of each verse whose length the index knows
     verse_lengths: dict[str, int] = field(default_factory=dict)
     #: the conditions the book prints (conditions.yaml)
@@ -188,54 +202,104 @@ class WorkPlan:
         return self.decisions.records[(self.work.key, leaf_path, block.first_index)]
 
 
-def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
-              records: dict[tuple[str, str, int], TextRecord], taken: set[str],
-              phrases: dict[str, dict[int, str]] | None = None,
-              structure_path: Path | None = None,
-              decisions_path: Path | None = None,
-              spellings: Spellings | None = None,
-              own_phrases: dict[str, dict[int, str]] | None = None,
-              equivalents_path: Path | None = None,
-              registered: set[str] | None = None,
-              conditions_path: Path | None = None,
-              corrections_path: Path | None = None) -> WorkPlan:
-    conditions = load_conditions(conditions_path) if conditions_path else load_conditions()
-    alignments = align_work(work.key, source.leaves,
-                            load_decisions(decisions_path) if decisions_path else load_decisions(),
-                            lambda text: conditions.for_rubric(text) is not None)
-    corrections = load_corrections(corrections_path) if corrections_path else load_corrections()
+def plan_work(
+    work: Work,
+    source: WorkSource,
+    *,
+    index: IncipitIndex,
+    records: dict[tuple[str, str, int], TextRecord],
+    taken: set[str],
+    phrases: dict[str, dict[int, str]] | None = None,
+    structure_path: Path | None = None,
+    decisions_path: Path | None = None,
+    spellings: Spellings | None = None,
+    own_phrases: dict[str, dict[int, str]] | None = None,
+    equivalents_path: Path | None = None,
+    registered: set[str] | None = None,
+    conditions_path: Path | None = None,
+    corrections_path: Path | None = None,
+) -> WorkPlan:
+    conditions = (
+        load_conditions(conditions_path) if conditions_path else load_conditions()
+    )
+    alignments = align_work(
+        work.key,
+        source.leaves,
+        load_decisions(decisions_path) if decisions_path else load_decisions(),
+        lambda text: conditions.for_rubric(text) is not None,
+    )
+    corrections = (
+        load_corrections(corrections_path) if corrections_path else load_corrections()
+    )
     alignments = apply_corrections(alignments, corrections.get(work.key, []))
     if work.layout == "paragraph":
         labels = conditions
+
         def ending(text: str):
             found = labels.for_label(text)
             return found.when if found is not None and found.ending else None
 
-        alignments = [split_leading_labels(a, lambda text: labels.for_label(text) is not None, ending)
-                      for a in alignments]
+        alignments = [
+            split_leading_labels(
+                a, lambda text: labels.for_label(text) is not None, ending
+            )
+            for a in alignments
+        ]
     # A leaf of depth 2 is aligned chapter by chapter, and placed and divided whole.
-    table = yaml.safe_load((structure_path or work.structure_file()).read_text(encoding="utf-8")) or {}
+    table = (
+        yaml.safe_load(
+            (structure_path or work.structure_file()).read_text(encoding="utf-8")
+        )
+        or {}
+    )
     # (A placed inner node of the same name -- the Song of Songs, which holds its preface -- is
     # a division whose chapters are placed one by one.)
-    leaves, alignments = join_chapters(source.leaves, alignments,
-                                       set(table) - {node.path for node in source.nodes})
+    leaves, alignments = join_chapters(
+        source.leaves, alignments, set(table) - {node.path for node in source.nodes}
+    )
     source = dataclasses.replace(source, leaves=leaves)
     structure = load_structure(work, source, structure_path)
     clashes = clashing_paths(taken if registered is None else registered)
-    equivalents = load_equivalents(equivalents_path) if equivalents_path else load_equivalents()
+    equivalents = (
+        load_equivalents(equivalents_path) if equivalents_path else load_equivalents()
+    )
 
     def is_condition_label(pair: Pair) -> bool:
         return conditions.for_label(plain_text(pair.he)) is not None
 
-    items = {a.leaf.path: apply_joins(a.leaf.path, divide(a.pairs, is_condition_label, a.opens,
-                                                     small_instructions=work.layout == "paragraph"), equivalents)
-             for a in alignments if structure.get(a.leaf.path)}
-    decisions = decide_work(work.key, list(items.items()), index, records, taken,
-                            recorded_phrases=phrases, spellings=spellings,
-                            places={path: place for path, place in structure.items() if place},
-                            own_phrases=own_phrases, equivalents=equivalents, registered=registered,
-                            clashes=clashes, numbered_namespace=work.numbered_texts)
-    items = {leaf: placed_rubrics(leaf_items, conditions) for leaf, leaf_items in items.items()}
+    items = {
+        a.leaf.path: apply_joins(
+            a.leaf.path,
+            divide(
+                a.pairs,
+                is_condition_label,
+                a.opens,
+                small_instructions=work.layout == "paragraph",
+            ),
+            equivalents,
+        )
+        for a in alignments
+        if structure.get(a.leaf.path)
+    }
+    decisions = decide_work(
+        work.key,
+        list(items.items()),
+        index,
+        records,
+        taken,
+        recorded_phrases=phrases,
+        spellings=spellings,
+        places={path: place for path, place in structure.items() if place},
+        own_phrases=own_phrases,
+        equivalents=equivalents,
+        registered=registered,
+        clashes=clashes,
+        numbered_namespace=work.numbered_texts,
+    )
+    items = {
+        leaf: placed_rubrics(leaf_items, conditions)
+        for leaf, leaf_items in items.items()
+    }
     # The verses each text the project writes quotes. A project carries a URN once, so a verse
     # quoted by two texts is marked in the first -- the first with English there, if any has, so
     # that the English project does not mark it in a phrase the source leaves untranslated. A
@@ -267,30 +331,60 @@ def plan_work(work: Work, source: WorkSource, *, index: IncipitIndex,
                 # מֹשֶׁה לֵּאמֹר, or shorter than an incipit, Exodus 20:8): it is marked there.
                 found_verses[places[0][0]] = run[0]
             for place, urn in sorted(found_verses.items()):
-                if urn == record.urn or record.urn.startswith(urn + "/") or urn.startswith(record.urn + "/"):
+                if (
+                    urn == record.urn
+                    or record.urn.startswith(urn + "/")
+                    or urn.startswith(record.urn + "/")
+                ):
                     continue  # the text is that verse (or chapter): its URN is already on the division
-                if not whole_quotation(urn, place_words[order[place]:], index, equivalents, leaf):
+                if not whole_quotation(
+                    urn, place_words[order[place] :], index, equivalents, leaf
+                ):
                     continue
                 english = bool(plain_text(phrases[place[0]].en).strip())
-                quoted.setdefault(urn, []).append((english, leaf, block.first_index, place))
+                quoted.setdefault(urn, []).append(
+                    (english, leaf, block.first_index, place)
+                )
                 if urn in range_ends(record.urn):
                     ends.add((urn, leaf, block.first_index))
     verses = marked_verses(quoted, ends)
     # A run's end verse no place holds (Song of Songs 3:8, opening inside the Siddur Ashkenaz's
     # paragraph with no sof pasuq before it) and no other text marks: marked where it opens.
     marked = {urn for found in verses.values() for urn in found.values()}
-    pending = {key: tuple(u for u in range_ends(urn) if u not in marked) for key, urn in runs.items()}  # (start first)
+    pending = {
+        key: tuple(u for u in range_ends(urn) if u not in marked)
+        for key, urn in runs.items()
+    }  # (start first)
     pending = {key: found for key, found in pending.items() if found}
     wanted = marked | {u for found in pending.values() for u in found}
     lengths = {urn: n for urn in wanted if (n := verse_length(urn, index)) is not None}
     texts = {urn: index.own_opening(urn) for urn in wanted if urn in index.incipit_of}
-    return WorkPlan(work, source, structure, alignments, items, decisions, verses, lengths,
-                    conditions, clashes, equivalents.openings(), equivalents.borrowed_for(work.key), texts,
-                    equivalents.titles(), pending)
+    return WorkPlan(
+        work,
+        source,
+        structure,
+        alignments,
+        items,
+        decisions,
+        verses,
+        lengths,
+        conditions,
+        clashes,
+        equivalents.openings(),
+        equivalents.borrowed_for(work.key),
+        texts,
+        equivalents.titles(),
+        pending,
+    )
 
 
-def whole_quotation(urn: str, place_words: list[list[str]], index: IncipitIndex, equivalents: Equivalents,
-                    leaf: str = "") -> bool:
+def whole_quotation(
+    urn: str,
+    place_words: list[list[str]],
+    index: IncipitIndex,
+    equivalents: Equivalents,
+    leaf: str = "",
+) -> bool:
     """Whether the words from a place (in ``leaf``) that opens like the verse ``urn`` quote it
     whole: every word the index holds of the verse, in its order, with no word of their own among
     them or in place of one (a selichah's line that stops before Proverbs 6:23's תּוֹכְחוֹת מוּסָר, or
@@ -312,7 +406,7 @@ def whole_quotation(urn: str, place_words: list[list[str]], index: IncipitIndex,
 def _quotes_every_word(quoted: list[str], own: tuple[str, ...]) -> bool:
     """Whether ``quoted`` opens with every word of ``own``, or with the same letters divided into
     words otherwise; not with a word short, or one in place of another."""
-    if tuple(quoted[:len(own)]) == own:
+    if tuple(quoted[: len(own)]) == own:
         return True
     letters = "".join(own)
     joined = ""
@@ -323,9 +417,10 @@ def _quotes_every_word(quoted: list[str], own: tuple[str, ...]) -> bool:
     return False
 
 
-def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]],
-                  ends: Collection[tuple[str, str, int]] = ()
-                  ) -> dict[tuple[str, int], dict[tuple[int, int], str]]:
+def marked_verses(
+    quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]],
+    ends: Collection[tuple[str, str, int]] = (),
+) -> dict[tuple[str, int], dict[tuple[int, int], str]]:
     """Where each verse is marked, by text (its leaf and first segment), then its place in it:
     ``quoted`` gives, for each verse in the project's order, where it is quoted -- with English
     there or not, the leaf, the text's first segment, the place. A verse, repeated even within one
@@ -335,8 +430,10 @@ def marked_verses(quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]
     resolved by the milestones of its two end verses in one file."""
     verses: dict[tuple[str, int], dict[tuple[int, int], str]] = {}
     for urn, places in quoted.items():
-        _, leaf, first, place = next((p for p in places if (urn, p[1], p[2]) in ends),
-                                     next((p for p in places if p[0]), places[0]))
+        _, leaf, first, place = next(
+            (p for p in places if (urn, p[1], p[2]) in ends),
+            next((p for p in places if p[0]), places[0]),
+        )
         verses.setdefault((leaf, first), {})[place] = urn
     return verses
 
@@ -380,14 +477,30 @@ def check_scripture_ranges(files: ProjectFiles, project: str) -> None:
             if found is None:
                 continue
             start, end = found
-            marks = [m.get("corresp") for m in div.iter(f"{{{TEI_NS}}}milestone") if m.get("unit") == "verse"]
-            if start not in marks or end not in marks or marks.index(start) > marks.index(end):
+            marks = [
+                m.get("corresp")
+                for m in div.iter(f"{{{TEI_NS}}}milestone")
+                if m.get("unit") == "verse"
+            ]
+            if (
+                start not in marks
+                or end not in marks
+                or marks.index(start) > marks.index(end)
+            ):
                 missing = [u.rsplit(":", 1)[-1] for u in (start, end) if u not in marks]
-                bad.append(f"{project}/{stem}.xml: {urn}: " + (
-                    f"no verse milestone for {', '.join(missing)}" if missing else "its last verse is marked before its first"))
+                bad.append(
+                    f"{project}/{stem}.xml: {urn}: "
+                    + (
+                        f"no verse milestone for {', '.join(missing)}"
+                        if missing
+                        else "its last verse is marked before its first"
+                    )
+                )
     if bad:
-        raise ConvertError("a text named by a run of verses does not mark both of its end verses, so a "
-                           "transclusion of the run cannot be resolved:\n" + "\n".join(bad))
+        raise ConvertError(
+            "a text named by a run of verses does not mark both of its end verses, so a "
+            "transclusion of the run cannot be resolved:\n" + "\n".join(bad)
+        )
 
 
 def placed_rubrics(items: list[Item], conditions: Conditions) -> list[Item]:
@@ -401,7 +514,11 @@ def placed_rubrics(items: list[Item], conditions: Conditions) -> list[Item]:
     for item in items:
         if isinstance(item, TextBlock) and item.head is None:
             k = 0
-            while k < len(item.pairs) and not is_phrase(item.pairs[k]) and not _is_condition(item.pairs[k], conditions):
+            while (
+                k < len(item.pairs)
+                and not is_phrase(item.pairs[k])
+                and not _is_condition(item.pairs[k], conditions)
+            ):
                 k += 1
             if k:
                 out.append(Rubric(item.pairs[:k]))
@@ -411,8 +528,10 @@ def placed_rubrics(items: list[Item], conditions: Conditions) -> list[Item]:
 
 
 def _is_condition(pair: Pair, conditions: Conditions) -> bool:
-    return ((pair.he_kind is HebrewKind.EMPTY and conditions.for_rubric(plain_text(pair.en)) is not None)
-            or conditions.for_label(plain_text(pair.he)) is not None)
+    return (
+        pair.he_kind is HebrewKind.EMPTY
+        and conditions.for_rubric(plain_text(pair.en)) is not None
+    ) or conditions.for_label(plain_text(pair.he)) is not None
 
 
 @dataclass
@@ -458,10 +577,14 @@ def leading_condition(plan: WorkPlan, item: TextBlock) -> Pair | None:
     for pair in item.pairs:
         if is_phrase(pair):
             break
-        if pair.he_kind is HebrewKind.EMPTY and (rubric := plan.conditions.for_rubric(plain_text(pair.en))):
+        if pair.he_kind is HebrewKind.EMPTY and (
+            rubric := plan.conditions.for_rubric(plain_text(pair.en))
+        ):
             if rubric.says:
-                raise ConditionsError(f"the rubric {plain_text(pair.en)!r}, which says texts are said where it "
-                                      "stands, opens a text: it must stand between texts")
+                raise ConditionsError(
+                    f"the rubric {plain_text(pair.en)!r}, which says texts are said where it "
+                    "stands, opens a text: it must stand between texts"
+                )
             found = pair
     return found
 
@@ -473,18 +596,29 @@ def first_printing_rubrics(plan: WorkPlan) -> dict[str, str]:
     printed instead, its own file unconditional -- and so is a text a rubric says is said where
     it stands (``conditions.yaml`` says: the Chazzan's Aneinu after Geulah), which is transcluded
     there without the rubric it opens with where it is printed."""
-    rubrics: dict[str, set[str | None]] = {urn: {None} for urn in plan.conditions.said_texts()}
+    rubrics: dict[str, set[str | None]] = {
+        urn: {None} for urn in plan.conditions.said_texts()
+    }
     for leaf_path, items in plan.items.items():
         for item in items:
             if isinstance(item, TextBlock):
                 record = plan.record(leaf_path, item)
                 pair = leading_condition(plan, item)
-                if pair is not None and plan.conditions.for_rubric(plain_text(pair.en)).section:
+                if (
+                    pair is not None
+                    and plan.conditions.for_rubric(plain_text(pair.en)).section
+                ):
                     # A condition over a section gates more than this text: it is the place's.
                     rubrics.setdefault(record.urn, set()).add(None)
                     continue
-                rubrics.setdefault(record.urn, set()).add(_norm(plain_text(pair.en)) if pair else None)
-    return {urn: next(iter(found)) for urn, found in rubrics.items() if len(found) == 1 and None not in found}
+                rubrics.setdefault(record.urn, set()).add(
+                    _norm(plain_text(pair.en)) if pair else None
+                )
+    return {
+        urn: next(iter(found))
+        for urn, found in rubrics.items()
+        if len(found) == 1 and None not in found
+    }
 
 
 def without_leading_condition(plan: WorkPlan, item: TextBlock) -> TextBlock:
@@ -494,7 +628,7 @@ def without_leading_condition(plan: WorkPlan, item: TextBlock) -> TextBlock:
     lead = leading_condition(plan, item)
     pairs = list(item.pairs)
     at = next(k for k, pair in enumerate(pairs) if pair is lead)
-    return TextBlock(item.head, pairs[at + 1:])
+    return TextBlock(item.head, pairs[at + 1 :])
 
 
 def text_printings(plan: WorkPlan) -> dict[str, list[VariantPrinting]]:
@@ -505,9 +639,14 @@ def text_printings(plan: WorkPlan) -> dict[str, list[VariantPrinting]]:
             if isinstance(item, TextBlock):
                 record = plan.record(leaf_path, item)
                 if record.kind == "variant" and record.variant:
-                    found.setdefault(record.urn, []).append(VariantPrinting(
-                        record.variant, item, record.phrases or [],
-                        {int(n): u for n, u in (record.parts or {}).items()}))
+                    found.setdefault(record.urn, []).append(
+                        VariantPrinting(
+                            record.variant,
+                            item,
+                            record.phrases or [],
+                            {int(n): u for n, u in (record.parts or {}).items()},
+                        )
+                    )
     return found
 
 
@@ -529,8 +668,11 @@ def opening_name(urn: str) -> str:
     return file_stem(urn).replace("-", "_")
 
 
-def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | None = None,
-                    first: dict[str, TextBlock] | None = None) -> dict[str, list[tuple[int, Printing]]]:
+def later_printings(
+    plan: WorkPlan,
+    transcluded: dict[str, tuple[str, int]] | None = None,
+    first: dict[str, TextBlock] | None = None,
+) -> dict[str, list[tuple[int, Printing]]]:
     """Each text's later printings -- its repeats and variants, in book order -- as
     :class:`later.Printing`, by the block's ``id``. A variant is named as its record names it; a
     repeat as a variant would be (``match.variant_name``: its ``siddur:`` place), made unique
@@ -558,7 +700,9 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
             seen += is_phrase(pair)
         name = opening_name(urn)
         names.setdefault(opening, set()).add(name)
-        found.setdefault(opening, []).append((id(block), Printing(name, TextBlock(None, pairs))))
+        found.setdefault(opening, []).append(
+            (id(block), Printing(name, TextBlock(None, pairs)))
+        )
     for leaf_path, items in plan.items.items():
         for item in items:
             if not isinstance(item, TextBlock):
@@ -574,15 +718,23 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
             table = plan.conditions.in_leaf(leaf_path)
             if record.kind == "variant" and record.variant:
                 found.setdefault(record.urn, []).append(
-                    (id(item), Printing(record.variant, item, record.phrases or [], table)))
+                    (
+                        id(item),
+                        Printing(record.variant, item, record.phrases or [], table),
+                    )
+                )
             elif record.kind == "repeat":
-                place = plan.structure.get(leaf_path) or re.sub(r"[^a-z0-9]+", "_", leaf_path.lower()).strip("_")
+                place = plan.structure.get(leaf_path) or re.sub(
+                    r"[^a-z0-9]+", "_", leaf_path.lower()
+                ).strip("_")
                 name = place.replace("/", "_")
                 taken = names.setdefault(record.urn, set())
                 if name in taken:
                     name = f"{name}_{item.first_index}"
                 taken.add(name)
-                found.setdefault(record.urn, []).append((id(item), Printing(name, item, conditions=table)))
+                found.setdefault(record.urn, []).append(
+                    (id(item), Printing(name, item, conditions=table))
+                )
     # The later printings of a larger text print its opening -- the smaller text -- again, each
     # with English of its own there, possibly.
     for urn, (opening, count) in (transcluded or {}).items():
@@ -592,7 +744,11 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
             numbers = iter(printing.numbers or [])
             for pair in printing.block.pairs:
                 if is_phrase(pair):
-                    number = next(numbers, None) if printing.numbers is not None else seen + 1
+                    number = (
+                        next(numbers, None)
+                        if printing.numbers is not None
+                        else seen + 1
+                    )
                     if number is None or number > count:
                         break
                     seen += 1
@@ -606,14 +762,24 @@ def later_printings(plan: WorkPlan, transcluded: dict[str, tuple[str, int]] | No
             if name in taken:
                 name = f"{name}_{printing.block.first_index}"
             taken.add(name)
-            found.setdefault(opening, []).append((block_id, Printing(name, TextBlock(None, pairs), conditions=printing.conditions)))
+            found.setdefault(opening, []).append(
+                (
+                    block_id,
+                    Printing(
+                        name, TextBlock(None, pairs), conditions=printing.conditions
+                    ),
+                )
+            )
     # (the opening of a larger text comes before the places that print the smaller one again;
     # the order is book order for the declarations' sake only)
     return found
 
 
-def later_english_by_text(plan: WorkPlan, first: dict[str, TextBlock],
-                          printings: dict[str, list[tuple[int, Printing]]]) -> dict[str, LaterEnglish]:
+def later_english_by_text(
+    plan: WorkPlan,
+    first: dict[str, TextBlock],
+    printings: dict[str, list[tuple[int, Printing]]],
+) -> dict[str, LaterEnglish]:
     """What each text's later printings print in English that its first printing does not
     (``later.later_english``), by URN -- only the texts with any."""
     found: dict[str, LaterEnglish] = {}
@@ -624,12 +790,16 @@ def later_english_by_text(plan: WorkPlan, first: dict[str, TextBlock],
             if isinstance(item, TextBlock):
                 record = plan.record(leaf_path, item)
                 if record.kind in ("existing", "new") and record.urn not in numbers:
-                    numbers[record.urn] = record.phrases or list(range(1, len(item.phrases) + 1))
+                    numbers[record.urn] = record.phrases or list(
+                        range(1, len(item.phrases) + 1)
+                    )
                     tables[record.urn] = plan.conditions.in_leaf(leaf_path)
     for urn, later in printings.items():
         if urn not in first:
             continue
-        english = later_english(first[urn], numbers[urn], [p for _, p in later], tables[urn])
+        english = later_english(
+            first[urn], numbers[urn], [p for _, p in later], tables[urn]
+        )
         if english:
             found[urn] = english
     return found
@@ -643,14 +813,24 @@ def _opening_words(block: TextBlock, count: int) -> list[tuple[str, tuple[str, .
     for pair in block.pairs:
         if seen == count:
             break
-        out.append((skeleton(plain_text(pair.he)), tuple(re.findall(r"\w+", plain_text(pair.en).lower()))))
+        out.append(
+            (
+                skeleton(plain_text(pair.he)),
+                tuple(re.findall(r"\w+", plain_text(pair.en).lower())),
+            )
+        )
         seen += is_phrase(pair)
     return out
 
 
-def opening_transclusion(plan: WorkPlan, urn: str, item: TextBlock, numbers: list[int],
-                         variants: Collection[VariantPrinting],
-                         first: dict[str, TextBlock]) -> tuple[str, int] | None:
+def opening_transclusion(
+    plan: WorkPlan,
+    urn: str,
+    item: TextBlock,
+    numbers: list[int],
+    variants: Collection[VariantPrinting],
+    first: dict[str, TextBlock],
+) -> tuple[str, int] | None:
     """The text ``urn`` opens with, and how many of its phrases that text is, where it is
     transcluded (``equivalents.yaml``'s ``transcludes``): the volume prints that text, and the
     block opens with its words, phrase for phrase, words no variant of ``urn`` changes.
@@ -662,19 +842,26 @@ def opening_transclusion(plan: WorkPlan, urn: str, item: TextBlock, numbers: lis
     if opening is None or opening not in first:
         return None
     count = len(first[opening].phrases)
-    if count >= len(item.phrases) or _opening_words(item, count) != _opening_words(first[opening], count):
+    if count >= len(item.phrases) or _opening_words(item, count) != _opening_words(
+        first[opening], count
+    ):
         return None
     covered = numbers[:count]
     base = set(numbers)
     for variant in variants:
         anchors = variant_passages(variant, base)
-        if not set(covered) <= set(variant.numbers) or any(a is None or a in covered[:-1] for a in anchors):
+        if not set(covered) <= set(variant.numbers) or any(
+            a is None or a in covered[:-1] for a in anchors
+        ):
             return None
     return opening, count
 
 
-def opening_transclusions(plan: WorkPlan, printings: dict[str, list[VariantPrinting]],
-                          first: dict[str, TextBlock]) -> dict[str, tuple[str, int]]:
+def opening_transclusions(
+    plan: WorkPlan,
+    printings: dict[str, list[VariantPrinting]],
+    first: dict[str, TextBlock],
+) -> dict[str, tuple[str, int]]:
     """Each text whose file transcludes the text it opens with (:func:`opening_transclusion`):
     its URN -> that text's URN and how many phrases it is."""
     found: dict[str, tuple[str, int]] = {}
@@ -682,10 +869,20 @@ def opening_transclusions(plan: WorkPlan, printings: dict[str, list[VariantPrint
         for item in items:
             if isinstance(item, TextBlock):
                 record = plan.record(leaf_path, item)
-                if record.kind in ("existing", "new") and record.urn in plan.openings and record.urn not in found:
+                if (
+                    record.kind in ("existing", "new")
+                    and record.urn in plan.openings
+                    and record.urn not in found
+                ):
                     numbers = record.phrases or list(range(1, len(item.phrases) + 1))
-                    opening = opening_transclusion(plan, record.urn, item, numbers,
-                                                   printings.get(record.urn, ()), first)
+                    opening = opening_transclusion(
+                        plan,
+                        record.urn,
+                        item,
+                        numbers,
+                        printings.get(record.urn, ()),
+                        first,
+                    )
                     if opening is not None:
                         found[record.urn] = opening
     return found
@@ -706,15 +903,21 @@ def english_title(leaf: Leaf, item: TextBlock, curated: str | None = None) -> st
     return f"{leaf.title_en}: {english[:TITLE_CHARACTERS]}".rstrip(": ")
 
 
-def check_insertions(conditions: Conditions, leaf: str, written: Collection[str]) -> None:
+def check_insertions(
+    conditions: Conditions, leaf: str, written: Collection[str]
+) -> None:
     """Raise :class:`ConditionsError` for an insertion (``conditions.yaml``) into a text in
     ``leaf`` whose file is not written from this leaf's printing of it: the text is first printed
     elsewhere, so the insertion would be set nowhere."""
-    missed = [i for i in conditions.insertions if i.leaf == leaf and i.urn not in written]
+    missed = [
+        i for i in conditions.insertions if i.leaf == leaf and i.urn not in written
+    ]
     if missed:
-        raise ConditionsError(f"leaf {leaf!r} does not print the first printing of "
-                              + ", ".join(sorted({i.urn for i in missed}))
-                              + ": its insertions would be set nowhere")
+        raise ConditionsError(
+            f"leaf {leaf!r} does not print the first printing of "
+            + ", ".join(sorted({i.urn for i in missed}))
+            + ": its insertions would be set nowhere"
+        )
 
 
 def check_repeats(plan: WorkPlan) -> None:
@@ -730,11 +933,17 @@ def check_repeats(plan: WorkPlan) -> None:
             if isinstance(item, TextBlock):
                 record = plan.record(leaf_path, item)
                 if record.kind == "repeat" and (
-                        record.urn not in first or not repeat_covers(item, first[record.urn])):
-                    bad.append(f"{leaf_path} @{item.first_index}: {record.urn} ({len(item.phrases)} phrases)")
+                    record.urn not in first
+                    or not repeat_covers(item, first[record.urn])
+                ):
+                    bad.append(
+                        f"{leaf_path} @{item.first_index}: {record.urn} ({len(item.phrases)} phrases)"
+                    )
     if bad:
-        raise ConvertError("a repeat does not cover its block; its words after the first printing's "
-                           "would be in no file:\n" + "\n".join(bad))
+        raise ConvertError(
+            "a repeat does not cover its block; its words after the first printing's "
+            "would be in no file:\n" + "\n".join(bad)
+        )
 
 
 def later_headings(plan: WorkPlan, first: dict[str, TextBlock]) -> dict[int, Pair]:
@@ -751,8 +960,14 @@ def later_headings(plan: WorkPlan, first: dict[str, TextBlock]) -> dict[int, Pai
                 if record.kind not in ("repeat", "variant"):
                     continue
                 printing = first.get(record.urn)
-                if printing is None or printing.head is None or (
-                        skeleton(plain_text(printing.head.he)) != skeleton(plain_text(item.head.he))):
+                if (
+                    printing is None
+                    or printing.head is None
+                    or (
+                        skeleton(plain_text(printing.head.he))
+                        != skeleton(plain_text(item.head.he))
+                    )
+                ):
                     found[id(item)] = item.head
     return found
 
@@ -763,20 +978,35 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     children = children_by_parent(plan)
     titles = {n.path: n.titles[-1] for n in plan.source.nodes}
     titles.update({leaf.path: leaf.titles[-1] for leaf in plan.source.leaves})
-    gates = {siddur_urn(plan.structure[leaf.path]): gate for leaf in plan.source.leaves
-             if plan.structure.get(leaf.path) and (gate := plan.conditions.leaf_gate(work.key, leaf.path))}
+    gates = {
+        siddur_urn(plan.structure[leaf.path]): gate
+        for leaf in plan.source.leaves
+        if plan.structure.get(leaf.path)
+        and (gate := plan.conditions.leaf_gate(work.key, leaf.path))
+    }
     # (a leaf said inside another leaf's order is transcluded from there, not from its parent)
     places = leaf_places(plan)
-    inside = {siddur_urn(plan.structure[entry.leaf]) for entry in plan.conditions.inside
-              if entry.work == work.key and plan.structure.get(entry.leaf)}
+    inside = {
+        siddur_urn(plan.structure[entry.leaf])
+        for entry in plan.conditions.inside
+        if entry.work == work.key and plan.structure.get(entry.leaf)
+    }
     for node in plan.source.nodes:
         place = plan.structure.get(node.path)
         if not place:
             continue
         urn = siddur_urn(place)
-        body = node_body(urn, titles[node.path], [c for c in children.get(node.keys, []) if c not in inside], lang, gates)
+        body = node_body(
+            urn,
+            titles[node.path],
+            [c for c in children.get(node.keys, []) if c not in inside],
+            lang,
+            gates,
+        )
         title = titles[node.path][1 if lang == "he" else 0]
-        out.add(file_stem(urn), document(document_header(work, lang, title), body, lang))
+        out.add(
+            file_stem(urn), document(document_header(work, lang, title), body, lang)
+        )
     printings = text_printings(plan)
     opened = first_printing_rubrics(plan)
     first = first_printings(plan)
@@ -785,20 +1015,36 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
     later_by_text = later_printings(plan, transcluded, first)
     later = later_english_by_text(plan, first, later_by_text)
     # (a repeat's or variant's own name, by block; the opening of a larger text is not a block)
-    later_blocks = {id(item) for leaf_path, leaf_items in plan.items.items() for item in leaf_items
-                    if isinstance(item, TextBlock) and plan.record(leaf_path, item).kind in ("repeat", "variant")}
-    text_of_block = {id(item): plan.record(leaf_path, item).urn for leaf_path, leaf_items in plan.items.items()
-                     for item in leaf_items if isinstance(item, TextBlock)}
+    later_blocks = {
+        id(item)
+        for leaf_path, leaf_items in plan.items.items()
+        for item in leaf_items
+        if isinstance(item, TextBlock)
+        and plan.record(leaf_path, item).kind in ("repeat", "variant")
+    }
+    text_of_block = {
+        id(item): plan.record(leaf_path, item).urn
+        for leaf_path, leaf_items in plan.items.items()
+        for item in leaf_items
+        if isinstance(item, TextBlock)
+    }
     # (a block's name as a printing of each text it prints: its own text's, and, for a later
     # printing of a text that opens with another, that other's)
-    printing_names = {(urn, block_id): printing.name for urn, found in later_by_text.items()
-                      for block_id, printing in found if block_id in later_blocks or urn != text_of_block.get(block_id)}
+    printing_names = {
+        (urn, block_id): printing.name
+        for urn, found in later_by_text.items()
+        for block_id, printing in found
+        if block_id in later_blocks or urn != text_of_block.get(block_id)
+    }
 
     def printed_names(urn: str) -> list[str]:
         """The names of the text's printings a place declares: its variants, and the later
         printings with English of their own."""
         names = [v.name for v in printings.get(urn, ())]
-        return names + [n for n in (later[urn].printings if urn in later else []) if n not in names]
+        return names + [
+            n for n in (later[urn].printings if urn in later else []) if n not in names
+        ]
+
     for leaf in plan.source.leaves:
         place = plan.structure.get(leaf.path)
         if not place:
@@ -807,7 +1053,9 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
         text_urns: dict[int, str] = {}
         declarations: dict[int, list[tuple[str, bool]]] = {}
         leading: dict[int, Pair] = {}
-        written_here: set[str] = set()  # the texts whose files this leaf's printing writes
+        written_here: set[str] = (
+            set()
+        )  # the texts whose files this leaf's printing writes
         for item in items:
             if not isinstance(item, TextBlock):
                 continue
@@ -818,18 +1066,25 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
                 # Which of the text's printings this place prints, and which it does not: its
                 # variants, and the later printings whose English the file keeps.
                 own = printing_names.get((record.urn, id(item)))
-                declarations[id(item)] = [(variant_urn(record.urn, name), name == own) for name in names]
+                declarations[id(item)] = [
+                    (variant_urn(record.urn, name), name == own) for name in names
+                ]
             opening = transcluded.get(record.urn)
             if opening is not None and (names := printed_names(opening[0])):
                 # The text it opens with, transcluded in its file, is that text's first printing
                 # -- or the printing inside this text, where the file keeps English of its own:
                 # this block's, for a later printing of this text; the opening's, for its first.
-                mine = printing_names.get((opening[0], id(item)), opening_name(record.urn))
+                mine = printing_names.get(
+                    (opening[0], id(item)), opening_name(record.urn)
+                )
                 declarations.setdefault(id(item), []).extend(
-                    (variant_urn(opening[0], name), name == mine) for name in names)
+                    (variant_urn(opening[0], name), name == mine) for name in names
+                )
             # Its condition rubric gates it here, unless the text's own file opens with it.
             pair = leading_condition(plan, item)
-            if pair is not None and _norm(plain_text(pair.en)) != opened.get(record.urn):
+            if pair is not None and _norm(plain_text(pair.en)) != opened.get(
+                record.urn
+            ):
                 leading[id(item)] = pair
             if record.kind in ("repeat", "variant"):
                 continue
@@ -837,37 +1092,92 @@ def build_project(plan: WorkPlan, lang: str, info: SourceInfo) -> ProjectFiles:
                 item = without_leading_condition(plan, item)
             numbers = record.phrases or list(range(1, len(item.phrases) + 1))
             notes = Notes(prefix="note")
-            body = text_body(record.urn, item, numbers, lang, notes, tuple(variants),
-                             plan.verses.get((leaf.path, item.first_index)), plan.verse_lengths,
-                             plan.conditions.in_leaf(leaf.path), plan.clashes,
-                             transcluded.get(record.urn), plan.verse_texts, later.get(record.urn),
-                             pending_verses=plan.pending_verses.get((leaf.path, item.first_index), ()))
+            body = text_body(
+                record.urn,
+                item,
+                numbers,
+                lang,
+                notes,
+                tuple(variants),
+                plan.verses.get((leaf.path, item.first_index)),
+                plan.verse_lengths,
+                plan.conditions.in_leaf(leaf.path),
+                plan.clashes,
+                transcluded.get(record.urn),
+                plan.verse_texts,
+                later.get(record.urn),
+                pending_verses=plan.pending_verses.get(
+                    (leaf.path, item.first_index), ()
+                ),
+            )
             written_here.add(record.urn)
-            title = record.incipit if lang == "he" else english_title(leaf, item, plan.titles.get(record.urn))
-            out.add(file_stem(record.urn, plan.clashes), document(document_header(work, lang, title), body, lang, notes))
+            title = (
+                record.incipit
+                if lang == "he"
+                else english_title(leaf, item, plan.titles.get(record.urn))
+            )
+            out.add(
+                file_stem(record.urn, plan.clashes),
+                document(document_header(work, lang, title), body, lang, notes),
+            )
         check_insertions(plan.conditions, leaf.path, written_here)
         urn = siddur_urn(place)
         title = titles[leaf.path][1 if lang == "he" else 0]
         if leaf.path in plan.borrowed:
             # (what Sefaria gives of it is set aside: the leaf is the other project's texts)
             notes = Notes(prefix="note")
-            body = borrowed_body(urn, titles[leaf.path], plan.borrowed[leaf.path], lang,
-                                 plan.conditions.text_gates(work.key, urn))
-            out.add(file_stem(urn), document(document_header(work, lang, title), body, lang, notes))
+            body = borrowed_body(
+                urn,
+                titles[leaf.path],
+                plan.borrowed[leaf.path],
+                lang,
+                plan.conditions.text_gates(work.key, urn),
+            )
+            out.add(
+                file_stem(urn),
+                document(document_header(work, lang, title), body, lang, notes),
+            )
             continue
-        inserted = [Inserted(places[entry.leaf][k], entry.when, part)
-                    for entry in plan.conditions.inside_into(work.key, leaf.path)
-                    for k, part in enumerate(entry.parts)]
+        inserted = [
+            Inserted(places[entry.leaf][k], entry.when, part)
+            for entry in plan.conditions.inside_into(work.key, leaf.path)
+            for k, part in enumerate(entry.parts)
+        ]
         # (a leaf said inside another leaf's order is written in parts, each a place of its own)
         entry = plan.conditions.inside_leaf(work.key, leaf.path)
-        parts = split_items(items, entry, plan.conditions) if entry is not None else [items]
+        parts = (
+            split_items(items, entry, plan.conditions) if entry is not None else [items]
+        )
         for part_urn, part_items in zip(places[leaf.path], parts):
             notes = Notes(prefix="note")
-            body = leaf_body(part_urn, titles[leaf.path], part_items, text_urns, lang, notes, declarations,
-                             plan.conditions.in_leaf(leaf.path), leading, plan.conditions.text_gates(work.key, urn),
-                             labels, inserted, heading=part_urn == urn, printed=set(first))
-            out.add(file_stem(part_urn), document(document_header(work, lang, title), body, lang, notes))
-    out.add("index", document(index_header(work, lang, info), index_body(work, children.get((), []), lang, gates), lang))
+            body = leaf_body(
+                part_urn,
+                titles[leaf.path],
+                part_items,
+                text_urns,
+                lang,
+                notes,
+                declarations,
+                plan.conditions.in_leaf(leaf.path),
+                leading,
+                plan.conditions.text_gates(work.key, urn),
+                labels,
+                inserted,
+                heading=part_urn == urn,
+                printed=set(first),
+            )
+            out.add(
+                file_stem(part_urn),
+                document(document_header(work, lang, title), body, lang, notes),
+            )
+    out.add(
+        "index",
+        document(
+            index_header(work, lang, info),
+            index_body(work, children.get((), []), lang, gates),
+            lang,
+        ),
+    )
     return out
 
 
@@ -887,7 +1197,9 @@ def leaf_places(plan: WorkPlan) -> dict[str, list[str]]:
     return found
 
 
-def split_items(items: list[Item], entry: Inside, conditions: Conditions | None = None) -> list[list[Item]]:
+def split_items(
+    items: list[Item], entry: Inside, conditions: Conditions | None = None
+) -> list[list[Item]]:
     """A leaf's items divided into the parts said inside another leaf's order: each part from
     the rubric that opens it (``InsidePart.opens``), the first from the leaf's start. The rubric
     that opens a part must stand among the leaf's rubrics between texts. The leaf's paratext
@@ -905,7 +1217,11 @@ def split_items(items: list[Item], entry: Inside, conditions: Conditions | None 
         kept: list[Item] = []
         for item in part:
             if isinstance(item, Rubric):
-                essays = [pair for pair in item.pairs if conditions.is_paratext(plain_text(pair.en))]
+                essays = [
+                    pair
+                    for pair in item.pairs
+                    if conditions.is_paratext(plain_text(pair.en))
+                ]
                 paratext.extend(essays)
                 rest = [pair for pair in item.pairs if pair not in essays]
                 if rest:
@@ -927,8 +1243,14 @@ def _split_items(items: list[Item], entry: Inside) -> list[list[Item]]:
                 k = len(parts)
                 if k < len(entry.parts):
                     pattern = entry.parts[k].opens
-                    at = next((j for j, pair in enumerate(pairs)
-                               if pattern.search(" ".join(plain_text(pair.en).split()))), None)
+                    at = next(
+                        (
+                            j
+                            for j, pair in enumerate(pairs)
+                            if pattern.search(" ".join(plain_text(pair.en).split()))
+                        ),
+                        None,
+                    )
                     if at is not None:
                         if at:
                             parts[-1].append(Rubric(pairs[:at]))
@@ -943,8 +1265,10 @@ def _split_items(items: list[Item], entry: Inside) -> list[list[Item]]:
         else:
             parts[-1].append(item)
     if len(parts) != len(entry.parts):
-        raise ConditionsError(f"{entry.leaf}: {len(parts)} part(s) found where inside names {len(entry.parts)}: "
-                              "a rubric that opens a part is not among the leaf's rubrics")
+        raise ConditionsError(
+            f"{entry.leaf}: {len(parts)} part(s) found where inside names {len(entry.parts)}: "
+            "a rubric that opens a part is not among the leaf's rubrics"
+        )
     return parts
 
 
@@ -952,12 +1276,17 @@ def check_asterisks(files: ProjectFiles, conditions: Conditions, project: str) -
     """Raise :class:`ConvertError` for an asterisk in a file about to be written, unless the
     table keeps it (``kept_asterisks``): the book's asterisks mark where to continue and what a
     note refers to, which the files' conditionals and anchored notes do instead."""
-    found = [f"{project}/{stem}.xml: {line.strip()[:100]}"
-             for stem, xml in files.files.items() for line in xml.splitlines()
-             if "*" in line and not conditions.keeps_asterisk(line)]
+    found = [
+        f"{project}/{stem}.xml: {line.strip()[:100]}"
+        for stem, xml in files.files.items()
+        for line in xml.splitlines()
+        if "*" in line and not conditions.keeps_asterisk(line)
+    ]
     if found:
-        raise ConvertError("an asterisk survives in a file (strip it in the conversion, or list the line in "
-                           "conditions.yaml kept_asterisks):\n" + "\n".join(found))
+        raise ConvertError(
+            "an asterisk survives in a file (strip it in the conversion, or list the line in "
+            "conditions.yaml kept_asterisks):\n" + "\n".join(found)
+        )
 
 
 def source_info(work: Work, directory: Path) -> SourceInfo:
@@ -965,19 +1294,28 @@ def source_info(work: Work, directory: Path) -> SourceInfo:
     if not manifest:
         raise ConvertError(f"{directory}: no manifest; run the download first")
     files = manifest["files"]
-    for name in [f"{lang}.json" for lang in LANGUAGES] + [f"{lang}_supplement.json" for lang in work.supplements]:
+    for name in [f"{lang}.json" for lang in LANGUAGES] + [
+        f"{lang}_supplement.json" for lang in work.supplements
+    ]:
         licence = files[name].get("license")
         lang = name.removesuffix(".json")
         if licence != "CC-BY":
             # works.yaml records CC BY 3.0 for Sefaria's "CC-BY"; anything else needs a decision.
             raise ConvertError(
                 f"{work.key}: the {lang} version is licensed {licence!r}, not CC-BY; decide whether it "
-                "can still be imported, and record the licence in works.yaml, before converting")
+                "can still be imported, and record the licence in works.yaml, before converting"
+            )
     return SourceInfo(
         last_export=manifest["last_export"],
-        version_url={lang: f"https://www.sefaria.org/{work.schema_file_title}" for lang in LANGUAGES},
+        version_url={
+            lang: f"https://www.sefaria.org/{work.schema_file_title}"
+            for lang in LANGUAGES
+        },
         md5={lang: files[f"{lang}.json"]["md5Hash"] for lang in LANGUAGES},
-        supplement_md5={lang: files[f"{lang}_supplement.json"]["md5Hash"] for lang in work.supplements},
+        supplement_md5={
+            lang: files[f"{lang}_supplement.json"]["md5Hash"]
+            for lang in work.supplements
+        },
     )
 
 
@@ -995,8 +1333,10 @@ def write_project(files: ProjectFiles, project_dir: Path) -> list[Path]:
     return prune_stale_files(project_dir, set(files.files))
 
 
-def check_phrase_paths(records: dict[tuple[str, str, int], TextRecord],
-                       clashes: Collection[str] = frozenset()) -> None:
+def check_phrase_paths(
+    records: dict[tuple[str, str, int], TextRecord],
+    clashes: Collection[str] = frozenset(),
+) -> None:
     """A ``metsudah:`` path names one text. A path the registry has in two namespaces is named
     apart (``phrases.text_path``); one that is not -- a text minted this run beside another
     namespace's -- would share its phrases' URNs."""
@@ -1005,8 +1345,10 @@ def check_phrase_paths(records: dict[tuple[str, str, int], TextRecord],
         by_path.setdefault(text_path(record.urn, clashes), set()).add(record.urn)
     clashes = {p: sorted(u) for p, u in by_path.items() if len(u) > 1}
     if clashes:
-        raise ConvertError("texts that would share metsudah: phrase URNs: " + "; ".join(
-            f"{p}: {', '.join(u)}" for p, u in sorted(clashes.items())))
+        raise ConvertError(
+            "texts that would share metsudah: phrase URNs: "
+            + "; ".join(f"{p}: {', '.join(u)}" for p, u in sorted(clashes.items()))
+        )
 
 
 def registry_lines(plan: WorkPlan, existing: set[str]) -> list[dict[str, object]]:
@@ -1022,16 +1364,30 @@ def registry_lines(plan: WorkPlan, existing: set[str]) -> list[dict[str, object]
             seen.add(str(line["urn"]))
             lines.append(line)
 
-    inside = [part.place for entry in plan.conditions.inside if entry.work == plan.work.key
-              for part in entry.parts if part.place]
+    inside = [
+        part.place
+        for entry in plan.conditions.inside
+        if entry.work == plan.work.key
+        for part in entry.parts
+        if part.place
+    ]
     for path, place in [*plan.structure.items(), *((None, place) for place in inside)]:
         if not place:
             continue
         parts = place.split("/")
         for depth in range(1, len(parts)):
-            add({"urn": siddur_urn("/".join(parts[:depth])), "status": "canonical",
-                 **({"parent": siddur_urn("/".join(parts[:depth - 1]))} if depth > 1 else {}),
-                 "label_en": " / ".join(parts[:depth]).replace("_", " ")})
+            add(
+                {
+                    "urn": siddur_urn("/".join(parts[:depth])),
+                    "status": "canonical",
+                    **(
+                        {"parent": siddur_urn("/".join(parts[: depth - 1]))}
+                        if depth > 1
+                        else {}
+                    ),
+                    "label_en": " / ".join(parts[:depth]).replace("_", " "),
+                }
+            )
         en, he = titles.get(path, (" / ".join(parts).replace("_", " "), ""))
         line: dict[str, object] = {"urn": siddur_urn(place), "status": "canonical"}
         if len(parts) > 1:
@@ -1043,64 +1399,105 @@ def registry_lines(plan: WorkPlan, existing: set[str]) -> list[dict[str, object]
     for record in plan.decisions.records.values():
         if record.work != plan.work.key or record.kind != "new":
             continue
-        add({"urn": record.urn, "status": "canonical", "label_he": record.incipit,
-             "label_en": record.urn.rsplit(":", 1)[-1].replace("_", " ")})
+        add(
+            {
+                "urn": record.urn,
+                "status": "canonical",
+                "label_he": record.incipit,
+                "label_en": record.urn.rsplit(":", 1)[-1].replace("_", " "),
+            }
+        )
     return lines
 
 
 def register(lines: list[dict[str, object]], registry_directory: Path) -> int:
     for line in lines:
-        namespace = str(line["urn"])[len(TEXT_PREFIX):].split(":", 1)[0]
-        with (registry_directory / f"{namespace}.jsonl").open("a", encoding="utf-8") as handle:
+        namespace = str(line["urn"])[len(TEXT_PREFIX) :].split(":", 1)[0]
+        with (registry_directory / f"{namespace}.jsonl").open(
+            "a", encoding="utf-8"
+        ) as handle:
             handle.write(json.dumps(line, ensure_ascii=False) + "\n")
     return len(lines)
 
 
-def report(plan: WorkPlan, written: dict[str, int], pruned: dict[str, list[Path]],
-           coverage: Coverage | None = None) -> str:
+def report(
+    plan: WorkPlan,
+    written: dict[str, int],
+    pruned: dict[str, list[Path]],
+    coverage: Coverage | None = None,
+) -> str:
     lines = [f"# Sefaria import: {plan.work.key}", ""]
     for lang, count in written.items():
-        lines.append(f"- {plan.work.projects[lang]}: {count} files written, "
-                     f"{len(pruned[lang])} stale removed")
+        lines.append(
+            f"- {plan.work.projects[lang]}: {count} files written, "
+            f"{len(pruned[lang])} stale removed"
+        )
     if coverage is not None:
-        lines += ["", f"## Words of the source in no file ({len(coverage.missing)} runs)", "",
-                  f"Every Hebrew and English segment of each placed leaf ({coverage.checked['he']} Hebrew, "
-                  f"{coverage.checked['en']} English) was looked for in the text reachable from the leaf's "
-                  "place file. A run listed here is an error.", ""]
+        lines += [
+            "",
+            f"## Words of the source in no file ({len(coverage.missing)} runs)",
+            "",
+            f"Every Hebrew and English segment of each placed leaf ({coverage.checked['he']} Hebrew, "
+            f"{coverage.checked['en']} English) was looked for in the text reachable from the leaf's "
+            "place file. A run listed here is an error.",
+            "",
+        ]
         lines += [f"- {m.describe()}" for m in coverage.missing]
-        lines += [f"- {leaf}: transclusion target(s) found in no project: {', '.join(sorted(set(urns)))}"
-                  for leaf, urns in sorted(coverage.unresolved.items())]
-        lines += ["", f"## Words the files transform rather than keep ({len(coverage.transformed)} runs)", "",
-                  "[wording] A condition rubric a later printing prints before a shared phrase, saying what the "
-                  "first printing's says there (the same entry of conditions.yaml), is not written: the first "
-                  "printing's gates that phrase in the shared file, in its own words. [navigation] A rubric that "
-                  "says where to continue (\"continue at the asterisk\") is not written: its conditional does that. "
-                  "Not errors. A later printing's other English is kept, conditional on the printing; a later "
-                  "printing's condition rubric that says something else is its label inside the conditional's note.", ""]
+        lines += [
+            f"- {leaf}: transclusion target(s) found in no project: {', '.join(sorted(set(urns)))}"
+            for leaf, urns in sorted(coverage.unresolved.items())
+        ]
+        lines += [
+            "",
+            f"## Words the files transform rather than keep ({len(coverage.transformed)} runs)",
+            "",
+            "[wording] A condition rubric a later printing prints before a shared phrase, saying what the "
+            "first printing's says there (the same entry of conditions.yaml), is not written: the first "
+            "printing's gates that phrase in the shared file, in its own words. [navigation] A rubric that "
+            'says where to continue ("continue at the asterisk") is not written: its conditional does that. '
+            "Not errors. A later printing's other English is kept, conditional on the printing; a later "
+            "printing's condition rubric that says something else is its label inside the conditional's note.",
+            "",
+        ]
         lines += [f"- {m.describe()}" for m in coverage.transformed]
     trailing = [a for a in plan.alignments if a.policy == "trailing"]
     lines += ["", f"## Leaves aligned by the trailing rule ({len(trailing)})", ""]
     for a in trailing:
-        lines.append(f"- {a.leaf.path}: {len(a.leaf.he)} Hebrew, {len(a.leaf.en)} English")
+        lines.append(
+            f"- {a.leaf.path}: {len(a.leaf.he)} Hebrew, {len(a.leaf.en)} English"
+        )
     lines += ["", f"## URNs decided this run ({len(plan.decisions.decided)})", ""]
     for r in plan.decisions.decided:
-        lines.append(f"- `{r.kind}` {r.leaf} @{r.block}: `{r.urn}` — {r.incipit} — {'; '.join(r.evidence)}")
+        lines.append(
+            f"- `{r.kind}` {r.leaf} @{r.block}: `{r.urn}` — {r.incipit} — {'; '.join(r.evidence)}"
+        )
     lines += ["", f"## Decisions that lapsed ({len(plan.decisions.lapsed)})", ""]
     for r in plan.decisions.lapsed:
         lines.append(f"- {r.leaf} @{r.block}: was `{r.urn}`")
     matched, unmatched = condition_rubrics(plan)
-    lines += ["", f"## Condition rubrics ({sum(matched.values())} printed, {len(matched)} kinds)", ""]
+    lines += [
+        "",
+        f"## Condition rubrics ({sum(matched.values())} printed, {len(matched)} kinds)",
+        "",
+    ]
     lines += [f"- {n}× {text}" for text, n in sorted(matched.items())]
-    lines += ["", f"## Rubrics that read like conditions, not in conditions.yaml ({len(unmatched)})", "",
-              "Each stays an instruction. Add the ones that say when a passage is said to conditions.yaml.", ""]
+    lines += [
+        "",
+        f"## Rubrics that read like conditions, not in conditions.yaml ({len(unmatched)})",
+        "",
+        "Each stays an instruction. Add the ones that say when a passage is said to conditions.yaml.",
+        "",
+    ]
     lines += [f"- {n}× {text}" for text, n in sorted(unmatched.items())]
     return "\n".join(lines) + "\n"
 
 
 #: How a rubric that says when the passage after it is said begins.
-CONDITION_LIKE = re.compile(r"^\(?\*?(On |During |From |When |If there |Between |In a leap |After |A woman |"
-                            r"A man |Tachanun is |The following (\w+ )*(is|are) (said|recited|added|omitted) "
-                            r"(on|during|only|in|when))")
+CONDITION_LIKE = re.compile(
+    r"^\(?\*?(On |During |From |When |If there |Between |In a leap |After |A woman |"
+    r"A man |Tachanun is |The following (\w+ )*(is|are) (said|recited|added|omitted) "
+    r"(on|during|only|in|when))"
+)
 
 
 def condition_rubrics(plan: WorkPlan) -> tuple[dict[str, int], dict[str, int]]:
@@ -1142,13 +1539,15 @@ def passage_ending_rubrics(items: Sequence[Item], conditions: Conditions) -> lis
             continue
         governed = 0  # phrases since a condition opened a passage
         open_passage = False
-        through: tuple[str, ...] = ()  # the words the passage runs through (``through``), if any
+        through: tuple[
+            str, ...
+        ] = ()  # the words the passage runs through (``through``), if any
         seen: list[str] = []
         for k, pair in enumerate(item.pairs):
             if is_phrase(pair):
                 governed += open_passage
                 seen.extend(words(plain_text(pair.he)))
-                if through and tuple(seen[-len(through):]) == through:
+                if through and tuple(seen[-len(through) :]) == through:
                     open_passage, through = False, ()
                 continue
             if pair.he_kind is not HebrewKind.EMPTY and not pair.paragraph_label:
@@ -1161,25 +1560,34 @@ def passage_ending_rubrics(items: Sequence[Item], conditions: Conditions) -> lis
                 continue
             if through:
                 continue  # (inside a passage that runs through its last words: not ended here)
-            if (open_passage and governed and text and not conditions.is_directive(text)
-                    and any(is_phrase(p) for p in item.pairs[k + 1:])):
+            if (
+                open_passage
+                and governed
+                and text
+                and not conditions.is_directive(text)
+                and any(is_phrase(p) for p in item.pairs[k + 1 :])
+            ):
                 found.append(text)
             open_passage, governed = False, 0
     return found
 
 
-def plan_for(work: Work, *, sourcetexts_root: Path | None = None,
-             project_directory: Path = PROJECT_DIRECTORY,
-             registry_directory: Path = REGISTRY_DIRECTORY,
-             urns_path: Path = URNS_PATH,
-             index: IncipitIndex | None = None,
-             structure_path: Path | None = None,
-             decisions_path: Path | None = None,
-             spellings: Spellings | None = None,
-             works: dict[str, Work] | None = None,
-             equivalents_path: Path | None = None,
-             conditions_path: Path | None = None,
-             corrections_path: Path | None = None) -> WorkPlan:
+def plan_for(
+    work: Work,
+    *,
+    sourcetexts_root: Path | None = None,
+    project_directory: Path = PROJECT_DIRECTORY,
+    registry_directory: Path = REGISTRY_DIRECTORY,
+    urns_path: Path = URNS_PATH,
+    index: IncipitIndex | None = None,
+    structure_path: Path | None = None,
+    decisions_path: Path | None = None,
+    spellings: Spellings | None = None,
+    works: dict[str, Work] | None = None,
+    equivalents_path: Path | None = None,
+    conditions_path: Path | None = None,
+    corrections_path: Path | None = None,
+) -> WorkPlan:
     """Everything decided about a work, as :func:`convert_work` decides it, writing nothing: the
     records as decided are in the plan, not in ``urns_path``."""
     directory = work.data_directory(sourcetexts_root)
@@ -1191,48 +1599,86 @@ def plan_for(work: Work, *, sourcetexts_root: Path | None = None,
     # The Hebrew projects of the other Sefaria works, whose texts and phrases this one shares:
     # unlike the importer's other output, they are matched against, so that a text another
     # volume minted is found again rather than minted twice.
-    hebrew_projects = {w.projects["he"] for w in (load_works() if works is None else works).values()
-                       if w.key != work.key}
+    hebrew_projects = {
+        w.projects["he"]
+        for w in (load_works() if works is None else works).values()
+        if w.key != work.key
+    }
     other_volumes = sorted(d for d in excluded if d.name in hebrew_projects)
     if index is None:
-        index = load_incipit_index(INCIPIT_CACHE, project_directory,
-                                   (excluded - set(other_volumes)) | own)
-    plan = plan_work(work, source, index=index, records=records, taken=taken,
-                     phrases=recorded_phrases(other_volumes), structure_path=structure_path,
-                     decisions_path=decisions_path, spellings=spellings,
-                     equivalents_path=equivalents_path, registered=registry_urns(registry_directory),
-                     conditions_path=conditions_path, corrections_path=corrections_path,
-                     own_phrases=recorded_phrases([project_directory / work.projects["he"]]
-                                                  if (project_directory / work.projects["he"]).exists() else []))
-    check_phrase_paths({k: r for k, r in plan.decisions.records.items()
-                        if r.kind in ("existing", "new") and r.work == work.key}, plan.clashes)
+        index = load_incipit_index(
+            INCIPIT_CACHE, project_directory, (excluded - set(other_volumes)) | own
+        )
+    plan = plan_work(
+        work,
+        source,
+        index=index,
+        records=records,
+        taken=taken,
+        phrases=recorded_phrases(other_volumes),
+        structure_path=structure_path,
+        decisions_path=decisions_path,
+        spellings=spellings,
+        equivalents_path=equivalents_path,
+        registered=registry_urns(registry_directory),
+        conditions_path=conditions_path,
+        corrections_path=corrections_path,
+        own_phrases=recorded_phrases(
+            [project_directory / work.projects["he"]]
+            if (project_directory / work.projects["he"]).exists()
+            else []
+        ),
+    )
+    check_phrase_paths(
+        {
+            k: r
+            for k, r in plan.decisions.records.items()
+            if r.kind in ("existing", "new") and r.work == work.key
+        },
+        plan.clashes,
+    )
     return plan
 
 
-def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
-                 project_directory: Path = PROJECT_DIRECTORY,
-                 registry_directory: Path = REGISTRY_DIRECTORY,
-                 urns_path: Path = URNS_PATH, do_register: bool = False,
-                 index: IncipitIndex | None = None,
-                 output_directory: Path = OUTPUT_DIRECTORY,
-                 structure_path: Path | None = None,
-                 decisions_path: Path | None = None,
-                 spellings: Spellings | None = None,
-                 works: dict[str, Work] | None = None,
-                 equivalents_path: Path | None = None,
-                 conditions_path: Path | None = None,
-                 corrections_path: Path | None = None) -> WorkPlan:
+def convert_work(
+    work: Work,
+    *,
+    sourcetexts_root: Path | None = None,
+    project_directory: Path = PROJECT_DIRECTORY,
+    registry_directory: Path = REGISTRY_DIRECTORY,
+    urns_path: Path = URNS_PATH,
+    do_register: bool = False,
+    index: IncipitIndex | None = None,
+    output_directory: Path = OUTPUT_DIRECTORY,
+    structure_path: Path | None = None,
+    decisions_path: Path | None = None,
+    spellings: Spellings | None = None,
+    works: dict[str, Work] | None = None,
+    equivalents_path: Path | None = None,
+    conditions_path: Path | None = None,
+    corrections_path: Path | None = None,
+) -> WorkPlan:
     """Decide and write a work's two projects, record the decisions, and check that every word
     of the source is in a file reachable from its leaf's place (``coverage.check_plan``): words
     in no file are a :class:`CoverageError`, after the files, the records and the report (which
     lists them) are written, so that the run fails rather than the loss going unnoticed."""
     directory = work.data_directory(sourcetexts_root)
     info = source_info(work, directory)
-    plan = plan_for(work, sourcetexts_root=sourcetexts_root, project_directory=project_directory,
-                    registry_directory=registry_directory, urns_path=urns_path, index=index,
-                    structure_path=structure_path, decisions_path=decisions_path, spellings=spellings,
-                    works=works, equivalents_path=equivalents_path, conditions_path=conditions_path,
-                    corrections_path=corrections_path)
+    plan = plan_for(
+        work,
+        sourcetexts_root=sourcetexts_root,
+        project_directory=project_directory,
+        registry_directory=registry_directory,
+        urns_path=urns_path,
+        index=index,
+        structure_path=structure_path,
+        decisions_path=decisions_path,
+        spellings=spellings,
+        works=works,
+        equivalents_path=equivalents_path,
+        conditions_path=conditions_path,
+        corrections_path=corrections_path,
+    )
     check_repeats(plan)
     written: dict[str, int] = {}
     pruned: dict[str, list[Path]] = {}
@@ -1247,14 +1693,19 @@ def convert_work(work: Work, *, sourcetexts_root: Path | None = None,
     if do_register:
         register(lines, registry_directory)
     elif lines:
-        logger.warning("%d URN(s) are not registered; rerun with --register", len(lines))
+        logger.warning(
+            "%d URN(s) are not registered; rerun with --register", len(lines)
+        )
     coverage = check_plan(plan, project_directory)
     output_directory.mkdir(parents=True, exist_ok=True)
     (output_directory / f"sefaria_{work.key}_report.md").write_text(
-        report(plan, written, pruned, coverage), encoding="utf-8")
+        report(plan, written, pruned, coverage), encoding="utf-8"
+    )
     if coverage.missing or coverage.unresolved:
-        raise CoverageError(f"{work.key}: words of the source are in no file reachable from their leaf's place "
-                            f"({len(coverage.missing)} run(s)):\n" + coverage.report(transformed=False))
+        raise CoverageError(
+            f"{work.key}: words of the source are in no file reachable from their leaf's place "
+            f"({len(coverage.missing)} run(s)):\n" + coverage.report(transformed=False)
+        )
     return plan
 
 
@@ -1262,51 +1713,90 @@ class LeafNameError(ValueError):
     """An entry in the curated tables names a leaf that no work has."""
 
 
-def unknown_leaves(equivalents: Equivalents, conditions: Conditions, leaves: Collection[str]) -> list[str]:
+def unknown_leaves(
+    equivalents: Equivalents, conditions: Conditions, leaves: Collection[str]
+) -> list[str]:
     """The leaf names in the curated tables that are no work's leaf: a choice or join may name a
     section (the leaves under it), anything else a leaf. An entry naming a leaf the importer does
     not call so (Sefaria's key ``Korbanot (Israel)`` is the leaf ``(Israel:) Korbanot``) would
     otherwise never apply, and say nothing."""
     known = set(leaves)
-    sections = {path.rsplit(PATH_SEPARATOR, k)[0] for path in known for k in range(1, path.count(PATH_SEPARATOR) + 1)}
+    sections = {
+        path.rsplit(PATH_SEPARATOR, k)[0]
+        for path in known
+        for k in range(1, path.count(PATH_SEPARATOR) + 1)
+    }
     exact = {b.leaf for b in equivalents.borrowed} | conditions.named_leaves()
-    return sorted({name for name in equivalents.scopes() if name not in known and name not in sections}
-                  | {name for name in exact if name not in known})
+    return sorted(
+        {
+            name
+            for name in equivalents.scopes()
+            if name not in known and name not in sections
+        }
+        | {name for name in exact if name not in known}
+    )
 
 
-def check_leaf_names(works: Collection[Work], sourcetexts_root: Path | None = None,
-                     equivalents_path: Path | None = None, conditions_path: Path | None = None) -> None:
+def check_leaf_names(
+    works: Collection[Work],
+    sourcetexts_root: Path | None = None,
+    equivalents_path: Path | None = None,
+    conditions_path: Path | None = None,
+) -> None:
     """Raise :class:`LeafNameError` for a leaf name in the curated tables that no work has. Not
     checked unless every work's source is downloaded: a missing one's leaves would all be unknown."""
     leaves: set[str] = set()
     for work in works:
         directory = work.data_directory(sourcetexts_root)
         if not directory.is_dir():
-            logger.warning("%s is not downloaded; the curated tables' leaf names are not checked", work.key)
+            logger.warning(
+                "%s is not downloaded; the curated tables' leaf names are not checked",
+                work.key,
+            )
             return
         leaves |= {leaf.path for leaf in load_work_source(directory).leaves}
-    unknown = unknown_leaves(load_equivalents(equivalents_path) if equivalents_path else load_equivalents(),
-                             load_conditions(conditions_path) if conditions_path else load_conditions(), leaves)
+    unknown = unknown_leaves(
+        load_equivalents(equivalents_path) if equivalents_path else load_equivalents(),
+        load_conditions(conditions_path) if conditions_path else load_conditions(),
+        leaves,
+    )
     if unknown:
-        raise LeafNameError("leaf names in the curated tables that no work has:\n" + "\n".join(unknown))
+        raise LeafNameError(
+            "leaf names in the curated tables that no work has:\n" + "\n".join(unknown)
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--work", action="append", help="a key from works.yaml; repeatable. Default: all")
+    parser.add_argument(
+        "--work",
+        action="append",
+        help="a key from works.yaml; repeatable. Default: all",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument("--register", action="store_true", help="add new URNs to specs/urn_registry/")
+    parser.add_argument(
+        "--register", action="store_true", help="add new URNs to specs/urn_registry/"
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     check_leaf_names(load_works().values(), args.sourcetexts_root)
     for work in select_works(args.work):
-        plan = convert_work(work, sourcetexts_root=args.sourcetexts_root,
-                            project_directory=args.project_directory, do_register=args.register)
-        kinds = {k: sum(1 for r in plan.decisions.decided if r.kind == k) for k in ("existing", "new", "repeat", "variant")}
-        print(f"{work.key}: {len(plan.decisions.decided)} text(s) decided this run {kinds}; "
-              f"{len(plan.decisions.lapsed)} lapsed; report in "
-              f"{OUTPUT_DIRECTORY / f'sefaria_{work.key}_report.md'}")
+        plan = convert_work(
+            work,
+            sourcetexts_root=args.sourcetexts_root,
+            project_directory=args.project_directory,
+            do_register=args.register,
+        )
+        kinds = {
+            k: sum(1 for r in plan.decisions.decided if r.kind == k)
+            for k in ("existing", "new", "repeat", "variant")
+        }
+        print(
+            f"{work.key}: {len(plan.decisions.decided)} text(s) decided this run {kinds}; "
+            f"{len(plan.decisions.lapsed)} lapsed; report in "
+            f"{OUTPUT_DIRECTORY / f'sefaria_{work.key}_report.md'}"
+        )
     return 0
 
 

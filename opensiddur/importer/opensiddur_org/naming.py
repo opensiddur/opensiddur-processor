@@ -47,10 +47,38 @@ TITLE_LENGTH = 60
 #: The style guide's romanization, onto the table's (schema/JLPTEI-3.md#transliteration).
 #: Letters the table writes without a diacritic lose theirs when folded.
 _LETTERS = {
-    "ḥ": "ch", "Ḥ": "ch", "ẓ": "tz", "Ẓ": "tz", "ƙ": "kh", "Ƙ": "kh", "š": "sh", "Š": "sh",
-    "ḳ": "q", "Ḳ": "q", "ḇ": "v", "þ": "t", "Þ": "t", "ʝ": "j", "Ʝ": "j", "ß": "ss",
-    "æ": "ae", "Æ": "ae", "ø": "o", "Ø": "o", "ł": "l", "Ł": "l", "Ḇ": "v", "œ": "oe", "Œ": "oe",
-    "ð": "d", "Ð": "d", "đ": "d", "Đ": "d", "ı": "i", "ə": "e", "Ə": "e",
+    "ḥ": "ch",
+    "Ḥ": "ch",
+    "ẓ": "tz",
+    "Ẓ": "tz",
+    "ƙ": "kh",
+    "Ƙ": "kh",
+    "š": "sh",
+    "Š": "sh",
+    "ḳ": "q",
+    "Ḳ": "q",
+    "ḇ": "v",
+    "þ": "t",
+    "Þ": "t",
+    "ʝ": "j",
+    "Ʝ": "j",
+    "ß": "ss",
+    "æ": "ae",
+    "Æ": "ae",
+    "ø": "o",
+    "Ø": "o",
+    "ł": "l",
+    "Ł": "l",
+    "Ḇ": "v",
+    "œ": "oe",
+    "Œ": "oe",
+    "ð": "d",
+    "Ð": "d",
+    "đ": "d",
+    "Đ": "d",
+    "ı": "i",
+    "ə": "e",
+    "Ə": "e",
 }
 #: Marks for an aleph or an ayin, and apostrophes, which the table does not write.
 _DROPPED = "ʼʾʿʕ'’‘`ʻȝȜŋŊ"
@@ -60,16 +88,59 @@ _BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
 #: before an honorific ("…of the U.S. Senate: Rabbi Peter S. Berg").
 _TITLE_END = re.compile(
     r",|\s(?:by|von|par|por)\s|\s[–—]\s|:\s+(?=(?:rabbi|rebbe|kohenet|cantor|dr|rev)\b)",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 #: Words a name cut short must not end on.
-_DANGLING = frozenset({"a", "an", "the", "of", "on", "in", "at", "to", "for", "and", "or", "by",
-                       "with", "while", "from", "as", "de", "der", "die", "das", "la", "le"})
+_DANGLING = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "of",
+        "on",
+        "in",
+        "at",
+        "to",
+        "for",
+        "and",
+        "or",
+        "by",
+        "with",
+        "while",
+        "from",
+        "as",
+        "de",
+        "der",
+        "die",
+        "das",
+        "la",
+        "le",
+    }
+)
 
 #: Words before a name that are not part of it.
-_HONORIFICS = frozenset({
-    "rabbi", "rebbe", "reb", "r", "rav", "moreh", "kohenet", "cantor", "hazzan", "chazzan",
-    "dr", "rev", "phd", "ph", "d", "mr", "mrs", "ms",
-})
+_HONORIFICS = frozenset(
+    {
+        "rabbi",
+        "rebbe",
+        "reb",
+        "r",
+        "rav",
+        "moreh",
+        "kohenet",
+        "cantor",
+        "hazzan",
+        "chazzan",
+        "dr",
+        "rev",
+        "phd",
+        "ph",
+        "d",
+        "mr",
+        "mrs",
+        "ms",
+    }
+)
 #: Words after the first that make a name a patronymic or an epithet, so that its first word
 #: names the person: "Yosef ben Shlomo of Carcassonne".
 _PATRONYMIC = frozenset({"ben", "bar", "bat", "of"})
@@ -84,7 +155,9 @@ _CLAUSE = re.compile(r"[,()\[\];|–—]")
 #: "by" and who follows it, to the end of the clause.
 _BY = re.compile(r"\bby\s+(?P<who>.+)", re.IGNORECASE)
 #: "trans. Yehudis Fishman", with no "by".
-_TRANS_NAMED = re.compile(r"\btrans(?:lated|lation)?\.?\s+(?!by\b)(?P<who>.+)", re.IGNORECASE)
+_TRANS_NAMED = re.compile(
+    r"\btrans(?:lated|lation)?\.?\s+(?!by\b)(?P<who>.+)", re.IGNORECASE
+)
 #: Words that make a clause's "by" credit a translation: "a German translation of Maoz Tsur by
 #: Leopold Stein". Not "transliterated".
 _TRANSLATED = re.compile(r"\b(?:trans(?!lit)|adapt|interpret|render)", re.IGNORECASE)
@@ -112,7 +185,11 @@ def _joined(words: list[str], limit: int | None = None) -> str:
     "of" or "the"."""
     field = "_".join(words)
     if limit is not None and len(field) > limit:
-        field = field[: limit + 1].rsplit("_", 1)[0] if "_" in field[:limit] else field[:limit]
+        field = (
+            field[: limit + 1].rsplit("_", 1)[0]
+            if "_" in field[:limit]
+            else field[:limit]
+        )
         kept = field.split("_")
         while len(kept) > 1 and kept[-1] in _DANGLING:
             kept.pop()
@@ -124,7 +201,9 @@ def latin_title(post: Post) -> str | None:
     """The part of the post's title written in Latin letters, if any."""
     from opensiddur.importer.opensiddur_org.tei_builder import titles_by_language
 
-    return next((title for lang, title in titles_by_language(post) if lang == "en"), None)
+    return next(
+        (title for lang, title in titles_by_language(post) if lang == "en"), None
+    )
 
 
 #: A first letter whose shva the romanization elides, then an apostrophe: "l’Garesh", "Y’qar",
@@ -132,8 +211,10 @@ def latin_title(post: Post) -> str | None:
 #: (`legaresh`, `yeqar`, `tehorot`, `letzur`, `beaf`). French elides the same way ("l’instruction"),
 #: so a French post's title is not joined (:func:`title_words`).
 _CONSONANT = "BCDFGHJKLMNPQRSTVWXYZbcdfghjklmnpqrstvwxyzḤḥḲḳṬṭẒẓŠš"
-_ELIDED_SHVA = re.compile(rf"\b([{_CONSONANT}]|[SsCcKk]h|[Tt]z)['’ʼ‘](?=[^\W\d_])"
-                          r"|\b([BbKkLlMm])-(?=[^\W\d_])")
+_ELIDED_SHVA = re.compile(
+    rf"\b([{_CONSONANT}]|[SsCcKk]h|[Tt]z)['’ʼ‘](?=[^\W\d_])"
+    r"|\b([BbKkLlMm])-(?=[^\W\d_])"
+)
 #: A prefix written with a hyphen, "ha-Hodayah", "u-Netaneh", which the table joins to its word.
 _HYPHENED_PREFIX = re.compile(r"\b([Hh]a|[Ll][ai]|[Bb][ai]|[Mm]i|[Uu])-(?=[^\W\d_])")
 #: The prefixes a joined word may begin with, whose word is respelled by the list after them.
@@ -153,18 +234,23 @@ def respelled(word: str, variants: Mapping[str, str]) -> str:
     if word in variants:
         return variants[word]
     for prefix in _PREFIXES:
-        rest = word[len(prefix):]
+        rest = word[len(prefix) :]
         # A variant that only doubles a letter may, after a prefix, be another word: `sheelu`
         # is שְׁאֵלוּ, not she + אֵלּוּ.
-        if word.startswith(prefix) and rest in variants and re.sub(r"(.)\1", r"\1", variants[rest]) != rest:
+        if (
+            word.startswith(prefix)
+            and rest in variants
+            and re.sub(r"(.)\1", r"\1", variants[rest]) != rest
+        ):
             return prefix + variants[rest]
     return word
 
 
 def _french(post: Post) -> bool:
     """Whether the post is in French, by its languages (ISO 639-3) or its columns."""
-    return (any(code in ("fra", "fre") for code in post.languages)
-            or any(column.lang == "fr" for column in post.columns))
+    return any(code in ("fra", "fre") for code in post.languages) or any(
+        column.lang == "fr" for column in post.columns
+    )
 
 
 def title_words(post: Post, *, prefixes_joined: bool = False) -> list[str]:
@@ -197,11 +283,15 @@ def text_name(post: Post, variants: Mapping[str, str]) -> str:
     the spelling list (``specs/naming/spellings.yaml``), since a URN follows the table where a
     project title keeps the post's own romanization; then its author's name, since a new text
     on the site is someone's (``chanukah_wise``, not ``chanukah``)."""
-    name = _joined([respelled(word, variants) for word in title_words(post, prefixes_joined=True)],
-                   TITLE_LENGTH)
+    name = _joined(
+        [respelled(word, variants) for word in title_words(post, prefixes_joined=True)],
+        TITLE_LENGTH,
+    )
     # The author is respelled too: a URN is spelled by the table throughout, and the person's
     # own spelling stays in the registry's label and the credits (ibn Tsur -> `tzur`).
-    author = "_".join(variants.get(word, word) for word in original_author(post).split("_") if word)
+    author = "_".join(
+        variants.get(word, word) for word in original_author(post).split("_") if word
+    )
     return f"{name}_{author}" if author else name
 
 
@@ -216,7 +306,11 @@ def original_author(post: Post) -> str:
 
 def _name_words(name: str) -> list[str]:
     """A name's words, without honorifics or anything in brackets."""
-    words = [w for w in re.split(r"\s+", re.sub(r"[.,]", " ", _BRACKETED.sub(" ", name))) if w]
+    words = [
+        w
+        for w in re.split(r"\s+", re.sub(r"[.,]", " ", _BRACKETED.sub(" ", name)))
+        if w
+    ]
     return [w for w in words if fold(w) and "".join(fold(w)) not in _HONORIFICS]
 
 
@@ -234,9 +328,11 @@ def name_field(name: str) -> str:
     if not words:
         return ""
     lowered = [unicodedata.normalize("NFC", w).lower() for w in words]
-    patronymic = (any(w in _PATRONYMIC for w in lowered[1:])
-                  or any(w == "b" for w in lowered[1:-2])
-                  or (len(lowered) > 1 and bool(_LAST_EPITHET.match(lowered[-1]))))
+    patronymic = (
+        any(w in _PATRONYMIC for w in lowered[1:])
+        or any(w == "b" for w in lowered[1:-2])
+        or (len(lowered) > 1 and bool(_LAST_EPITHET.match(lowered[-1])))
+    )
     return _joined(fold(words[0] if patronymic else words[-1]))
 
 
@@ -246,9 +342,16 @@ def _named(post: Post) -> tuple[list[str], list[str]]:
     translators: list[str] = []
     others: list[str] = []
     for coauthor in post.coauthors:
-        if coauthor.name.lower() in PLACEHOLDER_SLUGS or coauthor.profile_slug in PLACEHOLDER_SLUGS:
+        if (
+            coauthor.name.lower() in PLACEHOLDER_SLUGS
+            or coauthor.profile_slug in PLACEHOLDER_SLUGS
+        ):
             continue
-        name = coauthor.name if fold(coauthor.name) else coauthor.profile_slug.replace("-", " ")
+        name = (
+            coauthor.name
+            if fold(coauthor.name)
+            else coauthor.profile_slug.replace("-", " ")
+        )
         role = role_key(coauthor.qualifier)
         if role is None:
             others.append(name)
@@ -264,7 +367,9 @@ def _credited(post: Post) -> tuple[list[str], list[str]]:
     for clause in _CLAUSE.split(latin_title(post) or ""):
         if match := _BY.search(clause):
             before = clause[: match.start()]
-            (translated if _TRANSLATED.search(before) else authored).append(match.group("who"))
+            (translated if _TRANSLATED.search(before) else authored).append(
+                match.group("who")
+            )
         elif match := _TRANS_NAMED.search(clause):
             translated.append(match.group("who"))
     return translated, authored
@@ -286,10 +391,15 @@ def author_field(post: Post, column: Column) -> str:
     translators, others = _named(post)
     translated, authored = _attributions(post)
     if column.role in TRANSLATION_ROLES:
-        chosen = ([n for n in translators if _in(n, translated + authored)][:1] or translators[:1]
-                  or [n for n in others if _in(n, translated)][:1])
+        chosen = (
+            [n for n in translators if _in(n, translated + authored)][:1]
+            or translators[:1]
+            or [n for n in others if _in(n, translated)][:1]
+        )
     else:
-        originals = [n for n in others if n not in translators and not _in(n, translated)]
+        originals = [
+            n for n in others if n not in translators and not _in(n, translated)
+        ]
         chosen = [n for n in originals if _in(n, authored)][:1] or originals[:1]
     return name_field(chosen[0]) if chosen else ""
 
@@ -358,7 +468,9 @@ def assign_project_ids(
             post_id = candidate.post.post_id
             pid = plain if candidate is keeper else f"{base}-{post_id}-{lang}"
             if not PROJECT_ID_RE.match(pid) or pid in used:
-                logger.warning("post %s: cannot be named %r; not converted", post_id, pid)
+                logger.warning(
+                    "post %s: cannot be named %r; not converted", post_id, pid
+                )
                 continue
             used.add(pid)
             ids[(post_id, candidate.column.key)] = pid

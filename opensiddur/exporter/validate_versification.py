@@ -43,8 +43,10 @@ VERSE_URN = re.compile(
 )
 
 #: Projects whose verse URNs must agree, and the numbering each edition follows.
-TANAKH_PROJECTS = tuple(NUMBERING_PROJECT[n] for n in
-                        (NUMBERING_LENINGRAD, NUMBERING_MASORAH, NUMBERING_COMMON))
+TANAKH_PROJECTS = tuple(
+    NUMBERING_PROJECT[n]
+    for n in (NUMBERING_LENINGRAD, NUMBERING_MASORAH, NUMBERING_COMMON)
+)
 _MASORAH_PROJECT = NUMBERING_PROJECT[NUMBERING_MASORAH]
 _COMMON_PROJECT = NUMBERING_PROJECT[NUMBERING_COMMON]
 
@@ -134,9 +136,7 @@ def _verse_urns(path: Path) -> list[tuple[str, int, int]]:
     for element in tree.getroot().xpath("//*[@corresp]"):
         match = VERSE_URN.match(element.get("corresp", ""))
         if match:
-            found.append(
-                (match["book"], int(match["chapter"]), int(match["verse"]))
-            )
+            found.append((match["book"], int(match["chapter"]), int(match["verse"])))
     return found
 
 
@@ -207,7 +207,9 @@ def validate_versification(
             # A verse only this project has is its own invention — in practice a verse
             # attributed to the wrong chapter — not something the others are missing.
             # Reporting it against them would blame two projects for one project's defect.
-            extra = sorted(v for v in mine if not any(v in other for other in elsewhere))
+            extra = sorted(
+                v for v in mine if not any(v in other for other in elsewhere)
+            )
             missing = sorted(
                 v
                 for v in set().union(*elsewhere) - mine
@@ -231,11 +233,15 @@ def validate_versification(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--project-directory", type=Path, default=PROJECT_DIRECTORY,
+        "--project-directory",
+        type=Path,
+        default=PROJECT_DIRECTORY,
         help="Directory holding the projects.",
     )
     parser.add_argument(
-        "--project", action="append", dest="projects",
+        "--project",
+        action="append",
+        dest="projects",
         help="Project to check; repeatable. Defaults to the Tanakh projects.",
     )
     args = parser.parse_args(argv)

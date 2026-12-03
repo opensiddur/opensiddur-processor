@@ -61,9 +61,7 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT_TEMPLATE = (
-    "OpenSiddur-Processor/1.0 (https://github.com/opensiddur/opensiddur-processor; {contact_email})"
-)
+USER_AGENT_TEMPLATE = "OpenSiddur-Processor/1.0 (https://github.com/opensiddur/opensiddur-processor; {contact_email})"
 CONTACT_EMAIL_ENV_VAR = "OPENSIDDUR_CONTACT_EMAIL"
 
 # Reserved placeholder domains (RFC 2606). An address here reaches nobody, so it
@@ -210,7 +208,9 @@ def normalize_title(title: str) -> str:
     return re.sub(r"\s+", " ", title.replace("_", " ")).strip()
 
 
-def batched(items: Sequence[Any], size: int = DEFAULT_BATCH_SIZE) -> Iterator[list[Any]]:
+def batched(
+    items: Sequence[Any], size: int = DEFAULT_BATCH_SIZE
+) -> Iterator[list[Any]]:
     """Split ``items`` into lists of at most ``size``."""
     if size < 1:
         raise ValueError("batch size must be at least 1")
@@ -436,9 +436,7 @@ def fetch_revisions(
             revision = page_revisions[0]
             content = None
             if include_content:
-                content = (
-                    revision.get("slots", {}).get("main", {}).get("content")
-                )
+                content = revision.get("slots", {}).get("main", {}).get("content")
             revisions[title] = RevisionInfo(
                 revid=revision["revid"],
                 timestamp=revision["timestamp"],
@@ -578,7 +576,9 @@ def find_transclusions(wikitext: str) -> list[tuple[str, str]]:
 def find_sections(wikitext: str) -> list[str]:
     """Every section label this wikitext defines, in order, deduplicated."""
     labels: list[str] = []
-    for quoted, single, bare in _SECTION_BEGIN_RE.findall(_strip_uninterpreted(wikitext)):
+    for quoted, single, bare in _SECTION_BEGIN_RE.findall(
+        _strip_uninterpreted(wikitext)
+    ):
         label = (quoted or single or bare).strip()
         if label and label not in labels:
             labels.append(label)

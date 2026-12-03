@@ -54,17 +54,23 @@ def birnbaum_siddur_source_text_directory(sourcetexts_root: Path | None = None) 
     return birnbaum_siddur_data_directory(sourcetexts_root) / "source" / "text"
 
 
-def birnbaum_siddur_source_credits_directory(sourcetexts_root: Path | None = None) -> Path:
+def birnbaum_siddur_source_credits_directory(
+    sourcetexts_root: Path | None = None,
+) -> Path:
     """Contributor credits for the mainspace source pages."""
     return birnbaum_siddur_data_directory(sourcetexts_root) / "source" / "credits"
 
 
-def birnbaum_siddur_external_text_directory(sourcetexts_root: Path | None = None) -> Path:
+def birnbaum_siddur_external_text_directory(
+    sourcetexts_root: Path | None = None,
+) -> Path:
     """Pages referenced from outside the siddur's own subtree."""
     return birnbaum_siddur_data_directory(sourcetexts_root) / "external" / "text"
 
 
-def birnbaum_siddur_external_credits_directory(sourcetexts_root: Path | None = None) -> Path:
+def birnbaum_siddur_external_credits_directory(
+    sourcetexts_root: Path | None = None,
+) -> Path:
     """Contributor credits for externally referenced pages."""
     return birnbaum_siddur_data_directory(sourcetexts_root) / "external" / "credits"
 
@@ -103,7 +109,9 @@ def birnbaum_siddur_ia_directory(sourcetexts_root: Path | None = None) -> Path:
     return birnbaum_siddur_data_directory(sourcetexts_root) / "ia"
 
 
-def birnbaum_siddur_ia_derivatives_directory(sourcetexts_root: Path | None = None) -> Path:
+def birnbaum_siddur_ia_derivatives_directory(
+    sourcetexts_root: Path | None = None,
+) -> Path:
     """Whole-book OCR derivatives as downloaded from the Internet Archive."""
     return birnbaum_siddur_ia_directory(sourcetexts_root) / "derivatives"
 
@@ -218,7 +226,9 @@ def _read_page(directory: Path, page_number: str | int, digits: int) -> Page | N
         return None
 
 
-def _read_credits(directory: Path, page_number: str | int, digits: int) -> list[str] | None:
+def _read_credits(
+    directory: Path, page_number: str | int, digits: int
+) -> list[str] | None:
     """Return the contributor names in a credits file, or None if absent."""
     page_num = int(page_number)
     path = directory / f"{page_num:0{digits}d}.txt"
@@ -229,17 +239,23 @@ def _read_credits(directory: Path, page_number: str | int, digits: int) -> list[
         return None
 
 
-def get_page(page_number: str | int, sourcetexts_root: Path | None = None) -> Page | None:
+def get_page(
+    page_number: str | int, sourcetexts_root: Path | None = None
+) -> Page | None:
     """Return the wikitext of the given Page, or None if it does not exist."""
     return _read_page(jps1917_text_directory(sourcetexts_root), page_number, 4)
 
 
-def get_credits(page_number: str | int, sourcetexts_root: Path | None = None) -> list[str] | None:
+def get_credits(
+    page_number: str | int, sourcetexts_root: Path | None = None
+) -> list[str] | None:
     """Return the credits of the given Page, or None if it does not exist."""
     return _read_credits(jps1917_credits_directory(sourcetexts_root), page_number, 4)
 
 
-def get_birnbaum_page(page_number: str | int, sourcetexts_root: Path | None = None) -> Page | None:
+def get_birnbaum_page(
+    page_number: str | int, sourcetexts_root: Path | None = None
+) -> Page | None:
     """Return the wikitext of the given Birnbaum page, or None if it does not exist."""
     return _read_page(birnbaum_siddur_text_directory(sourcetexts_root), page_number, 3)
 
@@ -248,7 +264,9 @@ def get_birnbaum_credits(
     page_number: str | int, sourcetexts_root: Path | None = None
 ) -> list[str] | None:
     """Return the credits of the given Birnbaum page, or None if it does not exist."""
-    return _read_credits(birnbaum_siddur_credits_directory(sourcetexts_root), page_number, 3)
+    return _read_credits(
+        birnbaum_siddur_credits_directory(sourcetexts_root), page_number, 3
+    )
 
 
 def get_birnbaum_en_page(
@@ -259,14 +277,18 @@ def get_birnbaum_en_page(
     Only about a third of the book's pages exist on en.wikisource, so None here is the
     common case rather than an error.
     """
-    return _read_page(birnbaum_siddur_en_text_directory(sourcetexts_root), page_number, 3)
+    return _read_page(
+        birnbaum_siddur_en_text_directory(sourcetexts_root), page_number, 3
+    )
 
 
 def get_birnbaum_en_credits(
     page_number: str | int, sourcetexts_root: Path | None = None
 ) -> list[str] | None:
     """Return the English Wikisource credits of the given scan page, or None."""
-    return _read_credits(birnbaum_siddur_en_credits_directory(sourcetexts_root), page_number, 3)
+    return _read_credits(
+        birnbaum_siddur_en_credits_directory(sourcetexts_root), page_number, 3
+    )
 
 
 def get_birnbaum_ia_ocr(
@@ -279,7 +301,9 @@ def get_birnbaum_ia_ocr(
     reading order; it is a provenance record, not usable prose, until segmentation
     separates the regions.
     """
-    return _read_page(birnbaum_siddur_ia_ocr_directory(sourcetexts_root), page_number, 3)
+    return _read_page(
+        birnbaum_siddur_ia_ocr_directory(sourcetexts_root), page_number, 3
+    )
 
 
 def opensiddur_org_data_directory(sourcetexts_root: Path | None = None) -> Path:

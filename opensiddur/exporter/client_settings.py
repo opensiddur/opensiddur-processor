@@ -53,25 +53,27 @@ from opensiddur.exporter.condition_eval import (
 from opensiddur.exporter.linear import ConditionalSettingEntry, LinearData
 
 #: Feature structures a device would answer from its clock and its location.
-CALENDAR_FS_TYPES: frozenset[str] = frozenset({
-    FS_GREGORIAN,
-    FS_TIME,
-    FS_LOCATION,
-    FS_ISRAEL,
-    FS_HEBREW_DATE,
-    FS_HEBREW_TIME,
-    FS_DAY_OF_WEEK,
-    FS_HOLIDAY,
-    FS_HOLIDAY_AGG,
-    FS_TORAH,
-    FS_SERVICE_TIME,
-    FS_HALLEL,
-    FS_MOTZAEI_SHABBAT,
-    FS_AVOT,
-    # Which day is Purim goes with the calendar, not the reader: an electronic book is
-    # compiled with it, so the celebrated day is known wherever the date is.
-    FS_PURIM_OBSERVANCE,
-})
+CALENDAR_FS_TYPES: frozenset[str] = frozenset(
+    {
+        FS_GREGORIAN,
+        FS_TIME,
+        FS_LOCATION,
+        FS_ISRAEL,
+        FS_HEBREW_DATE,
+        FS_HEBREW_TIME,
+        FS_DAY_OF_WEEK,
+        FS_HOLIDAY,
+        FS_HOLIDAY_AGG,
+        FS_TORAH,
+        FS_SERVICE_TIME,
+        FS_HALLEL,
+        FS_MOTZAEI_SHABBAT,
+        FS_AVOT,
+        # Which day is Purim goes with the calendar, not the reader: an electronic book is
+        # compiled with it, so the celebrated day is known wherever the date is.
+        FS_PURIM_OBSERVANCE,
+    }
+)
 
 
 def is_reader_supplied(fs_type: str) -> bool:
@@ -105,11 +107,19 @@ LAYERS = ("device", "defaults", "reader", "pinned")
 
 
 def derive_settings(
-    *, device: Settings | None = None, defaults: Settings | None = None,
-    reader: Settings | None = None, pinned: Settings | None = None,
+    *,
+    device: Settings | None = None,
+    defaults: Settings | None = None,
+    reader: Settings | None = None,
+    pinned: Settings | None = None,
 ) -> dict[tuple[str, str], Any]:
     """Every setting in force on the device, derived ones included, by (fs type, feature)."""
-    layers = {"device": device, "defaults": defaults, "reader": reader, "pinned": pinned}
+    layers = {
+        "device": device,
+        "defaults": defaults,
+        "reader": reader,
+        "pinned": pinned,
+    }
     return _derive(json.dumps([layers[name] or {} for name in LAYERS], sort_keys=True))
 
 
@@ -130,9 +140,15 @@ def _derive(key: str) -> dict[tuple[str, str], Any]:
         source = "init" if name in ("device", "defaults") else "declared"
         for fs_type, features in layer.items():
             for feature_name, value in features.items():
-                linear_data.conditional_settings.append(ConditionalSettingEntry(
-                    declare_id=f"{name}:{fs_type}:{feature_name}", fs_type=fs_type,
-                    feature_name=feature_name, value=value_from_json(value), source=source))
+                linear_data.conditional_settings.append(
+                    ConditionalSettingEntry(
+                        declare_id=f"{name}:{fs_type}:{feature_name}",
+                        fs_type=fs_type,
+                        feature_name=feature_name,
+                        value=value_from_json(value),
+                        source=source,
+                    )
+                )
     # A date without a place is the device's ordinary state until the reader gives one, not a
     # mistake in a settings file to warn of.
     disabled = _derived_settings_logger.disabled
@@ -141,8 +157,10 @@ def _derive(key: str) -> dict[tuple[str, str], Any]:
         recalculate_derived_settings(linear_data, trigger=SettingChangeTrigger.INIT)
     finally:
         _derived_settings_logger.disabled = disabled
-    return {(entry.fs_type, entry.feature_name): entry.value
-            for entry in linear_data.conditional_settings}
+    return {
+        (entry.fs_type, entry.feature_name): entry.value
+        for entry in linear_data.conditional_settings
+    }
 
 
 class _Active:
@@ -174,11 +192,16 @@ def resolve(
     layers = {"device": device, "defaults": defaults, "reader": reader}
     if _has_twilight(pinned):
         ending, starting = (
-            evaluate_condition(condition, _Active(derive_settings(
-                **layers, pinned=_pinned_on_day(pinned, day))))
-            for day in (0, 1))
+            evaluate_condition(
+                condition,
+                _Active(derive_settings(**layers, pinned=_pinned_on_day(pinned, day))),
+            )
+            for day in (0, 1)
+        )
         return ending if ending == starting else TriState.UNDEFINED
-    return evaluate_condition(condition, _Active(derive_settings(**layers, pinned=pinned)))
+    return evaluate_condition(
+        condition, _Active(derive_settings(**layers, pinned=pinned))
+    )
 
 
 def _is_twilight(encoded: Any) -> bool:
@@ -186,13 +209,19 @@ def _is_twilight(encoded: Any) -> bool:
 
 
 def _has_twilight(settings: Settings) -> bool:
-    return any(_is_twilight(value) for features in settings.values() for value in features.values())
+    return any(
+        _is_twilight(value)
+        for features in settings.values()
+        for value in features.values()
+    )
 
 
 def _pinned_on_day(settings: Settings, day: int) -> Settings:
     """Pinned settings as they stand on the ending day (0) or the starting day (1)."""
     return {
-        fs_type: {name: value["twilight"][day] if _is_twilight(value) else value
-                  for name, value in features.items()}
+        fs_type: {
+            name: value["twilight"][day] if _is_twilight(value) else value
+            for name, value in features.items()
+        }
         for fs_type, features in settings.items()
     }

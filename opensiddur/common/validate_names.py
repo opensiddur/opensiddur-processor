@@ -59,7 +59,9 @@ FILE_STEM_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 # The URNs whose path components are names: a text, an instruction or a notes set. Read up to
 # the end of the attribute value or to whitespace, so that a malformed component --
 # `(mincha,_traditional)` -- is read whole and reported rather than cut short.
-_URN_IN_TEXT = re.compile(re.escape(SCHEME) + r"(?P<type>text|instruction|notes):[^\s\"'<>]+")
+_URN_IN_TEXT = re.compile(
+    re.escape(SCHEME) + r"(?P<type>text|instruction|notes):[^\s\"'<>]+"
+)
 
 # Punctuation that ends a sentence rather than a URN, when a URN is cited in prose.
 _TRAILING_PUNCTUATION = ".,;:"
@@ -82,10 +84,14 @@ def load_spellings(path: Path = SPELLINGS_FILE) -> Spellings:
     variants = dict(data.get("variants") or {})
     for variant, standard in variants.items():
         if variant in exceptions:
-            raise ValueError(f"{path}: {variant!r} is both a common spelling and a variant")
+            raise ValueError(
+                f"{path}: {variant!r} is both a common spelling and a variant"
+            )
         if standard in variants:
-            raise ValueError(f"{path}: {variant!r} maps to {standard!r}, which is itself a "
-                             "variant; map it to the standard spelling directly")
+            raise ValueError(
+                f"{path}: {variant!r} maps to {standard!r}, which is itself a "
+                "variant; map it to the standard spelling directly"
+            )
         if variant == standard:
             raise ValueError(f"{path}: {variant!r} is listed as a variant of itself")
     return Spellings(exceptions, variants)
@@ -100,13 +106,17 @@ def respell(name: str, spellings: Spellings | None = None) -> str:
 
 #: A text, instruction or notes URN's path: what respell_urns respells. The project and fragment
 #: are not.
-URN_PATH = re.compile(re.escape(SCHEME) + r"((?:text:[a-z_]+:|instruction:|notes:))([^\s\"'<>@#]+)")
+URN_PATH = re.compile(
+    re.escape(SCHEME) + r"((?:text:[a-z_]+:|instruction:|notes:))([^\s\"'<>@#]+)"
+)
 
 
 def respell_urns(text: str, spellings: Spellings | None = None) -> str:
     """``text`` with the path of every text, instruction or notes URN in it respelled."""
     spellings = spellings or load_spellings()
-    return URN_PATH.sub(lambda m: SCHEME + m.group(1) + respell(m.group(2), spellings), text)
+    return URN_PATH.sub(
+        lambda m: SCHEME + m.group(1) + respell(m.group(2), spellings), text
+    )
 
 
 def words(name: str) -> Iterator[str]:
@@ -119,8 +129,10 @@ def words(name: str) -> Iterator[str]:
 def project_id_problem(name: str, language: str | None) -> str | None:
     """Why ``name`` is not a project identifier for a project in ``language``, or None."""
     if not PROJECT_ID_RE.match(name):
-        return ("not a project identifier: lowercase <title>-<author>-<date>-<lang>, fields "
-                "joined by '-' and words by '_'")
+        return (
+            "not a project identifier: lowercase <title>-<author>-<date>-<lang>, fields "
+            "joined by '-' and words by '_'"
+        )
     if language is None:
         return "has no language to end with: its index.xml has no xml:lang"
     suffix = language.lower()
@@ -160,7 +172,7 @@ def urn_paths(text: str) -> Iterator[str]:
 
     for match in _URN_IN_TEXT.finditer(text):
         urn = match.group(0)
-        if text[match.end():match.end() + 1].isspace() or match.end() == len(text):
+        if text[match.end() : match.end() + 1].isspace() or match.end() == len(text):
             urn = _strip_prose_punctuation(urn)
         urn, _ = split_project(urn.split("#", 1)[0])
         try:
@@ -171,7 +183,7 @@ def urn_paths(text: str) -> Iterator[str]:
         # text:<namespace>:<path>, but instruction:<path>
         skip = 2 if match.group("type") == "text" else 1
         for one in (start, end) if end else (start,):
-            parts = one[len(SCHEME):].split(":", skip)
+            parts = one[len(SCHEME) :].split(":", skip)
             if len(parts) == skip + 1:
                 yield parts[skip]
 
@@ -202,11 +214,19 @@ class _Findings:
 
     def problems(self, where: str, what: str) -> Iterator[Problem]:
         for component, places in sorted(self.malformed.items()):
-            yield Problem(ERROR, f"{what} {component!r} is not lowercase ASCII words joined by "
-                                 f"'_' ({_places(places)})", where)
+            yield Problem(
+                ERROR,
+                f"{what} {component!r} is not lowercase ASCII words joined by "
+                f"'_' ({_places(places)})",
+                where,
+            )
         for word, places in sorted(self.variants.items()):
-            yield Problem(ERROR, f"{word!r} should be spelled "
-                                 f"{self.spellings.variants[word]!r} ({_places(places)})", where)
+            yield Problem(
+                ERROR,
+                f"{word!r} should be spelled "
+                f"{self.spellings.variants[word]!r} ({_places(places)})",
+                where,
+            )
 
 
 def _places(places: list[str]) -> str:
@@ -216,11 +236,14 @@ def _places(places: list[str]) -> str:
     return f"{len(places)} use(s): {shown}{more}"
 
 
-def check_project(project_path: Path, spellings: Spellings, *,
-                  names_only: bool = False) -> Iterator[Problem]:
+def check_project(
+    project_path: Path, spellings: Spellings, *, names_only: bool = False
+) -> Iterator[Problem]:
     """Every naming problem in one project directory; with ``names_only``, only its name's."""
     project = project_path.name
-    if (reason := project_id_problem(project, project_language(project_path))) is not None:
+    if (
+        reason := project_id_problem(project, project_language(project_path))
+    ) is not None:
         yield Problem(ERROR, f"project {project!r} {reason}", project)
     if names_only:
         return
@@ -235,12 +258,19 @@ def check_project(project_path: Path, spellings: Spellings, *,
     yield from urns.problems(project, "URN component")
 
 
-def check_projects(project_directory: Path, spellings: Spellings,
-                   projects: Iterable[str] | None = None, *,
-                   names_only: bool = False) -> Iterator[Problem]:
+def check_projects(
+    project_directory: Path,
+    spellings: Spellings,
+    projects: Iterable[str] | None = None,
+    *,
+    names_only: bool = False,
+) -> Iterator[Problem]:
     directory = Path(project_directory)
-    names = list(projects) if projects else sorted(
-        p.name for p in directory.iterdir() if p.is_dir())
+    names = (
+        list(projects)
+        if projects
+        else sorted(p.name for p in directory.iterdir() if p.is_dir())
+    )
     for name in names:
         project_path = directory / name
         if not project_path.is_dir():
@@ -265,11 +295,16 @@ def check_settings(settings_directory: Path) -> Iterator[Problem]:
         if not project:
             continue  # a settings file with no book is books --check's to report
         if path.parent.name != project:
-            yield Problem(ERROR, f"builds {project!r}, so it belongs in {project}/{path.name}",
-                          where)
+            yield Problem(
+                ERROR,
+                f"builds {project!r}, so it belongs in {project}/{path.name}",
+                where,
+            )
 
 
-def check_registry(registry_directory: Path | None, spellings: Spellings) -> Iterator[Problem]:
+def check_registry(
+    registry_directory: Path | None, spellings: Spellings
+) -> Iterator[Problem]:
     """Every URN the registry records, alias or not, is spelled by the table.
 
     An alias is a name being retired, so its misspellings are expected; it is the canonical
@@ -300,12 +335,16 @@ def validate(
     the URNs or the registry.
     """
     spellings = spellings or load_spellings()
-    problems = list(check_projects(project_directory, spellings, projects, names_only=names_only))
+    problems = list(
+        check_projects(project_directory, spellings, projects, names_only=names_only)
+    )
     if settings_directory is not None:
         if Path(settings_directory).is_dir():
             problems.extend(check_settings(settings_directory))
         else:
-            problems.append(Problem(WARNING, f"no settings directory at {settings_directory}"))
+            problems.append(
+                Problem(WARNING, f"no settings directory at {settings_directory}")
+            )
     if registry_directory is not None and not names_only:
         try:
             problems.extend(check_registry(registry_directory, spellings))
@@ -317,22 +356,50 @@ def validate(
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("projects", nargs="*", help="Check only these projects. Default: all.")
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY,
-                        help="Base directory containing project subdirectories.")
-    parser.add_argument("--settings-directory", type=Path, default=SETTINGS_DIRECTORY,
-                        help="Directory of book settings files (<project>/<variant>.yaml).")
-    parser.add_argument("--registry", type=Path, default=REGISTRY_DIRECTORY,
-                        help="URN registry directory.")
-    parser.add_argument("--spellings", type=Path, default=SPELLINGS_FILE,
-                        help="Common spellings and known variants.")
-    parser.add_argument("--no-settings", action="store_true", help="Skip the settings check.")
-    parser.add_argument("--no-registry", action="store_true", help="Skip the registry check.")
-    parser.add_argument("--names-only", action="store_true",
-                        help="Check only project names and where settings files are, not file "
-                             "names, URNs or the registry.")
-    parser.add_argument("--check", action="store_true",
-                        help="Exit non-zero if anything is wrong. For CI.")
+    parser.add_argument(
+        "projects", nargs="*", help="Check only these projects. Default: all."
+    )
+    parser.add_argument(
+        "--project-directory",
+        type=Path,
+        default=PROJECT_DIRECTORY,
+        help="Base directory containing project subdirectories.",
+    )
+    parser.add_argument(
+        "--settings-directory",
+        type=Path,
+        default=SETTINGS_DIRECTORY,
+        help="Directory of book settings files (<project>/<variant>.yaml).",
+    )
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=REGISTRY_DIRECTORY,
+        help="URN registry directory.",
+    )
+    parser.add_argument(
+        "--spellings",
+        type=Path,
+        default=SPELLINGS_FILE,
+        help="Common spellings and known variants.",
+    )
+    parser.add_argument(
+        "--no-settings", action="store_true", help="Skip the settings check."
+    )
+    parser.add_argument(
+        "--no-registry", action="store_true", help="Skip the registry check."
+    )
+    parser.add_argument(
+        "--names-only",
+        action="store_true",
+        help="Check only project names and where settings files are, not file "
+        "names, URNs or the registry.",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit non-zero if anything is wrong. For CI.",
+    )
     args = parser.parse_args(argv)
 
     try:

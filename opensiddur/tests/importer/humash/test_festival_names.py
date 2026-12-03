@@ -27,7 +27,7 @@ class TestHebrewName(unittest.TestCase):
         self.assertEqual(hebrew_name("Chanukah Day 3"), "חֲנֻכָּה יוֹם ג׳")
 
     def test_the_longer_occasion_wins_over_the_shorter_one(self):
-        """"Shabbat Rosh Chodesh Chanukah" is its own reading, not Rosh Chodesh."""
+        """ "Shabbat Rosh Chodesh Chanukah" is its own reading, not Rosh Chodesh."""
         self.assertEqual(
             hebrew_name("Shabbat Rosh Chodesh Chanukah"), "שַׁבָּת רֹאשׁ חֹדֶשׁ חֲנֻכָּה"
         )
@@ -42,15 +42,23 @@ class TestHebrewName(unittest.TestCase):
         )
 
     def test_a_parshah_named_inside_a_qualifier(self):
-        self.assertEqual(hebrew_name("Shabbat Shuva (with Ha'azinu)"), "שַׁבָּת שׁוּבָה (עִם הַאֲזִינוּ)")
+        self.assertEqual(
+            hebrew_name("Shabbat Shuva (with Ha'azinu)"), "שַׁבָּת שׁוּבָה (עִם הַאֲזִינוּ)"
+        )
 
     def test_an_unknown_occasion_keeps_its_english_and_warns(self):
-        with self.assertLogs("opensiddur.importer.humash.festival_names", logging.WARNING):
+        with self.assertLogs(
+            "opensiddur.importer.humash.festival_names", logging.WARNING
+        ):
             self.assertEqual(hebrew_name("Feast of Something"), "Feast of Something")
 
     def test_an_unknown_qualifier_keeps_its_english_and_warns(self):
-        with self.assertLogs("opensiddur.importer.humash.festival_names", logging.WARNING):
-            self.assertEqual(hebrew_name("Purim (in a leap year)"), "פּוּרִים (in a leap year)")
+        with self.assertLogs(
+            "opensiddur.importer.humash.festival_names", logging.WARNING
+        ):
+            self.assertEqual(
+                hebrew_name("Purim (in a leap year)"), "פּוּרִים (in a leap year)"
+            )
 
     def test_no_hebrew_title_contains_latin_letters(self):
         for name in (

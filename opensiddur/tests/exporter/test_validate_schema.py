@@ -80,7 +80,7 @@ RANGED_TARGET_END_DOC = VALID_DOC.replace(
     ' targetEnd="urn:x-opensiddur:test:doc2/2-3"/></tei:body>',
 )
 
-MALFORMED_DOC = "<tei:TEI xmlns:tei=\"http://www.tei-c.org/ns/1.0\"><tei:text>"
+MALFORMED_DOC = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"><tei:text>'
 
 
 def _write(base: Path, project: str, filename: str, content: str) -> Path:
@@ -138,14 +138,18 @@ class TestIterTargetFiles(unittest.TestCase):
             base = Path(td)
             a = _write(base, "proj1", "a.xml", VALID_DOC)
             _write(base, "proj2", "b.xml", VALID_DOC)
-            files, skipped = iter_target_files(project_directory=base, projects=["proj1"])
+            files, skipped = iter_target_files(
+                project_directory=base, projects=["proj1"]
+            )
             self.assertEqual(files, [a])
             self.assertEqual(skipped, [])
 
     def test_missing_project_is_skipped_not_an_error(self):
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
-            files, skipped = iter_target_files(project_directory=base, projects=["gone"])
+            files, skipped = iter_target_files(
+                project_directory=base, projects=["gone"]
+            )
             self.assertEqual(files, [])
             self.assertEqual(skipped, ["gone"])
 
@@ -347,7 +351,9 @@ class TestValidationCache(unittest.TestCase):
 
     def test_deleted_file_is_pruned(self):
         a = _write(self.base, "proj", "a.xml", VALID_DOC)
-        b = _write(self.base, "proj", "b.xml", VALID_DOC.replace("Test verse one.", "Other."))
+        b = _write(
+            self.base, "proj", "b.xml", VALID_DOC.replace("Test verse one.", "Other.")
+        )
         self._run()
         b_hash = _file_hash(b)
         self.assertIn(b_hash, self._stored()["valid"])
@@ -358,7 +364,9 @@ class TestValidationCache(unittest.TestCase):
     def test_unvalidated_projects_are_kept(self):
         """A run over one project must not drop the cached results for the others."""
         _write(self.base, "proj1", "a.xml", VALID_DOC)
-        other = _write(self.base, "proj2", "b.xml", VALID_DOC.replace("Test verse one.", "Other."))
+        other = _write(
+            self.base, "proj2", "b.xml", VALID_DOC.replace("Test verse one.", "Other.")
+        )
         self._run()
         self._run(projects=["proj1"])
         self.assertIn(_file_hash(other), self._stored()["valid"])
@@ -366,9 +374,12 @@ class TestValidationCache(unittest.TestCase):
     def test_main_reports_cached_files(self):
         _write(self.base, "proj", "a.xml", VALID_DOC)
         argv = [
-            "--project-directory", str(self.base),
-            "--repo-root", str(self.base),
-            "--cache", str(self.cache_path),
+            "--project-directory",
+            str(self.base),
+            "--repo-root",
+            str(self.base),
+            "--cache",
+            str(self.cache_path),
             "-v",
         ]
         with redirect_stdout(io.StringIO()):
@@ -384,11 +395,11 @@ class TestValidationCache(unittest.TestCase):
 class TestSchemaFingerprint(unittest.TestCase):
     RNG = (
         '<grammar xmlns="http://relaxng.org/ns/structure/1.0">'
-        "<!-- generated %s --><start><element name=\"a\"><text/></element></start></grammar>"
+        '<!-- generated %s --><start><element name="a"><text/></element></start></grammar>'
     )
     XSLT = (
         '<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0">'
-        "<!-- %s --><xsl:template match=\"/\"/></xsl:stylesheet>"
+        '<!-- %s --><xsl:template match="/"/></xsl:stylesheet>'
     )
 
     def _fingerprint(self, rng: str, xslt: str) -> str:

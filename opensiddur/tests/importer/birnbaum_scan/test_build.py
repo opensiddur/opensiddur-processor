@@ -23,8 +23,10 @@ NS = {"tei": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jl
 
 #: A fragment on its own has no namespace declarations, so parsing one means supplying
 #: them. The writers only ever emit fragments into `document`, which does declare them.
-WRAPPER = ('<root xmlns:tei="http://www.tei-c.org/ns/1.0" '
-           'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">%s</root>')
+WRAPPER = (
+    '<root xmlns:tei="http://www.tei-c.org/ns/1.0" '
+    'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">%s</root>'
+)
 
 
 def fragment(text: str):
@@ -32,7 +34,6 @@ def fragment(text: str):
 
 
 class TestPageBreak(unittest.TestCase):
-
     def test_deep_links_to_the_leaf_the_page_falls_on(self):
         element = fragment(common.pb("81", sigil=common.SIGIL_AMIDAH))[0]
         self.assertEqual(element.tag, "{%s}pb" % NS["tei"])
@@ -84,6 +85,7 @@ class TestLeafMappingAgainstTheData(unittest.TestCase):
                     from opensiddur.importer.birnbaum_siddur.correspondence import (
                         DIRECT_SCAN_NUMBERS,
                     )
+
                     self.assertEqual(DIRECT_SCAN_NUMBERS.get(scan_page), str(printed))
                     self.assertEqual(common.leaf(printed), scan_page - 1)
                     continue
@@ -101,10 +103,16 @@ class TestLeafMappingAgainstTheData(unittest.TestCase):
 
 
 class TestHeader(unittest.TestCase):
-
     def _header(self, **overrides):
-        kw = dict(title_he="כותרת", title_en="Title", urn="urn:x-opensiddur:text:prayer:x",
-                  project="test_project", first=1, last=2, lang="he")
+        kw = dict(
+            title_he="כותרת",
+            title_en="Title",
+            urn="urn:x-opensiddur:text:prayer:x",
+            project="test_project",
+            first=1,
+            last=2,
+            lang="he",
+        )
         kw.update(overrides)
         return fragment(common.header(**kw))[0]
 
@@ -115,8 +123,10 @@ class TestHeader(unittest.TestCase):
 
     def test_points_at_the_project_source_bibl_with_a_page_range(self):
         header = self._header(first=81, last=97)
-        self.assertEqual(header.find(".//tei:bibl/tei:ptr", NS).get("target"),
-                         "/test_project/index#project_source_bibl")
+        self.assertEqual(
+            header.find(".//tei:bibl/tei:ptr", NS).get("target"),
+            "/test_project/index#project_source_bibl",
+        )
         scope = header.find(".//tei:biblScope", NS)
         self.assertEqual((scope.get("from"), scope.get("to")), ("81", "97"))
 
@@ -126,14 +136,20 @@ class TestHeader(unittest.TestCase):
 
     def test_a_hebrew_title_takes_an_english_one_as_its_alternate(self):
         titles = self._header().findall(".//tei:titleStmt/tei:title", NS)
-        self.assertEqual([(t.get("type"), t.get("{http://www.w3.org/XML/1998/namespace}lang"))
-                          for t in titles],
-                         [("main", "he"), ("alt", "en")])
+        self.assertEqual(
+            [
+                (t.get("type"), t.get("{http://www.w3.org/XML/1998/namespace}lang"))
+                for t in titles
+            ],
+            [("main", "he"), ("alt", "en")],
+        )
 
     def test_an_english_only_file_titles_itself_in_english(self):
         titles = self._header(title_he="").findall(".//tei:titleStmt/tei:title", NS)
         self.assertEqual(len(titles), 1)
-        self.assertEqual(titles[0].get("{http://www.w3.org/XML/1998/namespace}lang"), "en")
+        self.assertEqual(
+            titles[0].get("{http://www.w3.org/XML/1998/namespace}lang"), "en"
+        )
 
     def test_birnbaum_is_not_credited_as_a_contributor(self):
         """A respStmt records who digitised a text; he is the author of the one digitised."""
@@ -142,11 +158,17 @@ class TestHeader(unittest.TestCase):
 
 
 class TestDocument(unittest.TestCase):
-
     def test_wraps_a_body_in_a_tei_document_in_the_given_language(self):
         text = common.document(
-            body="<tei:div/>", lang="en", title_he="", title_en="T",
-            urn="urn:x-opensiddur:text:prayer:x", project="p", first=1, last=1)
+            body="<tei:div/>",
+            lang="en",
+            title_he="",
+            title_en="T",
+            urn="urn:x-opensiddur:text:prayer:x",
+            project="p",
+            first=1,
+            last=1,
+        )
         root = etree.fromstring(text.encode("utf-8"))
         self.assertEqual(root.tag, "{%s}TEI" % NS["tei"])
         self.assertEqual(root.get("{http://www.w3.org/XML/1998/namespace}lang"), "en")
@@ -154,7 +176,6 @@ class TestDocument(unittest.TestCase):
 
 
 class TestConditional(unittest.TestCase):
-
     def test_standard_ten_days_instruction_is_attached_to_the_calendar_condition(self):
         element = fragment(common.ten_days_addition("ten_days"))[0]
         note = element.find("tei:note", NS)
@@ -167,19 +188,24 @@ class TestConditional(unittest.TestCase):
         self.assertEqual(feature.find("tei:binary", NS).get("value"), "true")
 
     def test_states_the_rubric_the_edition_prints_and_the_test_it_stands_for(self):
-        element = fragment(common.cond(
-            "c1", note="On a fast day add:",
-            fs=common.feature(common.AGG, "taanit")))[0]
+        element = fragment(
+            common.cond(
+                "c1", note="On a fast day add:", fs=common.feature(common.AGG, "taanit")
+            )
+        )[0]
         self.assertEqual(element.get("{http://www.w3.org/XML/1998/namespace}id"), "c1")
         note = element.find("tei:note", NS)
-        self.assertEqual((note.get("type"), note.text), ("instruction", "On a fast day add:"))
+        self.assertEqual(
+            (note.get("type"), note.text), ("instruction", "On a fast day add:")
+        )
         feature = element.find("tei:fs/tei:f", NS)
         self.assertEqual(feature.get("name"), "taanit")
         self.assertEqual(feature.find("tei:binary", NS).get("value"), "true")
 
     def test_a_negated_condition_wraps_its_test_in_j_none(self):
-        element = fragment(common.cond(
-            "c2", fs=common.feature(common.HOL, "shabbat"), negate=True))[0]
+        element = fragment(
+            common.cond("c2", fs=common.feature(common.HOL, "shabbat"), negate=True)
+        )[0]
         self.assertEqual(len(element.findall("j:none/tei:fs", NS)), 1)
         self.assertIsNone(element.find("tei:fs", NS))
 
@@ -193,14 +219,14 @@ class TestConditional(unittest.TestCase):
         self.assertEqual(element.get("target"), "#c1")
 
     def test_a_feature_can_carry_a_value_other_than_a_binary(self):
-        element = fragment(common.feature(
-            common.HOL, "hanukkah", '<tei:numeric value="1" max="8"/>'))[0]
+        element = fragment(
+            common.feature(common.HOL, "hanukkah", '<tei:numeric value="1" max="8"/>')
+        )[0]
         numeric = element.find("tei:f/tei:numeric", NS)
         self.assertEqual((numeric.get("value"), numeric.get("max")), ("1", "8"))
 
 
 class TestWrite(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -227,8 +253,10 @@ class TestUnitAssembly(unittest.TestCase):
         shaharit alone would leave every other service's readings standing."""
         declaration = fragment(self.build_he.declaration())[0]
         service = declaration.find("tei:fs[@type='%s']" % common.SERVICE, NS)
-        values = {f.get("name"): f.find("tei:binary", NS).get("value")
-                  for f in service.findall("tei:f", NS)}
+        values = {
+            f.get("name"): f.find("tei:binary", NS).get("value")
+            for f in service.findall("tei:f", NS)
+        }
         self.assertEqual(values.pop("shaharit"), "true")
         self.assertTrue(values)
         self.assertEqual(set(values.values()), {"false"})
@@ -239,8 +267,10 @@ class TestUnitAssembly(unittest.TestCase):
         repeating that here would file the page under weekdays."""
         declaration = fragment(self.build_he.declaration_yeladim())[0]
         service = declaration.find("tei:fs[@type='%s']" % common.SERVICE, NS)
-        values = {f.get("name"): f.find("tei:binary", NS).get("value")
-                  for f in service.findall("tei:f", NS)}
+        values = {
+            f.get("name"): f.find("tei:binary", NS).get("value")
+            for f in service.findall("tei:f", NS)
+        }
         self.assertEqual(values.pop("shaharit"), "true")
         self.assertEqual(set(values.values()), {"false"})
         self.assertIsNone(declaration.find("tei:fs[@type='%s']" % common.AGG, NS))
@@ -249,10 +279,15 @@ class TestUnitAssembly(unittest.TestCase):
         """The Amidah's headings are English on both sides because that is what the print
         does. This unit's are not: the Hebrew page heads it in Hebrew."""
         heads = {}
-        for build, project in ((self.build_he, common.PROJECT_HE),
-                               (self.build_en, common.PROJECT_EN)):
-            body = fragment(self.build_he.unit_body_yeladim(
-                self.build_he.YELADIM_HEAD[project], build.BY_NAME))[0]
+        for build, project in (
+            (self.build_he, common.PROJECT_HE),
+            (self.build_en, common.PROJECT_EN),
+        ):
+            body = fragment(
+                self.build_he.unit_body_yeladim(
+                    self.build_he.YELADIM_HEAD[project], build.BY_NAME
+                )
+            )[0]
             head = body.find("tei:head", NS)
             heads[project] = head.get("{http://www.w3.org/XML/1998/namespace}lang")
         self.assertEqual(heads, {common.PROJECT_HE: "he", common.PROJECT_EN: "en"})
@@ -264,15 +299,20 @@ class TestUnitAssembly(unittest.TestCase):
         Only `text:` URNs name texts and so only they have to be unique. An
         `instruction:` URN names a role label -- "Reader" -- and the whole point of it is
         to be reused wherever that label is printed."""
-        for build, project in ((self.build_he, common.PROJECT_HE),
-                               (self.build_en, common.PROJECT_EN)):
+        for build, project in (
+            (self.build_he, common.PROJECT_HE),
+            (self.build_en, common.PROJECT_EN),
+        ):
             with self.subTest(project=project):
                 emitted = []
                 for prayer in build.PRAYERS:
-                    emitted += [element.get("corresp") for element
-                                in fragment(prayer["body"]).iter()
-                                if (element.get("corresp") or "").startswith(
-                                    "urn:x-opensiddur:text:")]
+                    emitted += [
+                        element.get("corresp")
+                        for element in fragment(prayer["body"]).iter()
+                        if (element.get("corresp") or "").startswith(
+                            "urn:x-opensiddur:text:"
+                        )
+                    ]
                 duplicated = sorted({u for u in emitted if emitted.count(u) > 1})
                 self.assertEqual(duplicated, [])
 
@@ -280,47 +320,64 @@ class TestUnitAssembly(unittest.TestCase):
         for build in (self.build_he, self.build_en):
             with self.subTest(build=build.__name__):
                 body = fragment(build.unit_body())[0]
-                targets = [t.get("target")
-                           for t in body.findall(".//j:transclude", NS)]
+                targets = [t.get("target") for t in body.findall(".//j:transclude", NS)]
                 expected = [build.BY_NAME[name]["urn"] for name in self.build_he.ORDER]
-                self.assertEqual(targets[:len(expected)], expected)
-                self.assertEqual(len(targets), len(expected) + 1,
-                                 "the abridged Amidah follows the ordered prayers")
+                self.assertEqual(targets[: len(expected)], expected)
+                self.assertEqual(
+                    len(targets),
+                    len(expected) + 1,
+                    "the abridged Amidah follows the ordered prayers",
+                )
                 self.assertEqual(len(set(targets)), len(targets))
 
     def test_the_two_projects_transclude_the_same_urns(self):
         """Identical URNs under two project ids is what aligns the columns."""
+
         def targets(build):
-            return [t.get("target")
-                    for t in fragment(build.unit_body())[0].findall(".//j:transclude", NS)]
+            return [
+                t.get("target")
+                for t in fragment(build.unit_body())[0].findall(".//j:transclude", NS)
+            ]
 
         self.assertEqual(targets(self.build_he), targets(self.build_en))
 
     def test_the_two_projects_hold_the_same_units_in_the_book_s_order(self):
         """The units stand in the order the book prints them, and a unit cannot exist on
         one side only. The morning opening precedes the separate verses-of-praise unit."""
+
         def names(build, project, pages):
-            return [u["name"] for u in self.build_he.units(
-                project, pages, build.BY_NAME, build.unit_body())]
+            return [
+                u["name"]
+                for u in self.build_he.units(
+                    project, pages, build.BY_NAME, build.unit_body()
+                )
+            ]
 
         self.assertEqual(
             names(self.build_he, common.PROJECT_HE, self.build_he.HE_UNIT_PAGES),
-            names(self.build_en, common.PROJECT_EN, self.build_en.EN_UNIT_PAGES))
+            names(self.build_en, common.PROJECT_EN, self.build_en.EN_UNIT_PAGES),
+        )
         from opensiddur.importer.birnbaum_scan.build.index import BODY
-        units = self.build_he.units(common.PROJECT_HE, self.build_he.HE_UNIT_PAGES,
-                                   self.build_he.BY_NAME, self.build_he.unit_body())
-        bodies = {u['urn']: u['body'] for u in units}
+
+        units = self.build_he.units(
+            common.PROJECT_HE,
+            self.build_he.HE_UNIT_PAGES,
+            self.build_he.BY_NAME,
+            self.build_he.unit_body(),
+        )
+        bodies = {u["urn"]: u["body"] for u in units}
         reached = set()
 
         def follow(body):
-            for target in fragment(body).xpath('.//j:transclude/@target', namespaces=NS):
+            for target in fragment(body).xpath(
+                ".//j:transclude/@target", namespaces=NS
+            ):
                 if target in bodies and target not in reached:
                     reached.add(target)
                     follow(bodies[target])
 
         follow(BODY)
         self.assertEqual(reached, set(bodies))
-
 
 
 class TestTheTallithSubUnit(unittest.TestCase):
@@ -334,6 +391,7 @@ class TestTheTallithSubUnit(unittest.TestCase):
 
     def setUp(self):
         from opensiddur.importer.birnbaum_scan.build import en_tallith, he_tallith
+
         self.he = {p["name"]: p for p in he_tallith.PRAYERS}
         self.en = {p["name"]: p for p in en_tallith.PRAYERS}
 
@@ -351,15 +409,28 @@ class TestTheTallithSubUnit(unittest.TestCase):
     def test_the_hebrew_keeps_one_paragraph_and_the_english_two(self):
         """The parting must not be bought by reflowing either side."""
         self.assertEqual(self.he["birkhot_mah_tovu"]["body"].count("<tei:p>"), 1)
-        self.assertEqual(len(fragment(self.he["birkhot_mah_tovu"]["body"]).findall(
-            ".//tei:milestone[@corresp]", NS)), 2)
+        self.assertEqual(
+            len(
+                fragment(self.he["birkhot_mah_tovu"]["body"]).findall(
+                    ".//tei:milestone[@corresp]", NS
+                )
+            ),
+            2,
+        )
         self.assertEqual(self.en["birkhot_mah_tovu"]["body"].count("<tei:p>"), 2)
-        self.assertEqual(len(fragment(self.en["birkhot_mah_tovu"]["body"]).findall(
-            ".//tei:milestone[@corresp]", NS)), 2)
+        self.assertEqual(
+            len(
+                fragment(self.en["birkhot_mah_tovu"]["body"]).findall(
+                    ".//tei:milestone[@corresp]", NS
+                )
+            ),
+            2,
+        )
         self.assertNotIn("<tei:seg ", self.en["birkhot_mah_tovu"]["body"])
 
     def test_every_page_break_belongs_to_this_unit(self):
         from opensiddur.importer.birnbaum_scan.build import common
+
         for side in (self.he, self.en):
             for name, prayer in side.items():
                 for line in prayer["body"].splitlines():
@@ -377,6 +448,7 @@ class TestThePoems(unittest.TestCase):
 
     def setUp(self):
         from opensiddur.importer.birnbaum_scan.build import en_poems, he_poems
+
         self.he = {p["name"]: p for p in he_poems.PRAYERS}
         self.en = {p["name"]: p for p in en_poems.PRAYERS}
 
@@ -389,8 +461,10 @@ class TestThePoems(unittest.TestCase):
             self.assertEqual(self._lines(side["poem_yigdal"]["body"]), 13)
 
     def test_the_two_sides_carry_the_same_urns(self):
-        self.assertEqual(sorted(p["urn"] for p in self.he.values()),
-                         sorted(p["urn"] for p in self.en.values()))
+        self.assertEqual(
+            sorted(p["urn"] for p in self.he.values()),
+            sorted(p["urn"] for p in self.en.values()),
+        )
 
     def test_the_poems_take_the_poem_namespace_not_the_prayer_one(self):
         for side in (self.he, self.en):
@@ -426,6 +500,7 @@ class TestUnitsHoldOnlyTheirOwnTexts(unittest.TestCase):
 
     def setUp(self):
         from opensiddur.importer.birnbaum_scan.build import build_en, build_he
+
         self.build_he, self.build_en = build_he, build_en
 
     def _unit_targets(self, build, project, pages):
@@ -437,8 +512,9 @@ class TestUnitsHoldOnlyTheirOwnTexts(unittest.TestCase):
 
     def test_the_childrens_unit_holds_only_the_childrens_page(self):
         for build, project, pages in (
-                (self.build_he, common.PROJECT_HE, self.build_he.HE_UNIT_PAGES),
-                (self.build_en, common.PROJECT_EN, self.build_en.EN_UNIT_PAGES)):
+            (self.build_he, common.PROJECT_HE, self.build_he.HE_UNIT_PAGES),
+            (self.build_en, common.PROJECT_EN, self.build_en.EN_UNIT_PAGES),
+        ):
             targets = self._unit_targets(build, project, pages)["all_shacharit_yeladim"]
             for urn in targets:
                 self.assertNotIn("birkhot_hashachar/", urn)
@@ -447,20 +523,23 @@ class TestUnitsHoldOnlyTheirOwnTexts(unittest.TestCase):
 
     def test_the_morning_blessings_are_in_the_unit_whose_pages_print_them(self):
         for build, project, pages in (
-                (self.build_he, common.PROJECT_HE, self.build_he.HE_UNIT_PAGES),
-                (self.build_en, common.PROJECT_EN, self.build_en.EN_UNIT_PAGES)):
-            targets = self._unit_targets(
-                build, project, pages)["all_shacharit_birkhot_hashachar"]
+            (self.build_he, common.PROJECT_HE, self.build_he.HE_UNIT_PAGES),
+            (self.build_en, common.PROJECT_EN, self.build_en.EN_UNIT_PAGES),
+        ):
+            targets = self._unit_targets(build, project, pages)[
+                "all_shacharit_birkhot_hashachar"
+            ]
             joined = " ".join(targets)
-            for slug in ("birkhot_hashachar/shelo_asani_aved",
-                         "birkhot_hashachar/hamaavir_shenah",
-                         "birkhot_hatorah/laasoq", "poem:adon_olam"):
+            for slug in (
+                "birkhot_hashachar/shelo_asani_aved",
+                "birkhot_hashachar/hamaavir_shenah",
+                "birkhot_hatorah/laasoq",
+                "poem:adon_olam",
+            ):
                 self.assertIn(slug, joined)
 
 
-
 class TestBuilders(unittest.TestCase):
-
     def setUp(self):
         from opensiddur.importer.birnbaum_scan.build import build_en, build_he
 
@@ -473,31 +552,46 @@ class TestBuilders(unittest.TestCase):
         # plain checkout does not have. What is under test is the builder, so stand
         # synthetic fragments in its place.
         patch = mock.patch.object(
-            front, "FRAGMENTS", write_synthetic_front(self.directory / "front"))
+            front, "FRAGMENTS", write_synthetic_front(self.directory / "front")
+        )
         patch.start()
         self.addCleanup(patch.stop)
 
     def test_each_builder_writes_an_index_a_unit_and_one_file_per_prayer(self):
-        for build, project in ((self.build_he, common.PROJECT_HE),
-                               (self.build_en, common.PROJECT_EN)):
+        for build, project in (
+            (self.build_he, common.PROJECT_HE),
+            (self.build_en, common.PROJECT_EN),
+        ):
             with self.subTest(project=project):
                 build.main(["--project-directory", str(self.directory)])
-                written = sorted(p.name for p in (self.directory / project).glob("*.xml"))
+                written = sorted(
+                    p.name for p in (self.directory / project).glob("*.xml")
+                )
                 self.assertIn("index.xml", written)
                 self.assertIn("chol_shacharit_amidah.xml", written)
                 self.assertIn("all_shacharit_yeladim.xml", written)
                 # index, one file per unit, one per prayer -- and, in the English
                 # project, one per front-matter section Birnbaum wrote only in English
                 # and one apparatus file per unit whose footnotes have been read.
-                pages = (build.EN_UNIT_PAGES if project == common.PROJECT_EN
-                         else build.HE_UNIT_PAGES)
-                units = len(self.build_he.units(
-                    project, pages, build.BY_NAME, build.unit_body()))
+                pages = (
+                    build.EN_UNIT_PAGES
+                    if project == common.PROJECT_EN
+                    else build.HE_UNIT_PAGES
+                )
+                units = len(
+                    self.build_he.units(
+                        project, pages, build.BY_NAME, build.unit_body()
+                    )
+                )
                 extra = len(front.SECTIONS) if project == common.PROJECT_EN else 0
-                apparatus = (len([a for a in build.APPARATUS.values() if a["entries"]])
-                             if project == common.PROJECT_EN else 0)
-                self.assertEqual(len(written),
-                                 len(build.PRAYERS) + 1 + units + extra + apparatus)
+                apparatus = (
+                    len([a for a in build.APPARATUS.values() if a["entries"]])
+                    if project == common.PROJECT_EN
+                    else 0
+                )
+                self.assertEqual(
+                    len(written), len(build.PRAYERS) + 1 + units + extra + apparatus
+                )
 
     def test_everything_written_parses_and_names_its_own_project(self):
         self.build_he.main(["--project-directory", str(self.directory)])
@@ -511,8 +605,10 @@ class TestBuilders(unittest.TestCase):
         """Birnbaum's authorship of the English is said beside the citation, not as a
         respStmt, which would credit him with digitising his own book."""
         from opensiddur.importer.birnbaum_scan.build.index import index as build_index
-        index = etree.fromstring(build_index(
-            project=common.PROJECT_EN, lang="en", front="").encode("utf-8"))
+
+        index = etree.fromstring(
+            build_index(project=common.PROJECT_EN, lang="en", front="").encode("utf-8")
+        )
         notes = [n.text for n in index.findall(".//tei:sourceDesc//tei:note", NS)]
         self.assertTrue(any("translation" in (n or "") for n in notes))
         names = [n.text for n in index.findall(".//tei:respStmt/tei:name", NS)]

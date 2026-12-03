@@ -29,15 +29,25 @@ class FakeClient:
 
     def _entry(self, path: str) -> dict:
         data = self.files[path]
-        return {"name": path.rsplit("/", 1)[1], "type": "file", "size": len(data),
-                "sha": download.git_blob_sha(data)}
+        return {
+            "name": path.rsplit("/", 1)[1],
+            "type": "file",
+            "size": len(data),
+            "sha": download.git_blob_sha(data),
+        }
 
     def get_json(self, url: str):
         self.requests.append(url)
         directory = url.split("/contents/", 1)[1].split("?", 1)[0]
         prefix = directory.replace("%20", " ") + "/"
-        entries = [self._entry(p) for p in self.files if p.startswith(prefix) and "/" not in p[len(prefix):]]
-        return entries + [{"name": "provenance.md", "type": "file", "size": 1, "sha": "x"}]
+        entries = [
+            self._entry(p)
+            for p in self.files
+            if p.startswith(prefix) and "/" not in p[len(prefix) :]
+        ]
+        return entries + [
+            {"name": "provenance.md", "type": "file", "size": 1, "sha": "x"}
+        ]
 
     def get_bytes(self, url: str, *, accept: str | None = None) -> bytes:
         self.requests.append(url)
@@ -56,8 +66,12 @@ def _files() -> dict[str, bytes]:
 
 
 class FakeResponse:
-    def __init__(self, status_code: int, headers: dict[str, str] | None = None,
-                 content: bytes = b"") -> None:
+    def __init__(
+        self,
+        status_code: int,
+        headers: dict[str, str] | None = None,
+        content: bytes = b"",
+    ) -> None:
         self.status_code = status_code
         # As requests gives them: GitHub sends the names in lower case.
         self.headers = CaseInsensitiveDict(headers or {})
@@ -103,7 +117,9 @@ class TestDownloadMiqra(unittest.TestCase):
         manifest = self._manifest()
         self.assertEqual(manifest["repository"], download.REPOSITORY)
         self.assertEqual(manifest["commit"], COMMIT)
-        song = next(f for f in manifest["files"] if f["path"] == "plus/E1-Song of Songs.json")
+        song = next(
+            f for f in manifest["files"] if f["path"] == "plus/E1-Song of Songs.json"
+        )
         self.assertEqual(
             song["url"],
             f"https://raw.githubusercontent.com/bdenckla/MAM-basics/{COMMIT}/MAM-parsed/plus/E1-Song%20of%20Songs.json",
@@ -112,7 +128,9 @@ class TestDownloadMiqra(unittest.TestCase):
         self.assertEqual(song["sha256"], hashlib.sha256(SONG).hexdigest())
 
     def test_unchanged_run_is_a_no_op(self) -> None:
-        download.download(self.sourcetexts_root, commit=COMMIT, client=FakeClient(_files()))
+        download.download(
+            self.sourcetexts_root, commit=COMMIT, client=FakeClient(_files())
+        )
         before = (self.data_dir / "manifest.json").read_bytes()
         client = FakeClient(_files())
         result = download.download(self.sourcetexts_root, commit=COMMIT, client=client)
@@ -125,7 +143,9 @@ class TestDownloadMiqra(unittest.TestCase):
         result = download.download(self.sourcetexts_root, commit="main", client=client)
         self.assertEqual(result.commit, COMMIT)
         self.assertEqual(self._manifest()["commit"], COMMIT)
-        self.assertTrue(client.requests[0].endswith("/repos/bdenckla/MAM-basics/commits/main"))
+        self.assertTrue(
+            client.requests[0].endswith("/repos/bdenckla/MAM-basics/commits/main")
+        )
 
     def test_a_file_that_does_not_match_its_listing_is_refused(self) -> None:
         client = FakeClient(_files())
@@ -135,8 +155,14 @@ class TestDownloadMiqra(unittest.TestCase):
         self.assertFalse((self.data_dir / "manifest.json").exists())
 
     def test_a_failed_download_leaves_the_previous_one_intact(self) -> None:
-        download.download(self.sourcetexts_root, commit=COMMIT, client=FakeClient(_files()))
-        before = {path: path.read_bytes() for path in self.data_dir.rglob("*") if path.is_file()}
+        download.download(
+            self.sourcetexts_root, commit=COMMIT, client=FakeClient(_files())
+        )
+        before = {
+            path: path.read_bytes()
+            for path in self.data_dir.rglob("*")
+            if path.is_file()
+        }
         other = "fedcba9876543210fedcba9876543210fedcba98"
         files = {path: data + b" " for path, data in _files().items()}
         client = FakeClient(files, other)
@@ -144,23 +170,35 @@ class TestDownloadMiqra(unittest.TestCase):
 
         def get_bytes(url: str, *, accept: str | None = None) -> bytes:
             # Song of Songs, fetched after Genesis, does not match its listing.
-            return b"tampered" if url.endswith("Song%20of%20Songs.json") else fetch(url, accept=accept)
+            return (
+                b"tampered"
+                if url.endswith("Song%20of%20Songs.json")
+                else fetch(url, accept=accept)
+            )
 
         client.get_bytes = get_bytes
         with self.assertRaises(download.DownloadError):
             download.download(self.sourcetexts_root, commit=other, client=client)
-        after = {path: path.read_bytes() for path in self.data_dir.rglob("*") if path.is_file()}
+        after = {
+            path: path.read_bytes()
+            for path in self.data_dir.rglob("*")
+            if path.is_file()
+        }
         self.assertEqual(after, before)
 
     def test_only_files_a_previous_download_recorded_are_deleted(self) -> None:
-        download.download(self.sourcetexts_root, commit=COMMIT, client=FakeClient(_files()))
+        download.download(
+            self.sourcetexts_root, commit=COMMIT, client=FakeClient(_files())
+        )
         sheets = self.data_dir / "sheets" / "torah.tsv"
         sheets.parent.mkdir(parents=True)
         sheets.write_text("retired\n", encoding="utf-8")
         files = _files()
         del files["MAM-parsed/plus/E1-Song of Songs.json"]
         other = "fedcba9876543210fedcba9876543210fedcba98"
-        result = download.download(self.sourcetexts_root, commit=other, client=FakeClient(files, other))
+        result = download.download(
+            self.sourcetexts_root, commit=other, client=FakeClient(files, other)
+        )
         self.assertEqual(result.deleted, ["plus/E1-Song of Songs.json"])
         self.assertFalse((self.data_dir / "plus" / "E1-Song of Songs.json").exists())
         self.assertTrue(sheets.exists())
@@ -191,28 +229,38 @@ class TestClient(unittest.TestCase):
 
     def _client(self, *responses: FakeResponse) -> tuple[download.Client, FakeSession]:
         session = FakeSession(*responses)
-        return download.Client(session, sleep=self.sleeps.append, clock=lambda: 1000.0), session
+        return download.Client(
+            session, sleep=self.sleeps.append, clock=lambda: 1000.0
+        ), session
 
     def test_a_real_client_sends_its_user_agent(self) -> None:
         # A requests session has a User-Agent of its own, which the client's replaces.
-        self.assertEqual(download.Client().session.headers["User-Agent"], download.USER_AGENT)
+        self.assertEqual(
+            download.Client().session.headers["User-Agent"], download.USER_AGENT
+        )
 
     def test_retry_after_is_honoured(self) -> None:
-        client, _ = self._client(FakeResponse(429, {"retry-after": "7"}), FakeResponse(200, content=b"ok"))
+        client, _ = self._client(
+            FakeResponse(429, {"retry-after": "7"}), FakeResponse(200, content=b"ok")
+        )
         with self.assertLogs(download.logger, "WARNING"):
             self.assertEqual(client.get_bytes(self.URL), b"ok")
         self.assertEqual(self.sleeps, [7.0])
 
     def test_a_used_up_rate_limit_is_waited_out_until_its_reset(self) -> None:
         used_up = {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1030"}
-        client, _ = self._client(FakeResponse(503, used_up), FakeResponse(200, content=b"ok"))
+        client, _ = self._client(
+            FakeResponse(503, used_up), FakeResponse(200, content=b"ok")
+        )
         with self.assertLogs(download.logger, "WARNING"):
             self.assertEqual(client.get_bytes(self.URL), b"ok")
         self.assertEqual(self.sleeps, [30.0])
 
     def test_a_403_for_a_used_up_rate_limit_is_waited_out_until_its_reset(self) -> None:
         used_up = {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1030"}
-        client, _ = self._client(FakeResponse(403, used_up), FakeResponse(200, content=b"ok"))
+        client, _ = self._client(
+            FakeResponse(403, used_up), FakeResponse(200, content=b"ok")
+        )
         with self.assertLogs(download.logger, "WARNING"):
             self.assertEqual(client.get_bytes(self.URL), b"ok")
         self.assertEqual(self.sleeps, [30.0])
@@ -220,7 +268,9 @@ class TestClient(unittest.TestCase):
     def test_a_403_with_retry_after_is_honoured(self) -> None:
         # GitHub's secondary rate limit, while the primary one still has requests left.
         limited = {"retry-after": "7", "x-ratelimit-remaining": "59"}
-        client, _ = self._client(FakeResponse(403, limited), FakeResponse(200, content=b"ok"))
+        client, _ = self._client(
+            FakeResponse(403, limited), FakeResponse(200, content=b"ok")
+        )
         with self.assertLogs(download.logger, "WARNING"):
             self.assertEqual(client.get_bytes(self.URL), b"ok")
         self.assertEqual(self.sleeps, [7.0])
@@ -228,8 +278,12 @@ class TestClient(unittest.TestCase):
     def test_a_wait_of_more_than_a_minute_fails_at_once(self) -> None:
         cases = (
             (FakeResponse(429, {"retry-after": "3600"}), "asks for a wait of 3600 s"),
-            (FakeResponse(403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "4600"}),
-             "rate limit asks for a wait of 3600 s until 1970-01-01T01:16:40"),
+            (
+                FakeResponse(
+                    403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "4600"}
+                ),
+                "rate limit asks for a wait of 3600 s until 1970-01-01T01:16:40",
+            ),
         )
         for response, message in cases:
             with self.subTest(status=response.status_code):
@@ -240,14 +294,19 @@ class TestClient(unittest.TestCase):
                 self.assertEqual((session.urls, self.sleeps), ([self.URL], []))
 
     def test_another_403_is_not_retried(self) -> None:
-        client, session = self._client(FakeResponse(403, {"x-ratelimit-remaining": "59"}))
+        client, session = self._client(
+            FakeResponse(403, {"x-ratelimit-remaining": "59"})
+        )
         with self.assertRaisesRegex(download.DownloadError, r"HTTP 403$"):
             client.get_bytes(self.URL)
         self.assertEqual((session.urls, self.sleeps), ([self.URL], []))
 
     def test_no_wait_after_the_last_attempt(self) -> None:
         client, session = self._client(*[FakeResponse(502)] * 4)
-        with self.assertLogs(download.logger, "WARNING"), self.assertRaises(download.DownloadError):
+        with (
+            self.assertLogs(download.logger, "WARNING"),
+            self.assertRaises(download.DownloadError),
+        ):
             client.get_bytes(self.URL)
         self.assertEqual(len(session.urls), 4)
         self.assertEqual(self.sleeps, [1.0, 2.0, 4.0])

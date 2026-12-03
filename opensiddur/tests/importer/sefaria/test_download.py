@@ -30,9 +30,24 @@ def books():
     return {
         "generated_at": "2026-11-02T00:00:00Z",
         "books": [
-            {"title": "Test Siddur", "language": "Hebrew", "versionTitle": "Test Siddur Hebrew, 1981", "json_url": HE_URL},
-            {"title": "Test Siddur", "language": "English", "versionTitle": "Test Siddur Hebrew, 1981 [en]", "json_url": EN_URL},
-            {"title": "Test Siddur", "language": "Hebrew", "versionTitle": "merged", "json_url": "x"},
+            {
+                "title": "Test Siddur",
+                "language": "Hebrew",
+                "versionTitle": "Test Siddur Hebrew, 1981",
+                "json_url": HE_URL,
+            },
+            {
+                "title": "Test Siddur",
+                "language": "English",
+                "versionTitle": "Test Siddur Hebrew, 1981 [en]",
+                "json_url": EN_URL,
+            },
+            {
+                "title": "Test Siddur",
+                "language": "Hebrew",
+                "versionTitle": "merged",
+                "json_url": "x",
+            },
         ],
         "special_files": [{"path": "schemas/Test_Siddur.json", "url": SCHEMA_URL}],
     }
@@ -55,7 +70,9 @@ class FakeClient:
         if url == BOOKS_INDEX_URL:
             return books()
         for file_url, data in self.files.items():
-            if url == OBJECT_METADATA_URL.format(name=quote(object_name(file_url), safe="")):
+            if url == OBJECT_METADATA_URL.format(
+                name=quote(object_name(file_url), safe="")
+            ):
                 md5 = base64.b64encode(hashlib.md5(data).digest()).decode()
                 return {"md5Hash": md5, "generation": "1", "updated": "2026-11-01"}
         raise KeyError(url)
@@ -70,7 +87,9 @@ def bucket(he=None, en=None) -> dict[str, bytes]:
     }
 
 
-SUPPLEMENT_URL = f"{BUCKET_URL}/json/Liturgy/Test%20Siddur/Hebrew/Test%20Siddur%20Linear.json"
+SUPPLEMENT_URL = (
+    f"{BUCKET_URL}/json/Liturgy/Test%20Siddur/Hebrew/Test%20Siddur%20Linear.json"
+)
 
 
 class TestSupplement(unittest.TestCase):
@@ -79,20 +98,33 @@ class TestSupplement(unittest.TestCase):
     def test_the_supplement_is_located_fetched_and_recorded(self):
         work = dataclasses.replace(WORK, supplements={"he": "Test Siddur: Linear"})
         index = books()
-        index["books"].append({"title": "Test Siddur", "language": "Hebrew",
-                               "versionTitle": "Test Siddur Linear", "json_url": SUPPLEMENT_URL})
+        index["books"].append(
+            {
+                "title": "Test Siddur",
+                "language": "Hebrew",
+                "versionTitle": "Test Siddur Linear",
+                "json_url": SUPPLEMENT_URL,
+            }
+        )
         files = bucket()
         tree = {"Blessings": [("<b>בָּרוּךְ</b>", "Blessed")]}
-        files[SUPPLEMENT_URL] = json.dumps(make_version(tree, "he", version_title="Test Siddur: Linear")).encode()
+        files[SUPPLEMENT_URL] = json.dumps(
+            make_version(tree, "he", version_title="Test Siddur: Linear")
+        ).encode()
         self.assertEqual(locate(work, index)["he_supplement"].url, SUPPLEMENT_URL)
         client = FakeClient(files)
-        client.get_json = lambda url, _get=client.get_json: index if url == BOOKS_INDEX_URL else _get(url)
+        client.get_json = lambda url, _get=client.get_json: (
+            index if url == BOOKS_INDEX_URL else _get(url)
+        )
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "w"
             result = download_work(work, client, index, directory)
             self.assertIn("he_supplement.json", result.fetched)
             manifest = json.loads((directory / "manifest.json").read_text())
-            self.assertEqual(manifest["files"]["he_supplement.json"]["version_title"], "Test Siddur: Linear")
+            self.assertEqual(
+                manifest["files"]["he_supplement.json"]["version_title"],
+                "Test Siddur: Linear",
+            )
             self.assertIn("he_supplement.json", (directory / "README.md").read_text())
 
 
@@ -102,14 +134,19 @@ class TestDownload(unittest.TestCase):
         self.assertEqual(found["he"].url, HE_URL)
         self.assertEqual(found["en"].url, EN_URL)
         self.assertEqual(found["schema"].object_name, "schemas/Test_Siddur.json")
-        self.assertEqual(found["he"].object_name, "json/Liturgy/Test Siddur/Hebrew/Test Siddur Hebrew, 1981.json")
+        self.assertEqual(
+            found["he"].object_name,
+            "json/Liturgy/Test Siddur/Hebrew/Test Siddur Hebrew, 1981.json",
+        )
 
     def test_downloads_then_does_nothing_when_unchanged(self):
         client = FakeClient(bucket())
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / "w"
             first = download_work(WORK, client, books(), directory)
-            self.assertEqual(sorted(first.fetched), ["en.json", "he.json", "schema.json"])
+            self.assertEqual(
+                sorted(first.fetched), ["en.json", "he.json", "schema.json"]
+            )
             self.assertTrue(first.manifest_written)
             manifest = json.loads((directory / "manifest.json").read_text())
             self.assertEqual(manifest["last_export"], "2026-11-01T00:39:57")
@@ -122,12 +159,19 @@ class TestDownload(unittest.TestCase):
             second = download_work(WORK, client, books(), directory)
             self.assertEqual(client.fetched, [])
             self.assertFalse(second.manifest_written)
-            self.assertEqual({p.name: p.read_bytes() for p in directory.iterdir()}, before)
+            self.assertEqual(
+                {p.name: p.read_bytes() for p in directory.iterdir()}, before
+            )
 
     def test_a_different_version_is_refused(self):
         tree = {"Blessings": [("א", "a")]}
-        client = FakeClient(bucket(he=make_version(tree, "he", version_title="Another")))
-        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(DownloadError, "not 'Test Siddur"):
+        client = FakeClient(
+            bucket(he=make_version(tree, "he", version_title="Another"))
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            self.assertRaisesRegex(DownloadError, "not 'Test Siddur"),
+        ):
             download_work(WORK, client, books(), Path(tmp))
 
     def test_a_new_licence_is_recorded_not_refused(self):
@@ -147,7 +191,10 @@ class TestDownload(unittest.TestCase):
                 data = super().get_bytes(url)
                 return data + b" " if url == HE_URL else data
 
-        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(DownloadError, "md5Hash"):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            self.assertRaisesRegex(DownloadError, "md5Hash"),
+        ):
             download_work(WORK, Corrupting(files), books(), Path(tmp))
 
     def test_a_version_missing_from_the_index(self):

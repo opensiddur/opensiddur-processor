@@ -187,7 +187,9 @@ def header(
     license_name: str = "Creative Commons Attribution-ShareAlike 4.0 International",
 ) -> str:
     title_he_xml = (
-        f"""<tei:title type="alt" xml:lang="he">{title_he}</tei:title>""" if title_he else ""
+        f"""<tei:title type="alt" xml:lang="he">{title_he}</tei:title>"""
+        if title_he
+        else ""
     )
     return f"""<tei:teiHeader>
   <tei:fileDesc>
@@ -247,7 +249,11 @@ def validate_and_write_tei_file(
     project_dir: Path | None,
     add_subverse: bool = False,
 ) -> Path:
-    directory = project_dir.resolve() if project_dir is not None else _default_project_directory()
+    directory = (
+        project_dir.resolve()
+        if project_dir is not None
+        else _default_project_directory()
+    )
     out_path = directory / f"{file_name}.xml"
     pretty_xml = prettify_xml(tei_content, remove_xml_declaration=True)
     if add_subverse:
@@ -321,7 +327,9 @@ def read_attributions(licence: str) -> dict[str, Attribution]:
             for m in pattern.finditer(licence)
         }
         if len(found) != 1:
-            raise PlusFormatError(f"LICENSE.md: expected one {lang} attribution, found {found}")
+            raise PlusFormatError(
+                f"LICENSE.md: expected one {lang} attribution, found {found}"
+            )
         attributions[lang] = found.pop()
     return attributions
 
@@ -352,11 +360,15 @@ def read_credits(licence: str) -> dict[str, Attribution]:
     credits: dict[str, Attribution] = {}
     for lang, pattern in _CREDITS.items():
         found = {
-            Attribution(" ".join(m.group("statement").split()), m.group("text"), m.group("url"))
+            Attribution(
+                " ".join(m.group("statement").split()), m.group("text"), m.group("url")
+            )
             for m in pattern.finditer(licence)
         }
         if len(found) != 1:
-            raise PlusFormatError(f"LICENSE.md: expected one {lang} credit, found {found}")
+            raise PlusFormatError(
+                f"LICENSE.md: expected one {lang} credit, found {found}"
+            )
         credits[lang] = found.pop()
     return credits
 
@@ -401,10 +413,14 @@ def _listed_contents(
     for entry in files:
         path = data_dir / entry["path"]
         if not path.is_file():
-            raise PlusFormatError(f"{path}, which {manifest_path} lists, is missing (run download)")
+            raise PlusFormatError(
+                f"{path}, which {manifest_path} lists, is missing (run download)"
+            )
         data = path.read_bytes()
         if file_sha256(data) != entry["sha256"]:
-            raise PlusFormatError(f"{path} is not the file {manifest_path} lists (run download)")
+            raise PlusFormatError(
+                f"{path} is not the file {manifest_path} lists (run download)"
+            )
         contents[entry["path"]] = data.decode("utf-8")
     return contents
 
@@ -425,10 +441,14 @@ def load_source(sourcetexts_root: Path | None) -> MamSource:
         raise PlusFormatError(f"{manifest_path}: no full commit SHA: {commit!r}")
     contents = _listed_contents(data_dir, manifest, manifest_path)
     plus_dir = miqra_al_pi_hamasorah_plus_directory(sourcetexts_root)
-    plus_paths = sorted(f"{plus_dir.name}/{path.name}" for path in plus_dir.glob("*.json"))
+    plus_paths = sorted(
+        f"{plus_dir.name}/{path.name}" for path in plus_dir.glob("*.json")
+    )
     unlisted = [path for path in plus_paths if path not in contents]
     if unlisted:
-        raise PlusFormatError(f"{manifest_path} does not list {unlisted} (run download)")
+        raise PlusFormatError(
+            f"{manifest_path} does not list {unlisted} (run download)"
+        )
     if LICENSE_NAME not in contents:
         raise PlusFormatError(f"{manifest_path} does not list {LICENSE_NAME}")
     attributions = read_attributions(contents[LICENSE_NAME])
@@ -479,7 +499,9 @@ def miqra_book_to_intermediate(
     for chapter, verses in _numbered(book39["chapters"], book.file_name):
         for verse, columns in _numbered(verses, f"{book.file_name} {chapter}"):
             if not isinstance(columns, list) or len(columns) != 3:
-                raise PlusFormatError(f"{book.file_name} {chapter}:{verse} is not [C, D, E]")
+                raise PlusFormatError(
+                    f"{book.file_name} {chapter}:{verse} is not [C, D, E]"
+                )
             nav, scaffold, text = columns
             rows_xml.append(
                 f"""<miqra:row chapter="{chapter}" verse="{verse}">
@@ -510,12 +532,18 @@ def convert_books(source: MamSource) -> dict[str, str]:
     for book in _flatten_books(TANAKH_INDEX):
         book39 = source.book39s.get(book.book_name_he)
         if book39 is None:
-            raise PlusFormatError(f"the MAM-parsed plus files have no {book.book_name_en}")
-        intermediates[book.file_name] = miqra_book_to_intermediate(book, book39, converter)
+            raise PlusFormatError(
+                f"the MAM-parsed plus files have no {book.book_name_en}"
+            )
+        intermediates[book.file_name] = miqra_book_to_intermediate(
+            book, book39, converter
+        )
     return intermediates
 
 
-def intermediate_to_tei(intermediate_xml: str, *, xslt_params: dict[str, Any] | None = None) -> dict[str, str]:
+def intermediate_to_tei(
+    intermediate_xml: str, *, xslt_params: dict[str, Any] | None = None
+) -> dict[str, str]:
     outputs = xslt_transform_string(
         MIQRA_TO_TEI_XSLT,
         intermediate_xml,
@@ -539,11 +567,16 @@ def book_file(
     intermediate = annotate_canonical_verses(intermediate, book.file_name)
     xml_dict = intermediate_to_tei(intermediate)
     header_xml = header(
-        book.book_name_he, book.book_name_en, entrypoint=book.file_name, source_note=source.note()
+        book.book_name_he,
+        book.book_name_en,
+        entrypoint=book.file_name,
+        source_note=source.note(),
     )
     tei_content = tei_file(header_xml, **xml_dict)
     make_project_directory(project_dir)
-    validate_and_write_tei_file(tei_content, book.file_name, project_dir, add_subverse=True)
+    validate_and_write_tei_file(
+        tei_content, book.file_name, project_dir, add_subverse=True
+    )
 
 
 def front_matter(source: MamSource) -> str:
@@ -562,7 +595,7 @@ def front_matter(source: MamSource) -> str:
                 f"{_xml_escape(statement.link_text)}</tei:ref></tei:p>"
             )
     paras = "\n".join(paragraphs)
-    return f"<tei:front xmlns:tei=\"http://www.tei-c.org/ns/1.0\">{paras}</tei:front>"
+    return f'<tei:front xmlns:tei="http://www.tei-c.org/ns/1.0">{paras}</tei:front>'
 
 
 def index_urn_name(file_name: str) -> str:
@@ -605,10 +638,15 @@ def index_file(
 
     for t in idx.transclusions:
         if isinstance(t, Index):
-            index_file(t, source=source, intermediates=intermediates, project_dir=project_dir)
+            index_file(
+                t, source=source, intermediates=intermediates, project_dir=project_dir
+            )
         else:
             book_file(
-                t, source=source, intermediate=intermediates[t.file_name], project_dir=project_dir
+                t,
+                source=source,
+                intermediate=intermediates[t.file_name],
+                project_dir=project_dir,
             )
 
 
@@ -660,7 +698,11 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_arg_parser().parse_args(argv)
 
     data_dir = miqra_al_pi_hamasorah_data_directory(args.sourcetexts_root)
-    out_dir = args.project_dir if args.project_dir is not None else _default_project_directory()
+    out_dir = (
+        args.project_dir
+        if args.project_dir is not None
+        else _default_project_directory()
+    )
 
     if args.dry_run:
         logger.info("Would read MAM-parsed plus from %s", data_dir)
@@ -680,7 +722,9 @@ def main(argv: list[str] | None = None) -> int:
     intermediates = convert_books(source)
     if args.check:
         logger.info(
-            "MAM-parsed plus at %s converts (all %d books)", source.commit, len(intermediates)
+            "MAM-parsed plus at %s converts (all %d books)",
+            source.commit,
+            len(intermediates),
         )
         return 0
     if book is not None:
@@ -694,7 +738,10 @@ def main(argv: list[str] | None = None) -> int:
 
     # Generate index + all transclusions recursively
     index_file(
-        TANAKH_INDEX[0], source=source, intermediates=intermediates, project_dir=args.project_dir
+        TANAKH_INDEX[0],
+        source=source,
+        intermediates=intermediates,
+        project_dir=args.project_dir,
     )
     return 0
 

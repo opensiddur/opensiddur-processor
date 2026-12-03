@@ -58,7 +58,14 @@ def progress[T](
             left = elapsed / done * (total - done)
             logger.info(
                 "%s: %d/%d %s (%d%%), %s elapsed, ~%s left",
-                what, done, total, units, 100 * done // total,
-                format_duration(elapsed), format_duration(left),
+                what,
+                done,
+                total,
+                units,
+                100 * done // total,
+                format_duration(elapsed),
+                format_duration(left),
             )
-    logger.info("%s: %d %s done in %s", what, done, units, format_duration(clock() - start))
+    logger.info(
+        "%s: %d %s done in %s", what, done, units, format_duration(clock() - start)
+    )

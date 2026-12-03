@@ -227,11 +227,10 @@ def convert_project(
     )
     if urn_failures:
         details = "; ".join(
-            f"{f.file_name}:{f.element_path} @{f.attribute_name}={f.urn}" for f in urn_failures
+            f"{f.file_name}:{f.element_path} @{f.attribute_name}={f.urn}"
+            for f in urn_failures
         )
-        raise RuntimeError(
-            f"unresolved reference(s) in {project_dir.name}: {details}"
-        )
+        raise RuntimeError(f"unresolved reference(s) in {project_dir.name}: {details}")
 
 
 def verify_conditionals(project_dir: Path, *, lang: str) -> None:

@@ -79,11 +79,16 @@ def _resolvable(
 def _optional_page_reference(element: etree._Element) -> bool:
     """A missing destination removes this navigation clause at export time."""
     tei = "{http://www.tei-c.org/ns/1.0}"
-    return (element.tag == tei + "ref" and element.get("type") == "page"
-            and "@" in element.get("target", "")
-            and any(parent.tag == tei + "seg"
-                    and parent.get("type") == "optional-page-reference"
-                    for parent in element.iterancestors()))
+    return (
+        element.tag == tei + "ref"
+        and element.get("type") == "page"
+        and "@" in element.get("target", "")
+        and any(
+            parent.tag == tei + "seg"
+            and parent.get("type") == "optional-page-reference"
+            for parent in element.iterancestors()
+        )
+    )
 
 
 def validate_project_urn_references(
@@ -146,12 +151,16 @@ def validate_project_urn_references(
                 if target:
                     if check_urns and target.startswith("urn:x-opensiddur:"):
                         try:
-                            start_candidates, reason = resolver.resolve_range(target), None
+                            start_candidates, reason = (
+                                resolver.resolve_range(target),
+                                None,
+                            )
                         except ValueError as malformed:
                             # A malformed range, or one whose ends are in different files.
                             start_candidates, reason = [], str(malformed)
                         if not start_candidates and not (
-                                reason is None and _optional_page_reference(el)):
+                            reason is None and _optional_page_reference(el)
+                        ):
                             failures.append(
                                 UnresolvableUrnReference(
                                     project=project,
@@ -166,7 +175,9 @@ def validate_project_urn_references(
                             # Prefer resolving within the current project when possible, since
                             # that's the common compilation expectation.
                             start = (
-                                UrnResolver.prioritize_range(start_candidates, [project])
+                                UrnResolver.prioritize_range(
+                                    start_candidates, [project]
+                                )
                                 or start_candidates[0]
                             )
                             start_project = start.project
@@ -187,18 +198,25 @@ def validate_project_urn_references(
                         )
 
                 if target_end:
-                    if start_project is not None and target_end.startswith("urn:x-opensiddur:"):
+                    if start_project is not None and target_end.startswith(
+                        "urn:x-opensiddur:"
+                    ):
                         try:
                             end_candidates = resolver.resolve_range(target_end)
                         except ValueError:
                             end_candidates = []
-                        prioritized_end = end_candidates and UrnResolver.prioritize_range(
-                            end_candidates, [start_project]
+                        prioritized_end = (
+                            end_candidates
+                            and UrnResolver.prioritize_range(
+                                end_candidates, [start_project]
+                            )
                         )
                         # targetEnd names a single point, not a range: a ResolvedUrnRange here
                         # means the data violates the schema constraint that forbids a ranged
                         # targetEnd (it should have been split into two transclude elements).
-                        if not prioritized_end or isinstance(prioritized_end, ResolvedUrnRange):
+                        if not prioritized_end or isinstance(
+                            prioritized_end, ResolvedUrnRange
+                        ):
                             failures.append(
                                 UnresolvableUrnReference(
                                     project=project,
@@ -349,6 +367,7 @@ def find_coarsened_urn_references(
                         continue
                 except ValueError:
                     continue  # malformed, which the resolvability check already reports
+
                 # The same fallback the compiler takes: an end that resolves is kept.
                 def resolves(one: str) -> bool:
                     try:
@@ -401,7 +420,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Validate that compilation-relevant URN references are resolvable using refdb (post-conversion)."
     )
     parser.add_argument(
-        "projects", nargs="+", metavar="project",
+        "projects",
+        nargs="+",
+        metavar="project",
         help="Project name under project/ (e.g., tanakh-wlc-he, tanakh-jps-1917-en); one or more",
     )
     parser.add_argument(
@@ -425,8 +446,9 @@ def main(argv: list[str] | None = None) -> int:
     reference_db_path = Path(args.reference_db)
 
     status = 0
-    for project in progress(args.projects, "URN reference validation", unit="project",
-                            logger=logger):
+    for project in progress(
+        args.projects, "URN reference validation", unit="project", logger=logger
+    ):
         failures = validate_project_urn_references(
             project,
             project_directory=project_directory,
@@ -461,4 +483,3 @@ if __name__ == "__main__":  # pragma: no cover
     # runner the records go nowhere.
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     raise SystemExit(main())
-

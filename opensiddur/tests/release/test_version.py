@@ -40,7 +40,9 @@ class TestVersion(unittest.TestCase):
         self.assertEqual(Version(0, 7, 0, dev=1).release, Version(0, 7, 0))
 
     def test_the_development_after_a_release_is_of_the_next_minor(self):
-        self.assertEqual(Version(0, 7, 0).development_of_next(), Version(0, 8, 0, dev=0))
+        self.assertEqual(
+            Version(0, 7, 0).development_of_next(), Version(0, 8, 0, dev=0)
+        )
 
     def test_parse_rejects_non_versions(self):
         for text in ("1.2", "v1.2.3", "1.2.3-rc1", "1.2.3.dev", "", "one.two.three"):
@@ -65,7 +67,9 @@ class TestNextVersion(unittest.TestCase):
     def test_one_and_above_requires_an_explicit_level(self):
         with self.assertRaises(ValueError):
             next_version(Version(1, 0, 0))
-        self.assertEqual(next_version(Version(1, 0, 0), level="patch"), Version(1, 0, 1))
+        self.assertEqual(
+            next_version(Version(1, 0, 0), level="patch"), Version(1, 0, 1)
+        )
 
     def test_explicit_version(self):
         self.assertEqual(
@@ -87,31 +91,52 @@ class TestNextVersionFromDevelopment(unittest.TestCase):
 
     def test_a_development_version_releases_what_it_names(self):
         self.assertEqual(next_version(Version(0, 7, 0, dev=0)), Version(0, 7, 0))
-        self.assertEqual(next_version(Version(0, 7, 0, dev=0), level="minor"), Version(0, 7, 0))
+        self.assertEqual(
+            next_version(Version(0, 7, 0, dev=0), level="minor"), Version(0, 7, 0)
+        )
 
     def test_major_jumps_past_it(self):
-        self.assertEqual(next_version(Version(0, 7, 0, dev=0), level="major"), Version(1, 0, 0))
+        self.assertEqual(
+            next_version(Version(0, 7, 0, dev=0), level="major"), Version(1, 0, 0)
+        )
 
     def test_a_patch_release_fixes_the_last_release(self):
-        self.assertEqual(next_version(Version(0, 7, 0, dev=0), level="patch",
-                                     last_release=Version(0, 6, 0)), Version(0, 6, 1))
+        self.assertEqual(
+            next_version(
+                Version(0, 7, 0, dev=0), level="patch", last_release=Version(0, 6, 0)
+            ),
+            Version(0, 6, 1),
+        )
         with self.assertRaisesRegex(ValueError, "none is tagged"):
             next_version(Version(0, 7, 0, dev=0), level="patch")
 
     def test_at_one_and_above_the_level_is_still_required(self):
         with self.assertRaises(ValueError):
             next_version(Version(1, 1, 0, dev=0))
-        self.assertEqual(next_version(Version(1, 1, 0, dev=0), level="minor"), Version(1, 1, 0))
+        self.assertEqual(
+            next_version(Version(1, 1, 0, dev=0), level="minor"), Version(1, 1, 0)
+        )
 
     def test_an_explicit_version_is_after_the_last_release(self):
-        self.assertEqual(next_version(Version(0, 7, 0, dev=0), explicit=Version(0, 7, 0)),
-                         Version(0, 7, 0))
-        self.assertEqual(next_version(Version(0, 7, 0, dev=0), explicit=Version(0, 6, 1),
-                                      last_release=Version(0, 6, 0)), Version(0, 6, 1))
+        self.assertEqual(
+            next_version(Version(0, 7, 0, dev=0), explicit=Version(0, 7, 0)),
+            Version(0, 7, 0),
+        )
+        self.assertEqual(
+            next_version(
+                Version(0, 7, 0, dev=0),
+                explicit=Version(0, 6, 1),
+                last_release=Version(0, 6, 0),
+            ),
+            Version(0, 6, 1),
+        )
         for last in (Version(0, 6, 1), None):
             with self.subTest(last=last), self.assertRaises(ValueError):
-                next_version(Version(0, 7, 0, dev=0), explicit=Version(0, 6, 1),
-                             last_release=last)
+                next_version(
+                    Version(0, 7, 0, dev=0),
+                    explicit=Version(0, 6, 1),
+                    last_release=last,
+                )
 
     def test_a_release_is_never_a_development_version(self):
         with self.assertRaises(ValueError):
@@ -122,7 +147,8 @@ class TestPyproject(unittest.TestCase):
     def test_read_a_development_version(self):
         self.assertEqual(
             read_pyproject_version(PYPROJECT.replace('"0.1.0"', '"0.2.0.dev0"')),
-            Version(0, 2, 0, dev=0))
+            Version(0, 2, 0, dev=0),
+        )
 
     def test_read(self):
         self.assertEqual(read_pyproject_version(PYPROJECT), Version(0, 1, 0))
@@ -133,7 +159,9 @@ class TestPyproject(unittest.TestCase):
 
     def test_write_changes_only_the_version_line(self):
         written = write_pyproject_version(PYPROJECT, Version(0, 2, 0))
-        self.assertEqual(written, PYPROJECT.replace('version = "0.1.0"', 'version = "0.2.0"'))
+        self.assertEqual(
+            written, PYPROJECT.replace('version = "0.1.0"', 'version = "0.2.0"')
+        )
 
     def test_write_leaves_dependency_pins_alone(self):
         text = '[project]\nversion = "0.1.0"\ndependencies = ["requests>=2.32.4"]\n'

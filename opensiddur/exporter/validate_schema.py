@@ -240,7 +240,9 @@ def validate_file(path: Path) -> FileResult:
     except etree.XMLSyntaxError as exc:
         return FileResult(
             Path(path),
-            (f"XML syntax error: {exc.msg} at line {exc.lineno}, column {exc.position[0]}",),
+            (
+                f"XML syntax error: {exc.msg} at line {exc.lineno}, column {exc.position[0]}",
+            ),
         )
 
     ok_rng, errors_rng = relaxng_validate(text)
@@ -288,9 +290,7 @@ def format_annotation(file_path: str, error: str) -> str:
         )
     syntax = _SYNTAX_LINE.search(error)
     if syntax:
-        return (
-            f"::error file={file_path},line={syntax['line']},col={syntax['col']}::{error}"
-        )
+        return f"::error file={file_path},line={syntax['line']},col={syntax['col']}::{error}"
     return f"::error file={file_path}::{error}"
 
 
@@ -356,7 +356,9 @@ def main(argv: list[str] | None = None) -> int:
         help="JSON file of files already known to be valid (created if missing). A file whose "
         "content and schema are unchanged since it last passed is not revalidated.",
     )
-    parser.add_argument("-v", "--verbose", action="store_true", help="Also list files that passed.")
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", help="Also list files that passed."
+    )
     args = parser.parse_args(argv)
 
     files_from: list[Path] | None = None

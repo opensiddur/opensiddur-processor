@@ -147,7 +147,9 @@ def download_source_pages(
 
     outside = sorted(t for t in revisions if classify_source_title(t)[0] == "external")
     if outside:
-        logger.info("Pulled in %d page(s) from outside the subtree: %s", len(outside), outside)
+        logger.info(
+            "Pulled in %d page(s) from outside the subtree: %s", len(outside), outside
+        )
 
     titles = sorted(revisions)
     stale = [
@@ -171,7 +173,9 @@ def download_source_pages(
     for title in stale:
         revision = revisions[title]
         if revision.content is None:
-            logger.warning("No wikitext returned for %s; leaving it for the next run", title)
+            logger.warning(
+                "No wikitext returned for %s; leaving it for the next run", title
+            )
             continue
         text_path, credits_path = source_page_paths(title, sourcetexts_root)
         credits_text = "\n".join(contributors.get(title, []))
@@ -215,7 +219,9 @@ def _iter_stored_pages(
         for path in sorted(directory.rglob("*.txt")):
             relative = relative_path_to_title(path.relative_to(directory))
             if area == "source":
-                title = SOURCE_ROOT if relative == "index" else f"{SOURCE_ROOT}/{relative}"
+                title = (
+                    SOURCE_ROOT if relative == "index" else f"{SOURCE_ROOT}/{relative}"
+                )
             else:
                 title = relative
             yield title, path
@@ -255,7 +261,8 @@ def build_structure(sourcetexts_root: Path | None = None) -> dict[str, Any]:
             (reference["title"], reference["section"])
             for page in pages.values()
             for reference in page["transcludes"]
-            if reference["section"] not in defined.get(normalize_title(reference["title"]), ())
+            if reference["section"]
+            not in defined.get(normalize_title(reference["title"]), ())
         }
     )
 
@@ -269,7 +276,9 @@ def build_structure(sourcetexts_root: Path | None = None) -> dict[str, Any]:
     }
 
 
-def save_structure(structure: dict[str, Any], sourcetexts_root: Path | None = None) -> Path:
+def save_structure(
+    structure: dict[str, Any], sourcetexts_root: Path | None = None
+) -> Path:
     path = birnbaum_siddur_data_directory(sourcetexts_root) / STRUCTURE_NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -316,7 +325,9 @@ def download_book(
     written = scans.written
 
     # The scan pages carry almost no text of their own; this is where it lives.
-    source_pages: dict[str, Any] = {} if force else dict(manifest.get("source_pages") or {})
+    source_pages: dict[str, Any] = (
+        {} if force else dict(manifest.get("source_pages") or {})
+    )
     source_written = 0
     if include_source:
         source_pages, source_written = download_source_pages(

@@ -12,7 +12,11 @@ from opensiddur.exporter.condition_eval import TriState
 SPEC = Path(__file__).resolve().parents[3] / "schema" / "JLPTEI-3.md"
 
 _SECTION = re.compile(r"^##### Truth tables\n(.*?)(?=^#)", re.MULTILINE | re.DOTALL)
-_VALUES = {"True": TriState.TRUE, "False": TriState.FALSE, "Undefined": TriState.UNDEFINED}
+_VALUES = {
+    "True": TriState.TRUE,
+    "False": TriState.FALSE,
+    "Undefined": TriState.UNDEFINED,
+}
 
 
 def truth_tables() -> dict[str, dict[tuple[TriState, TriState], TriState]]:

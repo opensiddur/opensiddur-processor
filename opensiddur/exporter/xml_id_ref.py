@@ -14,7 +14,9 @@ from pathlib import Path
 
 from lxml import etree
 
-_FILE_FRAGMENT_RE = re.compile(r"^/(?P<project>[^/#]+)/(?P<file_stem>[^/#]+)#(?P<fragment>[^/#]+)$")
+_FILE_FRAGMENT_RE = re.compile(
+    r"^/(?P<project>[^/#]+)/(?P<file_stem>[^/#]+)#(?P<fragment>[^/#]+)$"
+)
 
 
 @dataclass(frozen=True)

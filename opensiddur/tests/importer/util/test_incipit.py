@@ -20,8 +20,10 @@ J = "http://jewishliturgy.org/ns/jlptei/2"
 
 
 def document(body: str) -> etree._Element:
-    return etree.fromstring(f'<tei:TEI xmlns:tei="{TEI}" xmlns:j="{J}"><tei:text><tei:body>{body}'
-                            "</tei:body></tei:text></tei:TEI>")
+    return etree.fromstring(
+        f'<tei:TEI xmlns:tei="{TEI}" xmlns:j="{J}"><tei:text><tei:body>{body}'
+        "</tei:body></tei:text></tei:TEI>"
+    )
 
 
 def indexed(*bodies: str) -> IncipitIndex:
@@ -33,15 +35,19 @@ def indexed(*bodies: str) -> IncipitIndex:
 
 
 SHORT = "מַשִּׁיב הָרוּחַ וּמוֹרִיד הַגָּשֶׁם"
-LONG = ("מְכַלְכֵּל חַיִּים בְּחֶסֶד מְחַיֵּה מֵתִים בְּרַחֲמִים רַבִּים סוֹמֵךְ נוֹפְלִים וְרוֹפֵא חוֹלִים "
-        "וּמַתִּיר אֲסוּרִים וּמְקַיֵּם אֱמוּנָתוֹ לִישֵׁנֵי עָפָר מִי כָמוֹךָ")
+LONG = (
+    "מְכַלְכֵּל חַיִּים בְּחֶסֶד מְחַיֵּה מֵתִים בְּרַחֲמִים רַבִּים סוֹמֵךְ נוֹפְלִים וְרוֹפֵא חוֹלִים "
+    "וּמַתִּיר אֲסוּרִים וּמְקַיֵּם אֱמוּנָתוֹ לִישֵׁנֵי עָפָר מִי כָמוֹךָ"
+)
 CLOSING = "בָּרוּךְ אַתָּה יְיָ מְחַיֵּה הַמֵּתִים"
 
 
 class TestLengths(unittest.TestCase):
     def test_a_short_scope_records_how_many_words_are_its_own(self):
-        index = indexed(f'<tei:div corresp="{T}prayer:g/a"><tei:p>{SHORT}</tei:p></tei:div>'
-                        f'<tei:div corresp="{T}prayer:g/b"><tei:p>{LONG}</tei:p></tei:div>')
+        index = indexed(
+            f'<tei:div corresp="{T}prayer:g/a"><tei:p>{SHORT}</tei:p></tei:div>'
+            f'<tei:div corresp="{T}prayer:g/b"><tei:p>{LONG}</tei:p></tei:div>'
+        )
         self.assertEqual(index.length_of[T + "prayer:g/a"], 4)
         # The collected opening still runs on, so that a short part is found by its neighbours.
         self.assertGreater(len(index.incipit_of[T + "prayer:g/a"]), 4)
@@ -49,27 +55,36 @@ class TestLengths(unittest.TestCase):
         self.assertNotIn(T + "prayer:g/b", index.length_of)
 
     def test_a_milestone_scope_ends_at_the_next_of_its_unit(self):
-        index = indexed(f'<tei:div><tei:p><tei:milestone unit="part" corresp="{T}prayer:g/a"/>{SHORT} '
-                        f'<tei:milestone unit="part" corresp="{T}prayer:g/b"/>{LONG}</tei:p></tei:div>')
+        index = indexed(
+            f'<tei:div><tei:p><tei:milestone unit="part" corresp="{T}prayer:g/a"/>{SHORT} '
+            f'<tei:milestone unit="part" corresp="{T}prayer:g/b"/>{LONG}</tei:p></tei:div>'
+        )
         self.assertEqual(index.length_of[T + "prayer:g/a"], 4)
         self.assertIn(T + "prayer:g/a", index.milestone_scoped)
 
-
     def test_a_milestone_scope_ends_with_its_division(self):
-        index = indexed(f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{T}bible:ps/1/1"/>'
-                        f'{SHORT}</tei:p></tei:div><tei:div corresp="{T}prayer:next"><tei:p>{LONG}</tei:p></tei:div>')
+        index = indexed(
+            f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{T}bible:ps/1/1"/>'
+            f'{SHORT}</tei:p></tei:div><tei:div corresp="{T}prayer:next"><tei:p>{LONG}</tei:p></tei:div>'
+        )
         self.assertEqual(index.length_of[T + "bible:ps/1/1"], 4)
         self.assertEqual(index.closing(T + "bible:ps/1/1"), tuple(words(SHORT)))
 
     def test_the_first_holding_of_a_text_decides_its_length(self):
         verse = f"{T}bible:ps/1/1"
         half = " ".join(LONG.split()[:6])
-        quoted = (f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{half} '
-                  f'<tei:milestone unit="verse"/>{SHORT} {CLOSING}</tei:p></tei:div>')
-        whole = (f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{LONG} '
-                 f'<tei:milestone unit="verse" corresp="{T}bible:ps/1/2"/>{SHORT}</tei:p></tei:div>')
+        quoted = (
+            f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{half} '
+            f'<tei:milestone unit="verse"/>{SHORT} {CLOSING}</tei:p></tei:div>'
+        )
+        whole = (
+            f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{LONG} '
+            f'<tei:milestone unit="verse" corresp="{T}bible:ps/1/2"/>{SHORT}</tei:p></tei:div>'
+        )
         index = indexed(whole, quoted)
-        self.assertNotIn(verse, index.length_of)  # held long first: a later half does not shorten it
+        self.assertNotIn(
+            verse, index.length_of
+        )  # held long first: a later half does not shorten it
         self.assertEqual(index.own_opening(verse), tuple(words(LONG))[:16])
         self.assertEqual(indexed(quoted, whole).length_of[verse], 6)
 
@@ -81,16 +96,24 @@ class TestLengths(unittest.TestCase):
                 for stem, content in (("index", ""), ("text", body)):
                     (project / f"{stem}.xml").write_text(
                         f'<tei:TEI xmlns:tei="{TEI}" xmlns:j="{J}" xml:lang="he"><tei:text><tei:body>{content}'
-                        "</tei:body></tei:text></tei:TEI>", encoding="utf-8")
+                        "</tei:body></tei:text></tei:TEI>",
+                        encoding="utf-8",
+                    )
             return build_incipit_index(Path(tmp))
 
     def test_the_bible_decides_a_verse_a_prayer_read_first_holds_otherwise(self):
         verse = f"{T}bible:ps/1/1"
-        bible = (f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{SHORT} '
-                 f'{CLOSING}<tei:milestone unit="verse" corresp="{T}bible:ps/1/2"/>{LONG}</tei:p></tei:div>')
-        reworded = " ".join(SHORT.split()[:3])  # a prayer that words the verse otherwise, and goes on
-        prayer = (f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{reworded} '
-                  f'<tei:milestone unit="verse"/>{LONG}</tei:p></tei:div>')
+        bible = (
+            f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{SHORT} '
+            f'{CLOSING}<tei:milestone unit="verse" corresp="{T}bible:ps/1/2"/>{LONG}</tei:p></tei:div>'
+        )
+        reworded = " ".join(
+            SHORT.split()[:3]
+        )  # a prayer that words the verse otherwise, and goes on
+        prayer = (
+            f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{reworded} '
+            f'<tei:milestone unit="verse"/>{LONG}</tei:p></tei:div>'
+        )
         # "a_prayer" is read before "tanakh"
         index = self.projects(a_prayer=prayer, tanakh_wlc=bible)
         self.assertEqual(index.length_of[verse], 9)
@@ -103,28 +126,37 @@ class TestLengths(unittest.TestCase):
     def test_a_verse_the_bible_holds_long_has_no_length_from_a_half_quoted_first(self):
         verse = f"{T}bible:ps/1/1"
         half = " ".join(LONG.split()[:6])
-        prayer = (f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{half} '
-                  f'<tei:milestone unit="verse"/>{SHORT}</tei:p></tei:div>')
+        prayer = (
+            f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{half} '
+            f'<tei:milestone unit="verse"/>{SHORT}</tei:p></tei:div>'
+        )
         bible = f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{LONG}</tei:p></tei:div>'
         index = self.projects(a_prayer=prayer, tanakh_wlc=bible)
         self.assertNotIn(verse, index.length_of)
         self.assertEqual(index.own_opening(verse), tuple(words(LONG))[:16])
         # ... though the Bible's length of it is counted, however long
         self.assertEqual(index.verse_length_of[verse], len(words(LONG)))
-        self.assertEqual(IncipitIndex.from_json(index.to_json()).verse_length_of, index.verse_length_of)
+        self.assertEqual(
+            IncipitIndex.from_json(index.to_json()).verse_length_of,
+            index.verse_length_of,
+        )
 
     def test_a_long_verse_is_counted_to_the_next_verse(self):
         first, second = f"{T}bible:ps/1/1", f"{T}bible:ps/1/2"
-        bible = (f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{first}"/>{LONG} {SHORT} '
-                 f'<tei:milestone unit="verse" corresp="{second}"/>{SHORT}</tei:p></tei:div>')
+        bible = (
+            f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{first}"/>{LONG} {SHORT} '
+            f'<tei:milestone unit="verse" corresp="{second}"/>{SHORT}</tei:p></tei:div>'
+        )
         index = self.projects(tanakh_wlc=bible)
         self.assertEqual(index.verse_length_of[first], len(words(f"{LONG} {SHORT}")))
         self.assertEqual(index.verse_length_of[second], len(words(SHORT)))
 
 
 class TestTransclusions(unittest.TestCase):
-    PARENT = (f'<tei:div corresp="{T}prayer:g"><j:transclude target="{T}prayer:g/first"/>'
-              f'<tei:p>{SHORT}</tei:p><j:transclude target="{T}prayer:g/last"/></tei:div>')
+    PARENT = (
+        f'<tei:div corresp="{T}prayer:g"><j:transclude target="{T}prayer:g/first"/>'
+        f'<tei:p>{SHORT}</tei:p><j:transclude target="{T}prayer:g/last"/></tei:div>'
+    )
     FIRST = f'<tei:div corresp="{T}prayer:g/first"><tei:p>{LONG}</tei:p></tei:div>'
     LAST = f'<tei:div corresp="{T}prayer:g/last"><tei:p>וְנֶאֱמָן אַתָּה {CLOSING}</tei:p></tei:div>'
 
@@ -132,19 +164,27 @@ class TestTransclusions(unittest.TestCase):
         index = indexed(self.PARENT, self.FIRST, self.LAST)
         self.assertEqual(index.opens_with[T + "prayer:g"], T + "prayer:g/first")
         self.assertIn(T + "prayer:g", index.compound)
-        self.assertEqual(index.incipit_of[T + "prayer:g"], index.incipit_of[T + "prayer:g/first"])
-        self.assertNotIn(T + "prayer:g", index.by_incipit.get(tuple(words(SHORT)), set()))
+        self.assertEqual(
+            index.incipit_of[T + "prayer:g"], index.incipit_of[T + "prayer:g/first"]
+        )
+        self.assertNotIn(
+            T + "prayer:g", index.by_incipit.get(tuple(words(SHORT)), set())
+        )
 
     def test_closing_and_inclusions_follow_the_transclusions(self):
         index = indexed(self.PARENT, self.FIRST, self.LAST)
         self.assertEqual(index.ends_with[T + "prayer:g"], T + "prayer:g/last")
         self.assertEqual(index.closing(T + "prayer:g")[-4:], tuple(words(CLOSING))[-4:])
-        self.assertEqual(index.included(T + "prayer:g"), {T + "prayer:g/first", T + "prayer:g/last"})
+        self.assertEqual(
+            index.included(T + "prayer:g"), {T + "prayer:g/first", T + "prayer:g/last"}
+        )
 
     def test_a_conditional_transclusion_neither_opens_nor_ends_a_text(self):
-        body = (f'<tei:div corresp="{T}prayer:h"><j:conditional xml:id="c1"><tei:fs type="opensiddur:x"/>'
-                f'</j:conditional><j:transclude target="{T}prayer:h/sometimes"/><j:endConditional target="#c1"/>'
-                f'<tei:p>{SHORT}</tei:p></tei:div>')
+        body = (
+            f'<tei:div corresp="{T}prayer:h"><j:conditional xml:id="c1"><tei:fs type="opensiddur:x"/>'
+            f'</j:conditional><j:transclude target="{T}prayer:h/sometimes"/><j:endConditional target="#c1"/>'
+            f"<tei:p>{SHORT}</tei:p></tei:div>"
+        )
         index = indexed(body)
         self.assertNotIn(T + "prayer:h", index.opens_with)
         self.assertIn(T + "prayer:h/sometimes", index.included(T + "prayer:h"))
@@ -161,48 +201,82 @@ class TestWords(unittest.TestCase):
         self.assertNotEqual(words("לָהּ"), words("לַיהוָה"))
 
     def test_a_word_split_across_elements_is_one_word(self):
-        index = indexed(f'<tei:div><tei:p><tei:milestone unit="verse" corresp="{T}bible:ps/136/1"/>'
-                        f'הוֹדוּ לַ<j:divineName>יהוה</j:divineName> כִּי טוֹב כִּי לְעוֹלָם חַסְדּוֹ'
-                        f'<tei:milestone unit="verse" corresp="{T}bible:ps/136/2"/>'
-                        'הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים כִּי לְעוֹלָם חַסְדּוֹ</tei:p></tei:div>')
-        self.assertEqual(index.own_opening(T + "bible:ps/136/1"),
-                         tuple(words("הוֹדוּ לַיהוָה כִּי טוֹב כִּי לְעוֹלָם חַסְדּוֹ")))
+        index = indexed(
+            f'<tei:div><tei:p><tei:milestone unit="verse" corresp="{T}bible:ps/136/1"/>'
+            f"הוֹדוּ לַ<j:divineName>יהוה</j:divineName> כִּי טוֹב כִּי לְעוֹלָם חַסְדּוֹ"
+            f'<tei:milestone unit="verse" corresp="{T}bible:ps/136/2"/>'
+            "הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים כִּי לְעוֹלָם חַסְדּוֹ</tei:p></tei:div>"
+        )
+        self.assertEqual(
+            index.own_opening(T + "bible:ps/136/1"),
+            tuple(words("הוֹדוּ לַיהוָה כִּי טוֹב כִּי לְעוֹלָם חַסְדּוֹ")),
+        )
         # ... but an empty element between words ends one, spaced or not
-        anchored = indexed(f'<tei:div corresp="{T}bible:ps/112/1"><tei:p>אֶת־יְהוָה<tei:anchor/>בְּמִצְוֹתָיו חָפֵץ מְאֹד'
-                           '</tei:p></tei:div>')
-        self.assertEqual(anchored.own_opening(T + "bible:ps/112/1"), tuple(words("אֶת יְהוָה בְּמִצְוֹתָיו חָפֵץ מְאֹד")))
+        anchored = indexed(
+            f'<tei:div corresp="{T}bible:ps/112/1"><tei:p>אֶת־יְהוָה<tei:anchor/>בְּמִצְוֹתָיו חָפֵץ מְאֹד'
+            "</tei:p></tei:div>"
+        )
+        self.assertEqual(
+            anchored.own_opening(T + "bible:ps/112/1"),
+            tuple(words("אֶת יְהוָה בְּמִצְוֹתָיו חָפֵץ מְאֹד")),
+        )
         # ... and a milestone between two texts still ends a word
         self.assertEqual(index.own_opening(T + "bible:ps/136/2")[0], words("הוֹדוּ")[0])
 
 
 class TestKetiv(unittest.TestCase):
     def test_a_ketiv_is_not_indexed(self):
-        index = indexed(f'<tei:div corresp="{T}bible:ps/145/6"><tei:p>וֶעֱזוּז נוֹרְאֹתֶיךָ יֹאמֵרוּ <tei:choice>'
-                        '<j:written>וגדולתיך</j:written> <j:read>וּגְדוּלָּתְךָ</j:read></tei:choice> אֲסַפְּרֶנָּה'
-                        '</tei:p></tei:div>')
-        self.assertEqual(index.own_opening(T + "bible:ps/145/6"),
-                         tuple(words("וֶעֱזוּז נוֹרְאֹתֶיךָ יֹאמֵרוּ וּגְדוּלָּתְךָ אֲסַפְּרֶנָּה")))
+        index = indexed(
+            f'<tei:div corresp="{T}bible:ps/145/6"><tei:p>וֶעֱזוּז נוֹרְאֹתֶיךָ יֹאמֵרוּ <tei:choice>'
+            "<j:written>וגדולתיך</j:written> <j:read>וּגְדוּלָּתְךָ</j:read></tei:choice> אֲסַפְּרֶנָּה"
+            "</tei:p></tei:div>"
+        )
+        self.assertEqual(
+            index.own_opening(T + "bible:ps/145/6"),
+            tuple(words("וֶעֱזוּז נוֹרְאֹתֶיךָ יֹאמֵרוּ וּגְדוּלָּתְךָ אֲסַפְּרֶנָּה")),
+        )
 
 
 class TestBibleMarkup(unittest.TestCase):
-    def test_a_bibles_note_anchor_is_inside_a_word_and_its_second_option_is_not_read(self):
+    def test_a_bibles_note_anchor_is_inside_a_word_and_its_second_option_is_not_read(
+        self,
+    ):
         verse = f"{T}bible:ex/20/9"
-        body = (f'<tei:div corresp="{T}bible:ex/20"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>'
-                f'שֵׁ<tei:anchor/>שֶׁת יָמִים <tei:choice><j:option>תַּעֲבֹד וְעָשִׂיתָ</j:option>'
-                f'<j:option>תַּעֲבֹד וְעָשִׂיתָ</j:option></tei:choice> כָּל מְלַאכְתֶּךָ</tei:p></tei:div>')
+        body = (
+            f'<tei:div corresp="{T}bible:ex/20"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>'
+            f"שֵׁ<tei:anchor/>שֶׁת יָמִים <tei:choice><j:option>תַּעֲבֹד וְעָשִׂיתָ</j:option>"
+            f"<j:option>תַּעֲבֹד וְעָשִׂיתָ</j:option></tei:choice> כָּל מְלַאכְתֶּךָ</tei:p></tei:div>"
+        )
         expected = tuple(words("שֵׁשֶׁת יָמִים תַּעֲבֹד וְעָשִׂיתָ כָּל מְלַאכְתֶּךָ"))
-        self.assertEqual(TestLengths().projects(tanakh_wlc=body).own_opening(verse), expected)
+        self.assertEqual(
+            TestLengths().projects(tanakh_wlc=body).own_opening(verse), expected
+        )
         # ... but a prayer book's anchor stands between words
-        self.assertEqual(TestLengths().projects(a_prayer=body).own_opening(verse)[:2], (*words("שֵׁ"), *words("שֶׁת")))
+        self.assertEqual(
+            TestLengths().projects(a_prayer=body).own_opening(verse)[:2],
+            (*words("שֵׁ"), *words("שֶׁת")),
+        )
 
 
 class TestJson(unittest.TestCase):
     def test_round_trip_keeps_what_the_index_records(self):
-        index = indexed(TestTransclusions.PARENT, TestTransclusions.FIRST, TestTransclusions.LAST,
-                        f'<tei:div corresp="{T}prayer:s"><tei:p>{SHORT}</tei:p></tei:div>')
+        index = indexed(
+            TestTransclusions.PARENT,
+            TestTransclusions.FIRST,
+            TestTransclusions.LAST,
+            f'<tei:div corresp="{T}prayer:s"><tei:p>{SHORT}</tei:p></tei:div>',
+        )
         again = IncipitIndex.from_json(index.to_json())
-        for name in ("incipit_of", "opens_with", "compound", "length_of", "closing_of", "ends_with",
-                     "includes", "milestone_scoped"):
+        for name in (
+            "incipit_of",
+            "opens_with",
+            "compound",
+            "length_of",
+            "closing_of",
+            "ends_with",
+            "includes",
+            "milestone_scoped",
+        ):
             self.assertEqual(getattr(again, name), getattr(index, name), name)
 
 

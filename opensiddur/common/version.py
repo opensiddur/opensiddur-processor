@@ -22,9 +22,13 @@ def parse_requirement(requirement: str) -> SpecifierSet:
     try:
         specifiers = SpecifierSet(requirement)
     except InvalidSpecifier as e:
-        raise ValueError(f"{requirement!r} is not a version requirement, such as `>=0.7.0`") from e
+        raise ValueError(
+            f"{requirement!r} is not a version requirement, such as `>=0.7.0`"
+        ) from e
     if not len(specifiers):
-        raise ValueError("an empty version requirement requires nothing; leave it out instead")
+        raise ValueError(
+            "an empty version requirement requires nothing; leave it out instead"
+        )
     return specifiers
 
 

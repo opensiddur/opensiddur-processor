@@ -39,7 +39,7 @@ SAME_PHRASE = 0.75
 def _split(text_urn: str) -> tuple[str, str]:
     if not text_urn.startswith(TEXT_PREFIX):
         raise ValueError(f"{text_urn} is not a text URN")
-    namespace, _, path = text_urn[len(TEXT_PREFIX):].partition(":")
+    namespace, _, path = text_urn[len(TEXT_PREFIX) :].partition(":")
     if namespace not in TEXT_NAMESPACES or not path:
         raise ValueError(f"{text_urn}: phrases are named only in {TEXT_NAMESPACES}")
     return namespace, path.split("@", 1)[0]
@@ -75,7 +75,9 @@ def text_path(text_urn: str, clashes: Collection[str] = frozenset()) -> str:
     return path
 
 
-def phrase_urn(text_urn: str, number: int, clashes: Collection[str] = frozenset()) -> str:
+def phrase_urn(
+    text_urn: str, number: int, clashes: Collection[str] = frozenset()
+) -> str:
     return f"{PREFIX}{text_path(text_urn, clashes)}/{number}"
 
 
@@ -83,7 +85,7 @@ def split_phrase_urn(urn: str) -> tuple[str, int]:
     """``metsudah:amidah/avot/3`` -> (``amidah/avot``, 3)."""
     if not urn.startswith(PREFIX):
         raise ValueError(f"{urn} is not a {NAMESPACE}: URN")
-    path, _, number = urn[len(PREFIX):].split("@", 1)[0].rpartition("/")
+    path, _, number = urn[len(PREFIX) :].split("@", 1)[0].rpartition("/")
     if not path or not number.isdigit():
         raise ValueError(f"{urn}: expected {NAMESPACE}:<text path>/<n>")
     return path, int(number)
@@ -133,12 +135,20 @@ def map_phrases(new: Sequence[str], recorded: dict[int, str]) -> list[int]:
             return False
         if i + 1 < rows and similarity(new[i + 1], old[j + 1]) >= SAME_PHRASE:
             return False
-        return any(similarity(new[k], old[j]) >= SAME_PHRASE and k + 1 < rows
-                   and similarity(new[k + 1], old[j + 1]) >= SAME_PHRASE for k in range(i + 1, rows))
+        return any(
+            similarity(new[k], old[j]) >= SAME_PHRASE
+            and k + 1 < rows
+            and similarity(new[k + 1], old[j + 1]) >= SAME_PHRASE
+            for k in range(i + 1, rows)
+        )
 
     while i < rows and j < cols:
         s = similarity(new[i], old[j])
-        if s >= SAME_PHRASE and score[i][j] == score[i + 1][j + 1] + 1 + s and not deferred(i, j):
+        if (
+            s >= SAME_PHRASE
+            and score[i][j] == score[i + 1][j + 1] + 1 + s
+            and not deferred(i, j)
+        ):
             numbers[i] = old_numbers[j]
             i += 1
             j += 1
@@ -173,13 +183,19 @@ def recorded_phrases(project_dirs: Iterable[Path]) -> dict[str, dict[int, str]]:
         by_project.append(found)
     merged: dict[str, dict[int, str]] = {}
     for path in dict.fromkeys(path for found in by_project for path in found):
-        printings = sorted((found[path] for found in by_project if path in found), key=len, reverse=True)
+        printings = sorted(
+            (found[path] for found in by_project if path in found),
+            key=len,
+            reverse=True,
+        )
         order = list(printings[0])
         for printing in printings[1:]:
             previous = None
             for number in printing:
                 if number not in order:
-                    order.insert(0 if previous is None else order.index(previous) + 1, number)
+                    order.insert(
+                        0 if previous is None else order.index(previous) + 1, number
+                    )
                 previous = number
         merged[path] = {n: next(p[n] for p in printings if n in p) for n in order}
     return merged
@@ -211,7 +227,9 @@ def _phrases_in(root: etree._Element) -> list[tuple[str, int, str]]:
         if local == "milestone" and element.get("unit") == "phrase":
             close()
             corresp = element.get("corresp", "")
-            current[0] = split_phrase_urn(corresp) if corresp.startswith(PREFIX) else None
+            current[0] = (
+                split_phrase_urn(corresp) if corresp.startswith(PREFIX) else None
+            )
             current[1] = []
         feed(element.text)
         for child in element:

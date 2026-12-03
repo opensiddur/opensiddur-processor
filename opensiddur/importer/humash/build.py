@@ -140,8 +140,14 @@ UNIT_TITLES = {
 }
 
 ALIYAH_TITLES = {
-    "1": "רִאשׁוֹן", "2": "שֵׁנִי", "3": "שְׁלִישִׁי", "4": "רְבִיעִי",
-    "5": "חֲמִישִׁי", "6": "שִׁשִּׁי", "7": "שְׁבִיעִי", "maftir": "מַפְטִיר",
+    "1": "רִאשׁוֹן",
+    "2": "שֵׁנִי",
+    "3": "שְׁלִישִׁי",
+    "4": "רְבִיעִי",
+    "5": "חֲמִישִׁי",
+    "6": "שִׁשִּׁי",
+    "7": "שְׁבִיעִי",
+    "maftir": "מַפְטִיר",
     "מפטיר": "מַפְטִיר",
 }
 
@@ -257,7 +263,8 @@ def _cycle_qualifier(patterns: set[str], year: int, universe: set[str]) -> str:
     are neither are named by listing them.
     """
     alone = {
-        pattern for pattern in universe
+        pattern
+        for pattern in universe
         if [index for index, char in enumerate(pattern) if char == "S"] == [year - 1]
     }
     named_year = TRIENNIAL_YEARS.get(year, str(year))
@@ -282,7 +289,9 @@ def _triennial_title(label: str, qualifier: str | None = None) -> str:
     parts = label.split(".")
     variation = parts[0] if len(parts) == 3 else None
     year, aliyah = parts[-2], parts[-1]
-    title = f"{TRIENNIAL_YEARS.get(int(year), year)} {ALIYAH_TITLES.get(aliyah, aliyah)}"
+    title = (
+        f"{TRIENNIAL_YEARS.get(int(year), year)} {ALIYAH_TITLES.get(aliyah, aliyah)}"
+    )
     if variation == VARIATION_COMBINED:
         return f"{title} ({COMBINED_SUFFIX})"
     if qualifier:
@@ -298,7 +307,7 @@ def _milestone_title(span: ReadingSpan, qualifier: str | None = None) -> str:
         return WEEKDAY_TITLES.get(label, label)
     if span.unit == UNIT_MAFTIR:
         if label.startswith("maftir_day"):
-            day = int(label[len("maftir_day"):])
+            day = int(label[len("maftir_day") :])
             return f"{ALIYAH_TITLES['maftir']} לְיוֹם {MAFTIR_DAY_LETTERS[day]}"
         return ALIYAH_TITLES["maftir"]
     if span.unit in (UNIT_PARSHA, UNIT_PARSHA_COMBINED):
@@ -309,7 +318,9 @@ def _milestone_title(span: ReadingSpan, qualifier: str | None = None) -> str:
         return f"{WEEKDAY_TITLES.get(label, label)} ({COMBINED_SUFFIX})"
     if span.unit == UNIT_MAFTIR_COMBINED:
         return f"{ALIYAH_TITLES['maftir']} ({COMBINED_SUFFIX})"
-    if span.unit.startswith("aliyah.triennial") or span.unit.startswith("maftir.triennial"):
+    if span.unit.startswith("aliyah.triennial") or span.unit.startswith(
+        "maftir.triennial"
+    ):
         # Labels arrive as "<year>.<aliyah>" or "<variation>.<year>.<aliyah>".
         return _triennial_title(label, qualifier)
     return label
@@ -336,9 +347,7 @@ def _milestone(span: ReadingSpan, urn_base: str, qualifier: str | None = None) -
     else:
         base = f"{URN_PREFIX}:parsha/{span.owner}" if span.owner else urn_base
         urn = f"{base}/{_division_path(span, base.rsplit('/', 1)[-1])}"
-    return (
-        f'<tei:milestone unit="{span.unit}" n="{_escape(title)}" corresp="{urn}"/>'
-    )
+    return f'<tei:milestone unit="{span.unit}" n="{_escape(title)}" corresp="{urn}"/>'
 
 
 def _division_path(span, parsha: str) -> str:
@@ -355,10 +364,14 @@ def _division_path(span, parsha: str) -> str:
         rest = parts[2:]
         if len(rest) > 1 and rest[0] == parsha:
             rest = rest[1:]
-        return "/".join(["triennial", *(p.lower() for p in rest), span.label.split(".")[-1]])
+        return "/".join(
+            ["triennial", *(p.lower() for p in rest), span.label.split(".")[-1]]
+        )
     label = "maftir" if span.label == "מפטיר" else slugify_reading_name(span.label)
     if not label:
-        raise ValueError(f"the label {span.label!r} of {span.unit} has no name to put in a URN")
+        raise ValueError(
+            f"the label {span.label!r} of {span.unit} has no name to put in a URN"
+        )
     return f"{span.unit.replace('.', '_')}/{label}"
 
 
@@ -371,12 +384,12 @@ def _instruction(text: str) -> str:
 
 
 def _verse_citation(ref: VerseRef) -> str:
-    """"<chapter>:<verse>", with the half after it where the reading names one — "2:2b"."""
+    """ "<chapter>:<verse>", with the half after it where the reading names one — "2:2b"."""
     return f"{ref.chapter}:{ref.verse}{ref.half or ''}"
 
 
 def _citation_range(book: str, start: VerseRef, end: VerseRef) -> str:
-    """"<book> <chapter>:<verse>[–<chapter>:<verse>]" for one contiguous range."""
+    """ "<book> <chapter>:<verse>[–<chapter>:<verse>]" for one contiguous range."""
     book_he = SLUG_TO_HEBREW_ANY_BOOK.get(book, book)
     start_ref = _verse_citation(start)
     end_ref = _verse_citation(end)
@@ -395,7 +408,9 @@ def _citation(spans: list[ReadingSpan]) -> str:
         if span.book == prev_book:
             start_ref = _verse_citation(span.start)
             end_ref = _verse_citation(span.end)
-            clauses.append(start_ref if span.start == span.end else f"{start_ref}–{end_ref}")
+            clauses.append(
+                start_ref if span.start == span.end else f"{start_ref}–{end_ref}"
+            )
         else:
             clauses.append(_citation_range(span.book, span.start, span.end))
         prev_book = span.book
@@ -407,7 +422,9 @@ def _citation_milestone(text: str) -> str:
 
 
 def _is_contiguous(
-    prev: ReadingSpan, following: ReadingSpan, sourcetexts_root: Path | None,
+    prev: ReadingSpan,
+    following: ReadingSpan,
+    sourcetexts_root: Path | None,
 ) -> bool:
     """Whether `following` picks up exactly where `prev` left off: same book, and its first
     verse is the one right after `prev`'s last. False for a backward jump, a skip ahead, or
@@ -428,7 +445,8 @@ def _run_extent(run: list[ReadingSpan]) -> ReadingSpan:
 
 
 def _reading_runs(
-    spans: list[ReadingSpan], sourcetexts_root: Path | None,
+    spans: list[ReadingSpan],
+    sourcetexts_root: Path | None,
 ) -> list[list[ReadingSpan]]:
     """A day's Torah aliyot, in the order they are read, cut into runs of one stretch each.
 
@@ -469,7 +487,8 @@ def _reading_runs(
 
 
 def _segment_run(
-    run: list[ReadingSpan], sourcetexts_root: Path | None,
+    run: list[ReadingSpan],
+    sourcetexts_root: Path | None,
 ) -> list[model.Segment]:
     """A run's segments, in the order its aliyot are read.
 
@@ -609,10 +628,13 @@ def _segment_xml(
         # A conditioned marker names the shapes of the cycle it is for, since a volume that
         # declares none keeps every variation and the division name alone would not tell them
         # apart. Where every shape divides alike there is nothing to tell apart and no name.
-        marker = _milestone(span, urn_base, condition[2] if condition is not None else None)
+        marker = _milestone(
+            span, urn_base, condition[2] if condition is not None else None
+        )
         parts.append(
             _pattern_conditional(condition[0], condition[1], marker)
-            if condition is not None else marker
+            if condition is not None
+            else marker
         )
     if segment.duplicate:
         parts.append(_instruction("חוזרים על הפסוק"))
@@ -683,15 +705,21 @@ def _reading_document(
     if overlapping:
         logger.info(
             "%s: %s overlap themselves, so those milestones scope to the next marker rather "
-            "than to their recorded end", slug, ", ".join(sorted(overlapping)),
+            "than to their recorded end",
+            slug,
+            ", ".join(sorted(overlapping)),
         )
 
     segments = model.segment_reading(
-        spans, start, end, sourcetexts_root, allow_duplication=False,
+        spans,
+        start,
+        end,
+        sourcetexts_root,
+        allow_duplication=False,
     )
     body_inner = "".join(
         _segment_xml(s, urn_base, sourcetexts_root, conditions) for s in segments
-        )
+    )
 
     body = (
         f'<tei:div corresp="{urn_base}" n="{slug}">'
@@ -748,7 +776,9 @@ def pair_file(
             if variation is not None and not matching:
                 logger.warning(
                     "%s: no cycle pattern selects triennial variation %s, so its markers are "
-                    "emitted unconditionally", member.slug, variation,
+                    "emitted unconditionally",
+                    member.slug,
+                    variation,
                 )
             for span in division:
                 if variation is not None and matching:
@@ -757,7 +787,9 @@ def pair_file(
                     # one label is what lets the exporter set it once. A division every shape
                     # opens in the same place needs no qualifier at all.
                     conditions[span.unit] = (
-                        pair.slug, matching, qualifiers.get(_division_key(span))
+                        pair.slug,
+                        matching,
+                        qualifiers.get(_division_key(span)),
                     )
             spans.extend(division)
 
@@ -766,8 +798,13 @@ def pair_file(
         spans.extend(division)
 
     return _reading_document(
-        pair.slug, vocalized_name(pair.slug), spans,
-        pair.start, pair.end, conditions, sourcetexts_root,
+        pair.slug,
+        vocalized_name(pair.slug),
+        spans,
+        pair.start,
+        pair.end,
+        conditions,
+        sourcetexts_root,
     )
 
 
@@ -781,7 +818,9 @@ HALF_VERSE_END_INSTRUCTION = "מסיימים באמצע הפסוק"
 
 
 def _passage_xml(
-    passage: Passage, urn_base: str, sourcetexts_root: Path | None = None,
+    passage: Passage,
+    urn_base: str,
+    sourcetexts_root: Path | None = None,
 ) -> str:
     """A haftarah or megillah: its citation, its spans in order, then any repeated closing verse.
 
@@ -802,9 +841,9 @@ def _passage_xml(
             parts.append(_instruction(HALF_VERSE_END_INSTRUCTION))
     if passage.repeated is not None:
         parts.append(_instruction(REPEATED_VERSE_INSTRUCTION))
-        parts.append(_transclude(
-            passage.repeated.start.range_urn(passage.repeated.end)
-        ))
+        parts.append(
+            _transclude(passage.repeated.start.range_urn(passage.repeated.end))
+        )
     return "".join(parts)
 
 
@@ -860,8 +899,11 @@ def haftarah_file(
         missing = [year for year in CYCLE_YEARS if year not in years]
         identifier = _condition_id("annual_haftarah")
         alternatives = "".join(
-            _cycle_condition(feature) for feature in
-            [ANNUAL_FEATURE, *(_triennial_year_feature(year) for year in missing)]
+            _cycle_condition(feature)
+            for feature in [
+                ANNUAL_FEATURE,
+                *(_triennial_year_feature(year) for year in missing),
+            ]
         )
         inner = (
             f'<j:conditional xml:id="{identifier}"><j:any>{alternatives}</j:any>'
@@ -870,7 +912,9 @@ def haftarah_file(
         )
     for year in years:
         identifier = _condition_id("triennial_haftarah")
-        year_title = TRIENNIAL_HAFTARAH_TITLE.format(year=TRIENNIAL_YEARS.get(year, year))
+        year_title = TRIENNIAL_HAFTARAH_TITLE.format(
+            year=TRIENNIAL_YEARS.get(year, year)
+        )
         division = (
             f'<tei:div corresp="{urn_base}/triennial/{year}" n="triennial_{year}">'
             f"<tei:head>{_escape(year_title)}</tei:head>"
@@ -887,7 +931,9 @@ def haftarah_file(
         f'<tei:div corresp="{urn_base}" n="haftarah_{slug}">'
         f"<tei:head>{_escape(title)}</tei:head>{inner}</tei:div>"
     )
-    header = _header(title, f"Haftarah for {slug.replace('_', ' ').title()}", f"haftarah/{slug}")
+    header = _header(
+        title, f"Haftarah for {slug.replace('_', ' ').title()}", f"haftarah/{slug}"
+    )
     return f"haftarat_{slug}", _document(header, body)
 
 
@@ -909,7 +955,9 @@ def megillah_file(
     # does not have it, which is what every other reading the humash emits already does.
     last_chapter = chapters_in_book(book, sourcetexts_root)
     whole_book = VerseRef(book, 1, 1).range_urn(
-        VerseRef(book, last_chapter, verses_in_chapter(book, last_chapter, sourcetexts_root))
+        VerseRef(
+            book, last_chapter, verses_in_chapter(book, last_chapter, sourcetexts_root)
+        )
     )
     parts = [_transclude(whole_book)]
     repeat = REPEATED_CLOSING_VERSES.get((f"megillah:{book}", book))
@@ -951,7 +999,8 @@ def festival_file(
     segmented = [_segment_run(run, sourcetexts_root) for run in runs]
     model.mark_repeats([segment for segments in segmented for segment in segments])
     for (_, by_day), group in groupby(
-        zip(runs, segmented), key=lambda item: (item[0][0].book, _is_day_maftir(item[0][0]))
+        zip(runs, segmented),
+        key=lambda item: (item[0][0].book, _is_day_maftir(item[0][0])),
     ):
         book_runs = list(group)
         if by_day:
@@ -960,7 +1009,7 @@ def festival_file(
                 content = _citation_milestone(_citation([_run_extent(run)])) + "".join(
                     _segment_xml(s, urn_base, sourcetexts_root) for s in segments
                 )
-                day = int(span.label[len(model.DAY_MAFTIR_PREFIX):])
+                day = int(span.label[len(model.DAY_MAFTIR_PREFIX) :])
                 parts.append(_day_maftir_conditional(day, content))
             continue
         extents = [_run_extent(run) for run, _ in book_runs]
@@ -1000,7 +1049,7 @@ def festival_file(
     hebrew = hebrew_name(name)
     body = (
         f'<tei:div corresp="{urn_base}" n="reading_{slug}">'
-        f'<tei:head>{_escape(hebrew)}</tei:head>{"".join(parts)}</tei:div>'
+        f"<tei:head>{_escape(hebrew)}</tei:head>{''.join(parts)}</tei:div>"
     )
     header = _header(hebrew, name, f"reading/{slug}")
     return f"reading_{slug}", _document(header, body, lang="he")
@@ -1042,7 +1091,11 @@ def haftarah_order(parshiyot: list[Parsha], available: dict[str, object]) -> lis
             ordered.append(parsha.slug)
         pair = PAIR_FOR_MEMBER.get(parsha.slug)
         # The pair goes after its second member, which is the parshah that follows its first.
-        if pair is not None and pair in available and PAIR_MEMBERS[pair][1] == parsha.slug:
+        if (
+            pair is not None
+            and pair in available
+            and PAIR_MEMBERS[pair][1] == parsha.slug
+        ):
             ordered.append(pair)
     ordered.extend(sorted(set(available) - set(ordered)))
     return ordered
@@ -1146,14 +1199,19 @@ def build(
         # The fourteen that have a partner are emitted inside their pair's file instead.
         if parsha.slug in PAIR_FOR_MEMBER:
             continue
-        documents.append(parsha_file(
-            parsha, all_triennial.get(parsha.slug, {}), sourcetexts_root
-        ))
+        documents.append(
+            parsha_file(parsha, all_triennial.get(parsha.slug, {}), sourcetexts_root)
+        )
     for pair in pairs:
-        documents.append(pair_file(
-            pair, [by_slug[slug] for slug in pair.members], all_triennial,
-            all_patterns.get(pair.slug, {}), sourcetexts_root,
-        ))
+        documents.append(
+            pair_file(
+                pair,
+                [by_slug[slug] for slug in pair.members],
+                all_triennial,
+                all_patterns.get(pair.slug, {}),
+                sourcetexts_root,
+            )
+        )
 
     by_book: dict[str, list[Parsha]] = {}
     for parsha in parshiyot:
@@ -1165,7 +1223,9 @@ def build(
     for slug in haftarah_order(parshiyot, all_haftarot):
         documents.append(
             haftarah_file(
-                slug, all_haftarot[slug], all_triennial_haftarot.get(slug, {}),
+                slug,
+                all_haftarot[slug],
+                all_triennial_haftarot.get(slug, {}),
                 sourcetexts_root,
             )
         )

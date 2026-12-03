@@ -70,7 +70,9 @@ class CompilationRow:
 RUBRIC_OPEN = ""
 RUBRIC_CLOSE = ""
 
-_INSTRUCTION_SPAN_OPEN = re.compile(r'<span[^>]*class="instruction"[^>]*>', re.IGNORECASE)
+_INSTRUCTION_SPAN_OPEN = re.compile(
+    r'<span[^>]*class="instruction"[^>]*>', re.IGNORECASE
+)
 _SPAN_TAG = re.compile(r"<(/?)span\b[^>]*>", re.IGNORECASE)
 
 
@@ -106,7 +108,9 @@ def _clean_html_cell(raw: str) -> str:
     text = re.sub(r"<br\s*/?>", "\n", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = unescape(text)
-    text = re.sub(r"\s*jQuery\([^)]*\)\.tooltip\(\{.*?\}\)\s*;?", "", text, flags=re.DOTALL)
+    text = re.sub(
+        r"\s*jQuery\([^)]*\)\.tooltip\(\{.*?\}\)\s*;?", "", text, flags=re.DOTALL
+    )
     lines = [ln.strip() for ln in text.split("\n")]
     return "\n".join(ln for ln in lines if ln and ln != "\xa0")
 
@@ -120,7 +124,9 @@ def _first_line(text: str) -> str:
 
 
 def _non_empty_lines(text: str) -> list[str]:
-    return [ln.strip() for ln in text.split("\n") if ln.strip() and ln.strip() != "\xa0"]
+    return [
+        ln.strip() for ln in text.split("\n") if ln.strip() and ln.strip() != "\xa0"
+    ]
 
 
 def load_compilation_json(path: Path | None = None) -> dict[str, Any]:
@@ -236,10 +242,15 @@ def split_parenthetical_instructions(
 
         if close_at is not None and close_at > span_end:
             emit_paragraph(text[cursor:open_at])
-            conditional_text = _strip_sentinels(text[span_end + len(RUBRIC_CLOSE) : close_at])
+            conditional_text = _strip_sentinels(
+                text[span_end + len(RUBRIC_CLOSE) : close_at]
+            )
             segments.append(
-                Segment("instruction", _strip_sentinels(rubric).lstrip("(").strip(),
-                        governs=bool(conditional_text))
+                Segment(
+                    "instruction",
+                    _strip_sentinels(rubric).lstrip("(").strip(),
+                    governs=bool(conditional_text),
+                )
             )
             if conditional_text:
                 segments.append(Segment("paragraph", conditional_text, governed=True))
@@ -346,7 +357,11 @@ def _resolve_slug(
             (MAGID_SUBSECTION_PREFIXES, False),
         ):
             slug = match_subsection_slug(first_line, prefixes)
-            if slug and (not nirtzah_only or nirtzah_mode or slug in ("echad_mi_yodea", "chad_gadya")):
+            if slug and (
+                not nirtzah_only
+                or nirtzah_mode
+                or slug in ("echad_mi_yodea", "chad_gadya")
+            ):
                 if nirtzah_only:
                     return slug, True
                 if h3_parent == "maggid":
@@ -367,7 +382,9 @@ def _get_section(contents: dict[str, SectionContent], slug: str) -> SectionConte
     return contents[slug]
 
 
-def _scoped_prefixes(h3_parent: str | None, nirtzah_mode: bool) -> list[tuple[str, str]]:
+def _scoped_prefixes(
+    h3_parent: str | None, nirtzah_mode: bool
+) -> list[tuple[str, str]]:
     if nirtzah_mode:
         return NIRTZAH_SUBSECTION_PREFIXES
     if h3_parent in SCOPED_SUBSECTION_PREFIXES:

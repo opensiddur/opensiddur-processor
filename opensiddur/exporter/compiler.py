@@ -1,4 +1,4 @@
-""" The JLPTEI compiler has the following responsibilities:
+"""The JLPTEI compiler has the following responsibilities:
 
 1. Take a single root file as input. This file will always be valid JLPTEI,
 and may have transclusions.
@@ -88,8 +88,10 @@ from opensiddur.exporter.whitespace import prefix_after_omission
 
 logger = logging.getLogger(__name__)
 
+
 class _ProcessingCommand(Enum):
-    """ Possible ways the compiler can process an element """
+    """Possible ways the compiler can process an element"""
+
     # copy the element and recurse into its children, copying its text content
     COPY_AND_RECURSE = "copy_and_recurse"
     # copy the element and recurse into its children, without copying its text content
@@ -101,8 +103,10 @@ class _ProcessingCommand(Enum):
     # copy the element's text content but not the element and recurse into its children
     COPY_TEXT_AND_RECURSE = "text_and_recurse"
 
+
 class _AnnotationCommand(Enum):
-    """ Possible ways the compiler can annotate an element """
+    """Possible ways the compiler can annotate an element"""
+
     # insert the annotated element after the original element
     INSERT = "insert"
     # replace the original annotation with the annotated element
@@ -112,6 +116,7 @@ class _AnnotationCommand(Enum):
     KEEP = "keep"
     # no action needed
     NONE = "none"
+
 
 class _ProcessingContext(TypedDict):
     project: str
@@ -124,7 +129,8 @@ class _ProcessingContext(TypedDict):
     include_tail_after_end: bool
     inside_deepest_common_ancestor: bool
     command: _ProcessingCommand
-    
+
+
 def _precedes(first: ElementBase, second: ElementBase) -> bool:
     """Whether ``first`` begins before ``second`` in document order, without containing it."""
     if first is second or any(ancestor is first for ancestor in second.iterancestors()):
@@ -144,8 +150,7 @@ def _precedes(first: ElementBase, second: ElementBase) -> bool:
 
 def transclusion_type_of(element: ElementBase) -> str:
     """A transclusion's type: its @type, or 'external' when that is absent or empty."""
-    return element.get('type') or 'external'
-
+    return element.get("type") or "external"
 
 
 class UnresolvedTarget(ValueError):
@@ -168,18 +173,19 @@ class _TheDay:
 
 class CompilerProcessor:
     def __init__(
-        self, 
+        self,
         project: str,
         file_name: str,
         linear_data: LinearData | None = None,
-        reference_database: ReferenceDatabase | None = None):
-        """ Process the given file/project.
+        reference_database: ReferenceDatabase | None = None,
+    ):
+        """Process the given file/project.
         Args:
             project: The project name
             file_name: The file name
             linear_data: The linear data (will use the default singleton if not given)
             reference_database: The reference database (will use the default if not given)
-        
+
         Public data:
         self.root_tree: The root element of the tree being processed
         self.project: The project name
@@ -191,7 +197,7 @@ class CompilerProcessor:
         self.linear_data = linear_data or get_linear_data()
 
         self.root_tree = self.linear_data.xml_cache.parse_xml(project, file_name)
-        
+
         self.root_tree = self.root_tree.getroot()
 
         self.project = project
@@ -200,8 +206,10 @@ class CompilerProcessor:
         # The document's own prefixes, which the element paths stored for it use, plus the
         # three the compiler's own queries use. A default namespace has no prefix to use in
         # XPath, and lxml refuses a namespace map that carries one.
-        document_prefixes = getattr(self.root_tree, 'nsmap', None) or {}
-        self.ns_map = {prefix: uri for prefix, uri in document_prefixes.items() if prefix}
+        document_prefixes = getattr(self.root_tree, "nsmap", None) or {}
+        self.ns_map = {
+            prefix: uri for prefix, uri in document_prefixes.items() if prefix
+        }
         self.ns_map.setdefault("tei", TEI_NS)
         self.ns_map.setdefault("j", JLPTEI_NAMESPACE)
         self.ns_map["p"] = PROCESSING_NAMESPACE
@@ -238,7 +246,9 @@ class CompilerProcessor:
             logger.warning(
                 "%s/%s has changed since it was indexed; references into it may resolve to "
                 "the wrong text. Sync the reference database (python -m opensiddur.exporter.refdb).",
-                self.project, self.file_name)
+                self.project,
+                self.file_name,
+            )
 
     @property
     def _in_parallel_compilation(self) -> bool:
@@ -250,18 +260,20 @@ class CompilerProcessor:
         return self.linear_data.parallel_compilation_depth > 0
 
     def _get_in_scope_language(self, element: ElementBase) -> str | None:
-        """ Get the xml:lang attribute from the element or its ancestors.
+        """Get the xml:lang attribute from the element or its ancestors.
         Returns the first xml:lang found walking up the ancestor chain, or None if not found.
         """
-        lang_attr = '{http://www.w3.org/XML/1998/namespace}lang'
+        lang_attr = "{http://www.w3.org/XML/1998/namespace}lang"
         for ancestor in [element] + list(element.iterancestors()):
             lang = ancestor.attrib.get(lang_attr)
             if lang:
                 return lang
         return None
 
-    def _get_path_hash(self, element: ElementBase | None = None, length: int = 8) -> str:
-        """ Get a hash of the path taken to get to the current processing context and element if available
+    def _get_path_hash(
+        self, element: ElementBase | None = None, length: int = 8
+    ) -> str:
+        """Get a hash of the path taken to get to the current processing context and element if available
 
         ``length`` hex digits: 8 suffice for an id, which need only differ from the other
         ids of one range; a parallel marker id is drawn from the whole book.
@@ -272,9 +284,11 @@ class CompilerProcessor:
             if i < num_contexts - 1:
                 # For outer contexts include element_path (the range entry point)
                 context_path_element = (
-                    context['project'] + '/' +
-                    context['file_name'] + ':' +
-                    (context.get('element_path') or "")
+                    context["project"]
+                    + "/"
+                    + context["file_name"]
+                    + ":"
+                    + (context.get("element_path") or "")
                 )
             else:
                 # For the current context include project/file and the bounds of the range
@@ -286,21 +300,26 @@ class CompilerProcessor:
                 # without them a humash pulling eleven ranges out of genesis.xml gives every
                 # copy of an anchor the same rewritten id.
                 context_path_element = (
-                    context['project'] + '/' +
-                    context['file_name'] + '@' +
-                    (context.get('from_start') or "") + '-' +
-                    (context.get('to_end') or "")
+                    context["project"]
+                    + "/"
+                    + context["file_name"]
+                    + "@"
+                    + (context.get("from_start") or "")
+                    + "-"
+                    + (context.get("to_end") or "")
                 )
             context_path_elements.append(context_path_element)
         if element is not None:
             element_path = element.getroottree().getpath(element)
-            context_path_elements.append(':' + element_path)
-        full_context_path ='+'.join(context_path_elements)
-        path_hash = hashlib.sha256(full_context_path.encode('utf-8')).hexdigest()[:length]
+            context_path_elements.append(":" + element_path)
+        full_context_path = "+".join(context_path_elements)
+        path_hash = hashlib.sha256(full_context_path.encode("utf-8")).hexdigest()[
+            :length
+        ]
         return path_hash
 
     def _rewrite_ids(self, element_or_list) -> ElementBase | list[ElementBase]:
-        """ Rewrite the ids of the given element(s), rewrite local targets """
+        """Rewrite the ids of the given element(s), rewrite local targets"""
         if isinstance(element_or_list, list):
             # Handle list of elements (ExternalCompilerProcessor case)
             for element in element_or_list:
@@ -309,49 +328,49 @@ class CompilerProcessor:
         else:
             # Handle single element (CompilerProcessor case)
             return self._rewrite_single_element_ids(element_or_list)
-    
+
     def _rewrite_local_pointers(self, value: str, path_hash: str) -> str:
         """Each same-document pointer (``#id``) in ``value`` given ``path_hash``."""
-        return ' '.join(
-            part if not part.startswith('#') else f"{part}_{path_hash}"
-            for part in re.split(r'\s+', value))
+        return " ".join(
+            part if not part.startswith("#") else f"{part}_{path_hash}"
+            for part in re.split(r"\s+", value)
+        )
 
     def _repoint_targets(self, compiled: ElementBase, source: ElementBase) -> None:
         """Set ``compiled``'s pointers from ``source``'s, rewritten in the current context."""
         path_hash = self._get_path_hash()
-        for attribute in ('target', 'targetEnd'):
+        for attribute in ("target", "targetEnd"):
             value = source.get(attribute)
             if value:
                 compiled.set(attribute, self._rewrite_local_pointers(value, path_hash))
 
     def _rewrite_single_element_ids(self, element: ElementBase) -> ElementBase:
-        """ Rewrite the ids of a single element """
-        xml_id = element.attrib.get('{http://www.w3.org/XML/1998/namespace}id')
-        target = element.attrib.get('target')
-        target_end = element.attrib.get('targetEnd')
+        """Rewrite the ids of a single element"""
+        xml_id = element.attrib.get("{http://www.w3.org/XML/1998/namespace}id")
+        target = element.attrib.get("target")
+        target_end = element.attrib.get("targetEnd")
         if not xml_id and not target and not target_end:
             return element
         path_hash = self._get_path_hash()
         if xml_id:
             new_xml_id = f"{xml_id}_{path_hash}"
-            element.set('{http://www.w3.org/XML/1998/namespace}id', new_xml_id)
-        
+            element.set("{http://www.w3.org/XML/1998/namespace}id", new_xml_id)
+
         def rewrite_target(value: str) -> str:
             return self._rewrite_local_pointers(value, path_hash)
 
         if target:
             new_target = rewrite_target(target)
-            element.set('target', new_target)
+            element.set("target", new_target)
         if target_end:
             new_target_end = rewrite_target(target_end)
-            element.set('targetEnd', new_target_end)
+            element.set("targetEnd", new_target_end)
         return element
 
-    def _get_start_and_end_elements_from_ranges(self,
-        from_start: str | None = None,
-        to_end: str | None = None
+    def _get_start_and_end_elements_from_ranges(
+        self, from_start: str | None = None, to_end: str | None = None
     ) -> tuple[ElementBase | None, ElementBase | None]:
-        """ Get the start and end elements from element XPath paths.
+        """Get the start and end elements from element XPath paths.
         Args:
             from_start: The start element path, if available
             to_end: The end element path, if available
@@ -374,17 +393,22 @@ class CompilerProcessor:
         else:
             end_element = None
 
-        if (start_element is not None and end_element is not None
-                and _precedes(end_element, start_element)):
+        if (
+            start_element is not None
+            and end_element is not None
+            and _precedes(end_element, start_element)
+        ):
             raise ValueError(
                 f"Range in {self.project}/{self.file_name} ends before it starts: "
-                f"{from_start} … {to_end}")
+                f"{from_start} … {to_end}"
+            )
 
         return start_element, end_element
 
     @contextmanager
-    def _transclusion_guard(self, project: str, file_name: str, start: str, end: str,
-                            target: str):
+    def _transclusion_guard(
+        self, project: str, file_name: str, start: str, end: str, target: str
+    ):
         """Refuse a transclusion of a range that is already being transcluded.
 
         A range that transcludes itself, directly or through other files, would recurse until
@@ -393,19 +417,29 @@ class CompilerProcessor:
         key = (project, file_name, start, end)
         chain = self.linear_data.transclusion_chain
         if key in chain:
-            cycle = " -> ".join(f"{p}/{f}" for p, f, _s, _e in chain[chain.index(key):])
-            raise ValueError(f"Transclusion cycle at {target}: {cycle} -> {project}/{file_name}")
+            cycle = " -> ".join(
+                f"{p}/{f}" for p, f, _s, _e in chain[chain.index(key) :]
+            )
+            raise ValueError(
+                f"Transclusion cycle at {target}: {cycle} -> {project}/{file_name}"
+            )
         chain.append(key)
         try:
             yield
         finally:
             chain.pop()
 
-    def _compile_transclusion(self, transclusion_type: str, transclude_range: ResolvedUrnRange,
-                              end_element_path: str, processing_element: ElementBase):
+    def _compile_transclusion(
+        self,
+        transclusion_type: str,
+        transclude_range: ResolvedUrnRange,
+        end_element_path: str,
+        processing_element: ElementBase,
+    ):
         """Compile a transcluded range into ``processing_element``; return the processor."""
-        if transclusion_type == 'external':
+        if transclusion_type == "external":
             from opensiddur.exporter.external_compiler import ExternalCompilerProcessor
+
             processor = ExternalCompilerProcessor(
                 transclude_range.start.project,
                 transclude_range.start.file_name,
@@ -413,9 +447,10 @@ class CompilerProcessor:
                 to_end=end_element_path,
                 include_tail_after_end=transclude_range.end.end_includes_tail,
                 linear_data=self.linear_data,
-                reference_database=self._refdb)
+                reference_database=self._refdb,
+            )
             # Propagate marker mode to nested processor
-            if hasattr(self, 'marker_stack') and self.marker_stack is not None:
+            if hasattr(self, "marker_stack") and self.marker_stack is not None:
                 processor.marker_stack = []
             processed_list = processor.process()
             # External transclusions should contribute textual content only (tei:text),
@@ -444,6 +479,7 @@ class CompilerProcessor:
                 processing_element.append(processed)
         else:
             from opensiddur.exporter.inline_compiler import InlineCompilerProcessor
+
             processor = InlineCompilerProcessor(
                 transclude_range.start.project,
                 transclude_range.start.file_name,
@@ -451,78 +487,102 @@ class CompilerProcessor:
                 to_end=end_element_path,
                 include_tail_after_end=transclude_range.end.end_includes_tail,
                 linear_data=self.linear_data,
-                reference_database=self._refdb)
+                reference_database=self._refdb,
+            )
             processed = processor.process()
             processing_element.text = processed.text
             for child in processed:
                 processing_element.append(child)
         return processor
 
-    def _transclude(self, 
-        element: ElementBase, 
-        type_override: Literal['external', 'inline'] | None = None
+    def _transclude(
+        self,
+        element: ElementBase,
+        type_override: Literal["external", "inline"] | None = None,
     ) -> ElementBase | None:
         """
         Transclude a new root tree from the given transclusion element
         """
 
         if element.tag == f"{{{JLPTEI_NAMESPACE}}}transclude":
-            target = element.get('target')
-            target_end = element.get('targetEnd')
+            target = element.get("target")
+            target_end = element.get("targetEnd")
             # Default transclusion type is external (schema default)
             transclusion_type = type_override or transclusion_type_of(element)
 
-            processing_element = etree.Element(f"{{{PROCESSING_NAMESPACE}}}transclude", nsmap=self.ns_map)
-            
-            processing_element.set('target', target)
+            processing_element = etree.Element(
+                f"{{{PROCESSING_NAMESPACE}}}transclude", nsmap=self.ns_map
+            )
+
+            processing_element.set("target", target)
             if target_end:
-                processing_element.set('targetEnd', target_end)
-            processing_element.set('type', transclusion_type)
+                processing_element.set("targetEnd", target_end)
+            processing_element.set("type", transclusion_type)
 
             transclude_range = self._get_start_and_end_from_ranges(target, target_end)
 
             # Parallel trigger: delegate to subclass if parallel projects are configured
-            if (transclusion_type == 'external'
-                    and self.linear_data.parallel_projects
-                    and not self._in_parallel_compilation
-                    and hasattr(self, '_transclude_parallel')):
+            if (
+                transclusion_type == "external"
+                and self.linear_data.parallel_projects
+                and not self._in_parallel_compilation
+                and hasattr(self, "_transclude_parallel")
+            ):
                 # The primary column is guarded inside; a parallel column is another
                 # project's text and may well transclude the very range it stands beside.
-                result = self._transclude_parallel(element, transclude_range, transclusion_type)
+                result = self._transclude_parallel(
+                    element, transclude_range, transclusion_type
+                )
                 if result is not None:
                     return result
                 # result is None → no parallel found, fall through to normal transclusion
 
             context_lang = self._get_in_scope_language(element)
 
-            end_element_path = transclude_range.end.end_element_path or transclude_range.end.element_path
-            with self._transclusion_guard(transclude_range.start.project,
-                                          transclude_range.start.file_name,
-                                          transclude_range.start.element_path,
-                                          end_element_path, target):
+            end_element_path = (
+                transclude_range.end.end_element_path
+                or transclude_range.end.element_path
+            )
+            with self._transclusion_guard(
+                transclude_range.start.project,
+                transclude_range.start.file_name,
+                transclude_range.start.element_path,
+                end_element_path,
+                target,
+            ):
                 processor = self._compile_transclusion(
-                    transclusion_type, transclude_range, end_element_path, processing_element)
+                    transclusion_type,
+                    transclude_range,
+                    end_element_path,
+                    processing_element,
+                )
 
             # Mark the file source using the transcluded file's project and file_name
             processing_element = processor._mark_file_source(
-                processing_element, enclosing=(self.project, self.file_name))
+                processing_element, enclosing=(self.project, self.file_name)
+            )
 
             # Check if language differs and add xml:lang if needed
             # Get language of transcluded start element
             if processor.root_language and context_lang != processor.root_language:
-                processing_element.set('{http://www.w3.org/XML/1998/namespace}lang', processor.root_language)
-            
+                processing_element.set(
+                    "{http://www.w3.org/XML/1998/namespace}lang",
+                    processor.root_language,
+                )
+
             return processing_element
 
-    def _annotate(self, element: ElementBase, root: ElementBase | None = None) -> tuple[list[ElementBase], _AnnotationCommand]:
+    def _annotate(
+        self, element: ElementBase, root: ElementBase | None = None
+    ) -> tuple[list[ElementBase], _AnnotationCommand]:
         """
         Annotate the given element with the file source and project.
 
         There are two possible cases for what we need to do with annotations:
         1. If the element is an instructional note, we need to determine which project's
-        instruction set should be used to provide the corresponding instruction. 
+        instruction set should be used to provide the corresponding instruction.
         If no other instruction set is available, we
-        will continue to use this instruction as-is. 
+        will continue to use this instruction as-is.
 
         2. If the element has standoff annotation (a commentary or editorial note),
         we need to determine which project's commentary set should be used to provide
@@ -545,7 +605,7 @@ class CompilerProcessor:
         # Assume a utility function (maybe xml namespace ns_map) is present
         tei_ns = self.ns_map.get("tei")
         tag_note = f"{{{tei_ns}}}note"
-        is_note = (element.tag == tag_note)
+        is_note = element.tag == tag_note
 
         if not is_note and not corresp and not xml_id:
             return [], _AnnotationCommand.NONE
@@ -557,19 +617,17 @@ class CompilerProcessor:
         result_elements = []
         annotation_command = _AnnotationCommand.NONE
 
-        is_instruction_note = (
-            is_note
-            and element.get("type") in RUBRIC_NOTE_TYPES
-        )
+        is_instruction_note = is_note and element.get("type") in RUBRIC_NOTE_TYPES
 
         if is_instruction_note:
             # Find all instructional notes for this instruction URN
             # Find the highest priority instruction and select it
             if corresp:
                 other_instruction_notes = self._urn_resolver.resolve(corresp)
-                # need to make sure they are notes!
+                # need to make sure they are notes!
                 prioritized_instruction = self._urn_resolver.prioritize_range(
-                    other_instruction_notes, self.linear_data.instruction_priority)
+                    other_instruction_notes, self.linear_data.instruction_priority
+                )
                 if prioritized_instruction:
                     # Project priority chooses an edition, not an arbitrary occurrence
                     # within it. Repeated role/rubric URNs can have different local
@@ -577,28 +635,45 @@ class CompilerProcessor:
                     # when its own edition already won the selection.
                     if prioritized_instruction.project == self.project:
                         return [], _AnnotationCommand.KEEP
-                    # need to get the element, transclude it in place 
+                    # need to get the element, transclude it in place
                     replacement_instruction = prioritized_instruction
                     replacement_processor = CompilerProcessor(
                         replacement_instruction.project,
                         replacement_instruction.file_name,
                         linear_data=self.linear_data,
-                        reference_database=self._refdb
+                        reference_database=self._refdb,
                     )
-                    replacement_element = replacement_processor.root_tree.xpath(replacement_instruction.element_path, namespaces=self.ns_map)
+                    replacement_element = replacement_processor.root_tree.xpath(
+                        replacement_instruction.element_path, namespaces=self.ns_map
+                    )
                     if not replacement_element:
-                        raise ValueError(f"Replacement instruction element {replacement_instruction.element_path=} not found")
+                        raise ValueError(
+                            f"Replacement instruction element {replacement_instruction.element_path=} not found"
+                        )
                     replacement_element = replacement_element[0]
-                    processed_replacement_element = replacement_processor.process(replacement_element)
-                    if not(replacement_instruction.project == self.project and replacement_instruction.file_name == self.file_name):
-                        self._mark_file_source(processed_replacement_element, project=replacement_instruction.project, file_name=replacement_instruction.file_name, enclosing=(self.project, self.file_name))
-                    
+                    processed_replacement_element = replacement_processor.process(
+                        replacement_element
+                    )
+                    if not (
+                        replacement_instruction.project == self.project
+                        and replacement_instruction.file_name == self.file_name
+                    ):
+                        self._mark_file_source(
+                            processed_replacement_element,
+                            project=replacement_instruction.project,
+                            file_name=replacement_instruction.file_name,
+                            enclosing=(self.project, self.file_name),
+                        )
+
                     # Check if language differs and add xml:lang if needed
                     annotation_lang = replacement_processor.root_language
                     insertion_context_lang = self._get_in_scope_language(element)
                     if annotation_lang and annotation_lang != insertion_context_lang:
-                        processed_replacement_element.set('{http://www.w3.org/XML/1998/namespace}lang', annotation_lang)
-                    
+                        processed_replacement_element.set(
+                            "{http://www.w3.org/XML/1998/namespace}lang",
+                            annotation_lang,
+                        )
+
                     result_elements = [processed_replacement_element]
                     annotation_command = _AnnotationCommand.REPLACE
                 else:
@@ -611,29 +686,49 @@ class CompilerProcessor:
         elif corresp or xml_id:
             # For commentary/editorial notes, select all annotations for corresp or xml_id
             # May be standoff annotation, or inline.
-            references = self._refdb.get_references_to(corresp, xml_id, project, file_name, element_tag=f"{{{TEI_NS}}}note")
-            note_references = [r for r in references
-                if r.element_tag =="{http://www.tei-c.org/ns/1.0}note"]
+            references = self._refdb.get_references_to(
+                corresp, xml_id, project, file_name, element_tag=f"{{{TEI_NS}}}note"
+            )
+            note_references = [
+                r
+                for r in references
+                if r.element_tag == "{http://www.tei-c.org/ns/1.0}note"
+            ]
             limited_references = self._urn_resolver.prioritize_range(
-                note_references, self.linear_data.annotation_projects, return_all=True)
+                note_references, self.linear_data.annotation_projects, return_all=True
+            )
 
             result_elements = []
             if limited_references:
                 for reference in limited_references:
                     # A note of a print-once type is printed only where the book first reaches it
-                    printed_key = (reference.project, reference.file_name, reference.element_path)
-                    print_once = reference.element_type in self.linear_data.annotation_print_once_types
-                    if print_once and printed_key in self.linear_data.printed_annotations:
+                    printed_key = (
+                        reference.project,
+                        reference.file_name,
+                        reference.element_path,
+                    )
+                    print_once = (
+                        reference.element_type
+                        in self.linear_data.annotation_print_once_types
+                    )
+                    if (
+                        print_once
+                        and printed_key in self.linear_data.printed_annotations
+                    ):
                         continue
                     processor = CompilerProcessor(
                         reference.project,
                         reference.file_name,
                         linear_data=self.linear_data,
-                        reference_database=self._refdb
+                        reference_database=self._refdb,
                     )
-                    reference_element = processor.root_tree.xpath(reference.element_path, namespaces=self.ns_map)
+                    reference_element = processor.root_tree.xpath(
+                        reference.element_path, namespaces=self.ns_map
+                    )
                     if not reference_element:
-                        raise ValueError(f"Reference element {reference.element_path=} not found")
+                        raise ValueError(
+                            f"Reference element {reference.element_path=} not found"
+                        )
                     reference_element = reference_element[0]
                     if not self._annotation_condition_holds(reference_element):
                         # Out of context here. It has not been printed, so it keeps its print-once slot.
@@ -643,13 +738,24 @@ class CompilerProcessor:
                     # what they point at is compiled here, in this one: point them at the ids
                     # this context gives, once, so that a note and its anchor still pair.
                     self._repoint_targets(processed_element, reference_element)
-                    if not(reference.project == self.project and reference.file_name == self.file_name):
-                        self._mark_file_source(processed_element, project=reference.project, file_name=reference.file_name, enclosing=(self.project, self.file_name))
+                    if not (
+                        reference.project == self.project
+                        and reference.file_name == self.file_name
+                    ):
+                        self._mark_file_source(
+                            processed_element,
+                            project=reference.project,
+                            file_name=reference.file_name,
+                            enclosing=(self.project, self.file_name),
+                        )
 
                     annotation_lang = processor.root_language
                     insertion_context_lang = self._get_in_scope_language(element)
                     if annotation_lang and annotation_lang != insertion_context_lang:
-                        processed_element.set('{http://www.w3.org/XML/1998/namespace}lang', annotation_lang)
+                        processed_element.set(
+                            "{http://www.w3.org/XML/1998/namespace}lang",
+                            annotation_lang,
+                        )
 
                     result_elements.append(processed_element)
                     if print_once:
@@ -661,7 +767,9 @@ class CompilerProcessor:
         return result_elements, annotation_command
 
     @staticmethod
-    def _insert_first_element(element: ElementBase, new_child: ElementBase) -> ElementBase:
+    def _insert_first_element(
+        element: ElementBase, new_child: ElementBase
+    ) -> ElementBase:
         """
         Insert the new child as the first child of the element.
         Return the base element as modified.
@@ -673,15 +781,17 @@ class CompilerProcessor:
             else:
                 new_child.tail = element.text
             element.text = None
-        
+
         return element
 
-    def _mark_file_source(self, element: ElementBase,
+    def _mark_file_source(
+        self,
+        element: ElementBase,
         project: str | None = None,
         file_name: str | None = None,
         *,
         enclosing: tuple[str, str] | None = None,
-        ) -> ElementBase:
+    ) -> ElementBase:
         """Mark where ``element`` comes from, if that is not the file that encloses it.
 
         ``enclosing`` is the (project, file name) of the file it is set in; None means it is
@@ -700,7 +810,7 @@ class CompilerProcessor:
         depth = len(stack) - (2 if own_frame_on_stack else 1)
         if depth < 0:
             return None
-        return stack[depth]['project'], stack[depth]['file_name']
+        return stack[depth]["project"], stack[depth]["file_name"]
 
     def _resolve_or_coarsen(self, urn: str, project_priority: list[str]):
         """``urn`` resolved in the first project of ``project_priority`` that carries it.
@@ -717,27 +827,44 @@ class CompilerProcessor:
         chosen = UrnResolver.prioritize_range(resolved, project_priority)
         if chosen:
             return chosen, urn
-        coarser = coarsen(urn, resolves=lambda one: bool(UrnResolver.prioritize_range(
-            resolver.resolve_range(one), project_priority)))
-        coarsened = (UrnResolver.prioritize_range(resolver.resolve_range(coarser), project_priority)
-                     if coarser else None)
+        coarser = coarsen(
+            urn,
+            resolves=lambda one: bool(
+                UrnResolver.prioritize_range(
+                    resolver.resolve_range(one), project_priority
+                )
+            ),
+        )
+        coarsened = (
+            UrnResolver.prioritize_range(
+                resolver.resolve_range(coarser), project_priority
+            )
+            if coarser
+            else None
+        )
         if coarsened:
             logger.warning(
                 "%s/%s: no project in %s carries %s; falling back to %s, which covers "
                 "more text than the reference asks for",
-                self.project, self.file_name, project_priority, urn, coarser,
+                self.project,
+                self.file_name,
+                project_priority,
+                urn,
+                coarser,
             )
             return coarsened, coarser
         if not resolved:
             raise UnresolvedTarget(f"Target URN {urn!r} not found")
-        raise UnresolvedTarget(f"No prioritized URNs found: {urn!r} {project_priority=}")
+        raise UnresolvedTarget(
+            f"No prioritized URNs found: {urn!r} {project_priority=}"
+        )
 
     def _get_start_and_end_from_ranges(
         self,
         target: str,
         target_end: str | None = None,
         project_priority: list[str] | None = None,
-        ) -> ResolvedUrnRange:
+    ) -> ResolvedUrnRange:
         """The start and end, inclusive, of what ``target`` (through ``target_end``) names.
 
         The one resolver of transclusion targets, for the primary text and for each parallel
@@ -755,7 +882,9 @@ class CompilerProcessor:
 
         if isinstance(range_start, ResolvedUrnRange):
             if target_end is not None:
-                raise ValueError(f"If target {target=} is a range, target_end {target_end=} cannot be provided")
+                raise ValueError(
+                    f"If target {target=} is a range, target_end {target_end=} cannot be provided"
+                )
             return range_start
         start = range_start
         if target_end is None:
@@ -763,27 +892,34 @@ class CompilerProcessor:
         # The end may name a division the start's project lacks just as the start may.
         end, _ = self._resolve_or_coarsen(target_end, [start.project])
         if isinstance(end, ResolvedUrnRange):
-            raise ValueError(f"targetEnd {target_end!r} names a range; it must name one point")
+            raise ValueError(
+                f"targetEnd {target_end!r} names a range; it must name one point"
+            )
         if start.file_name != end.file_name:
-            raise ValueError(f"In a range, the start and end of a range must be in the same file: {start.file_name=} != {end.file_name=}")
+            raise ValueError(
+                f"In a range, the start and end of a range must be in the same file: {start.file_name=} != {end.file_name=}"
+            )
         return ResolvedUrnRange(start=start, end=end)
 
-
-    def _update_processing_context_before(self, element: ElementBase) -> _ProcessingContext:
+    def _update_processing_context_before(
+        self, element: ElementBase
+    ) -> _ProcessingContext:
         """
         Update the processing context for the given element, before the element has been processed.
         """
         context = self.linear_data.processing_context[-1]
-        context['element_path'] = element.getroottree().getpath(element)
-        context['command'] = _ProcessingCommand.COPY_AND_RECURSE
+        context["element_path"] = element.getroottree().getpath(element)
+        context["command"] = _ProcessingCommand.COPY_AND_RECURSE
         return context
-        
-    def _update_processing_context_after(self, element: ElementBase) -> _ProcessingContext:
+
+    def _update_processing_context_after(
+        self, element: ElementBase
+    ) -> _ProcessingContext:
         """
         Update the processing context for the given element, after the element has been processed.
         """
         context = self.linear_data.processing_context[-1]
-        context['element_path'] = None
+        context["element_path"] = None
         return context
 
     def _scoped_declare_id(self, xml_id: str, declare_element: ElementBase) -> str:
@@ -802,7 +938,9 @@ class CompilerProcessor:
                 return el
         return None
 
-    def _pin_known_values(self, retained: ElementBase, node, *, day_gate: bool = False) -> None:
+    def _pin_known_values(
+        self, retained: ElementBase, node, *, day_gate: bool = False
+    ) -> None:
         """Record on a retained conditional the values the compile knows for its condition.
 
         An electronic book resolves the condition again on the reader's device, which knows
@@ -826,9 +964,13 @@ class CompilerProcessor:
         pinned: dict[str, dict[str, object]] = {}
         for fs_type, feature_name in sorted(features):
             entry = self.get_active_setting_entry(fs_type, feature_name)
-            if entry is None or (entry.source == "init" and is_reader_supplied(fs_type)):
+            if entry is None or (
+                entry.source == "init" and is_reader_supplied(fs_type)
+            ):
                 continue
-            if entry.source == "derived" and feature_name in STATIC_DEFAULTS.get(fs_type, {}):
+            if entry.source == "derived" and feature_name in STATIC_DEFAULTS.get(
+                fs_type, {}
+            ):
                 # A fixed default, which the device puts in place by itself.
                 continue
             if (fs_type, feature_name) in gate_features and entry.source != "derived":
@@ -867,7 +1009,9 @@ class CompilerProcessor:
             for scope in self.linear_data.conditional_scope_stack
         )
 
-    def _carry_dropped_tail(self, append_to: ElementBase | list[ElementBase], child: ElementBase) -> None:
+    def _carry_dropped_tail(
+        self, append_to: ElementBase | list[ElementBase], child: ElementBase
+    ) -> None:
         """Carry the tail of a child that produced no output into the result.
 
         A conditional control element is stripped from the output, but the text around it is
@@ -889,12 +1033,18 @@ class CompilerProcessor:
             return
         if isinstance(append_to, list):
             if append_to:
-                append_to[-1].tail = self._prefix_before_tail(append_to[-1].tail, child) + child.tail
+                append_to[-1].tail = (
+                    self._prefix_before_tail(append_to[-1].tail, child) + child.tail
+                )
             return
         if len(append_to):
-            append_to[-1].tail = self._prefix_before_tail(append_to[-1].tail, child) + child.tail
+            append_to[-1].tail = (
+                self._prefix_before_tail(append_to[-1].tail, child) + child.tail
+            )
         else:
-            append_to.text = self._prefix_before_tail(append_to.text, child) + child.tail
+            append_to.text = (
+                self._prefix_before_tail(append_to.text, child) + child.tail
+            )
 
     def _prefix_before_tail(self, prefix, child):
         """Close only the join left by this just-removed false scope.
@@ -908,7 +1058,9 @@ class CompilerProcessor:
             return prefix_after_omission(prefix, child.tail, child.getparent())
         return prefix
 
-    def _push_declare(self, declare_id: str, entries: list[ConditionalSettingEntry]) -> None:
+    def _push_declare(
+        self, declare_id: str, entries: list[ConditionalSettingEntry]
+    ) -> None:
         """Push declared entries and trigger derived-settings recalculation."""
         self.linear_data.conditional_settings.extend(entries)
         recalculate_derived_settings(
@@ -925,7 +1077,9 @@ class CompilerProcessor:
             if e.source == "declared" and e.declare_id == declare_id
         ]
         if not declared:
-            raise ValueError(f"No declared settings found for declare_id={declare_id!r}")
+            raise ValueError(
+                f"No declared settings found for declare_id={declare_id!r}"
+            )
 
         self.linear_data.conditional_settings = [
             e
@@ -967,10 +1121,7 @@ class CompilerProcessor:
         for entry in self.linear_data.conditional_settings:
             if entry.fs_type == fs_type:
                 feature_names.add(entry.feature_name)
-        return {
-            name: self.get_active_setting(fs_type, name)
-            for name in feature_names
-        }
+        return {name: self.get_active_setting(fs_type, name) for name in feature_names}
 
     def _annotation_condition_holds(self, note: ElementBase) -> bool:
         """Evaluate a note's j:condition against the settings in scope where it would be inserted.
@@ -981,7 +1132,10 @@ class CompilerProcessor:
         condition = note.find(J_CONDITION)
         if condition is None:
             return True
-        return evaluate_condition(parse_condition_element(condition), self) != TriState.FALSE
+        return (
+            evaluate_condition(parse_condition_element(condition), self)
+            != TriState.FALSE
+        )
 
     @contextmanager
     def _printed_annotations_rollback(self):
@@ -1048,7 +1202,9 @@ class CompilerProcessor:
         if element.tag == J_END_DECLARE:
             target = element.get("target")
             if not target or not target.startswith("#"):
-                raise ValueError("j:endDeclare requires a fragment target attribute (e.g. #id)")
+                raise ValueError(
+                    "j:endDeclare requires a fragment target attribute (e.g. #id)"
+                )
             bare_id = target[1:]
             declare_el = self._find_declare_element_by_xml_id(bare_id)
             if declare_el is None:
@@ -1065,7 +1221,10 @@ class CompilerProcessor:
     # Used by the range processors, ExternalCompilerProcessor and InlineCompilerProcessor.
 
     def _place_conditional_marker(
-        self, element: ElementBase, marker: ElementBase | None, before_start: bool,
+        self,
+        element: ElementBase,
+        marker: ElementBase | None,
+        before_start: bool,
     ) -> list[ElementBase]:
         """Emit a conditional's marker so the range's scopes stay paired.
 
@@ -1098,7 +1257,8 @@ class CompilerProcessor:
             xml_id = (element.get("target") or "").removeprefix("#")
             if before_start:
                 self._scopes_before_start = [
-                    scope for scope in self._scopes_before_start if scope[0] != xml_id]
+                    scope for scope in self._scopes_before_start if scope[0] != xml_id
+                ]
                 return []
             if xml_id in self._scopes_open_in_range:
                 self._scopes_open_in_range.remove(xml_id)
@@ -1135,7 +1295,9 @@ class CompilerProcessor:
             append_to.append(closer)
         self._closers_due = []
 
-    def _handle_conditional_element(self, element: ElementBase) -> tuple[bool, ElementBase | None]:
+    def _handle_conditional_element(
+        self, element: ElementBase
+    ) -> tuple[bool, ElementBase | None]:
         """Process j:conditional / j:endConditional, and strip j:condition.
 
         Returns (handled, result). result is None when stripped, or an element copy when retained.
@@ -1155,8 +1317,11 @@ class CompilerProcessor:
             # what follows from it -- not against what an enclosing text or the volume declares,
             # which the section's own declaration overrides.
             result = evaluate_condition(node, _TheDay(self) if day_gate else self)
-            if (result == TriState.UNDEFINED and day_gate
-                    and not self.linear_data.defer_reader_settings):
+            if (
+                result == TriState.UNDEFINED
+                and day_gate
+                and not self.linear_data.defer_reader_settings
+            ):
                 # A section's kind-of-day gate (day_gates) that print cannot decide keeps the
                 # section, and prints nothing around it: it is the reader's device that
                 # decides an undecided one.
@@ -1176,7 +1341,10 @@ class CompilerProcessor:
                 # A retained rubric bypasses normal recursion. Apply its fixed
                 # reading settings without evaluating its reader-side condition.
                 for choice in retained.iter(f"{{{TEI_NS}}}choice"):
-                    if choice.find(f"{{{TEI_NS}}}sic") is not None and choice.find(f"{{{TEI_NS}}}corr") is not None:
+                    if (
+                        choice.find(f"{{{TEI_NS}}}sic") is not None
+                        and choice.find(f"{{{TEI_NS}}}corr") is not None
+                    ):
                         selected = tuple(self._reading_children(choice))
                         for child in list(choice):
                             if child not in selected:
@@ -1192,7 +1360,9 @@ class CompilerProcessor:
         if element.tag == J_END_CONDITIONAL:
             target = element.get("target")
             if not target or not target.startswith("#"):
-                raise ValueError("j:endConditional requires a fragment target attribute (e.g. #id)")
+                raise ValueError(
+                    "j:endConditional requires a fragment target attribute (e.g. #id)"
+                )
             bare_id = target[1:]
             conditional_el = self._find_conditional_element_by_xml_id(bare_id)
             if conditional_el is None:
@@ -1203,7 +1373,10 @@ class CompilerProcessor:
             scope = self._pop_conditional_scope(scoped_id)
             if scope.result == TriState.FALSE.value:
                 self._omitted_conditional_end = element
-            if scope.result == TriState.UNDEFINED.value and not self._should_skip_conditional_content():
+            if (
+                scope.result == TriState.UNDEFINED.value
+                and not self._should_skip_conditional_content()
+            ):
                 return True, self._copy_element_subtree(element)
             return True, None
 
@@ -1217,16 +1390,28 @@ class CompilerProcessor:
         """
         tag = f"{{{JLPTEI_NAMESPACE}}}option"
         options = [child for child in element if child.tag == tag]
-        endpoints = (getattr(self, "start_element", None), getattr(self, "end_element", None))
-        addressed = [option for option in options
-                     if any(endpoint is not None and
-                            (endpoint is option or option in endpoint.iterancestors())
-                            for endpoint in endpoints)]
+        endpoints = (
+            getattr(self, "start_element", None),
+            getattr(self, "end_element", None),
+        )
+        addressed = [
+            option
+            for option in options
+            if any(
+                endpoint is not None
+                and (endpoint is option or option in endpoint.iterancestors())
+                for endpoint in endpoints
+            )
+        ]
         if len(addressed) > 1:
             raise ValueError("A transclusion range crosses alternate wordings")
         if addressed:
             return addressed
-        context = self.linear_data.processing_context[-1] if self.linear_data.processing_context else {}
+        context = (
+            self.linear_data.processing_context[-1]
+            if self.linear_data.processing_context
+            else {}
+        )
         if context.get("before_start") or context.get("after_end"):
             # Traverse pre-range controls without validating choices whose words
             # are outside the requested passage.
@@ -1234,18 +1419,25 @@ class CompilerProcessor:
         selected, possible = [], []
         for option in options:
             identity = option.get("corresp", "")
-            value = (self.get_active_setting("opensiddur:variant", identity)
-                     if identity.startswith("urn:x-opensiddur:condition:") else None)
+            value = (
+                self.get_active_setting("opensiddur:variant", identity)
+                if identity.startswith("urn:x-opensiddur:condition:")
+                else None
+            )
             if value is True:
                 selected.append(option)
             if value is not False:
                 possible.append(option)
         if len(selected) > 1:
-            raise ValueError(f"More than one alternate wording is selected in {self.project}/{self.file_name}")
+            raise ValueError(
+                f"More than one alternate wording is selected in {self.project}/{self.file_name}"
+            )
         if selected:
             return selected
         if not possible:
-            raise ValueError(f"No alternate wording is selected in {self.project}/{self.file_name}")
+            raise ValueError(
+                f"No alternate wording is selected in {self.project}/{self.file_name}"
+            )
         return possible
 
     def _reading_children(self, element):
@@ -1259,7 +1451,11 @@ class CompilerProcessor:
         if element.tag == tei + "choice":
             abbr, expan = element.find(tei + "abbr"), element.find(tei + "expan")
             if abbr is not None and expan is not None:
-                yield expan if self.linear_data.abbreviation_reading == "expanded" else abbr
+                yield (
+                    expan
+                    if self.linear_data.abbreviation_reading == "expanded"
+                    else abbr
+                )
                 return
             sic, corr = element.find(tei + "sic"), element.find(tei + "corr")
             if sic is not None and corr is not None:
@@ -1269,12 +1465,17 @@ class CompilerProcessor:
             if element.find(option_tag) is not None:
                 allowed = self._wording_options(element)
                 # Preserve controls and other global markup between alternatives.
-                yield from (child for child in element
-                            if child.tag != option_tag or child in allowed)
+                yield from (
+                    child
+                    for child in element
+                    if child.tag != option_tag or child in allowed
+                )
                 return
         yield from element
 
-    def _process_element(self, element: ElementBase, root: ElementBase | None = None) -> ElementBase:
+    def _process_element(
+        self, element: ElementBase, root: ElementBase | None = None
+    ) -> ElementBase:
         # Comments and processing instructions carry no JLPTEI meaning and cannot be rebuilt from
         # their tag. Drop them before the processing context sees them; the caller carries the tail.
         if not is_element_node(element):
@@ -1309,7 +1510,7 @@ class CompilerProcessor:
             return annotated[0]
 
         copied = etree.Element(element.tag, nsmap=self.ns_map)
-        
+
         # Copy attributes
         for key, value in element.attrib.items():
             copied.set(key, value)
@@ -1329,16 +1530,22 @@ class CompilerProcessor:
             # dropped in front of its heading and its first alignment boundary. Rubrics
             # are blocks of their own and keep the opening position; so does everything
             # else when the element has no text to anchor on. See annotation_placement.
-            movable = [note for note in annotated if note.get("type") not in RUBRIC_NOTE_TYPES]
-            anchored = (set() if not (movable and
-                                      place_structural_annotations_in_tree(copied, movable))
-                        else {id(note) for note in movable})
+            movable = [
+                note for note in annotated if note.get("type") not in RUBRIC_NOTE_TYPES
+            ]
+            anchored = (
+                set()
+                if not (
+                    movable and place_structural_annotations_in_tree(copied, movable)
+                )
+                else {id(note) for note in movable}
+            )
             for annotated_element in reversed(annotated):
                 if id(annotated_element) not in anchored:
                     self._insert_first_element(copied, annotated_element)
 
         copied = self._rewrite_ids(copied)
-        
+
         self._update_processing_context_after(element)
         return copied
 
@@ -1369,24 +1576,29 @@ class CompilerProcessor:
 
         self.root_language = self._get_in_scope_language(root)
 
-        with self._conditional_settings_checkpoint(), self._processing_frame(_ProcessingContext(
-                project=self.project,
-                file_name=self.file_name,
-                from_start=None,
-                to_end=None,
-                before_start=False,
-                after_end=False,
-                command=_ProcessingCommand.COPY_AND_RECURSE,
-                inside_deepest_common_ancestor=False,
-                include_tail_after_end=False,
-        )):
+        with (
+            self._conditional_settings_checkpoint(),
+            self._processing_frame(
+                _ProcessingContext(
+                    project=self.project,
+                    file_name=self.file_name,
+                    from_start=None,
+                    to_end=None,
+                    before_start=False,
+                    after_end=False,
+                    command=_ProcessingCommand.COPY_AND_RECURSE,
+                    inside_deepest_common_ancestor=False,
+                    include_tail_after_end=False,
+                )
+            ),
+        ):
             copied = self._process_element(root, root)
             place_milestone_annotations([copied])
             copied = self._mark_file_source(
-                copied, enclosing=self._enclosing_source(own_frame_on_stack=True))
+                copied, enclosing=self._enclosing_source(own_frame_on_stack=True)
+            )
 
         return copied
-
 
 
 def gather_credits(element, linear_data) -> None:
@@ -1424,10 +1636,14 @@ def _only_a_paragraph(element) -> bool:
     division of their own where they find themselves beside a subdivision, and that
     division carries no URN because it addresses nothing.
     """
-    return (element.tag == TEI_DIV and not element.attrib
-            and len(element) == 1 and element[0].tag == TEI_P
-            and not (element.text or "").strip()
-            and not (element[0].tail or "").strip())
+    return (
+        element.tag == TEI_DIV
+        and not element.attrib
+        and len(element) == 1
+        and element[0].tag == TEI_P
+        and not (element.text or "").strip()
+        and not (element[0].tail or "").strip()
+    )
 
 
 def join_split_paragraphs(root) -> None:
@@ -1454,9 +1670,13 @@ def join_split_paragraphs(root) -> None:
                 head, tail = element[0], following[0]
                 last = list(head)[-1] if len(head) else None
                 if last is not None:
-                    last.tail = ((last.tail or "") + " " + (tail.text or "")).rstrip() + " "
+                    last.tail = (
+                        (last.tail or "") + " " + (tail.text or "")
+                    ).rstrip() + " "
                 else:
-                    head.text = ((head.text or "") + " " + (tail.text or "")).strip() + " "
+                    head.text = (
+                        (head.text or "") + " " + (tail.text or "")
+                    ).strip() + " "
                 for child in list(tail):
                     head.append(child)
                 parent.remove(following)
@@ -1477,16 +1697,18 @@ def drop_empty_scopes(root) -> None:
     """
     for parent in list(root.iter()):
         children = list(parent)
-        opens = {child.get(XML_ID): index
-                 for index, child in enumerate(children)
-                 if child.tag == J_CONDITIONAL and child.get(XML_ID)}
+        opens = {
+            child.get(XML_ID): index
+            for index, child in enumerate(children)
+            if child.tag == J_CONDITIONAL and child.get(XML_ID)
+        }
         for index, child in enumerate(children):
             if child.tag != J_END_CONDITIONAL:
                 continue
             start = opens.get((child.get("target") or "")[1:])
             if start is None or start > index:
                 continue
-            between = children[start + 1:index]
+            between = children[start + 1 : index]
             if any(piece.tag not in CONDITIONAL_CONTROL_TAGS for piece in between):
                 continue
             if any((piece.tail or "").strip() for piece in [children[start], *between]):
@@ -1538,7 +1760,8 @@ def merge_credits(root, linear_data) -> None:
     present = {
         identity(r.get("key") or "", n.get("ref") or "", "".join(n.itertext()).strip())
         for stmt in title_stmt.findall(f"{{{TEI_NS}}}respStmt")
-        for r in [stmt.find(f"{{{TEI_NS}}}resp")] for n in [stmt.find(f"{{{TEI_NS}}}name")]
+        for r in [stmt.find(f"{{{TEI_NS}}}resp")]
+        for n in [stmt.find(f"{{{TEI_NS}}}name")]
         if r is not None and n is not None
     }
     for role, reference, name_text, resp_text in linear_data.credits:
@@ -1557,13 +1780,28 @@ def merge_credits(root, linear_data) -> None:
 
 
 def main(argv: list[str] | None = None):  # pragma: no cover
-    parser = argparse.ArgumentParser(description="Compile a TEI file with external references to a single file.")
-    parser.add_argument("--project", "-p", type=str,
-                        help="The project name. Defaults to the settings file's book.project.")
-    parser.add_argument("--file_name", "-f", type=str,
-                        help="The file name (relative to the project). Defaults to the settings file's book.file_name.")
+    parser = argparse.ArgumentParser(
+        description="Compile a TEI file with external references to a single file."
+    )
+    parser.add_argument(
+        "--project",
+        "-p",
+        type=str,
+        help="The project name. Defaults to the settings file's book.project.",
+    )
+    parser.add_argument(
+        "--file_name",
+        "-f",
+        type=str,
+        help="The file name (relative to the project). Defaults to the settings file's book.file_name.",
+    )
     parser.add_argument("--output_file", "-o", type=str, help="The output XML file.")
-    parser.add_argument("--settings", "-s", type=Path, help="YAML file with compiler settings. See README.md for more details.")
+    parser.add_argument(
+        "--settings",
+        "-s",
+        type=Path,
+        help="YAML file with compiler settings. See README.md for more details.",
+    )
     parser.add_argument(
         "--project-directory",
         type=Path,
@@ -1575,7 +1813,7 @@ def main(argv: list[str] | None = None):  # pragma: no cover
         choices=("print", "electronic"),
         default="print",
         help="What the compiled file is for. 'electronic' leaves the settings a reader supplies "
-             "undecided, for an electronic book to resolve on the reader's device.",
+        "undecided, for an electronic book to resolve on the reader's device.",
     )
     args = parser.parse_args(argv)
 
@@ -1588,11 +1826,16 @@ def main(argv: list[str] | None = None):  # pragma: no cover
     project_directory = args.project_directory.resolve()
     if args.project is None or args.file_name is None:
         book = (
-            read_settings(args.settings, project_directory=project_directory, resolve_fonts=False).book
-            if args.settings else None
+            read_settings(
+                args.settings, project_directory=project_directory, resolve_fonts=False
+            ).book
+            if args.settings
+            else None
         )
         if book is None:
-            parser.error("--project and --file_name are required unless the settings file names a book")
+            parser.error(
+                "--project and --file_name are required unless the settings file names a book"
+            )
         args.project = args.project or book.project
         args.file_name = args.file_name or book.file_name
     reset_linear_data()
@@ -1617,7 +1860,10 @@ def main(argv: list[str] | None = None):  # pragma: no cover
         )
 
     from opensiddur.exporter.external_compiler import ExternalCompilerProcessor
-    compiler = ExternalCompilerProcessor(args.project, args.file_name, linear_data=linear_data)
+
+    compiler = ExternalCompilerProcessor(
+        args.project, args.file_name, linear_data=linear_data
+    )
     compiled = compiler.process()
     if not compiled:
         raise ValueError(f"{args.project}/{args.file_name} compiled to nothing")
@@ -1633,7 +1879,8 @@ def main(argv: list[str] | None = None):  # pragma: no cover
     etree.ElementTree(result).write(
         args.output_file if args.output_file else sys.stdout.buffer,
         pretty_print=True,
-        encoding='utf-8')
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":  # pragma: no cover

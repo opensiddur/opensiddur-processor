@@ -60,7 +60,7 @@ def _ends_verse(dual_accent: etree._Element, role: str) -> bool:
 def _has_content_after(children: list[etree._Element], index: int) -> bool:
     """True when real text follows ``children[index]`` within the same verse."""
     rest = [children[index].tail or ""]
-    for later in children[index + 1:]:
+    for later in children[index + 1 :]:
         rest.append(_text_of(later))
         rest.append(later.tail or "")
     return bool("".join(rest).strip())
@@ -96,7 +96,10 @@ def _mid_verse_parashah_boundaries(text: etree._Element) -> list[int]:
         elif child.tag == f"{Q}variant":
             has_break = child.find(f"{Q}display/{Q}parashah") is not None
         elif child.tag == f"{Q}dual-accent":
-            has_break = child.find(f".//{Q}parashah") is not None and not _text_of(child).strip()
+            has_break = (
+                child.find(f".//{Q}parashah") is not None
+                and not _text_of(child).strip()
+            )
         else:
             has_break = False
         if has_break and _has_content_after(children, index):
@@ -118,7 +121,7 @@ def _split_text(
     leading = text.text
     start = 0
     for boundary in boundaries:
-        segments.append((leading, children[start:boundary + 1]))
+        segments.append((leading, children[start : boundary + 1]))
         leading = children[boundary].tail
         children[boundary].tail = None
         start = boundary + 1
@@ -126,7 +129,9 @@ def _split_text(
     return segments
 
 
-def _new_row(template: etree._Element, *, verse: int, edition_verse: int, first: bool) -> etree._Element:
+def _new_row(
+    template: etree._Element, *, verse: int, edition_verse: int, first: bool
+) -> etree._Element:
     row = etree.Element(f"{Q}row", nsmap=template.nsmap)
     for name, value in template.attrib.items():
         row.set(name, value)
@@ -173,7 +178,7 @@ def annotate_canonical_verses(intermediate_xml: str, book: str) -> str:
 
         row.set("editionVerse", str(edition_verse))
         if expected_segments == 1:
-            (canonical_chapter, canonical_verse), = canonical_refs
+            ((canonical_chapter, canonical_verse),) = canonical_refs
             row.set("chapter", str(canonical_chapter))
             row.set("verse", str(canonical_verse))
             row.set("editionVerseStart", "true")
@@ -182,7 +187,9 @@ def annotate_canonical_verses(intermediate_xml: str, book: str) -> str:
         text = row.find(f"{Q}text")
         boundaries = _elyon_boundaries(text) if text is not None else []
         if len(boundaries) != expected_segments - 1:
-            boundaries = _mid_verse_parashah_boundaries(text) if text is not None else []
+            boundaries = (
+                _mid_verse_parashah_boundaries(text) if text is not None else []
+            )
         if len(boundaries) != expected_segments - 1:
             raise CanonicalVerseError(
                 f"{book} {chapter}:{edition_verse} covers {expected_segments} canonical "
@@ -192,11 +199,15 @@ def annotate_canonical_verses(intermediate_xml: str, book: str) -> str:
 
         segments = _split_text(text, boundaries)
         anchor = row
-        for index, ((leading, elements), (canonical_chapter, canonical_verse)) in enumerate(
-            zip(segments, canonical_refs)
-        ):
+        for index, (
+            (leading, elements),
+            (canonical_chapter, canonical_verse),
+        ) in enumerate(zip(segments, canonical_refs)):
             new_row = _new_row(
-                row, verse=canonical_verse, edition_verse=edition_verse, first=index == 0
+                row,
+                verse=canonical_verse,
+                edition_verse=edition_verse,
+                first=index == 0,
             )
             new_row.set("chapter", str(canonical_chapter))
             if index == 0:
@@ -216,7 +227,9 @@ def annotate_canonical_verses(intermediate_xml: str, book: str) -> str:
     return etree.tostring(root, encoding="unicode")
 
 
-def _canonical_refs(book: str, chapter: int, edition_verse: int) -> list[tuple[int, int]]:
+def _canonical_refs(
+    book: str, chapter: int, edition_verse: int
+) -> list[tuple[int, int]]:
     """Every ``(chapter, verse)`` the MAM verse covers, in order."""
     first, last = to_canonical(NUMBERING_MASORAH, book, chapter, edition_verse)
     if first.chapter == last.chapter:

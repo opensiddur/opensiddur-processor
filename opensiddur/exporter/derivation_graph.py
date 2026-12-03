@@ -57,41 +57,56 @@ class DerivationSpec:
 
 
 def _gregorian_inputs() -> frozenset[FeatureRef]:
-    return frozenset({
-        (FS_GREGORIAN, "year"),
-        (FS_GREGORIAN, "month"),
-        (FS_GREGORIAN, "day"),
-    })
+    return frozenset(
+        {
+            (FS_GREGORIAN, "year"),
+            (FS_GREGORIAN, "month"),
+            (FS_GREGORIAN, "day"),
+        }
+    )
 
 
 def _location_inputs() -> frozenset[FeatureRef]:
-    return frozenset({
-        (FS_LOCATION, "latitude"),
-        (FS_LOCATION, "longitude"),
-    })
+    return frozenset(
+        {
+            (FS_LOCATION, "latitude"),
+            (FS_LOCATION, "longitude"),
+        }
+    )
 
 
 def _time_inputs() -> frozenset[FeatureRef]:
-    return frozenset({
-        (FS_TIME, "hour"),
-        (FS_TIME, "minute"),
-    })
+    return frozenset(
+        {
+            (FS_TIME, "hour"),
+            (FS_TIME, "minute"),
+        }
+    )
 
 
 DERIVATION_SPECS: tuple[DerivationSpec, ...] = (
     DerivationSpec(
         fs_type=FS_HALLEL,
-        required_inputs=frozenset({(FS_HEBREW_DATE, key) for key in ("year", "month", "day")} | {(FS_ISRAEL, "is-israel")}),
+        required_inputs=frozenset(
+            {(FS_HEBREW_DATE, key) for key in ("year", "month", "day")}
+            | {(FS_ISRAEL, "is-israel")}
+        ),
         compute=compute_hallel,
     ),
     DerivationSpec(
         fs_type=FS_MOTZAEI_SHABBAT,
-        required_inputs=frozenset({(FS_HEBREW_DATE, key) for key in ("year", "month", "day")} | {(FS_ISRAEL, "is-israel")}),
+        required_inputs=frozenset(
+            {(FS_HEBREW_DATE, key) for key in ("year", "month", "day")}
+            | {(FS_ISRAEL, "is-israel")}
+        ),
         compute=compute_motzaei_shabbat,
     ),
     DerivationSpec(
         fs_type=FS_AVOT,
-        required_inputs=frozenset({(FS_HEBREW_DATE, key) for key in ("year", "month", "day")} | {(FS_ISRAEL, "is-israel")}),
+        required_inputs=frozenset(
+            {(FS_HEBREW_DATE, key) for key in ("year", "month", "day")}
+            | {(FS_ISRAEL, "is-israel")}
+        ),
         compute=compute_avot,
     ),
     # Its inputs are all declared, so the topological order emits it in the first pass, and the
@@ -126,21 +141,25 @@ DERIVATION_SPECS: tuple[DerivationSpec, ...] = (
     DerivationSpec(
         fs_type=FS_HOLIDAY,
         required_inputs=_gregorian_inputs()
-        | frozenset({
-            (FS_HEBREW_DATE, "year"),
-            (FS_HEBREW_DATE, "month"),
-            (FS_HEBREW_DATE, "day"),
-        }),
+        | frozenset(
+            {
+                (FS_HEBREW_DATE, "year"),
+                (FS_HEBREW_DATE, "month"),
+                (FS_HEBREW_DATE, "day"),
+            }
+        ),
         compute=compute_holiday,
     ),
     DerivationSpec(
         fs_type=FS_HOLIDAY_AGG,
         required_inputs=_gregorian_inputs()
-        | frozenset({
-            (FS_HEBREW_DATE, "year"),
-            (FS_HEBREW_DATE, "month"),
-            (FS_HEBREW_DATE, "day"),
-        }),
+        | frozenset(
+            {
+                (FS_HEBREW_DATE, "year"),
+                (FS_HEBREW_DATE, "month"),
+                (FS_HEBREW_DATE, "day"),
+            }
+        ),
         compute=compute_holiday_aggregate,
     ),
     DerivationSpec(
@@ -156,7 +175,9 @@ DERIVATION_SPECS: tuple[DerivationSpec, ...] = (
     # After the Torah reading, whose cycle year it draws on when the volume reads triennially.
     DerivationSpec(
         fs_type=FS_READING_CYCLE,
-        required_inputs=frozenset({(FS_READING_CYCLE, "triennial"), (FS_TORAH, "triennial-year")}),
+        required_inputs=frozenset(
+            {(FS_READING_CYCLE, "triennial"), (FS_TORAH, "triennial-year")}
+        ),
         compute=compute_reading_cycle,
     ),
     # Backward, and the only one that runs that way: a volume may say what kind of day it
@@ -189,8 +210,12 @@ DERIVED_FS_TYPES: frozenset[str] = frozenset(spec.fs_type for spec in DERIVATION
 #: the derivations read.
 READ_FEATURES: frozenset[FeatureRef] = frozenset(
     {ref for spec in DERIVATION_SPECS for ref in spec.required_inputs}
-    | {(FS_LOCATION, "timezone"), (FS_TIME, "second"), (FS_PURIM_OBSERVANCE, "day"),
-       (FS_ISRAEL, "is-israel")}
+    | {
+        (FS_LOCATION, "timezone"),
+        (FS_TIME, "second"),
+        (FS_PURIM_OBSERVANCE, "day"),
+        (FS_ISRAEL, "is-israel"),
+    }
 )
 
 

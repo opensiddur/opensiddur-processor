@@ -32,8 +32,10 @@ TEXT = "urn:x-opensiddur:text:"
 
 def index(lang: str, *urns: str) -> str:
     idnos = "".join(f'<tei:idno type="urn">{u}</tei:idno>' for u in urns)
-    return (f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="{lang}">'
-            f"<tei:teiHeader>{idnos}</tei:teiHeader></tei:TEI>")
+    return (
+        f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="{lang}">'
+        f"<tei:teiHeader>{idnos}</tei:teiHeader></tei:TEI>"
+    )
 
 
 class Corpus:
@@ -63,11 +65,13 @@ class Corpus:
         path = self.settings / directory
         path.mkdir(exist_ok=True)
         (path / f"{variant}.yaml").write_text(
-            f"book:\n  project: {project}\n  file_name: index.xml\n", encoding="utf-8")
+            f"book:\n  project: {project}\n  file_name: index.xml\n", encoding="utf-8"
+        )
 
     def registry_records(self, *records: dict):
         (self.registry / "prayer.jsonl").write_text(
-            "".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+            "".join(json.dumps(r) + "\n" for r in records), encoding="utf-8"
+        )
 
     def validate(self, **kw):
         kw.setdefault("spellings", SPELLINGS)
@@ -80,39 +84,56 @@ def errors(problems):
 
 class RespellTestCase(unittest.TestCase):
     def test_a_name_is_respelled_word_by_word(self):
-        self.assertEqual(respell("hanukkah_tsom_day_4", SPELLINGS), "chanukah_tzom_day_4")
+        self.assertEqual(
+            respell("hanukkah_tsom_day_4", SPELLINGS), "chanukah_tzom_day_4"
+        )
         self.assertEqual(respell("untouched_words", SPELLINGS), "untouched_words")
 
     def test_only_whole_words_are_respelled(self):
         self.assertEqual(respell("hanukkahs_atsom", SPELLINGS), "hanukkahs_atsom")
 
     def test_urn_paths_are_respelled_and_projects_and_fragments_are_not(self):
-        text = (f'<a corresp="{TEXT}prayer:hanukkah/tsom@hanukkah-tsom-1900-he#tsom"/>'
-                '<b ref="urn:x-opensiddur:instruction:hanukkah/add"/>'
-                '<c n="urn:x-opensiddur:notes:book/hanukkah"/>'
-                '<d ref="urn:x-opensiddur:condition:hanukkah"/> hanukkah in prose')
-        self.assertEqual(respell_urns(text, SPELLINGS),
-                         f'<a corresp="{TEXT}prayer:chanukah/tzom@hanukkah-tsom-1900-he#tsom"/>'
-                         '<b ref="urn:x-opensiddur:instruction:chanukah/add"/>'
-                         '<c n="urn:x-opensiddur:notes:book/chanukah"/>'
-                         '<d ref="urn:x-opensiddur:condition:hanukkah"/> hanukkah in prose')
+        text = (
+            f'<a corresp="{TEXT}prayer:hanukkah/tsom@hanukkah-tsom-1900-he#tsom"/>'
+            '<b ref="urn:x-opensiddur:instruction:hanukkah/add"/>'
+            '<c n="urn:x-opensiddur:notes:book/hanukkah"/>'
+            '<d ref="urn:x-opensiddur:condition:hanukkah"/> hanukkah in prose'
+        )
+        self.assertEqual(
+            respell_urns(text, SPELLINGS),
+            f'<a corresp="{TEXT}prayer:chanukah/tzom@hanukkah-tsom-1900-he#tsom"/>'
+            '<b ref="urn:x-opensiddur:instruction:chanukah/add"/>'
+            '<c n="urn:x-opensiddur:notes:book/chanukah"/>'
+            '<d ref="urn:x-opensiddur:condition:hanukkah"/> hanukkah in prose',
+        )
 
 
 class ProjectIdTestCase(unittest.TestCase):
     def test_an_identifier_ending_in_its_language_passes(self):
-        for name, lang in (("hasiddur_hashalem-birnbaum-1949-he", "he"),
-                           ("tanakh-jps-1917-en", "en"),
-                           ("shir_hamaalot-someone-2020-he-latn", "he-Latn")):
+        for name, lang in (
+            ("hasiddur_hashalem-birnbaum-1949-he", "he"),
+            ("tanakh-jps-1917-en", "en"),
+            ("shir_hamaalot-someone-2020-he-latn", "he-Latn"),
+        ):
             with self.subTest(name=name):
                 self.assertIsNone(project_id_problem(name, lang))
 
     def test_one_field_is_not_an_identifier(self):
-        self.assertIn("not a project identifier",
-                      project_id_problem("birnbaum_ashkenaz_he_1949", "he"))
+        self.assertIn(
+            "not a project identifier",
+            project_id_problem("birnbaum_ashkenaz_he_1949", "he"),
+        )
 
     def test_disallowed_characters(self):
-        for name in ("Tanakh-jps-1917-en", "tanakh jps-en", "tanakh--en", "tanakh-en-",
-                     "tanakh_-en", "tanakh-(jps)-en", "tanakh-jps@1917-en"):
+        for name in (
+            "Tanakh-jps-1917-en",
+            "tanakh jps-en",
+            "tanakh--en",
+            "tanakh-en-",
+            "tanakh_-en",
+            "tanakh-(jps)-en",
+            "tanakh-jps@1917-en",
+        ):
             with self.subTest(name=name):
                 self.assertIsNotNone(project_id_problem(name, None))
 
@@ -127,33 +148,51 @@ class WordsTestCase(unittest.TestCase):
         self.assertEqual(list(words("chanukah_day_4/1")), ["chanukah", "day"])
 
     def test_urn_paths_drop_project_fragment_and_split_ranges(self):
-        text = (f'<a corresp="{TEXT}prayer:amidah/avot@p-he#x"/>'
-                f'<b target="{TEXT}bible:genesis/1/1-2/3@w-he"/>'
-                '<c ref="urn:x-opensiddur:contributor:opensiddur.org/someone"/>')
-        self.assertEqual(list(urn_paths(text)), ["amidah/avot", "genesis/1/1", "genesis/2/3"])
+        text = (
+            f'<a corresp="{TEXT}prayer:amidah/avot@p-he#x"/>'
+            f'<b target="{TEXT}bible:genesis/1/1-2/3@w-he"/>'
+            '<c ref="urn:x-opensiddur:contributor:opensiddur.org/someone"/>'
+        )
+        self.assertEqual(
+            list(urn_paths(text)), ["amidah/avot", "genesis/1/1", "genesis/2/3"]
+        )
 
     def test_absolute_and_malformed_ranges(self):
-        self.assertEqual(list(urn_paths(f'"{TEXT}bible:nahum/2/2/b-/2/5"')),
-                         ["nahum/2/2/b", "nahum/2/5"])
+        self.assertEqual(
+            list(urn_paths(f'"{TEXT}bible:nahum/2/2/b-/2/5"')),
+            ["nahum/2/2/b", "nahum/2/5"],
+        )
         # A range with no end is read as written, for validate_urn_references to report.
-        self.assertEqual(list(urn_paths(f'"{TEXT}prayer:amidah/avot-"')), ["amidah/avot-"])
+        self.assertEqual(
+            list(urn_paths(f'"{TEXT}prayer:amidah/avot-"')), ["amidah/avot-"]
+        )
 
     def test_instruction_urns_are_read_and_condition_urns_are_not(self):
-        text = ('"urn:x-opensiddur:instruction:amidah/birkat_kohanim" '
-                '"urn:x-opensiddur:condition:bible:taam-elyon"')
+        text = (
+            '"urn:x-opensiddur:instruction:amidah/birkat_kohanim" '
+            '"urn:x-opensiddur:condition:bible:taam-elyon"'
+        )
         self.assertEqual(list(urn_paths(text)), ["amidah/birkat_kohanim"])
 
     def test_a_urn_cited_in_prose_leaves_its_full_stop(self):
-        self.assertEqual(list(urn_paths(f"see {TEXT}prayer:amidah/avot. And {TEXT}prayer:aleinu")),
-                         ["amidah/avot", "aleinu"])
+        self.assertEqual(
+            list(urn_paths(f"see {TEXT}prayer:amidah/avot. And {TEXT}prayer:aleinu")),
+            ["amidah/avot", "aleinu"],
+        )
 
     def test_a_urn_cited_in_a_parenthesis_leaves_its_closing_parenthesis(self):
-        self.assertEqual(list(urn_paths(f"(see {TEXT}bible:genesis/1/1). And ({TEXT}prayer:aleinu)")),
-                         ["genesis/1/1", "aleinu"])
+        self.assertEqual(
+            list(
+                urn_paths(f"(see {TEXT}bible:genesis/1/1). And ({TEXT}prayer:aleinu)")
+            ),
+            ["genesis/1/1", "aleinu"],
+        )
 
     def test_a_malformed_component_is_read_whole(self):
-        self.assertEqual(list(urn_paths(f'"{TEXT}bible:reading/yom_kippur_(mincha,_x)"')),
-                         ["reading/yom_kippur_(mincha,_x)"])
+        self.assertEqual(
+            list(urn_paths(f'"{TEXT}bible:reading/yom_kippur_(mincha,_x)"')),
+            ["reading/yom_kippur_(mincha,_x)"],
+        )
 
 
 class ProjectChecksTestCase(unittest.TestCase):
@@ -162,8 +201,14 @@ class ProjectChecksTestCase(unittest.TestCase):
         self.addCleanup(self.corpus.close)
 
     def test_a_clean_project_has_no_problems(self):
-        self.corpus.project("selichot-asher-1912-he", files={
-            "kaddish_chatzi": index("he", f"{TEXT}prayer:kaddish/chatzi@selichot-asher-1912-he")})
+        self.corpus.project(
+            "selichot-asher-1912-he",
+            files={
+                "kaddish_chatzi": index(
+                    "he", f"{TEXT}prayer:kaddish/chatzi@selichot-asher-1912-he"
+                )
+            },
+        )
         self.assertEqual(self.corpus.validate(), [])
 
     def test_a_project_named_the_old_way(self):
@@ -178,26 +223,39 @@ class ProjectChecksTestCase(unittest.TestCase):
         self.assertIn("-he", problem.message)
 
     def test_a_file_name_with_punctuation(self):
-        self.corpus.project("chumash-opensiddur-he", files={"reading_fast_(afternoon)": index("he")})
+        self.corpus.project(
+            "chumash-opensiddur-he", files={"reading_fast_(afternoon)": index("he")}
+        )
         (problem,) = errors(self.corpus.validate())
         self.assertIn("file name 'reading_fast_(afternoon)'", problem.message)
 
     def test_a_malformed_urn_component(self):
-        self.corpus.project("chumash-opensiddur-he", files={
-            "fast": index("he", f"{TEXT}bible:reading/fast_(afternoon)")})
+        self.corpus.project(
+            "chumash-opensiddur-he",
+            files={"fast": index("he", f"{TEXT}bible:reading/fast_(afternoon)")},
+        )
         (problem,) = errors(self.corpus.validate())
         self.assertIn("URN component 'fast_(afternoon)'", problem.message)
 
     def test_a_variant_is_reported_once_with_its_standard_spelling(self):
-        self.corpus.project("hasiddur_hashalem-birnbaum-1949-he", files={
-            "hanukkah_candles": index("he", f"{TEXT}prayer:hanukkah/candles",
-                                      f"{TEXT}prayer:hanukkah/maoz_tzur"),
-            "tsom_gedaliah": index("he")})
+        self.corpus.project(
+            "hasiddur_hashalem-birnbaum-1949-he",
+            files={
+                "hanukkah_candles": index(
+                    "he",
+                    f"{TEXT}prayer:hanukkah/candles",
+                    f"{TEXT}prayer:hanukkah/maoz_tzur",
+                ),
+                "tsom_gedaliah": index("he"),
+            },
+        )
         found = errors(self.corpus.validate())
         self.assertEqual(len(found), 3, found)
         messages = " | ".join(p.message for p in found)
-        self.assertIn("'hanukkah' should be spelled 'chanukah' (1 use(s): hanukkah_candles.xml)",
-                      messages)
+        self.assertIn(
+            "'hanukkah' should be spelled 'chanukah' (1 use(s): hanukkah_candles.xml)",
+            messages,
+        )
         self.assertIn("'hanukkah' should be spelled 'chanukah' (2 use(s)", messages)
         self.assertIn("'tsom' should be spelled 'tzom'", messages)
 
@@ -228,7 +286,9 @@ class SettingsCheckTestCase(unittest.TestCase):
         self.addCleanup(self.corpus.close)
 
     def test_settings_under_their_project(self):
-        self.corpus.settings_file("chumash-opensiddur-he", "annual", "chumash-opensiddur-he")
+        self.corpus.settings_file(
+            "chumash-opensiddur-he", "annual", "chumash-opensiddur-he"
+        )
         self.assertEqual(self.corpus.validate(), [])
 
     def test_settings_under_another_name(self):
@@ -239,16 +299,23 @@ class SettingsCheckTestCase(unittest.TestCase):
 
     def test_settings_without_a_book_or_unreadable(self):
         (self.corpus.settings / "humash").mkdir()
-        (self.corpus.settings / "humash" / "nobook.yaml").write_text("formats: [html]\n",
-                                                                     encoding="utf-8")
-        (self.corpus.settings / "humash" / "broken.yaml").write_text(":\n: [", encoding="utf-8")
+        (self.corpus.settings / "humash" / "nobook.yaml").write_text(
+            "formats: [html]\n", encoding="utf-8"
+        )
+        (self.corpus.settings / "humash" / "broken.yaml").write_text(
+            ":\n: [", encoding="utf-8"
+        )
         (problem,) = errors(self.corpus.validate())
         self.assertEqual(problem.where, "humash/broken.yaml")
         self.assertIn("not readable YAML", problem.message)
 
     def test_a_missing_settings_directory_warns(self):
-        problems = validate(self.corpus.projects, self.corpus.root / "nowhere", None,
-                            spellings=SPELLINGS)
+        problems = validate(
+            self.corpus.projects,
+            self.corpus.root / "nowhere",
+            None,
+            spellings=SPELLINGS,
+        )
         self.assertEqual([p.severity for p in problems], [WARNING])
 
 
@@ -260,15 +327,21 @@ class RegistryCheckTestCase(unittest.TestCase):
     def test_canonical_records_are_held_to_the_spelling_list(self):
         self.corpus.registry_records(
             {"urn": f"{TEXT}prayer:hanukkah", "status": "canonical"},
-            {"urn": f"{TEXT}prayer:tsom", "status": "alias",
-             "canonical": f"{TEXT}prayer:tzom"},
-            {"urn": f"{TEXT}prayer:tzom", "status": "canonical"})
+            {
+                "urn": f"{TEXT}prayer:tsom",
+                "status": "alias",
+                "canonical": f"{TEXT}prayer:tzom",
+            },
+            {"urn": f"{TEXT}prayer:tzom", "status": "canonical"},
+        )
         (problem,) = errors(self.corpus.validate())
         self.assertEqual(problem.where, "registry")
         self.assertIn("'hanukkah'", problem.message)
 
     def test_an_unreadable_registry_is_an_error(self):
-        (self.corpus.registry / "prayer.jsonl").write_text("not json\n", encoding="utf-8")
+        (self.corpus.registry / "prayer.jsonl").write_text(
+            "not json\n", encoding="utf-8"
+        )
         (problem,) = errors(self.corpus.validate())
         self.assertEqual(problem.where, "registry")
 
@@ -310,10 +383,19 @@ class MainTestCase(unittest.TestCase):
 
     def run_main(self, *extra: str) -> int:
         with redirect_stderr(io.StringIO()):
-            return main(["--project-directory", str(self.corpus.projects),
-                         "--settings-directory", str(self.corpus.settings),
-                         "--registry", str(self.corpus.registry),
-                         "--spellings", str(self.spellings), *extra])
+            return main(
+                [
+                    "--project-directory",
+                    str(self.corpus.projects),
+                    "--settings-directory",
+                    str(self.corpus.settings),
+                    "--registry",
+                    str(self.corpus.registry),
+                    "--spellings",
+                    str(self.spellings),
+                    *extra,
+                ]
+            )
 
     def test_check_fails_only_when_something_is_wrong(self):
         self.corpus.project("tzom_gedaliah-asher-1912-he", files={"tzom": index("he")})
@@ -323,8 +405,12 @@ class MainTestCase(unittest.TestCase):
         self.assertEqual(self.run_main(), 0)
 
     def test_names_only_checks_project_names_and_settings_places(self):
-        self.corpus.project("tzom_gedaliah-asher-1912-he", files={"tsom_(fast)": index("he")})
-        self.corpus.registry_records({"urn": f"{TEXT}prayer:tsom", "status": "canonical"})
+        self.corpus.project(
+            "tzom_gedaliah-asher-1912-he", files={"tsom_(fast)": index("he")}
+        )
+        self.corpus.registry_records(
+            {"urn": f"{TEXT}prayer:tsom", "status": "canonical"}
+        )
         self.assertEqual(self.run_main("--check"), 1)
         self.assertEqual(self.run_main("--check", "--names-only"), 0)
         self.corpus.settings_file("elsewhere", "annual", "tzom_gedaliah-asher-1912-he")
@@ -334,7 +420,9 @@ class MainTestCase(unittest.TestCase):
 
     def test_settings_and_registry_can_be_skipped(self):
         self.corpus.settings_file("elsewhere", "annual", "tanakh-wlc-he")
-        self.corpus.registry_records({"urn": f"{TEXT}prayer:tsom", "status": "canonical"})
+        self.corpus.registry_records(
+            {"urn": f"{TEXT}prayer:tsom", "status": "canonical"}
+        )
         self.assertEqual(self.run_main("--check", "--no-registry"), 1)
         self.assertEqual(self.run_main("--check", "--no-settings"), 1)
         self.assertEqual(self.run_main("--check", "--no-settings", "--no-registry"), 0)

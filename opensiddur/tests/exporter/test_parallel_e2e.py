@@ -85,7 +85,6 @@ _PARALLEL_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 class _E2EBase(unittest.TestCase):
-
     PRIMARY_PROJECT = "primary-proj"
     PARALLEL_PROJECT = "parallel-proj"
     PARALLEL_CORRESP = {
@@ -110,34 +109,46 @@ class _E2EBase(unittest.TestCase):
         self.linear_data = get_linear_data()
         self.linear_data.xml_cache.base_path = base
         self.linear_data.parallel_projects = [self.PARALLEL_PROJECT]
-        self.linear_data.project_priority = [self.PRIMARY_PROJECT, self.PARALLEL_PROJECT]
+        self.linear_data.project_priority = [
+            self.PRIMARY_PROJECT,
+            self.PARALLEL_PROJECT,
+        ]
 
     def _mock_resolve_range(self, urn):
         """Return a resolved URN pointing to the parallel project for known milestone corresp values."""
         base_urn = urn.rsplit("@", 1)[0] if "@" in urn else urn
         if base_urn in self.PARALLEL_CORRESP:
-            return [ResolvedUrn(
-                urn=base_urn, project=self.PARALLEL_PROJECT,
-                file_name="index.xml", element_path="/TEI")]
+            return [
+                ResolvedUrn(
+                    urn=base_urn,
+                    project=self.PARALLEL_PROJECT,
+                    file_name="index.xml",
+                    element_path="/TEI",
+                )
+            ]
         return []
 
     def _compile_primary(self):
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
             return proc.process()
 
 
 # ── Root trigger integration ─────────────────────────────────────────────────
 
-class TestRootTriggerE2E(_E2EBase):
 
+class TestRootTriggerE2E(_E2EBase):
     def test_output_contains_p_parallel(self):
         result = self._compile_primary()
 
         parallels = [el for r in result for el in r.iter(f"{{{P_NS}}}parallel")]
-        self.assertGreater(len(parallels), 0, "Expected at least one p:parallel in output")
+        self.assertGreater(
+            len(parallels), 0, "Expected at least one p:parallel in output"
+        )
 
     def test_output_has_primary_and_parallel_items(self):
         result = self._compile_primary()
@@ -159,7 +170,9 @@ class TestRootTriggerE2E(_E2EBase):
         primary_items = root.findall(f".//{{{P_NS}}}parallelItem[@role='primary']")
         for item in primary_items:
             lang = item.get(f"{{{XML_NS}}}lang")
-            self.assertEqual(lang, "he", f"Expected primary item xml:lang='he', got {lang!r}")
+            self.assertEqual(
+                lang, "he", f"Expected primary item xml:lang='he', got {lang!r}"
+            )
 
     def test_parallel_items_have_english_lang(self):
         result = self._compile_primary()
@@ -169,7 +182,9 @@ class TestRootTriggerE2E(_E2EBase):
         parallel_items = root.findall(f".//{{{P_NS}}}parallelItem[@role='parallel']")
         for item in parallel_items:
             lang = item.get(f"{{{XML_NS}}}lang")
-            self.assertEqual(lang, "en", f"Expected parallel item xml:lang='en', got {lang!r}")
+            self.assertEqual(
+                lang, "en", f"Expected parallel item xml:lang='en', got {lang!r}"
+            )
 
     def test_milestones_appear_in_both_streams(self):
         result = self._compile_primary()
@@ -203,12 +218,15 @@ class TestRootTriggerE2E(_E2EBase):
     def test_no_parallel_fallback_when_parallel_file_missing(self):
         """If parallel project file doesn't exist, result should be normal (no p:parallel)."""
         import shutil
+
         shutil.rmtree(Path(self.temp_dir.name) / self.PARALLEL_PROJECT)
 
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
             result = proc.process()
 
         result_xml = "".join(etree.tostring(el, encoding="unicode") for el in result)
@@ -217,8 +235,8 @@ class TestRootTriggerE2E(_E2EBase):
 
 # ── Marker structure verification ────────────────────────────────────────────
 
-class TestMarkerStructureE2E(_E2EBase):
 
+class TestMarkerStructureE2E(_E2EBase):
     def test_structural_elements_with_milestones_get_markers(self):
         """Compiler output should be reconstructed (no raw p:start/p:end markers)."""
         result = self._compile_primary()
@@ -228,8 +246,14 @@ class TestMarkerStructureE2E(_E2EBase):
         # Reconstruction happens in the compiler now, so markers should not survive
         start_markers = root.findall(f".//*[@{{{P_NS}}}start]")
         end_markers = root.findall(f".//*[@{{{P_NS}}}end]")
-        self.assertEqual(len(start_markers), 0, "p:start markers should be consumed by reconstruction")
-        self.assertEqual(len(end_markers), 0, "p:end markers should be consumed by reconstruction")
+        self.assertEqual(
+            len(start_markers),
+            0,
+            "p:start markers should be consumed by reconstruction",
+        )
+        self.assertEqual(
+            len(end_markers), 0, "p:end markers should be consumed by reconstruction"
+        )
 
         # Still expect parallel structure to exist in compiled output
         parallels = root.findall(f".//{{{P_NS}}}parallel")
@@ -258,17 +282,19 @@ class TestMarkerStructureE2E(_E2EBase):
 
 # ── parallel-compilation suppression end-to-end ─────────────────────────────
 
-class TestInParallelCompilationE2E(_E2EBase):
 
+class TestInParallelCompilationE2E(_E2EBase):
     def test_in_parallel_mode_produces_no_parallel_elements(self):
         """Inside a parallel sub-compilation, no p:parallel is produced."""
         self.linear_data.parallel_compilation_depth = 1
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
         proc.marker_stack = []  # enable marker mode
 
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
             result = proc.process()
 
         result_xml = "".join(etree.tostring(el, encoding="unicode") for el in result)
@@ -278,23 +304,29 @@ class TestInParallelCompilationE2E(_E2EBase):
         """Even without p:parallel, marker elements should appear when marker_stack is set."""
         self.linear_data.parallel_compilation_depth = 1
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
         proc.marker_stack = []
 
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
             result = proc.process()
 
         # Find any element with p:start attribute
         start_markers = [
-            el for r in result
+            el
+            for r in result
             for el in r.iter()
             if el.get(f"{{{P_NS}}}start") is not None
         ]
-        self.assertGreater(len(start_markers), 0, "Expected p:start markers in marker-mode output")
+        self.assertGreater(
+            len(start_markers), 0, "Expected p:start markers in marker-mode output"
+        )
 
 
 # ── 3-way transclusion ───────────────────────────────────────────────────────
+
 
 class TestThreeWayTransclusionE2E(_E2EBase):
     """A → transcludes B, B has milestones, B has a parallel in parallel-proj."""
@@ -398,21 +430,36 @@ class TestThreeWayTransclusionE2E(_E2EBase):
         if base_urn == "urn:x-test:b-section":
             proj = project_hint or self.PRIMARY_PROJECT
             # Parse b.xml to get the xml:id element path
-            xml_content = self._B_PRIMARY if proj == self.PRIMARY_PROJECT else self._B_PARALLEL
+            xml_content = (
+                self._B_PRIMARY if proj == self.PRIMARY_PROJECT else self._B_PARALLEL
+            )
             tree_root = etree.fromstring(xml_content)
             tree = tree_root.getroottree()
             xml_ns = "http://www.w3.org/XML/1998/namespace"
-            b_section = tree_root.xpath("//*[@xml:id='b-section']", namespaces={"xml": xml_ns})
+            b_section = tree_root.xpath(
+                "//*[@xml:id='b-section']", namespaces={"xml": xml_ns}
+            )
             if b_section:
                 element_path = tree.getpath(b_section[0])
-                return [ResolvedUrn(
-                    urn=base_urn, project=proj,
-                    file_name="b.xml", element_path=element_path,
-                    end_element_path=element_path, end_includes_tail=False)]
+                return [
+                    ResolvedUrn(
+                        urn=base_urn,
+                        project=proj,
+                        file_name="b.xml",
+                        element_path=element_path,
+                        end_element_path=element_path,
+                        end_includes_tail=False,
+                    )
+                ]
         if base_urn in self.B_CORRESP:
-            return [ResolvedUrn(
-                urn=base_urn, project=self.PARALLEL_PROJECT,
-                file_name="b.xml", element_path="/TEI")]
+            return [
+                ResolvedUrn(
+                    urn=base_urn,
+                    project=self.PARALLEL_PROJECT,
+                    file_name="b.xml",
+                    element_path="/TEI",
+                )
+            ]
         return []
 
     def _mock_prioritize_range(self, urns, priority_list, return_all=False):
@@ -421,11 +468,15 @@ class TestThreeWayTransclusionE2E(_E2EBase):
     def test_transclusion_trigger_produces_p_parallel_inside_p_transclude(self):
         """When a j:transclude is compiled in parallel mode, result has p:transclude(p:parallel(...))."""
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
 
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range_3way):
-            with patch.object(UrnResolver, "prioritize_range", side_effect=self._mock_prioritize_range):
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range_3way
+        ):
+            with patch.object(
+                UrnResolver, "prioritize_range", side_effect=self._mock_prioritize_range
+            ):
                 result = proc.process()
 
         result_xml = "".join(etree.tostring(el, encoding="unicode") for el in result)
@@ -436,7 +487,9 @@ class TestThreeWayTransclusionE2E(_E2EBase):
         self.assertGreater(len(transcludes), 0)
         for tc in transcludes:
             parallels = tc.findall(f"{{{P_NS}}}parallel")
-            self.assertGreater(len(parallels), 0, "p:transclude should contain p:parallel")
+            self.assertGreater(
+                len(parallels), 0, "p:transclude should contain p:parallel"
+            )
 
     def test_transclusion_does_not_nest_parallels(self):
         """The compiled output must satisfy both parallel invariants end to end.
@@ -444,11 +497,15 @@ class TestThreeWayTransclusionE2E(_E2EBase):
         See specs/COMPILER_SPECIFICATION.md, Parallel Compilation.
         """
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
 
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range_3way):
-            with patch.object(UrnResolver, "prioritize_range", side_effect=self._mock_prioritize_range):
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range_3way
+        ):
+            with patch.object(
+                UrnResolver, "prioritize_range", side_effect=self._mock_prioritize_range
+            ):
                 result = proc.process()
 
         result_xml = "".join(etree.tostring(el, encoding="unicode") for el in result)
@@ -456,16 +513,19 @@ class TestThreeWayTransclusionE2E(_E2EBase):
 
         for par in root.iter(f"{{{P_NS}}}parallel"):
             self.assertNotIn(
-                f"{{{P_NS}}}parallel", [a.tag for a in par.iterancestors()],
-                "p:parallel must never have a p:parallel ancestor")
+                f"{{{P_NS}}}parallel",
+                [a.tag for a in par.iterancestors()],
+                "p:parallel must never have a p:parallel ancestor",
+            )
         for item in root.iter(f"{{{P_NS}}}parallelItem"):
             nested = [
-                t for t in item.iter(f"{{{P_NS}}}transclude")
+                t
+                for t in item.iter(f"{{{P_NS}}}transclude")
                 if t.get("type") in (None, "external")
             ]
             self.assertEqual(
-                nested, [],
-                "p:parallelItem must not contain an external p:transclude")
+                nested, [], "p:parallelItem must not contain an external p:transclude"
+            )
 
     def test_translation_does_not_leak_into_the_primary_column(self):
         """Shape assertions alone would miss the user-visible symptom.
@@ -479,11 +539,15 @@ class TestThreeWayTransclusionE2E(_E2EBase):
         still meaningful and is the one that fails when the invariant breaks.
         """
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml",
-            linear_data=self.linear_data)
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
 
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range_3way):
-            with patch.object(UrnResolver, "prioritize_range", side_effect=self._mock_prioritize_range):
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range_3way
+        ):
+            with patch.object(
+                UrnResolver, "prioritize_range", side_effect=self._mock_prioritize_range
+            ):
                 result = proc.process()
 
         result_xml = "".join(etree.tostring(el, encoding="unicode") for el in result)
@@ -491,18 +555,24 @@ class TestThreeWayTransclusionE2E(_E2EBase):
 
         primary_text = " ".join(
             "".join(i.itertext())
-            for i in root.findall(f".//{{{P_NS}}}parallelItem[@role='primary']"))
+            for i in root.findall(f".//{{{P_NS}}}parallelItem[@role='primary']")
+        )
         parallel_text = " ".join(
             "".join(i.itertext())
-            for i in root.findall(f".//{{{P_NS}}}parallelItem[@role='parallel']"))
+            for i in root.findall(f".//{{{P_NS}}}parallelItem[@role='parallel']")
+        )
 
         self.assertIn("B Hebrew verse 1", primary_text)
-        self.assertNotIn("English verse", primary_text,
-                         "translation must not leak into the primary column")
+        self.assertNotIn(
+            "English verse",
+            primary_text,
+            "translation must not leak into the primary column",
+        )
         self.assertIn("English verse", parallel_text)
 
 
 # ── Arrangement projects (a wrapper that holds no text of its own) ────────────
+
 
 class TestArrangementProjectRootE2E(_E2EBase):
     """A wrapper project that only arranges transclusions has no document-level counterpart.
@@ -579,21 +649,29 @@ class TestArrangementProjectRootE2E(_E2EBase):
         # The Hebrew project plays MAM's role: it supplies the transcluded verses *and*
         # owns an index.xml that has nothing to do with the wrapper. That file-name
         # collision is what used to be mistaken for a correspondence.
-        (base / self.PARALLEL_PROJECT / "index.xml").write_bytes(self._UNRELATED_INDEX_XML)
+        (base / self.PARALLEL_PROJECT / "index.xml").write_bytes(
+            self._UNRELATED_INDEX_XML
+        )
         (base / self.PARALLEL_PROJECT / "verses.xml").write_bytes(_PRIMARY_XML)
         # The English project plays jps1917's role: the translation, listed second.
         (base / self.ENGLISH_PROJECT / "verses.xml").write_bytes(_PARALLEL_XML)
 
         # Hebrew first, exactly as the real settings list MAM before jps1917.
-        self.linear_data.parallel_projects = [self.PARALLEL_PROJECT, self.ENGLISH_PROJECT]
+        self.linear_data.parallel_projects = [
+            self.PARALLEL_PROJECT,
+            self.ENGLISH_PROJECT,
+        ]
         self.linear_data.project_priority = [
-            self.PRIMARY_PROJECT, self.PARALLEL_PROJECT, self.ENGLISH_PROJECT]
+            self.PRIMARY_PROJECT,
+            self.PARALLEL_PROJECT,
+            self.ENGLISH_PROJECT,
+        ]
 
     def _milestone_path(self, xml_bytes, n):
         tree_root = etree.fromstring(xml_bytes)
         milestone = tree_root.xpath(
-            f"//tei:milestone[@n='{n}']",
-            namespaces={"tei": TEI_NS})[0]
+            f"//tei:milestone[@n='{n}']", namespaces={"tei": TEI_NS}
+        )[0]
         return tree_root.getroottree().getpath(milestone)
 
     def _mock_resolve_range(self, urn):
@@ -603,27 +681,46 @@ class TestArrangementProjectRootE2E(_E2EBase):
         if base_urn == self.WRAPPER_URN:
             return []
         if base_urn == "urn:x-test:collection":
-            return [ResolvedUrn(
-                urn=base_urn, project=self.PARALLEL_PROJECT, file_name="index.xml",
-                element_path="/tei:TEI")]
+            return [
+                ResolvedUrn(
+                    urn=base_urn,
+                    project=self.PARALLEL_PROJECT,
+                    file_name="index.xml",
+                    element_path="/tei:TEI",
+                )
+            ]
         if base_urn == "urn:x-test:section/1":
             if hint == self.ENGLISH_PROJECT:
                 project, xml_bytes = self.ENGLISH_PROJECT, _PARALLEL_XML
             else:
                 project, xml_bytes = self.PARALLEL_PROJECT, _PRIMARY_XML
             path = self._milestone_path(xml_bytes, "1")
-            return [ResolvedUrn(
-                urn=base_urn, project=project, file_name="verses.xml",
-                element_path=path, end_element_path=path, end_includes_tail=True)]
+            return [
+                ResolvedUrn(
+                    urn=base_urn,
+                    project=project,
+                    file_name="verses.xml",
+                    element_path=path,
+                    end_element_path=path,
+                    end_includes_tail=True,
+                )
+            ]
         return []
 
     def _compile_wrapper(self):
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data)
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
-            with patch.object(UrnResolver, "prioritize_range",
-                              side_effect=lambda urns, priority, return_all=False: (
-                                  urns[0] if urns else None)):
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
+            with patch.object(
+                UrnResolver,
+                "prioritize_range",
+                side_effect=lambda urns, priority, return_all=False: (
+                    urns[0] if urns else None
+                ),
+            ):
                 return proc.process()
 
     def _compiled_root(self):
@@ -634,8 +731,11 @@ class TestArrangementProjectRootE2E(_E2EBase):
     def test_no_root_parallel_is_selected(self):
         """The wrapper's URN resolves in no parallel project, so root pairing is declined."""
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data)
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
             self.assertIsNone(proc._select_root_parallel_project())
 
     def test_same_file_name_does_not_make_a_counterpart(self):
@@ -644,9 +744,12 @@ class TestArrangementProjectRootE2E(_E2EBase):
         Both files are named index.xml; only their URNs distinguish them.
         """
         proc = ExternalCompilerProcessor(
-            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data)
+            self.PRIMARY_PROJECT, "index.xml", linear_data=self.linear_data
+        )
         self.assertEqual(proc._root_correspondence_urn(), self.WRAPPER_URN)
-        with patch.object(UrnResolver, "resolve_range", side_effect=self._mock_resolve_range):
+        with patch.object(
+            UrnResolver, "resolve_range", side_effect=self._mock_resolve_range
+        ):
             self.assertIsNone(proc._process_parallel_root())
 
     def test_translation_reaches_the_output(self):
@@ -655,7 +758,8 @@ class TestArrangementProjectRootE2E(_E2EBase):
 
         parallel_text = " ".join(
             "".join(item.itertext())
-            for item in root.findall(f".//{{{P_NS}}}parallelItem[@role='parallel']"))
+            for item in root.findall(f".//{{{P_NS}}}parallelItem[@role='parallel']")
+        )
         self.assertIn("English verse 1", parallel_text)
 
     def test_columns_are_not_the_same_source(self):
@@ -669,7 +773,8 @@ class TestArrangementProjectRootE2E(_E2EBase):
             self.assertNotEqual(
                 primary.get(f"{{{P_NS}}}project"),
                 parallel.get(f"{{{P_NS}}}project"),
-                "a parallel row must not have the same source in both columns")
+                "a parallel row must not have the same source in both columns",
+            )
 
     def test_columns_carry_distinct_languages(self):
         root = self._compiled_root()
@@ -696,15 +801,16 @@ class TestArrangementProjectRootE2E(_E2EBase):
         for par in parallels:
             div_ancestors = [a for a in par.iterancestors(f"{{{TEI_NS}}}div")]
             self.assertEqual(
-                div_ancestors, [],
-                "a p:parallel must not have a tei:div ancestor")
+                div_ancestors, [], "a p:parallel must not have a tei:div ancestor"
+            )
 
     def test_the_enclosing_structure_is_reproduced_inside_each_column(self):
         """Structure is not discarded to achieve that — it is copied into the columns."""
         root = self._compiled_root()
 
         rows_with_content = [
-            par for par in root.findall(f".//{{{P_NS}}}parallel")
+            par
+            for par in root.findall(f".//{{{P_NS}}}parallel")
             if "".join(par.itertext()).strip()
         ]
         self.assertGreater(len(rows_with_content), 0)
@@ -713,7 +819,8 @@ class TestArrangementProjectRootE2E(_E2EBase):
             for item in par.findall(f"{{{P_NS}}}parallelItem"):
                 self.assertIsNotNone(
                     item.find(f"{{{TEI_NS}}}div"),
-                    "each column must carry its own copy of the source's div")
+                    "each column must carry its own copy of the source's div",
+                )
 
     def test_the_wrapper_div_still_encloses_its_own_heading(self):
         """Marker-ifying the wrapper must not lose it: its head is still inside a div."""
@@ -731,7 +838,7 @@ class TestSplitStructureAcrossParallelsE2E(TestArrangementProjectRootE2E):
     _WRAPPER_XML = TestArrangementProjectRootE2E._WRAPPER_XML.replace(
         b'<j:transclude type="external" target="urn:x-test:section/1"/>',
         b'<j:transclude type="external" target="urn:x-test:section/1"/>\n'
-        b'        <tei:p>Between the readings.</tei:p>\n'
+        b"        <tei:p>Between the readings.</tei:p>\n"
         b'        <j:transclude type="external" target="urn:x-test:section/2"/>',
     )
 
@@ -743,9 +850,16 @@ class TestSplitStructureAcrossParallelsE2E(TestArrangementProjectRootE2E):
             else:
                 project, xml_bytes = self.PARALLEL_PROJECT, _PRIMARY_XML
             path = self._milestone_path(xml_bytes, "2")
-            return [ResolvedUrn(
-                urn=base_urn, project=project, file_name="verses.xml",
-                element_path=path, end_element_path=path, end_includes_tail=True)]
+            return [
+                ResolvedUrn(
+                    urn=base_urn,
+                    project=project,
+                    file_name="verses.xml",
+                    element_path=path,
+                    end_element_path=path,
+                    end_includes_tail=True,
+                )
+            ]
         return super()._mock_resolve_range(urn)
 
     def test_both_transclusions_reach_the_output(self):
@@ -769,9 +883,7 @@ class TestSplitStructureAcrossParallelsE2E(TestArrangementProjectRootE2E):
         exporter can tell a continuation from a fresh block."""
         root = self._compiled_root()
         parts = [
-            el.get(f"{{{P_NS}}}part")
-            for el in root.iter()
-            if el.get(f"{{{P_NS}}}part")
+            el.get(f"{{{P_NS}}}part") for el in root.iter() if el.get(f"{{{P_NS}}}part")
         ]
         self.assertIn("first", parts)
         self.assertIn("last", parts)
@@ -796,15 +908,20 @@ class TestUndecidedScopesAroundTransclusionsE2E(TestSplitStructureAcrossParallel
 
     _CONDITION = (
         b'<tei:note type="instruction" xml:lang="en">%s say:</tei:note>'
-        b'<tei:fs type="t:person"><tei:f name="gender"><tei:symbol value="%s"/></tei:f></tei:fs>')
+        b'<tei:fs type="t:person"><tei:f name="gender"><tei:symbol value="%s"/></tei:f></tei:fs>'
+    )
 
     _WRAPPER_XML = TestArrangementProjectRootE2E._WRAPPER_XML.replace(
         b'<j:transclude type="external" target="urn:x-test:section/1"/>',
-        b'<j:conditional xml:id="men">' + _CONDITION % (b"Men", b"male") + b'</j:conditional>\n'
+        b'<j:conditional xml:id="men">'
+        + _CONDITION % (b"Men", b"male")
+        + b"</j:conditional>\n"
         b'        <j:transclude type="external" target="urn:x-test:section/1"/>\n'
         b'        <j:endConditional target="#men"/>\n'
-        b'        <j:conditional xml:id="women">' + _CONDITION % (b"Women", b"female")
-        + b'</j:conditional>\n'
+        b'        <j:conditional xml:id="women">'
+        + _CONDITION
+        % (b"Women", b"female")
+        + b"</j:conditional>\n"
         b'        <j:transclude type="external" target="urn:x-test:section/2"/>\n'
         b'        <j:endConditional target="#women"/>',
     )
@@ -818,10 +935,16 @@ class TestUndecidedScopesAroundTransclusionsE2E(TestSplitStructureAcrossParallel
         """In document order: open men, verse 1, close men, open women, verse 2, close women."""
         root = self._compiled_root()
         events = []
-        for el in root.iter(f"{{{J_NS}}}conditional", f"{{{J_NS}}}endConditional",
-                            f"{{{TEI_NS}}}milestone"):
+        for el in root.iter(
+            f"{{{J_NS}}}conditional",
+            f"{{{J_NS}}}endConditional",
+            f"{{{TEI_NS}}}milestone",
+        ):
             if el.tag == f"{{{TEI_NS}}}milestone":
-                if next(el.iterancestors(f"{{{P_NS}}}parallelItem")).get("role") == "primary":
+                if (
+                    next(el.iterancestors(f"{{{P_NS}}}parallelItem")).get("role")
+                    == "primary"
+                ):
                     events.append(f"verse {el.get('n')}")
             elif el.tag == f"{{{J_NS}}}conditional":
                 events.append("open " + el.get(f"{{{XML_NS}}}id").split("_")[0])
@@ -829,7 +952,15 @@ class TestUndecidedScopesAroundTransclusionsE2E(TestSplitStructureAcrossParallel
                 events.append("close " + el.get("target")[1:].split("_")[0])
         self.assertEqual(
             events,
-            ["open men", "verse 1", "close men", "open women", "verse 2", "close women"])
+            [
+                "open men",
+                "verse 1",
+                "close men",
+                "open women",
+                "verse 2",
+                "close women",
+            ],
+        )
 
 
 if __name__ == "__main__":

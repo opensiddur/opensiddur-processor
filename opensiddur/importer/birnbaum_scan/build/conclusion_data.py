@@ -3,6 +3,7 @@
 Rows contain an anchor, a biblical source (where applicable), Hebrew, and English.
 Page turns, paragraph breaks, and speaker rubrics are preserved by explicit markers.
 """
+
 PASSAGES = {}
 
 
@@ -13,12 +14,16 @@ def passage(key, first, last, rows):
 def psalm(number, first, last, text):
     rows = []
     for i, line in enumerate(text.strip().splitlines(), 1):
-        he, en = line.split(' || ')
-        rows.append((str(i), f'psalms/{number}/{i}', he, en))
-    passage(f'psalm_{number}', first, last, rows)
+        he, en = line.split(" || ")
+        rows.append((str(i), f"psalms/{number}/{i}", he, en))
+    passage(f"psalm_{number}", first, last, rows)
 
 
-psalm(20, 131, 131, '''
+psalm(
+    20,
+    131,
+    131,
+    """
 לַמְנַצֵּחַ, מִזְמוֹר לְדָוִד. || For the Choirmaster; a psalm of David.
 יַעַנְךָ יְיָ בְּיוֹם צָרָה; יְשַׂגֶּבְךָ שֵׁם אֱלֹהֵי יַעֲקֹב. || May the Lord answer you in the day of trouble; may the name of Jacob’s God protect you.
 יִשְׁלַח עֶזְרְךָ מִקֹּֽדֶשׁ, וּמִצִּיּוֹן יִסְעָדֶֽךָּ. || May he send you help from the sanctuary, and give you support from Zion.
@@ -29,54 +34,244 @@ psalm(20, 131, 131, '''
 אֵֽלֶּה בָרֶֽכֶב וְאֵֽלֶּה בַסּוּסִים, וַאֲנַֽחְנוּ בְּשֵׁם יְיָ אֱלֹהֵֽינוּ נַזְכִּיר. || Some trust in chariots, and some in horses, but we call upon the name of the Lord our God.
 הֵֽמָּה כָּרְעוּ וְנָפָֽלוּ, וַאֲנַֽחְנוּ קָּֽמְנוּ וַנִּתְעוֹדָד. || They bend and fall; we rise and stand upright.
 {reader}יְיָ הוֹשִֽׁיעָה; הַמֶּֽלֶךְ יַעֲנֵֽנוּ בְיוֹם קָרְאֵֽנוּ. || O Lord, save us; may the King answer us when we call.
-''')
+""",
+)
 
-passage('uva_letziyyon', 131, 133, [
-('uva', 'isaiah/59/20', 'וּבָא לְצִיּוֹן גּוֹאֵל, וּלְשָׁבֵי פֶֽשַׁע בְּיַעֲקֹב, נְאֻם יְיָ.', 'A redeemer shall come to Zion and to those in Jacob who turn from transgression, says the Lord.'),
-('vaani', 'isaiah/59/21', 'וַאֲנִי, זֹאת בְּרִיתִי אוֹתָם, אָמַר יְיָ: רוּחִי אֲשֶׁר עָלֶֽיךָ, וּדְבָרַי אֲשֶׁר שַֽׂמְתִּי בְּפִֽיךָ לֹא יָמֽוּשׁוּ מִפִּֽיךָ וּמִפִּי זַרְעֲךָ, וּמִפִּי זֶֽרַע זַרְעֲךָ, אָמַר יְיָ, מֵעַתָּה וְעַד עוֹלָם.', 'As for me, this is my covenant with them, says the Lord: My spirit it is which shall be upon you; and my words which I have put in your mouth shall not depart from your mouth, nor from the mouth of your children, nor from the mouth of your children’s children, says the Lord, henceforth and forever.'),
-('veattah', 'psalms/22/4', 'וְאַתָּה קָדוֹשׁ, יוֹשֵׁב תְּהִלּוֹת יִשְׂרָאֵל.', '{p}Thou, holy God, art enthroned amidst the praises of Israel.'),
-('veqara', 'isaiah/6/3', 'וְקָרָא זֶה אֶל זֶה וְאָמַר: קָדוֹשׁ, קָדוֹשׁ, קָדוֹשׁ יְיָ צְבָאוֹת; מְלֹא כָל הָאָֽרֶץ כְּבוֹדוֹ.', 'They keep calling to one another: “Holy, holy, holy is the Lord of hosts; the whole earth is full of his glory.”'),
-('targum_qadosh', 'isaiah/6/3', 'וּמְקַבְּלִין דֵּין מִן דֵּין וְאָמְרִין: קַדִּישׁ בִּשְׁמֵי מְרוֹמָא עִלָּאָה, בֵּית שְׁכִינְתֵּהּ; קַדִּישׁ עַל אַרְעָא, עוֹבַד גְּבוּרְתֵּהּ; קַדִּישׁ לְעָלַם וּלְעָלְמֵי עָלְמַיָּא; יְיָ צְבָאוֹת; מַלְיָא כָל אַרְעָא זִיו יְקָרֵהּ.', 'They receive it from one another, and say: “Holy in the highest heavens, his divine abode; holy upon earth, his work of might; holy forever and to all eternity is the Lord of hosts; the whole earth is full of his radiant glory.”'),
-('vatissa', 'ezekiel/3/12', '{p}וַתִּשָּׂאֵֽנִי רֽוּחַ, וָאֶשְׁמַע אַחֲרַי קוֹל רַֽעַשׁ גָּדוֹל: בָּרוּךְ כְּבוֹד יְיָ מִמְּקוֹמוֹ.', 'Then a wind lifted me up, and I heard behind me a mighty sound: “Blessed be the glory of the Lord from his abode.”'),
-('targum_barukh', 'ezekiel/3/12', 'וּנְטָלַֽתְנִי רוּחָא, וּשְׁמָעִית בַּתְרַי קָל זִֽיעַ שַׂגִּיא דִּמְשַׁבְּחִין וְאָמְרִין: בְּרִיךְ יְקָרָא דַיְיָ מֵאֲתַר בֵּית שְׁכִינְתֵּהּ.', 'Then a wind lifted me up and I heard behind me a great moving sound of those who uttered praises, saying: “Blessed be the glory of the Lord from the {pb:134}place of his divine abode.”'),
-('yimlokh', 'exodus/15/18', 'יְיָ {pb:133}יִמְלֹךְ לְעֹלָם וָעֶד.', 'The Lord shall reign forever and ever.'),
-('targum_yimlokh', 'exodus/15/18', 'יְיָ מַלְכוּתֵהּ (קָאֵם) לְעָלַם וּלְעָלְמֵי עָלְמַיָּא.', 'The Lord’s kingship is established forever and to all eternity.'),
-('avraham', 'chronicles_1/29/18', '{p}יְיָ אֱלֹהֵי אַבְרָהָם יִצְחָק וְיִשְׂרָאֵל אֲבוֹתֵֽינוּ, שָׁמְרָה זֹּאת לְעוֹלָם, לְיֵֽצֶר מַחְשְׁבוֹת לְבַב עַמֶּֽךָ, וְהָכֵן לְבָבָם אֵלֶֽיךָ.', '{p}Lord God of Abraham, Isaac and Israel our fathers, keep the mind and purpose of thy people ever in this spirit, and direct their heart to thyself.'),
-('vehu', 'psalms/78/38', 'וְהוּא רַחוּם, יְכַפֵּר עָוֹן וְלֹא יַשְׁחִית, וְהִרְבָּה לְהָשִׁיב אַפּוֹ, וְלֹא יָעִיר כָּל חֲמָתוֹ.', 'He, being merciful, forgives iniquity, and does not destroy; frequently he turns his anger away, and does not stir up all his wrath.'),
-('ki_attah', 'psalms/86/5', 'כִּי אַתָּה, אֲדֹנָי, טוֹב וְסַלָּח, וְרַב חֶֽסֶד לְכָל קֹרְאֶֽיךָ.', 'For thou, O Lord, art good and forgiving, and exceedingly kind to all who call upon thee.'),
-('tzidqatekha', 'psalms/119/142', 'צִדְקָתְךָ צֶֽדֶק לְעוֹלָם, וְתוֹרָתְךָ אֱמֶת.', 'Thy righteousness is eternal, and thy Torah is truth.'),
-('titten', 'micah/7/20', 'תִּתֵּן אֱמֶת לְיַעֲקֹב, חֶֽסֶד לְאַבְרָהָם, אֲשֶׁר נִשְׁבַּֽעְתָּ לַאֲבֹתֵֽינוּ מִֽימֵי קֶֽדֶם.', 'Thou wilt show grace to Jacob, love to Abraham, as thou hast sworn to our fathers from days of old.'),
-('barukh', 'psalms/68/20', 'בָּרוּךְ יְיָ, יוֹם יוֹם יַעֲמָס־לָֽנוּ; הָאֵל יְשׁוּעָתֵֽנוּ, סֶֽלָה.', 'Blessed be the Lord who day by day bears our burden; God is ever our salvation.'),
-('tzevaot', 'psalms/46/8', 'יְיָ צְבָאוֹת עִמָּֽנוּ, מִשְׂגָּב־לָֽנוּ אֱלֹהֵי יַעֲקֹב, סֶֽלָה.', 'The Lord of hosts is with us; the God of Jacob is our stronghold.'),
-('ashrei', 'psalms/84/13', 'יְיָ צְבָאוֹת, אַשְׁרֵי אָדָם בֹּטֵֽחַ בָּךְ.', 'Lord of hosts, happy is the man who trusts in thee.'),
-('hoshiah', 'psalms/20/10', 'יְיָ הוֹשִֽׁיעָה; הַמֶּֽלֶךְ יַעֲנֵֽנוּ בְיוֹם קָרְאֵֽנוּ.', 'O Lord, save us; may the King answer us when we call.'),
-('barukh_eloheinu', None, 'בָּרוּךְ הוּא אֱלֹהֵֽינוּ שֶׁבְּרָאָֽנוּ לִכְבוֹדוֹ, וְהִבְדִּילָֽנוּ מִן הַתּוֹעִים, וְנָֽתַן לָֽנוּ תּוֹרַת אֱמֶת, וְחַיֵּי עוֹלָם נָטַע בְּתוֹכֵֽנוּ; הוּא יִפְתַּח לִבֵּֽנוּ בְּתוֹרָתוֹ, וְיָשֵׂם בְּלִבֵּֽנוּ אַהֲבָתוֹ וְיִרְאָתוֹ לַעֲשׂוֹת רְצוֹנוֹ וּלְעָבְדוֹ בְּלֵבָב שָׁלֵם, לְמַֽעַן לֹא נִיגַע לָרִיק, וְלֹא נֵלֵד לַבֶּהָלָה. יְהִי רָצוֹן מִלְּפָנֶֽיךָ, יְיָ אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ, שֶׁנִּשְׁמֹר חֻקֶּֽיךָ בָּעוֹלָם הַזֶּה, וְנִזְכֶּה וְנִחְיֶה וְנִרְאֶה, וְנִירַשׁ טוֹבָה וּבְרָכָה, לִשְׁנֵי יְמוֹת הַמָּשִֽׁיחַ וּלְחַיֵּי הָעוֹלָם הַבָּא.', '{p}Blessed be our God who has created us for his glory, and has separated us from those who go astray; who has given us the Torah of truth and planted eternal life in our midst. May he open our heart to his Torah; may he set in our heart love and reverence for him to do his will and serve him with a perfect heart, so that we shall not labor in vain, nor rear children for disaster. May it be thy will, Lord our God and God of our fathers, that we keep thy laws in this world, and thus be worthy to live to see and share the happiness and blessing in the Messianic days and in the life of the world to come.'),
-('lemaan', 'psalms/30/13', 'לְמַֽעַן יְזַמֶּרְךָ כָבוֹד וְלֹא יִדֹּם; יְיָ אֱלֹהַי לְעוֹלָם אוֹדֶֽךָּ.', 'So that my soul may sing praise to thee, and not be silent; Lord my God, I will thank thee forever.'),
-('barukh_hagever', 'jeremiah/17/7', 'בָּרוּךְ הַגֶּֽבֶר אֲשֶׁר יִבְטַח בַּיְיָ, וְהָיָה יְיָ מִבְטַחוֹ.', 'Blessed is the man who trusts in the Lord; the Lord will be his protection.'),
-('bitchu', 'isaiah/26/4', 'בִּטְחוּ בַיְיָ עֲדֵי עַד, כִּי בְּיָהּ יְיָ צוּר עוֹלָמִים.', 'Trust in the Lord forever and ever, for the Lord God is an everlasting stronghold.'),
-('veyivtechu', 'psalms/9/11', '{reader}וְיִבְטְחוּ בְךָ יוֹדְעֵי שְׁמֶֽךָ, כִּי לֹא עָזַֽבְתָּ דֹרְשֶֽׁיךָ, יְיָ.', 'Those who know thy name put their trust in thee, for thou hast not forsaken those who seek thee, O Lord.'),
-('chafetz', 'isaiah/42/21', 'יְיָ חָפֵץ לְמַֽעַן צִדְקוֹ, יַגְדִּיל תּוֹרָה וְיַאְדִּיר.', '{p}The Lord was pleased, because of his righteousness, to render the Torah great and glorious.'),
-])
+passage(
+    "uva_letziyyon",
+    131,
+    133,
+    [
+        (
+            "uva",
+            "isaiah/59/20",
+            "וּבָא לְצִיּוֹן גּוֹאֵל, וּלְשָׁבֵי פֶֽשַׁע בְּיַעֲקֹב, נְאֻם יְיָ.",
+            "A redeemer shall come to Zion and to those in Jacob who turn from transgression, says the Lord.",
+        ),
+        (
+            "vaani",
+            "isaiah/59/21",
+            "וַאֲנִי, זֹאת בְּרִיתִי אוֹתָם, אָמַר יְיָ: רוּחִי אֲשֶׁר עָלֶֽיךָ, וּדְבָרַי אֲשֶׁר שַֽׂמְתִּי בְּפִֽיךָ לֹא יָמֽוּשׁוּ מִפִּֽיךָ וּמִפִּי זַרְעֲךָ, וּמִפִּי זֶֽרַע זַרְעֲךָ, אָמַר יְיָ, מֵעַתָּה וְעַד עוֹלָם.",
+            "As for me, this is my covenant with them, says the Lord: My spirit it is which shall be upon you; and my words which I have put in your mouth shall not depart from your mouth, nor from the mouth of your children, nor from the mouth of your children’s children, says the Lord, henceforth and forever.",
+        ),
+        (
+            "veattah",
+            "psalms/22/4",
+            "וְאַתָּה קָדוֹשׁ, יוֹשֵׁב תְּהִלּוֹת יִשְׂרָאֵל.",
+            "{p}Thou, holy God, art enthroned amidst the praises of Israel.",
+        ),
+        (
+            "veqara",
+            "isaiah/6/3",
+            "וְקָרָא זֶה אֶל זֶה וְאָמַר: קָדוֹשׁ, קָדוֹשׁ, קָדוֹשׁ יְיָ צְבָאוֹת; מְלֹא כָל הָאָֽרֶץ כְּבוֹדוֹ.",
+            "They keep calling to one another: “Holy, holy, holy is the Lord of hosts; the whole earth is full of his glory.”",
+        ),
+        (
+            "targum_qadosh",
+            "isaiah/6/3",
+            "וּמְקַבְּלִין דֵּין מִן דֵּין וְאָמְרִין: קַדִּישׁ בִּשְׁמֵי מְרוֹמָא עִלָּאָה, בֵּית שְׁכִינְתֵּהּ; קַדִּישׁ עַל אַרְעָא, עוֹבַד גְּבוּרְתֵּהּ; קַדִּישׁ לְעָלַם וּלְעָלְמֵי עָלְמַיָּא; יְיָ צְבָאוֹת; מַלְיָא כָל אַרְעָא זִיו יְקָרֵהּ.",
+            "They receive it from one another, and say: “Holy in the highest heavens, his divine abode; holy upon earth, his work of might; holy forever and to all eternity is the Lord of hosts; the whole earth is full of his radiant glory.”",
+        ),
+        (
+            "vatissa",
+            "ezekiel/3/12",
+            "{p}וַתִּשָּׂאֵֽנִי רֽוּחַ, וָאֶשְׁמַע אַחֲרַי קוֹל רַֽעַשׁ גָּדוֹל: בָּרוּךְ כְּבוֹד יְיָ מִמְּקוֹמוֹ.",
+            "Then a wind lifted me up, and I heard behind me a mighty sound: “Blessed be the glory of the Lord from his abode.”",
+        ),
+        (
+            "targum_barukh",
+            "ezekiel/3/12",
+            "וּנְטָלַֽתְנִי רוּחָא, וּשְׁמָעִית בַּתְרַי קָל זִֽיעַ שַׂגִּיא דִּמְשַׁבְּחִין וְאָמְרִין: בְּרִיךְ יְקָרָא דַיְיָ מֵאֲתַר בֵּית שְׁכִינְתֵּהּ.",
+            "Then a wind lifted me up and I heard behind me a great moving sound of those who uttered praises, saying: “Blessed be the glory of the Lord from the {pb:134}place of his divine abode.”",
+        ),
+        (
+            "yimlokh",
+            "exodus/15/18",
+            "יְיָ {pb:133}יִמְלֹךְ לְעֹלָם וָעֶד.",
+            "The Lord shall reign forever and ever.",
+        ),
+        (
+            "targum_yimlokh",
+            "exodus/15/18",
+            "יְיָ מַלְכוּתֵהּ (קָאֵם) לְעָלַם וּלְעָלְמֵי עָלְמַיָּא.",
+            "The Lord’s kingship is established forever and to all eternity.",
+        ),
+        (
+            "avraham",
+            "chronicles_1/29/18",
+            "{p}יְיָ אֱלֹהֵי אַבְרָהָם יִצְחָק וְיִשְׂרָאֵל אֲבוֹתֵֽינוּ, שָׁמְרָה זֹּאת לְעוֹלָם, לְיֵֽצֶר מַחְשְׁבוֹת לְבַב עַמֶּֽךָ, וְהָכֵן לְבָבָם אֵלֶֽיךָ.",
+            "{p}Lord God of Abraham, Isaac and Israel our fathers, keep the mind and purpose of thy people ever in this spirit, and direct their heart to thyself.",
+        ),
+        (
+            "vehu",
+            "psalms/78/38",
+            "וְהוּא רַחוּם, יְכַפֵּר עָוֹן וְלֹא יַשְׁחִית, וְהִרְבָּה לְהָשִׁיב אַפּוֹ, וְלֹא יָעִיר כָּל חֲמָתוֹ.",
+            "He, being merciful, forgives iniquity, and does not destroy; frequently he turns his anger away, and does not stir up all his wrath.",
+        ),
+        (
+            "ki_attah",
+            "psalms/86/5",
+            "כִּי אַתָּה, אֲדֹנָי, טוֹב וְסַלָּח, וְרַב חֶֽסֶד לְכָל קֹרְאֶֽיךָ.",
+            "For thou, O Lord, art good and forgiving, and exceedingly kind to all who call upon thee.",
+        ),
+        (
+            "tzidqatekha",
+            "psalms/119/142",
+            "צִדְקָתְךָ צֶֽדֶק לְעוֹלָם, וְתוֹרָתְךָ אֱמֶת.",
+            "Thy righteousness is eternal, and thy Torah is truth.",
+        ),
+        (
+            "titten",
+            "micah/7/20",
+            "תִּתֵּן אֱמֶת לְיַעֲקֹב, חֶֽסֶד לְאַבְרָהָם, אֲשֶׁר נִשְׁבַּֽעְתָּ לַאֲבֹתֵֽינוּ מִֽימֵי קֶֽדֶם.",
+            "Thou wilt show grace to Jacob, love to Abraham, as thou hast sworn to our fathers from days of old.",
+        ),
+        (
+            "barukh",
+            "psalms/68/20",
+            "בָּרוּךְ יְיָ, יוֹם יוֹם יַעֲמָס־לָֽנוּ; הָאֵל יְשׁוּעָתֵֽנוּ, סֶֽלָה.",
+            "Blessed be the Lord who day by day bears our burden; God is ever our salvation.",
+        ),
+        (
+            "tzevaot",
+            "psalms/46/8",
+            "יְיָ צְבָאוֹת עִמָּֽנוּ, מִשְׂגָּב־לָֽנוּ אֱלֹהֵי יַעֲקֹב, סֶֽלָה.",
+            "The Lord of hosts is with us; the God of Jacob is our stronghold.",
+        ),
+        (
+            "ashrei",
+            "psalms/84/13",
+            "יְיָ צְבָאוֹת, אַשְׁרֵי אָדָם בֹּטֵֽחַ בָּךְ.",
+            "Lord of hosts, happy is the man who trusts in thee.",
+        ),
+        (
+            "hoshiah",
+            "psalms/20/10",
+            "יְיָ הוֹשִֽׁיעָה; הַמֶּֽלֶךְ יַעֲנֵֽנוּ בְיוֹם קָרְאֵֽנוּ.",
+            "O Lord, save us; may the King answer us when we call.",
+        ),
+        (
+            "barukh_eloheinu",
+            None,
+            "בָּרוּךְ הוּא אֱלֹהֵֽינוּ שֶׁבְּרָאָֽנוּ לִכְבוֹדוֹ, וְהִבְדִּילָֽנוּ מִן הַתּוֹעִים, וְנָֽתַן לָֽנוּ תּוֹרַת אֱמֶת, וְחַיֵּי עוֹלָם נָטַע בְּתוֹכֵֽנוּ; הוּא יִפְתַּח לִבֵּֽנוּ בְּתוֹרָתוֹ, וְיָשֵׂם בְּלִבֵּֽנוּ אַהֲבָתוֹ וְיִרְאָתוֹ לַעֲשׂוֹת רְצוֹנוֹ וּלְעָבְדוֹ בְּלֵבָב שָׁלֵם, לְמַֽעַן לֹא נִיגַע לָרִיק, וְלֹא נֵלֵד לַבֶּהָלָה. יְהִי רָצוֹן מִלְּפָנֶֽיךָ, יְיָ אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ, שֶׁנִּשְׁמֹר חֻקֶּֽיךָ בָּעוֹלָם הַזֶּה, וְנִזְכֶּה וְנִחְיֶה וְנִרְאֶה, וְנִירַשׁ טוֹבָה וּבְרָכָה, לִשְׁנֵי יְמוֹת הַמָּשִֽׁיחַ וּלְחַיֵּי הָעוֹלָם הַבָּא.",
+            "{p}Blessed be our God who has created us for his glory, and has separated us from those who go astray; who has given us the Torah of truth and planted eternal life in our midst. May he open our heart to his Torah; may he set in our heart love and reverence for him to do his will and serve him with a perfect heart, so that we shall not labor in vain, nor rear children for disaster. May it be thy will, Lord our God and God of our fathers, that we keep thy laws in this world, and thus be worthy to live to see and share the happiness and blessing in the Messianic days and in the life of the world to come.",
+        ),
+        (
+            "lemaan",
+            "psalms/30/13",
+            "לְמַֽעַן יְזַמֶּרְךָ כָבוֹד וְלֹא יִדֹּם; יְיָ אֱלֹהַי לְעוֹלָם אוֹדֶֽךָּ.",
+            "So that my soul may sing praise to thee, and not be silent; Lord my God, I will thank thee forever.",
+        ),
+        (
+            "barukh_hagever",
+            "jeremiah/17/7",
+            "בָּרוּךְ הַגֶּֽבֶר אֲשֶׁר יִבְטַח בַּיְיָ, וְהָיָה יְיָ מִבְטַחוֹ.",
+            "Blessed is the man who trusts in the Lord; the Lord will be his protection.",
+        ),
+        (
+            "bitchu",
+            "isaiah/26/4",
+            "בִּטְחוּ בַיְיָ עֲדֵי עַד, כִּי בְּיָהּ יְיָ צוּר עוֹלָמִים.",
+            "Trust in the Lord forever and ever, for the Lord God is an everlasting stronghold.",
+        ),
+        (
+            "veyivtechu",
+            "psalms/9/11",
+            "{reader}וְיִבְטְחוּ בְךָ יוֹדְעֵי שְׁמֶֽךָ, כִּי לֹא עָזַֽבְתָּ דֹרְשֶֽׁיךָ, יְיָ.",
+            "Those who know thy name put their trust in thee, for thou hast not forsaken those who seek thee, O Lord.",
+        ),
+        (
+            "chafetz",
+            "isaiah/42/21",
+            "יְיָ חָפֵץ לְמַֽעַן צִדְקוֹ, יַגְדִּיל תּוֹרָה וְיַאְדִּיר.",
+            "{p}The Lord was pleased, because of his righteousness, to render the Torah great and glorious.",
+        ),
+    ],
+)
 # Keep the anchor a single token.
 
-passage('titqabbal', 135, 135, [
-('text', None, 'תִּתְקַבֵּל צְלוֹתְהוֹן וּבָעוּתְהוֹן דְּכָל בֵּית יִשְׂרָאֵל קֳדָם אֲבוּהוֹן דִּי בִשְׁמַיָּא, וְאִמְרוּ אָמֵן.', 'May the prayers and supplications of the whole house of Israel be accepted by their Father who is in heaven; and say, Amen.'),
-])
-passage('aleinu', 135, 137, [
-('aleinu', None, 'עָלֵֽינוּ לְשַׁבֵּֽחַ לַאֲדוֹן הַכֹּל, לָתֵת גְּדֻלָּה לְיוֹצֵר בְּרֵאשִׁית, שֶׁלֹּא עָשָֽׂנוּ כְּגוֹיֵי הָאֲרָצוֹת, וְלֹא שָׂמָֽנוּ כְּמִשְׁפְּחוֹת הָאֲדָמָה; שֶׁלֹּא שָׂם חֶלְקֵֽנוּ כָּהֶם, וְגֹרָלֵֽנוּ כְּכָל הֲמוֹנָם. וַאֲנַֽחְנוּ כּוֹרְעִים וּמִשְׁתַּחֲוִים וּמוֹדִים לִפְנֵי מֶֽלֶךְ מַלְכֵי הַמְּלָכִים, הַקָּדוֹשׁ בָּרוּךְ הוּא, שֶׁהוּא נוֹטֶה שָׁמַֽיִם וְיוֹסֵד אָֽרֶץ, וּמוֹשַׁב יְקָרוֹ בַּשָּׁמַֽיִם מִמַּֽעַל, וּשְׁכִינַת עֻזּוֹ בְּגָבְהֵי מְרוֹמִים. הוּא אֱלֹהֵֽינוּ, אֵין עוֹד; אֱמֶת מַלְכֵּֽנוּ, אֶֽפֶס זוּלָתוֹ, כַּכָּתוּב בְּתוֹרָתוֹ:', 'It is our duty to praise the Master of all, to exalt the Creator of the universe, who has not made us like the nations of the world and has not placed us like the families of the earth; who has not designed our destiny to be like theirs, nor our lot like that of all their multitude. We bend the knee and bow and acknowledge before the supreme King of kings, the Holy One, blessed be he, that it is he who stretched forth the heavens and founded the earth. His seat of glory is in the heavens above; his abode of majesty is in the lofty heights. He is our God, there is none else; truly, he is our King, there is none besides him, as it is written in his Torah:'),
-('veyadata', 'deuteronomy/4/39', 'וְיָדַעְתָּ הַיּוֹם וַהֲשֵׁבֹתָ אֶל לְבָבֶֽךָ, כִּי יְיָ הוּא הָאֱלֹהִים בַּשָּׁמַֽיִם מִמַּֽעַל וְעַל הָאָֽרֶץ מִתָּֽחַת, אֵין עוֹד.', '“You shall know this day, and reflect in your heart, that it is the Lord who is God in the heavens above and on the earth beneath; there is none else.”'),
-('al_ken', None, '{p}עַל כֵּן נְקַוֶּה לְּךָ, יְיָ אֱלֹהֵֽינוּ, לִרְאוֹת מְהֵרָה בְּתִפְאֶֽרֶת עֻזֶּֽךָ, לְהַעֲבִיר גִּלּוּלִים מִן הָאָֽרֶץ, וְהָאֱלִילִים כָּרוֹת יִכָּרֵתוּן; לְתַקֵּן עוֹלָם בְּמַלְכוּת שַׁדַּי, וְכָל בְּנֵי בָשָׂר יִקְרְאוּ בִשְׁמֶֽךָ, לְהַפְנוֹת {pb:137}אֵלֶֽיךָ כָּל רִשְׁעֵי אָֽרֶץ. יַכִּֽירוּ וְיֵדְעוּ כָּל יוֹשְׁבֵי תֵבֵל, כִּי לְךָ תִּכְרַע כָּל בֶּֽרֶךְ, תִּשָּׁבַע כָּל לָשׁוֹן. לְפָנֶֽיךָ, יְיָ אֱלֹהֵֽינוּ, יִכְרְעוּ וְיִפֹּֽלוּ, וְלִכְבוֹד שִׁמְךָ יְקָר יִתֵּֽנוּ, וִיקַבְּלוּ כֻלָּם אֶת עֹל מַלְכוּתֶֽךָ, וְתִמְלֹךְ עֲלֵיהֶם מְהֵרָה לְעוֹלָם וָעֶד; כִּי הַמַּלְכוּת שֶׁלְּךָ הִיא, וּלְעוֹלְמֵי עַד תִּמְלֹךְ בְּכָבוֹד, כַּכָּתוּב בְּתוֹרָתֶֽךָ:', '{p}We hope therefore, Lord our God, soon to behold thy majestic glory; when the abominations shall be removed from the earth, and the false gods exterminated; when the world shall be perfected under the reign of the Almighty, and all mankind will call upon {pb:138}thy name, and all the wicked of the earth will be turned to thee. May all the inhabitants of the world realize and know that to thee every knee must bend, every tongue must vow allegiance. May they bend the knee and prostrate themselves before thee, Lord our God, and give honor to thy glorious name; may they all accept the yoke of thy kingdom, and do thou reign over them speedily forever and ever. For the kingdom is thine, and to all eternity thou wilt reign in glory, as it is written in thy Torah:'),
-('yimlokh', 'exodus/15/18', 'יְיָ יִמְלֹךְ לְעוֹלָם וָעֶד.', '“The Lord shall be King forever and ever.”'),
-('veneemar', None, '{reader}וְנֶאֱמַר:', 'And it is said:'),
-('vehayah', 'zechariah/14/9', 'וְהָיָה יְיָ לְמֶֽלֶךְ עַל כָּל הָאָֽרֶץ; בַּיּוֹם הַהוּא יִהְיֶה יְיָ אֶחָד וּשְׁמוֹ אֶחָד.', '“The Lord shall be King over all the earth; on that day the Lord shall be One, and his name One.”'),
-])
-passage('al_tira', 137, 137, [
-('al_tira', 'proverbs/3/25', 'אַל תִּירָא מִפַּֽחַד פִּתְאֹם, וּמִשֹּׁאַת רְשָׁעִים כִּי תָבֹא.', 'Be not afraid of sudden terror, nor of the storm that strikes the wicked.'),
-('utzu', 'isaiah/8/10', 'עֻֽצוּ עֵצָה וְתֻפָר; דַּבְּרוּ דָבָר וְלֹא יָקוּם, כִּי עִמָּֽנוּ אֵל.', 'Form your plot—it shall fail; lay your plan—it shall not prevail! For God is with us.'),
-('vead', 'isaiah/46/4', 'וְעַד זִקְנָה אֲנִי הוּא, וְעַד שֵׂיבָה אֲנִי אֶסְבֹּל; אֲנִי עָשִֽׂיתִי וַאֲנִי אֶשָּׂא, וַאֲנִי אֶסְבֹּל וַאֲמַלֵּט.', 'Even to your old age I will be the same; when you are gray-headed, still I will sustain you; I have made you, and I will bear you; I will sustain you and save you.'),
-])
+passage(
+    "titqabbal",
+    135,
+    135,
+    [
+        (
+            "text",
+            None,
+            "תִּתְקַבֵּל צְלוֹתְהוֹן וּבָעוּתְהוֹן דְּכָל בֵּית יִשְׂרָאֵל קֳדָם אֲבוּהוֹן דִּי בִשְׁמַיָּא, וְאִמְרוּ אָמֵן.",
+            "May the prayers and supplications of the whole house of Israel be accepted by their Father who is in heaven; and say, Amen.",
+        ),
+    ],
+)
+passage(
+    "aleinu",
+    135,
+    137,
+    [
+        (
+            "aleinu",
+            None,
+            "עָלֵֽינוּ לְשַׁבֵּֽחַ לַאֲדוֹן הַכֹּל, לָתֵת גְּדֻלָּה לְיוֹצֵר בְּרֵאשִׁית, שֶׁלֹּא עָשָֽׂנוּ כְּגוֹיֵי הָאֲרָצוֹת, וְלֹא שָׂמָֽנוּ כְּמִשְׁפְּחוֹת הָאֲדָמָה; שֶׁלֹּא שָׂם חֶלְקֵֽנוּ כָּהֶם, וְגֹרָלֵֽנוּ כְּכָל הֲמוֹנָם. וַאֲנַֽחְנוּ כּוֹרְעִים וּמִשְׁתַּחֲוִים וּמוֹדִים לִפְנֵי מֶֽלֶךְ מַלְכֵי הַמְּלָכִים, הַקָּדוֹשׁ בָּרוּךְ הוּא, שֶׁהוּא נוֹטֶה שָׁמַֽיִם וְיוֹסֵד אָֽרֶץ, וּמוֹשַׁב יְקָרוֹ בַּשָּׁמַֽיִם מִמַּֽעַל, וּשְׁכִינַת עֻזּוֹ בְּגָבְהֵי מְרוֹמִים. הוּא אֱלֹהֵֽינוּ, אֵין עוֹד; אֱמֶת מַלְכֵּֽנוּ, אֶֽפֶס זוּלָתוֹ, כַּכָּתוּב בְּתוֹרָתוֹ:",
+            "It is our duty to praise the Master of all, to exalt the Creator of the universe, who has not made us like the nations of the world and has not placed us like the families of the earth; who has not designed our destiny to be like theirs, nor our lot like that of all their multitude. We bend the knee and bow and acknowledge before the supreme King of kings, the Holy One, blessed be he, that it is he who stretched forth the heavens and founded the earth. His seat of glory is in the heavens above; his abode of majesty is in the lofty heights. He is our God, there is none else; truly, he is our King, there is none besides him, as it is written in his Torah:",
+        ),
+        (
+            "veyadata",
+            "deuteronomy/4/39",
+            "וְיָדַעְתָּ הַיּוֹם וַהֲשֵׁבֹתָ אֶל לְבָבֶֽךָ, כִּי יְיָ הוּא הָאֱלֹהִים בַּשָּׁמַֽיִם מִמַּֽעַל וְעַל הָאָֽרֶץ מִתָּֽחַת, אֵין עוֹד.",
+            "“You shall know this day, and reflect in your heart, that it is the Lord who is God in the heavens above and on the earth beneath; there is none else.”",
+        ),
+        (
+            "al_ken",
+            None,
+            "{p}עַל כֵּן נְקַוֶּה לְּךָ, יְיָ אֱלֹהֵֽינוּ, לִרְאוֹת מְהֵרָה בְּתִפְאֶֽרֶת עֻזֶּֽךָ, לְהַעֲבִיר גִּלּוּלִים מִן הָאָֽרֶץ, וְהָאֱלִילִים כָּרוֹת יִכָּרֵתוּן; לְתַקֵּן עוֹלָם בְּמַלְכוּת שַׁדַּי, וְכָל בְּנֵי בָשָׂר יִקְרְאוּ בִשְׁמֶֽךָ, לְהַפְנוֹת {pb:137}אֵלֶֽיךָ כָּל רִשְׁעֵי אָֽרֶץ. יַכִּֽירוּ וְיֵדְעוּ כָּל יוֹשְׁבֵי תֵבֵל, כִּי לְךָ תִּכְרַע כָּל בֶּֽרֶךְ, תִּשָּׁבַע כָּל לָשׁוֹן. לְפָנֶֽיךָ, יְיָ אֱלֹהֵֽינוּ, יִכְרְעוּ וְיִפֹּֽלוּ, וְלִכְבוֹד שִׁמְךָ יְקָר יִתֵּֽנוּ, וִיקַבְּלוּ כֻלָּם אֶת עֹל מַלְכוּתֶֽךָ, וְתִמְלֹךְ עֲלֵיהֶם מְהֵרָה לְעוֹלָם וָעֶד; כִּי הַמַּלְכוּת שֶׁלְּךָ הִיא, וּלְעוֹלְמֵי עַד תִּמְלֹךְ בְּכָבוֹד, כַּכָּתוּב בְּתוֹרָתֶֽךָ:",
+            "{p}We hope therefore, Lord our God, soon to behold thy majestic glory; when the abominations shall be removed from the earth, and the false gods exterminated; when the world shall be perfected under the reign of the Almighty, and all mankind will call upon {pb:138}thy name, and all the wicked of the earth will be turned to thee. May all the inhabitants of the world realize and know that to thee every knee must bend, every tongue must vow allegiance. May they bend the knee and prostrate themselves before thee, Lord our God, and give honor to thy glorious name; may they all accept the yoke of thy kingdom, and do thou reign over them speedily forever and ever. For the kingdom is thine, and to all eternity thou wilt reign in glory, as it is written in thy Torah:",
+        ),
+        (
+            "yimlokh",
+            "exodus/15/18",
+            "יְיָ יִמְלֹךְ לְעוֹלָם וָעֶד.",
+            "“The Lord shall be King forever and ever.”",
+        ),
+        ("veneemar", None, "{reader}וְנֶאֱמַר:", "And it is said:"),
+        (
+            "vehayah",
+            "zechariah/14/9",
+            "וְהָיָה יְיָ לְמֶֽלֶךְ עַל כָּל הָאָֽרֶץ; בַּיּוֹם הַהוּא יִהְיֶה יְיָ אֶחָד וּשְׁמוֹ אֶחָד.",
+            "“The Lord shall be King over all the earth; on that day the Lord shall be One, and his name One.”",
+        ),
+    ],
+)
+passage(
+    "al_tira",
+    137,
+    137,
+    [
+        (
+            "al_tira",
+            "proverbs/3/25",
+            "אַל תִּירָא מִפַּֽחַד פִּתְאֹם, וּמִשֹּׁאַת רְשָׁעִים כִּי תָבֹא.",
+            "Be not afraid of sudden terror, nor of the storm that strikes the wicked.",
+        ),
+        (
+            "utzu",
+            "isaiah/8/10",
+            "עֻֽצוּ עֵצָה וְתֻפָר; דַּבְּרוּ דָבָר וְלֹא יָקוּם, כִּי עִמָּֽנוּ אֵל.",
+            "Form your plot—it shall fail; lay your plan—it shall not prevail! For God is with us.",
+        ),
+        (
+            "vead",
+            "isaiah/46/4",
+            "וְעַד זִקְנָה אֲנִי הוּא, וְעַד שֵׂיבָה אֲנִי אֶסְבֹּל; אֲנִי עָשִֽׂיתִי וַאֲנִי אֶשָּׂא, וַאֲנִי אֶסְבֹּל וַאֲמַלֵּט.",
+            "Even to your old age I will be the same; when you are gray-headed, still I will sustain you; I have made you, and I will bear you; I will sustain you and save you.",
+        ),
+    ],
+)
 
-psalm(48, 139, 141, '''
+psalm(
+    48,
+    139,
+    141,
+    """
 שִׁיר מִזְמוֹר לִבְנֵי קֹֽרַח. || A song, a psalm of the Korahites.
 גָּדוֹל יְיָ וּמְהֻלָּל מְאֹד, בְּעִיר אֱלֹהֵֽינוּ, הַר קָדְשׁוֹ. || Great is the Lord, and highly to be praised, in the city of our God, his holy mountain.
 יְפֵה נוֹף, מְשׂוֹשׂ כָּל הָאָֽרֶץ הַר צִיּוֹן, יַרְכְּתֵי צָפוֹן, קִרְיַת מֶֽלֶךְ רָב. || Beautiful in elevation, the joy of the whole earth, on the northern slope, is Mount Zion, the city of the great King.
@@ -92,8 +287,13 @@ psalm(48, 139, 141, '''
 סֹֽבּוּ צִיּוֹן וְהַקִּיפֽוּהָ, סִפְרוּ מִגְדָּלֶֽיהָ. || Walk about Zion, go round her, count her towers;
 שִֽׁיתוּ לִבְּכֶם לְחֵילָה, פַּסְּגוּ אַרְמְנוֹתֶֽיהָ, לְמַֽעַן תְּסַפְּרוּ לְדוֹר אַחֲרוֹן. || mark well her ramparts, go through her palaces, that you may tell a later generation
 {reader}כִּי זֶה אֱלֹהִים אֱלֹהֵֽינוּ עוֹלָם וָעֶד; הוּא יְנַהֲגֵֽנוּ עַל מוּת. || that such is God, our God, forever and ever. He will guide us eternally.
-''')
-psalm(82, 141, 141, '''
+""",
+)
+psalm(
+    82,
+    141,
+    141,
+    """
 מִזְמוֹר לְאָסָף. אֱלֹהִים נִצָּב בַּעֲדַת אֵל, בְּקֶֽרֶב אֱלֹהִים יִשְׁפֹּט. || A psalm of Asaph. God stands in the divine assembly; in the midst of the judges he gives judgment.
 עַד מָתַי תִּשְׁפְּטוּ עָֽוֶל, וּפְנֵי רְשָׁעִים תִּשְׂאוּ סֶֽלָה. || “How long will you judge unjustly, and show partiality toward the wicked?
 שִׁפְטוּ דַל וְיָתוֹם, עָנִי וָרָשׁ הַצְדִּֽיקוּ. || Do justice to the poor and fatherless; deal righteously with the afflicted and destitute.
@@ -102,8 +302,13 @@ psalm(82, 141, 141, '''
 אֲנִי אָמַֽרְתִּי אֱלֹהִים אַתֶּם, וּבְנֵי עֶלְיוֹן כֻּלְּכֶם. || I thought you were angels, that you were all sons of the Most High.
 אָכֵן כְּאָדָם תְּמוּתוּן, וּכְאַחַד הַשָּׂרִים תִּפֹּֽלוּ. || Yet you shall die as men do, and fall like any prince.
 {reader}קוּמָה אֱלֹהִים, שָׁפְטָה הָאָֽרֶץ; כִּי אַתָּה תִנְחַל בְּכָל הַגּוֹיִם. || Arise, O God, rule the earth, for thou hast dominion over all the nations.
-''')
-psalm(94, 143, 143, '''
+""",
+)
+psalm(
+    94,
+    143,
+    143,
+    """
 אֵל נְקָמוֹת, יְיָ אֵל נְקָמוֹת הוֹפִֽיעַ. || God of retribution, Lord God of retribution, appear!
 הִנָּשֵׂא, שֹׁפֵט הָאָֽרֶץ, הָשֵׁב גְּמוּל עַל גֵּאִים. || Arise, thou judge of the earth, render to the arrogant what they deserve.
 עַד מָתַי רְשָׁעִים, יְיָ, עַד מָתַי רְשָׁעִים יַעֲלֹֽזוּ. || How long shall the wicked, O Lord, how long shall the wicked exult?
@@ -127,14 +332,39 @@ psalm(94, 143, 143, '''
 יָגֽוֹדּוּ עַל נֶֽפֶשׁ צַדִּיק, וְדָם נָקִי יַרְשִֽׁיעוּ. || They band themselves against the life of the righteous, and condemn innocent blood.
 וַיְהִי יְיָ לִי לְמִשְׂגָּב, וֵאלֹהַי לְצוּר מַחְסִי. || But the Lord is my stronghold; my God is the rock of my safety.
 וַיָּֽשֶׁב עֲלֵיהֶם אֶת אוֹנָם, וּבְרָעָתָם יַצְמִיתֵם; יַצְמִיתֵם יְיָ אֱלֹהֵֽינוּ. || He will requite them for their crime, and destroy them for their wickedness; the Lord our God will destroy them.
-''')
+""",
+)
 
-passage('psalm_95_opening', 143, 145, [
-('1', 'psalms/95/1', 'לְכוּ נְרַנְּנָה לַיְיָ, נָרִֽיעָה לְצוּר יִשְׁעֵֽנוּ.', 'Come, let us sing to the Lord; let us acclaim our saving Stronghold.'),
-('2', 'psalms/95/2', 'נְקַדְּמָה פָנָיו בְּתוֹדָה, {pb:145}בִּזְמִרוֹת נָרִֽיעַ לוֹ.', 'Let us approach him with thanksgiving; let us acclaim him {pb:146}with songs of praise.'),
-('3', 'psalms/95/3', '{reader}כִּי אֵל גָּדוֹל יְיָ, וּמֶֽלֶךְ גָּדוֹל עַל כָּל אֱלֹהִים.', 'For the Lord is a great God, a King supreme above all powers.'),
-])
-psalm(81, 145, 145, '''
+passage(
+    "psalm_95_opening",
+    143,
+    145,
+    [
+        (
+            "1",
+            "psalms/95/1",
+            "לְכוּ נְרַנְּנָה לַיְיָ, נָרִֽיעָה לְצוּר יִשְׁעֵֽנוּ.",
+            "Come, let us sing to the Lord; let us acclaim our saving Stronghold.",
+        ),
+        (
+            "2",
+            "psalms/95/2",
+            "נְקַדְּמָה פָנָיו בְּתוֹדָה, {pb:145}בִּזְמִרוֹת נָרִֽיעַ לוֹ.",
+            "Let us approach him with thanksgiving; let us acclaim him {pb:146}with songs of praise.",
+        ),
+        (
+            "3",
+            "psalms/95/3",
+            "{reader}כִּי אֵל גָּדוֹל יְיָ, וּמֶֽלֶךְ גָּדוֹל עַל כָּל אֱלֹהִים.",
+            "For the Lord is a great God, a King supreme above all powers.",
+        ),
+    ],
+)
+psalm(
+    81,
+    145,
+    145,
+    """
 לַמְנַצֵּֽחַ עַל הַגִּתִּית לְאָסָף. || For the Choirmaster, upon the {i}Gittith{/i}; a psalm of Asaph.
 הַרְנִֽינוּ לֵאלֹהִים עוּזֵּֽנוּ, הָרִֽיעוּ לֵאלֹהֵי יַעֲקֹב. || Sing aloud to God our strength; shout for joy to the God of Jacob.
 שְׂאוּ זִמְרָה וּתְנוּ תֹף, כִּנּוֹר נָעִים עִם נָֽבֶל. || Raise the chorus, sound the drum, the sweet harp and the lute.
@@ -152,16 +382,26 @@ psalm(81, 145, 145, '''
 כִּמְעַט אוֹיְבֵיהֶם אַכְנִֽיעַ, וְעַל צָרֵיהֶם אָשִׁיב יָדִי. || I would soon subdue their foes, and turn my hand against their oppressors.
 מְשַׂנְאֵי יְיָ יְכַחֲשׁוּ לוֹ, וִיהִי עִתָּם לְעוֹלָם. || Those who hate the Lord would cringe before them, and their time would be forever.
 {reader}וַיַּאֲכִילֵֽהוּ מֵחֵֽלֶב חִטָּה, וּמִצּוּר דְּבַשׁ אַשְׂבִּיעֶֽךָ. || I would feed them with the finest of wheat, and with honey from the rock would I satisfy them.
-''')
-psalm(93, 147, 147, '''
+""",
+)
+psalm(
+    93,
+    147,
+    147,
+    """
 יְיָ מָלָךְ, גֵּאוּת לָבֵשׁ; לָבֵשׁ יְיָ, עֹז הִתְאַזָּר; אַף תִּכּוֹן תֵּבֵל, בַּל תִּמּוֹט. || The Lord is King; he is robed in majesty; the Lord is robed, he has girded himself with strength; thus the world is set firm and cannot be shaken.
 נָכוֹן כִּסְאֲךָ מֵאָז, מֵעוֹלָם אָֽתָּה. || Thy throne stands firm from of old, thou art from all eternity.
 נָשְׂאוּ נְהָרוֹת, יְיָ, נָשְׂאוּ נְהָרוֹת קוֹלָם, יִשְׂאוּ נְהָרוֹת דָּכְיָם. || The floods have lifted up, O Lord, the floods have lifted up their voice; the floods lift up their mighty waves.
 מִקֹּלוֹת מַֽיִם רַבִּים, אַדִּירִים מִשְׁבְּרֵי יָם, אַדִּיר בַּמָּרוֹם יְיָ. || But above the sound of many waters, mighty breakers of the sea, the Lord on high stands supreme.
 {reader}עֵדֹתֶֽיךָ נֶאֶמְנוּ מְאֹד; לְבֵיתְךָ נַאֲוָה קֹּֽדֶשׁ, יְיָ, לְאֹֽרֶךְ יָמִים. || Thy testimonies are very sure; holiness befits thy house, O Lord, for all time.
-''')
+""",
+)
 
-psalm(27, 147, 149, '''
+psalm(
+    27,
+    147,
+    149,
+    """
 לְדָוִד, יְיָ אוֹרִי וְיִשְׁעִי, מִמִּי אִירָא; יְיָ מָעוֹז חַיַּי, מִמִּי אֶפְחָד. || A psalm of David. The Lord is my light and aid; whom shall I fear? The Lord is the stronghold of my life; of whom shall I be afraid?
 בִּקְרֹב עָלַי מְרֵעִים לֶאֱכֹל אֶת בְּשָׂרִי, צָרַי וְאֹיְבַי לִי, הֵֽמָּה כָשְׁלוּ וְנָפָֽלוּ. || When evildoers press against me to eat up my flesh—my enemies and my foes—it is they who stumble and fall.
 אִם תַּחֲנֶה עָלַי מַחֲנֶה, לֹא יִירָא לִבִּי; אִם תָּקוּם עָלַי מִלְחָמָה, בְּזֹאת אֲנִי בוֹטֵֽחַ. || Even though an army were arrayed against me, my heart would not fear; though war should arise against me, still would I be confident.
@@ -176,8 +416,13 @@ psalm(27, 147, 149, '''
 אַל תִּתְּנֵֽנִי בְּנֶֽפֶשׁ צָרָי; כִּי קָֽמוּ בִי עֵדֵי שֶֽׁקֶר וִיפֵֽחַ חָמָס. || Deliver me not to the will of my adversaries; for false witnesses have risen up against me, such as breathe forth violence.
 לוּלֵא הֶאֱמַֽנְתִּי לִרְאוֹת בְּטוּב יְיָ בְּאֶֽרֶץ חַיִּים. || I do believe I shall yet see the goodness of the Lord in the land of the living.
 {reader}קַוֵּה אֶל יְיָ, חֲזַק וְיַאֲמֵץ לִבֶּֽךָ, וְקַוֵּה אֶל יְיָ. || Hope in the Lord; be strong, and let your heart be brave; yes, hope in the Lord.
-''')
-psalm(49, 149, 151, '''
+""",
+)
+psalm(
+    49,
+    149,
+    151,
+    """
 לַמְנַצֵּֽחַ, לִבְנֵי קֹֽרַח מִזְמוֹר. || For the Choirmaster; a psalm of the Korahites.
 שִׁמְעוּ זֹאת, כָּל הָעַמִּים; הַאֲזִֽינוּ, כָּל יֹֽשְׁבֵי חָֽלֶד. || Hear this, all you peoples; listen, all you inhabitants of the world,
 גַּם בְּנֵי אָדָם, גַּם בְּנֵי אִישׁ, יַֽחַד עָשִׁיר וְאֶבְיוֹן. || both low and high, rich and poor alike.
@@ -199,4 +444,5 @@ psalm(49, 149, 151, '''
 כִּי נַפְשׁוֹ בְּחַיָּיו יְבָרֵךְ; וְיוֹדֻֽךָ כִּי תֵיטִיב לָךְ. || Though while he lives he flatters himself [saying]: “Men acclaim you when you do well for yourself,”
 תָּבוֹא עַד דּוֹר אֲבוֹתָיו, עַד נֵֽצַח לֹא יִרְאוּ אוֹר. || he will join the generation of his fathers, who will never see the light.
 {reader}אָדָם בִּיקָר וְלֹא יָבִין, נִמְשַׁל כַּבְּהֵמוֹת נִדְמוּ. || The man who lives in splendor and understands not is like the beasts that perish.
-''')
+""",
+)

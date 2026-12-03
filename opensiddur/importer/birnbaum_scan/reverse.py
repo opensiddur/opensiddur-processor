@@ -24,6 +24,7 @@ realised by another unit emits nothing for it, so those words are on the page in
 and absent from this unit's files. :data:`TRANSCLUDED` names them, which is also a standing
 record of what the consolidation still owes.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,17 +41,16 @@ TRANSCLUDED: dict[int, tuple[str, ...]] = {
     # Barukh Shem, after the tefillin blessing -- realised by the children's unit.
     7: ("בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד.",),
     # The washing blessing -- likewise.
-    13: (
-        "בָּרוּךְ אַתָּה, יְיָ אֱלֹהֵֽינוּ, מֶֽלֶךְ הָעוֹלָם, אֲשֶׁר קִדְּשָֽׁנוּ "
-        "בְּמִצְוֺתָיו וְצִוָּֽנוּ עַל נְטִילַת יָדָֽיִם.",
-    ),
+    13: ("בָּרוּךְ אַתָּה, יְיָ אֱלֹהֵֽינוּ, מֶֽלֶךְ הָעוֹלָם, אֲשֶׁר קִדְּשָֽׁנוּ בְּמִצְוֺתָיו וְצִוָּֽנוּ עַל נְטִילַת יָדָֽיִם.",),
     # Barukh Shem again, after Ana B'khoaḥ -- likewise.
     35: ("בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד.",),
     # Barukh Shem on the English side of the tefillin opening.
     8: ("Blessed be the name of his glorious majesty forever and ever.",),
     # The washing blessing, English side.
-    14: ("Blessed art thou, Lord our God, King of the universe, who hast sanctified us "
-         "with thy commandments, and commanded us concerning the washing of the hands.",),
+    14: (
+        "Blessed art thou, Lord our God, King of the universe, who hast sanctified us "
+        "with thy commandments, and commanded us concerning the washing of the hands.",
+    ),
     26: (
         "Hear, O Israel, the Lord is our God, the Lord is One.",
         "Blessed be the name of his glorious majesty forever and ever.",
@@ -99,7 +99,7 @@ def pages_of(body: str, first: int) -> dict[int, list[str]]:
     page = first
     position = 0
     for match in _PB.finditer(body):
-        out.setdefault(page, []).extend(_words(body[position:match.start()]))
+        out.setdefault(page, []).extend(_words(body[position : match.start()]))
         page = int(match.group(1))
         position = match.end()
     out.setdefault(page, []).extend(_words(body[position:]))
@@ -137,16 +137,30 @@ def check(prayers, directory: Path, pages) -> dict[int, list[str]]:
         for phrase in TRANSCLUDED.get(page, ()) + AS_ATTRIBUTE.get(page, ()):
             words = phrase.split()
             index = next(
-                (i for i in range(len(expected)) if expected[i:i + len(words)] == words),
+                (
+                    i
+                    for i in range(len(expected))
+                    if expected[i : i + len(words)] == words
+                ),
                 None,
             )
             if index is None:
-                report[page] = [f"declared as set aside but not in the reading: {phrase}"]
+                report[page] = [
+                    f"declared as set aside but not in the reading: {phrase}"
+                ]
                 break
-            del expected[index:index + len(words)]
+            del expected[index : index + len(words)]
         else:
-            diff = list(difflib.unified_diff(
-                expected, emitted.get(page, []), "reading", "authored", lineterm="", n=1))
+            diff = list(
+                difflib.unified_diff(
+                    expected,
+                    emitted.get(page, []),
+                    "reading",
+                    "authored",
+                    lineterm="",
+                    n=1,
+                )
+            )
             if diff:
                 report[page] = diff
     return report
@@ -174,7 +188,8 @@ def _cli(argv: list[str] | None = None) -> int:
     prayers = []
     for name in args.module:
         prayers += importlib.import_module(
-            f"opensiddur.importer.birnbaum_scan.build.{name}").PRAYERS
+            f"opensiddur.importer.birnbaum_scan.build.{name}"
+        ).PRAYERS
 
     report = check(prayers, args.readings, args.pages)
     for page in args.pages:

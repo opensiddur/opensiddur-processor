@@ -81,7 +81,13 @@ from opensiddur.importer.util.pages import opensiddur_org_data_directory
 
 logger = logging.getLogger(__name__)
 
-NEW, CHANGED, OVERRIDE_STALE, LEFT_SCOPE, DELETED = "new", "changed", "override-stale", "left-scope", "deleted"
+NEW, CHANGED, OVERRIDE_STALE, LEFT_SCOPE, DELETED = (
+    "new",
+    "changed",
+    "override-stale",
+    "left-scope",
+    "deleted",
+)
 
 
 @dataclass
@@ -92,7 +98,9 @@ class Change:
     reason: str = ""
 
 
-def classify(baseline: dict, current: dict, out_of_scope: dict[int, str], exported: set[int]) -> list[Change]:
+def classify(
+    baseline: dict, current: dict, out_of_scope: dict[int, str], exported: set[int]
+) -> list[Change]:
     """Each post that differs between the manifest ``baseline`` (as last imported) and
     ``current`` (as just downloaded). ``out_of_scope`` gives why the download left posts out,
     ``exported`` is every post ID in the new export."""
@@ -111,15 +119,26 @@ def classify(baseline: dict, current: dict, out_of_scope: dict[int, str], export
         if post_id not in exported:
             changes.append(Change(post_id, DELETED))
         else:
-            changes.append(Change(post_id, LEFT_SCOPE, out_of_scope.get(
-                post_id, "no longer a prayer, or no longer filed under Prayers & Praxes")))
+            changes.append(
+                Change(
+                    post_id,
+                    LEFT_SCOPE,
+                    out_of_scope.get(
+                        post_id,
+                        "no longer a prayer, or no longer filed under Prayers & Praxes",
+                    ),
+                )
+            )
     return sorted(changes, key=lambda c: c.post_id)
 
 
 def overrides(post_id: int, decisions: PostDecisions) -> list[str]:
     """The kinds of decision ``post_decisions.yaml`` holds about a post."""
-    return [name for name in ("out_of_scope", "column_languages", "colours", "essays", "layouts")
-            if post_id in getattr(decisions, name)]
+    return [
+        name
+        for name in ("out_of_scope", "column_languages", "colours", "essays", "layouts")
+        if post_id in getattr(decisions, name)
+    ]
 
 
 def mark_stale_overrides(changes: list[Change], decisions: PostDecisions) -> None:
@@ -141,10 +160,19 @@ def committed(path: Path) -> bytes | None:
     """A file as the git repository holding it last committed it, if it did."""
     path = path.resolve()
     try:
-        top = Path(subprocess.run(["git", "-C", str(path.parent), "rev-parse", "--show-toplevel"],
-                                  check=True, capture_output=True, text=True).stdout.strip())
-        return subprocess.run(["git", "-C", str(top), "show", f"HEAD:{path.relative_to(top).as_posix()}"],
-                              check=True, capture_output=True).stdout
+        top = Path(
+            subprocess.run(
+                ["git", "-C", str(path.parent), "rev-parse", "--show-toplevel"],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+        )
+        return subprocess.run(
+            ["git", "-C", str(top), "show", f"HEAD:{path.relative_to(top).as_posix()}"],
+            check=True,
+            capture_output=True,
+        ).stdout
     except (subprocess.CalledProcessError, ValueError, OSError):
         return None
 
@@ -183,7 +211,10 @@ class ReferenceIndex:
         for project in sorted(Path(project_directory).iterdir()):
             if not project.is_dir():
                 continue
-            held, referred = holds.setdefault(project.name, set()), refers.setdefault(project.name, set())
+            held, referred = (
+                holds.setdefault(project.name, set()),
+                refers.setdefault(project.name, set()),
+            )
             for xml in project.glob("*.xml"):
                 text = xml.read_text(encoding="utf-8")
                 held.update(_CORRESP_RE.findall(text))
@@ -201,7 +232,9 @@ class ReferenceIndex:
         reference pinned to one of them, or one whose nearest held URN (itself, else the
         nearest enclosing one) only they hold."""
         own = set().union(*(self.holds.get(p, set()) for p in projects))
-        others = set().union(*(held for p, held in self.holds.items() if p not in projects))
+        others = set().union(
+            *(held for p, held in self.holds.items() if p not in projects)
+        )
         blocked = set()
         for project, referred in self.refers.items():
             if project in projects:
@@ -235,12 +268,19 @@ class Removal:
     blocked_by: list[str] = field(default_factory=list)
 
 
-def remove_projects(changes: list[Change], project_directory: Path, *, prune: bool,
-                    dry_run: bool = False) -> list[Removal]:
+def remove_projects(
+    changes: list[Change],
+    project_directory: Path,
+    *,
+    prune: bool,
+    dry_run: bool = False,
+) -> list[Removal]:
     """The projects of posts that left scope or were deleted: removed with ``prune``, when
     nothing else needs what only they hold (:meth:`ReferenceIndex.blocking`)."""
     existing = imported_projects(project_directory)
-    departed = [c for c in changes if c.kind in (LEFT_SCOPE, DELETED) and c.post_id in existing]
+    departed = [
+        c for c in changes if c.kind in (LEFT_SCOPE, DELETED) and c.post_id in existing
+    ]
     index = ReferenceIndex.build(project_directory) if prune and departed else None
     removals = []
     for change in departed:
@@ -253,7 +293,9 @@ def remove_projects(changes: list[Change], project_directory: Path, *, prune: bo
         if not blocked and not dry_run:
             for path in projects:
                 shutil.rmtree(path)
-        removals.append(Removal(change.post_id, names, pruned=not blocked, blocked_by=blocked))
+        removals.append(
+            Removal(change.post_id, names, pruned=not blocked, blocked_by=blocked)
+        )
     return removals
 
 
@@ -304,11 +346,17 @@ def update(
     baseline = json.loads(raw) if raw else on_disk
     logger.info("Downloading export at %s", ref)
     result = download(upstream=upstream, ref=ref, data_dir=data_dir, fetch=fetch)
-    logger.info("Download complete: %d posts written, %d removed, %d kept",
-                len(result.written), len(result.removed), result.kept)
+    logger.info(
+        "Download complete: %d posts written, %d removed, %d kept",
+        len(result.written),
+        len(result.removed),
+        result.kept,
+    )
     current = load_manifest(data_dir)
     run = UpdateResult(result, current.get("upstream_commit_date", ""))
-    run.changes = classify(baseline, current, result.out_of_scope, set(post_paths(upstream, result.commit)))
+    run.changes = classify(
+        baseline, current, result.out_of_scope, set(post_paths(upstream, result.commit))
+    )
     logger.info("Classified %d changed, new or departed posts", len(run.changes))
     if not run.changes:
         return run
@@ -326,8 +374,12 @@ def update(
             continue
         entry = licence_decisions.posts.get(change.post_id)
         if entry is not None and lapsed(entry, post):
-            what = next((k for k in ("hold", "reject", "allow") if k in entry), "decision")
-            run.lapsed_licences[change.post_id] = f"{what}: {entry.get(what) if what != 'allow' else entry.get('reason', '')}"
+            what = next(
+                (k for k in ("hold", "reject", "allow") if k in entry), "decision"
+            )
+            run.lapsed_licences[change.post_id] = (
+                f"{what}: {entry.get(what) if what != 'allow' else entry.get('reason', '')}"
+            )
         if change.kind in (CHANGED, OVERRIDE_STALE) and before is not None:
             counts = (row_counts(before), row_counts(post))
             if counts[0] != counts[1]:
@@ -339,8 +391,15 @@ def update(
         logger.info("Matching URNs for %d new posts", len(new))
         records = load_post_urns(post_urns_path) if post_urns_path else load_post_urns()
         run.redecided = [post_id for post_id in new if post_id in records]
-        status = match.main(["--sourcetexts-root", str(data_dir.parent), "--project-directory", str(project_directory),
-                             *[arg for post_id in new for arg in ("--post", str(post_id))]])
+        status = match.main(
+            [
+                "--sourcetexts-root",
+                str(data_dir.parent),
+                "--project-directory",
+                str(project_directory),
+                *[arg for post_id in new for arg in ("--post", str(post_id))],
+            ]
+        )
         if status:
             raise RuntimeError(f"matching the new posts' URNs failed ({status})")
         records = load_post_urns(post_urns_path) if post_urns_path else load_post_urns()
@@ -352,13 +411,21 @@ def update(
                     run.urn_proposals.append(post_id)
         proposals_path = proposals_path or PROPOSALS_PATH
         if proposals_path.exists():
-            proposed = {json.loads(line)["post_id"] for line in proposals_path.read_text(encoding="utf-8").splitlines()
-                        if line.strip()}
+            proposed = {
+                json.loads(line)["post_id"]
+                for line in proposals_path.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            }
             run.urn_proposals = sorted(set(run.urn_proposals) | (proposed & set(new)))
     if new or changed:
         logger.info("Converting %d new and changed posts", len(new + changed))
-        run.conversion = convert_posts(data_dir, project_directory, posts=sorted(new + changed), register=True,
-                                       candidates_path=CANDIDATES_PATH)
+        run.conversion = convert_posts(
+            data_dir,
+            project_directory,
+            posts=sorted(new + changed),
+            register=True,
+            candidates_path=CANDIDATES_PATH,
+        )
         print_run(run.conversion)
     logger.info("Checking departed projects for removal (prune=%s)", prune)
     run.removals = remove_projects(run.changes, project_directory, prune=prune)
@@ -379,11 +446,19 @@ def review_reasons(run: UpdateResult) -> list[dict]:
 
     for change in run.changes:
         if change.kind == OVERRIDE_STALE:
-            add("stale-decision", change.post_id, f"changed since a decision about it ({change.reason}) "
-                "in `post_decisions.yaml`; review the decision, then convert it")
+            add(
+                "stale-decision",
+                change.post_id,
+                f"changed since a decision about it ({change.reason}) "
+                "in `post_decisions.yaml`; review the decision, then convert it",
+            )
     for post_id, what in sorted(run.lapsed_licences.items()):
-        add("lapsed-licence", post_id, f"the licence decision about it lapsed ({what}); decide again "
-            "in `licence_decisions.yaml`")
+        add(
+            "lapsed-licence",
+            post_id,
+            f"the licence decision about it lapsed ({what}); decide again "
+            "in `licence_decisions.yaml`",
+        )
     conversion = run.conversion
     if conversion is not None:
         for post_id, error in conversion.failed.items():
@@ -392,65 +467,123 @@ def review_reasons(run: UpdateResult) -> list[dict]:
             add("conversion-skipped", post_id, f"not converted: {why}")
         for plan in conversion.plans:
             if plan.candidates:
-                add("unregistered-contributor", plan.post.post_id,
-                    f"unregistered contributors; review `{CANDIDATES_PATH.name}`")
+                add(
+                    "unregistered-contributor",
+                    plan.post.post_id,
+                    f"unregistered contributors; review `{CANDIDATES_PATH.name}`",
+                )
             if plan.post.post_id in conversion.converted:
                 for lang, why in sorted(plan.skipped_columns.items()):
-                    add("column-skipped", plan.post.post_id, f"{lang} not imported ({why})")
+                    add(
+                        "column-skipped",
+                        plan.post.post_id,
+                        f"{lang} not imported ({why})",
+                    )
         for post_id, projects in conversion.left.items():
-            add("projects-retained", post_id, f"earlier projects left as they were: {', '.join(projects)}")
+            add(
+                "projects-retained",
+                post_id,
+                f"earlier projects left as they were: {', '.join(projects)}",
+            )
         for post_id, projects in conversion.removed.items():
-            add("projects-rejected", post_id, f"now rejected; removed {', '.join(projects)}")
+            add(
+                "projects-rejected",
+                post_id,
+                f"now rejected; removed {', '.join(projects)}",
+            )
     for post_id, (before, after) in sorted(run.rows_changed.items()):
-        add("rows-changed", post_id, f"rows changed from {before} to {after}; review its row URNs "
-            "in `specs/opensiddur_org/post_urns.jsonl`")
+        add(
+            "rows-changed",
+            post_id,
+            f"rows changed from {before} to {after}; review its row URNs "
+            "in `specs/opensiddur_org/post_urns.jsonl`",
+        )
     for post_id in run.redecided:
-        add("returning-post", post_id, "came back with its earlier URN decision; check it against its rows")
+        add(
+            "returning-post",
+            post_id,
+            "came back with its earlier URN decision; check it against its rows",
+        )
     for post_id in run.urn_proposals:
-        add("urn-proposal", post_id, "review its proposed URN matches in "
-            f"`{PROPOSALS_PATH.name}` and `specs/opensiddur_org/post_urns.jsonl`")
+        add(
+            "urn-proposal",
+            post_id,
+            "review its proposed URN matches in "
+            f"`{PROPOSALS_PATH.name}` and `specs/opensiddur_org/post_urns.jsonl`",
+        )
     for removal in run.removals:
         if not removal.pruned:
-            add("removal-retained", removal.post_id,
-                "departed projects retained" + (f": other projects refer to {', '.join(removal.blocked_by)}"
-                                               if removal.blocked_by else "; remove with `--prune`"))
+            add(
+                "removal-retained",
+                removal.post_id,
+                "departed projects retained"
+                + (
+                    f": other projects refer to {', '.join(removal.blocked_by)}"
+                    if removal.blocked_by
+                    else "; remove with `--prune`"
+                ),
+            )
     return reasons
 
 
 def status(run: UpdateResult, report_path: Path) -> dict:
     reasons = review_reasons(run)
-    return {"schema_version": 1, "upstream_commit": run.download.commit,
-            "report_path": str(report_path), "needs_review": bool(reasons), "review_reasons": reasons}
+    return {
+        "schema_version": 1,
+        "upstream_commit": run.download.commit,
+        "report_path": str(report_path),
+        "needs_review": bool(reasons),
+        "review_reasons": reasons,
+    }
 
 
 def report(run: UpdateResult) -> str:
     """The run as Markdown, for the description of its pull requests."""
+
     def name(post_id: int) -> str:
         label = run.titles.get(post_id, "")
         return f"{post_id}" + (f" ({label})" if label else "")
 
-    lines = [f"# opensiddur.org update: export of {run.upstream_commit_date}", "",
-             f"Upstream commit `{run.download.commit[:10]}`.", ""]
+    lines = [
+        f"# opensiddur.org update: export of {run.upstream_commit_date}",
+        "",
+        f"Upstream commit `{run.download.commit[:10]}`.",
+        "",
+    ]
     if not run.changes and not review_reasons(run):
         return "\n".join(lines + ["Nothing changed since the last import.", ""])
     by_kind: dict[str, list[Change]] = {}
     for change in run.changes:
         by_kind.setdefault(change.kind, []).append(change)
-    counts = ", ".join(f"{len(by_kind.get(kind, []))} {kind}"
-                       for kind in (NEW, CHANGED, OVERRIDE_STALE, LEFT_SCOPE, DELETED))
+    counts = ", ".join(
+        f"{len(by_kind.get(kind, []))} {kind}"
+        for kind in (NEW, CHANGED, OVERRIDE_STALE, LEFT_SCOPE, DELETED)
+    )
     lines += [f"Posts: {counts}.", ""]
     if run.conversion is not None:
         lines += ["## Converted", ""]
         for kind in (NEW, CHANGED):
-            done = [c.post_id for c in by_kind.get(kind, []) if c.post_id in run.conversion.converted]
+            done = [
+                c.post_id
+                for c in by_kind.get(kind, [])
+                if c.post_id in run.conversion.converted
+            ]
             if done:
                 lines.append(f"- {kind}: {', '.join(name(p) for p in done)}")
         lines.append("")
     if run.decided:
-        lines += ["## URNs of new posts", "",
-                  *[f"- {name(p)}: {what}" for p, what in sorted(run.decided.items())],
-                  "", f"Proposals that matched existing texts are in `{PROPOSALS_PATH.name}` (in `output/`).", ""]
-    review = [f"- {name(reason['post_id'])}: {reason['message']}" for reason in review_reasons(run)]
+        lines += [
+            "## URNs of new posts",
+            "",
+            *[f"- {name(p)}: {what}" for p, what in sorted(run.decided.items())],
+            "",
+            f"Proposals that matched existing texts are in `{PROPOSALS_PATH.name}` (in `output/`).",
+            "",
+        ]
+    review = [
+        f"- {name(reason['post_id'])}: {reason['message']}"
+        for reason in review_reasons(run)
+    ]
     if review:
         lines += ["## Needs review", "", *review, ""]
 
@@ -466,8 +599,10 @@ def report(run: UpdateResult) -> str:
             elif removal.pruned:
                 outcome = f"removed {', '.join(removal.projects)}"
             elif removal.blocked_by:
-                outcome = (f"kept {', '.join(removal.projects)}: other projects refer to "
-                           f"{', '.join(removal.blocked_by)}")
+                outcome = (
+                    f"kept {', '.join(removal.projects)}: other projects refer to "
+                    f"{', '.join(removal.blocked_by)}"
+                )
             else:
                 outcome = f"kept {', '.join(removal.projects)} (remove with `--prune`)"
             lines.append(f"- {name(change.post_id)}: {why}; {outcome}")
@@ -477,34 +612,63 @@ def report(run: UpdateResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--ref", default=DEFAULT_REF, help="upstream commit or ref (default: %(default)s)")
-    parser.add_argument("--upstream-dir", type=Path, default=None,
-                        help=f"the export's clone (default: ${UPSTREAM_ENV} or opensiddur-repos/opensiddur.org)")
+    parser.add_argument(
+        "--ref",
+        default=DEFAULT_REF,
+        help="upstream commit or ref (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--upstream-dir",
+        type=Path,
+        default=None,
+        help=f"the export's clone (default: ${UPSTREAM_ENV} or opensiddur-repos/opensiddur.org)",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument("--prune", action="store_true",
-                        help="remove the projects of posts that left scope or were deleted, "
-                             "unless other projects need what only they hold")
-    parser.add_argument("--no-fetch", action="store_true", help="do not fetch the upstream first")
-    parser.add_argument("--report", type=Path, default=None,
-                        help="where to write the report (default: output/opensiddur_org_update_<date>.md)")
-    parser.add_argument("--status-json", type=Path, default=None,
-                        help="also write structured review reasons and the report path for automation")
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="remove the projects of posts that left scope or were deleted, "
+        "unless other projects need what only they hold",
+    )
+    parser.add_argument(
+        "--no-fetch", action="store_true", help="do not fetch the upstream first"
+    )
+    parser.add_argument(
+        "--report",
+        type=Path,
+        default=None,
+        help="where to write the report (default: output/opensiddur_org_update_<date>.md)",
+    )
+    parser.add_argument(
+        "--status-json",
+        type=Path,
+        default=None,
+        help="also write structured review reasons and the report path for automation",
+    )
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     run = update(
         upstream=Upstream(args.upstream_dir or default_upstream_directory()),
-        ref=args.ref, data_dir=opensiddur_org_data_directory(args.sourcetexts_root),
-        project_directory=args.project_directory, prune=args.prune, fetch=not args.no_fetch,
+        ref=args.ref,
+        data_dir=opensiddur_org_data_directory(args.sourcetexts_root),
+        project_directory=args.project_directory,
+        prune=args.prune,
+        fetch=not args.no_fetch,
     )
-    path = args.report or OUTPUT_DIRECTORY / f"opensiddur_org_update_{run.upstream_commit_date}.md"
+    path = (
+        args.report
+        or OUTPUT_DIRECTORY / f"opensiddur_org_update_{run.upstream_commit_date}.md"
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report(run), encoding="utf-8")
     if args.status_json is not None:
         args.status_json.parent.mkdir(parents=True, exist_ok=True)
-        args.status_json.write_text(json.dumps(status(run, path), ensure_ascii=False, indent=2) + "\n",
-                                    encoding="utf-8")
+        args.status_json.write_text(
+            json.dumps(status(run, path), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
     print(f"Report written to {path}")
     return 1 if run.conversion is not None and run.conversion.failed else 0
 

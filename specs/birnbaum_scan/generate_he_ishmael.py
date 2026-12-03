@@ -3,12 +3,17 @@
 Same reason and same use as `generate_he_korbanot.py`: see its docstring. Run from the
 repository root, then check the result with `reverse`.
 """
+
 import pathlib
 import textwrap
 
-ST = pathlib.Path("/home/efeins/src/opensiddur-repos/sourcetexts/feat_birnbaum-birchot-hashachar/sources/birnbaum_siddur/scan_reading")
-PAGES = {p: (ST / "hebrew" / f"{p}.txt").read_text(encoding="utf-8").strip().split("\n\n")
-         for p in (41, 43, 45, 47)}
+ST = pathlib.Path(
+    "/home/efeins/src/opensiddur-repos/sourcetexts/feat_birnbaum-birchot-hashachar/sources/birnbaum_siddur/scan_reading"
+)
+PAGES = {
+    p: (ST / "hebrew" / f"{p}.txt").read_text(encoding="utf-8").strip().split("\n\n")
+    for p in (41, 43, 45, 47)
+}
 
 
 def para(page, i):
@@ -82,46 +87,102 @@ def emit(code):
     BODY.append(code)
 
 
-emit('prayer("ishmael_lead", "רַבִּי יִשְׁמָעֵאל אוֹמֵר", "middot/lead", 41, 41,\n'
-     '       d(U + "middot/lead",\n' + literal(lines(41, 1)[0]) + "))\n")
+emit(
+    'prayer("ishmael_lead", "רַבִּי יִשְׁמָעֵאל אוֹמֵר", "middot/lead", 41, 41,\n'
+    '       d(U + "middot/lead",\n' + literal(lines(41, 1)[0]) + "))\n"
+)
 
 #: Each rule is its own text, so a note or a translation can reach one of them.
-RULES = ([(n, 41, 1, i) for n, i in zip("א ב ג ד ה ו".split(), range(1, 7))]
-         + [(n, 43, 0, i) for n, i in zip("ז ח ט י יא יב".split(), range(0, 6))]
-         + [("יג", 45, 0, 0)])
-emit("#: One text per rule, so a note or a translation can reach a single one of them. The\n"
-     "#: numeral is inside the text because the print sets it inline with the words.")
+RULES = (
+    [(n, 41, 1, i) for n, i in zip("א ב ג ד ה ו".split(), range(1, 7))]
+    + [(n, 43, 0, i) for n, i in zip("ז ח ט י יא יב".split(), range(0, 6))]
+    + [("יג", 45, 0, 0)]
+)
+emit(
+    "#: One text per rule, so a note or a translation can reach a single one of them. The\n"
+    "#: numeral is inside the text because the print sets it inline with the words."
+)
 for ordinal, page, par, index in RULES:
     slug = f"middot/{RULES.index((ordinal, page, par, index)) + 1}"
     body = lines(page, par)[index]
-    emit(f'prayer("middot_{RULES.index((ordinal, page, par, index)) + 1}", '
-         f'"מִדָּה {ordinal}", "{slug}", {page}, {page},\n'
-         f'       d(U + "{slug}",\n{literal(body)}))\n')
+    emit(
+        f'prayer("middot_{RULES.index((ordinal, page, par, index)) + 1}", '
+        f'"מִדָּה {ordinal}", "{slug}", {page}, {page},\n'
+        f'       d(U + "{slug}",\n{literal(body)}))\n'
+    )
 
-emit('prayer("ishmael_yehi_ratzon", "יְהִי רָצוֹן שֶׁיִּבָּנֶה בֵּית הַמִּקְדָּשׁ",\n'
-     '       "middot/yehi_ratzon", 45, 45,\n'
-     '       d(U + "middot/yehi_ratzon",\n' + literal(para(45, 1)) + "))\n")
+emit(
+    'prayer("ishmael_yehi_ratzon", "יְהִי רָצוֹן שֶׁיִּבָּנֶה בֵּית הַמִּקְדָּשׁ",\n'
+    '       "middot/yehi_ratzon", 45, 45,\n'
+    '       d(U + "middot/yehi_ratzon",\n' + literal(para(45, 1)) + "))\n"
+)
 
-emit("#: Kaddish d'Rabbanan. `יִתְבָּרַךְ` runs across the page turn at\n"
-     "#: `וּלְעָלְמֵי עָלְמַיָּא. | יִתְבָּרַךְ`, which is a paragraph boundary, so the\n"
-     "#: break opens the next passage rather than sitting inside this one.")
+emit(
+    "#: Kaddish d'Rabbanan. `יִתְבָּרַךְ` runs across the page turn at\n"
+    "#: `וּלְעָלְמֵי עָלְמַיָּא. | יִתְבָּרַךְ`, which is a paragraph boundary, so the\n"
+    "#: break opens the next passage rather than sitting inside this one."
+)
 KADDISH = [
-    ("kaddish_derabbanan_yitgaddal", "יִתְגַּדַּל וְיִתְקַדַּשׁ", "kaddish/derabbanan/yitgaddal",
-     45, 45, para(45, 2), ""),
-    ("kaddish_yehe_shemeh", "יְהֵא שְׁמֵהּ רַבָּא מְבָרַךְ",
-     "kaddish/yehe_shemeh", 45, 45, para(45, 3), ""),
-    ("kaddish_derabbanan_yitbarakh", "יִתְבָּרַךְ וְיִשְׁתַּבַּח",
-     "kaddish/derabbanan/yitbarakh", 47, 47, para(47, 0), "{pb(47)}"),
-    ("kaddish_derabbanan_al_yisrael", "עַל יִשְׂרָאֵל וְעַל רַבָּנָן",
-     "kaddish/derabbanan/al_yisrael", 47, 47, para(47, 1), ""),
-    ("kaddish_derabbanan_yehe_shelama", "יְהֵא שְׁלָמָא רַבָּא",
-     "kaddish/derabbanan/yehe_shelama", 47, 47, para(47, 2), ""),
-    ("kaddish_derabbanan_oseh_shalom", "עֹשֶׂה שָׁלוֹם בִּמְרוֹמָיו",
-     "kaddish/derabbanan/oseh_shalom", 47, 47, para(47, 3), ""),
+    (
+        "kaddish_derabbanan_yitgaddal",
+        "יִתְגַּדַּל וְיִתְקַדַּשׁ",
+        "kaddish/derabbanan/yitgaddal",
+        45,
+        45,
+        para(45, 2),
+        "",
+    ),
+    (
+        "kaddish_yehe_shemeh",
+        "יְהֵא שְׁמֵהּ רַבָּא מְבָרַךְ",
+        "kaddish/yehe_shemeh",
+        45,
+        45,
+        para(45, 3),
+        "",
+    ),
+    (
+        "kaddish_derabbanan_yitbarakh",
+        "יִתְבָּרַךְ וְיִשְׁתַּבַּח",
+        "kaddish/derabbanan/yitbarakh",
+        47,
+        47,
+        para(47, 0),
+        "{pb(47)}",
+    ),
+    (
+        "kaddish_derabbanan_al_yisrael",
+        "עַל יִשְׂרָאֵל וְעַל רַבָּנָן",
+        "kaddish/derabbanan/al_yisrael",
+        47,
+        47,
+        para(47, 1),
+        "",
+    ),
+    (
+        "kaddish_derabbanan_yehe_shelama",
+        "יְהֵא שְׁלָמָא רַבָּא",
+        "kaddish/derabbanan/yehe_shelama",
+        47,
+        47,
+        para(47, 2),
+        "",
+    ),
+    (
+        "kaddish_derabbanan_oseh_shalom",
+        "עֹשֶׂה שָׁלוֹם בִּמְרוֹמָיו",
+        "kaddish/derabbanan/oseh_shalom",
+        47,
+        47,
+        para(47, 3),
+        "",
+    ),
 ]
 for name, title, slug, first, last, text, brk in KADDISH:
-    emit(f'prayer("{name}", "{title}", "{slug}", {first}, {last},\n'
-         f'       d(U + "{slug}",\n{literal(text, first_prefix=brk)}))\n')
+    emit(
+        f'prayer("{name}", "{title}", "{slug}", {first}, {last},\n'
+        f'       d(U + "{slug}",\n{literal(text, first_prefix=brk)}))\n'
+    )
 
 out = pathlib.Path("opensiddur/importer/birnbaum_scan/build/he_ishmael.py")
 out.write_text(HEAD + "\n" + "\n".join(BODY), encoding="utf-8")

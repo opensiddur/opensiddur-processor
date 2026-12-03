@@ -1,4 +1,4 @@
-""" Unicode's explicit bidirectional formatting characters.
+"""Unicode's explicit bidirectional formatting characters.
 
 Web text marks direction with invisible characters: a right-to-left mark after a Hebrew
 title, an embedding around a quotation. They mean something only to a renderer that runs

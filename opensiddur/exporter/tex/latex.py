@@ -71,7 +71,9 @@ def extract_licenses(
     project_directory: Path | None = None,
 ) -> dict[Path, LicenseRecord]:
     """metadata.extract_licenses, relative to this stage's project root by default."""
-    return metadata.extract_licenses(xml_file_paths, project_directory or projects_source_root)
+    return metadata.extract_licenses(
+        xml_file_paths, project_directory or projects_source_root
+    )
 
 
 def licenses_to_tex(licenses: list[LicenseRecord]) -> str:
@@ -107,8 +109,11 @@ def notice_line_to_tex(text: str) -> str:
             # are percent-encoded (the same address). In the notice's own type, not \url's
             # typewriter.
             url = "".join(f"%{ord(c):02X}" if c in _URL_UNREADABLE else c for c in run)
-            tex += ("{\\urlstyle{same}\\url{" + url.replace("%", "\\%").replace("#", "\\#")
-                    + "}}")
+            tex += (
+                "{\\urlstyle{same}\\url{"
+                + url.replace("%", "\\%").replace("#", "\\#")
+                + "}}"
+            )
         elif kind is RunKind.EMPHASIS:
             tex += "\\emph{" + escape_with_hebrew_runs(run) + "}"
         else:
@@ -127,7 +132,9 @@ _NOTICE_FILLS = {
 }
 
 
-def distribution_notice_to_tex(notice: DistributionNotice | None, logo: Path | None) -> str:
+def distribution_notice_to_tex(
+    notice: DistributionNotice | None, logo: Path | None
+) -> str:
     """The body of the distribution notice's page, or nothing if the book carries none.
 
     The stylesheet sets it on a page of its own, on the verso of the title page.
@@ -137,9 +144,13 @@ def distribution_notice_to_tex(notice: DistributionNotice | None, logo: Path | N
     lines = []
     if logo is not None:
         # The path the settings gave was checked; the directory it is relative to was not.
-        if unsafe := sorted(TEX_UNSAFE_PATH_CHARACTERS.intersection(logo.resolve().as_posix())):
-            raise ValueError(f"the logo's path {logo.resolve()} has characters TeX cannot take "
-                             f"in a file name: {' '.join(unsafe)}")
+        if unsafe := sorted(
+            TEX_UNSAFE_PATH_CHARACTERS.intersection(logo.resolve().as_posix())
+        ):
+            raise ValueError(
+                f"the logo's path {logo.resolve()} has characters TeX cannot take "
+                f"in a file name: {' '.join(unsafe)}"
+            )
         # A path in braces, and with / separators whatever the platform: TeX reads a
         # backslash in a file name as a macro.
         lines.append(
@@ -149,10 +160,15 @@ def distribution_notice_to_tex(notice: DistributionNotice | None, logo: Path | N
     above, below = _NOTICE_FILLS[notice.position]
     # A page that is all fills and no box would be dropped: \null holds the top of it.
     return (
-        "\\null" + above + "\n"
+        "\\null"
+        + above
+        + "\n"
         # `\\{}`: a bare \\ would read a line beginning with [ or * as its own argument.
-        + "\\OSDistributionNotice{" + "\\\\{}\n".join(lines) + "}\n"
-        + below + "\n"
+        + "\\OSDistributionNotice{"
+        + "\\\\{}\n".join(lines)
+        + "}\n"
+        + below
+        + "\n"
     )
 
 
@@ -207,17 +223,26 @@ def source_to_bibtex(source: SourceRecord) -> str:
     add("title", source.title)
     add("subtitle", source.subtitle)
     if source.editors:
-        fields.append(("editor", " and ".join(map(escape_with_hebrew_runs, source.editors))))
+        fields.append(
+            ("editor", " and ".join(map(escape_with_hebrew_runs, source.editors)))
+        )
     if source.authors:
-        fields.append(("author", " and ".join(map(escape_with_hebrew_runs, source.authors))))
+        fields.append(
+            ("author", " and ".join(map(escape_with_hebrew_runs, source.authors)))
+        )
     add("edition", source.edition)
     add("publisher", source.publisher)
     # The site that hosts an online source is its organization: biblatex prints
     # "organization" for @online and ignores "publisher" there. For a printed source with no
     # publisher of its own, the distributor is the closest thing to one.
-    add("organization" if source.entry_type == "online" else "publisher", source.distributor)
+    add(
+        "organization" if source.entry_type == "online" else "publisher",
+        source.distributor,
+    )
     if source.address:
-        fields.append(("address", ", ".join(map(escape_with_hebrew_runs, source.address))))
+        fields.append(
+            ("address", ", ".join(map(escape_with_hebrew_runs, source.address)))
+        )
     # An ISO-shaped date goes in "date", which biblatex parses and formats; anything else
     # stays in "year", which it prints verbatim.
     add("date" if ISO_DATE.match(source.date) else "year", source.date)
@@ -279,7 +304,9 @@ def get_file_references(
     input_file: Path, project_directory: Path | None = None
 ) -> list[Path]:
     """metadata.get_file_references, relative to this stage's project root by default."""
-    return metadata.get_file_references(input_file, project_directory or projects_source_root)
+    return metadata.get_file_references(
+        input_file, project_directory or projects_source_root
+    )
 
 
 def typography_parameters(typography: TypographyConfig, root: etree._Element) -> dict:
@@ -355,7 +382,9 @@ def transform_xml_to_tex(
         notice, notices.resolve_logo(notice, settings_file) if notice else None
     )
     # PDF is the printed book.
-    back_notice_tex = back_notice_to_tex(notices.back_notice_items(distribution, "print"))
+    back_notice_tex = back_notice_to_tex(
+        notices.back_notice_items(distribution, "print")
+    )
 
     if project_directory is None:
         project_directory = projects_source_root

@@ -163,18 +163,24 @@ def download(
     if (
         manifest.get("upstream_commit") == commit
         and manifest.get("categories") == selected
-        and all((data_dir / "posts" / f"{pid}.json").is_file() for pid in recorded_posts)
+        and all(
+            (data_dir / "posts" / f"{pid}.json").is_file() for pid in recorded_posts
+        )
     ):
         return DownloadResult(commit, [], [], len(recorded_posts), {}, noop=True)
 
     category_list = json.loads(upstream.read(commit, CATEGORIES_PATH))
-    wanted = posts_in_categories(category_list, descendant_categories(category_list, set(selected)))
+    wanted = posts_in_categories(
+        category_list, descendant_categories(category_list, set(selected))
+    )
     paths = post_paths(upstream, commit)
 
     new_posts: dict[str, Any] = {}
     written: list[int] = []
     out_of_scope: dict[int, str] = {}
-    for post_id in progress(sorted(wanted), "Reading exported posts", unit="post", logger=logger):
+    for post_id in progress(
+        sorted(wanted), "Reading exported posts", unit="post", logger=logger
+    ):
         path = paths.get(post_id)
         if path is None:
             continue  # filed in a category but not exported (e.g. a page, or unpublished)
@@ -185,10 +191,18 @@ def download(
             out_of_scope[post_id] = scope.reason
             continue
         key = str(post_id)
-        entry = {"path": path, "last_updated": data.get("last_updated", ""), "sha256": _sha256(raw)}
+        entry = {
+            "path": path,
+            "last_updated": data.get("last_updated", ""),
+            "sha256": _sha256(raw),
+        }
         target = data_dir / "posts" / f"{post_id}.json"
         previous = recorded_posts.get(key)
-        if previous and previous.get("last_updated") == entry["last_updated"] and target.is_file():
+        if (
+            previous
+            and previous.get("last_updated") == entry["last_updated"]
+            and target.is_file()
+        ):
             # Unchanged: keep the copy and the record we have, even if the export re-saved it.
             new_posts[key] = {**previous, "path": path}
             continue
@@ -203,7 +217,9 @@ def download(
         for post_id in removed:
             (data_dir / "posts" / f"{post_id}.json").unlink(missing_ok=True)
         for name, path in INDEX_FILES.items():
-            write_if_changed(data_dir / name, upstream.read(commit, path).decode("utf-8"))
+            write_if_changed(
+                data_dir / name, upstream.read(commit, path).decode("utf-8")
+            )
         write_if_changed(
             data_dir / MANIFEST_NAME,
             _manifest_text(
@@ -216,19 +232,35 @@ def download(
                 }
             ),
         )
-    return DownloadResult(commit, written, removed, len(new_posts) - len(written), out_of_scope)
+    return DownloadResult(
+        commit, written, removed, len(new_posts) - len(written), out_of_scope
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--ref", default=DEFAULT_REF, help="upstream commit or ref (default: %(default)s)")
-    parser.add_argument("--upstream-dir", type=Path, default=None,
-                        help=f"the export's clone (default: ${UPSTREAM_ENV} or opensiddur-repos/opensiddur.org)")
+    parser.add_argument(
+        "--ref",
+        default=DEFAULT_REF,
+        help="upstream commit or ref (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--upstream-dir",
+        type=Path,
+        default=None,
+        help=f"the export's clone (default: ${UPSTREAM_ENV} or opensiddur-repos/opensiddur.org)",
+    )
     parser.add_argument("--sourcetexts-root", type=Path, default=None)
-    parser.add_argument("--category", type=int, action="append",
-                        help="copy only posts in this category and below; repeatable "
-                             "(default: as last recorded, else 1132, Prayers & Praxes)")
-    parser.add_argument("--no-fetch", action="store_true", help="do not fetch the upstream first")
+    parser.add_argument(
+        "--category",
+        type=int,
+        action="append",
+        help="copy only posts in this category and below; repeatable "
+        "(default: as last recorded, else 1132, Prayers & Praxes)",
+    )
+    parser.add_argument(
+        "--no-fetch", action="store_true", help="do not fetch the upstream first"
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")

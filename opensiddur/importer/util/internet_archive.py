@@ -198,9 +198,7 @@ def connect(
     )
 
 
-def http_get(
-    archive: Archive, url: str, *, stream: bool = False
-) -> requests.Response:
+def http_get(archive: Archive, url: str, *, stream: bool = False) -> requests.Response:
     """GET a URL, retrying on 429 and 5xx with the shared backoff.
 
     Returns a response the caller must close when ``stream`` is set.
@@ -249,7 +247,9 @@ def page_image_url(identifier: str, leaf: int, size: str = "medium") -> str:
     Takes a zero-based leaf number, as the Archive's own page URLs do.
     """
     suffix = f"_{size}" if size else ""
-    return f"{BASE_URL}/download/{urllib.parse.quote(identifier)}/page/n{leaf}{suffix}.jpg"
+    return (
+        f"{BASE_URL}/download/{urllib.parse.quote(identifier)}/page/n{leaf}{suffix}.jpg"
+    )
 
 
 def fetch_metadata(archive: Archive, identifier: str) -> ItemMetadata:

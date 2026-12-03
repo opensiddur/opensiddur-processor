@@ -66,14 +66,17 @@ _COMBINATOR_TAGS = {
 
 def _parse_fs_condition(fs_element: ElementBase) -> FsCondition:
     fs_type, features = fs_features(fs_element)
-    condition = FsCondition(fs_type=fs_type, features=tuple(
-        FeatureCondition(
-            fs_type=fs_type,
-            feature_name=f_el.get("name"),
-            value=parse_f_value(f_el, in_condition=True),
-        )
-        for f_el in features
-    ))
+    condition = FsCondition(
+        fs_type=fs_type,
+        features=tuple(
+            FeatureCondition(
+                fs_type=fs_type,
+                feature_name=f_el.get("name"),
+                value=parse_f_value(f_el, in_condition=True),
+            )
+            for f_el in features
+        ),
+    )
     # After parsing, so that a malformed value is reported as one.
     require_valid_fs(fs_element, in_condition=True)
     return condition
@@ -97,7 +100,8 @@ def _condition_children(conditional_el: ElementBase) -> list[ElementBase]:
     namespace (an electronic book's p:pinned).
     """
     return [
-        child for child in conditional_el
+        child
+        for child in conditional_el
         if is_element_node(child)
         and child.tag != TEI_NOTE
         and not child.tag.startswith(f"{{{PROCESSING_NAMESPACE}}}")
@@ -109,7 +113,8 @@ def parse_condition_element(conditional_el: ElementBase) -> ConditionNode:
     children = _condition_children(conditional_el)
     if not children:
         raise ValueError(
-            f"{etree.QName(conditional_el).localname} requires at least one condition child")
+            f"{etree.QName(conditional_el).localname} requires at least one condition child"
+        )
     if len(children) == 1:
         return _parse_condition_node(children[0])
     return CombinatorCondition(
@@ -237,8 +242,10 @@ def evaluate_condition(node: ConditionNode, processor: _SettingLookup) -> TriSta
     is evaluated whole for the day that is ending and for the day that is beginning, so that
     a condition true either way -- the sixth day or the seventh -- is true.
     """
-    if any(isinstance(processor.get_active_setting(fs_type, feature_name), TwilightValue)
-           for fs_type, feature_name in condition_features(node)):
+    if any(
+        isinstance(processor.get_active_setting(fs_type, feature_name), TwilightValue)
+        for fs_type, feature_name in condition_features(node)
+    ):
         ending = _evaluate(node, _OnDay(processor, 0))
         starting = _evaluate(node, _OnDay(processor, 1))
         return ending if ending == starting else TriState.UNDEFINED
@@ -321,10 +328,15 @@ def condition_to_json(node: ConditionNode) -> dict[str, Any]:
     if isinstance(node, FsCondition):
         return {
             "fs": node.fs_type,
-            "f": [{"name": f.feature_name, "v": _condition_value_to_json(f.value)}
-                  for f in node.features],
+            "f": [
+                {"name": f.feature_name, "v": _condition_value_to_json(f.value)}
+                for f in node.features
+            ],
         }
-    return {"op": node.op.lower(), "args": [condition_to_json(child) for child in node.children]}
+    return {
+        "op": node.op.lower(),
+        "args": [condition_to_json(child) for child in node.children],
+    }
 
 
 def condition_from_json(encoded: dict[str, Any]) -> ConditionNode:
@@ -359,7 +371,9 @@ def value_to_json(value: Any) -> Any:
     if isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, TwilightValue):
-        return {"twilight": [value_to_json(value.ending), value_to_json(value.starting)]}
+        return {
+            "twilight": [value_to_json(value.ending), value_to_json(value.starting)]
+        }
     raise ValueError(f"Cannot encode setting value {value!r}")
 
 
@@ -369,7 +383,9 @@ def value_from_json(encoded: Any) -> Any:
         return Undefined
     if isinstance(encoded, dict) and "twilight" in encoded:
         ending, starting = encoded["twilight"]
-        return TwilightValue(ending=value_from_json(ending), starting=value_from_json(starting))
+        return TwilightValue(
+            ending=value_from_json(ending), starting=value_from_json(starting)
+        )
     if isinstance(encoded, dict):
         return NumericValue(value=encoded["num"], max_value=encoded.get("max"))
     return encoded

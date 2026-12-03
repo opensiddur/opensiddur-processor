@@ -165,7 +165,11 @@ class Comparison:
 def _skeleton(word):
     # Preserve Latin words and punctuation exactly. Hebrew points alone are marks;
     # punctuation and English OCR substitutions must be textual differences.
-    return "".join(c for c in word if not ("\u0591" <= c <= "\u05c7" and unicodedata.category(c) == "Mn"))
+    return "".join(
+        c
+        for c in word
+        if not ("\u0591" <= c <= "\u05c7" and unicodedata.category(c) == "Mn")
+    )
 
 
 def compare(ours: str, theirs: str, *, page: str = "") -> Comparison:
@@ -179,15 +183,23 @@ def compare(ours: str, theirs: str, *, page: str = "") -> Comparison:
     their_skeletons = [_skeleton(word) for word in their_words]
 
     comparison = Comparison(page=page, word_count=len(our_words))
-    matcher = difflib.SequenceMatcher(None, our_skeletons, their_skeletons, autojunk=False)
+    matcher = difflib.SequenceMatcher(
+        None, our_skeletons, their_skeletons, autojunk=False
+    )
     our_separators, their_separators = separators(ours), separators(theirs)
 
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             _compare_pointing(comparison, our_words, their_words, i1, i2, j1, j2)
             _compare_separators(
-                comparison, our_words, our_separators, their_separators,
-                i1, i2, j1, j2,
+                comparison,
+                our_words,
+                our_separators,
+                their_separators,
+                i1,
+                i2,
+                j1,
+                j2,
             )
             continue
         # The skeletons differ, so this is a different text and not a different
@@ -278,8 +290,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument("reading", type=Path, help="The reading taken off the page.")
-    parser.add_argument("transcription", type=Path, help="The text to check against it.")
-    parser.add_argument("--page", default="", help="Printed page number, for the report.")
+    parser.add_argument(
+        "transcription", type=Path, help="The text to check against it."
+    )
+    parser.add_argument(
+        "--page", default="", help="Printed page number, for the report."
+    )
     parser.add_argument(
         "--verdicts",
         type=Path,
@@ -291,7 +307,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--settle-qamats-qatan",
         action="store_true",
         help="Add a print verdict to the --verdicts file for every qamats-qatan-only "
-             "difference, then continue. Nothing else is settled this way.",
+        "difference, then continue. Nothing else is settled this way.",
     )
     return parser
 

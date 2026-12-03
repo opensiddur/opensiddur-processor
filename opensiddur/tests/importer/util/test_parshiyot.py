@@ -122,19 +122,32 @@ class TestSkeletonMapJson(unittest.TestCase):
 class TestSlugifyReadingName(unittest.TestCase):
     def test_festival_names(self):
         self.assertEqual("rosh_hashanah_i", slugify_reading_name("Rosh Hashana I"))
-        self.assertEqual("shabbat_chol_hamoed", slugify_reading_name("Shabbat Chol Hamoed"))
+        self.assertEqual(
+            "shabbat_chol_hamoed", slugify_reading_name("Shabbat Chol Hamoed")
+        )
 
     def test_the_article_joins_its_word(self):
-        self.assertEqual("pesach_chol_hamoed_day_1", slugify_reading_name("Pesach Chol ha-Moed Day 1"))
+        self.assertEqual(
+            "pesach_chol_hamoed_day_1",
+            slugify_reading_name("Pesach Chol ha-Moed Day 1"),
+        )
 
     def test_punctuation_is_dropped(self):
-        self.assertEqual("fast_day_afternoon", slugify_reading_name("Fast Day (Afternoon)"))
-        self.assertEqual("purim_on_shabbat", slugify_reading_name("Purim (on Shabbat),"))
+        self.assertEqual(
+            "fast_day_afternoon", slugify_reading_name("Fast Day (Afternoon)")
+        )
+        self.assertEqual(
+            "purim_on_shabbat", slugify_reading_name("Purim (on Shabbat),")
+        )
 
     def test_apostrophes_are_dropped_not_replaced(self):
-        self.assertEqual("sukkot_shabbat_chol_hamoed", slugify_reading_name(
-            "Sukkot Shabbat Chol Hamoed"))
-        self.assertEqual("erev_rosh_hashanah", slugify_reading_name("Erev Rosh Hashana"))
+        self.assertEqual(
+            "sukkot_shabbat_chol_hamoed",
+            slugify_reading_name("Sukkot Shabbat Chol Hamoed"),
+        )
+        self.assertEqual(
+            "erev_rosh_hashanah", slugify_reading_name("Erev Rosh Hashana")
+        )
         self.assertEqual("shmini_atzeret", slugify_reading_name("Shmini Atzeret"))
         self.assertEqual("reeh", slugify_reading_name("Re'eh"))
 

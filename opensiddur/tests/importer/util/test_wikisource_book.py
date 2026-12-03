@@ -136,9 +136,7 @@ class TestFirstRun(ScanDownloadTestCase):
             self.run_download()
 
     def test_skips_a_page_the_wiki_reports_no_revision_for(self):
-        wikisource_book.fetch_revisions.side_effect = (
-            lambda wiki, titles, **kwargs: {}
-        )
+        wikisource_book.fetch_revisions.side_effect = lambda wiki, titles, **kwargs: {}
         result = self.run_download()
         self.assertEqual(result.stale, [])
         self.assertEqual(result.written, 0)
@@ -273,7 +271,9 @@ class TestDownloadDate(unittest.TestCase):
         save_manifest(
             {"downloaded_at": wikisource_book.datetime.now().isoformat()}, self.data_dir
         )
-        self.assertRegex(wikisource_book.download_date(self.data_dir), r"^\d{4}-\d{2}-\d{2}$")
+        self.assertRegex(
+            wikisource_book.download_date(self.data_dir), r"^\d{4}-\d{2}-\d{2}$"
+        )
 
 
 class TestHelpers(unittest.TestCase):
@@ -284,4 +284,6 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(page_key(1158, 3), "1158")
 
     def test_needs_download_is_true_for_an_unknown_page(self):
-        self.assertTrue(needs_download("007", 111, {}, Path("/nonexistent"), Path("/nonexistent")))
+        self.assertTrue(
+            needs_download("007", 111, {}, Path("/nonexistent"), Path("/nonexistent"))
+        )

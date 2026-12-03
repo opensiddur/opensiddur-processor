@@ -4,6 +4,7 @@ The bodies are written by hand, read off the scan, one function per prayer. This
 holds only what every file repeats: the header, the URN, the source pointer and the page
 break sigils. Scaffolding — the TEI files it writes are the artifact.
 """
+
 import re
 from pathlib import Path
 
@@ -14,7 +15,9 @@ PROJECT_EN = "hasiddur_hashalem-birnbaum-1949-en"
 #: Where the TEI is written. The opensiddur-projects submodule by default, so a fresh
 #: checkout writes somewhere that exists; --project-directory overrides it, spelled the way
 #: the compiler and pdf exporters already spell that flag.
-DEFAULT_PROJECT_DIRECTORY = Path(__file__).resolve().parents[4] / "opensiddur-projects" / "project"
+DEFAULT_PROJECT_DIRECTORY = (
+    Path(__file__).resolve().parents[4] / "opensiddur-projects" / "project"
+)
 OUT = DEFAULT_PROJECT_DIRECTORY
 
 
@@ -23,6 +26,7 @@ def set_project_directory(path) -> Path:
     global OUT
     OUT = Path(path)
     return OUT
+
 
 IA = "https://archive.org/download/PhilipBirnbaumHaSiddurHaShalemTheDailyPrayerBook1949/page"
 
@@ -80,7 +84,7 @@ def leaf(page) -> int:
     """
     token = str(page)
     if token.startswith(SCAN_PAGE_PREFIX):
-        return int(token[len(SCAN_PAGE_PREFIX):]) + LEAF_OFFSET
+        return int(token[len(SCAN_PAGE_PREFIX) :]) + LEAF_OFFSET
     return SCAN_PAGE[int(token)] + LEAF_OFFSET
 
 
@@ -93,12 +97,23 @@ def pb(page, *, sigil: str, n: str | None = None) -> str:
     They differ only in the front matter, where a leaf the book does not number is
     addressed as ``sN`` but designated with the number the book's own sequence implies.
     """
-    return (f'<tei:pb n="{page if n is None else n}" ed="{sigil}" '
-            f'facs="{IA}/n{leaf(page)}_medium.jpg"/>')
+    return (
+        f'<tei:pb n="{page if n is None else n}" ed="{sigil}" '
+        f'facs="{IA}/n{leaf(page)}_medium.jpg"/>'
+    )
 
 
-def header(*, title_he: str, title_en: str, urn: str, project: str,
-           first: int, last: int, lang: str, printings=()) -> str:
+def header(
+    *,
+    title_he: str,
+    title_en: str,
+    urn: str,
+    project: str,
+    first: int,
+    last: int,
+    lang: str,
+    printings=(),
+) -> str:
     """The teiHeader every file carries.
 
     Philip Birnbaum gets no respStmt: a respStmt records who *digitised* a text, and he
@@ -108,13 +123,16 @@ def header(*, title_he: str, title_en: str, urn: str, project: str,
     if title_he:
         titles = f'<tei:title type="main" xml:lang="he">{title_he}</tei:title>'
         if title_en:
-            titles += f'\n        <tei:title type="alt" xml:lang="en">{title_en}</tei:title>'
+            titles += (
+                f'\n        <tei:title type="alt" xml:lang="en">{title_en}</tei:title>'
+            )
     else:
         titles = f'<tei:title type="main" xml:lang="en">{title_en}</tei:title>'
-    scope = (f'<tei:biblScope unit="pages" from="{first}" to="{last}"/>'
-             if first else "")
-    scope += ''.join(f'\n          <tei:biblScope unit="pages" from="{a}" to="{b}"/>'
-                     for a, b in printings)
+    scope = f'<tei:biblScope unit="pages" from="{first}" to="{last}"/>' if first else ""
+    scope += "".join(
+        f'\n          <tei:biblScope unit="pages" from="{a}" to="{b}"/>'
+        for a, b in printings
+    )
     return f"""  <tei:teiHeader>
     <tei:fileDesc>
       <tei:titleStmt>
@@ -148,18 +166,22 @@ def header(*, title_he: str, title_en: str, urn: str, project: str,
 
 def document(*, body: str, lang: str, **kw) -> str:
     from .scopes import scope_section_headings
+
     body = scope_section_headings(body)
-    return (f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
-            f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="{lang}">\n'
-            f'{header(lang=lang, **kw)}\n'
-            f'  <tei:text>\n    <tei:body>\n{body}\n    </tei:body>\n  </tei:text>\n'
-            f'</tei:TEI>\n')
+    return (
+        f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+        f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="{lang}">\n'
+        f"{header(lang=lang, **kw)}\n"
+        f"  <tei:text>\n    <tei:body>\n{body}\n    </tei:body>\n  </tei:text>\n"
+        f"</tei:TEI>\n"
+    )
 
 
 def write(project: str, name: str, text: str) -> Path:
     path = OUT / project / f"{name}.xml"
     path.parent.mkdir(parents=True, exist_ok=True)
     from .page_references import dynamic_instructions
+
     path.write_text(dynamic_instructions(text, project), encoding="utf-8")
     return path
 
@@ -170,46 +192,48 @@ def write(project: str, name: str, text: str) -> Path:
 #: known to hold; one of these belongs to the passage, so it is set as a description first
 #: inside the scope and printed whenever the passage is. A rubric that says both is one of
 #: these, since leaving it out would lose the name of the passage.
-DESCRIPTIVE_RUBRICS = frozenset({
-    # Who says it.
-    "Reader:",
-    "Reader, when a minyan holds service:",
-    "On the Sabbath, Reader and Congregation:",
-    "On the Sabbath, Congregation and Reader:",
-    "Priestly blessing recited by the Reader:",
-    "On fast days the Reader adds here:",
-    "On fast days (except Tish‘ah b’Av) the Reader adds:",
-    "On fast days, the Congregation recites here:",
-    "When the Reader repeats the Amidah, the Congregation responds here by saying:",
-    "When the Reader repeats the Shemoneh Esreh, the Congregation responds here by saying:",
-    "On Mondays and Thursdays (if Taḥanun has been said), before returning the Torah to the "
-    "ark, the Reader recites:",
-    "In silent devotion:",
-    # What it is.
-    "Mourners’ Kaddish.",
-    "MOURNERS’ KADDISH",
-    "With a minyan, when Tzidduk Hadin is omitted, recite regular Mourner’s Kaddish:",
-    "Full-Kaddish on Rosh Ḥodesh and festivals:",
-    "Half-Kaddish on Ḥanukkah:",
-    "When the Reader repeats the Amidah, the following Kedushah is said:",
-    "When the Reader repeats the Amidah, the following Kedushah is said.",
-    "When the Reader repeats the Shemoneh Esreh, the following Kedushah is said:",
-    "After the Amidah add the following meditation:",
-    "With a minyan: After the reading of the kethubah the seven blessings are chanted:",
-    # How it is done.
-    "There is a custom that mourners, in the first week of their mourning, remain at the "
-    "entrance of the synagogue until one of the congregation says to them:",
-    "Performed on the afternoon of the first day of Rosh Hashanah, or on the second, should "
-    "Sabbath commence the festival. Processions are formed to the banks of a river, where the "
-    "following is recited:",
-    "Consisting in waving a fowl three times around the head after the recitation of the "
-    "following paragraph on the day previous to Yom Kippur",
-    "Waving a fowl over the heads:",
-    "During Sukkoth (except Sabbath) the following is recited as the lulav (in the right hand) "
-    "and the ethrog (in the left hand) are held together.",
-    "When three men or more have eaten together, the following is used as an introduction to "
-    "the grace. The addition is included when a minyan is present.",
-})
+DESCRIPTIVE_RUBRICS = frozenset(
+    {
+        # Who says it.
+        "Reader:",
+        "Reader, when a minyan holds service:",
+        "On the Sabbath, Reader and Congregation:",
+        "On the Sabbath, Congregation and Reader:",
+        "Priestly blessing recited by the Reader:",
+        "On fast days the Reader adds here:",
+        "On fast days (except Tish‘ah b’Av) the Reader adds:",
+        "On fast days, the Congregation recites here:",
+        "When the Reader repeats the Amidah, the Congregation responds here by saying:",
+        "When the Reader repeats the Shemoneh Esreh, the Congregation responds here by saying:",
+        "On Mondays and Thursdays (if Taḥanun has been said), before returning the Torah to the "
+        "ark, the Reader recites:",
+        "In silent devotion:",
+        # What it is.
+        "Mourners’ Kaddish.",
+        "MOURNERS’ KADDISH",
+        "With a minyan, when Tzidduk Hadin is omitted, recite regular Mourner’s Kaddish:",
+        "Full-Kaddish on Rosh Ḥodesh and festivals:",
+        "Half-Kaddish on Ḥanukkah:",
+        "When the Reader repeats the Amidah, the following Kedushah is said:",
+        "When the Reader repeats the Amidah, the following Kedushah is said.",
+        "When the Reader repeats the Shemoneh Esreh, the following Kedushah is said:",
+        "After the Amidah add the following meditation:",
+        "With a minyan: After the reading of the kethubah the seven blessings are chanted:",
+        # How it is done.
+        "There is a custom that mourners, in the first week of their mourning, remain at the "
+        "entrance of the synagogue until one of the congregation says to them:",
+        "Performed on the afternoon of the first day of Rosh Hashanah, or on the second, should "
+        "Sabbath commence the festival. Processions are formed to the banks of a river, where the "
+        "following is recited:",
+        "Consisting in waving a fowl three times around the head after the recitation of the "
+        "following paragraph on the day previous to Yom Kippur",
+        "Waving a fowl over the heads:",
+        "During Sukkoth (except Sabbath) the following is recited as the lulav (in the right hand) "
+        "and the ethrog (in the left hand) are held together.",
+        "When three men or more have eaten together, the following is used as an introduction to "
+        "the grace. The addition is included when a minyan is present.",
+    }
+)
 
 _MARKUP = re.compile(r"<[^>]+>")
 
@@ -219,8 +243,17 @@ def is_descriptive_rubric(note: str) -> bool:
     return " ".join(_MARKUP.sub("", note).split()) in DESCRIPTIVE_RUBRICS
 
 
-def cond(cid: str, *, note: str = "", note_lang: str = "en", fs: str = "", negate: bool = False,
-         note_urn: str = "", note_resp: str = "", marked: bool = False) -> str:
+def cond(
+    cid: str,
+    *,
+    note: str = "",
+    note_lang: str = "en",
+    fs: str = "",
+    negate: bool = False,
+    note_urn: str = "",
+    note_resp: str = "",
+    marked: bool = False,
+) -> str:
     """A j:conditional: the rubric the edition prints, and the test it states.
 
     ``marked`` says the book itself sets the passage off -- parentheses, or the asterisk that
@@ -234,14 +267,18 @@ def cond(cid: str, *, note: str = "", note_lang: str = "en", fs: str = "", negat
     parts = [f'        <j:conditional xml:id="{cid}"{kind}>']
     rubric = ""
     if note:
-        attributes = (f' corresp="{note_urn}"' if note_urn else "")
+        attributes = f' corresp="{note_urn}"' if note_urn else ""
         attributes += f' resp="{note_resp}"' if note_resp else ""
         if is_descriptive_rubric(note):
-            rubric = (f'<tei:note type="description" xml:lang="{note_lang}"{attributes}>'
-                      f'{note}</tei:note>')
+            rubric = (
+                f'<tei:note type="description" xml:lang="{note_lang}"{attributes}>'
+                f"{note}</tei:note>"
+            )
         else:
-            parts.append(f'          <tei:note type="instruction" xml:lang="{note_lang}"'
-                         f'{attributes}>{note}</tei:note>')
+            parts.append(
+                f'          <tei:note type="instruction" xml:lang="{note_lang}"'
+                f"{attributes}>{note}</tei:note>"
+            )
     if negate:
         parts.append("          <j:none>")
         parts.append(fs)
@@ -259,11 +296,13 @@ def endcond(cid: str) -> str:
 
 
 def feature(fs_type: str, name: str, value: str = '<tei:binary value="true"/>') -> str:
-    return (f'          <tei:fs type="{fs_type}">\n'
-            f'            <tei:f name="{name}">\n'
-            f'              {value}\n'
-            f'            </tei:f>\n'
-            f'          </tei:fs>')
+    return (
+        f'          <tei:fs type="{fs_type}">\n'
+        f'            <tei:f name="{name}">\n'
+        f"              {value}\n"
+        f"            </tei:f>\n"
+        f"          </tei:fs>"
+    )
 
 
 AGG = "opensiddur:holiday-aggregate"
@@ -291,10 +330,13 @@ def ten_days_addition(cid: str) -> str:
     Do not also encode the print's parentheses.
     The raw scan reading retains those diplomatic punctuation marks.
     """
-    return cond(cid, note=TEN_DAYS_ADDITION,
-                note_urn=TEN_DAYS_ADDITION_URN,
-                note_resp="urn:x-opensiddur:contributor:opensiddur.org/efraim-feinstein",
-                fs=feature(AGG, "aseret-ymei-tshuva"))
+    return cond(
+        cid,
+        note=TEN_DAYS_ADDITION,
+        note_urn=TEN_DAYS_ADDITION_URN,
+        note_resp="urn:x-opensiddur:contributor:opensiddur.org/efraim-feinstein",
+        fs=feature(AGG, "aseret-ymei-tshuva"),
+    )
 
 
 def standoff_document(*, notes: str, lang: str, **kw) -> str:
@@ -309,8 +351,10 @@ def standoff_document(*, notes: str, lang: str, **kw) -> str:
     URN target across every project, and an `#id` target only within the one file that
     declares it, so an apparatus in its own file can only reach the text by URN.
     """
-    return (f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
-            f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="{lang}">\n'
-            f'{header(lang=lang, **kw)}\n'
-            f'  <tei:standOff type="notes">\n{notes}\n  </tei:standOff>\n'
-            f'</tei:TEI>\n')
+    return (
+        f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+        f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="{lang}">\n'
+        f"{header(lang=lang, **kw)}\n"
+        f'  <tei:standOff type="notes">\n{notes}\n  </tei:standOff>\n'
+        f"</tei:TEI>\n"
+    )

@@ -40,8 +40,9 @@ SCHEME = "urn:x-opensiddur:"
 # Namespaces whose names this registry governs. `bible:` is excluded because its names
 # are fixed by the canon rather than chosen, and `haggadah:` because it names what is
 # particular to the seder -- it appears here only in context records.
-GOVERNED_NAMESPACES = frozenset({"prayer", "poem", "siddur", "mishnah", "talmud",
-                                 "front"})
+GOVERNED_NAMESPACES = frozenset(
+    {"prayer", "poem", "siddur", "mishnah", "talmud", "front"}
+)
 
 # `instruction` is a URN *type*, not a namespace, and the registry governs it too.
 GOVERNED_TYPES = frozenset({"instruction"})
@@ -57,7 +58,9 @@ CONTRIBUTOR_TYPE = "contributor"
 
 # Keep in sync with the `contributor-ref-constraints` Schematron rule in
 # `schema/jlptei.odd.xml`, which enforces the same grammar at validation time.
-CONTRIBUTOR_NAMESPACES = frozenset({"en.wikisource.org", "he.wikisource.org", "opensiddur.org"})
+CONTRIBUTOR_NAMESPACES = frozenset(
+    {"en.wikisource.org", "he.wikisource.org", "opensiddur.org"}
+)
 
 # Namespaces whose identifiers we choose ourselves, so an unregistered one is a typo rather
 # than a contributor an importer has only just met. A wikisource username arrives from the
@@ -144,7 +147,9 @@ def parse_urn(text: str) -> Urn:
     if len(parts) < 2:
         raise ValueError(f"URN has no namespace: {text!r}")
     urn_type, namespace = parts[0], parts[1]
-    path = tuple(p for p in ":".join(parts[2:]).split("/") if p) if len(parts) > 2 else ()
+    path = (
+        tuple(p for p in ":".join(parts[2:]).split("/") if p) if len(parts) > 2 else ()
+    )
 
     if not urn_type:
         raise ValueError(f"URN has an empty type: {text!r}")
@@ -182,10 +187,12 @@ def check_contributor_urn(text: str) -> str | None:
     # namespace slid into its place. Caught before parsing, both because that shape leaves
     # `parse_urn` no namespace to find and because it deserves its own message: it is what
     # the older importers emitted, and it is invisible in a rendered credits list.
-    rest = text[len(SCHEME):] if text.startswith(SCHEME) else ""
+    rest = text[len(SCHEME) :] if text.startswith(SCHEME) else ""
     if rest.split("/", 1)[0].split(":", 1)[0] in CONTRIBUTOR_NAMESPACES:
-        return (f"{text}: missing the {CONTRIBUTOR_TYPE!r} type segment; should be "
-                f"{SCHEME}{CONTRIBUTOR_TYPE}:{rest}")
+        return (
+            f"{text}: missing the {CONTRIBUTOR_TYPE!r} type segment; should be "
+            f"{SCHEME}{CONTRIBUTOR_TYPE}:{rest}"
+        )
 
     try:
         urn = parse_urn(text)
@@ -197,18 +204,25 @@ def check_contributor_urn(text: str) -> str | None:
         return f"{text}: not a contributor URN (type is {urn.type!r})"
 
     if namespace not in CONTRIBUTOR_NAMESPACES:
-        return (f"{text}: unknown contributor namespace {namespace!r}; expected one of "
-                f"{', '.join(sorted(CONTRIBUTOR_NAMESPACES))}")
+        return (
+            f"{text}: unknown contributor namespace {namespace!r}; expected one of "
+            f"{', '.join(sorted(CONTRIBUTOR_NAMESPACES))}"
+        )
 
     if urn.project or urn.fragment:
         return f"{text}: a contributor URN carries no @project or #fragment"
 
     if not identifier or "/" in identifier:
-        return (f"{text}: expected exactly one identifier after {namespace}/, "
-                f"found {identifier!r}")
+        return (
+            f"{text}: expected exactly one identifier after {namespace}/, "
+            f"found {identifier!r}"
+        )
 
-    pattern = (OPENSIDDUR_IDENTIFIER_RE if namespace == "opensiddur.org"
-               else WIKI_IDENTIFIER_RE)
+    pattern = (
+        OPENSIDDUR_IDENTIFIER_RE
+        if namespace == "opensiddur.org"
+        else WIKI_IDENTIFIER_RE
+    )
     if not pattern.match(identifier):
         return f"{text}: identifier {identifier!r} is not valid for {namespace}"
 
@@ -252,8 +266,16 @@ class Problem:
 
 
 KNOWN_FIELDS = {
-    "urn", "status", "canonical", "parent", "kind", "label_he", "label_en",
-    "references", "note", "context_urn",
+    "urn",
+    "status",
+    "canonical",
+    "parent",
+    "kind",
+    "label_he",
+    "label_en",
+    "references",
+    "note",
+    "context_urn",
 }
 
 
@@ -323,11 +345,13 @@ def load_registry(directory: Path | None = None) -> tuple[Registry, list[Problem
         for record in _iter_records(path):
             existing = registry.records.get(record.urn)
             if existing is not None:
-                problems.append(Problem(
-                    ERROR,
-                    f"{record.urn} is registered twice (also at {existing.where})",
-                    record.where,
-                ))
+                problems.append(
+                    Problem(
+                        ERROR,
+                        f"{record.urn} is registered twice (also at {existing.where})",
+                        record.where,
+                    )
+                )
                 continue
             registry.records[record.urn] = record
     return registry, problems
@@ -342,8 +366,12 @@ def _check_grammar(record: Record, registry: Registry) -> Iterator[Problem]:
 
     # The registry names texts, not their realisations in a project.
     if urn.project:
-        yield Problem(ERROR, f"{record.urn} carries @{urn.project}; registry URNs name "
-                             "texts, not realisations", record.where)
+        yield Problem(
+            ERROR,
+            f"{record.urn} carries @{urn.project}; registry URNs name "
+            "texts, not realisations",
+            record.where,
+        )
     if urn.fragment:
         yield Problem(ERROR, f"{record.urn} carries a #fragment", record.where)
 
@@ -363,12 +391,16 @@ def _check_grammar(record: Record, registry: Registry) -> Iterator[Problem]:
                 )
 
     if record.status not in VALID_STATUSES:
-        yield Problem(ERROR, f"{record.urn}: unknown status {record.status!r}",
-                      record.where)
+        yield Problem(
+            ERROR, f"{record.urn}: unknown status {record.status!r}", record.where
+        )
 
     if record.extra:
-        yield Problem(INFO, f"{record.urn}: unrecognised field(s) "
-                            f"{', '.join(sorted(record.extra))}", record.where)
+        yield Problem(
+            INFO,
+            f"{record.urn}: unrecognised field(s) {', '.join(sorted(record.extra))}",
+            record.where,
+        )
 
 
 def _check_edges(registry: Registry) -> Iterator[Problem]:
@@ -377,13 +409,17 @@ def _check_edges(registry: Registry) -> Iterator[Problem]:
     for record in registry.records.values():
         if record.status == STATUS_ALIAS:
             if not record.canonical:
-                yield Problem(ERROR, f"{record.urn} is an alias with no canonical",
-                              record.where)
+                yield Problem(
+                    ERROR, f"{record.urn} is an alias with no canonical", record.where
+                )
             elif record.canonical == record.urn:
-                yield Problem(ERROR, f"{record.urn} is an alias of itself", record.where)
+                yield Problem(
+                    ERROR, f"{record.urn} is an alias of itself", record.where
+                )
             elif record.urn in canonical:
-                yield Problem(ERROR, f"{record.urn} is both canonical and an alias",
-                              record.where)
+                yield Problem(
+                    ERROR, f"{record.urn} is both canonical and an alias", record.where
+                )
             elif (target := registry.records.get(record.canonical)) is not None:
                 if target.status == STATUS_ALIAS:
                     yield Problem(
@@ -393,7 +429,11 @@ def _check_edges(registry: Registry) -> Iterator[Problem]:
                         record.where,
                     )
 
-        if record.status == STATUS_CONTEXT and not record.references and not record.note:
+        if (
+            record.status == STATUS_CONTEXT
+            and not record.references
+            and not record.note
+        ):
             yield Problem(
                 WARNING,
                 f"{record.urn} is a context URN referencing nothing and saying why not; "
@@ -402,16 +442,20 @@ def _check_edges(registry: Registry) -> Iterator[Problem]:
             )
 
         if record.parent and record.parent not in registry.records:
-            yield Problem(WARNING, f"{record.urn}: parent {record.parent} is not "
-                                   "registered", record.where)
+            yield Problem(
+                WARNING,
+                f"{record.urn}: parent {record.parent} is not registered",
+                record.where,
+            )
 
     # Cycles, over the parent edge.
     for record in registry.records.values():
         seen, cursor = {record.urn}, record.parent
         while cursor:
             if cursor in seen:
-                yield Problem(ERROR, f"{record.urn}: parent chain is a cycle",
-                              record.where)
+                yield Problem(
+                    ERROR, f"{record.urn}: parent chain is a cycle", record.where
+                )
                 break
             seen.add(cursor)
             following = registry.records.get(cursor)
@@ -489,7 +533,9 @@ def check_against_refdb(registry: Registry, database=None) -> Iterator[Problem]:
             )
 
 
-def check_contributors(registry: Registry, *, project_directory=None) -> Iterator[Problem]:
+def check_contributors(
+    registry: Registry, *, project_directory=None
+) -> Iterator[Problem]:
     """Cross-check the contributor URNs the corpus credits against the registry.
 
     `check_against_refdb` cannot do this: refdb indexes the `@corresp` URNs that say where
@@ -558,11 +604,17 @@ def validate(
     if use_refdb:
         try:
             problems.extend(check_against_refdb(registry, database))
-        except Exception as exc:  # a missing or stale database must not mask real errors
-            problems.append(Problem(WARNING, f"could not cross-check against refdb: {exc}"))
+        except (
+            Exception
+        ) as exc:  # a missing or stale database must not mask real errors
+            problems.append(
+                Problem(WARNING, f"could not cross-check against refdb: {exc}")
+            )
     if use_projects:
         try:
-            problems.extend(check_contributors(registry, project_directory=project_directory))
+            problems.extend(
+                check_contributors(registry, project_directory=project_directory)
+            )
         except Exception as exc:  # nor must a missing corpus
             problems.append(Problem(WARNING, f"could not check contributors: {exc}"))
 
@@ -578,21 +630,36 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         )
     )
     parser.add_argument(
-        "--registry", type=Path, default=None,
+        "--registry",
+        type=Path,
+        default=None,
         help=f"Registry directory (default: {REGISTRY_DIRECTORY}).",
     )
-    parser.add_argument("--check", action="store_true",
-                        help="Exit non-zero if anything is wrong. For CI.")
-    parser.add_argument("--no-refdb", action="store_true",
-                        help="Skip the cross-check against the reference database.")
-    parser.add_argument("--no-projects", action="store_true",
-                        help="Skip the contributor cross-check against the projects.")
     parser.add_argument(
-        "--project-directory", type=Path, default=None,
+        "--check",
+        action="store_true",
+        help="Exit non-zero if anything is wrong. For CI.",
+    )
+    parser.add_argument(
+        "--no-refdb",
+        action="store_true",
+        help="Skip the cross-check against the reference database.",
+    )
+    parser.add_argument(
+        "--no-projects",
+        action="store_true",
+        help="Skip the contributor cross-check against the projects.",
+    )
+    parser.add_argument(
+        "--project-directory",
+        type=Path,
+        default=None,
         help="Base project directory (defaults to the repo's project/).",
     )
     parser.add_argument(
-        "--reference-db", type=Path, default=None,
+        "--reference-db",
+        type=Path,
+        default=None,
         help="Path to reference.db (defaults to the repo's database/reference.db).",
     )
     return parser
@@ -628,14 +695,20 @@ def main(argv: list[str] | None = None) -> int:
     for problem in problems:
         logger.info("%s", problem)
 
-    counts = {severity: sum(1 for p in problems if p.severity == severity)
-              for severity in (ERROR, WARNING, INFO)}
+    counts = {
+        severity: sum(1 for p in problems if p.severity == severity)
+        for severity in (ERROR, WARNING, INFO)
+    }
     logger.info(
         "%d record(s): %d canonical, %d alias, %d context. "
         "%d error(s), %d warning(s), %d note(s).",
-        len(registry), len(registry.of_status(STATUS_CANONICAL)),
-        len(registry.of_status(STATUS_ALIAS)), len(registry.of_status(STATUS_CONTEXT)),
-        counts[ERROR], counts[WARNING], counts[INFO],
+        len(registry),
+        len(registry.of_status(STATUS_CANONICAL)),
+        len(registry.of_status(STATUS_ALIAS)),
+        len(registry.of_status(STATUS_CONTEXT)),
+        counts[ERROR],
+        counts[WARNING],
+        counts[INFO],
     )
     return 1 if (args.check and counts[ERROR]) else 0
 

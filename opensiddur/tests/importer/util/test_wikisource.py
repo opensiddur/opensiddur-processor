@@ -40,7 +40,9 @@ def make_response(status_code=200, payload=None, headers=None):
     response.headers = headers or {}
     response.json.return_value = payload if payload is not None else {}
     if status_code >= 400:
-        response.raise_for_status.side_effect = requests.HTTPError(f"HTTP {status_code}")
+        response.raise_for_status.side_effect = requests.HTTPError(
+            f"HTTP {status_code}"
+        )
     else:
         response.raise_for_status.return_value = None
     return response
@@ -64,11 +66,17 @@ def pages_payload(*pages, continuation=None):
 
 class TestResolveContactEmail(unittest.TestCase):
     def test_prefers_the_explicit_value(self):
-        with patch.dict("os.environ", {wikisource.CONTACT_EMAIL_ENV_VAR: "env@opensiddur.org"}):
-            self.assertEqual(resolve_contact_email("cli@opensiddur.org"), "cli@opensiddur.org")
+        with patch.dict(
+            "os.environ", {wikisource.CONTACT_EMAIL_ENV_VAR: "env@opensiddur.org"}
+        ):
+            self.assertEqual(
+                resolve_contact_email("cli@opensiddur.org"), "cli@opensiddur.org"
+            )
 
     def test_falls_back_to_the_environment(self):
-        with patch.dict("os.environ", {wikisource.CONTACT_EMAIL_ENV_VAR: "env@opensiddur.org"}):
+        with patch.dict(
+            "os.environ", {wikisource.CONTACT_EMAIL_ENV_VAR: "env@opensiddur.org"}
+        ):
             self.assertEqual(resolve_contact_email(None), "env@opensiddur.org")
 
     def test_refuses_when_no_address_is_available(self):
@@ -284,7 +292,11 @@ class TestQueryPages(unittest.TestCase):
 
     def test_passes_the_continuation_token_back(self):
         wiki = make_wiki(
-            make_response(payload=pages_payload({"title": "A"}, continuation={"pccontinue": "next"})),
+            make_response(
+                payload=pages_payload(
+                    {"title": "A"}, continuation={"pccontinue": "next"}
+                )
+            ),
             make_response(payload=pages_payload({"title": "A"})),
         )
 
@@ -295,7 +307,11 @@ class TestQueryPages(unittest.TestCase):
 
     def test_drops_pages_the_wiki_does_not_have(self):
         wiki = make_wiki(
-            make_response(payload=pages_payload({"title": "Gone", "missing": True}, {"title": "Here"}))
+            make_response(
+                payload=pages_payload(
+                    {"title": "Gone", "missing": True}, {"title": "Here"}
+                )
+            )
         )
 
         self.assertEqual(list(query_pages(wiki, {"action": "query"})), ["Here"])
@@ -357,18 +373,24 @@ class TestFetchRevisions(unittest.TestCase):
                 payload=pages_payload(
                     {
                         "title": f"{NAMESPACE}:{BOOK}/1",
-                        "revisions": [{"revid": 111, "timestamp": "2021-01-01T00:00:00Z"}],
+                        "revisions": [
+                            {"revid": 111, "timestamp": "2021-01-01T00:00:00Z"}
+                        ],
                     },
                     {
                         "title": f"{NAMESPACE}:{BOOK}/2",
-                        "revisions": [{"revid": 222, "timestamp": "2021-01-02T00:00:00Z"}],
+                        "revisions": [
+                            {"revid": 222, "timestamp": "2021-01-02T00:00:00Z"}
+                        ],
                     },
                 )
             )
         )
 
         found = fetch_revisions(
-            wiki, [f"{NAMESPACE}:{BOOK}/1", f"{NAMESPACE}:{BOOK}/2"], include_content=False
+            wiki,
+            [f"{NAMESPACE}:{BOOK}/1", f"{NAMESPACE}:{BOOK}/2"],
+            include_content=False,
         )
 
         self.assertEqual(found[f"{NAMESPACE}:{BOOK}/1"].revid, 111)
@@ -419,7 +441,9 @@ class TestFetchRevisions(unittest.TestCase):
             make_response(payload=pages_payload({"title": f"{NAMESPACE}:{BOOK}/1"}))
         )
 
-        self.assertEqual(fetch_revisions(wiki, [f"{NAMESPACE}:{BOOK}/1"], include_content=False), {})
+        self.assertEqual(
+            fetch_revisions(wiki, [f"{NAMESPACE}:{BOOK}/1"], include_content=False), {}
+        )
 
 
 class TestFetchContributors(unittest.TestCase):
@@ -459,7 +483,9 @@ class TestFetchContributors(unittest.TestCase):
         )
 
         self.assertEqual(
-            fetch_contributors(wiki, [f"{NAMESPACE}:{BOOK}/50"])[f"{NAMESPACE}:{BOOK}/50"],
+            fetch_contributors(wiki, [f"{NAMESPACE}:{BOOK}/50"])[
+                f"{NAMESPACE}:{BOOK}/50"
+            ],
             ["Dovi"],
         )
 
@@ -571,12 +597,16 @@ class TestIsRedirect(unittest.TestCase):
 class TestDownloadClosure(unittest.TestCase):
     def _wiki_returning(self, graph):
         """A Wiki whose fetch_revisions serves `graph` (title -> wikitext)."""
+
         def fake(wiki, titles, *, include_content, **kwargs):
             return {
-                t: RevisionInfo(revid=1, timestamp="2022-01-01T00:00:00Z", content=graph[t])
+                t: RevisionInfo(
+                    revid=1, timestamp="2022-01-01T00:00:00Z", content=graph[t]
+                )
                 for t in titles
                 if t in graph
             }
+
         return MagicMock(), fake
 
     def test_follows_references_breadth_first(self):
@@ -624,7 +654,11 @@ class TestDownloadClosure(unittest.TestCase):
 class TestListPagesWithPrefix(unittest.TestCase):
     def test_collects_titles_across_continuation(self):
         wiki = make_wiki(
-            make_response(payload=pages_payload({"title": "P/b"}, continuation={"gapcontinue": "x"})),
+            make_response(
+                payload=pages_payload(
+                    {"title": "P/b"}, continuation={"gapcontinue": "x"}
+                )
+            ),
             make_response(payload=pages_payload({"title": "P/a"})),
         )
 

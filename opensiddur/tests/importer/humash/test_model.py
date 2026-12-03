@@ -23,16 +23,24 @@ def _verse_counts(root: Path) -> None:
     directory = root / "hebcal_leyning"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "numverses.json").write_text(
-        json.dumps({name: [0] + [31] * 40 for name in
-                    ("Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy")}),
+        json.dumps(
+            {
+                name: [0] + [31] * 40
+                for name in ("Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy")
+            }
+        ),
         encoding="utf-8",
     )
 
 
-def _span(unit: str, label: str, start: tuple[int, int], end: tuple[int, int]) -> ReadingSpan:
+def _span(
+    unit: str, label: str, start: tuple[int, int], end: tuple[int, int]
+) -> ReadingSpan:
     return ReadingSpan(
-        unit=unit, label=label,
-        start=VerseRef("genesis", *start), end=VerseRef("genesis", *end),
+        unit=unit,
+        label=label,
+        start=VerseRef("genesis", *start),
+        end=VerseRef("genesis", *end),
     )
 
 
@@ -45,7 +53,8 @@ class TestSegmentation(unittest.TestCase):
 
     def _ranges(self, segments) -> list[tuple[tuple[int, int], tuple[int, int]]]:
         return [
-            ((s.start.chapter, s.start.verse), (s.end.chapter, s.end.verse)) for s in segments
+            ((s.start.chapter, s.start.verse), (s.end.chapter, s.end.verse))
+            for s in segments
         ]
 
     def test_the_text_is_cut_at_every_boundary_and_emitted_once(self):
@@ -59,7 +68,8 @@ class TestSegmentation(unittest.TestCase):
         )
         # The weekday boundary at 1:5 cuts aliyah 1 in two; no verse is emitted twice.
         self.assertEqual(
-            self._ranges(segments), [((1, 1), (1, 5)), ((1, 6), (1, 10)), ((1, 11), (1, 20))]
+            self._ranges(segments),
+            [((1, 1), (1, 5)), ((1, 6), (1, 10)), ((1, 11), (1, 20))],
         )
         self.assertFalse(any(segment.duplicate for segment in segments))
 
@@ -94,7 +104,9 @@ class TestSegmentation(unittest.TestCase):
             _span(UNIT_WEEKDAY, "2", (28, 3), (28, 5)),
         ]
         segments = model.segment_reading(spans, sourcetexts_root=self.root)
-        self.assertEqual(self._ranges(segments), [((28, 1), (28, 3)), ((28, 3), (28, 5))])
+        self.assertEqual(
+            self._ranges(segments), [((28, 1), (28, 3)), ((28, 3), (28, 5))]
+        )
         self.assertFalse(segments[0].duplicate)
         self.assertTrue(segments[1].duplicate)
 
@@ -115,13 +127,14 @@ class TestSegmentation(unittest.TestCase):
         ]
         self.assertTrue(model.has_internal_overlap(spans))
         segments = model.segment_reading(
-            spans, VerseRef("genesis", 1, 1), VerseRef("genesis", 1, 20), self.root,
+            spans,
+            VerseRef("genesis", 1, 1),
+            VerseRef("genesis", 1, 20),
+            self.root,
             allow_duplication=False,
         )
         self.assertFalse(any(segment.duplicate for segment in segments))
-        emitted = sum(
-            (s.end.verse - s.start.verse + 1) for s in segments
-        )
+        emitted = sum((s.end.verse - s.start.verse + 1) for s in segments)
         self.assertEqual(emitted, 20)
 
     def test_overlapping_units_names_the_scheme_at_fault(self):

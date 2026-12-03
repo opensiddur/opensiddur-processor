@@ -18,9 +18,10 @@ from opensiddur.importer.birnbaum_scan.build import common, front
 from opensiddur.tests.importer.birnbaum_scan import write_synthetic_front
 
 NS = {"tei": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jlptei/2"}
-WRAPPER = ('<root xmlns:tei="http://www.tei-c.org/ns/1.0" '
-           'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">%s</root>')
-
+WRAPPER = (
+    '<root xmlns:tei="http://www.tei-c.org/ns/1.0" '
+    'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">%s</root>'
+)
 
 
 class FakeLeaf:
@@ -62,8 +63,10 @@ class FrontMatterTestCase(unittest.TestCase):
         leaf's page break is lifted out of its title page, so it stands at the top too."""
         block = self.parsed(common.PROJECT_HE)
         top = [e.get("n") for e in block if etree.QName(e).localname == "pb"]
-        leaves = sorted(set(front.BARE[common.PROJECT_HE])
-                        | set(dict(front.TITLE_LEAVES[common.PROJECT_HE])))
+        leaves = sorted(
+            set(front.BARE[common.PROJECT_HE])
+            | set(dict(front.TITLE_LEAVES[common.PROJECT_HE]))
+        )
         self.assertEqual(top, [front.DESIGNATION[leaf] for leaf in leaves])
 
     def gates(self, block):
@@ -73,11 +76,19 @@ class FrontMatterTestCase(unittest.TestCase):
             name = etree.QName(element).localname
             if name == "conditional":
                 feature = element.find("tei:fs/tei:f", NS)
-                self.assertEqual(element.find("tei:fs", NS).get("type"), "opensiddur:paratext")
-                self.assertIsNone(element.get("type"), "a paratext gate is never marked")
-                self.assertIsNone(element.find("tei:note", NS), "a paratext gate says nothing")
-                open_gate = (element.get("{http://www.w3.org/XML/1998/namespace}id"),
-                             feature.get("name"))
+                self.assertEqual(
+                    element.find("tei:fs", NS).get("type"), "opensiddur:paratext"
+                )
+                self.assertIsNone(
+                    element.get("type"), "a paratext gate is never marked"
+                )
+                self.assertIsNone(
+                    element.find("tei:note", NS), "a paratext gate says nothing"
+                )
+                open_gate = (
+                    element.get("{http://www.w3.org/XML/1998/namespace}id"),
+                    feature.get("name"),
+                )
             elif name == "endConditional":
                 self.assertEqual(element.get("target"), "#" + open_gate[0])
                 open_gate = None
@@ -94,9 +105,12 @@ class FrontMatterTestCase(unittest.TestCase):
     def test_every_title_page_is_gated_as_a_title_page(self):
         for project in (common.PROJECT_HE, common.PROJECT_EN):
             with self.subTest(project=project):
-                gated = [e for e, feature in self.gates(self.parsed(project))
-                         if etree.QName(e).localname == "titlePage"
-                         and feature == "title-page"]
+                gated = [
+                    e
+                    for e, feature in self.gates(self.parsed(project))
+                    if etree.QName(e).localname == "titlePage"
+                    and feature == "title-page"
+                ]
                 self.assertEqual(len(gated), len(front.TITLE_LEAVES[project]))
 
     def test_no_page_break_is_gated(self):
@@ -115,16 +129,19 @@ class FrontMatterTestCase(unittest.TestCase):
         name = dict(front.TITLE_LEAVES[common.PROJECT_HE])[2]
         (self.fragments / name).write_text(
             '<tei:titlePage xmlns:tei="http://www.tei-c.org/ns/1.0"><tei:docTitle>'
-            '<tei:titlePart>t</tei:titlePart></tei:docTitle></tei:titlePage>\n',
-            encoding="utf-8")
+            "<tei:titlePart>t</tei:titlePart></tei:docTitle></tei:titlePage>\n",
+            encoding="utf-8",
+        )
         with self.assertRaises(ValueError):
             front.front_block(common.PROJECT_HE)
 
     def test_gate_ids_are_unique(self):
         for project in (common.PROJECT_HE, common.PROJECT_EN):
             with self.subTest(project=project):
-                ids = [e.get("{http://www.w3.org/XML/1998/namespace}id")
-                       for e in self.parsed(project).findall("j:conditional", NS)]
+                ids = [
+                    e.get("{http://www.w3.org/XML/1998/namespace}id")
+                    for e in self.parsed(project).findall("j:conditional", NS)
+                ]
                 self.assertEqual(len(ids), len(set(ids)))
 
     def test_a_page_break_in_the_front_matter_names_no_printing(self):
@@ -139,8 +156,10 @@ class FrontMatterTestCase(unittest.TestCase):
         expected = [common.FRONT + s["slug"] for s in front.SECTIONS]
         for project in (common.PROJECT_HE, common.PROJECT_EN):
             with self.subTest(project=project):
-                targets = [t.get("target")
-                           for t in self.parsed(project).findall(".//j:transclude", NS)]
+                targets = [
+                    t.get("target")
+                    for t in self.parsed(project).findall(".//j:transclude", NS)
+                ]
                 self.assertEqual(targets, expected)
 
     def test_the_designations_the_book_does_not_print_are_bracketed(self):

@@ -56,12 +56,17 @@ class TestPreamble(unittest.TestCase):
         self.assertIn(r"\setotherlanguage{hebrew}", out)
 
     def test_bibliography_url_breaks_are_enabled_after_biblatex(self):
-        out = _transform('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">'
-                         '<tei:text><tei:body><tei:p>Hi</tei:p></tei:body></tei:text></tei:TEI>')
-        self.assertLess(out.index(r"\usepackage[backend=bibtex]{biblatex}"),
-                        out.index(r"\usepackage{xurl}"))
-        self.assertLess(out.index(r"\usepackage{xurl}"),
-                        out.index(r"\usepackage{hyperref}"))
+        out = _transform(
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">'
+            "<tei:text><tei:body><tei:p>Hi</tei:p></tei:body></tei:text></tei:TEI>"
+        )
+        self.assertLess(
+            out.index(r"\usepackage[backend=bibtex]{biblatex}"),
+            out.index(r"\usepackage{xurl}"),
+        )
+        self.assertLess(
+            out.index(r"\usepackage{xurl}"), out.index(r"\usepackage{hyperref}")
+        )
 
     def test_preamble_declares_running_head_mark_classes(self):
         """Every heading level, plus book and chapter, needs a mark class for the
@@ -73,10 +78,19 @@ class TestPreamble(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml)
         for mark_class in (
-            "OSheadA", "OSheadB", "OSheadC", "OSheadD", "OSheadAny",
-            "OSbook", "OSchapter",
-            "OSheadAAlt", "OSheadBAlt", "OSheadCAlt", "OSheadDAlt",
-            "OSheadAnyAlt", "OSbookAlt",
+            "OSheadA",
+            "OSheadB",
+            "OSheadC",
+            "OSheadD",
+            "OSheadAny",
+            "OSbook",
+            "OSchapter",
+            "OSheadAAlt",
+            "OSheadBAlt",
+            "OSheadCAlt",
+            "OSheadDAlt",
+            "OSheadAnyAlt",
+            "OSbookAlt",
         ):
             with self.subTest(mark_class=mark_class):
                 self.assertIn(r"\NewMarkClass{%s}" % mark_class, out)
@@ -124,8 +138,10 @@ class TestPreamble(unittest.TestCase):
     def test_pdf_viewer_settings_follow_hyperref(self):
         """The binding and initial view are \\hypersetup keys, which are undefined
         until hyperref is loaded."""
-        out = _transform('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">'
-                         '<tei:text><tei:body><tei:p>Hi</tei:p></tei:body></tei:text></tei:TEI>')
+        out = _transform(
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">'
+            "<tei:text><tei:body><tei:p>Hi</tei:p></tei:body></tei:text></tei:TEI>"
+        )
         viewer = out.index(r"\hypersetup{pdfdirection=R2L,pdfpagelayout=TwoPageRight}")
         self.assertLess(out.index(r"\usepackage{hyperref}"), viewer)
         self.assertLess(viewer, out.index(r"\begin{document}"))
@@ -167,9 +183,15 @@ class TestPreamble(unittest.TestCase):
                 "additional-preamble": "\\OSBIBLIOGRAPHY\n",
             },
         )
-        self.assertLess(out.index(r"\usepackage{reledmac}"), out.index(r"\OSTYPOGRAPHY"))
-        self.assertLess(out.index(r"\newcommand{\OSMeasure}"), out.index(r"\OSTYPOGRAPHY"))
-        self.assertLess(out.index(r"\newcommand{\OSPstartSkip}"), out.index(r"\OSTYPOGRAPHY"))
+        self.assertLess(
+            out.index(r"\usepackage{reledmac}"), out.index(r"\OSTYPOGRAPHY")
+        )
+        self.assertLess(
+            out.index(r"\newcommand{\OSMeasure}"), out.index(r"\OSTYPOGRAPHY")
+        )
+        self.assertLess(
+            out.index(r"\newcommand{\OSPstartSkip}"), out.index(r"\OSTYPOGRAPHY")
+        )
         self.assertLess(out.index(r"\OSTYPOGRAPHY"), out.index(r"\OSBIBLIOGRAPHY"))
         self.assertLess(out.index(r"\OSTYPOGRAPHY"), out.index(r"\begin{document}"))
 
@@ -184,7 +206,9 @@ class TestPreamble(unittest.TestCase):
         </tei:TEI>"""
         params = stylesheet_parameters(xml)
         del params["typography-preamble"]
-        with self.assertRaisesRegex(Exception, "required parameter typography-preamble"):
+        with self.assertRaisesRegex(
+            Exception, "required parameter typography-preamble"
+        ):
             xslt_transform_string(XSLT_FILE, xml, xslt_params=params)
 
     def test_preamble_bookmarks_four_levels_deep(self):
@@ -392,26 +416,37 @@ class TestSingleStreamMapping(unittest.TestCase):
 
 class TestHebrewVerseNumbers(unittest.TestCase):
     def test_hebrew_labels_keep_logical_order_and_decimal_labels_stay_ltr(self):
-        passage = '<tei:p>' + ''.join(
-            f'<tei:milestone unit="verse" n="{n}"/>Text '
-            for n in ('יא', 'טו', 'עו', '12', '76')) + '</tei:p>'
+        passage = (
+            "<tei:p>"
+            + "".join(
+                f'<tei:milestone unit="verse" n="{n}"/>Text '
+                for n in ("יא", "טו", "עו", "12", "76")
+            )
+            + "</tei:p>"
+        )
         for parallel in (False, True):
             with self.subTest(parallel=parallel):
                 body = passage
                 if parallel:
-                    body = ('<p:parallel><p:parallelItem role="primary" xml:lang="he">'
-                            + passage + '</p:parallelItem>'
-                            '<p:parallelItem role="parallel" xml:lang="en">'
-                            + passage + '</p:parallelItem></p:parallel>')
-                xml = ('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
-                       'xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">'
-                       '<tei:text><tei:body>' + body + '</tei:body></tei:text></tei:TEI>')
+                    body = (
+                        '<p:parallel><p:parallelItem role="primary" xml:lang="he">'
+                        + passage
+                        + "</p:parallelItem>"
+                        '<p:parallelItem role="parallel" xml:lang="en">'
+                        + passage
+                        + "</p:parallelItem></p:parallel>"
+                    )
+                xml = (
+                    '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+                    'xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">'
+                    "<tei:text><tei:body>" + body + "</tei:body></tei:text></tei:TEI>"
+                )
                 out = _transform(xml, layout="pairs")
-                for n in ('יא', 'טו', 'עו'):
-                    self.assertIn(r"\vno{\texthebrew{" + n + '}}', out)
-                    self.assertNotIn(r"\vno{" + n + '}', out)
-                for n in ('12', '76'):
-                    self.assertIn(r"\vno{" + n + '}', out)
+                for n in ("יא", "טו", "עו"):
+                    self.assertIn(r"\vno{\texthebrew{" + n + "}}", out)
+                    self.assertNotIn(r"\vno{" + n + "}", out)
+                for n in ("12", "76"):
+                    self.assertIn(r"\vno{" + n + "}", out)
                 self.assertIn(r"\textdir TLT\foreignlanguage{english}{#1}", out)
 
 
@@ -541,8 +576,11 @@ class TestParallelMapping(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml, layout="pages")
-        self.assertEqual(out.count(r"\begin{pages}"), 1,
-                         "all three blocks belong to a single \\Pages run")
+        self.assertEqual(
+            out.count(r"\begin{pages}"),
+            1,
+            "all three blocks belong to a single \\Pages run",
+        )
         self.assertIn("Two", out, "the nested transclusion's content must be typeset")
 
     def test_english_column_not_wrapped_in_hebrew_env(self):
@@ -552,7 +590,9 @@ class TestParallelMapping(unittest.TestCase):
         column by the mode="leaves" safety net, so Latin text rendered reversed.
         """
         out = _transform(self.XML, layout="pairs")
-        right = re.search(r"\\begin\{Rightside\}(.*?)\\end\{Rightside\}", out, re.DOTALL)
+        right = re.search(
+            r"\\begin\{Rightside\}(.*?)\\end\{Rightside\}", out, re.DOTALL
+        )
         self.assertIsNotNone(right)
         self.assertIn("In the beginning", right.group(1))
         self.assertNotIn(r"\begin{hebrew}", right.group(1))
@@ -578,7 +618,8 @@ class TestParallelMapping(unittest.TestCase):
         out = _transform(xml)
         self.assertIn(r"\InsertMark{OSbook}{\texthebrew{בראשית}}", out)
         self.assertIn(
-            r"\InsertMark{OSbookAlt}{{\textdir TLT\foreignlanguage{english}{GENESIS}}}", out
+            r"\InsertMark{OSbookAlt}{{\textdir TLT\foreignlanguage{english}{GENESIS}}}",
+            out,
         )
         self.assertIn(r"\InsertMark{OSheadAAlt}{", out)
 
@@ -644,10 +685,14 @@ class TestParallelMapping(unittest.TestCase):
         out = _transform(self.XML, layout="pairs")
         self.assertIn(
             r"\renewcommand*{\leftlinenum}{\hbox dir TLT to \z@"
-            r"{\hss\ledlinenum\kern\linenumsep}}", out)
+            r"{\hss\ledlinenum\kern\linenumsep}}",
+            out,
+        )
         self.assertIn(
             r"\renewcommand*{\rightlinenum}{\hbox dir TLT to \z@"
-            r"{\kern\linenumsep\ledlinenum\hss}}", out)
+            r"{\kern\linenumsep\ledlinenum\hss}}",
+            out,
+        )
         self.assertIn(r"\renewcommand*{\leftlinenumR}", out)
         self.assertIn(r"\renewcommand*{\rightlinenumR}", out)
 
@@ -696,7 +741,9 @@ class TestParallelMapping(unittest.TestCase):
 
     def test_column_order_swaps_streams(self):
         """primary_last puts the parallel (English) stream on the left."""
-        xml = self.XML.replace('column-order="primary_first"', 'column-order="primary_last"')
+        xml = self.XML.replace(
+            'column-order="primary_first"', 'column-order="primary_last"'
+        )
         out = _transform(xml)
         left_match = re.search(
             r"\\begin\{Leftside\}(.*?)\\end\{Leftside\}", out, re.DOTALL
@@ -764,7 +811,10 @@ class TestNotesMapping(unittest.TestCase):
         out = _transform(xml)
         # \edtext{\OSInterlinearNotemark}{... \Bfootnote{\OSFootnotemark ...}}: interlinear
         # serial mark + B-series footnote at page bottom (not an endnote after \pend).
-        self.assertIn(r"\leavevmode{\OSRTLfalse\edtext{\OSInterlinearNotemark{1}}{\Bfootnote{\OSNoteDirection{TLT}\OSFootnotemark{1}\notenote{", out)
+        self.assertIn(
+            r"\leavevmode{\OSRTLfalse\edtext{\OSInterlinearNotemark{1}}{\Bfootnote{\OSNoteDirection{TLT}\OSFootnotemark{1}\notenote{",
+            out,
+        )
         self.assertIn("commentary", out)
         self.assertNotIn(r"\footnote{", out)
 
@@ -816,7 +866,7 @@ class TestNotesMapping(unittest.TestCase):
         self.assertNotIn(r"\Bfootnote", out)
         # The macro is still defined in the preamble, which costs nothing; what
         # must be gone is every call to it.
-        body = out[out.index(r"\begin{document}"):]
+        body = out[out.index(r"\begin{document}") :]
         self.assertNotIn(r"\OSInterlinearNotemark", body)
 
     def test_note_marks_can_be_drawn_from_another_series(self):
@@ -842,9 +892,7 @@ class TestNotesMapping(unittest.TestCase):
     def test_the_symbol_series_repeats_once_it_runs_out(self):
         """Six symbols, then the same symbols doubled — how a printed apparatus
         has always done it."""
-        notes = "".join(
-            f'<tei:note>n{i}</tei:note>' for i in range(1, 9)
-        )
+        notes = "".join(f"<tei:note>n{i}</tei:note>" for i in range(1, 9))
         xml = f"""<?xml version="1.0" encoding="UTF-8"?>
         <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">
           <tei:text><tei:body><tei:p>
@@ -853,10 +901,16 @@ class TestNotesMapping(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml, **{"notes-mark": "symbol"})
         # Adjacent notes share one in-text mark; the apparatus retains each symbol.
-        self.assertIn(r"\textparagraph,\textasteriskcentered\textasteriskcentered,"
-                      r"\textdagger\textdagger}", out)
-        for mark in (r"\textparagraph", r"\textasteriskcentered\textasteriskcentered",
-                     r"\textdagger\textdagger"):
+        self.assertIn(
+            r"\textparagraph,\textasteriskcentered\textasteriskcentered,"
+            r"\textdagger\textdagger}",
+            out,
+        )
+        for mark in (
+            r"\textparagraph",
+            r"\textasteriskcentered\textasteriskcentered",
+            r"\textdagger\textdagger",
+        ):
             self.assertIn(r"\OSFootnotemark{" + mark + r"}\notenote{", out)
 
     def test_instruction_note_is_inline(self):
@@ -902,8 +956,7 @@ class TestNotesMapping(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml)
         definitions = [
-            line for line in out.splitlines()
-            if r"\newcommand{\OSInstruction" in line
+            line for line in out.splitlines() if r"\newcommand{\OSInstruction" in line
         ]
         self.assertEqual(2, len(definitions))
         for definition in definitions:
@@ -996,7 +1049,10 @@ class TestNotesMapping(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml)
-        self.assertIn(r"\leavevmode{\OSRTLfalse\edtext{\OSInterlinearNotemark{1}}{\Bfootnote{\OSNoteDirection{TLT}\OSFootnotemark{1}\notenote{", out)
+        self.assertIn(
+            r"\leavevmode{\OSRTLfalse\edtext{\OSInterlinearNotemark{1}}{\Bfootnote{\OSNoteDirection{TLT}\OSFootnotemark{1}\notenote{",
+            out,
+        )
         self.assertIn("English annotation", out)
         self.assertIn(r"{{\textdir TLT\foreignlanguage{english}{", out)
 
@@ -1034,7 +1090,9 @@ class TestNotesMapping(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml)
         self.assertEqual(out.count("Transcription uncertain."), 1)
-        self.assertEqual(out.count(r"\leavevmode{\OSRTLfalse\edtext{\OSInterlinearNotemark{1}"), 1)
+        self.assertEqual(
+            out.count(r"\leavevmode{\OSRTLfalse\edtext{\OSInterlinearNotemark{1}"), 1
+        )
 
     def test_two_body_editorial_notes_distinct_serials(self):
         xml = """<?xml version="1.0" encoding="UTF-8"?>
@@ -1053,8 +1111,11 @@ class TestNotesMapping(unittest.TestCase):
         self.assertEqual(out.count("Second"), 1)
 
     def test_adjacent_notes_share_one_readable_mark_and_keep_every_note(self):
-        for series, label in (("arabic", "1,2,3"), ("alpha", "a,b,c"),
-                              ("roman", "i,ii,iii")):
+        for series, label in (
+            ("arabic", "1,2,3"),
+            ("alpha", "a,b,c"),
+            ("roman", "i,ii,iii"),
+        ):
             with self.subTest(series=series):
                 xml = """<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
                   <tei:text><tei:body><tei:p>א<tei:note>First</tei:note>
@@ -1065,7 +1126,9 @@ class TestNotesMapping(unittest.TestCase):
                 self.assertIn(r"\OSInterlinearNotemark{" + label + "}", out)
                 for word in ("First", "Second", "Third", "Separate"):
                     self.assertEqual(out.count(word), 1)
-                self.assertEqual(len(re.findall(r"\\OSFootnotemark\{[^}]+\}\\notenote", out)), 4)
+                self.assertEqual(
+                    len(re.findall(r"\\OSFootnotemark\{[^}]+\}\\notenote", out)), 4
+                )
                 self.assertEqual(out.count(r"\OSInterlinearNotemark{}"), 2)
 
     def test_notes_in_flattened_wrappers_share_one_mark(self):
@@ -1110,8 +1173,10 @@ class TestNotesMapping(unittest.TestCase):
         out = _transform(xml)
         groups = re.findall(r"\\OSInterlinearNotemark\{([0-9]+,[0-9]+)\}", out)
         self.assertEqual(len(groups), 2)
-        self.assertEqual(sorted(int(n) for group in groups for n in group.split(',')), [1, 2, 3, 4])
-        for text in ('First', 'Second', 'Third', 'Fourth'):
+        self.assertEqual(
+            sorted(int(n) for group in groups for n in group.split(",")), [1, 2, 3, 4]
+        )
+        for text in ("First", "Second", "Third", "Fourth"):
             self.assertEqual(out.count(text), 1)
 
     def test_hoisted_heading_note_does_not_hide_body_note_mark(self):
@@ -1125,8 +1190,8 @@ class TestNotesMapping(unittest.TestCase):
         self.assertIn(r"\OSInterlinearNotemark{1}", out)
         self.assertIn(r"\OSInterlinearNotemark{2}", out)
         self.assertNotIn(r"\OSInterlinearNotemark{1,2}", out)
-        self.assertEqual(out.count('Heading note.'), 1)
-        self.assertEqual(out.count('Body note.'), 1)
+        self.assertEqual(out.count("Heading note."), 1)
+        self.assertEqual(out.count("Body note."), 1)
 
     def test_instruction_between_notes_does_not_merge_their_marks(self):
         xml = """<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
@@ -1177,7 +1242,9 @@ class TestNotesMapping(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml)
         left = re.search(r"\\begin\{Leftside\}(.*?)\\end\{Leftside\}", out, re.DOTALL)
-        right = re.search(r"\\begin\{Rightside\}(.*?)\\end\{Rightside\}", out, re.DOTALL)
+        right = re.search(
+            r"\\begin\{Rightside\}(.*?)\\end\{Rightside\}", out, re.DOTALL
+        )
         self.assertIsNotNone(left)
         self.assertIsNotNone(right)
         self.assertIn(r"\OSInterlinearNotemark{1}", left.group(1))
@@ -1203,7 +1270,10 @@ class TestNotesMapping(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml)
         self.assertIn(r"{{\textdir TLT\foreignlanguage{english}{English note}}}", out)
-        self.assertIn(r"{{\textdir TLT\foreignlanguage{english}{Inline English instruction}}}", out)
+        self.assertIn(
+            r"{{\textdir TLT\foreignlanguage{english}{Inline English instruction}}}",
+            out,
+        )
 
     def test_hebrew_note_wraps_embedded_latin_siglum(self):
         """MAM apparatus notes are Hebrew prose that embeds Latin manuscript
@@ -1223,7 +1293,9 @@ class TestNotesMapping(unittest.TestCase):
         self.assertIn(r"{{\textdir TLT\foreignlanguage{english}{EVR-II-B-8}}}", out)
         # The hyphen joining the Hebrew word to the siglum stays outside the
         # wrap; only the Latin/digit token itself is switched to LTR.
-        self.assertIn("פטרבורג-{{\\textdir TLT\\foreignlanguage{english}{EVR-II-B-8}}}", out)
+        self.assertIn(
+            "פטרבורג-{{\\textdir TLT\\foreignlanguage{english}{EVR-II-B-8}}}", out
+        )
 
     def test_pure_hebrew_note_has_no_spurious_latin_wrap(self):
         """Hebrew abbreviation punctuation (ASCII gershayim, e.g. מ""ג) must
@@ -1313,7 +1385,9 @@ class TestSourceWhitespaceIsNotAParagraphBreak(unittest.TestCase):
         body = self._document_body(out)
         self.assertIn(r"\instructionnote{", body)
         self.assertNotRegex(body, r"\n[ \t]*\n[ \t]*\\instructionnote")
-        self.assertRegex(body, r"\\notenote\{.*?\}{4,}\n\{\\OSKeepAttr=3\\relax \\instructionnote\{")
+        self.assertRegex(
+            body, r"\\notenote\{.*?\}{4,}\n\{\\OSKeepAttr=3\\relax \\instructionnote\{"
+        )
 
     def test_no_blank_line_survives_anywhere_in_a_stream(self):
         """The guard for the whole class, not just the note case."""
@@ -1377,7 +1451,7 @@ class TestSectionSeparator(unittest.TestCase):
         """Through a macro, so a settings file can change the mark and its
         appearance without the stylesheet knowing what either is."""
         out = _transform(self.XML)
-        body = out[out.index(r"\begin{document}"):]
+        body = out[out.index(r"\begin{document}") :]
         self.assertIn(r"\OSSectionSeparator", body)
 
     def test_the_default_macro_prints_what_it_always_printed(self):
@@ -1386,7 +1460,8 @@ class TestSectionSeparator(unittest.TestCase):
             r"\newcommand{\OSSectionSeparator}{\OSSectionSeparatorStyle{* * * *}}", out
         )
         self.assertIn(
-            r"\newcommand{\OSSectionSeparatorStyle}[1]{\begin{center}#1\end{center}}", out
+            r"\newcommand{\OSSectionSeparatorStyle}[1]{\begin{center}#1\end{center}}",
+            out,
         )
 
 
@@ -1856,7 +1931,9 @@ class TestConditionalRendering(unittest.TestCase):
         body = self._document_body(out)
         self.assertIn(r"\OSCondStartInline{}EXTRA\OSCondEndInline{} always after", body)
         self.assertEqual(body.count("During the Ten Days of Repentance, add:"), 1)
-        self.assertLess(body.index("During the Ten Days"), body.index(r"\OSCondStartInline{}"))
+        self.assertLess(
+            body.index("During the Ten Days"), body.index(r"\OSCondStartInline{}")
+        )
 
     def test_parallel_instruction_preserves_both_addition_brackets(self):
         out = self._transform_body(
@@ -1870,7 +1947,9 @@ class TestConditionalRendering(unittest.TestCase):
         body = self._document_body(out)
         self.assertIn(r"\OSCondStartInline{}לעלא\OSCondEndInline{} אחרי", body)
         self.assertEqual(body.count("During the Ten Days, add:"), 1)
-        self.assertLess(body.index("During the Ten Days"), body.index(r"\OSCondStartInline{}"))
+        self.assertLess(
+            body.index("During the Ten Days"), body.index(r"\OSCondStartInline{}")
+        )
 
     def test_conditional_macros_are_defined(self):
         out = self._transform_body(
@@ -2042,7 +2121,10 @@ class TestStructuralElements(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml)
-        self.assertIn(r"\InsertMark{OSbook}{{\textdir TLT\foreignlanguage{english}{Genesis}}}", out)
+        self.assertIn(
+            r"\InsertMark{OSbook}{{\textdir TLT\foreignlanguage{english}{Genesis}}}",
+            out,
+        )
 
     def test_non_book_div_head_records_no_book_mark(self):
         xml = """<?xml version="1.0" encoding="UTF-8"?>
@@ -2055,7 +2137,10 @@ class TestStructuralElements(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml)
-        self.assertIn(r"\InsertMark{OSheadA}{{\textdir TLT\foreignlanguage{english}{A Section}}}", out)
+        self.assertIn(
+            r"\InsertMark{OSheadA}{{\textdir TLT\foreignlanguage{english}{A Section}}}",
+            out,
+        )
         self.assertNotIn(r"\InsertMark{OSbook}", out)
 
     def test_heading_marks_follow_the_heading_level(self):
@@ -2068,11 +2153,18 @@ class TestStructuralElements(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml)
-        self.assertIn(r"\InsertMark{OSheadA}{{\textdir TLT\foreignlanguage{english}{Outer}}}", out)
-        self.assertIn(r"\InsertMark{OSheadB}{{\textdir TLT\foreignlanguage{english}{Inner}}}", out)
+        self.assertIn(
+            r"\InsertMark{OSheadA}{{\textdir TLT\foreignlanguage{english}{Outer}}}", out
+        )
+        self.assertIn(
+            r"\InsertMark{OSheadB}{{\textdir TLT\foreignlanguage{english}{Inner}}}", out
+        )
         # Every heading also records into the any-level class, which backs
         # the {section-title} code.
-        self.assertIn(r"\InsertMark{OSheadAny}{{\textdir TLT\foreignlanguage{english}{Inner}}}", out)
+        self.assertIn(
+            r"\InsertMark{OSheadAny}{{\textdir TLT\foreignlanguage{english}{Inner}}}",
+            out,
+        )
 
     def test_parenthesized_hebrew_heading_mark_is_one_run_without_the_rlm(self):
         """Split at its parentheses, the title set each parenthesis in its own LTR wrap,
@@ -2347,7 +2439,9 @@ class TestFrontMatter(unittest.TestCase):
         out = _transform(xml)
         page = out.split(r"\begin{titlepage}", 1)[1].split(r"\end{titlepage}", 1)[0]
         self.assertNotIn(r"\edtext", page)
-        self.assertIn(r"\begingroup\renewcommand{\thefootnote}{1}\footnote{\notenote{", page)
+        self.assertIn(
+            r"\begingroup\renewcommand{\thefootnote}{1}\footnote{\notenote{", page
+        )
         self.assertIn("A later printing.", page)
         # The serial counts the title-page note, so the next note is the second.
         front = out.split(r"\end{titlepage}", 1)[1]
@@ -2397,7 +2491,8 @@ class TestFrontMatter(unittest.TestCase):
         # or its Latin text would be laid out right to left.
         self.assertIn(r"\OSTitleMain{ההגדה לליל שמורים}", page)
         self.assertIn(
-            r"\OSImprintLine{{\textdir TLT\foreignlanguage{english}{Roedelheim,}}}", page
+            r"\OSImprintLine{{\textdir TLT\foreignlanguage{english}{Roedelheim,}}}",
+            page,
         )
 
     def test_imprint_parts_stay_inline_in_a_running_imprint(self):
@@ -2604,19 +2699,23 @@ class TestParshaMilestones(unittest.TestCase):
 
     def test_a_milestone_inside_a_paragraph_is_still_rendered(self):
         """The shape that happened to work before must keep working."""
-        body = self._document_body(self._transform_book(
-            """<tei:p><tei:milestone unit="verse" n="8"/>But Noah found grace.</tei:p>
+        body = self._document_body(
+            self._transform_book(
+                """<tei:p><tei:milestone unit="verse" n="8"/>But Noah found grace.</tei:p>
                <tei:p><tei:milestone unit="verse" n="9"/><tei:milestone unit="parsha"
                  n="Noach"/>These are the generations.</tei:p>"""
-        ))
+            )
+        )
         self.assertIn(r"\OSParsha{Noach}", body)
 
     def test_a_milestone_before_the_first_paragraph_is_rendered(self):
-        body = self._document_body(self._transform_book(
-            """<tei:head>GENESIS</tei:head>
+        body = self._document_body(
+            self._transform_book(
+                """<tei:head>GENESIS</tei:head>
                <tei:milestone unit="parsha" n="Bereshit"/>
                <tei:p><tei:milestone unit="verse" n="1"/>In the beginning.</tei:p>"""
-        ))
+            )
+        )
         self.assertIn(r"\OSParsha{Bereshit}", body)
 
     def test_the_name_runs_in_with_the_verse_it_opens(self):
@@ -2642,12 +2741,15 @@ class TestParshaMilestones(unittest.TestCase):
 
     def test_a_hebrew_name_gets_a_direction_wrapper(self):
         """Parsha names are Hebrew in an otherwise LTR stream and would render reversed."""
-        body = self._document_body(self._transform_book(
-            """<tei:p><tei:milestone unit="verse" n="8"/>But Noah found grace.</tei:p>
+        body = self._document_body(
+            self._transform_book(
+                """<tei:p><tei:milestone unit="verse" n="8"/>But Noah found grace.</tei:p>
                <tei:milestone unit="parsha" n="נֹח"/>
                <tei:p><tei:milestone unit="verse" n="9"/>These are the generations.</tei:p>"""
-        ))
+            )
+        )
         self.assertIn("\\OSParsha{\\texthebrew{נֹח}}", body)
+
 
 class TestEditionColophons(unittest.TestCase):
     """A digital edition's colophon divisions are set after the book's own colophon and
@@ -2664,11 +2766,16 @@ class TestEditionColophons(unittest.TestCase):
 
         root = etree.fromstring(self.XML)
         relocate_colophons(root)
-        out = _transform(etree.tostring(root, encoding="unicode"),
-                         **{"additional-postamble": "OSPOSTAMBLE", "back-notice": "OSBACKNOTICE"})
+        out = _transform(
+            etree.tostring(root, encoding="unicode"),
+            **{"additional-postamble": "OSPOSTAMBLE", "back-notice": "OSBACKNOTICE"},
+        )
         preface, body = out.index("A printed preface."), out.index("In the beginning.")
-        postamble, colophon, back = (out.index("OSPOSTAMBLE"), out.index("First published in 1842."),
-                                     out.index("OSBACKNOTICE"))
+        postamble, colophon, back = (
+            out.index("OSPOSTAMBLE"),
+            out.index("First published in 1842."),
+            out.index("OSBACKNOTICE"),
+        )
         self.assertLess(preface, body)
         self.assertLess(body, postamble)
         self.assertLess(postamble, colophon)
@@ -2680,58 +2787,73 @@ class TestEditionColophons(unittest.TestCase):
         lost."""
         from opensiddur.exporter.cli_common import relocate_colophons
 
-        xml = self.XML.replace("First published in 1842.",
-                               "First published in 1842.<tei:note>A remark.</tei:note>")
+        xml = self.XML.replace(
+            "First published in 1842.",
+            "First published in 1842.<tei:note>A remark.</tei:note>",
+        )
         root = etree.fromstring(xml)
         relocate_colophons(root)
-        out = _transform(etree.tostring(root, encoding="unicode"), **{"notes-placement": "endnote"})
-        self.assertIn("\\Bfootnote", out[out.index("First published in 1842."):])
-
-
+        out = _transform(
+            etree.tostring(root, encoding="unicode"), **{"notes-placement": "endnote"}
+        )
+        self.assertIn("\\Bfootnote", out[out.index("First published in 1842.") :])
 
 
 class TestRunInRubricTrailingSpace(unittest.TestCase):
     def test_inline_label_separates_following_word_and_segment(self):
-        for kind in ('instruction', 'description'):
-            for following in ('word', '<tei:seg>word</tei:seg>'):
+        for kind in ("instruction", "description"):
+            for following in ("word", "<tei:seg>word</tei:seg>"):
                 with self.subTest(kind=kind, following=following):
-                    xml = ('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en">'
-                           '<tei:text><tei:body><tei:p>'
-                           f'<tei:note type="{kind}">Reader</tei:note>{following}'
-                           '</tei:p></tei:body></tei:text></tei:TEI>')
+                    xml = (
+                        '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en">'
+                        "<tei:text><tei:body><tei:p>"
+                        f'<tei:note type="{kind}">Reader</tei:note>{following}'
+                        "</tei:p></tei:body></tei:text></tei:TEI>"
+                    )
                     self.assertRegex(_transform(xml), r"Reader\}+(?:\\ )word")
 
     def test_hebrew_role_label_separates_wrapped_prayer_word(self):
-        xml = ('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">'
-               '<tei:text><tei:body><tei:p><tei:seg>תפלה </tei:seg>'
-               '<tei:note type="description">הש״ץ בקול</tei:note>'
-               '<tei:seg>כֹּהֲנִים</tei:seg></tei:p></tei:body></tei:text></tei:TEI>')
-        self.assertIn('}\\ כֹּהֲנִים', _transform(xml))
+        xml = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">'
+            "<tei:text><tei:body><tei:p><tei:seg>תפלה </tei:seg>"
+            '<tei:note type="description">הש״ץ בקול</tei:note>'
+            "<tei:seg>כֹּהֲנִים</tei:seg></tei:p></tei:body></tei:text></tei:TEI>"
+        )
+        self.assertIn("}\\ כֹּהֲנִים", _transform(xml))
 
     def test_parallel_copy_preserves_the_trailing_boundary(self):
-        for tail, expected in [('<tei:seg>בָּרוּךְ</tei:seg>', r'\ בָּרוּךְ'),
-                               (' בָּרוּךְ', ' בָּרוּךְ'), (':', ':')]:
+        for tail, expected in [
+            ("<tei:seg>בָּרוּךְ</tei:seg>", r"\ בָּרוּךְ"),
+            (" בָּרוּךְ", " בָּרוּךְ"),
+            (":", ":"),
+        ]:
             with self.subTest(tail=tail):
-                xml = ('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
-                       'xmlns:p="http://jewishliturgy.org/ns/processing">'
-                       '<tei:text><tei:body><p:parallel>'
-                       '<p:parallelItem role="primary" xml:lang="he"><tei:p>'
-                       '<tei:note type="description">מסיים</tei:note>' + tail +
-                       '</tei:p></p:parallelItem>'
-                       '<p:parallelItem role="parallel" xml:lang="en"><tei:p>Blessed</tei:p>'
-                       '</p:parallelItem></p:parallel></tei:body></tei:text></tei:TEI>')
+                xml = (
+                    '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+                    'xmlns:p="http://jewishliturgy.org/ns/processing">'
+                    "<tei:text><tei:body><p:parallel>"
+                    '<p:parallelItem role="primary" xml:lang="he"><tei:p>'
+                    '<tei:note type="description">מסיים</tei:note>'
+                    + tail
+                    + "</tei:p></p:parallelItem>"
+                    '<p:parallelItem role="parallel" xml:lang="en"><tei:p>Blessed</tei:p>'
+                    "</p:parallelItem></p:parallel></tei:body></tei:text></tei:TEI>"
+                )
                 out = _transform(xml)
-                self.assertRegex(out, r'מסיים\}+' + re.escape(expected))
+                self.assertRegex(out, r"מסיים\}+" + re.escape(expected))
 
     def test_existing_space_and_following_punctuation_are_not_changed(self):
-        for tail in (' word', ':'):
+        for tail in (" word", ":"):
             with self.subTest(tail=tail):
-                xml = ('<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en">'
-                       '<tei:text><tei:body><tei:p><tei:note type="instruction">Reader</tei:note>'
-                       f'{tail}</tei:p></tei:body></tei:text></tei:TEI>')
+                xml = (
+                    '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en">'
+                    '<tei:text><tei:body><tei:p><tei:note type="instruction">Reader</tei:note>'
+                    f"{tail}</tei:p></tei:body></tei:text></tei:TEI>"
+                )
                 output = _transform(xml)
                 self.assertRegex(output, r"Reader\}+" + re.escape(tail))
                 self.assertNotRegex(output, r"Reader\}+(?:\\ )" + re.escape(tail))
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -2789,7 +2911,7 @@ class TestReadingDivisions(unittest.TestCase):
         body = self._body(out)
         marker = body.index(r"\OSaliyah{")
         # No paragraph is closed and reopened around the marker.
-        self.assertNotIn(r"\pend", body[max(0, marker - 120):marker])
+        self.assertNotIn(r"\pend", body[max(0, marker - 120) : marker])
 
     def test_markers_keep_pstart_counts_equal_for_parallel_text(self):
         """reledpar pairs columns by \\pstart count, so a marker on one side only must not
@@ -2802,7 +2924,8 @@ class TestReadingDivisions(unittest.TestCase):
                unit="aliyah.annual" n="ראשון"/>a</tei:p>"""
         )
         self.assertEqual(
-            self._body(without).count(r"\pstart"), self._body(with_marker).count(r"\pstart")
+            self._body(without).count(r"\pstart"),
+            self._body(with_marker).count(r"\pstart"),
         )
         self.assertEqual(
             self._body(without).count(r"\pend"), self._body(with_marker).count(r"\pend")
@@ -2915,7 +3038,8 @@ class TestCitationMilestone(unittest.TestCase):
         )
         body = self._body(out)
         self.assertIn(
-            r"{\textdir TLT\foreignlanguage{english}{34:8–34:22; 33:25–33:26}}", body,
+            r"{\textdir TLT\foreignlanguage{english}{34:8–34:22; 33:25–33:26}}",
+            body,
         )
 
     def test_a_book_change_still_gets_its_own_wrap(self):
@@ -2986,42 +3110,42 @@ class TestEmptyNumberedStreams(unittest.TestCase):
 
     def test_structural_only_streams_do_not_start_numbering(self):
         for content in (
-            '<tei:div>\n  </tei:div>',
-            '<tei:p/>',
+            "<tei:div>\n  </tei:div>",
+            "<tei:p/>",
             '<tei:p><tei:milestone unit="prayer"/></tei:p>',
             '<tei:p><tei:milestone unit="edition-verse" n="14"/></tei:p>',
         ):
-            for lang in ('he', 'en'):
+            for lang in ("he", "en"):
                 with self.subTest(content=content, lang=lang):
                     out = _transform(f'''<tei:TEI
                         xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="{lang}">
                         <tei:text><tei:body>{content}</tei:body></tei:text>
-                        </tei:TEI>''').split(r'\begin{document}')[1]
-                    self.assertNotIn(r'\beginnumbering', out)
-                    self.assertNotIn(r'\endnumbering', out)
+                        </tei:TEI>''').split(r"\begin{document}")[1]
+                    self.assertNotIn(r"\beginnumbering", out)
+                    self.assertNotIn(r"\endnumbering", out)
 
     def test_separator_only_stream_keeps_the_separator_without_numbering(self):
-        out = _transform('''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">
+        out = _transform("""<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">
             <tei:text><tei:body><tei:milestone unit="section" rend="****"/>
-            </tei:body></tei:text></tei:TEI>''').split(r'\begin{document}')[1]
-        self.assertIn(r'\OSSectionSeparator', out)
-        self.assertNotIn(r'\beginnumbering', out)
+            </tei:body></tei:text></tei:TEI>""").split(r"\begin{document}")[1]
+        self.assertIn(r"\OSSectionSeparator", out)
+        self.assertNotIn(r"\beginnumbering", out)
 
     def test_structural_div_between_transclusions_keeps_both_parallel_texts(self):
-        block = '''<p:transclude><p:parallel column-order="primary_first">
+        block = """<p:transclude><p:parallel column-order="primary_first">
             <p:parallelItem role="primary" xml:lang="he"><tei:p>שלום</tei:p></p:parallelItem>
             <p:parallelItem role="parallel" xml:lang="en"><tei:p>Hello</tei:p></p:parallelItem>
-            </p:parallel></p:transclude>'''
-        out = _transform(f'''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
+            </p:parallel></p:transclude>"""
+        out = _transform(f"""<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
             xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
             <tei:text><tei:body>{block}<tei:div p:part="last">\n  </tei:div>{block}
-            </tei:body></tei:text></tei:TEI>''').split(r'\begin{document}')[1]
-        sections = re.findall(r'\\beginnumbering(.*?)\\endnumbering', out, re.S)
+            </tei:body></tei:text></tei:TEI>""").split(r"\begin{document}")[1]
+        sections = re.findall(r"\\beginnumbering(.*?)\\endnumbering", out, re.S)
         self.assertEqual(len(sections), 4)
         for section in sections:
-            self.assertIn(r'\pstart', section)
-        self.assertEqual(out.count('שלום'), 2)
-        self.assertEqual(out.count('Hello'), 2)
+            self.assertIn(r"\pstart", section)
+        self.assertEqual(out.count("שלום"), 2)
+        self.assertEqual(out.count("Hello"), 2)
 
 
 class TestUnrenderedMilestones(unittest.TestCase):
@@ -3053,7 +3177,6 @@ class TestUnrenderedMilestones(unittest.TestCase):
 
     def test_an_edition_verse_prints_nothing(self):
         self.assertNotIn("14", _transform(self.XML).split("begin{document}")[1])
-
 
 
 class TestMultilingualBookmarks(unittest.TestCase):
@@ -3088,9 +3211,13 @@ class TestMultilingualBookmarks(unittest.TestCase):
                     break
                 depth -= 1
         title = after[:end]
-        return (title.replace("{\\textdir TLT\\foreignlanguage{english}{", "")
-                     .replace("\\texthebrew", "")
-                     .replace("{", "").replace("}", "").strip())
+        return (
+            title.replace("{\\textdir TLT\\foreignlanguage{english}{", "")
+            .replace("\\texthebrew", "")
+            .replace("{", "")
+            .replace("}", "")
+            .strip()
+        )
 
     PARALLEL = """<?xml version="1.0" encoding="UTF-8"?>
         <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
@@ -3177,8 +3304,9 @@ class TestMultilingualBookmarks(unittest.TestCase):
     def test_identical_titles_are_not_doubled_in_one_entry(self):
         """Birnbaum heads his Hebrew and English pages alike, so combining would
         otherwise read "SHEMONEH ESREH · SHEMONEH ESREH"."""
-        xml = self.PARALLEL.replace("<tei:head>Grace after Meals</tei:head>",
-                                    "<tei:head>ברך</tei:head>")
+        xml = self.PARALLEL.replace(
+            "<tei:head>Grace after Meals</tei:head>", "<tei:head>ברך</tei:head>"
+        )
         out = _transform(xml)
         self.assertEqual(1, out.count(r"\addcontentsline"))
         self.assertEqual("ברך", self._outline_entry(out))
@@ -3296,8 +3424,10 @@ class TestMultilingualBookmarks(unittest.TestCase):
             </tei:div>
           </tei:body></tei:text>
         </tei:TEI>"""
-        for encoding, xml in (("two heads in one div", single),
-                              ("two parallel columns", self.PARALLEL)):
+        for encoding, xml in (
+            ("two heads in one div", single),
+            ("two parallel columns", self.PARALLEL),
+        ):
             for mode in ("combined", "primary", "alt"):
                 with self.subTest(encoding=encoding, mode=mode):
                     out = _transform(xml, **{"bookmarks-from": mode})
@@ -3357,8 +3487,9 @@ class TestParallelHeadings(unittest.TestCase):
         return "".join(out_chars)
 
     @staticmethod
-    def _parallel_langs(primary_title: str, alt_title: str, *,
-                        primary: str, parallel: str) -> str:
+    def _parallel_langs(
+        primary_title: str, alt_title: str, *, primary: str, parallel: str
+    ) -> str:
         """`_parallel` with the two columns' languages chosen, for the direction tests."""
         body = {"he": "שלום", "en": "Hello"}
         return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -3391,9 +3522,14 @@ class TestParallelHeadings(unittest.TestCase):
 
     def test_single_spine_translated_heading_keeps_its_whole_direction(self):
         for primary, secondary, first, second, wrapper in (
-            ('he', 'en', 'כותרת עברית', 'A translated title',
-             r'{\textdir TLT\foreignlanguage{english}{'),
-            ('en', 'he', 'A source title', 'כותרת עברית', r'\texthebrew{'),
+            (
+                "he",
+                "en",
+                "כותרת עברית",
+                "A translated title",
+                r"{\textdir TLT\foreignlanguage{english}{",
+            ),
+            ("en", "he", "A source title", "כותרת עברית", r"\texthebrew{"),
         ):
             with self.subTest(primary=primary):
                 xml = f'''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="{primary}">
@@ -3422,14 +3558,17 @@ class TestParallelHeadings(unittest.TestCase):
         for titles in ((self.SAME, self.SAME), (self.SAME, self.OTHER)):
             for mode in ("primary", "alt"):
                 with self.subTest(titles=titles, mode=mode):
-                    out = _transform(self._parallel(*titles),
-                                     **{"headings-from": mode})
+                    out = _transform(self._parallel(*titles), **{"headings-from": mode})
                     self.assertEqual(1, out.count(r"\OSheadA{"))
 
     def test_from_alt_sets_the_second_columns_title(self):
-        out = _transform(self._parallel(self.SAME, self.OTHER),
-                         **{"headings-from": "alt"})
-        self.assertIn(rf"\OSheadA{{{{\textdir TLT\foreignlanguage{{english}}{{{self.OTHER}}}}}}}", out)
+        out = _transform(
+            self._parallel(self.SAME, self.OTHER), **{"headings-from": "alt"}
+        )
+        self.assertIn(
+            rf"\OSheadA{{{{\textdir TLT\foreignlanguage{{english}}{{{self.OTHER}}}}}}}",
+            out,
+        )
 
     def test_a_suppressed_heading_keeps_its_paragraph(self):
         """reledpar pairs the columns by counting \\pstart, so a suppressed heading must
@@ -3438,8 +3577,7 @@ class TestParallelHeadings(unittest.TestCase):
         for titles in ((self.SAME, self.SAME), (self.SAME, self.OTHER)):
             for mode in ("combined", "primary", "alt"):
                 with self.subTest(titles=titles, mode=mode):
-                    out = _transform(self._parallel(*titles),
-                                     **{"headings-from": mode})
+                    out = _transform(self._parallel(*titles), **{"headings-from": mode})
                     left, right = self._pstarts(out)
                     self.assertEqual(left, right)
                     self.assertIsNone(re.search(r"\\pstart\s*\\pend", out))
@@ -3486,8 +3624,9 @@ class TestParallelHeadings(unittest.TestCase):
         self.assertLess(out.index(r"\addcontentsline"), out.index(r"\begin{Leftside}"))
 
     def test_headings_stay_in_their_columns_only_under_both(self):
-        out = _transform(self._parallel(self.SAME, self.OTHER),
-                         **{"headings-from": "both"})
+        out = _transform(
+            self._parallel(self.SAME, self.OTHER), **{"headings-from": "both"}
+        )
         left = out.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[0]
         right = out.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
         self.assertIn(r"\OSheadA{", left)
@@ -3500,10 +3639,10 @@ class TestParallelHeadings(unittest.TestCase):
         for titles in ((self.SAME, self.SAME), (self.SAME, self.OTHER)):
             for mode in ("combined", "primary", "alt"):
                 with self.subTest(titles=titles, mode=mode):
-                    out = _transform(self._parallel(*titles),
-                                     **{"headings-from": mode})
-                    self.assertLess(out.index(r"\OSheadA{"),
-                                    out.index(r"\begin{Leftside}"))
+                    out = _transform(self._parallel(*titles), **{"headings-from": mode})
+                    self.assertLess(
+                        out.index(r"\OSheadA{"), out.index(r"\begin{Leftside}")
+                    )
 
     def test_both_keeps_a_heading_in_each_column(self):
         """The one mode that does not span. Where there really are two headings, each
@@ -3518,8 +3657,9 @@ class TestParallelHeadings(unittest.TestCase):
 
     def test_both_does_not_deduplicate(self):
         """'both' means both, even where the two columns say the same thing."""
-        out = _transform(self._parallel(self.SAME, self.SAME),
-                         **{"headings-from": "both"})
+        out = _transform(
+            self._parallel(self.SAME, self.SAME), **{"headings-from": "both"}
+        )
         self.assertEqual(2, out.count(r"\OSheadA{"))
 
     def test_facing_pages_set_nothing_across_the_spread(self):
@@ -3528,9 +3668,14 @@ class TestParallelHeadings(unittest.TestCase):
         for titles in ((self.SAME, self.SAME), (self.SAME, self.OTHER)):
             for mode in ("combined", "primary", "alt", "both"):
                 with self.subTest(titles=titles, mode=mode):
-                    out = _transform(self._parallel(*titles), layout="pages",
-                                     **{"headings-from": mode})
-                    before = out.split(r"\begin{document}")[1].split(r"\begin{pages}")[0]
+                    out = _transform(
+                        self._parallel(*titles),
+                        layout="pages",
+                        **{"headings-from": mode},
+                    )
+                    before = out.split(r"\begin{document}")[1].split(r"\begin{pages}")[
+                        0
+                    ]
                     self.assertNotIn(r"\OSheadA{", before)
                     self.assertNotIn(r"\OSheadTranslation{", out)
 
@@ -3548,8 +3693,11 @@ class TestParallelHeadings(unittest.TestCase):
     def test_on_facing_pages_primary_and_alt_still_name_one_page(self):
         for mode, sets_left in (("primary", True), ("alt", False)):
             with self.subTest(mode=mode):
-                out = _transform(self._parallel(self.SAME, self.OTHER), layout="pages",
-                                 **{"headings-from": mode})
+                out = _transform(
+                    self._parallel(self.SAME, self.OTHER),
+                    layout="pages",
+                    **{"headings-from": mode},
+                )
                 left = out.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[0]
                 right = out.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
                 self.assertEqual(sets_left, r"\OSheadA{" in left)
@@ -3571,8 +3719,11 @@ class TestParallelHeadings(unittest.TestCase):
     def test_facing_pages_write_one_outline_entry(self):
         for mode in ("combined", "primary", "alt", "both"):
             with self.subTest(mode=mode):
-                out = _transform(self._parallel(self.SAME, self.OTHER), layout="pages",
-                                 **{"headings-from": mode})
+                out = _transform(
+                    self._parallel(self.SAME, self.OTHER),
+                    layout="pages",
+                    **{"headings-from": mode},
+                )
                 self.assertEqual(1, out.count(r"\addcontentsline"))
 
     def test_facing_pages_keep_a_new_section_in_the_same_run(self):
@@ -3599,8 +3750,9 @@ class TestParallelHeadings(unittest.TestCase):
 
         The text being present proves nothing here — it was present, and reversed. What
         has to be asserted is the direction wrapper around it."""
-        out = _transform(self._parallel_langs(self.SAME, self.OTHER,
-                                              primary="he", parallel="en"))
+        out = _transform(
+            self._parallel_langs(self.SAME, self.OTHER, primary="he", parallel="en")
+        )
         translation = self._translation_arg(out)
         self.assertIn(r"\textdir TLT", translation)
         self.assertIn(r"\foreignlanguage{english}", translation)
@@ -3633,14 +3785,17 @@ class TestParallelHeadings(unittest.TestCase):
         </tei:TEI>""")
         translation = self._translation_arg(out)
         self.assertNotIn(r"\texthebrew", translation)
-        self.assertIn(r"{\textdir TLT\foreignlanguage{english}{Blessing After Meals}}",
-                      translation)
+        self.assertIn(
+            r"{\textdir TLT\foreignlanguage{english}{Blessing After Meals}}",
+            translation,
+        )
 
     def test_a_facing_hebrew_title_under_a_latin_one_is_wrapped_too(self):
         """The same requirement the other way round: the wrapper follows the title's own
         language, not the language of the heading it is set beneath."""
-        out = _transform(self._parallel_langs("MORNING PRAYER", "שחרית",
-                                              primary="en", parallel="he"))
+        out = _transform(
+            self._parallel_langs("MORNING PRAYER", "שחרית", primary="en", parallel="he")
+        )
         translation = self._translation_arg(out)
         self.assertIn(r"\texthebrew{", translation)
 
@@ -3649,8 +3804,11 @@ class TestParallelHeadings(unittest.TestCase):
         usually the head's own tei:div or its column. Where nothing on the way up declares
         one at all, the title is treated as Latin. Asserted as the shape of the fallback,
         not a case the projects rely on: their unit files all declare a language."""
-        out = _transform(self._parallel(self.SAME, self.OTHER).replace(
-            ' xml:lang="he"', "").replace(' xml:lang="en"', ""))
+        out = _transform(
+            self._parallel(self.SAME, self.OTHER)
+            .replace(' xml:lang="he"', "")
+            .replace(' xml:lang="en"', "")
+        )
         translation = self._translation_arg(out)
         self.assertIn(r"\foreignlanguage{english}", translation)
 
@@ -3658,8 +3816,7 @@ class TestParallelHeadings(unittest.TestCase):
         for titles in ((self.SAME, self.SAME), (self.SAME, self.OTHER)):
             for mode in ("combined", "primary", "alt", "both"):
                 with self.subTest(titles=titles, mode=mode):
-                    out = _transform(self._parallel(*titles),
-                                     **{"headings-from": mode})
+                    out = _transform(self._parallel(*titles), **{"headings-from": mode})
                     self.assertEqual(1, out.count(r"\addcontentsline"))
 
     def test_a_spanning_heading_is_centred_on_the_measure(self):
@@ -3673,8 +3830,11 @@ class TestParallelHeadings(unittest.TestCase):
         self.assertIn(r"{\parfillskip=0pt\interlinepenalty=10000\relax", spanning)
         # The group closes with \par, so the setting cannot leak into what follows.
         self.assertIn(r"\par}", spanning)
-        self.assertLess(spanning.index(r"{\parfillskip=0pt\interlinepenalty=10000\relax"),
-                        spanning.index(r"\OSheadA{"))
+        self.assertLess(
+            spanning.index(r"{\parfillskip=0pt\interlinepenalty=10000\relax"),
+            spanning.index(r"\OSheadA{"),
+        )
+
 
 class TestParallelInstructions(unittest.TestCase):
     """A rubric both columns give is one rubric printed twice.
@@ -3715,6 +3875,7 @@ class TestParallelInstructions(unittest.TestCase):
     def _counts(cls, out: str) -> tuple:
         def n(s):
             return sum(s.count(m) for m in cls.MACROS)
+
         left = out.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[0]
         right = out.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
         return n(left), n(right)
@@ -3722,12 +3883,26 @@ class TestParallelInstructions(unittest.TestCase):
     def test_the_same_rubric_in_both_columns_is_set_once(self):
         """Birnbaum prints his rubrics in English on both sides of the opening, so both
         columns carried the same sentence and the reader saw it twice."""
-        self.assertEqual((1, 0), self._counts(_transform(
-            self._parallel(self.SAME, self.SAME), **{"instructions-from": "combined"})))
+        self.assertEqual(
+            (1, 0),
+            self._counts(
+                _transform(
+                    self._parallel(self.SAME, self.SAME),
+                    **{"instructions-from": "combined"},
+                )
+            ),
+        )
 
     def test_rubrics_that_differ_are_both_set(self):
-        self.assertEqual((1, 1), self._counts(_transform(
-            self._parallel(self.SAME, self.OTHER), **{"instructions-from": "combined"})))
+        self.assertEqual(
+            (1, 1),
+            self._counts(
+                _transform(
+                    self._parallel(self.SAME, self.OTHER),
+                    **{"instructions-from": "combined"},
+                )
+            ),
+        )
 
     def test_naming_a_column_takes_that_column_whether_or_not_they_differ(self):
         """'primary' and 'alt' name a column and mean it — unlike 'combined', which only
@@ -3736,33 +3911,47 @@ class TestParallelInstructions(unittest.TestCase):
             with self.subTest(titles=titles):
                 self.assertEqual(
                     (1, 0),
-                    self._counts(_transform(self._parallel(*titles),
-                                            **{"instructions-from": "primary"})))
+                    self._counts(
+                        _transform(
+                            self._parallel(*titles), **{"instructions-from": "primary"}
+                        )
+                    ),
+                )
                 self.assertEqual(
                     (0, 1),
-                    self._counts(_transform(self._parallel(*titles),
-                                            **{"instructions-from": "alt"})))
+                    self._counts(
+                        _transform(
+                            self._parallel(*titles), **{"instructions-from": "alt"}
+                        )
+                    ),
+                )
 
     def test_both_is_the_default(self):
         """Deduplicating a rubric the columns are not aligned on loses it for one
         column's reader; keeping both merely repeats it."""
-        self.assertEqual((1, 1), self._counts(_transform(
-            self._parallel(self.SAME, self.SAME))))
+        self.assertEqual(
+            (1, 1), self._counts(_transform(self._parallel(self.SAME, self.SAME)))
+        )
 
     def test_both_keeps_every_rubric_where_it_is(self):
         for titles in ((self.SAME, self.SAME), (self.SAME, self.OTHER)):
             with self.subTest(titles=titles):
                 self.assertEqual(
                     (1, 1),
-                    self._counts(_transform(self._parallel(*titles),
-                                            **{"instructions-from": "both"})))
+                    self._counts(
+                        _transform(
+                            self._parallel(*titles), **{"instructions-from": "both"}
+                        )
+                    ),
+                )
 
     def test_block_rubrics_start_following_text_on_a_new_line_in_both_columns(self):
         out = _transform(self._parallel(self.SAME, self.SAME))
         for side in ("Leftside", "Rightside"):
             with self.subTest(side=side):
                 stream = out.split(r"\begin{" + side + "}")[1].split(
-                    r"\end{" + side + "}")[0]
+                    r"\end{" + side + "}"
+                )[0]
                 self.assertIn(r"\OSInstructionBlock{", stream)
                 self.assertNotIn(r"\instructionnote{", stream)
 
@@ -3770,24 +3959,29 @@ class TestParallelInstructions(unittest.TestCase):
         xml = self._parallel(self.SAME, self.SAME).replace(
             'xmlns:p="http://jewishliturgy.org/ns/processing"',
             'xmlns:p="http://jewishliturgy.org/ns/processing" '
-            'xmlns:j="http://jewishliturgy.org/ns/jlptei/2"')
-        xml = xml.replace('<tei:note type="instruction"',
-                          '<j:conditional><tei:note type="instruction"').replace(
-                              '</tei:note>', '</tei:note></j:conditional>')
+            'xmlns:j="http://jewishliturgy.org/ns/jlptei/2"',
+        )
+        xml = xml.replace(
+            '<tei:note type="instruction"',
+            '<j:conditional><tei:note type="instruction"',
+        ).replace("</tei:note>", "</tei:note></j:conditional>")
         out = _transform(xml)
         for side in ("Leftside", "Rightside"):
             with self.subTest(side=side):
                 stream = out.split(r"\begin{" + side + "}")[1].split(
-                    r"\end{" + side + "}")[0]
+                    r"\end{" + side + "}"
+                )[0]
                 self.assertIn(r"\OSInstructionBlock{", stream)
                 self.assertNotIn(r"\instructionnote{", stream)
 
     def test_a_kept_rubric_stays_in_its_column(self):
         """Unlike a heading, which is hoisted out of the columns entirely."""
-        out = _transform(self._parallel(self.SAME, self.SAME),
-                         **{"instructions-from": "combined"})
-        self.assertGreater(out.index(r"\OSInstructionBlock{"),
-                           out.index(r"\begin{Leftside}"))
+        out = _transform(
+            self._parallel(self.SAME, self.SAME), **{"instructions-from": "combined"}
+        )
+        self.assertGreater(
+            out.index(r"\OSInstructionBlock{"), out.index(r"\begin{Leftside}")
+        )
 
     def test_a_single_language_document_is_unaffected(self):
         xml = """<?xml version="1.0" encoding="UTF-8"?>
@@ -3861,32 +4055,40 @@ class TestParallelParagraphSpacing(unittest.TestCase):
             self.assertNotRegex(side, r"\\OSKeepSep\\par\s*\\pend")
 
     def test_trailing_marker_only_split_paragraph_adds_no_blank_line(self):
-        primary = ('<tei:p p:part="last">שלום</tei:p><tei:p p:part="first">'
-                   '<tei:milestone unit="verse"/><tei:milestone unit="chapter"/>'
-                   '<tei:milestone unit="chapter" n="55"/></tei:p>')
-        alternate = primary.replace('שלום', 'Hello')
+        primary = (
+            '<tei:p p:part="last">שלום</tei:p><tei:p p:part="first">'
+            '<tei:milestone unit="verse"/><tei:milestone unit="chapter"/>'
+            '<tei:milestone unit="chapter" n="55"/></tei:p>'
+        )
+        alternate = primary.replace("שלום", "Hello")
         out = _transform(self._parallel(primary, alternate), layout="pairs")
         for side in self._sides(out):
             self.assertNotIn(r"\OSKeepSep", side)
             self.assertIn(r"\InsertMark{OSchapter}", side)
-            self.assertIn('55', side)
+            self.assertIn("55", side)
 
     def test_marker_tail_lookahead_stops_at_next_parallel_row(self):
-        first = ('<tei:p p:part="last">Hello</tei:p><tei:p p:part="first">'
-                 '<tei:milestone unit="verse"/><tei:milestone unit="chapter" n="55"/></tei:p>')
+        first = (
+            '<tei:p p:part="last">Hello</tei:p><tei:p p:part="first">'
+            '<tei:milestone unit="verse"/><tei:milestone unit="chapter" n="55"/></tei:p>'
+        )
         xml = self._parallel(first, first)
-        next_row = ('<p:parallel><p:parallelItem role="primary" xml:lang="he"><tei:p>Next</tei:p></p:parallelItem>'
-                    '<p:parallelItem role="parallel" xml:lang="en"><tei:p>Next</tei:p></p:parallelItem></p:parallel>')
-        xml = xml.replace('</tei:body>', next_row+'</tei:body>')
+        next_row = (
+            '<p:parallel><p:parallelItem role="primary" xml:lang="he"><tei:p>Next</tei:p></p:parallelItem>'
+            '<p:parallelItem role="parallel" xml:lang="en"><tei:p>Next</tei:p></p:parallelItem></p:parallel>'
+        )
+        xml = xml.replace("</tei:body>", next_row + "</tei:body>")
         out = _transform(xml, layout="pairs")
         for side in self._sides(out):
             self.assertNotIn(r"\OSKeepSep", side)
-        self.assertIn('Hello', out)
-        self.assertIn('Next', out)
+        self.assertIn("Hello", out)
+        self.assertIn("Next", out)
 
     def test_a_real_paragraph_after_marker_prefix_keeps_its_separator(self):
-        primary = ('<tei:p>שלום</tei:p><tei:p><tei:milestone unit="chapter" n="55"/>'
-                   'עולם</tei:p>')
+        primary = (
+            '<tei:p>שלום</tei:p><tei:p><tei:milestone unit="chapter" n="55"/>'
+            "עולם</tei:p>"
+        )
         out = _transform(self._parallel(primary, primary), layout="pairs")
         for side in self._sides(out):
             self.assertEqual(side.count(r"\OSKeepSep"), 1)
@@ -3997,7 +4199,9 @@ class TestPstartSkip(unittest.TestCase):
     def test_the_skip_is_halved_for_paired_columns(self):
         r"""\Columns runs the hook once for the left \pstart and again for the right one,
         so a paired compile would otherwise get twice a single-column one's skip."""
-        self.assertIn(r"\newcommand{\OSPstartSkip}{0.5\parskip}", _transform(self.PARALLEL))
+        self.assertIn(
+            r"\newcommand{\OSPstartSkip}{0.5\parskip}", _transform(self.PARALLEL)
+        )
         self.assertIn(r"\newcommand{\OSPstartSkip}{\parskip}", _transform(self.SINGLE))
 
     def test_the_skip_follows_a_configured_paragraph_spacing(self):
@@ -4006,7 +4210,8 @@ class TestPstartSkip(unittest.TestCase):
         out = _transform(self.SINGLE)
         preamble = out.split(r"\begin{document}")[0]
         self.assertLess(
-            preamble.index(r"\AtEveryPstart*"), len(preamble),
+            preamble.index(r"\AtEveryPstart*"),
+            len(preamble),
             "the hook must be defined in the preamble",
         )
         self.assertIn(r"{\parskip}", preamble)
@@ -4031,7 +4236,9 @@ class TestSingleStreamOmitsReledparOnly(unittest.TestCase):
     def test_the_direction_safe_lap_is_not_parallel_only(self):
         """The single-column path laps through the same macro, so a Hebrew-only
         document has the identical bug latent."""
-        self.assertIn(r"\renewcommand*{\leftlinenum}{\hbox dir TLT", _transform(self.XML))
+        self.assertIn(
+            r"\renewcommand*{\leftlinenum}{\hbox dir TLT", _transform(self.XML)
+        )
 
 
 class TestInlineLanguageSwitch(unittest.TestCase):
@@ -4087,7 +4294,9 @@ class TestInlineLanguageSwitch(unittest.TestCase):
                 depth += 1
             elif char == "}":
                 depth -= 1
-                self.assertGreaterEqual(depth, 0, "a group closes that was never opened")
+                self.assertGreaterEqual(
+                    depth, 0, "a group closes that was never opened"
+                )
         self.assertEqual(0, depth, "a group is left open")
 
 
@@ -4131,8 +4340,12 @@ class TestLineNumberStyle(unittest.TestCase):
         its own, so \linenumrepR and \sublinenumrepR must keep theirs -- deleting this pair
         alongside \linenumberstyle would reverse the right column's digits."""
         out = _transform(self.PARALLEL, layout="pairs")
-        self.assertIn(r"\renewcommand*{\linenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}", out)
-        self.assertIn(r"\renewcommand*{\sublinenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}", out)
+        self.assertIn(
+            r"\renewcommand*{\linenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}", out
+        )
+        self.assertIn(
+            r"\renewcommand*{\sublinenumrepR}[1]{\hbox{\textdir TLT\@arabic{#1}}}", out
+        )
 
     def test_a_single_stream_needs_no_right_series(self):
         self.assertNotIn(r"\linenumrepR", _transform(self.XML))
@@ -4164,7 +4377,9 @@ class TestPreambleIsAllTeX(unittest.TestCase):
                 # block rather than mistaking the first table for its end.
                 lua_depth += line.count("{") - line.count("}")
                 continue
-            if line.strip() and not line.lstrip().startswith(("\\", "%", "}", "{", "]")):
+            if line.strip() and not line.lstrip().startswith(
+                ("\\", "%", "}", "{", "]")
+            ):
                 stray.append(line)
         self.assertEqual(0, lua_depth, "unclosed directlua block")
         self.assertEqual([], stray, "non-TeX lines in the preamble")
@@ -4282,21 +4497,30 @@ class TestTrailingLineBreak(unittest.TestCase):
         self.assertRegex(body, r"one\\leavevmode\\\\\{\}\s*two\s*\\pend")
 
     def test_the_numberless_verse_terminator_does_not_keep_a_break(self):
-        body = self._body(self._single(
-            '<tei:p><tei:milestone unit="verse" n="1"/>one<tei:lb/>'
-            '<tei:milestone unit="verse"/></tei:p><tei:p>two</tei:p>'))
+        body = self._body(
+            self._single(
+                '<tei:p><tei:milestone unit="verse" n="1"/>one<tei:lb/>'
+                '<tei:milestone unit="verse"/></tei:p><tei:p>two</tei:p>'
+            )
+        )
         self.assertNotIn(self.BREAK, body)
 
     def test_a_break_before_a_numbered_verse_is_kept(self):
-        body = self._body(self._single(
-            '<tei:p><tei:milestone unit="verse" n="1"/>one<tei:lb/>'
-            '<tei:milestone unit="verse" n="2"/>two</tei:p>'))
+        body = self._body(
+            self._single(
+                '<tei:p><tei:milestone unit="verse" n="1"/>one<tei:lb/>'
+                '<tei:milestone unit="verse" n="2"/>two</tei:p>'
+            )
+        )
         self.assertEqual(1, body.count(self.BREAK))
 
     def test_a_break_before_a_rubric_is_dropped(self):
         """The rubric's own macro breaks the line; two breaks set an empty one."""
-        body = self._body(self._single(
-            '<tei:p>one<tei:lb/><tei:note type="instruction">Say:</tei:note>two</tei:p>'))
+        body = self._body(
+            self._single(
+                '<tei:p>one<tei:lb/><tei:note type="instruction">Say:</tei:note>two</tei:p>'
+            )
+        )
         self.assertNotIn(self.BREAK, body)
 
     def test_columns_keep_their_pairing(self):
@@ -4320,8 +4544,12 @@ class TestTrailingLineBreak(unittest.TestCase):
                 self.assertEqual(2, body.count(self.BREAK))
                 self.assertNotRegex(body, r"\\leavevmode\\\\\{\}\s*\\pend")
                 if layout != "interleaved":
-                    left = body.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[0]
-                    right = body.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
+                    left = body.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[
+                        0
+                    ]
+                    right = body.split(r"\begin{Rightside}")[1].split(
+                        r"\end{Rightside}"
+                    )[0]
                     self.assertEqual(left.count(r"\pstart"), right.count(r"\pstart"))
 
 
@@ -4333,8 +4561,10 @@ class TestHeadingNotes(unittest.TestCase):
     heading and the text; set with the heading it follows the title it is about.
     """
 
-    NOTE = ('<tei:note type="commentary" target="urn:x-opensiddur:text:t:sec">'
-            '<tei:p>About the section.</tei:p></tei:note>')
+    NOTE = (
+        '<tei:note type="commentary" target="urn:x-opensiddur:text:t:sec">'
+        "<tei:p>About the section.</tei:p></tei:note>"
+    )
     EDTEXT = r"\edtext{\OSInterlinearNotemark"
 
     @staticmethod
@@ -4351,20 +4581,25 @@ class TestHeadingNotes(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
 
-    def _parallel(self, primary_body: str = "", parallel_body: str = "",
-                  titles=("כותרת", "Title"), lead: str = "") -> str:
+    def _parallel(
+        self,
+        primary_body: str = "",
+        parallel_body: str = "",
+        titles=("כותרת", "Title"),
+        lead: str = "",
+    ) -> str:
         he, en = titles
         return f"""<?xml version="1.0" encoding="UTF-8"?>
         <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
                  xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
           <tei:text><tei:body>
             <p:parallel column-order="primary_first">
-              <p:parallelItem role="primary" xml:lang="he">{lead and '<tei:p>א</tei:p>'}
+              <p:parallelItem role="primary" xml:lang="he">{lead and "<tei:p>א</tei:p>"}
                 <tei:div corresp="urn:x-opensiddur:text:t:sec">
                   <tei:head>{he}</tei:head><tei:p>שלום</tei:p>{primary_body}
                 </tei:div>
               </p:parallelItem>
-              <p:parallelItem role="parallel" xml:lang="en">{lead and '<tei:p>A</tei:p>'}
+              <p:parallelItem role="parallel" xml:lang="en">{lead and "<tei:p>A</tei:p>"}
                 <tei:div corresp="urn:x-opensiddur:text:t:sec">{self.NOTE}
                   <tei:head>{en}</tei:head><tei:p>Hello</tei:p>{parallel_body}
                 </tei:div>
@@ -4393,24 +4628,31 @@ class TestHeadingNotes(unittest.TestCase):
         self.assertLess(title.index("Section"), title.index(self.EDTEXT))
 
     def test_a_note_targeting_a_body_anchor_is_not_hoisted_to_the_heading(self):
-        xml = self._single('<tei:p>Text<tei:note>Earlier note.</tei:note></tei:p>'
-                           '<tei:note target="#ending">Ending note.</tei:note>'
-                           '<tei:anchor xml:id="ending"/>')
+        xml = self._single(
+            "<tei:p>Text<tei:note>Earlier note.</tei:note></tei:p>"
+            '<tei:note target="#ending">Ending note.</tei:note>'
+            '<tei:anchor xml:id="ending"/>'
+        )
         body = self._body(xml)
         self.assertNotIn("Ending note.", self._arg(body, r"\OSheadA"))
         self.assertLess(body.index("Earlier note."), body.index("Ending note."))
-        self.assertEqual(["1", "2", "3"],
-                         re.findall(r"OSInterlinearNotemark\{(\d+)\}", body))
+        self.assertEqual(
+            ["1", "2", "3"], re.findall(r"OSInterlinearNotemark\{(\d+)\}", body)
+        )
 
     def test_a_division_of_heading_and_rubric_alone_still_carries_it(self):
         """The haggadah has sections with no text to anchor on."""
-        body = self._body(self._single(
-            '<tei:p><tei:note type="instruction">Wash the hands.</tei:note></tei:p>'))
+        body = self._body(
+            self._single(
+                '<tei:p><tei:note type="instruction">Wash the hands.</tei:note></tei:p>'
+            )
+        )
         self.assertIn(self.EDTEXT, self._arg(body, r"\OSheadA"))
 
     def test_a_note_in_the_first_paragraph_stays_in_it(self):
         xml = self._single(
-            '<tei:p>Text<tei:note type="commentary">On the text.</tei:note></tei:p>')
+            '<tei:p>Text<tei:note type="commentary">On the text.</tei:note></tei:p>'
+        )
         body = self._body(xml.replace(self.NOTE, ""))
         self.assertNotIn(self.EDTEXT, self._arg(body, r"\OSheadA"))
         self.assertEqual(1, body.count(self.EDTEXT))
@@ -4418,21 +4660,25 @@ class TestHeadingNotes(unittest.TestCase):
     def test_the_heading_set_across_the_page_carries_it(self):
         for layout in ("pairs", "interleaved"):
             with self.subTest(layout=layout):
-                body = self._body(self._parallel(), layout=layout,
-                                  **{"headings-from": "combined"})
+                body = self._body(
+                    self._parallel(), layout=layout, **{"headings-from": "combined"}
+                )
                 self.assertEqual(1, body.count(self.EDTEXT))
                 spanning = body.split(r"\beginnumbering", 2)
                 # The heading's own numbered section comes first, before any column.
                 self.assertIn(self.EDTEXT, spanning[1])
                 self.assertIn(r"\numberlinefalse", spanning[1])
                 translation = self._arg(body, r"\OSheadTranslation")
-                self.assertLess(translation.index("Title"), translation.index(self.EDTEXT))
+                self.assertLess(
+                    translation.index("Title"), translation.index(self.EDTEXT)
+                )
 
     def test_on_facing_pages_the_page_whose_division_it_is_carries_it(self):
         """Facing pages hoist nothing, so the note stays with the heading of the division
         it is on — here the English one, on the right-hand page."""
-        body = self._body(self._parallel(), layout="pages",
-                          **{"headings-from": "combined"})
+        body = self._body(
+            self._parallel(), layout="pages", **{"headings-from": "combined"}
+        )
         self.assertEqual(1, body.count(self.EDTEXT))
         right = body.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
         self.assertIn(self.EDTEXT, self._arg(right, r"\OSheadA"))
@@ -4441,7 +4687,8 @@ class TestHeadingNotes(unittest.TestCase):
         body = self._body(self._parallel().replace(self.NOTE, ""), layout="pairs")
         self.assertIn(
             r"{\parfillskip=0pt\interlinepenalty=10000\relax \begin{hebrew}\par\OSApplyKeep\vskip0.5\baselineskip\relax\noindent \OSheadA",
-            body)
+            body,
+        )
 
     def test_a_suppressed_heading_keeps_the_note_on_its_placeholder_row(self):
         """Further into a block the heading is not hoisted; where the titles agree the
@@ -4493,7 +4740,7 @@ class TestLabelledLists(unittest.TestCase):
 
     def _front(self, xml: str = None) -> str:
         out = _transform(xml if xml is not None else self.GLOSS)
-        return out[out.index(r"\frontmatter"):out.index(r"\mainmatter")]
+        return out[out.index(r"\frontmatter") : out.index(r"\mainmatter")]
 
     def test_the_label_is_set_on_a_line_of_its_own(self):
         """The regression test for the reported defect: the label's paragraph closes
@@ -4508,15 +4755,22 @@ class TestLabelledLists(unittest.TestCase):
 
     def test_each_paragraph_of_an_item_is_indented(self):
         front = self._front()
-        for text in ("Blessed art thou.", "Through thy abundant goodness.",
-                     "Blessed art thou, who feedest."):
+        for text in (
+            "Blessed art thou.",
+            "Through thy abundant goodness.",
+            "Blessed art thou, who feedest.",
+        ):
             with self.subTest(text=text):
-                self.assertIn(r"\pstart\relax \OSListItemPar \OSListItem{" + text, front)
+                self.assertIn(
+                    r"\pstart\relax \OSListItemPar \OSListItem{" + text, front
+                )
 
     def test_prose_around_the_list_is_not_indented(self):
         front = self._front()
-        for text in ("The following parallel columns",
-                     "Here and there new interpretations"):
+        for text in (
+            "The following parallel columns",
+            "Here and there new interpretations",
+        ):
             with self.subTest(text=text):
                 self.assertIn(r"\pstart\relax " + text, front)
                 self.assertNotIn(r"\OSListItemPar " + text, front)
@@ -4584,9 +4838,11 @@ class TestLabelledLists(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml, layout="pages")
-        block = out[out.index(r"\begin{pages}"):out.index(r"\Pages")]
-        left = block[block.index(r"\begin{Leftside}"):block.index(r"\end{Leftside}")]
-        right = block[block.index(r"\begin{Rightside}"):block.index(r"\end{Rightside}")]
+        block = out[out.index(r"\begin{pages}") : out.index(r"\Pages")]
+        left = block[block.index(r"\begin{Leftside}") : block.index(r"\end{Leftside}")]
+        right = block[
+            block.index(r"\begin{Rightside}") : block.index(r"\end{Rightside}")
+        ]
         self.assertEqual(left.count(r"\pstart"), right.count(r"\pstart"))
         self.assertEqual(left.count(r"\pend"), right.count(r"\pend"))
         self.assertIn(r"\OSListLabel{", right)
@@ -4606,8 +4862,8 @@ class TestLabelledLists(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml)
-        note = out[out.index(r"\Bfootnote{"):]
-        note = note[:note.index(r"\pend")]
+        note = out[out.index(r"\Bfootnote{") :]
+        note = note[: note.index(r"\pend")]
         self.assertIn(r"\OSListItem{Alpha}\newline \OSListItem{Beta}", note)
         self.assertNotRegex(note, r"\\par(?![A-Za-z@])")
         self.assertNotIn(r"\OSListItemPar", note)
@@ -4626,7 +4882,7 @@ class TestLabelledLists(unittest.TestCase):
         </tei:TEI>"""
         out = _transform(xml)
         # Scoped to the body: \OSListLabel is always defined in the preamble.
-        body = out[out.index(r"\begin{document}"):]
+        body = out[out.index(r"\begin{document}") :]
         self.assertNotIn(r"\OSListLabel", body)
 
 
@@ -4705,8 +4961,10 @@ class TestParagraphOpeningBracket(unittest.TestCase):
           </tei:body></tei:text>
         </tei:TEI>"""
         out = _transform(xml)
-        self.assertTrue(re.search(r"\\pstart\S*\s*\\skipnumbering", out),
-                        "\\skipnumbering no longer follows its \\pstart")
+        self.assertTrue(
+            re.search(r"\\pstart\S*\s*\\skipnumbering", out),
+            "\\skipnumbering no longer follows its \\pstart",
+        )
 
 
 class TestRowsWithoutACounterpart(unittest.TestCase):
@@ -4739,12 +4997,16 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
 
     def _body(self, rows, **params) -> str:
         params.setdefault("layout", "pairs")
-        return _transform(self._document(rows, params.pop("order", "primary_first")),
-                          **params).split(r"\begin{document}", 1)[1]
+        return _transform(
+            self._document(rows, params.pop("order", "primary_first")), **params
+        ).split(r"\begin{document}", 1)[1]
 
     def _sandwich(self, middle):
-        return [("<tei:p>שלום</tei:p>", "<tei:p>Hello</tei:p>"), middle,
-                ("<tei:p>ברוך</tei:p>", "<tei:p>Blessed</tei:p>")]
+        return [
+            ("<tei:p>שלום</tei:p>", "<tei:p>Hello</tei:p>"),
+            middle,
+            ("<tei:p>ברוך</tei:p>", "<tei:p>Blessed</tei:p>"),
+        ]
 
     def test_hebrew_alone_is_set_across_the_page(self):
         body = self._body(self._sandwich(("<tei:p>הושענא</tei:p>", "")))
@@ -4758,18 +5020,24 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
         self.assertNotRegex(body, r"\\pstart\\relax\s*\\pend")
 
     def test_an_apparatus_only_side_is_not_a_translation(self):
-        body = self._body(self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)))
+        body = self._body(
+            self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY))
+        )
         self.assertEqual(2, body.count(r"\Columns"))
         full_width = body.split(r"\Columns", 1)[1].split(r"\begin{pairs}", 1)[0]
         self.assertEqual(1, body.count(self.NOTE))
         self.assertIn(self.NOTE, full_width)
         # The mark follows the text it annotates, in the same paragraph.
-        self.assertRegex(full_width, r"\\pstart\\relax הושענא\s*\\leavevmode\{\\OSRTLfalse\\edtext")
+        self.assertRegex(
+            full_width, r"\\pstart\\relax הושענא\s*\\leavevmode\{\\OSRTLfalse\\edtext"
+        )
         self.assertEqual(1, full_width.count(r"\pstart"))
         self.assertNotRegex(body, r"\\pstart\\relax\s*\\pend")
 
     def test_the_note_keeps_its_language(self):
-        body = self._body(self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)))
+        body = self._body(
+            self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY))
+        )
         self.assertIn(r"\foreignlanguage{english}{" + self.NOTE + "}", body)
 
     def test_structural_rows_keep_page_labels_from_both_editions(self):
@@ -4778,34 +5046,43 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
         Both editions' references need their labels, even though only one
         stream is rendered for a boundary-only block.
         """
-        def boundary(label):
-            return ('<tei:div><tei:milestone unit="section"/>'
-                    f'<tei:anchor type="page-label" n="{label}"/>\n</tei:div>')
 
-        for layout in ('pairs', 'pages', 'interleaved'):
-            for order in ('primary_first', 'primary_last'):
+        def boundary(label):
+            return (
+                '<tei:div><tei:milestone unit="section"/>'
+                f'<tei:anchor type="page-label" n="{label}"/>\n</tei:div>'
+            )
+
+        for layout in ("pairs", "pages", "interleaved"):
+            for order in ("primary_first", "primary_last"):
                 with self.subTest(layout=layout, order=order):
-                    body = self._body(self._sandwich((boundary('he-page'), boundary('en-page'))),
-                                      layout=layout, order=order)
-                    self.assertEqual(1, body.count(r'\label{he-page}'))
-                    self.assertEqual(1, body.count(r'\label{en-page}'))
-                    self.assertRegex(body, r'\\label\{he-page\}\s*\\phantomsection\\label\{en-page\}')
+                    body = self._body(
+                        self._sandwich((boundary("he-page"), boundary("en-page"))),
+                        layout=layout,
+                        order=order,
+                    )
+                    self.assertEqual(1, body.count(r"\label{he-page}"))
+                    self.assertEqual(1, body.count(r"\label{en-page}"))
+                    self.assertRegex(
+                        body, r"\\label\{he-page\}\s*\\phantomsection\\label\{en-page\}"
+                    )
 
     def test_page_label_on_an_untranslated_side_survives_with_its_commentary(self):
         anchor = '<tei:anchor type="page-label" n="other-page"/>'
         for translated in (False, True):
-            for layout in ('pairs', 'pages', 'interleaved'):
+            for layout in ("pairs", "pages", "interleaved"):
                 with self.subTest(translated=translated, layout=layout):
-                    text = '<tei:p>Untranslated text</tei:p>'
+                    text = "<tei:p>Untranslated text</tei:p>"
                     commentary = self.APPARATUS_ONLY.replace(
-                        '<tei:note>', '<tei:note xml:lang="en">')
-                    other = '<tei:div>' + anchor + commentary + '</tei:div>'
+                        "<tei:note>", '<tei:note xml:lang="en">'
+                    )
+                    other = "<tei:div>" + anchor + commentary + "</tei:div>"
                     row = (other, text) if translated else (text, other)
                     body = self._body([row], layout=layout)
-                    self.assertEqual(1, body.count(r'\label{other-page}'))
+                    self.assertEqual(1, body.count(r"\label{other-page}"))
                     self.assertEqual(1, body.count(self.NOTE))
-                    self.assertEqual(1, body.count(r'\pstart'))
-                    self.assertNotIn(r'\Columns', body)
+                    self.assertEqual(1, body.count(r"\pstart"))
+                    self.assertNotIn(r"\Columns", body)
 
     def test_a_translation_alone_is_set_across_the_page_in_its_language(self):
         body = self._body(self._sandwich(("", "<tei:p>Untranslated English</tei:p>")))
@@ -4814,60 +5091,95 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
         self.assertNotIn(r"\begin{hebrew}", full_width)
 
     def test_a_translation_alone_records_into_its_columns_running_heads(self):
-        body = self._body(self._sandwich(
-            ("", '<tei:div><tei:head>Section</tei:head><tei:p>English</tei:p></tei:div>')))
+        body = self._body(
+            self._sandwich(
+                (
+                    "",
+                    "<tei:div><tei:head>Section</tei:head><tei:p>English</tei:p></tei:div>",
+                )
+            )
+        )
         full_width = body.split(r"\Columns", 1)[1].split(r"\begin{pairs}", 1)[0]
         self.assertIn(r"\InsertMark{OSheadAAlt}", full_width)
         self.assertNotIn(r"\InsertMark{OSheadA}", full_width)
 
     def test_adjacent_rows_in_one_language_share_one_section(self):
-        body = self._body([("<tei:p>שלום</tei:p>", "<tei:p>Hello</tei:p>"),
-                           ("<tei:p>אחד</tei:p>", ""),
-                           ("<tei:p>שתיים</tei:p>", self.APPARATUS_ONLY)])
+        body = self._body(
+            [
+                ("<tei:p>שלום</tei:p>", "<tei:p>Hello</tei:p>"),
+                ("<tei:p>אחד</tei:p>", ""),
+                ("<tei:p>שתיים</tei:p>", self.APPARATUS_ONLY),
+            ]
+        )
         full_width = body.split(r"\Columns", 1)[1]
         self.assertEqual(1, full_width.count(r"\beginnumbering"))
         self.assertEqual(2, full_width.count(r"\pstart"))
 
     def test_facing_pages_also_set_it_across_the_page(self):
-        body = self._body(self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)),
-                          layout="pages")
+        body = self._body(
+            self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)),
+            layout="pages",
+        )
         self.assertEqual(2, body.count(r"\Pages"))
         full_width = body.split(r"\Pages", 1)[1].split(r"\begin{pages}", 1)[0]
         self.assertIn("הושענא", full_width)
         self.assertIn(self.NOTE, full_width)
 
     def test_primary_last_still_sets_the_lone_text(self):
-        body = self._body(self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)),
-                          order="primary_last")
+        body = self._body(
+            self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)),
+            order="primary_last",
+        )
         full_width = body.split(r"\Columns", 1)[1].split(r"\begin{pairs}", 1)[0]
         self.assertIn("הושענא", full_width)
         self.assertEqual(1, body.count(self.NOTE))
 
     def test_headings_conditions_and_markers_survive_in_order(self):
-        condition = ('<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="shabbat">'
-                     '<tei:binary value="true"/></tei:f></tei:fs>')
-        he = (f'<tei:div><tei:head>הושענות</tei:head><tei:p>'
-              f'<tei:milestone unit="verse" n="7"/>לפני <j:conditional xml:id="c" type="marked">{condition}'
-              f'</j:conditional>בשבת<j:endConditional target="#c"/> אחרי</tei:p></tei:div>')
+        condition = (
+            '<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="shabbat">'
+            '<tei:binary value="true"/></tei:f></tei:fs>'
+        )
+        he = (
+            f"<tei:div><tei:head>הושענות</tei:head><tei:p>"
+            f'<tei:milestone unit="verse" n="7"/>לפני <j:conditional xml:id="c" type="marked">{condition}'
+            f'</j:conditional>בשבת<j:endConditional target="#c"/> אחרי</tei:p></tei:div>'
+        )
         body = self._body(self._sandwich((he, self.APPARATUS_ONLY)))
         full_width = body.split(r"\Columns", 1)[1].split(r"\begin{pairs}", 1)[0]
-        positions = [full_width.find(s) for s in
-                     ("הושענות", "לפני", r"\OSCondStartInline", "בשבת",
-                      r"\OSCondEndInline", "אחרי", self.NOTE)]
+        positions = [
+            full_width.find(s)
+            for s in (
+                "הושענות",
+                "לפני",
+                r"\OSCondStartInline",
+                "בשבת",
+                r"\OSCondEndInline",
+                "אחרי",
+                self.NOTE,
+            )
+        ]
         self.assertNotIn(-1, positions)
         self.assertEqual(sorted(positions), positions)
         self.assertIn("7", full_width)
 
     def test_a_shared_row_stays_in_columns(self):
         """Notes beside a translation do not make it one-sided."""
-        body = self._body([("<tei:p>שלום</tei:p>",
-                            f'<tei:p>Hello<tei:note>{self.NOTE}</tei:note></tei:p>')])
+        body = self._body(
+            [
+                (
+                    "<tei:p>שלום</tei:p>",
+                    f"<tei:p>Hello<tei:note>{self.NOTE}</tei:note></tei:p>",
+                )
+            ]
+        )
         self.assertEqual(1, body.count(r"\Columns"))
         self.assertIn(self.NOTE, body.split(r"\begin{Rightside}", 1)[1])
 
     def test_interleaved_sets_the_notes_with_the_text_and_no_seam(self):
-        body = self._body(self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)),
-                          layout="interleaved")
+        body = self._body(
+            self._sandwich(("<tei:p>הושענא</tei:p>", self.APPARATUS_ONLY)),
+            layout="interleaved",
+        )
         self.assertEqual(1, body.count(self.NOTE))
         self.assertEqual(2, body.count(r"\OSInterleavedSeam"))
         self.assertRegex(body, r"הושענא\s*\\leavevmode\{\\OSRTLfalse\\edtext")
@@ -4875,12 +5187,16 @@ class TestRowsWithoutACounterpart(unittest.TestCase):
     def test_a_rubric_inside_a_conditional_is_text(self):
         """A row whose only words are a conditional's rubric, on both sides, is a row both
         languages set: it stays in columns, and neither rubric is copied to the other."""
-        condition = ('<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="shabbat">'
-                     '<tei:binary value="true"/></tei:f></tei:fs>')
+        condition = (
+            '<tei:fs type="opensiddur:holiday-aggregate"><tei:f name="shabbat">'
+            '<tei:binary value="true"/></tei:f></tei:fs>'
+        )
 
         def rubric(lang):
-            return (f'<tei:p><j:conditional xml:id="c{lang}"><tei:note type="instruction">'
-                    f'On Hoshana Rabbah add:</tei:note>{condition}</j:conditional></tei:p>')
+            return (
+                f'<tei:p><j:conditional xml:id="c{lang}"><tei:note type="instruction">'
+                f"On Hoshana Rabbah add:</tei:note>{condition}</j:conditional></tei:p>"
+            )
 
         body = self._body(self._sandwich((rubric("he"), rubric("en"))))
         self.assertEqual(1, body.count(r"\Columns"))
@@ -4934,13 +5250,17 @@ class TestKeepTogether(unittest.TestCase):
         opening = body.index(r"\begingroup\interlinepenalty=10000\relax")
         self.assertLess(opening, body.index(r"\OSheadA{"))
         self.assertIn(r"\pend\endgroup\OSKeepNext", body)
-        self.assertLess(body.index(r"\OSheadA{"), body.index(r"\pend\endgroup\OSKeepNext"))
+        self.assertLess(
+            body.index(r"\OSheadA{"), body.index(r"\pend\endgroup\OSKeepNext")
+        )
         self.assertLess(body.index(r"\pend\endgroup\OSKeepNext"), body.index("Text"))
 
     def test_a_translated_title_cannot_be_broken_from_its_heading(self):
         out = _transform(self.SINGLE)
         self.assertIn(r"\newcommand{\OSheadTranslation}[1]{\par\OSheadNobreak", out)
-        self.assertIn(r"\newcommand{\OSheadNobreak}{\ifl@dpairing\else\nobreak\fi}", out)
+        self.assertIn(
+            r"\newcommand{\OSheadNobreak}{\ifl@dpairing\else\nobreak\fi}", out
+        )
 
     def test_the_next_pstart_takes_the_keep(self):
         out = _transform(self.SINGLE)
@@ -4953,13 +5273,22 @@ class TestKeepTogether(unittest.TestCase):
         self.assertTrue(spanning.rstrip().endswith(r"\OSKeepNext"), spanning[-200:])
 
     def test_a_heading_in_a_column_is_tagged_as_one(self):
-        body = self._body(_transform(self._parallel("Left", "Right"), layout="pairs",
-                                     **{"headings-from": "both"}))
+        body = self._body(
+            _transform(
+                self._parallel("Left", "Right"),
+                layout="pairs",
+                **{"headings-from": "both"},
+            )
+        )
         for side in (r"\begin{Leftside}", r"\begin{Rightside}"):
             with self.subTest(side=side):
                 column = body.split(side)[1].split(r"\end{")[0]
-                self.assertLess(column.index(r"\OSKeepHeadBegin"), column.index(r"\OSheadA{"))
-                self.assertLess(column.index(r"\OSheadA{"), column.index(r"\OSKeepHeadEnd\par"))
+                self.assertLess(
+                    column.index(r"\OSKeepHeadBegin"), column.index(r"\OSheadA{")
+                )
+                self.assertLess(
+                    column.index(r"\OSheadA{"), column.index(r"\OSKeepHeadEnd\par")
+                )
 
     def test_a_paragraph_break_in_a_column_is_tagged_as_one(self):
         body = self._body(_transform(self._parallel("Left", "Right"), layout="pairs"))
@@ -4967,25 +5296,31 @@ class TestKeepTogether(unittest.TestCase):
         self.assertIn(r"\par\skipnumbering\OSKeepSep\par", left)
 
     def test_the_column_rules_are_installed_for_each_column_layout(self):
-        for layout, patched in (("pairs", r"\apptocmd{\checkpb@columns}"),
-                                ("pages", r"\apptocmd{\checkpageL}")):
+        for layout, patched in (
+            ("pairs", r"\apptocmd{\checkpb@columns}"),
+            ("pages", r"\apptocmd{\checkpageL}"),
+        ):
             with self.subTest(layout=layout):
                 out = _transform(self._parallel("Left", "Right"), layout=layout)
                 self.assertIn("OSkeep = {", out)
                 self.assertIn(patched, out)
 
     def test_no_column_rules_without_reledpar(self):
-        for source, params in ((self.SINGLE, {}),
-                               (self._parallel("Left", "Right"), {"layout": "interleaved"})):
+        for source, params in (
+            (self.SINGLE, {}),
+            (self._parallel("Left", "Right"), {"layout": "interleaved"}),
+        ):
             with self.subTest(params=params):
                 out = _transform(source, **params)
                 self.assertNotIn("function OSkeep.line(", out)
                 self.assertNotIn(r"\do@lineLhook", out)
 
     def test_single_stream_rules_are_installed_everywhere(self):
-        for source, params in ((self.SINGLE, {}),
-                               (self._parallel("Left", "Right"), {"layout": "interleaved"}),
-                               (self._parallel("Left", "Right"), {"layout": "pairs"})):
+        for source, params in (
+            (self.SINGLE, {}),
+            (self._parallel("Left", "Right"), {"layout": "interleaved"}),
+            (self._parallel("Left", "Right"), {"layout": "pairs"}),
+        ):
             with self.subTest(params=params):
                 out = _transform(source, **params)
                 self.assertIn("function OSkeep.single", out)
@@ -4996,11 +5331,17 @@ class TestKeepTogether(unittest.TestCase):
         out = _transform(self.SINGLE)
         for macro in ("OSInstructionBlock", "OSInstructionLine"):
             with self.subTest(macro=macro):
-                definition = next(line for line in out.splitlines()
-                                  if line.startswith(rf"\newcommand{{\{macro}}}"))
+                definition = next(
+                    line
+                    for line in out.splitlines()
+                    if line.startswith(rf"\newcommand{{\{macro}}}")
+                )
                 self.assertIn(r"{\OSKeepAttr=3\relax\bfseries #1}", definition)
-        run_in = next(line for line in out.splitlines()
-                      if line.startswith(r"\newcommand{\instructionnote}"))
+        run_in = next(
+            line
+            for line in out.splitlines()
+            if line.startswith(r"\newcommand{\instructionnote}")
+        )
         self.assertNotIn("OSKeepAttr", run_in)
 
     def test_standalone_same_language_role_is_kept_without_forcing_a_line_break(self):
@@ -5008,7 +5349,7 @@ class TestKeepTogether(unittest.TestCase):
         xml = f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en"><tei:text><tei:body>{source}<tei:p>Prayer words.</tei:p></tei:body></tei:text></tei:TEI>'
         body = self._body(_transform(xml))
         self.assertIn(r"{\OSKeepAttr=3\relax \instructionnote{", body)
-        self.assertEqual(body.count('Reader:'), 1)
+        self.assertEqual(body.count("Reader:"), 1)
 
     def test_block_rubric_separates_top_level_directions(self):
         xml = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he"><tei:text><tei:body><tei:div><j:conditional><tei:note type="instruction" xml:lang="he"><tei:foreign xml:lang="de-Hebr">הוראה</tei:foreign> <tei:foreign xml:lang="en">An English direction.</tei:foreign></tei:note></j:conditional></tei:div></tei:body></tei:text></tei:TEI>'
@@ -5016,7 +5357,7 @@ class TestKeepTogether(unittest.TestCase):
         self.assertIn(r"}\newline \leavevmode", body)
 
     def test_role_in_paragraph_or_heading_is_not_tagged_standalone(self):
-        for wrapper in ('p', 'head'):
+        for wrapper in ("p", "head"):
             with self.subTest(wrapper=wrapper):
                 xml = f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="en"><tei:text><tei:body><tei:div><tei:{wrapper}>Words <tei:note type="instruction">Stand.</tei:note></tei:{wrapper}></tei:div></tei:body></tei:text></tei:TEI>'
                 body = self._body(_transform(xml))
@@ -5040,8 +5381,8 @@ class TestKeepTogether(unittest.TestCase):
     def test_block_instruction_keeps_an_embedded_foreign_word_inline(self):
         xml = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he"><tei:text><tei:body><tei:div><j:conditional><tei:note type="instruction" xml:lang="en">In many congregations <tei:foreign xml:lang="he">תשגב</tei:foreign> is not said.</tei:note></j:conditional></tei:div></tei:body></tei:text></tei:TEI>'
         body = self._body(_transform(xml))
-        self.assertIn('In many congregations', body)
-        self.assertIn('is not said.', body)
+        self.assertIn("In many congregations", body)
+        self.assertIn("is not said.", body)
         self.assertNotIn(r"\newline", body)
 
     def test_same_language_inline_role_stays_run_in(self):
@@ -5054,28 +5395,33 @@ class TestKeepTogether(unittest.TestCase):
         body = self._body(_transform(self._parallel("Same", "Same"), layout="pairs"))
         spanning = body.split(r"\begin{pairs}")[0]
         # Inside the title's language, which writes a record that would come between.
-        self.assertLess(spanning.index(r"{\parfillskip=0pt"), spanning.index(r"\OSApplyKeep"))
+        self.assertLess(
+            spanning.index(r"{\parfillskip=0pt"), spanning.index(r"\OSApplyKeep")
+        )
         self.assertLess(spanning.index(r"\OSApplyKeep"), spanning.index(r"\OSheadA{"))
 
 
 class TestEnglishForeignDirection(unittest.TestCase):
     def test_english_citation_is_scoped_inside_hebrew_prose(self):
-        xml = '''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
+        xml = """<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
         <tei:text><tei:body><tei:p>אשרי <tei:foreign xml:lang="en">Ps. cxlv.</tei:foreign>
-        תהלה</tei:p></tei:body></tei:text></tei:TEI>'''
+        תהלה</tei:p></tei:body></tei:text></tei:TEI>"""
         out = _transform(xml)
-        self.assertIn(r'\leavevmode{\textdir TLT\foreignlanguage{english}{\OSForeign{Ps. cxlv.}}}', out)
-        self.assertEqual(out.count('Ps. cxlv.'), 1)
-        self.assertIn('תהלה', out)
+        self.assertIn(
+            r"\leavevmode{\textdir TLT\foreignlanguage{english}{\OSForeign{Ps. cxlv.}}}",
+            out,
+        )
+        self.assertEqual(out.count("Ps. cxlv."), 1)
+        self.assertIn("תהלה", out)
 
     def test_nested_hebrew_keeps_its_own_direction(self):
-        xml = '''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
+        xml = """<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">
         <tei:text><tei:body><tei:p><tei:foreign xml:lang="en">Say
         <tei:foreign xml:lang="he">אשרי</tei:foreign>.</tei:foreign>
-        </tei:p></tei:body></tei:text></tei:TEI>'''
+        </tei:p></tei:body></tei:text></tei:TEI>"""
         out = _transform(xml)
-        self.assertIn(r'\texthebrew{\OSForeign{אשרי}}', out)
-        self.assertIn(r'\textdir TLT\foreignlanguage{english}{\OSForeign{Say', out)
+        self.assertIn(r"\texthebrew{\OSForeign{אשרי}}", out)
+        self.assertIn(r"\textdir TLT\foreignlanguage{english}{\OSForeign{Say", out)
 
 
 class TestNoteParagraphDirection(unittest.TestCase):
@@ -5085,26 +5431,37 @@ class TestNoteParagraphDirection(unittest.TestCase):
         </tei:TEI>''')
 
     def test_english_paragraph_overrides_hebrew_note_direction(self):
-        out = self.render_note('he', '<tei:p xml:lang="en">Read by the Reader.</tei:p><tei:p>אשרי העם</tei:p>')
-        self.assertIn(r'{{\textdir TLT\foreignlanguage{english}{Read by the Reader.}}}', out)
-        self.assertIn('אשרי העם', out)
+        out = self.render_note(
+            "he",
+            '<tei:p xml:lang="en">Read by the Reader.</tei:p><tei:p>אשרי העם</tei:p>',
+        )
+        self.assertIn(
+            r"{{\textdir TLT\foreignlanguage{english}{Read by the Reader.}}}", out
+        )
+        self.assertIn("אשרי העם", out)
 
     def test_hebrew_paragraph_overrides_english_note_direction(self):
-        out = self.render_note('en', '<tei:p>English explanation.</tei:p><tei:p xml:lang="he">אשרי העם</tei:p>')
-        self.assertIn(r'{{\textdir TRT\foreignlanguage{hebrew}{אשרי העם}}}', out)
-        self.assertIn('English explanation.', out)
+        out = self.render_note(
+            "en",
+            '<tei:p>English explanation.</tei:p><tei:p xml:lang="he">אשרי העם</tei:p>',
+        )
+        self.assertIn(r"{{\textdir TRT\foreignlanguage{hebrew}{אשרי העם}}}", out)
+        self.assertIn("English explanation.", out)
 
     def test_each_later_paragraph_starts_a_new_line(self):
-        out = self.render_note('he', '<tei:p xml:lang="en">Said by the Reader—</tei:p><tei:p>אשרי העם</tei:p>'
-                                     '<tei:p>בחצצרות</tei:p>')
-        note = out[out.index('Said by the Reader'):]
-        self.assertEqual(2, note.count('\\newline '))
-        self.assertLess(note.index('Said by the Reader'), note.index('\\newline '))
-        self.assertLess(note.index('\\newline '), note.index('אשרי העם'))
+        out = self.render_note(
+            "he",
+            '<tei:p xml:lang="en">Said by the Reader—</tei:p><tei:p>אשרי העם</tei:p>'
+            "<tei:p>בחצצרות</tei:p>",
+        )
+        note = out[out.index("Said by the Reader") :]
+        self.assertEqual(2, note.count("\\newline "))
+        self.assertLess(note.index("Said by the Reader"), note.index("\\newline "))
+        self.assertLess(note.index("\\newline "), note.index("אשרי העם"))
 
     def test_a_single_paragraph_note_has_no_line_break(self):
-        out = self.render_note('en', '<tei:p>Only one.</tei:p>')
-        self.assertNotIn('\\newline', out[out.index('Only one.') - 200:])
+        out = self.render_note("en", "<tei:p>Only one.</tei:p>")
+        self.assertNotIn("\\newline", out[out.index("Only one.") - 200 :])
 
 
 class TestRendAndEscaping(unittest.TestCase):
@@ -5125,7 +5482,9 @@ class TestRendAndEscaping(unittest.TestCase):
 
     def test_every_token_of_a_rend_is_applied(self):
         out = self._p('<tei:hi rend="small superscript">x</tei:hi>')
-        self.assertIn("\\OSHighlightSmall{\\textsuperscript{\\OSHighlightSuperscript{x}}}", out)
+        self.assertIn(
+            "\\OSHighlightSmall{\\textsuperscript{\\OSHighlightSuperscript{x}}}", out
+        )
 
     def test_a_layout_mark_sets_its_text_plain(self):
         out = self._p('<tei:hi rend="ketiv-only">(((x)))</tei:hi>')
@@ -5138,52 +5497,69 @@ class TestRendAndEscaping(unittest.TestCase):
         self.assertNotIn("\\textbackslash\\{\\}", out)
 
     def test_back_matter_is_set_after_the_body(self):
-        out = self._p("body text", back="<tei:back><tei:p>an afterword</tei:p></tei:back>")
+        out = self._p(
+            "body text", back="<tei:back><tei:p>an afterword</tei:p></tei:back>"
+        )
         self.assertIn("\\backmatter", out)
         self.assertLess(out.index("body text"), out.index("an afterword"))
 
     def test_aramaic_is_set_in_hebrew_and_a_transliteration_is_not(self):
-        out = self._p('<tei:foreign xml:lang="arc">קדיש</tei:foreign> and '
-                      '<tei:foreign xml:lang="he-Latn">Kaddish</tei:foreign>')
+        out = self._p(
+            '<tei:foreign xml:lang="arc">קדיש</tei:foreign> and '
+            '<tei:foreign xml:lang="he-Latn">Kaddish</tei:foreign>'
+        )
         self.assertIn("\\texthebrew{", out)
         self.assertNotIn("\\texthebrew{Kaddish", out)
         self.assertNotIn("\\texthebrew{{\\textdir TLT", out)
 
     def test_a_transliteration_in_hebrew_reads_left_to_right(self):
         """Inside a Hebrew paragraph, a he-Latn run is wrapped left to right, not set bare."""
-        out = self._p('שמע <tei:foreign xml:lang="he-Latn">Shema Yisrael</tei:foreign>', lang="he")
+        out = self._p(
+            'שמע <tei:foreign xml:lang="he-Latn">Shema Yisrael</tei:foreign>', lang="he"
+        )
         self.assertIn("\\textdir TLT", out.split("\\begin{document}")[1])
-        self.assertIn("\\OSForeign{{{\\textdir TLT\\foreignlanguage{english}{Shema}}}", out)
+        self.assertIn(
+            "\\OSForeign{{{\\textdir TLT\\foreignlanguage{english}{Shema}}}", out
+        )
         self.assertNotIn("\\texthebrew{\\OSForeign", out)
 
     def test_align_right_nests_inside_other_styles(self):
         """A paragraph break inside a role's group is a fatal TeX error; align-right has none."""
-        out = self._p('<tei:hi rend="bold align-right">ימין</tei:hi>').split("\\begin{document}")[1]
+        out = self._p('<tei:hi rend="bold align-right">ימין</tei:hi>').split(
+            "\\begin{document}"
+        )[1]
         self.assertIn("\\OSHighlightBold{\\hspace*{\\fill}", out)
         self.assertNotIn("\\par}", out)
 
     def test_a_note_inside_a_verse_milestone_is_set(self):
-        out = self._p('<tei:milestone unit="verse" n="1"><tei:note>on the verse</tei:note>'
-                      '</tei:milestone>text')
+        out = self._p(
+            '<tei:milestone unit="verse" n="1"><tei:note>on the verse</tei:note>'
+            "</tei:milestone>text"
+        )
         self.assertIn("on the verse", out.split("\\begin{document}")[1])
 
     def test_notes_copied_with_a_rubric_keep_their_numbers(self):
         """In a parallel column a leaf holding a rubric is copied; its notes keep their serials."""
         import re
-        par = ('<p:parallel><p:parallelItem role="primary" xml:lang="he"><tei:div><tei:p>עברית'
-               '<tei:note>N-ONE</tei:note> עוד</tei:p></tei:div></p:parallelItem>'
-               '<p:parallelItem role="parallel" xml:lang="en"><tei:div><tei:p>English'
-               '<tei:note>N-TWO</tei:note> <j:conditional xml:id="c1"><tei:note>N-THREE</tei:note>'
-               '<tei:note type="instruction">Say quietly:</tei:note></j:conditional> more'
-               '<tei:note>N-FOUR</tei:note></tei:p></tei:div></p:parallelItem></p:parallel>')
+
+        par = (
+            '<p:parallel><p:parallelItem role="primary" xml:lang="he"><tei:div><tei:p>עברית'
+            "<tei:note>N-ONE</tei:note> עוד</tei:p></tei:div></p:parallelItem>"
+            '<p:parallelItem role="parallel" xml:lang="en"><tei:div><tei:p>English'
+            '<tei:note>N-TWO</tei:note> <j:conditional xml:id="c1"><tei:note>N-THREE</tei:note>'
+            '<tei:note type="instruction">Say quietly:</tei:note></j:conditional> more'
+            "<tei:note>N-FOUR</tei:note></tei:p></tei:div></p:parallelItem></p:parallel>"
+        )
         out = _transform(f"""<?xml version="1.0" encoding="UTF-8"?>
         <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
                  xmlns:j="http://jewishliturgy.org/ns/jlptei/2"
                  xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
-          <tei:text><tei:body>{par}</tei:body></tei:text></tei:TEI>""").split("\\begin{document}")[1]
+          <tei:text><tei:body>{par}</tei:body></tei:text></tei:TEI>""").split(
+            "\\begin{document}"
+        )[1]
         for serial, name in enumerate(("N-ONE", "N-TWO", "N-THREE", "N-FOUR"), start=1):
             with self.subTest(note=name):
-                before = re.findall(r"OSFootnotemark\{(\d+)\}", out[:out.index(name)])
+                before = re.findall(r"OSFootnotemark\{(\d+)\}", out[: out.index(name)])
                 self.assertEqual(before[-1], str(serial))
 
     def test_a_header_note_does_not_take_a_number(self):
@@ -5215,18 +5591,24 @@ class TestNotesInAHeading(unittest.TestCase):
 
     def test_they_are_numbered_in_document_order(self):
         out = _transform(self.XML)
-        order = [out.index(text) for text in ("On the heading.", "In the text.", "The first child.")]
+        order = [
+            out.index(text)
+            for text in ("On the heading.", "In the text.", "The first child.")
+        ]
         self.assertEqual(sorted(order), order)
-        self.assertEqual(["1", "2", "3"], re.findall(r"OSInterlinearNotemark\{(\d+)\}", out))
+        self.assertEqual(
+            ["1", "2", "3"], re.findall(r"OSInterlinearNotemark\{(\d+)\}", out)
+        )
 
     def test_a_note_is_set_inside_its_heading(self):
         out = _transform(self.XML)
-        heading = out[out.index(r"\OSheadA{"):]
-        self.assertLess(heading.index("On the heading."), heading.index(r"\phantomsection"))
+        heading = out[out.index(r"\OSheadA{") :]
+        self.assertLess(
+            heading.index("On the heading."), heading.index(r"\phantomsection")
+        )
 
 
 class TestNotesNestedInAHeading(unittest.TestCase):
-
     def _heading(self, head: str, lang: str = "en") -> str:
         return _transform(f"""<?xml version="1.0"?>
         <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="{lang}"><tei:text><tei:body>
@@ -5234,21 +5616,27 @@ class TestNotesNestedInAHeading(unittest.TestCase):
         </tei:body></tei:text></tei:TEI>""")
 
     def test_a_note_inside_markup_in_a_heading_is_set_once(self):
-        for head in ('<tei:head>Head <tei:hi rend="italic">it<tei:note>N</tei:note></tei:hi></tei:head>',
-                     '<tei:head>Head <tei:foreign xml:lang="he">שם<tei:note>N</tei:note></tei:foreign></tei:head>'):
+        for head in (
+            '<tei:head>Head <tei:hi rend="italic">it<tei:note>N</tei:note></tei:hi></tei:head>',
+            '<tei:head>Head <tei:foreign xml:lang="he">שם<tei:note>N</tei:note></tei:foreign></tei:head>',
+        ):
             with self.subTest(head=head):
                 out = self._heading(head)
                 self.assertEqual(1, out.count(r"\notenote{"))
 
     def test_a_rubric_in_a_heading_stays_in_it(self):
-        out = self._heading('<tei:head>Head<tei:note type="instruction">Rise.</tei:note></tei:head>')
+        out = self._heading(
+            '<tei:head>Head<tei:note type="instruction">Rise.</tei:note></tei:head>'
+        )
         self.assertEqual(1, out.count("Rise."))
-        heading = out[out.index(r"\OSheadA{"):out.index(r"\phantomsection")]
+        heading = out[out.index(r"\OSheadA{") : out.index(r"\phantomsection")]
         self.assertIn("Rise.", heading)
 
     def test_a_note_on_the_division_before_its_heading_comes_first(self):
-        out = self._heading('<tei:note>On the division.</tei:note>'
-                            '<tei:head>Head<tei:note>On the heading.</tei:note></tei:head>')
+        out = self._heading(
+            "<tei:note>On the division.</tei:note>"
+            "<tei:head>Head<tei:note>On the heading.</tei:note></tei:head>"
+        )
         self.assertLess(out.index("On the division."), out.index("On the heading."))
         self.assertEqual(["1", "2"], re.findall(r"OSInterlinearNotemark\{(\d+)\}", out))
 
@@ -5264,17 +5652,30 @@ class TestTextInAnotherLanguageThanTheRoot(unittest.TestCase):
         return out.split(r"\begin{document}")[1].count(r"\beginnumbering")
 
     def test_languages_of_one_direction_share_a_stream(self):
-        self.assertEqual(1, self._streams(
-            '<tei:div xml:lang="en"><tei:p>one</tei:p></tei:div>'
-            '<tei:div xml:lang="en-US"><tei:p>two</tei:p></tei:div>', lang="en"))
-        self.assertEqual(1, self._streams(
-            '<tei:div xml:lang="he"><tei:p>אחת</tei:p></tei:div>'
-            '<tei:div xml:lang="arc"><tei:p>תרתין</tei:p></tei:div>'))
+        self.assertEqual(
+            1,
+            self._streams(
+                '<tei:div xml:lang="en"><tei:p>one</tei:p></tei:div>'
+                '<tei:div xml:lang="en-US"><tei:p>two</tei:p></tei:div>',
+                lang="en",
+            ),
+        )
+        self.assertEqual(
+            1,
+            self._streams(
+                '<tei:div xml:lang="he"><tei:p>אחת</tei:p></tei:div>'
+                '<tei:div xml:lang="arc"><tei:p>תרתין</tei:p></tei:div>'
+            ),
+        )
 
     def test_a_page_break_between_two_sections_does_not_split_them(self):
-        self.assertEqual(1, self._streams(
-            '<tei:div xml:lang="en"><tei:p>one</tei:p></tei:div><tei:pb n="2"/>'
-            '<!-- a comment --><tei:div xml:lang="en"><tei:p>two</tei:p></tei:div>'))
+        self.assertEqual(
+            1,
+            self._streams(
+                '<tei:div xml:lang="en"><tei:p>one</tei:p></tei:div><tei:pb n="2"/>'
+                '<!-- a comment --><tei:div xml:lang="en"><tei:p>two</tei:p></tei:div>'
+            ),
+        )
 
     def test_a_division_is_set_in_the_direction_of_its_text_not_its_tag(self):
         out = _transform("""<?xml version="1.0"?>
@@ -5308,7 +5709,6 @@ class TestTextInAnotherLanguageThanTheRoot(unittest.TestCase):
         self.assertGreater(body.index("שוב"), body.rindex(r"\begin{hebrew}"))
 
 
-
 class TestInlineRoles(unittest.TestCase):
     """Each kind of inline text is set in its role's macro (typography_tex.INLINE_ROLE_MACROS)."""
 
@@ -5322,24 +5722,32 @@ class TestInlineRoles(unittest.TestCase):
         return out.split("\\begin{document}")[1]
 
     def test_a_poetry_line_is_set_in_its_role(self):
-        body = self._body("<tei:lg><tei:l>first line</tei:l><tei:l>second</tei:l></tei:lg>")
+        body = self._body(
+            "<tei:lg><tei:l>first line</tei:l><tei:l>second</tei:l></tei:lg>"
+        )
         self.assertIn(r"\OSPoetryLine{first line}", body)
         self.assertIn(r"\OSPoetryLine{second}", body)
 
     def test_the_line_role_is_outside_a_highlight_in_it(self):
         """So the highlight's own role, the inner one, overrides the line's."""
-        body = self._body('<tei:lg><tei:l>a <tei:hi rend="italic">b</tei:hi></tei:l></tei:lg>')
+        body = self._body(
+            '<tei:lg><tei:l>a <tei:hi rend="italic">b</tei:hi></tei:l></tei:lg>'
+        )
         self.assertIn(r"\OSPoetryLine{\OSHighlightItalic{b}}", body)
         self.assertNotIn(r"\OSHighlightItalic{\OSPoetryLine", body)
 
     def test_a_note_in_a_line_is_not_set_in_the_line_role(self):
-        body = self._body("<tei:lg><tei:l>words<tei:note>a note</tei:note></tei:l></tei:lg>")
+        body = self._body(
+            "<tei:lg><tei:l>words<tei:note>a note</tei:note></tei:l></tei:lg>"
+        )
         self.assertIn(r"\OSPoetryLine{words}", body)
         self.assertNotIn(r"\OSPoetryLine{a note", body)
 
     def test_the_nearest_container_wins(self):
-        body = self._body("<tei:list><tei:item><tei:lg><tei:l>in a line</tei:l></tei:lg></tei:item>"
-                          "<tei:item><tei:p>a block item</tei:p></tei:item></tei:list>")
+        body = self._body(
+            "<tei:list><tei:item><tei:lg><tei:l>in a line</tei:l></tei:lg></tei:item>"
+            "<tei:item><tei:p>a block item</tei:p></tei:item></tei:list>"
+        )
         self.assertIn(r"\OSPoetryLine{in a line}", body)
         self.assertNotIn(r"\OSListItem{in a line", body)
         self.assertIn(r"\OSListItem{a block item}", body)
@@ -5369,7 +5777,8 @@ class TestInlineRoles(unittest.TestCase):
             "<tei:choice><tei:sic>sic</tei:sic><tei:corr>corr</tei:corr></tei:choice> "
             "<tei:choice><tei:expan>only expan</tei:expan></tei:choice> "
             "<tei:choice><tei:sic>only sic</tei:sic></tei:choice> "
-            "<tei:choice><j:option>one</j:option><j:option>two</j:option></tei:choice></tei:p>")
+            "<tei:choice><j:option>one</j:option><j:option>two</j:option></tei:choice></tei:p>"
+        )
         self.assertIn(r"\OSAbbreviation{abbr}", body)
         self.assertNotIn("expan}", body.replace(r"\OSExpansion{only expan}", ""))
         self.assertIn(r"\OSCorrection{corr}", body)
@@ -5378,35 +5787,50 @@ class TestInlineRoles(unittest.TestCase):
         self.assertIn(r"one (\OSAlternativeReading{two})", body)
 
     def test_a_qere_alone_and_a_ketiv_alone(self):
-        body = self._body("<tei:p><tei:choice><j:read>r</j:read></tei:choice> "
-                          "<tei:choice><j:written>w</j:written></tei:choice></tei:p>")
+        body = self._body(
+            "<tei:p><tei:choice><j:read>r</j:read></tei:choice> "
+            "<tei:choice><j:written>w</j:written></tei:choice></tei:p>"
+        )
         self.assertIn(r"\OSQere{r}", body)
         self.assertIn(r"\OSKetiv{w}", body)
         self.assertNotIn("(", body.split(r"\OSQere{r}")[1].split(r"\OSKetiv")[0])
 
     def test_a_reference_is_set_in_its_role(self):
-        body = self._body('<tei:p><tei:ref target="https://example.org/">a link</tei:ref> '
-                          '<tei:ref>bare</tei:ref></tei:p>')
+        body = self._body(
+            '<tei:p><tei:ref target="https://example.org/">a link</tei:ref> '
+            "<tei:ref>bare</tei:ref></tei:p>"
+        )
         self.assertIn(r"\href{https://example.org/}{\OSReference{a link}}", body)
         self.assertIn(r"\OSReference{bare}", body)
 
     def test_a_foreign_phrase_is_set_in_its_role(self):
-        body = self._body('<tei:p>say <tei:foreign xml:lang="la">ecce</tei:foreign></tei:p>')
+        body = self._body(
+            '<tei:p>say <tei:foreign xml:lang="la">ecce</tei:foreign></tei:p>'
+        )
         self.assertIn(r"\OSForeign{ecce}", body)
         self.assertNotIn(r"\textit", body)
 
     def test_enlarged_characters_survive_parallel_flattening_and_poetry_styles(self):
-        body = self._body('<tei:p>שְׁמַ<tei:c rend="large">ע</tei:c> '
-                          '<tei:c rend="small superscript">ד</tei:c></tei:p>'
-                          '<tei:lg><tei:l><tei:c rend="large">א</tei:c></tei:l></tei:lg>')
+        body = self._body(
+            '<tei:p>שְׁמַ<tei:c rend="large">ע</tei:c> '
+            '<tei:c rend="small superscript">ד</tei:c></tei:p>'
+            '<tei:lg><tei:l><tei:c rend="large">א</tei:c></tei:l></tei:lg>'
+        )
         self.assertIn(r"\OSHighlightLarge{ע}", body)
-        self.assertIn(r"\OSHighlightSmall{\textsuperscript{\OSHighlightSuperscript{ד}}}", body)
+        self.assertIn(
+            r"\OSHighlightSmall{\textsuperscript{\OSHighlightSuperscript{ד}}}", body
+        )
         self.assertIn(r"\OSPoetryLine{\OSHighlightLarge{א}}", body)
 
     def test_every_styled_rend_token_has_its_role(self):
-        for token, macro in (("italic", "OSHighlightItalic"), ("bold", "OSHighlightBold"),
-                             ("small-caps", "OSHighlightSmallCaps"), ("smallcaps", "OSHighlightSmallCaps"),
-                             ("large", "OSHighlightLarge"), ("small", "OSHighlightSmall")):
+        for token, macro in (
+            ("italic", "OSHighlightItalic"),
+            ("bold", "OSHighlightBold"),
+            ("small-caps", "OSHighlightSmallCaps"),
+            ("smallcaps", "OSHighlightSmallCaps"),
+            ("large", "OSHighlightLarge"),
+            ("small", "OSHighlightSmall"),
+        ):
             with self.subTest(token=token):
                 body = self._body(f'<tei:p><tei:hi rend="{token}">x</tei:hi></tei:p>')
                 self.assertIn(rf"\{macro}{{x}}", body)
@@ -5425,39 +5849,53 @@ class TestScanLinks(unittest.TestCase):
         return (
             '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
             'xmlns:p="http://jewishliturgy.org/ns/processing">'
-            f"<tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>")
+            f"<tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>"
+        )
 
     def _paragraph(self, marked: bool = True) -> str:
         mark = ' p:scan-link="true"' if marked else ""
         return self._document(
-            f'<tei:p>Before <tei:pb n="3v" ed="1822" facs="{self._URL}"{mark}/>after.</tei:p>')
+            f'<tei:p>Before <tei:pb n="3v" ed="1822" facs="{self._URL}"{mark}/>after.</tei:p>'
+        )
 
     def _out(self, placement: str, marked: bool = True) -> str:
         """The document body: the preamble defines the macros, by name."""
-        return transform(self._paragraph(marked),
-                         typography={"markers": {"scan_links": {"placement": placement}}}
-                         ).split(r"\begin{document}")[1]
+        return transform(
+            self._paragraph(marked),
+            typography={"markers": {"scan_links": {"placement": placement}}},
+        ).split(r"\begin{document}")[1]
 
     def test_source_page_link_survives_a_continuing_instruction(self):
         from lxml import etree
 
         from opensiddur.exporter.scan_links import mark_scan_links
-        root = etree.fromstring(self._document(
-            '<tei:note type="instruction">before '
-            '<tei:pb n="2" facs="https://scan.example/2"/>after</tei:note>').encode())
+
+        root = etree.fromstring(
+            self._document(
+                '<tei:note type="instruction">before '
+                '<tei:pb n="2" facs="https://scan.example/2"/>after</tei:note>'
+            ).encode()
+        )
         mark_scan_links(root)
-        out = transform(etree.tostring(root).decode(),
-                        typography={"markers": {"scan_links": {"placement": "inline"}}})
+        out = transform(
+            etree.tostring(root).decode(),
+            typography={"markers": {"scan_links": {"placement": "inline"}}},
+        )
         self.assertIn(r"before \OSScanLink{https://scan.example/2}after", out)
 
     def test_inline(self):
         self.assertIn(
             r"Before \OSScanLink{https://www.hebrewbooks.org/pdfpager.aspx?req=4909\&pgnum=6}"
-            "after.", self._out("inline"))
+            "after.",
+            self._out("inline"),
+        )
 
     def test_margin(self):
-        self.assertIn(r"\OSScanLinkMargin{https://www.hebrewbooks.org/pdfpager.aspx?"
-                      r"req=4909\&pgnum=6}after.", self._out("margin"))
+        self.assertIn(
+            r"\OSScanLinkMargin{https://www.hebrewbooks.org/pdfpager.aspx?"
+            r"req=4909\&pgnum=6}after.",
+            self._out("margin"),
+        )
 
     def test_none(self):
         out = self._out("none")
@@ -5470,10 +5908,14 @@ class TestScanLinks(unittest.TestCase):
         self.assertNotIn(r"\OSScanLink{", out)
 
     def test_a_reference_url_escapes_its_ampersand(self):
-        out = transform(self._document(
-            f'<tei:p><tei:ref target="{self._URL}">the scan</tei:ref></tei:p>'))
-        self.assertIn(r"\href{https://www.hebrewbooks.org/pdfpager.aspx?req=4909\&pgnum=6}",
-                      out)
+        out = transform(
+            self._document(
+                f'<tei:p><tei:ref target="{self._URL}">the scan</tei:ref></tei:p>'
+            )
+        )
+        self.assertIn(
+            r"\href{https://www.hebrewbooks.org/pdfpager.aspx?req=4909\&pgnum=6}", out
+        )
 
     def test_a_title_page_link_stands_in_the_line(self):
         xml = (
@@ -5482,15 +5924,23 @@ class TestScanLinks(unittest.TestCase):
             f'<tei:pb n="i" facs="{self._URL}" p:scan-link="true"/>'
             '<tei:titlePage><tei:docTitle><tei:titlePart type="main">Title</tei:titlePart>'
             "</tei:docTitle></tei:titlePage></tei:front>"
-            "<tei:body><tei:p>Body</tei:p></tei:body></tei:text></tei:TEI>")
+            "<tei:body><tei:p>Body</tei:p></tei:body></tei:text></tei:TEI>"
+        )
         from opensiddur.exporter.scan_links import mark_scan_links
+
         root = etree.fromstring(xml)
         mark_scan_links(root)
-        out = transform(etree.tostring(root, encoding="unicode"),
-                        typography={"markers": {"scan_links": {"placement": "margin"}}})
+        out = transform(
+            etree.tostring(root, encoding="unicode"),
+            typography={"markers": {"scan_links": {"placement": "margin"}}},
+        )
         body = out.split(r"\begin{document}")[1]
-        self.assertIn(r"\OSTitleMain{\OSScanLink{" + self._URL.replace("&amp;", r"\&")
-                      + "}Title}", body)
+        self.assertIn(
+            r"\OSTitleMain{\OSScanLink{"
+            + self._URL.replace("&amp;", r"\&")
+            + "}Title}",
+            body,
+        )
         self.assertNotIn(r"\OSScanLinkMargin{", body)
 
     def test_a_link_at_the_end_of_a_column_keeps_the_columns_paired(self):
@@ -5498,18 +5948,27 @@ class TestScanLinks(unittest.TestCase):
         from opensiddur.exporter.scan_links import mark_scan_links
 
         def block(he: str, en: str) -> str:
-            return ('<p:parallel column-order="primary_first">'
-                    f'<p:parallelItem role="primary" xml:lang="he">{he}</p:parallelItem>'
-                    f'<p:parallelItem role="parallel" xml:lang="en">{en}</p:parallelItem>'
-                    "</p:parallel>")
+            return (
+                '<p:parallel column-order="primary_first">'
+                f'<p:parallelItem role="primary" xml:lang="he">{he}</p:parallelItem>'
+                f'<p:parallelItem role="parallel" xml:lang="en">{en}</p:parallelItem>'
+                "</p:parallel>"
+            )
 
-        root = etree.fromstring(self._document(
-            block('<tei:p>שלום</tei:p><tei:pb n="2" facs="https://scan.example/2"/>',
-                  "<tei:p>Peace</tei:p>")
-            + block("<tei:p>עולם</tei:p>", "<tei:p>World</tei:p>")))
+        root = etree.fromstring(
+            self._document(
+                block(
+                    '<tei:p>שלום</tei:p><tei:pb n="2" facs="https://scan.example/2"/>',
+                    "<tei:p>Peace</tei:p>",
+                )
+                + block("<tei:p>עולם</tei:p>", "<tei:p>World</tei:p>")
+            )
+        )
         mark_scan_links(root)
-        out = transform(etree.tostring(root, encoding="unicode"),
-                        typography={"markers": {"scan_links": {"placement": "inline"}}})
+        out = transform(
+            etree.tostring(root, encoding="unicode"),
+            typography={"markers": {"scan_links": {"placement": "inline"}}},
+        )
         self.assertIn(r"\OSScanLink{https://scan.example/2}עולם", out)
         left = out.split(r"\begin{Leftside}")[1].split(r"\end{Leftside}")[0]
         right = out.split(r"\begin{Rightside}")[1].split(r"\end{Rightside}")[0]
@@ -5518,7 +5977,7 @@ class TestScanLinks(unittest.TestCase):
 
 class TestSharedBilingualRubric(unittest.TestCase):
     def test_bilingual_block_follows_the_neighboring_columns(self):
-        for order in ['primary_first', 'primary_last']:
+        for order in ["primary_first", "primary_last"]:
             with self.subTest(order=order):
                 xml = f'''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
                   xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
@@ -5529,18 +5988,20 @@ class TestSharedBilingualRubric(unittest.TestCase):
                       <p:parallelItem role="parallel" xml:lang="en"><tei:p>English</tei:p></p:parallelItem>
                     </p:parallel></tei:div></tei:body></tei:text></tei:TEI>'''
                 tex = _transform(xml)
-                self.assertIn(r'\OSBilingualRubric{', tex)
-                row = tex.split(r'\OSBilingualRubric{', 1)[1]
-                self.assertEqual(row.index('חזן') < row.index('Reader'), order == 'primary_first')
+                self.assertIn(r"\OSBilingualRubric{", tex)
+                row = tex.split(r"\OSBilingualRubric{", 1)[1]
+                self.assertEqual(
+                    row.index("חזן") < row.index("Reader"), order == "primary_first"
+                )
 
     def test_column_rubric_does_not_expand_to_a_page_wide_pair(self):
-        xml = '''<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
+        xml = """<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
           xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he">
           <tei:text><tei:body><p:parallel column-order="primary_first">
             <p:parallelItem role="primary" xml:lang="he"><tei:div>
               <tei:note type="instruction"><tei:foreign xml:lang="he">חזן</tei:foreign><tei:foreign xml:lang="en">Reader</tei:foreign></tei:note>
               <tei:p>עברית</tei:p></tei:div></p:parallelItem>
             <p:parallelItem role="parallel" xml:lang="en"><tei:p>English</tei:p></p:parallelItem>
-          </p:parallel></tei:body></tei:text></tei:TEI>'''
+          </p:parallel></tei:body></tei:text></tei:TEI>"""
         tex = _transform(xml)
-        self.assertNotIn(r'\OSBilingualRubric{', tex)
+        self.assertNotIn(r"\OSBilingualRubric{", tex)

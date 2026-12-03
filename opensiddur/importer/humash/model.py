@@ -108,11 +108,13 @@ def segment_by_union(
         )
         if segment_end < boundary:
             continue
-        segments.append(Segment(
-            start=boundary,
-            end=segment_end,
-            opening=[span for span in spans if span.start == boundary],
-        ))
+        segments.append(
+            Segment(
+                start=boundary,
+                end=segment_end,
+                opening=[span for span in spans if span.start == boundary],
+            )
+        )
     return segments
 
 
@@ -129,9 +131,9 @@ def segment_by_span(spans: list[ReadingSpan]) -> list[Segment]:
             span.start <= seen_end and seen_start <= span.end
             for seen_start, seen_end in covered
         )
-        segments.append(Segment(
-            start=span.start, end=span.end, opening=[span], duplicate=duplicate
-        ))
+        segments.append(
+            Segment(start=span.start, end=span.end, opening=[span], duplicate=duplicate)
+        )
         covered.append((span.start, span.end))
     return segments
 
@@ -144,7 +146,9 @@ def overlapping_units(spans: list[ReadingSpan]) -> list[str]:
     overlapping: list[str] = []
     for unit, unit_spans in by_unit.items():
         ordered = sorted(unit_spans, key=lambda span: (span.start, span.end))
-        if any(later.start <= earlier.end for earlier, later in zip(ordered, ordered[1:])):
+        if any(
+            later.start <= earlier.end for earlier, later in zip(ordered, ordered[1:])
+        ):
             overlapping.append(unit)
     return overlapping
 

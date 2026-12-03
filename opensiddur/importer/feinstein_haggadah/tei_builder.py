@@ -142,7 +142,11 @@ def _rubric_markup(entry: Conditional, lang: str) -> str:
     to sit inside the text it controls, so this is emitted after the opening marker.
     """
     rubric = entry.rubric_for(lang)
-    return f'<tei:note type="instruction">{_xml_escape(rubric)}</tei:note>' if rubric else ""
+    return (
+        f'<tei:note type="instruction">{_xml_escape(rubric)}</tei:note>'
+        if rubric
+        else ""
+    )
 
 
 def _paragraph_xml(
@@ -174,7 +178,9 @@ def _paragraph_xml(
             trailing.append(markup)
             continue
         start, _ = spans[index]
-        assigned.setdefault(index, []).append((max(0, offset - start), markup, consumes))
+        assigned.setdefault(index, []).append(
+            (max(0, offset - start), markup, consumes)
+        )
 
     parts = [
         f"<tei:p>{_splice(text[start:end], assigned.get(index, []))}</tei:p>"
@@ -288,7 +294,9 @@ def _resolve_insertions(
                 joined, anchor.before_text or "", anchor.after_text or "", lang=lang
             )
         except PageBreakError as error:
-            raise PageBreakError(f"{anchor.label} in section {slug}: {error}") from error
+            raise PageBreakError(
+                f"{anchor.label} in section {slug}: {error}"
+            ) from error
         consumes = 0
         if anchor.replaces_bracket:
             offset, consumes = _bracket_offset(
@@ -322,12 +330,14 @@ def _bracket_offset(
     the correct side.
     """
     index = offset - 1
-    while index >= 0 and (text[index].isspace() or unicodedata.category(text[index]) == "Cf"):
+    while index >= 0 and (
+        text[index].isspace() or unicodedata.category(text[index]) == "Cf"
+    ):
         index -= 1
     if index < 0 or text[index] != bracket:
         raise ConditionalError(
             f"{label} in section {slug}: expected {bracket!r} immediately before the "
-            f"anchored point, found {text[max(0, offset - 12):offset]!r}"
+            f"anchored point, found {text[max(0, offset - 12) : offset]!r}"
         )
     return index, 1
 
@@ -387,7 +397,9 @@ def _source_marked_ids(
     queues: dict[str, list[str]] = {}
     for entry in entries:
         if entry.scope_for(lang) is None:
-            queues.setdefault(condition_markup(entry.condition), []).append(entry.cond_id)
+            queues.setdefault(condition_markup(entry.condition), []).append(
+                entry.cond_id
+            )
     return queues
 
 
@@ -475,9 +487,13 @@ def _render_blocks(
                 pending_close.insert(0, conditional_markers(entry, lang=lang)[1])
             urn = urn_for_section(slug, paragraph=paragraph_number)
             corresp = f' corresp="{urn}"' if urn else ""
-            parts.append(f'<tei:milestone unit="paragraph" n="{paragraph_number}"{corresp}/>')
+            parts.append(
+                f'<tei:milestone unit="paragraph" n="{paragraph_number}"{corresp}/>'
+            )
         if block.kind == "instruction":
-            note = f'<tei:note type="instruction">{_splice(text, block_breaks)}</tei:note>'
+            note = (
+                f'<tei:note type="instruction">{_splice(text, block_breaks)}</tei:note>'
+            )
             if block.governs:
                 # The source marked this rubric as governing the text that follows it. The
                 # rubric goes inside the scope: JLPTEI-3.md requires an instruction that tells
@@ -535,8 +551,10 @@ def _transclusion_markup(
         if isinstance(scope, Transclusion) and scope.child_slug == child:
             opening, closing = conditional_markers(entry, lang=lang)
             rubric = _rubric_markup(entry, lang)
-            return f"{opening}\n{rubric}\n{transclude}\n{closing}" if rubric else (
-                f"{opening}\n{transclude}\n{closing}"
+            return (
+                f"{opening}\n{rubric}\n{transclude}\n{closing}"
+                if rubric
+                else (f"{opening}\n{transclude}\n{closing}")
             )
     return transclude
 
@@ -564,7 +582,9 @@ def section_body(
     leading = "".join(f"    {anchor.markup}\n" for anchor in opening)
 
     def _indent(rendered: str) -> str:
-        return f"    {rendered.replace(chr(10), chr(10) + '    ')}\n" if rendered else ""
+        return (
+            f"    {rendered.replace(chr(10), chr(10) + '    ')}\n" if rendered else ""
+        )
 
     transcludes = "\n".join(
         _transclusion_markup(child, entries, lang=lang) for child in child_slugs or []
@@ -669,10 +689,14 @@ def index_body(
 def validate_header_stub(stub_name: str, *, lang: str) -> None:
     """Validate a header stub as part of a well-formed TEI document."""
     header = read_header_stub(stub_name)
-    sample = tei_document(header, index_body("index", ["pre_seder"], lang=lang), lang=lang)
+    sample = tei_document(
+        header, index_body("index", ["pre_seder"], lang=lang), lang=lang
+    )
     is_valid, errors = validate(sample)
     if not is_valid:
-        raise RuntimeError(f"JLPTEI validation failed for header stub {stub_name}: {errors}")
+        raise RuntimeError(
+            f"JLPTEI validation failed for header stub {stub_name}: {errors}"
+        )
 
 
 def read_header_stub(stub_name: str) -> str:
@@ -769,9 +793,7 @@ def project_citation_bibl(
     return f'<tei:bibl><tei:ptr target="{target}"/></tei:bibl>'
 
 
-_SOURCE_DESC_RE = re.compile(
-    r"<tei:sourceDesc\b[^>]*>.*?</tei:sourceDesc>", re.DOTALL
-)
+_SOURCE_DESC_RE = re.compile(r"<tei:sourceDesc\b[^>]*>.*?</tei:sourceDesc>", re.DOTALL)
 
 
 def header_with_only_bibls(header_xml: str, bibls: list[str]) -> str:
@@ -796,7 +818,9 @@ def header_with_page_scope(
     to_page: str,
 ) -> str:
     """Append a page-scoped citation bibl to a header's sourceDesc."""
-    return header_with_bibls(header_xml, [citation_bibl(project_id, from_page, to_page)])
+    return header_with_bibls(
+        header_xml, [citation_bibl(project_id, from_page, to_page)]
+    )
 
 
 def minimal_index_header(

@@ -29,6 +29,7 @@ Run it against a build, with the `--tex-output` TeX kept beside the PDF::
 `--control` re-runs the whole check over reversed runs. An assertion that cannot fail proves
 nothing, and this one is cheap to prove: the control should flag nearly everything.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,8 +65,10 @@ def base(char: str) -> str | None:
     point = ord(char)
     if 0x05D0 <= point <= 0x05EA:
         return char
-    if 0xFB1D <= point <= 0xFB4F:                      # vav-with-dagesh, alternative ayin...
-        parts = [p for p in unicodedata.decomposition(char).split() if not p.startswith("<")]
+    if 0xFB1D <= point <= 0xFB4F:  # vav-with-dagesh, alternative ayin...
+        parts = [
+            p for p in unicodedata.decomposition(char).split() if not p.startswith("<")
+        ]
         if parts:
             letter = chr(int(parts[0], 16))
             if LETTER.match(letter):
@@ -76,11 +79,11 @@ def base(char: str) -> str | None:
 def corpus_of(tex: Path) -> set[str]:
     """Every K-gram of Hebrew letters the source asks for, in the order it asks for them."""
     source = letters(tex.read_text(encoding="utf-8"))
-    return {source[i:i + K] for i in range(len(source) - K + 1)}
+    return {source[i : i + K] for i in range(len(source) - K + 1)}
 
 
 def score(run: str, corpus: set[str]) -> int:
-    return sum(1 for i in range(len(run) - K + 1) if run[i:i + K] in corpus)
+    return sum(1 for i in range(len(run) - K + 1) if run[i : i + K] in corpus)
 
 
 def runs_of(line) -> list[str]:
@@ -113,8 +116,11 @@ def runs_of(line) -> list[str]:
 
 def stext(pdf: Path) -> Path:
     out = Path(tempfile.mkdtemp()) / "stext.xml"
-    subprocess.run(["mutool", "draw", "-F", "stext", "-o", str(out), str(pdf)],
-                   check=True, capture_output=True)
+    subprocess.run(
+        ["mutool", "draw", "-F", "stext", "-o", str(out), str(pdf)],
+        check=True,
+        capture_output=True,
+    )
     return out
 
 
@@ -124,7 +130,7 @@ def check(extracted: Path, corpus: set[str], *, reverse: bool = False):
     page = None
     for event, element in etree.iterparse(extracted, events=("start", "end")):
         if event == "start" and element.tag == "page":
-            page = int(element.get("id")[len("page"):])
+            page = int(element.get("id")[len("page") :])
             continue
         if event != "end" or element.tag != "line":
             continue
@@ -145,8 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pdf", type=Path)
     parser.add_argument("tex", type=Path, help="The TeX the PDF was built from.")
-    parser.add_argument("--control", action="store_true",
-                        help="Also run the check over reversed runs, to show it can fail.")
+    parser.add_argument(
+        "--control",
+        action="store_true",
+        help="Also run the check over reversed runs, to show it can fail.",
+    )
     args = parser.parse_args(argv)
 
     corpus = corpus_of(args.tex)

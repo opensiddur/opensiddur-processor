@@ -1,4 +1,5 @@
 """Biblical identifications and printed paragraph order for the pre-Ashrei passages."""
+
 import re
 from html import escape
 
@@ -6,19 +7,25 @@ from .common import SIDDUR, SIGIL_PESUKEI, pb
 from .milestones import Correspondences
 from .pesukei_data import PASSAGES
 
-BIBLE = 'urn:x-opensiddur:text:bible:'
-ROOT = SIDDUR + 'chol/shacharit/pesuqei_dezimrah/'
+BIBLE = "urn:x-opensiddur:text:bible:"
+ROOT = SIDDUR + "chol/shacharit/pesuqei_dezimrah/"
 READER = '<tei:note type="instruction" xml:lang="en">Reader</tei:note>'
 TITLES = {
-    'hodu': ('הוֹדוּ', 'Hodu'),
-    'romemu': ('רוֹמְמוּ', 'Exalt the Lord'),
-    'vehu_rachum': ('וְהוּא רַחוּם', 'He, being merciful'),
-    'hoshiah_et_ammekha': ('הוֹשִׁיעָה אֶת עַמֶּךָ', 'Save thy people'),
-    'mizmor_letodah': ('מִזְמוֹר לְתוֹדָה', 'Psalm 100'),
-    'yehi_khevod': ('יְהִי כְבוֹד', 'May the glory of the Lord'),
+    "hodu": ("הוֹדוּ", "Hodu"),
+    "romemu": ("רוֹמְמוּ", "Exalt the Lord"),
+    "vehu_rachum": ("וְהוּא רַחוּם", "He, being merciful"),
+    "hoshiah_et_ammekha": ("הוֹשִׁיעָה אֶת עַמֶּךָ", "Save thy people"),
+    "mizmor_letodah": ("מִזְמוֹר לְתוֹדָה", "Psalm 100"),
+    "yehi_khevod": ("יְהִי כְבוֹד", "May the glory of the Lord"),
 }
-PAGES = {'hodu': (51, 53), 'romemu': (53, 53), 'vehu_rachum': (53, 55),
-         'hoshiah_et_ammekha': (55, 55), 'mizmor_letodah': (55, 55), 'yehi_khevod': (55, 57)}
+PAGES = {
+    "hodu": (51, 53),
+    "romemu": (53, 53),
+    "vehu_rachum": (53, 55),
+    "hoshiah_et_ammekha": (55, 55),
+    "mizmor_letodah": (55, 55),
+    "yehi_khevod": (55, 57),
+}
 
 
 def prayers(lang):
@@ -32,36 +39,56 @@ def prayers(lang):
     """
     result, seen = [], {}
     for name, rows in PASSAGES.items():
-        urn = BIBLE + 'psalms/100' if name == 'mizmor_letodah' else ROOT + name
+        urn = BIBLE + "psalms/100" if name == "mizmor_letodah" else ROOT + name
         body = [f'<tei:div corresp="{urn}">']
-        if name == 'hodu':
-            citation = 'דברי הימים א טז, ח–לו' if lang == 'he' else 'I Chronicles 16:8–36'
+        if name == "hodu":
+            citation = (
+                "דברי הימים א טז, ח–לו" if lang == "he" else "I Chronicles 16:8–36"
+            )
             body.append(f'<tei:head xml:lang="{lang}">{citation}</tei:head>')
-        elif name == 'mizmor_letodah':
-            citation = 'תהלים ק' if lang == 'he' else 'Psalm 100'
+        elif name == "mizmor_letodah":
+            citation = "תהלים ק" if lang == "he" else "Psalm 100"
             body.append(f'<tei:head xml:lang="{lang}">{citation}</tei:head>')
-        body.append('<tei:p>')
+        body.append("<tei:p>")
         marks = Correspondences()
         for ref, he, en in rows:
-            text = he if lang == 'he' else en
-            reader = text.startswith('{reader}')
-            text = text.removeprefix('{reader}')
+            text = he if lang == "he" else en
+            reader = text.startswith("{reader}")
+            text = text.removeprefix("{reader}")
             if reader:
                 body.append(marks.close() + READER)
-            verse_urn = ROOT + 'yehi_khevod/' + ref.split(':')[1] if ref.startswith('siddur:') else BIBLE + ref
-            attr = 'source' if verse_urn in seen else 'corresp'
+            verse_urn = (
+                ROOT + "yehi_khevod/" + ref.split(":")[1]
+                if ref.startswith("siddur:")
+                else BIBLE + ref
+            )
+            attr = "source" if verse_urn in seen else "corresp"
             seen.setdefault(verse_urn, text)
-            xml = re.sub(r'\{pb:(\d+)\}', lambda m: pb(int(m[1]), sigil=SIGIL_PESUKEI), escape(text))
-            if name == 'mizmor_letodah' and lang == 'en' and ref.endswith('/1'):
+            xml = re.sub(
+                r"\{pb:(\d+)\}",
+                lambda m: pb(int(m[1]), sigil=SIGIL_PESUKEI),
+                escape(text),
+            )
+            if name == "mizmor_letodah" and lang == "en" and ref.endswith("/1"):
                 # The English gives the psalm superscription a paragraph of its own.
-                xml = xml.replace('thank-offering. ', 'thank-offering.<tei:lb/>')
-            if attr == 'source':
-                body.append(marks.close() + f'<tei:seg source="{verse_urn}">{xml}</tei:seg>')
+                xml = xml.replace("thank-offering. ", "thank-offering.<tei:lb/>")
+            if attr == "source":
+                body.append(
+                    marks.close() + f'<tei:seg source="{verse_urn}">{xml}</tei:seg>'
+                )
             else:
                 body.append(marks.start(verse_urn) + xml)
-        body += [marks.close(), '</tei:p>', '</tei:div>']
+        body += [marks.close(), "</tei:p>", "</tei:div>"]
         first, last = PAGES[name]
-        offset = 0 if lang == 'he' else 1
-        result.append(dict(name=name, title=TITLES[name][offset], urn=urn,
-                           first=first+offset, last=last+offset, body='\n'.join(body)))
+        offset = 0 if lang == "he" else 1
+        result.append(
+            dict(
+                name=name,
+                title=TITLES[name][offset],
+                urn=urn,
+                first=first + offset,
+                last=last + offset,
+                body="\n".join(body),
+            )
+        )
     return result

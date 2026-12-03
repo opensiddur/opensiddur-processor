@@ -1,4 +1,4 @@
-""" Typography settings: the user-facing description of how a document should look.
+"""Typography settings: the user-facing description of how a document should look.
 
 This module is deliberately renderer-agnostic. Nothing here knows about TeX —
 sizes are a named ladder or a length with a unit, not ``\\LARGE``; a page has
@@ -103,7 +103,7 @@ Percent = Annotated[
 
 
 class NamedSize(StrEnum):
-    """ A font size relative to the document's base size.
+    """A font size relative to the document's base size.
 
     A named size follows the selected font’s ``normal_size``, falling back to
     the document class sizes from ``page.base_font_size``. Use an absolute
@@ -143,7 +143,7 @@ class FontVariant(StrEnum):
 
 
 class Alignment(StrEnum):
-    """ Horizontal alignment.
+    """Horizontal alignment.
 
     ``left`` and ``right`` are physical positions on the page, so they mean the
     same thing in a Hebrew and an English stream; ``start``/``end`` semantics are
@@ -158,14 +158,14 @@ class Alignment(StrEnum):
 
 
 class Sides(StrEnum):
-    """ Whether the document is printed on one or both sides of the leaf. """
+    """Whether the document is printed on one or both sides of the leaf."""
 
     ONE = "one"
     TWO = "two"
 
 
 class Binding(StrEnum):
-    """ Which edge of the book the leaves are bound at.
+    """Which edge of the book the leaves are bound at.
 
     A Hebrew-primary book is bound at the right, so it opens from what a Latin-script
     reader takes for the back, its spreads read right to left, and its recto — an
@@ -177,7 +177,7 @@ class Binding(StrEnum):
 
 
 class ChapterStart(StrEnum):
-    """ Where a new book or chapter is allowed to begin. """
+    """Where a new book or chapter is allowed to begin."""
 
     RECTO = "recto"  # always on a recto (odd) page, inserting a blank if needed
     ANY = "any"
@@ -194,7 +194,7 @@ class Numerals(StrEnum):
 
 
 class BaseFontSize(StrEnum):
-    """ The document's base font size.
+    """The document's base font size.
 
     Only these three are available: they are the sizes the underlying document
     class ships font-size tables for, and asking for anything else silently gets
@@ -207,7 +207,7 @@ class BaseFontSize(StrEnum):
 
 
 class PaperType(StrEnum):
-    """ Paper size.
+    """Paper size.
 
     ``custom`` requires ``page.width`` and ``page.height``; every other value
     forbids them.
@@ -223,7 +223,7 @@ class PaperType(StrEnum):
 
 
 class ParallelLayout(StrEnum):
-    """ Parallel-text page layout.
+    """Parallel-text page layout.
 
     pages: facing pages — best for full critical editions.
     pairs: two columns on the same page — best for short documents.
@@ -237,21 +237,21 @@ class ParallelLayout(StrEnum):
 
 
 class InterleavedLineNumbers(StrEnum):
-    """ Which text's lines are numbered in the interleaved parallel layout. """
+    """Which text's lines are numbered in the interleaved parallel layout."""
 
     PRIMARY = "primary"
     BOTH = "both"
 
 
 class LineationUnit(StrEnum):
-    """ What line numbering counts within before restarting. """
+    """What line numbering counts within before restarting."""
 
     PAGE = "page"
     SECTION = "section"
 
 
 class LineNumberMargin(StrEnum):
-    """ Which margin line numbers sit in.
+    """Which margin line numbers sit in.
 
     ``inner``/``outer`` are relative to the binding and therefore swap between
     recto and verso; ``left``/``right`` are fixed physical positions.
@@ -264,7 +264,7 @@ class LineNumberMargin(StrEnum):
 
 
 class NotePlacement(StrEnum):
-    """ Where the text of a note is printed.
+    """Where the text of a note is printed.
 
     footnote: at the foot of the page the note is anchored on.
     endnote:  collected at the end of the document.
@@ -277,7 +277,7 @@ class NotePlacement(StrEnum):
 
 
 class NoteAnchor(StrEnum):
-    """ How the mark that points at a note is set in the text.
+    """How the mark that points at a note is set in the text.
 
     interlinear: raised into the space above the line, taking no width, so the
                  text it annotates is not respaced.
@@ -291,7 +291,7 @@ class NoteAnchor(StrEnum):
 
 
 class NoteMark(StrEnum):
-    """ The series a note's mark is drawn from. """
+    """The series a note's mark is drawn from."""
 
     NUMERIC = "numeric"
     ALPHA = "alpha"
@@ -300,7 +300,7 @@ class NoteMark(StrEnum):
 
 
 class ConditionalBlock(StrEnum):
-    """ How a whole conditional paragraph is delimited.
+    """How a whole conditional paragraph is delimited.
 
     Only conditions the compiler could not decide survive into the output, so a
     marker means "say this only if ...", and a reader has to see where the
@@ -313,7 +313,7 @@ class ConditionalBlock(StrEnum):
 
 
 class ScanLinkPlacement(StrEnum):
-    """ Where the link from a page break to the scan of its page is set.
+    """Where the link from a page break to the scan of its page is set.
 
     none:   no link; the page breaks of the source edition leave no trace.
     inline: at the page break, in the line.
@@ -331,7 +331,7 @@ class Visibility(StrEnum):
 
 
 class ColumnPosition(StrEnum):
-    """ Where the pair of columns sits within the text block. """
+    """Where the pair of columns sits within the text block."""
 
     LEFT = "left"
     CENTER = "center"
@@ -344,7 +344,7 @@ class ColumnPosition(StrEnum):
 
 
 class ForbidExtra(BaseModel):
-    """ Base for every settings model: an unknown key is an error.
+    """Base for every settings model: an unknown key is an error.
 
     Silently ignoring a key the user wrote means the setting they asked for is
     simply absent from the output, with nothing to say why. Forbidding extras
@@ -360,7 +360,9 @@ class FontFace(ForbidExtra):
     # The name goes into \setmainfont{…} and \newfontfamily as written, so it may not hold a
     # character TeX gives a meaning to.
     name: str = Field(min_length=1, pattern=r"^[^{}\\%#&$^_~]+$")
-    normal_size: float | None = Field(default=None, gt=0, allow_inf_nan=False, strict=True)
+    normal_size: float | None = Field(
+        default=None, gt=0, allow_inf_nan=False, strict=True
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -406,7 +408,7 @@ _DEFAULT_FONTS = {
 
 @lru_cache(maxsize=1)
 def _installed_font_families() -> frozenset[str] | None:
-    """ Every font family fontconfig knows about, or None if it cannot be asked.
+    """Every font family fontconfig knows about, or None if it cannot be asked.
 
     Cached: a settings file declares a handful of chains and each would
     otherwise re-run the same query. Returning None rather than an empty set
@@ -437,7 +439,7 @@ def _installed_font_families() -> frozenset[str] | None:
 
 
 def resolve_font(names: list[str]) -> str | None:
-    """ The first installed name in a chain.
+    """The first installed name in a chain.
 
     Returns None when fontconfig is unavailable, which means "undecidable here";
     the caller leaves the choice to the renderer in that case. Raises when
@@ -463,7 +465,7 @@ def resolve_font(names: list[str]) -> str | None:
 
 
 class TextStyle(ForbidExtra):
-    """ How one kind of text is set.
+    """How one kind of text is set.
 
     Every field is optional and ``None`` means "leave it as the surrounding text
     has it", so a style says only what it changes. The defaults on the roles in
@@ -487,9 +489,7 @@ class TextStyle(ForbidExtra):
     )
     weight: FontWeight | None = Field(default=None, description="normal | bold")
     style: FontStyle | None = Field(default=None, description="normal | italic")
-    variant: FontVariant | None = Field(
-        default=None, description="normal | small-caps"
-    )
+    variant: FontVariant | None = Field(default=None, description="normal | small-caps")
     align: Alignment | None = Field(
         default=None,
         description=(
@@ -511,7 +511,7 @@ class TextStyle(ForbidExtra):
 
 
 class Styles(ForbidExtra):
-    """ The appearance of each kind of text the exporter distinguishes.
+    """The appearance of each kind of text the exporter distinguishes.
 
     The defaults are a book's appearance when its settings say nothing; no renderer
     keeps a copy of them. Changing one changes only that role.
@@ -612,7 +612,9 @@ class Styles(ForbidExtra):
         description="An imprimatur or approbation on the title page.",
     )
     title_page_block: TextStyle = Field(
-        default_factory=lambda: TextStyle(size=NamedSize.NORMAL, align=Alignment.CENTER),
+        default_factory=lambda: TextStyle(
+            size=NamedSize.NORMAL, align=Alignment.CENTER
+        ),
         description="Any other paragraph on the title page.",
     )
     distribution_notice: TextStyle = Field(
@@ -698,15 +700,15 @@ class Styles(ForbidExtra):
     # qeri-only) have none.
     highlight_italic: TextStyle = Field(
         default_factory=lambda: TextStyle(style=FontStyle.ITALIC),
-        description="Highlighted text the source sets in italics (`rend=\"italic\"`).",
+        description='Highlighted text the source sets in italics (`rend="italic"`).',
     )
     highlight_bold: TextStyle = Field(
         default_factory=lambda: TextStyle(weight=FontWeight.BOLD),
-        description="Highlighted text the source sets in bold (`rend=\"bold\"`).",
+        description='Highlighted text the source sets in bold (`rend="bold"`).',
     )
     highlight_small_caps: TextStyle = Field(
         default_factory=lambda: TextStyle(variant=FontVariant.SMALL_CAPS),
-        description="Highlighted text the source sets in small capitals (`rend=\"small-caps\"`).",
+        description='Highlighted text the source sets in small capitals (`rend="small-caps"`).',
     )
     highlight_superscript: TextStyle = Field(
         default_factory=TextStyle,
@@ -718,11 +720,11 @@ class Styles(ForbidExtra):
     )
     highlight_large: TextStyle = Field(
         default_factory=lambda: TextStyle(size=NamedSize.X_LARGE),
-        description="Highlighted text the source sets larger (`rend=\"large\"`).",
+        description='Highlighted text the source sets larger (`rend="large"`).',
     )
     highlight_small: TextStyle = Field(
         default_factory=lambda: TextStyle(size=NamedSize.SMALL),
-        description="Highlighted text the source sets smaller (`rend=\"small\"`).",
+        description='Highlighted text the source sets smaller (`rend="small"`).',
     )
     foreign: TextStyle = Field(
         default_factory=TextStyle,
@@ -780,7 +782,7 @@ class Styles(ForbidExtra):
 
     @model_validator(mode="after")
     def validate_block_properties(self) -> Styles:
-        """ Refuse an alignment or vertical space on a role that cannot honour it.
+        """Refuse an alignment or vertical space on a role that cannot honour it.
 
         Most roles are set in the middle of a line — a verse number, a note — where
         neither has a meaning, and the renderer would accept the setting and do
@@ -790,7 +792,11 @@ class Styles(ForbidExtra):
             style: TextStyle = getattr(self, role)
             # Written and not null: `align: null` asks for nothing, so it has no effect to
             # complain about.
-            written = {name for name in style.model_fields_set if getattr(style, name) is not None}
+            written = {
+                name
+                for name in style.model_fields_set
+                if getattr(style, name) is not None
+            }
             if "align" in written and role not in ALIGNABLE_ROLES:
                 raise ValueError(
                     f"styles.{role}.align has no effect: {role} is not set as a line "
@@ -842,7 +848,7 @@ ALIGNABLE_ROLES: tuple[str, ...] = (
 
 
 class Margins(ForbidExtra):
-    """ The white space around the text block.
+    """The white space around the text block.
 
     Every margin defaults to None, which leaves the renderer's own default in
     place — for the PDF stage that is the document class's, which is what the
@@ -854,7 +860,9 @@ class Margins(ForbidExtra):
     and outer is right, and the renderer maps them.
     """
 
-    top: NonNegativeLength | None = Field(default=None, description="Space above the text block.")
+    top: NonNegativeLength | None = Field(
+        default=None, description="Space above the text block."
+    )
     bottom: NonNegativeLength | None = Field(
         default=None, description="Space below the text block."
     )
@@ -879,7 +887,7 @@ class Margins(ForbidExtra):
 
 
 class PageConfig(ForbidExtra):
-    """ The sheet itself: its size, which way up it is, and how it is bound. """
+    """The sheet itself: its size, which way up it is, and how it is bound."""
 
     paper: PaperType = Field(
         default=PaperType.LETTERPAPER,
@@ -934,14 +942,10 @@ class PageConfig(ForbidExtra):
     def validate_custom_paper(self) -> PageConfig:
         if self.paper is PaperType.CUSTOM:
             missing = [
-                name
-                for name in ("width", "height")
-                if getattr(self, name) is None
+                name for name in ("width", "height") if getattr(self, name) is None
             ]
             if missing:
-                raise ValueError(
-                    "`paper: custom` requires " + " and ".join(missing)
-                )
+                raise ValueError("`paper: custom` requires " + " and ".join(missing))
         elif self.width is not None or self.height is not None:
             raise ValueError(
                 f"`width` and `height` may only be set with `paper: custom`, "
@@ -951,7 +955,7 @@ class PageConfig(ForbidExtra):
 
 
 def right_bound_pages(page: PageConfig) -> bool:
-    """ Whether recto and verso are laid out for a binding at the right.
+    """Whether recto and verso are laid out for a binding at the right.
 
     Only a two-sided document has a recto and a verso to mirror; a one-sided one keeps
     its left and right margins wherever it is bound.
@@ -960,7 +964,7 @@ def right_bound_pages(page: PageConfig) -> bool:
 
 
 class ParagraphConfig(ForbidExtra):
-    """ How paragraphs of running text are set. """
+    """How paragraphs of running text are set."""
 
     indent: Length = Field(
         default="0pt", description="First-line indent. `0pt` for unindented paragraphs."
@@ -968,8 +972,7 @@ class ParagraphConfig(ForbidExtra):
     spacing: NonNegativeLength = Field(
         default="0.5em",
         description=(
-            "Vertical space between paragraphs, in addition to normal line "
-            "spacing."
+            "Vertical space between paragraphs, in addition to normal line spacing."
         ),
     )
     line_spacing: float = Field(
@@ -989,7 +992,7 @@ class ParagraphConfig(ForbidExtra):
 
 
 class LineNumberConfig(ForbidExtra):
-    """ Marginal line numbers, as a critical edition uses to cite a passage. """
+    """Marginal line numbers, as a critical edition uses to cite a passage."""
 
     enabled: bool = Field(
         default=True, description="Whether line numbers are printed at all."
@@ -1023,13 +1026,11 @@ class LineNumberConfig(ForbidExtra):
         default="1em",
         description="Space between the number and the text block.",
     )
-    numerals: Numerals = Field(
-        default=Numerals.ARABIC, description="arabic | hebrew"
-    )
+    numerals: Numerals = Field(default=Numerals.ARABIC, description="arabic | hebrew")
 
 
 class NoteConfig(ForbidExtra):
-    """ Editorial notes and instructions: where they go and how they are marked. """
+    """Editorial notes and instructions: where they go and how they are marked."""
 
     placement: NotePlacement = Field(
         default=NotePlacement.FOOTNOTE,
@@ -1056,7 +1057,7 @@ class NoteConfig(ForbidExtra):
 
 
 class ConditionalMarkerConfig(ForbidExtra):
-    """ How an undecided conditional passage is delimited.
+    """How an undecided conditional passage is delimited.
 
     A condition the compiler could decide is resolved away, so anything marked
     here is a passage the reader has to choose to say or skip.
@@ -1079,11 +1080,13 @@ class ConditionalMarkerConfig(ForbidExtra):
     rule_width: Percent = Field(
         default="25%", description="Width of the rule, as a percentage of the measure."
     )
-    rule_thickness: NonNegativeLength = Field(default="0.4pt", description="Thickness of the rule.")
+    rule_thickness: NonNegativeLength = Field(
+        default="0.4pt", description="Thickness of the rule."
+    )
 
 
 class ScanLinkConfig(ForbidExtra):
-    """ A link, at each page break of a scanned source edition, to the scan of the page.
+    """A link, at each page break of a scanned source edition, to the scan of the page.
 
     For a book read on a screen: a symbol where a page of the source edition begins
     (a ``tei:pb`` with ``@facs``) that opens the scan of that page. Where a text is
@@ -1109,7 +1112,7 @@ class ScanLinkConfig(ForbidExtra):
 
 
 class MarkerConfig(ForbidExtra):
-    """ The small marks that structure a text without being part of it. """
+    """The small marks that structure a text without being part of it."""
 
     section_separator: str = Field(
         default="* * * *",
@@ -1135,7 +1138,7 @@ class MarkerConfig(ForbidExtra):
 
 
 class InterleavedConfig(ForbidExtra):
-    """ How the translation is set apart in the interleaved parallel layout.
+    """How the translation is set apart in the interleaved parallel layout.
 
     Without a column boundary between them, the original and its translation are
     told apart by these alone — and by script and direction, where they differ.
@@ -1175,7 +1178,7 @@ class InterleavedConfig(ForbidExtra):
 
 
 class ParallelTypographyConfig(ForbidExtra):
-    """ The geometry of a parallel-text layout.
+    """The geometry of a parallel-text layout.
 
     Which text goes on which side — or, in the interleaved layout, which comes
     first — is not set here: it is `parallel.column_order` in the compiler section
@@ -1334,7 +1337,7 @@ class InstructionsConfig(ForbidExtra):
 
 
 class TableOfContentsConfig(ForbidExtra):
-    """ An auto-generated table of contents.
+    """An auto-generated table of contents.
 
     ``depth`` is independent of the PDF bookmark depth, which is always four
     levels deep regardless of this setting.
@@ -1343,9 +1346,7 @@ class TableOfContentsConfig(ForbidExtra):
     enabled: bool = Field(
         default=False, description="Whether to print a table of contents."
     )
-    depth: int = Field(
-        default=4, ge=1, le=4, description="Heading levels shown, 1-4."
-    )
+    depth: int = Field(default=4, ge=1, le=4, description="Heading levels shown, 1-4.")
 
 
 # ---------------------------------------------------------------------------
@@ -1354,7 +1355,7 @@ class TableOfContentsConfig(ForbidExtra):
 
 
 class ListConfig(ForbidExtra):
-    """ How the items of a labelled list are set off from the prose around them. """
+    """How the items of a labelled list are set off from the prose around them."""
 
     item_indent: NonNegativeLength = Field(
         default="2em",
@@ -1373,7 +1374,7 @@ _FONT_KEY_PATTERN = re.compile(r"[a-z]+(?:-[a-z]+)*")
 
 
 class TypographyConfig(ForbidExtra):
-    """ Everything about how the exported document looks.
+    """Everything about how the exported document looks.
 
     Read by the output stage only; the linear-XML compiler ignores it. Every
     section is optional, so a settings file need only say what it wants changed.
@@ -1391,10 +1392,12 @@ class TypographyConfig(ForbidExtra):
         ),
     )
     page: PageConfig = Field(
-        default_factory=PageConfig, description="Paper size, sides, base font size, margins."
+        default_factory=PageConfig,
+        description="Paper size, sides, base font size, margins.",
     )
     paragraphs: ParagraphConfig = Field(
-        default_factory=ParagraphConfig, description="Indent, spacing, leading, alignment."
+        default_factory=ParagraphConfig,
+        description="Indent, spacing, leading, alignment.",
     )
     styles: Styles = Field(
         default_factory=Styles, description="The appearance of each kind of text."
@@ -1455,13 +1458,13 @@ class TypographyConfig(ForbidExtra):
 
     @property
     def declared_fonts(self) -> frozenset[str]:
-        """ The font families the settings file named itself. """
+        """The font families the settings file named itself."""
         return self._declared_fonts
 
     @field_validator("fonts")
     @classmethod
     def validate_font_keys(cls, fonts: dict[str, FontFamily]) -> dict[str, FontFamily]:
-        """ A family key becomes the name of a TeX command, so it is spelled to fit one.
+        """A family key becomes the name of a TeX command, so it is spelled to fit one.
 
         TeX control sequences are letters only. Lower-case words joined by single
         hyphens map one to one onto ``OSfont`` plus the capitalised words, so two keys
@@ -1477,7 +1480,7 @@ class TypographyConfig(ForbidExtra):
 
     @model_validator(mode="after")
     def apply_font_defaults(self, info: ValidationInfo) -> TypographyConfig:
-        """ Fill in `latin` and `hebrew` and check every chain resolves.
+        """Fill in `latin` and `hebrew` and check every chain resolves.
 
         A user-declared `latin` or `hebrew` replaces the default outright rather
         than extending it: someone who names a Hebrew face and gets Frank Ruehl
@@ -1508,14 +1511,16 @@ class TypographyConfig(ForbidExtra):
 
     @model_validator(mode="after")
     def bind_default_page_header(self) -> TypographyConfig:
-        """ The default running head follows the binding.
+        """The default running head follows the binding.
 
         Its slots are physical positions, so a right-bound book needs them mirrored to
         keep the page number on the fore edge. A head the settings file states is its
         own author's physical positions and is left as written.
         """
         if "page_header" not in self.model_fields_set:
-            self.page_header = default_page_header(right_bound=right_bound_pages(self.page))
+            self.page_header = default_page_header(
+                right_bound=right_bound_pages(self.page)
+            )
             # Assignment marks the field set; it is still the default, not the file's.
             self.__pydantic_fields_set__.discard("page_header")
         return self
@@ -1533,7 +1538,7 @@ class TypographyConfig(ForbidExtra):
 
     @model_validator(mode="after")
     def validate_notes_are_not_styled_away(self) -> TypographyConfig:
-        """ Styling notes that are switched off is a contradiction, not a no-op.
+        """Styling notes that are switched off is a contradiction, not a no-op.
 
         Someone who sets a note style and `placement: none` in the same file has
         two intentions that cannot both hold, and the one that silently wins

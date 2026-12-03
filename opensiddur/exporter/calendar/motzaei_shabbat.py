@@ -1,10 +1,11 @@
 """Saturday-night omissions based on the six coming working days."""
+
 import hdate
 from pyluach.dates import HebrewDate
 
 from .compute import FS_HEBREW_DATE, SettingSnapshot
 
-FS_MOTZAEI_SHABBAT = 'opensiddur:motzaei-shabbat'
+FS_MOTZAEI_SHABBAT = "opensiddur:motzaei-shabbat"
 
 
 def omit_vihi_noam(day: HebrewDate, *, israel: bool) -> bool:
@@ -18,13 +19,15 @@ def omit_vihi_noam(day: HebrewDate, *, israel: bool) -> bool:
     sunday = day + 1 if day.weekday() == 7 else day - (day.weekday() - 1)
     for offset in range(6):
         upcoming = sunday + offset
-        if hdate.HDateInfo(upcoming.to_greg().to_pydate(), diaspora=not israel).is_yom_tov:
+        if hdate.HDateInfo(
+            upcoming.to_greg().to_pydate(), diaspora=not israel
+        ).is_yom_tov:
             return True
     return False
 
 
 def compute_motzaei_shabbat(snapshot: SettingSnapshot):
-    values = [snapshot.get_int(FS_HEBREW_DATE, key) for key in ('year', 'month', 'day')]
+    values = [snapshot.get_int(FS_HEBREW_DATE, key) for key in ("year", "month", "day")]
     israel = snapshot.in_israel()
     if None in values or israel is None:
         return None
@@ -32,4 +35,4 @@ def compute_motzaei_shabbat(snapshot: SettingSnapshot):
         day = HebrewDate(*values)
     except ValueError:
         return None
-    return {'omit-vihi-noam': omit_vihi_noam(day, israel=israel)}
+    return {"omit-vihi-noam": omit_vihi_noam(day, israel=israel)}

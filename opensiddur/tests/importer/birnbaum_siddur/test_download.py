@@ -37,9 +37,13 @@ class DownloadAllTestCase(unittest.TestCase):
         self.ia = MagicMock()
         self.ia.download_ia = record("ia")
         self.correspondence = MagicMock()
-        self.correspondence.build_correspondence = record("correspondence", {"counts": {}})
+        self.correspondence.build_correspondence = record(
+            "correspondence", {"counts": {}}
+        )
         self.correspondence.report = MagicMock(return_value=[])
-        self.correspondence.save_correspondence = MagicMock(return_value=self.root / "pages.json")
+        self.correspondence.save_correspondence = MagicMock(
+            return_value=self.root / "pages.json"
+        )
 
         patcher = patch.multiple(
             download,
@@ -83,7 +87,11 @@ class DownloadAllTestCase(unittest.TestCase):
 
     def test_the_contact_address_reaches_every_stage(self):
         self.run_main()
-        for stage in (self.he.download_book, self.en.download_book, self.ia.download_ia):
+        for stage in (
+            self.he.download_book,
+            self.en.download_book,
+            self.ia.download_ia,
+        ):
             self.assertEqual(stage.call_args[0][0], CONTACT)
 
     def test_the_model_is_passed_to_the_archive_only(self):

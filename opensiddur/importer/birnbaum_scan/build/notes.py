@@ -38,6 +38,7 @@ no `tei:label`.
 sub-heading, a numbered list with lettered sub-items, and a reference to another page. Any
 assumption that a note is a paragraph of inline prose is contradicted by that one page.
 """
+
 #: What the apparatus is attached to, per unit. `target` is a `@corresp` URN that the
 #: text already carries -- never an `#id`, which `refdb` resolves only inside one file.
 #:
@@ -50,16 +51,32 @@ from .notes_data import AMIDAH_NOTES, BIRCHOT_NOTES, YELADIM_NOTES  # noqa: F401
 
 # This essay concerns the nineteen-blessing weekday Amidah. Its opening is
 # shared by the Sabbath, festival and Rosh Hodesh Musaf Amidahs too.
-WEEKDAY_AMIDAH_NOTE = '<j:none>' + feature(AGG, 'shabbat') + feature(AGG, 'yom-tov') + feature(SERVICE, 'musaf') + '</j:none>'
+WEEKDAY_AMIDAH_NOTE = (
+    "<j:none>"
+    + feature(AGG, "shabbat")
+    + feature(AGG, "yom-tov")
+    + feature(SERVICE, "musaf")
+    + "</j:none>"
+)
+
+
 def amidah_note(entry):
-    if entry.get('lemma') == 'שמונה עשרה':
+    if entry.get("lemma") == "שמונה עשרה":
         return dict(entry, condition=WEEKDAY_AMIDAH_NOTE)
-    if entry.get('lemma') == 'מודים דרבנן':
+    if entry.get("lemma") == "מודים דרבנן":
         # The ordinal applies only to the nineteen-blessing Amidah.
-        ordinal = ('<j:conditional xml:id="modim_eighteenth">' + WEEKDAY_AMIDAH_NOTE
-                   + '</j:conditional>eighteenth <j:endConditional target="#modim_eighteenth"/>')
-        return dict(entry, paras=[dict(para, text=para['text'].replace('eighteenth ', ordinal))
-                                  for para in entry['paras']])
+        ordinal = (
+            '<j:conditional xml:id="modim_eighteenth">'
+            + WEEKDAY_AMIDAH_NOTE
+            + '</j:conditional>eighteenth <j:endConditional target="#modim_eighteenth"/>'
+        )
+        return dict(
+            entry,
+            paras=[
+                dict(para, text=para["text"].replace("eighteenth ", ordinal))
+                for para in entry["paras"]
+            ],
+        )
     return entry
 
 
@@ -73,9 +90,9 @@ def note(entry: dict, *, indent: int = 4) -> str:
     if entry.get("n"):
         attrs.append(f'n="{entry["n"]}"')
     attrs.append(f'target="{entry["target"]}"')
-    out = [f'{pad}<tei:note {" ".join(attrs)}>']
+    out = [f"{pad}<tei:note {' '.join(attrs)}>"]
     if entry.get("condition"):
-        out.append(f'{pad}  <j:condition>{entry["condition"]}</j:condition>')
+        out.append(f"{pad}  <j:condition>{entry['condition']}</j:condition>")
     paras = entry["paras"]
     for index, para in enumerate(paras):
         rend = f' rend="{para["rend"]}"' if para.get("rend") else ""
@@ -85,7 +102,7 @@ def note(entry: dict, *, indent: int = 4) -> str:
             # `רבי ישמעאל בן אלישע, a contemporary of Rabbi Akiba`, comma tight.
             gap = "" if para["text"][:1] in ",.;:?!" else " "
             label = f'<tei:label xml:lang="he">{entry["lemma"]}</tei:label>{gap}'
-        out.append(f'{pad}  <tei:p{rend}>{label}{para["text"]}</tei:p>')
+        out.append(f"{pad}  <tei:p{rend}>{label}{para['text']}</tei:p>")
     out.append(f"{pad}</tei:note>")
     return "\n".join(out)
 

@@ -44,7 +44,9 @@ XML = "{http://www.w3.org/XML/1998/namespace}"
 TARGET = re.compile(r"urn:x-opensiddur:text:bible:([a-z_0-9]+)/(\d+)/(\d+)-(\d+)/(\d+)")
 # One clause of a citation: "<book> 28:1–28:15", or "7:42–7:47" after the first clause.
 CLAUSE = re.compile(
-    r"(?:(?P<book>\S+) )?(?P<c1>\d+):(?P<v1>\d+)(?:" "\N{EN DASH}" r"(?P<c2>\d+):(?P<v2>\d+))?"
+    r"(?:(?P<book>\S+) )?(?P<c1>\d+):(?P<v1>\d+)(?:"
+    "\N{EN DASH}"
+    r"(?P<c2>\d+):(?P<v2>\d+))?"
 )
 BOOK_BY_HEBREW = {hebrew: slug for slug, hebrew in SLUG_TO_HEBREW_ANY_BOOK.items()}
 
@@ -65,7 +67,9 @@ def _verses(start: VerseRef, end: VerseRef, root: Path | None) -> list[tuple]:
 def _read_back(document: str, root: Path | None) -> list[tuple]:
     """The Torah reading of a festival file, in document order: citations, markers,
     instructions, verses, and where a condition opens and closes."""
-    division = etree.fromstring(document.encode("utf-8")).find(f"{TEI}text/{TEI}body/{TEI}div")
+    division = etree.fromstring(document.encode("utf-8")).find(
+        f"{TEI}text/{TEI}body/{TEI}div"
+    )
     stream: list[tuple] = []
     for element in division:
         if element.tag == f"{TEI}div":
@@ -86,28 +90,37 @@ def _read_back(document: str, root: Path | None) -> list[tuple]:
         elif element.tag == f"{J}transclude":
             match = TARGET.fullmatch(element.get("target"))
             if match is None:
-                raise AssertionError(f"not a range of whole verses: {element.get('target')}")
+                raise AssertionError(
+                    f"not a range of whole verses: {element.get('target')}"
+                )
             book, *numbers = match.groups()
             start_chapter, start_verse, end_chapter, end_verse = map(int, numbers)
-            stream.extend(_verses(
-                VerseRef(book, start_chapter, start_verse),
-                VerseRef(book, end_chapter, end_verse),
-                root,
-            ))
+            stream.extend(
+                _verses(
+                    VerseRef(book, start_chapter, start_verse),
+                    VerseRef(book, end_chapter, end_verse),
+                    root,
+                )
+            )
         else:
-            raise AssertionError(f"unexpected element in a Torah reading: {element.tag}")
+            raise AssertionError(
+                f"unexpected element in a Torah reading: {element.tag}"
+            )
     return stream
 
 
 def _without_citations(stream: list[tuple]) -> list[tuple]:
     """The reading itself: markers, instructions and verses."""
     return [
-        event for event in stream
+        event
+        for event in stream
         if event[0] not in ("citation", "conditional", "endConditional")
     ]
 
 
-def _conditions_hold_the_day_maftirs(test: unittest.TestCase, stream: list[tuple]) -> None:
+def _conditions_hold_the_day_maftirs(
+    test: unittest.TestCase, stream: list[tuple]
+) -> None:
     """Each maftir that depends on the day, and its citation, stands in a condition of its own:
     the condition opens just before its citation and closes after its last verse."""
     open_condition = None
@@ -117,19 +130,31 @@ def _conditions_hold_the_day_maftirs(test: unittest.TestCase, stream: list[tuple
             test.assertIsNone(open_condition, "a condition opens inside another")
             open_condition, held = event[1], []
         elif event[0] == "endConditional":
-            test.assertEqual(event[1], open_condition, "a condition closes that is not open")
-            test.assertEqual(held[0][0], "citation", "a condition does not open with a citation")
+            test.assertEqual(
+                event[1], open_condition, "a condition closes that is not open"
+            )
+            test.assertEqual(
+                held[0][0], "citation", "a condition does not open with a citation"
+            )
             markers = [e for e in held if e[0] == "marker"]
-            test.assertEqual(len(markers), 1, f"a condition holds {len(markers)} markers")
-            test.assertTrue(markers[0][2].startswith("maftir_day"),
-                            f"a condition holds {markers[0]}")
-            test.assertTrue(any(e[0] == "verse" for e in held), "a condition holds no verse")
+            test.assertEqual(
+                len(markers), 1, f"a condition holds {len(markers)} markers"
+            )
+            test.assertTrue(
+                markers[0][2].startswith("maftir_day"),
+                f"a condition holds {markers[0]}",
+            )
+            test.assertTrue(
+                any(e[0] == "verse" for e in held), "a condition holds no verse"
+            )
             open_condition = None
         elif open_condition is not None:
             held.append(event)
         elif event[0] == "marker":
-            test.assertFalse(event[2].startswith("maftir_day"),
-                             f"{event} is printed outside a condition")
+            test.assertFalse(
+                event[2].startswith("maftir_day"),
+                f"{event} is printed outside a condition",
+            )
     test.assertIsNone(open_condition, "a condition is never closed")
 
 
@@ -144,8 +169,11 @@ def _cited_ranges(citation: str) -> list[tuple]:
         if match.group("book") is not None:
             book = BOOK_BY_HEBREW[match.group("book")]
         first = (book, int(match.group("c1")), int(match.group("v1")))
-        last = (book, int(match.group("c2") or match.group("c1")),
-                int(match.group("v2") or match.group("v1")))
+        last = (
+            book,
+            int(match.group("c2") or match.group("c1")),
+            int(match.group("v2") or match.group("v1")),
+        )
         ranges.append((first, last))
     return ranges
 
@@ -174,7 +202,8 @@ def _citations_name_their_verses(test: unittest.TestCase, stream: list[tuple]) -
 def _alternatives(first: ReadingSpan, second: ReadingSpan) -> bool:
     """The maftirs hebcal keys by the day of Chol HaMoed, of which a congregation reads one."""
     return first.label != second.label and all(
-        span.unit == UNIT_MAFTIR and span.label.startswith("maftir_day") for span in (first, second)
+        span.unit == UNIT_MAFTIR and span.label.startswith("maftir_day")
+        for span in (first, second)
     )
 
 
@@ -218,7 +247,9 @@ class TestHebcalReadings(unittest.TestCase):
             with self.subTest(reading=slug):
                 spans = reading["aliyot"]
                 keys = list(hebcal[reading["name"]].get("fullkriyah") or {})
-                self.assertEqual([span.label for span in spans], [_hebcal_label(k) for k in keys])
+                self.assertEqual(
+                    [span.label for span in spans], [_hebcal_label(k) for k in keys]
+                )
                 _, document = build.festival_file(slug, reading)
                 stream = _read_back(document, None)
                 self.assertEqual(_without_citations(stream), _as_read(spans, None))
@@ -262,14 +293,26 @@ class TestEveryArrangement(unittest.TestCase):
         directory = self.root / "hebcal_leyning"
         directory.mkdir(parents=True)
         (directory / "numverses.json").write_text(
-            json.dumps({name: [0] + [31] * 40 for name in
-                        ("Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy")}),
+            json.dumps(
+                {
+                    name: [0] + [31] * 40
+                    for name in (
+                        "Genesis",
+                        "Exodus",
+                        "Leviticus",
+                        "Numbers",
+                        "Deuteronomy",
+                    )
+                }
+            ),
             encoding="utf-8",
         )
 
     def _check(self, spans: list[ReadingSpan]) -> None:
         reading = {"name": "Rosh Chodesh", "aliyot": spans, "haftarot": []}
-        with self.subTest(aliyot="; ".join(f"{s.label}={s.start}-{s.end}" for s in spans)):
+        with self.subTest(
+            aliyot="; ".join(f"{s.label}={s.start}-{s.end}" for s in spans)
+        ):
             _, document = build.festival_file("rosh_chodesh", reading, self.root)
             stream = _read_back(document, self.root)
             self.assertEqual(_without_citations(stream), _as_read(spans, self.root))
@@ -279,10 +322,12 @@ class TestEveryArrangement(unittest.TestCase):
     def test_aliyot_in_every_order_read_as_they_are_listed(self):
         for length in (1, 2, 3):
             for chosen in itertools.product(RANGES, repeat=length):
-                self._check([
-                    _span(UNIT_ALIYAH, str(number), verses)
-                    for number, verses in enumerate(chosen, start=1)
-                ])
+                self._check(
+                    [
+                        _span(UNIT_ALIYAH, str(number), verses)
+                        for number, verses in enumerate(chosen, start=1)
+                    ]
+                )
 
     def test_maftirs_that_depend_on_the_day_do_not_repeat_one_another(self):
         maftirs = [
@@ -291,16 +336,22 @@ class TestEveryArrangement(unittest.TestCase):
         ]
         for length in (0, 1, 2):
             for chosen in itertools.product(RANGES, repeat=length):
-                self._check([
-                    _span(UNIT_ALIYAH, str(number), verses)
-                    for number, verses in enumerate(chosen, start=1)
-                ] + maftirs)
+                self._check(
+                    [
+                        _span(UNIT_ALIYAH, str(number), verses)
+                        for number, verses in enumerate(chosen, start=1)
+                    ]
+                    + maftirs
+                )
 
     def test_a_maftir_is_read_after_the_aliyah_before_it(self):
         for aliyah_verses, maftir_verses in itertools.product(RANGES, repeat=2):
             aliyah = _span(UNIT_ALIYAH, "1", aliyah_verses)
             maftir = _span(UNIT_MAFTIR, "maftir", maftir_verses)
-            if aliyah.book == maftir.book and aliyah.start <= maftir.start <= aliyah.end:
+            if (
+                aliyah.book == maftir.book
+                and aliyah.start <= maftir.start <= aliyah.end
+            ):
                 # A maftir that starts inside the aliyah shares its text, which is printed once
                 # with the maftir's marker inside it, as in a parashah; `_as_read` reads it twice.
                 continue

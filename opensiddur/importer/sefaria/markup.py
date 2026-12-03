@@ -78,8 +78,16 @@ class Footnote:
 
 Node = Text | Styled | Break | Footnote | Correction
 
-_TAG_STYLES = {"b": "bold", "strong": "bold", "i": "italic", "em": "italic", "small": "small",
-               "big": "large", "span": "foreign", "sup": "superscript"}
+_TAG_STYLES = {
+    "b": "bold",
+    "strong": "bold",
+    "i": "italic",
+    "em": "italic",
+    "small": "small",
+    "big": "large",
+    "span": "foreign",
+    "sup": "superscript",
+}
 
 
 def _classes(element: etree._Element) -> set[str]:
@@ -105,8 +113,13 @@ def _children(element: etree._Element) -> tuple[Node, ...]:
             body: tuple[Node, ...] = ()
             nxt = children[i + 1] if i + 1 < len(children) else None
             # The note follows its marker directly; text between the two would be lost.
-            if (nxt is not None and isinstance(nxt.tag, str) and nxt.tag.lower() == "i"
-                    and "footnote" in _classes(nxt) and not (child.tail or "").strip()):
+            if (
+                nxt is not None
+                and isinstance(nxt.tag, str)
+                and nxt.tag.lower() == "i"
+                and "footnote" in _classes(nxt)
+                and not (child.tail or "").strip()
+            ):
                 body = _children(nxt)
                 nodes.append(Footnote(marker, body))
                 if nxt.tail:
@@ -171,7 +184,11 @@ def strip_asterisks(nodes: tuple[Node, ...]) -> tuple[tuple[Node, ...], bool, bo
 def _edge_text(nodes: tuple[Node, ...], *, last: bool) -> Text | None:
     """The first (or last) text node with a word in it, at any depth of styling, if it comes
     before (after) every other word."""
-    content = [n for n in nodes if not isinstance(n, Break) and not (isinstance(n, Text) and not n.text.strip())]
+    content = [
+        n
+        for n in nodes
+        if not isinstance(n, Break) and not (isinstance(n, Text) and not n.text.strip())
+    ]
     if not content:
         return None
     node = content[-1 if last else 0]
@@ -231,8 +248,12 @@ def has_hebrew(text: str) -> bool:
 
 def _content(nodes: tuple[Node, ...]) -> tuple[Node, ...]:
     """The nodes that carry words: without footnotes, breaks and blank text."""
-    return tuple(n for n in nodes if not isinstance(n, (Footnote, Break))
-                 and not (isinstance(n, Text) and not n.text.strip()))
+    return tuple(
+        n
+        for n in nodes
+        if not isinstance(n, (Footnote, Break))
+        and not (isinstance(n, Text) and not n.text.strip())
+    )
 
 
 def wholly(nodes: tuple[Node, ...], styles: set[str]) -> bool:
@@ -309,9 +330,13 @@ def _instruction_quoting(nodes: tuple[Node, ...], text: str) -> bool:
     """A halachic note in small print that quotes the words it is about, pointed (``אם שכח לומר
     טַל וּמָטָר ונזכר ...``): unpointed at its start and mostly unpointed."""
     found = text.split()
-    return (has_hebrew(text) and wholly(nodes, {"small"}) and len(found) >= 4
-            and not any(is_pointed(word) for word in found[:2])
-            and sum(1 for word in found if not is_pointed(word)) * 2 >= len(found))
+    return (
+        has_hebrew(text)
+        and wholly(nodes, {"small"})
+        and len(found) >= 4
+        and not any(is_pointed(word) for word in found[:2])
+        and sum(1 for word in found if not is_pointed(word)) * 2 >= len(found)
+    )
 
 
 def hebrew_kind(nodes: tuple[Node, ...]) -> HebrewKind:
@@ -322,13 +347,21 @@ def hebrew_kind(nodes: tuple[Node, ...]) -> HebrewKind:
         return HebrewKind.LABEL
     if _instruction_quoting(nodes, text):
         return HebrewKind.LABEL
-    if has_hebrew(text) and wholly(nodes, {"small"}) and not is_pointed(plain_text(_unbolded(nodes))):
+    if (
+        has_hebrew(text)
+        and wholly(nodes, {"small"})
+        and not is_pointed(plain_text(_unbolded(nodes)))
+    ):
         # (Its pointed words, if any, quoted in bold: "... אומרים הקהל <b>וִיהִי נֹֽעַם</b>")
         # An instruction in small print, however long ("ש"ץ מתחיל בקול רם והצבור עונין
         # אחריו פסוק אחר פסוק ..."): the book prints its texts pointed.
         return HebrewKind.LABEL
-    if (has_hebrew(text) and not is_pointed(text) and len(text.split()) <= MAX_LABEL_WORDS
-            and wholly(nodes, {"bold", "small", "large"})):
+    if (
+        has_hebrew(text)
+        and not is_pointed(text)
+        and len(text.split()) <= MAX_LABEL_WORDS
+        and wholly(nodes, {"bold", "small", "large"})
+    ):
         return HebrewKind.LABEL
     if opens_with(nodes, "bold"):
         return HebrewKind.BOLD_OPENING
@@ -345,63 +378,113 @@ def english_kind(nodes: tuple[Node, ...]) -> EnglishKind:
     return EnglishKind.TEXT
 
 
-def split_leading(nodes: tuple[Node, ...], styles: set[str], *, hebrew: bool) -> tuple[tuple[Node, ...], tuple[Node, ...]] | None:
+def split_leading(
+    nodes: tuple[Node, ...], styles: set[str], *, hebrew: bool
+) -> tuple[tuple[Node, ...], tuple[Node, ...]] | None:
     """A paragraph that opens with a label or instruction and goes on with the words it governs
     (``<small>בחורף:</small> מַשִּׁיב הָרֽוּחַ``, ``<i>In winter:</i> Who causes the wind``):
     the leading run printed in ``styles`` (unpointed, in Hebrew), and the rest; None when the
     paragraph does not open so, or is nothing else."""
     position = 0
-    while position < len(nodes) and (isinstance(nodes[position], Break) or (
-            isinstance(nodes[position], Text) and not nodes[position].text.strip())):
+    while position < len(nodes) and (
+        isinstance(nodes[position], Break)
+        or (isinstance(nodes[position], Text) and not nodes[position].text.strip())
+    ):
         position += 1
     first = nodes[position] if position < len(nodes) else None
     if hebrew and isinstance(first, Styled) and first.style in styles:
         # The label and the words in one run of small print, a line between them
         # (<small>בחנוכה ופורים אומרים כאן ועל הנסים<br><b>עַל הַנִּסִּים</b> ...</small>)
-        breaks = [k for k, child in enumerate(first.children) if isinstance(child, Break)]
-        if breaks and plain_text(first.children[:breaks[0]]) and not is_pointed(plain_text(first.children[:breaks[0]])) \
-                and is_pointed(plain_text(first.children[breaks[0] + 1:])):
-            return ((Styled(first.style, first.children[:breaks[0]]),),
-                    (Styled(first.style, first.children[breaks[0] + 1:]),) + nodes[position + 1:])
+        breaks = [
+            k for k, child in enumerate(first.children) if isinstance(child, Break)
+        ]
+        if (
+            breaks
+            and plain_text(first.children[: breaks[0]])
+            and not is_pointed(plain_text(first.children[: breaks[0]]))
+            and is_pointed(plain_text(first.children[breaks[0] + 1 :]))
+        ):
+            return (
+                (Styled(first.style, first.children[: breaks[0]]),),
+                (Styled(first.style, first.children[breaks[0] + 1 :]),)
+                + nodes[position + 1 :],
+            )
         # ... or after a colon (<small>לתענית ציבור: <b>שִׂים שָׁלוֹם</b> ...</small>)
         opening = first.children[0] if first.children else None
         if not breaks and isinstance(opening, Text) and ":" in opening.text:
             at = opening.text.index(":") + 1
             label, words = opening.text[:at], opening.text[at:]
             rest = ((Text(words),) if words.strip() else ()) + first.children[1:]
-            if label.strip(" :") and not is_pointed(label) and is_pointed(plain_text(rest)):
-                return ((Styled(first.style, (Text(label),)),),
-                        (Styled(first.style, rest),) + nodes[position + 1:])
+            if (
+                label.strip(" :")
+                and not is_pointed(label)
+                and is_pointed(plain_text(rest))
+            ):
+                return (
+                    (Styled(first.style, (Text(label),)),),
+                    (Styled(first.style, rest),) + nodes[position + 1 :],
+                )
     end = position
     while end < len(nodes):
         node = nodes[end]
-        if isinstance(node, Styled) and node.style in styles and not (hebrew and is_pointed(plain_text(node.children))):
+        if (
+            isinstance(node, Styled)
+            and node.style in styles
+            and not (hebrew and is_pointed(plain_text(node.children)))
+        ):
             end += 1
-        elif isinstance(node, (Break, Footnote)) or (isinstance(node, Text) and not node.text.strip()):
+        elif isinstance(node, (Break, Footnote)) or (
+            isinstance(node, Text) and not node.text.strip()
+        ):
             end += 1
         else:
             break
     while end > position and not isinstance(nodes[end - 1], Styled):
         end -= 1
-    while not hebrew and end > position and plain_text(nodes[position:end]).rstrip().endswith(("[", "(")):
+    while (
+        not hebrew
+        and end > position
+        and plain_text(nodes[position:end]).rstrip().endswith(("[", "("))
+    ):
         # An English instruction with a name set in roman inside brackets (<i>From the evening
         # service [</i>Maariv<i>] on December 4 ... we say the following line.</i>): it runs on
         # through the run that closes the bracket.
         close = "]" if plain_text(nodes[position:end]).rstrip().endswith("[") else ")"
-        closing = next((k + 1 for k in range(end, len(nodes)) if isinstance(nodes[k], Styled)
-                        and nodes[k].style in styles and close in plain_text(nodes[k].children)), None)
-        if closing is None or not all(isinstance(n, (Text, Break)) for n in nodes[end:closing - 1]):
+        closing = next(
+            (
+                k + 1
+                for k in range(end, len(nodes))
+                if isinstance(nodes[k], Styled)
+                and nodes[k].style in styles
+                and close in plain_text(nodes[k].children)
+            ),
+            None,
+        )
+        if closing is None or not all(
+            isinstance(n, (Text, Break)) for n in nodes[end : closing - 1]
+        ):
             break
         end = closing
-    if not hebrew and end > position and not plain_text(nodes[position:end]).rstrip().endswith(":"):
+    if (
+        not hebrew
+        and end > position
+        and not plain_text(nodes[position:end]).rstrip().endswith(":")
+    ):
         # An English instruction with names set in roman inside it (<i>From the Musaf of </i>
         # Shemini Atzeres<i> until ... you should say:</i>): it runs to its first italic words
         # that end with a colon, so that a second instruction is not taken with the first.
-        ends = [k + 1 for k in range(end, len(nodes))
-                if isinstance(nodes[k], Styled) and nodes[k].style in styles
-                and plain_text(nodes[k].children).rstrip().endswith(":")]
-        if ends and all(isinstance(n, (Text, Break, Footnote)) or (isinstance(n, Styled) and n.style in styles | {"foreign"})
-                        for n in nodes[position:ends[0]]):
+        ends = [
+            k + 1
+            for k in range(end, len(nodes))
+            if isinstance(nodes[k], Styled)
+            and nodes[k].style in styles
+            and plain_text(nodes[k].children).rstrip().endswith(":")
+        ]
+        if ends and all(
+            isinstance(n, (Text, Break, Footnote))
+            or (isinstance(n, Styled) and n.style in styles | {"foreign"})
+            for n in nodes[position : ends[0]]
+        ):
             end = ends[0]
     label, rest = nodes[:end], nodes[end:]
     if end == position or not plain_text(rest):
@@ -426,7 +509,7 @@ def leading_label(nodes: tuple[Node, ...]) -> tuple[Node | None, tuple[Node, ...
         label = plain_text(first.children)
         if label.endswith(":") and len(label.split()) <= MAX_LEADING_LABEL_WORDS:
             index = nodes.index(first)
-            rest = nodes[index + 1:]
+            rest = nodes[index + 1 :]
             if plain_text(rest):
                 return first, rest
     return None, nodes
@@ -447,7 +530,9 @@ VERSE_BREAKS = (*VERSE_ENDINGS, ".")
 #: though no sof pasuq or full stop precedes it (אָמַר רַבִּי אֶלְעָזָר's שֶׁנֶּאֱמַר וְכָל בָּנַיִךְ, Isaiah
 #: 54:13 whole). Not וְאוֹמֵר or וּכְתִיב, whose skeletons are those of scripture's own וְאָמַר
 #: (Isaiah 6:3), Kaddish's וְאִמְרוּ and the Amidah's וּכְתוֹב.
-CITATION_FORMULAS = frozenset({"שנאמר", "ונאמר", "כאמר", "ככתב", "וככתב", "שכתב", "דכתב", "כדכתב"})
+CITATION_FORMULAS = frozenset(
+    {"שנאמר", "ונאמר", "כאמר", "ככתב", "וככתב", "שכתב", "דכתב", "כדכתב"}
+)
 
 
 def verse_segments(nodes: tuple[Node, ...]) -> list[str]:
@@ -461,7 +546,11 @@ def verse_segments(nodes: tuple[Node, ...]) -> list[str]:
     current: list[str] = []
     for token in plain_text(leading_label(nodes)[1]).split():
         current.append(token)
-        if token.endswith(VERSE_BREAKS) or words(token) and words(token)[-1] in CITATION_FORMULAS:
+        if (
+            token.endswith(VERSE_BREAKS)
+            or words(token)
+            and words(token)[-1] in CITATION_FORMULAS
+        ):
             segments.append(" ".join(current))
             current = []
     if current or not segments:

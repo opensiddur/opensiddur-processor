@@ -31,10 +31,12 @@ _WORDS = (("אחד", "One"), ("שתיים", "Two"), ("שלוש", "Three"))
 
 
 def _document(pairs, order: str = "primary_first") -> str:
-    return _TEI.format(blocks="\n".join(
-        _BLOCK.format(order=order, primary=primary, parallel=parallel)
-        for primary, parallel in pairs
-    ))
+    return _TEI.format(
+        blocks="\n".join(
+            _BLOCK.format(order=order, primary=primary, parallel=parallel)
+            for primary, parallel in pairs
+        )
+    )
 
 
 def _paragraphs(order: str = "primary_first") -> str:
@@ -53,7 +55,9 @@ def _split(out: str) -> tuple[str, str]:
 
 
 def _environments(body: str, name: str) -> list[str]:
-    return re.findall(r"\\begin\{" + name + r"\}(.*?)\\end\{" + name + r"\}", body, re.S)
+    return re.findall(
+        r"\\begin\{" + name + r"\}(.*?)\\end\{" + name + r"\}", body, re.S
+    )
 
 
 class TestInterleavedPreamble(unittest.TestCase):
@@ -65,8 +69,15 @@ class TestInterleavedPreamble(unittest.TestCase):
 
     def test_no_reledpar_declarations(self):
         """Every one of these is undefined without reledpar, and fatal to call."""
-        for macro in (r"\lineationR", r"\linenummarginR", r"\leftlinenumR", r"\linenumrepR",
-                      r"\setRlineflag", r"\Columns", r"\Lcolwidth"):
+        for macro in (
+            r"\lineationR",
+            r"\linenummarginR",
+            r"\leftlinenumR",
+            r"\linenumrepR",
+            r"\setRlineflag",
+            r"\Columns",
+            r"\Lcolwidth",
+        ):
             self.assertNotIn(macro, self.preamble)
 
     def test_numbers_still_default_to_the_outer_margin(self):
@@ -90,10 +101,13 @@ class TestInterleavedPreamble(unittest.TestCase):
         defaults = InterleavedConfig()
 
         def macro(name):
-            return re.search(r"\\newcommand\{\\" + name + r"\}\{(.*)\}\n", self.preamble).group(1)
+            return re.search(
+                r"\\newcommand\{\\" + name + r"\}\{(.*)\}\n", self.preamble
+            ).group(1)
 
-        self.assertEqual(_NAMED_SIZE_COMMANDS[defaults.translation_size],
-                         macro("OSInterleavedSize"))
+        self.assertEqual(
+            _NAMED_SIZE_COMMANDS[defaults.translation_size], macro("OSInterleavedSize")
+        )
         self.assertEqual(defaults.translation_indent, macro("OSInterleavedIndent"))
         self.assertEqual(defaults.spacing, macro("OSInterleavedSpacing"))
         self.assertIs(defaults.line_numbers, InterleavedLineNumbers.PRIMARY)
@@ -134,8 +148,14 @@ class TestInterleavedStructure(unittest.TestCase):
         _, body = _split(_transform(_paragraphs()))
         self.assertEqual(1, body.count(r"\beginnumbering"))
         self.assertEqual(1, body.count(r"\endnumbering"))
-        for column in (r"\begin{pages}", r"\begin{pairs}", "Leftside", "Rightside",
-                       r"\Pages", r"\Columns"):
+        for column in (
+            r"\begin{pages}",
+            r"\begin{pairs}",
+            "Leftside",
+            "Rightside",
+            r"\Pages",
+            r"\Columns",
+        ):
             self.assertNotIn(column, body)
 
     def test_each_block_is_followed_by_its_translation(self):
@@ -153,9 +173,13 @@ class TestInterleavedStructure(unittest.TestCase):
             with self.subTest(order=order):
                 _, body = _split(_transform(_paragraphs(order)))
                 translations = _environments(body, "OSInterleavedTranslation")
-                self.assertEqual([en for _, en in _WORDS],
-                                 [re.search(r"\\pstart\\relax (\w+)", t).group(1)
-                                  for t in translations])
+                self.assertEqual(
+                    [en for _, en in _WORDS],
+                    [
+                        re.search(r"\\pstart\\relax (\w+)", t).group(1)
+                        for t in translations
+                    ],
+                )
                 for he, _ in _WORDS:
                     self.assertFalse(any(he in t for t in translations))
 
@@ -174,34 +198,43 @@ class TestInterleavedStructure(unittest.TestCase):
             self.assertRegex(
                 body,
                 re.escape(he) + r"\\pend\s*\\end\{hebrew\}\s*\\OSInterleavedSeam\s*"
-                r"\\begin\{OSInterleavedTranslation\}\s*\\pstart\\relax " + re.escape(en),
+                r"\\begin\{OSInterleavedTranslation\}\s*\\pstart\\relax "
+                + re.escape(en),
             )
 
     def test_a_paragraph_is_a_paragraph(self):
         """No column pairing to preserve, so none of the column layouts' blank-line
         paragraph breaks: each paragraph is its own \\pstart and takes \\parskip."""
-        xml = _document([("<tei:p>א</tei:p><tei:p>ב</tei:p>",
-                          "<tei:p>A</tei:p><tei:p>B</tei:p>")])
+        xml = _document(
+            [("<tei:p>א</tei:p><tei:p>ב</tei:p>", "<tei:p>A</tei:p><tei:p>B</tei:p>")]
+        )
         _, body = _split(_transform(xml))
         self.assertEqual(4, body.count(r"\pstart"))
         self.assertNotIn(r"\mbox{\strut}", body)
         self.assertNotIn(r"\skipnumbering", body)
 
     def test_a_block_with_one_side_empty_has_no_seam(self):
-        xml = _document([("<tei:p>אחד</tei:p>", "<tei:p>One</tei:p>"),
-                         ("<tei:p>שתיים</tei:p>", ""),
-                         ("<tei:p>שלוש</tei:p>", "<tei:p>Three</tei:p>")])
+        xml = _document(
+            [
+                ("<tei:p>אחד</tei:p>", "<tei:p>One</tei:p>"),
+                ("<tei:p>שתיים</tei:p>", ""),
+                ("<tei:p>שלוש</tei:p>", "<tei:p>Three</tei:p>"),
+            ]
+        )
         _, body = _split(_transform(xml))
         self.assertIn("שתיים", body)
         self.assertEqual(2, body.count(r"\OSInterleavedSeam"))
-        self.assertNotRegex(body, r"שתיים\\pend\s*\\end\{hebrew\}\s*\\OSInterleavedSeam")
+        self.assertNotRegex(
+            body, r"שתיים\\pend\s*\\end\{hebrew\}\s*\\OSInterleavedSeam"
+        )
 
     def test_a_long_run_is_not_cut_into_batches(self):
         """The batches are for reledpar's chunk limit alone."""
         _, body = _split(_transform(_paragraphs(), **{"parallel-batch-size": 2}))
         self.assertEqual(1, body.count(r"\beginnumbering"))
-        _, columns = _split(_transform(_paragraphs(), layout="pages",
-                                       **{"parallel-batch-size": 2}))
+        _, columns = _split(
+            _transform(_paragraphs(), layout="pages", **{"parallel-batch-size": 2})
+        )
         self.assertEqual(2, columns.count(r"\Pages"))
 
 
@@ -210,19 +243,27 @@ class TestInterleavedHeadings(unittest.TestCase):
 
     @staticmethod
     def _opening(primary_title: str = "כותרת", alt_title: str = "Title") -> str:
-        return _document([
-            (f"<tei:div><tei:head>{primary_title}</tei:head><tei:p>אחד</tei:p></tei:div>",
-             f"<tei:div><tei:head>{alt_title}</tei:head><tei:p>One</tei:p></tei:div>"),
-            ("<tei:p>שתיים</tei:p>", "<tei:p>Two</tei:p>"),
-        ])
+        return _document(
+            [
+                (
+                    f"<tei:div><tei:head>{primary_title}</tei:head><tei:p>אחד</tei:p></tei:div>",
+                    f"<tei:div><tei:head>{alt_title}</tei:head><tei:p>One</tei:p></tei:div>",
+                ),
+                ("<tei:p>שתיים</tei:p>", "<tei:p>Two</tei:p>"),
+            ]
+        )
 
     @staticmethod
     def _further_in(title: str = "Kaddish") -> str:
         """A heading both texts give in the same words, partway into a block."""
-        return _document([(
-            f"<tei:p>אחד</tei:p><tei:div><tei:head>{title}</tei:head><tei:p>שתיים</tei:p></tei:div>",
-            f"<tei:p>One</tei:p><tei:div><tei:head>{title}</tei:head><tei:p>Two</tei:p></tei:div>",
-        )])
+        return _document(
+            [
+                (
+                    f"<tei:p>אחד</tei:p><tei:div><tei:head>{title}</tei:head><tei:p>שתיים</tei:p></tei:div>",
+                    f"<tei:p>One</tei:p><tei:div><tei:head>{title}</tei:head><tei:p>Two</tei:p></tei:div>",
+                )
+            ]
+        )
 
     def test_an_opening_heading_is_set_once_above_its_block(self):
         _, body = _split(_transform(self._opening(), **{"headings-from": "combined"}))
@@ -238,7 +279,9 @@ class TestInterleavedHeadings(unittest.TestCase):
         self.assertRegex(numbered, r"\\InsertMark\{OSheadAnyAlt\}\{[^\n]*Title")
 
     def test_a_heading_further_in_is_set_by_the_first_text_only(self):
-        _, body = _split(_transform(self._further_in(), **{"headings-from": "combined"}))
+        _, body = _split(
+            _transform(self._further_in(), **{"headings-from": "combined"})
+        )
         self.assertEqual(1, body.count(r"\OSheadA{"))
         self.assertLess(body.index(r"\OSheadA{"), body.index("One"))
         self.assertNotIn(r"\mbox{\strut}", body)
@@ -264,8 +307,14 @@ class TestInterleavedInstructions(unittest.TestCase):
 
     def _count(self, instructions_from: str) -> int:
         note = f'<tei:note type="instruction" xml:lang="en">{self.SAME}</tei:note>'
-        xml = _document([(f"<tei:div>{note}<tei:p>שלום</tei:p></tei:div>",
-                          f"<tei:div>{note}<tei:p>Hello</tei:p></tei:div>")])
+        xml = _document(
+            [
+                (
+                    f"<tei:div>{note}<tei:p>שלום</tei:p></tei:div>",
+                    f"<tei:div>{note}<tei:p>Hello</tei:p></tei:div>",
+                )
+            ]
+        )
         _, body = _split(_transform(xml, **{"instructions-from": instructions_from}))
         return sum(body.count(m) for m in self.MACROS)
 

@@ -20,7 +20,10 @@ class TestPrintOnceSettings(unittest.TestCase):
         (self.project_dir / "proj-a").mkdir()
 
     def load(self, **extra):
-        data = {"priority": {"transclusion": ["proj-a"], "instructions": ["proj-a"]}, **extra}
+        data = {
+            "priority": {"transclusion": ["proj-a"], "instructions": ["proj-a"]},
+            **extra,
+        }
         path = self.project_dir / "settings.yaml"
         path.write_text(yaml.dump(data))
         return load_settings(path, project_directory=self.project_dir)
@@ -37,7 +40,9 @@ class TestPrintOnceSettings(unittest.TestCase):
         ):
             with self.subTest(flags=flags):
                 reset_linear_data()
-                self.assertEqual(self.load(print_once=flags).annotation_print_once_types, expected)
+                self.assertEqual(
+                    self.load(print_once=flags).annotation_print_once_types, expected
+                )
 
     def test_types_that_belong_to_every_occurrence_are_refused(self):
         for note_type in ("instruction", "citation", "commentry"):
@@ -45,7 +50,9 @@ class TestPrintOnceSettings(unittest.TestCase):
                 self.load(print_once={note_type: True})
 
     def test_default_settings_print_every_occurrence(self):
-        ld = load_default_settings("proj-a", "index.xml", project_directory=self.project_dir)
+        ld = load_default_settings(
+            "proj-a", "index.xml", project_directory=self.project_dir
+        )
         self.assertEqual(ld.annotation_print_once_types, set())
 
 

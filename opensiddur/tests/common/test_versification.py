@@ -32,7 +32,9 @@ class TestCanonicalNumberingIsIdentity(unittest.TestCase):
         )
 
     def test_from_canonical_is_identity(self):
-        self.assertEqual(from_canonical(CANONICAL_NUMBERING, "exodus", 20, 13), VerseRef(20, 13))
+        self.assertEqual(
+            from_canonical(CANONICAL_NUMBERING, "exodus", 20, 13), VerseRef(20, 13)
+        )
 
     def test_undivergent_chapter_round_trips(self):
         for numbering in (NUMBERING_MASORAH, NUMBERING_COMMON):
@@ -41,7 +43,9 @@ class TestCanonicalNumberingIsIdentity(unittest.TestCase):
                     to_canonical(numbering, "genesis", 1, 5),
                     (VerseRef(1, 5), VerseRef(1, 5)),
                 )
-                self.assertEqual(from_canonical(numbering, "genesis", 1, 5), VerseRef(1, 5))
+                self.assertEqual(
+                    from_canonical(numbering, "genesis", 1, 5), VerseRef(1, 5)
+                )
 
 
 class TestDecalogue(unittest.TestCase):
@@ -86,7 +90,8 @@ class TestDecalogue(unittest.TestCase):
         ):
             with self.subTest(numbering=numbering):
                 mapped = {
-                    from_canonical(numbering, "exodus", 20, verse) for verse in range(1, 27)
+                    from_canonical(numbering, "exodus", 20, verse)
+                    for verse in range(1, 27)
                 }
                 self.assertEqual(len(mapped), expected_count)
 
@@ -138,7 +143,9 @@ class TestChapterBoundaryShift(unittest.TestCase):
             to_canonical(NUMBERING_MASORAH, "jeremiah", 30, 25),
             (VerseRef(31, 1), VerseRef(31, 1)),
         )
-        self.assertEqual(from_canonical(NUMBERING_MASORAH, "jeremiah", 31, 1), VerseRef(30, 25))
+        self.assertEqual(
+            from_canonical(NUMBERING_MASORAH, "jeremiah", 31, 1), VerseRef(30, 25)
+        )
 
     def test_following_chapter_is_renumbered_throughout(self):
         self.assertEqual(
@@ -149,7 +156,9 @@ class TestChapterBoundaryShift(unittest.TestCase):
             to_canonical(NUMBERING_MASORAH, "jeremiah", 31, 39),
             (VerseRef(31, 40), VerseRef(31, 40)),
         )
-        self.assertEqual(from_canonical(NUMBERING_MASORAH, "jeremiah", 31, 40), VerseRef(31, 39))
+        self.assertEqual(
+            from_canonical(NUMBERING_MASORAH, "jeremiah", 31, 40), VerseRef(31, 39)
+        )
 
     def test_samuel(self):
         self.assertEqual(
@@ -178,8 +187,12 @@ class TestCrossChapterMerge(unittest.TestCase):
         )
 
     def test_both_halves_map_back_to_the_same_verse(self):
-        self.assertEqual(from_canonical(NUMBERING_MASORAH, "numbers", 25, 19), VerseRef(26, 1))
-        self.assertEqual(from_canonical(NUMBERING_MASORAH, "numbers", 26, 1), VerseRef(26, 1))
+        self.assertEqual(
+            from_canonical(NUMBERING_MASORAH, "numbers", 25, 19), VerseRef(26, 1)
+        )
+        self.assertEqual(
+            from_canonical(NUMBERING_MASORAH, "numbers", 26, 1), VerseRef(26, 1)
+        )
 
     def test_the_shortened_chapter_stops_early(self):
         self.assertEqual(edition_verse_count(NUMBERING_MASORAH, "numbers", 25, 19), 18)
@@ -233,7 +246,9 @@ class TestRoundTrip(unittest.TestCase):
                     if not _exists(numbering, book, chapter, verse):
                         break
                     first, last = to_canonical(numbering, book, chapter, verse)
-                    with self.subTest(numbering=numbering, ref=f"{book} {chapter}:{verse}"):
+                    with self.subTest(
+                        numbering=numbering, ref=f"{book} {chapter}:{verse}"
+                    ):
                         self.assertEqual(
                             from_canonical(numbering, book, first.chapter, first.verse),
                             VerseRef(chapter, verse),

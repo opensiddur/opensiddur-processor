@@ -1,7 +1,8 @@
 """Inline separator spacing shared by print and electronic output."""
+
 import re
 
-XML_LANG = '{http://www.w3.org/XML/1998/namespace}lang'
+XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 
 def closing_punctuation(context):
@@ -10,11 +11,17 @@ def closing_punctuation(context):
     French keeps its spacing before colon, semicolon, question and exclamation
     marks. Explicit nonbreaking spaces are never removed by these helpers.
     """
-    language = ''
+    language = ""
     if context is not None:
-        language = next((node.get(XML_LANG) for node in [context, *context.iterancestors()]
-                         if node.get(XML_LANG)), '')
-    return ',.׃' if language.lower().split('-')[0] == 'fr' else ',.;:!?׃'
+        language = next(
+            (
+                node.get(XML_LANG)
+                for node in [context, *context.iterancestors()]
+                if node.get(XML_LANG)
+            ),
+            "",
+        )
+    return ",.׃" if language.lower().split("-")[0] == "fr" else ",.;:!?׃"
 
 
 def closes_omitted_insert(after, context):
@@ -23,8 +30,11 @@ def closes_omitted_insert(after, context):
     Only the new omission junction is eligible. Source spaces before punctuation,
     spaced ellipses, and nonbreaking separators retain their documentary meaning.
     """
-    return bool(after and after[0] in closing_punctuation(context)
-                and not re.match(r"\.[ \t]*\.", after))
+    return bool(
+        after
+        and after[0] in closing_punctuation(context)
+        and not re.match(r"\.[ \t]*\.", after)
+    )
 
 
 def prefix_after_omission(before, after, context):

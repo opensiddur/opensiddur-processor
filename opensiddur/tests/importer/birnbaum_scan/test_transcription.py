@@ -74,7 +74,8 @@ class TestMarkupStripping(unittest.TestCase):
     def test_nothing_but_text_and_separators_survives(self):
         """`compare` tokenises whatever it is handed, so a surviving brace is a word."""
         out = transcription.strip_markup(
-            "{{#קטע:א/ב|ג}} [[תהלים לו/טעמים#לו ח|תהלים לו]] '''בּ''' <קטע התחלה=x/>")
+            "{{#קטע:א/ב|ג}} [[תהלים לו/טעמים#לו ח|תהלים לו]] '''בּ''' <קטע התחלה=x/>"
+        )
         self.assertNotIn("{", out)
         self.assertNotIn("[", out)
         self.assertNotIn("<", out)
@@ -216,25 +217,37 @@ class TestMissingSpanCli(unittest.TestCase):
         from io import StringIO
         from pathlib import Path
         from tempfile import TemporaryDirectory
+
         with TemporaryDirectory() as d:
-            root=Path(d);book=root/'sources/birnbaum_siddur'
-            foundation=book/'source/text/אשכנז/דפי יסוד';foundation.mkdir(parents=True)
-            (foundation/'דף.txt').write_text('<קטע התחלה=א/>אַלֶף<קטע סוף=א/>',encoding='utf-8')
-            (book/'text').mkdir();out=book/'scan_reading/transcription';out.mkdir(parents=True)
-            for page,span in [(26,'חסר'),(27,'א')]:
-                (book/'text'/f'{page:03d}.txt').write_text('{{#קטע:ספר/אשכנז/דפי יסוד/דף|'+span+'}}',encoding='utf-8')
-            with redirect_stderr(StringIO()):status=transcription._cli(['1','2','--sourcetexts',str(root)])
-            self.assertEqual(status,1)
-            self.assertFalse((out/'1.txt').exists())
-            self.assertEqual((out/'2.txt').read_text(encoding='utf-8'),'אַלֶף\n')
+            root = Path(d)
+            book = root / "sources/birnbaum_siddur"
+            foundation = book / "source/text/אשכנז/דפי יסוד"
+            foundation.mkdir(parents=True)
+            (foundation / "דף.txt").write_text(
+                "<קטע התחלה=א/>אַלֶף<קטע סוף=א/>", encoding="utf-8"
+            )
+            (book / "text").mkdir()
+            out = book / "scan_reading/transcription"
+            out.mkdir(parents=True)
+            for page, span in [(26, "חסר"), (27, "א")]:
+                (book / "text" / f"{page:03d}.txt").write_text(
+                    "{{#קטע:ספר/אשכנז/דפי יסוד/דף|" + span + "}}", encoding="utf-8"
+                )
+            with redirect_stderr(StringIO()):
+                status = transcription._cli(["1", "2", "--sourcetexts", str(root)])
+            self.assertEqual(status, 1)
+            self.assertFalse((out / "1.txt").exists())
+            self.assertEqual((out / "2.txt").read_text(encoding="utf-8"), "אַלֶף\n")
 
     def test_renamed_havdalah_span_keeps_both_nested_parts(self):
-        foundation='קידוש והבדלה וסעודות שבת ויום טוב';old='ברכת המבדיל בין קודש לקודש'
-        text=f'<קטע התחלה={old} הכל/><קטע התחלה=א/>אחד<קטע סוף=א/><קטע התחלה=ב/>שנים<קטע סוף=ב/><קטע סוף={old} הכל/>'
-        page='{{#קטע:ספר/אשכנז/דפי יסוד/'+foundation+'|'+old+'}}'
-        sliced=transcription.page_slice(page,lambda name:text)
-        self.assertEqual(sliced.missing,[])
-        self.assertIn('אחד',sliced.text);self.assertIn('שנים',sliced.text)
+        foundation = "קידוש והבדלה וסעודות שבת ויום טוב"
+        old = "ברכת המבדיל בין קודש לקודש"
+        text = f"<קטע התחלה={old} הכל/><קטע התחלה=א/>אחד<קטע סוף=א/><קטע התחלה=ב/>שנים<קטע סוף=ב/><קטע סוף={old} הכל/>"
+        page = "{{#קטע:ספר/אשכנז/דפי יסוד/" + foundation + "|" + old + "}}"
+        sliced = transcription.page_slice(page, lambda name: text)
+        self.assertEqual(sliced.missing, [])
+        self.assertIn("אחד", sliced.text)
+        self.assertIn("שנים", sliced.text)
 
 
 if __name__ == "__main__":

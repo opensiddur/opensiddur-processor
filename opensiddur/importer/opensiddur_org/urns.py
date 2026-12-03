@@ -41,7 +41,18 @@ POST_URNS_PATH = REPO_ROOT / "specs" / "opensiddur_org" / "post_urns.jsonl"
 TEXT_PREFIX = "urn:x-opensiddur:text:"
 
 #: Tags that make a post a poem rather than a prayer.
-POEM_TAGS = ("piyyut", "piyyuṭ", "פיוט", "poem", "poetry", "hymn", "zemer", "zemirot", "qinah", "ḳinah")
+POEM_TAGS = (
+    "piyyut",
+    "piyyuṭ",
+    "פיוט",
+    "poem",
+    "poetry",
+    "hymn",
+    "zemer",
+    "zemirot",
+    "qinah",
+    "ḳinah",
+)
 
 
 @dataclass
@@ -60,7 +71,9 @@ class PostUrns:
         """The URNs of the post's table ``number`` (from 1) of ``count``."""
         if count == 1:
             return self
-        return self.tables.get(number) or PostUrns(self.post_id, "new", f"{self.urn}/{number}")
+        return self.tables.get(number) or PostUrns(
+            self.post_id, "new", f"{self.urn}/{number}"
+        )
 
     def quoted(self) -> PostUrns:
         """For an essay, whose own URN is the essay's: the text of the passages it quotes."""
@@ -72,14 +85,24 @@ class PostUrns:
         return self.rows.get(n)
 
     def to_json(self) -> str:
-        data: dict[str, object] = {"post_id": self.post_id, "kind": self.kind, "urn": self.urn}
-        rows = {str(n): urn for n, urn in sorted(self.rows.items()) if urn or self.kind == "existing"}
+        data: dict[str, object] = {
+            "post_id": self.post_id,
+            "kind": self.kind,
+            "urn": self.urn,
+        }
+        rows = {
+            str(n): urn
+            for n, urn in sorted(self.rows.items())
+            if urn or self.kind == "existing"
+        }
         if rows:
             data["rows"] = rows
         if self.spans:
             data["spans"] = {str(n): span for n, span in sorted(self.spans.items())}
         if self.tables:
-            data["tables"] = {str(n): json.loads(t.to_json()) for n, t in sorted(self.tables.items())}
+            data["tables"] = {
+                str(n): json.loads(t.to_json()) for n, t in sorted(self.tables.items())
+            }
             for table in data["tables"].values():
                 del table["post_id"]
         return json.dumps(data, ensure_ascii=False)
@@ -92,16 +115,29 @@ class PostUrns:
     def from_data(cls, data: dict, post_id: int | None = None) -> PostUrns:
         post_id = int(data["post_id"]) if post_id is None else post_id
         rows = {int(n): urn for n, urn in (data.get("rows") or {}).items()}
-        tables = {int(n): cls.from_data(t, post_id) for n, t in (data.get("tables") or {}).items()}
+        tables = {
+            int(n): cls.from_data(t, post_id)
+            for n, t in (data.get("tables") or {}).items()
+        }
         spans = {int(n): span for n, span in (data.get("spans") or {}).items()}
-        return cls(post_id=post_id, kind=data["kind"], urn=data["urn"], rows=rows, tables=tables,
-                   spans=spans)
+        return cls(
+            post_id=post_id,
+            kind=data["kind"],
+            urn=data["urn"],
+            rows=rows,
+            tables=tables,
+            spans=spans,
+        )
 
 
 def load_post_urns(path: Path = POST_URNS_PATH) -> dict[int, PostUrns]:
     if not path.exists():
         return {}
-    records = [PostUrns.from_json(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    records = [
+        PostUrns.from_json(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     return {record.post_id: record for record in records}
 
 
@@ -117,7 +153,9 @@ def is_poem(tags: list[str]) -> bool:
     return any(tag in lowered for tag in POEM_TAGS)
 
 
-def mint(post: Post, taken: set[str], variants: Mapping[str, str] | None = None) -> PostUrns:
+def mint(
+    post: Post, taken: set[str], variants: Mapping[str, str] | None = None
+) -> PostUrns:
     """A new URN for a post that matches nothing in the collection.
 
     The name is the post's title, by ``specs/NAMING_SCHEME.md``: its Latin part up to the
@@ -141,7 +179,11 @@ def mint(post: Post, taken: set[str], variants: Mapping[str, str] | None = None)
 
 
 def registry_lines(
-    record: PostUrns, rows: Iterable[int], *, label_en: str, label_he: str = "",
+    record: PostUrns,
+    rows: Iterable[int],
+    *,
+    label_en: str,
+    label_he: str = "",
     parent: str | None = None,
 ) -> list[dict[str, object]]:
     """The registry records a ``new`` post's URNs need: the post (under ``parent``, for one
@@ -150,7 +192,11 @@ def registry_lines(
     if record.kind != "new":
         return []
     label_en = label_en or record.urn.rsplit(":", 1)[-1]
-    top: dict[str, object] = {"urn": record.urn, "status": "canonical", "label_en": label_en}
+    top: dict[str, object] = {
+        "urn": record.urn,
+        "status": "canonical",
+        "label_en": label_en,
+    }
     if parent:
         top["parent"] = parent
     if label_he:
@@ -160,7 +206,11 @@ def registry_lines(
         if record.rows.get(n):
             continue  # an existing text's URN, registered already
         lines.append(
-            {"urn": f"{record.urn}/{n}", "status": "canonical", "parent": record.urn,
-             "label_en": f"{label_en} / {n}"}
+            {
+                "urn": f"{record.urn}/{n}",
+                "status": "canonical",
+                "parent": record.urn,
+                "label_en": f"{label_en} / {n}",
+            }
         )
     return lines

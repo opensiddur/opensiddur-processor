@@ -16,60 +16,212 @@ UNKNOWN_LANGUAGE = "und"
 
 #: ISO 639-3 -> ISO 639-1, for the languages the site uses that have one.
 ISO639_1: dict[str, str] = {
-    "ara": "ar", "deu": "de", "ell": "el", "eng": "en", "epo": "eo", "fas": "fa",
-    "fra": "fr", "heb": "he", "hrv": "hr", "hun": "hu", "ita": "it", "lat": "la",
-    "mar": "mr", "nld": "nl", "pol": "pl", "por": "pt", "ron": "ro", "rus": "ru",
-    "spa": "es", "tur": "tr", "ukr": "uk", "yid": "yi", "zho": "zh", "amh": "am",
-    "ces": "cs", "dan": "da", "fin": "fi", "swe": "sv", "nor": "no", "jpn": "ja",
-    "kor": "ko", "hin": "hi", "cat": "ca", "glg": "gl", "eus": "eu", "gle": "ga",
-    "cym": "cy", "srp": "sr", "slk": "sk", "slv": "sl", "bul": "bg", "lit": "lt",
-    "lav": "lv", "est": "et", "isl": "is", "afr": "af", "swa": "sw", "ind": "id",
-    "msa": "ms", "tgl": "tl", "vie": "vi", "tha": "th", "bel": "be", "kat": "ka",
-    "hye": "hy", "aze": "az", "kaz": "kk", "uzb": "uz", "tgk": "tg", "urd": "ur",
-    "ben": "bn", "pan": "pa", "tam": "ta", "tel": "te", "mal": "ml", "kan": "kn",
-    "guj": "gu", "sqi": "sq", "mkd": "mk", "bos": "bs", "ltz": "lb", "fry": "fy",
-    "oci": "oc", "bre": "br", "cos": "co", "san": "sa",
+    "ara": "ar",
+    "deu": "de",
+    "ell": "el",
+    "eng": "en",
+    "epo": "eo",
+    "fas": "fa",
+    "fra": "fr",
+    "heb": "he",
+    "hrv": "hr",
+    "hun": "hu",
+    "ita": "it",
+    "lat": "la",
+    "mar": "mr",
+    "nld": "nl",
+    "pol": "pl",
+    "por": "pt",
+    "ron": "ro",
+    "rus": "ru",
+    "spa": "es",
+    "tur": "tr",
+    "ukr": "uk",
+    "yid": "yi",
+    "zho": "zh",
+    "amh": "am",
+    "ces": "cs",
+    "dan": "da",
+    "fin": "fi",
+    "swe": "sv",
+    "nor": "no",
+    "jpn": "ja",
+    "kor": "ko",
+    "hin": "hi",
+    "cat": "ca",
+    "glg": "gl",
+    "eus": "eu",
+    "gle": "ga",
+    "cym": "cy",
+    "srp": "sr",
+    "slk": "sk",
+    "slv": "sl",
+    "bul": "bg",
+    "lit": "lt",
+    "lav": "lv",
+    "est": "et",
+    "isl": "is",
+    "afr": "af",
+    "swa": "sw",
+    "ind": "id",
+    "msa": "ms",
+    "tgl": "tl",
+    "vie": "vi",
+    "tha": "th",
+    "bel": "be",
+    "kat": "ka",
+    "hye": "hy",
+    "aze": "az",
+    "kaz": "kk",
+    "uzb": "uz",
+    "tgk": "tg",
+    "urd": "ur",
+    "ben": "bn",
+    "pan": "pa",
+    "tam": "ta",
+    "tel": "te",
+    "mal": "ml",
+    "kan": "kn",
+    "guj": "gu",
+    "sqi": "sq",
+    "mkd": "mk",
+    "bos": "bs",
+    "ltz": "lb",
+    "fry": "fy",
+    "oci": "oc",
+    "bre": "br",
+    "cos": "co",
+    "san": "sa",
 }
 
 #: The script each language is usually written in. A script subtag equal to this is dropped.
 DEFAULT_SCRIPT: dict[str, str] = {
-    "heb": "Hebr", "yid": "Hebr", "lad": "Hebr", "arc": "Hebr", "jpa": "Hebr", "tmr": "Hebr",
-    "jrb": "Hebr", "ajt": "Hebr", "aju": "Hebr", "yej": "Hebr", "sdt": "Hebr", "itk": "Hebr",
-    "bhh": "Hebr", "jdt": "Hebr", "yhd": "Hebr", "jye": "Hebr",
-    "ara": "Arab", "fas": "Arab", "urd": "Arab",
-    "zho": "Hans", "jpn": "Jpan", "kor": "Kore",
-    "ell": "Grek", "grc": "Grek",
-    "rus": "Cyrl", "ukr": "Cyrl", "bel": "Cyrl", "bul": "Cyrl", "srp": "Cyrl", "mkd": "Cyrl",
-    "kaz": "Cyrl", "tgk": "Cyrl",
-    "mar": "Deva", "hin": "Deva", "san": "Deva",
-    "gez": "Ethi", "amh": "Ethi",
-    "hye": "Armn", "kat": "Geor", "tha": "Thai",
+    "heb": "Hebr",
+    "yid": "Hebr",
+    "lad": "Hebr",
+    "arc": "Hebr",
+    "jpa": "Hebr",
+    "tmr": "Hebr",
+    "jrb": "Hebr",
+    "ajt": "Hebr",
+    "aju": "Hebr",
+    "yej": "Hebr",
+    "sdt": "Hebr",
+    "itk": "Hebr",
+    "bhh": "Hebr",
+    "jdt": "Hebr",
+    "yhd": "Hebr",
+    "jye": "Hebr",
+    "ara": "Arab",
+    "fas": "Arab",
+    "urd": "Arab",
+    "zho": "Hans",
+    "jpn": "Jpan",
+    "kor": "Kore",
+    "ell": "Grek",
+    "grc": "Grek",
+    "rus": "Cyrl",
+    "ukr": "Cyrl",
+    "bel": "Cyrl",
+    "bul": "Cyrl",
+    "srp": "Cyrl",
+    "mkd": "Cyrl",
+    "kaz": "Cyrl",
+    "tgk": "Cyrl",
+    "mar": "Deva",
+    "hin": "Deva",
+    "san": "Deva",
+    "gez": "Ethi",
+    "amh": "Ethi",
+    "hye": "Armn",
+    "kat": "Geor",
+    "tha": "Thai",
 }
 
 #: Language names as the site's column headers spell them -> ISO 639-3.
 LANGUAGE_NAMES: dict[str, str] = {
-    "hebrew": "heb", "english": "eng", "german": "deu", "aramaic": "arc", "armaic": "arc",
-    "yiddish": "yid", "french": "fra", "latin": "lat", "ladino": "lad", "judeo-spanish": "lad",
-    "arabic": "ara", "chinese": "zho", "spanish": "spa", "magyar": "hun", "hungarian": "hun",
-    "italian": "ita", "ge’ez": "gez", "ge'ez": "gez", "geez": "gez", "ukrainian": "ukr",
-    "romanian": "ron", "marathi": "mar", "portuguese": "por", "polish": "pol",
-    "turkish": "tur", "dutch": "nld", "croatian": "hrv", "greek": "ell", "russian": "rus",
-    "esperanto": "epo", "persian": "fas", "farsi": "fas", "judeo-arabic": "jrb",
-    "judeo-provençal": "sdt", "judeo-provencal": "sdt", "judeo-greek": "yej",
-    "judeo-italian": "itk", "judeo-tajik": "bhh", "bukhari": "bhh", "amharic": "amh",
-    "czech": "ces", "swedish": "swe", "danish": "dan", "finnish": "fin", "norwegian": "nor",
-    "japanese": "jpn", "korean": "kor", "hindi": "hin", "catalan": "cat", "welsh": "cym",
-    "irish": "gle", "serbian": "srp", "slovak": "slk", "slovenian": "slv", "bulgarian": "bul",
-    "lithuanian": "lit", "latvian": "lav", "estonian": "est", "icelandic": "isl",
-    "afrikaans": "afr", "swahili": "swa", "indonesian": "ind", "vietnamese": "vie",
-    "thai": "tha", "georgian": "kat", "armenian": "hye", "sanskrit": "san",
-    "judezmo": "lad", "bukhori": "bhh", "yevanic": "yej", "old norse": "non",
-    "old english": "ang", "gothic": "got",
+    "hebrew": "heb",
+    "english": "eng",
+    "german": "deu",
+    "aramaic": "arc",
+    "armaic": "arc",
+    "yiddish": "yid",
+    "french": "fra",
+    "latin": "lat",
+    "ladino": "lad",
+    "judeo-spanish": "lad",
+    "arabic": "ara",
+    "chinese": "zho",
+    "spanish": "spa",
+    "magyar": "hun",
+    "hungarian": "hun",
+    "italian": "ita",
+    "ge’ez": "gez",
+    "ge'ez": "gez",
+    "geez": "gez",
+    "ukrainian": "ukr",
+    "romanian": "ron",
+    "marathi": "mar",
+    "portuguese": "por",
+    "polish": "pol",
+    "turkish": "tur",
+    "dutch": "nld",
+    "croatian": "hrv",
+    "greek": "ell",
+    "russian": "rus",
+    "esperanto": "epo",
+    "persian": "fas",
+    "farsi": "fas",
+    "judeo-arabic": "jrb",
+    "judeo-provençal": "sdt",
+    "judeo-provencal": "sdt",
+    "judeo-greek": "yej",
+    "judeo-italian": "itk",
+    "judeo-tajik": "bhh",
+    "bukhari": "bhh",
+    "amharic": "amh",
+    "czech": "ces",
+    "swedish": "swe",
+    "danish": "dan",
+    "finnish": "fin",
+    "norwegian": "nor",
+    "japanese": "jpn",
+    "korean": "kor",
+    "hindi": "hin",
+    "catalan": "cat",
+    "welsh": "cym",
+    "irish": "gle",
+    "serbian": "srp",
+    "slovak": "slk",
+    "slovenian": "slv",
+    "bulgarian": "bul",
+    "lithuanian": "lit",
+    "latvian": "lav",
+    "estonian": "est",
+    "icelandic": "isl",
+    "afrikaans": "afr",
+    "swahili": "swa",
+    "indonesian": "ind",
+    "vietnamese": "vie",
+    "thai": "tha",
+    "georgian": "kat",
+    "armenian": "hye",
+    "sanskrit": "san",
+    "judezmo": "lad",
+    "bukhori": "bhh",
+    "yevanic": "yej",
+    "old norse": "non",
+    "old english": "ang",
+    "gothic": "got",
 }
 
 #: Script names a header gives after a language: "Bukhori/Cyrillic".
 SCRIPT_NAMES: dict[str, str] = {
-    "cyrillic": "Cyrl", "latin": "Latn", "greek": "Grek", "arabic": "Arab", "hebrew": "Hebr",
+    "cyrillic": "Cyrl",
+    "latin": "Latn",
+    "greek": "Grek",
+    "arabic": "Arab",
+    "hebrew": "Hebr",
 }
 
 #: The first word of a header's role -> the role this importer uses.
@@ -152,12 +304,16 @@ def _language_name(text: str) -> str:
     for prefix in ("romanized ", "romanised ", "transliterated "):
         if text.startswith(prefix):
             romanized = True
-            text = text[len(prefix):]
+            text = text[len(prefix) :]
     first, *rest = [part.strip() for part in text.split("/")]
     script = "Latn" if romanized else ""
     code = LANGUAGE_NAMES.get(first)
-    if not code and first.startswith("judeo-") and first[len("judeo-"):] in LANGUAGE_NAMES:
-        code, script = LANGUAGE_NAMES[first[len("judeo-"):]], script or "Hebr"
+    if (
+        not code
+        and first.startswith("judeo-")
+        and first[len("judeo-") :] in LANGUAGE_NAMES
+    ):
+        code, script = LANGUAGE_NAMES[first[len("judeo-") :]], script or "Hebr"
     for part in rest:
         if part in SCRIPT_NAMES and code:
             script = script or SCRIPT_NAMES[part]
@@ -238,15 +394,28 @@ def same_language(a: str, b: str) -> bool:
         return False
     if primary_a == primary_b:
         return True
-    return any(primary_a in family and primary_b in family for family in LANGUAGE_FAMILIES)
+    return any(
+        primary_a in family and primary_b in family for family in LANGUAGE_FAMILIES
+    )
 
 
 #: Jewish languages and the language each is a variety of (primary subtags). A header that
 #: names the Jewish language is more precise than markup naming the other: "Ladino" over
 #: ``spa-Latn``, "Judeo-Italian" over ``ita``.
 JEWISH_VARIETY_OF: dict[str, str] = {
-    "lad": "es", "itk": "it", "yej": "el", "jrb": "ar", "jye": "ar", "ajt": "ar", "aju": "ar",
-    "yhd": "ar", "yud": "ar", "bhh": "tg", "yi": "de", "sdt": "oc", "jpr": "fa",
+    "lad": "es",
+    "itk": "it",
+    "yej": "el",
+    "jrb": "ar",
+    "jye": "ar",
+    "ajt": "ar",
+    "aju": "ar",
+    "yhd": "ar",
+    "yud": "ar",
+    "bhh": "tg",
+    "yi": "de",
+    "sdt": "oc",
+    "jpr": "fa",
 }
 
 #: What WordPress writes when no one chose a language: the markup's word counts for little.
@@ -260,7 +429,10 @@ def resolve_disagreement(header_lang: str, markup_lang: str) -> str:
     header names a Jewish variety of the markup's language. Otherwise the markup, which
     someone chose, wins: a "Source (Hebrew)" column marked ``yid-Hebr`` holds Yiddish.
     """
-    header_primary, markup_primary = header_lang.split("-")[0], markup_lang.split("-")[0]
+    header_primary, markup_primary = (
+        header_lang.split("-")[0],
+        markup_lang.split("-")[0],
+    )
     if markup_primary in DEFAULT_MARKUP_LANGUAGES:
         return header_lang
     if JEWISH_VARIETY_OF.get(header_primary) == markup_primary:
