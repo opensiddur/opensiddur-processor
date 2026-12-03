@@ -6,6 +6,8 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.validate_names import Spellings
+from opensiddur.importer.sefaria.align import align_leaf
+from opensiddur.importer.sefaria.blocks import TextBlock, divide
 from opensiddur.importer.sefaria.conditions import Conditions, Insertion, LeafGate
 from opensiddur.importer.sefaria.convert import (
     ConvertError,
@@ -18,7 +20,9 @@ from opensiddur.importer.sefaria.convert import (
     load_structure,
     marked_verses,
     passage_ending_rubrics,
+    text_verses,
     unknown_leaves,
+    verse_home,
     whole_quotation,
 )
 from opensiddur.importer.sefaria.equivalents import (
@@ -28,6 +32,7 @@ from opensiddur.importer.sefaria.equivalents import (
     Join,
     Misquotation,
 )
+from opensiddur.importer.sefaria.source import Leaf
 from opensiddur.importer.util.incipit import IncipitIndex, words
 
 from .support import (
@@ -96,6 +101,64 @@ class TestMarkedVerses(unittest.TestCase):
         self.assertEqual(
             marked_verses(quoted, {(verse, "Hallel", 4)}),
             {("Hallel", 4): {(6, 0): verse}},
+        )
+
+    def test_a_verse_is_marked_in_its_own_chapter_before_a_text_that_quotes_it(self):
+        # Birkat haMazon quotes Psalm 136:25 before Hallel haGadol, the psalm itself, prints it
+        verse = T + "bible:psalms/136/25"
+        quoted = {
+            verse: [
+                (True, "Birkat haMazon", 2, (5, 0, 2)),
+                (True, "Hallel", 9, (24, 0)),
+            ]
+        }
+        self.assertEqual(
+            marked_verses(quoted), {("Birkat haMazon", 2): {(5, 0, 2): verse}}
+        )
+        self.assertEqual(
+            marked_verses(quoted, homes={(verse, "Hallel", 9)}),
+            {("Hallel", 9): {(24, 0): verse}},
+        )
+
+    def test_a_verse_that_is_a_text_of_the_project_is_marked_nowhere_else(self):
+        # the chapter quotes Psalm 121:4, which the project also writes as a text of its own;
+        # a run that ends with it marks it all the same
+        verse = T + "bible:psalms/121/4"
+        quoted = {verse: [(True, "Psalm 121", 1, (3, 0))]}
+        self.assertEqual(marked_verses(quoted, texts={verse}), {})
+        self.assertEqual(
+            marked_verses(quoted, {(verse, "Psalm 121", 1)}, texts={verse}),
+            {("Psalm 121", 1): {(3, 0): verse}},
+        )
+
+
+class TestVerseHome(unittest.TestCase):
+    VERSE = T + "bible:psalms/136/25"
+
+    def test_its_chapter_or_a_run_holding_it(self):
+        self.assertTrue(verse_home(self.VERSE, T + "bible:psalms/136", {self.VERSE}))
+        self.assertTrue(
+            verse_home(self.VERSE, T + "bible:psalms/136/20-26", {self.VERSE})
+        )
+
+    def test_a_text_that_quotes_it_among_the_verses_beside_it(self):
+        # Hallel haGadol, Psalm 136 under a name of its own
+        hallel = T + "prayer:hallel_hagadol"
+        self.assertTrue(
+            verse_home(self.VERSE, hallel, {T + "bible:psalms/136/24", self.VERSE})
+        )
+        self.assertTrue(
+            verse_home(self.VERSE, hallel, {self.VERSE, T + "bible:psalms/136/26"})
+        )
+
+    def test_not_a_text_that_quotes_it_alone(self):
+        # Birkat haMazon quotes it with Psalm 145:16, not beside it
+        self.assertFalse(
+            verse_home(
+                self.VERSE,
+                T + "prayer:birkat_hamazon/hazan",
+                {self.VERSE, T + "bible:psalms/145/16"},
+            )
         )
 
 
@@ -305,6 +368,55 @@ class TestWholeQuotation(unittest.TestCase):
         )
         self.assertFalse(whole_quotation(self.URN, phrases, self.index(), table, "L"))
         self.assertTrue(whole_quotation(self.URN, phrases, self.index(), table, "M"))
+
+
+class TestTextVerses(unittest.TestCase):
+    """The verses a text marks: those it quotes whole, unless the text is the verse."""
+
+    CHAPTER = T + "bible:psalms/900"
+    FIRST = "אַשְׁרֵי הָאִישׁ אֲשֶׁר לֹא הָלַךְ בַּעֲצַת רְשָׁעִים וּבְדֶרֶךְ חַטָּאִים לֹא עָמָד׃"
+    SECOND = "כִּי אִם בְּתוֹרַת יְהֹוָה חֶפְצוֹ וּבְתוֹרָתוֹ יֶהְגֶּה יוֹמָם וָלָיְלָה׃"
+
+    def index(self) -> IncipitIndex:
+        index = IncipitIndex()
+        for n, verse in ((1, self.FIRST), (2, self.SECOND)):
+            urn = f"{self.CHAPTER}/{n}"
+            index.add(urn, words(verse))
+            index.verse_length_of[urn] = len(words(verse))
+        return index
+
+    def block(self, *hebrew: str) -> TextBlock:
+        segments = list(hebrew)
+        leaf = Leaf(
+            ("L",), (("L", "L"),), tuple(segments), tuple("e" for _ in segments)
+        )
+        (block,) = [
+            i for i in divide(align_leaf(leaf).pairs) if isinstance(i, TextBlock)
+        ]
+        return block
+
+    def test_a_chapter_marks_every_verse_in_it(self):
+        found = text_verses(
+            self.block(self.FIRST, self.SECOND),
+            self.CHAPTER,
+            self.index(),
+            Equivalents(),
+        )
+        self.assertEqual(
+            [urn for _, urn in found], [self.CHAPTER + "/1", self.CHAPTER + "/2"]
+        )
+
+    def test_a_text_that_is_the_verse_does_not_mark_it(self):
+        found = text_verses(
+            self.block(self.FIRST), self.CHAPTER + "/1", self.index(), Equivalents()
+        )
+        self.assertEqual(found, [])
+
+    def test_a_text_that_is_half_the_verse_does_not_mark_it(self):
+        found = text_verses(
+            self.block(self.FIRST), self.CHAPTER + "/1/a", self.index(), Equivalents()
+        )
+        self.assertEqual(found, [])
 
 
 class TestEnglishTitle(unittest.TestCase):

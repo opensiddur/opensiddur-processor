@@ -97,7 +97,7 @@ def _key_word(skeleton: str) -> str:
 
 
 #: Words some sources print as two and others as one: (first, second) -> the one word.
-_JOINED_WORDS = {("הלל", "יה"): "הללה"}
+JOINED_WORDS = {("הלל", "יה"): "הללה"}
 
 
 def _words(text: str) -> list[str]:
@@ -112,8 +112,8 @@ def _words(text: str) -> list[str]:
     ]
     joined: list[str] = []
     for word in found:
-        if joined and (joined[-1], word) in _JOINED_WORDS:
-            joined[-1] = _JOINED_WORDS[(joined[-1], word)]
+        if joined and (joined[-1], word) in JOINED_WORDS:
+            joined[-1] = JOINED_WORDS[(joined[-1], word)]
         else:
             joined.append(word)
     return joined
@@ -260,8 +260,28 @@ class IncipitIndex:
         """Index each text that opens by transcluding a part under that part's opening, not
         under the words of its own that follow the transclusion (Birnbaum's Mourner's Kaddish is
         not "יהא שלמא רבא")."""
-        if not self.opens_with:
-            return
+        # (then each verse a prayer book words otherwise, under the Bible's words too)
+        if self.opens_with:
+            self._reindex_opening_parts()
+        self.index_bible_words()
+
+    def index_bible_words(self) -> None:
+        """Index each verse first held by a prayer book that words it otherwise (the weekday
+        Metsudah's Leviticus 7:37, with וְנֶאֱמַר in front) under its words as a Bible holds them
+        (:attr:`bible_words`) too, so that a quotation of the verse alone is found. It is still
+        found by its first holding's opening, and that opening stays its collected one."""
+        for urn, own in self.bible_words.items():
+            if urn not in self.incipit_of or len(own) < SHORT_INCIPIT_WORDS:
+                continue
+            if urn[len(TEXT_PREFIX) :].count("/") < 2:
+                continue  # (a book or a chapter, which its first verse opens like)
+            for key in _keys(list(own)):
+                self.by_incipit.setdefault(key, set()).add(urn)
+            key = own[:INCIPIT_WORDS]
+            if len(key) > SHORT_INCIPIT_WORDS:
+                self.by_incipit.setdefault(key[:SHORT_INCIPIT_WORDS], set()).add(urn)
+
+    def _reindex_opening_parts(self) -> None:
         collected = dict(self.incipit_of)
         for urn in self.opens_with:
             first = self.first_part(urn)
