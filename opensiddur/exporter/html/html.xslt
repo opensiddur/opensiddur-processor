@@ -640,12 +640,14 @@
     <xsl:template match="j:endConditional"/>
 
     <xsl:template match="tei:note" mode="rubric">
-        <span>
+        <!-- A block rubric needs its own paragraph direction when its language
+             differs from the prayer column. Inline scopes keep phrasing content. -->
+        <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class" select="'rubric'"/>
             </xsl:call-template>
             <xsl:apply-templates/>
-        </span>
+        </xsl:element>
     </xsl:template>
 
     <!-- ── Compiler structure ─────────────────────────────────────────────── -->
