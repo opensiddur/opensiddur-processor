@@ -94,10 +94,13 @@ uv run pytest
 uv run pytest opensiddur/tests/exporter/test_compiler.py
 ```
 
-**Lint** (CI runs this; the rules are in `pyproject.toml`):
+**Lint and format** (CI checks both; the rules are in `pyproject.toml`):
 ```bash
 uv run ruff check .
+uv run ruff format .
 ```
+The commit that first formatted the code is listed in `.git-blame-ignore-revs`. To have a
+local `git blame` skip it, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
 
 **Run with coverage:**
 ```bash

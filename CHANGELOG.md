@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The code is formatted with `ruff format`, and CI checks the formatting. The formatting commit
+  is listed in `.git-blame-ignore-revs` (#345).
+
 ## [0.8.0] - 2026-11-26
 
 **Highlights.** Three Metsudah works are imported from Sefaria, aligned phrase by phrase with the

@@ -1,0 +1,5 @@
+# Whole-repository reformatting, skipped by git blame.
+# Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` to use this locally.
+
+# Format the code with ruff format (#345)
+74a83e57a9d7e233d0a78c1de1d7662220a1e36b

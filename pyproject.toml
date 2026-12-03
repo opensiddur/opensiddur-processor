@@ -80,10 +80,6 @@ exclude = ["*.md"]
 # I: import sorting; UP: newer syntax for the target Python; PLE: pylint's errors.
 select = ["E4", "E7", "E9", "F", "B", "I", "UP", "PLE"]
 ignore = [
-    # Several statements on one line. `ruff format` splits them; checked once the code
-    # is formatted.
-    "E701",
-    "E702",
     # Style, not bugs: assigning a lambda, and the variable names l, O and I.
     "E731",
     "E741",
