@@ -816,6 +816,25 @@ class TestScriptureVerses(unittest.TestCase):
         ]
         self.assertEqual(scripture_verses(block, index), {(1, 0): urn, (2, 0): urn})
 
+    def test_a_verse_held_first_with_a_word_in_front_is_found_by_the_bibles_words(self):
+        from opensiddur.importer.sefaria.match import scripture_verses
+
+        # Exodus 20:2, held first by a prayer book with וְנֶאֱמַר in front and no half of its own
+        # in the index: a quotation of the verse alone is found by the Bible's words
+        verse = "אָנֹכִי יְהֹוָה אֱלֹהֶיךָ אֲשֶׁר הוֹצֵאתִיךָ מֵאֶרֶץ מִצְרַיִם מִבֵּית עֲבָדִים"
+        urn = T + "bible:exodus/20/2"
+        index = IncipitIndex()
+        index.add(urn, words(f"וְנֶאֱמַר {verse}"))
+        index.bible_words[urn] = tuple(words(verse))
+        index.verse_length_of[urn] = 9
+        index.open_with_parts()
+        (block,) = [
+            i
+            for i in items("<b>זָכוֹר</b> אֶת יוֹם הַשַּׁבָּת לְקַדְּשׁוֹ", f"{verse}:")
+            if isinstance(i, TextBlock)
+        ]
+        self.assertEqual(scripture_verses(block, index), {(1, 0): urn})
+
     def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
         from opensiddur.importer.sefaria.match import scripture_verses
 
