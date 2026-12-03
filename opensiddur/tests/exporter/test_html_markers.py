@@ -50,6 +50,60 @@ def _labels(root) -> list[tuple[str, str]]:
 
 
 class TestNumbering(unittest.TestCase):
+    def test_inline_wrappers_keep_the_actual_final_text_run(self):
+        cases = [
+            ("<tei:hi>Sabbath <tei:note>n</tei:note>and</tei:hi>", 1),
+            ("<tei:hi><tei:seg><tei:w>word </tei:w></tei:seg>more</tei:hi>", 1),
+            ("<tei:hi>Sabbath<tei:note>n</tei:note> and </tei:hi>", 2),
+            ("<tei:hi>Sabbath and <tei:note>n</tei:note></tei:hi>", 1),
+            ("<tei:hi><tei:seg>word </tei:seg><tei:anchor/></tei:hi>", 1),
+        ]
+        for content, scope_count in cases:
+            with self.subTest(content=content):
+                root = _tree(
+                    "<tei:p>x "
+                    + _cond("a", marked=True)
+                    + content
+                    + _end("a")
+                    + "Israel</tei:p>"
+                )
+                before = "".join(root.itertext())
+                book = prepare(root)
+                self.assertEqual(before, "".join(root.itertext()))
+                self.assertEqual(scope_count, len(book.scopes))
+
+    def test_trailing_separator_keeps_the_original_condition_and_pinned_values(self):
+        root = _tree(
+            "<tei:p>before "
+            + _cond("a", marked=True, pinned='{"t:y":{"q":true}}')
+            + 'inside <j:endConditional target="#a"/>after</tei:p>'
+        )
+        book = prepare(root)
+        self.assertEqual([0, 0], book.scopes)
+        self.assertEqual({"t:y": {"q": True}}, book.expressions[0]["pinned"])
+        closer = root.find(f'.//{{{J}}}endConditional[@target="#a"]')
+        self.assertFalse((closer.getprevious().tail or "").endswith(" "))
+        auxiliary = closer.getnext()
+        self.assertEqual("true", auxiliary.get(f"{{{P}}}separator"))
+        self.assertEqual("true", auxiliary.get(f"{{{P}}}silent"))
+        space = auxiliary.getnext()
+        self.assertEqual(" ", space.text)
+        self.assertEqual("1", space.get(P_SCOPES))
+        self.assertEqual("after", space.getnext().tail)
+
+    def test_trailing_nonbreaking_space_and_silent_scope_are_not_rewritten(self):
+        for marked, text in ((True, "inside\u00a0"), (False, "inside ")):
+            with self.subTest(marked=marked):
+                root = _tree(
+                    "<tei:p>"
+                    + _cond("a", marked=marked)
+                    + text
+                    + _end("a")
+                    + "after</tei:p>"
+                )
+                book = prepare(root)
+                self.assertEqual([0], book.scopes)
+
     def test_scopes_are_numbered_in_order_on_both_markers(self):
         root = _tree(
             _cond("a")

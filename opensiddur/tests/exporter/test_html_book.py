@@ -94,6 +94,49 @@ def _classes(element) -> list[str]:
 
 
 class TestConditionalRendering(unittest.TestCase):
+    def test_inline_closing_bracket_precedes_its_conditional_separator(self):
+        def displayed(element, state=None):
+            classes = _classes(element)
+            if "cm-silent" in classes:
+                return ""
+            if state is False and any(c in classes for c in ("c0", "c1", "m0", "m1")):
+                return ""
+            if state is True and ("cm-br" in classes or "cm-close" in classes):
+                return ""
+            return (element.text or "") + "".join(
+                displayed(child, state) + (child.tail or "") for child in element
+            )
+
+        cases = [
+            (
+                "sanctifies ",
+                "the Sabbath and ",
+                "Israel",
+                "sanctifies [the Sabbath and] Israel",
+            ),
+            ("מקדש ", "השבת ו ", "ישראל", "מקדש [השבת ו] ישראל"),
+            ("ab", "cd ", "ef", "ab[cd] ef"),
+        ]
+        for before, inside, after, unknown in cases:
+            with self.subTest(inside=inside):
+                for wrapped in (False, True):
+                    content = f"<tei:hi>{inside}</tei:hi>" if wrapped else inside
+                    main = _render(
+                        "<tei:p>"
+                        + before
+                        + _cond("a", "wedding", marked=True)
+                        + content
+                        + '<j:endConditional target="#a"/>'
+                        + after
+                        + "</tei:p>"
+                    )
+                    paragraph = main.find(f".//{{{H}}}p")
+                    self.assertEqual(unknown, displayed(paragraph))
+                    self.assertEqual(
+                        before + inside + after, displayed(paragraph, True)
+                    )
+                    self.assertEqual(before + after, displayed(paragraph, False))
+
     def test_liturgical_psalm_owns_title_and_suppresses_repeated_chapter_numbers(self):
         main = _render("""<tei:div type="psalm" n="23">
             <tei:head xml:lang="he">תהלים כג</tei:head><tei:head xml:lang="en">Psalm 23</tei:head>
