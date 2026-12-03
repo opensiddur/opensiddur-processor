@@ -136,7 +136,7 @@ class TestConditionalRendering(unittest.TestCase):
         self.assertEqual(opener.tag, f"{{{H}}}div")
         self.assertEqual(_classes(opener), ["cm", "cm-open", "m0", "cm-block"])
         self.assertEqual(
-            opener.xpath("string(h:span[@class='rubric'])", namespaces=NS),
+            opener.xpath("string(h:p[@class='rubric'])", namespaces=NS),
             "At a wedding:",
         )
         self.assertEqual(governed.tag, f"{{{H}}}p")
@@ -145,6 +145,24 @@ class TestConditionalRendering(unittest.TestCase):
         self.assertEqual(
             closer.xpath("string(h:span[@class='cm-br'])", namespaces=NS), ""
         )
+
+    def test_conditional_rubric_owns_its_paragraph_direction(self):
+        note = (
+            '<tei:note type="instruction" xml:lang="en">English instruction</tei:note>'
+        )
+        condition = _cond("a", "wedding").replace("<tei:fs", note + "<tei:fs", 1)
+        for inline in (False, True):
+            with self.subTest(inline=inline):
+                body = condition + 'text<j:endConditional target="#a"/>'
+                if inline:
+                    body = '<tei:p xml:lang="he">' + body + "</tei:p>"
+                else:
+                    body = '<tei:div xml:lang="he">' + body + "</tei:div>"
+                main = _render(body)
+                rubric = main.xpath('//*[@class="rubric"]')[0]
+                self.assertEqual(rubric.tag, f"{{{H}}}{'span' if inline else 'p'}")
+                self.assertEqual((rubric.get("lang"), rubric.get("dir")), ("en", "ltr"))
+                self.assertEqual(rubric.text, "English instruction")
 
     def test_inline_scope_is_bracketed(self):
         """A scope the book itself brackets keeps its brackets."""
