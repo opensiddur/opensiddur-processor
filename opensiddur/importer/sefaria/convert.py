@@ -84,7 +84,7 @@ from opensiddur.importer.sefaria.match import (
     save_records,
     scripture_verses,
     verse_length,
-    verse_places,
+    word_places,
 )
 from opensiddur.importer.sefaria.phrases import (
     clashing_paths,
@@ -364,13 +364,13 @@ def text_verses(
     index: IncipitIndex,
     equivalents: Equivalents,
     leaf: str = "",
-) -> list[tuple[tuple[int, int], str]]:
+) -> list[tuple[tuple[int, ...], str]]:
     """The verses the text ``block``, named ``text_urn``, quotes whole, by the place each opens
-    (:func:`match.verse_places`), in order: each a verse milestone, unless the project marks the
+    (:func:`match.word_places`), in order: each a verse milestone, unless the project marks the
     verse elsewhere first (:func:`marked_verses`). A text that is the verse, or half of it, has its
     URN on the division and marks none; a text that is a chapter (``bible:psalms/29``) or a run of
     verses marks each verse in it."""
-    places = verse_places(block)
+    places = word_places(block)
     order = {place: i for i, (place, _) in enumerate(places)}
     place_words = [words(text) for _, text in places]
     found_verses = scripture_verses(block, index, text_urn)

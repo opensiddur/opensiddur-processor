@@ -2492,16 +2492,66 @@ def verse_places(block: TextBlock) -> list[tuple[tuple[int, int], str]]:
     ]
 
 
+def word_places(block: TextBlock) -> list[tuple[tuple[int, ...], str]]:
+    """Every word of a text where a verse of scripture may open, in order, each with its own
+    words: the start of each of :func:`verse_places` (phrase position, segment), and each word
+    after the first inside one, as (phrase position, segment, word in the segment). A verse
+    opens inside a place less readily than at one (:func:`scripture_verses`)."""
+    return [
+        (place if k == 0 else (*place, k), token)
+        for place, text in verse_places(block)
+        for k, token in enumerate(text.split() or [""])
+    ]
+
+
+#: How many words of a text's own a citation formula may come before a verse it introduces
+#: (Aleinu's כַּכָּתוּב בְּתוֹרָתוֹ): a verse opening inside a place so soon after one opens as it
+#: would at a place.
+CITED_WITHIN = 4
+
+
+def _cited(places: list[tuple[tuple[int, ...], str]], at: int) -> bool:
+    """Whether a citation formula comes within :data:`CITED_WITHIN` words before the word
+    ``places[at]``, in the same phrase, with no sof pasuq between."""
+    position = places[at][0][0]
+    for back in range(at - 1, max(at - 1 - CITED_WITHIN, -1), -1):
+        place, token = places[back]
+        if place[0] != position:
+            return False
+        if back != at - 1 and token.rstrip().endswith(VERSE_ENDINGS):
+            return False
+        if any(w in CITATION_FORMULAS for w in words(token)):
+            return True
+    return False
+
+
 #: How many words short of a verse's quoted length a full stop may come and still not open
 #: another verse (as :data:`tei_builder.LENGTH_SLACK` lets a sof pasuq end one).
 QUOTED_SLACK = 2
 
 
+def _by_segment(
+    places: list[tuple[tuple[int, ...], str]],
+    place_words: list[list[str]],
+    start: int,
+) -> list[list[str]]:
+    """The words from ``places[start]`` on, grouped by the :func:`verse_places` segment each
+    word is in, as :func:`quoted_words` compares them phrase by phrase."""
+    grouped: list[list[str]] = []
+    segment = None
+    for (place, _), found in zip(places[start:], place_words[start:]):
+        if place[:2] != segment:
+            grouped.append([])
+            segment = place[:2]
+        grouped[-1].extend(found)
+    return grouped
+
+
 def _opened_inside(
-    found: dict[tuple[int, int], str],
-    places: list[tuple[tuple[int, int], str]],
+    found: dict[tuple[int, ...], str],
+    places: list[tuple[tuple[int, ...], str]],
     index: IncipitIndex,
-) -> dict[tuple[int, int], str]:
+) -> dict[tuple[int, ...], str]:
     """The verses found, less those found inside the verse found before: the words after a full
     stop, or at a phrase that starts inside a verse, may open another verse too (Exodus 31:17's
     כִּי שֵׁשֶׁת יָמִים, Exodus 20:11's opening; Numbers 28:18's כָּל מְלֶאכֶת עֲבֹדָה לֹא תַעֲשׂוּ).
@@ -2517,7 +2567,7 @@ def _opened_inside(
         at = order[place]
         if previous is not None and not _opens_anew(places[at - 1][1]):
             start, urn = previous
-            quoted = quoted_words(urn, place_words[start:], index)
+            quoted = quoted_words(urn, _by_segment(places, place_words, start), index)
             covered = quoted if quoted is not None else len(index.own_opening(urn))
             if sum(len(w) for w in place_words[start:at]) < covered - QUOTED_SLACK:
                 continue
@@ -2539,7 +2589,7 @@ def _opens_anew(before: str) -> bool:
 
 def scripture_verses(
     block: TextBlock, index: IncipitIndex, urn: str | None = None
-) -> dict[tuple[int, int], str]:
+) -> dict[tuple[int, ...], str]:
     """The verses of scripture a text quotes, by the place each opens (:func:`verse_places`):
     (phrase position, segment) -> ``bible:`` verse URN. A verse is found at a place that opens
     like it (six words, confirmed over its collected opening, as :func:`lookup` confirms); a
@@ -2550,12 +2600,19 @@ def scripture_verses(
     (:func:`_resolve_alike`)."""
     chapter = _chapter_of(urn) if urn else None
     text_urn = urn or ""
-    places = verse_places(block)
+    places = word_places(block)
     place_words = [words(text) for _, text in places]
-    found: dict[tuple[int, int], str] = {}
+    found: dict[tuple[int, ...], str] = {}
     # (places where verses worded alike were found, and no rule here chose one)
-    alike: dict[tuple[int, int], set[str]] = {}
+    alike: dict[tuple[int, ...], set[str]] = {}
     for start in range(len(places)):
+        # Inside a place (a verse of the text's own words opens, Birkat haMazon's הוּא before
+        # Psalm 136:25), only soon after a citation formula is a verse found as it is at one;
+        # elsewhere, only a verse of an incipit's words or more, quoted whole, that no other
+        # verse opens like.
+        inside = len(places[start][0]) == 3 and not _cited(places, start)
+        if inside and not place_words[start]:
+            continue
         following: list[str] = []
         for more in place_words[start:]:
             following.extend(more)
@@ -2571,7 +2628,7 @@ def scripture_verses(
             if len(following) >= INCIPIT_WORDS
             else set()
         )
-        if not candidates:
+        if not candidates and not inside:
             # A verse shorter than an incipit (Psalm 91:16, five words), whose collected opening is
             # all of it: found by its own words, whatever follows them here (Vihi Noam says it twice).
             # Only a whole verse, quoted whole: a Bible registers a verse's halves too
@@ -2620,6 +2677,10 @@ def scripture_verses(
             verses = {
                 verse for verse in verses if in_verse_range(verse, text_urn)
             } or verses
+        if inside:
+            if len(verses) == 1 and _quoted_whole(next(iter(verses)), following, index):
+                found[places[start][0]] = verses.pop()
+            continue
         if len(verses) == 1:
             found[places[start][0]] = verses.pop()
         elif verses:
@@ -2627,9 +2688,22 @@ def scripture_verses(
     return _opened_inside(_resolve_alike(found, alike), places, index)
 
 
+def _quoted_whole(urn: str, following: list[str], index: IncipitIndex) -> bool:
+    """Whether ``following`` opens with the whole verse ``urn``, of an incipit's words or more,
+    word for word, as far as its length."""
+    own = index.own_opening(urn)
+    length = verse_length(urn, index)
+    return (
+        len(own) >= INCIPIT_WORDS
+        and tuple(following[: len(own)]) == own
+        and length is not None
+        and len(following) >= length
+    )
+
+
 def _resolve_alike(
-    found: dict[tuple[int, int], str], alike: dict[tuple[int, int], set[str]]
-) -> dict[tuple[int, int], str]:
+    found: dict[tuple[int, ...], str], alike: dict[tuple[int, ...], set[str]]
+) -> dict[tuple[int, ...], str]:
     """The verses found, with each place where verses worded alike were found (``alike``:
     Psalm 105:1-4 and 1 Chronicles 16:8-11, Hodu's opening) given the one that runs on from a
     verse found beside it: the verse after the verse found before it, or the verse before the
