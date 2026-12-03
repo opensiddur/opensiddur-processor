@@ -102,6 +102,34 @@ class TestMarkedVerses(unittest.TestCase):
             {("Hallel", 4): {(6, 0): verse}},
         )
 
+    def test_a_verse_is_marked_in_its_own_chapter_before_a_text_that_quotes_it(self):
+        # Birkat haMazon quotes Psalm 136:25 before Hallel haGadol, the psalm itself, prints it
+        verse = T + "bible:psalms/136/25"
+        quoted = {
+            verse: [
+                (True, "Birkat haMazon", 2, (5, 0, 2)),
+                (True, "Hallel", 9, (24, 0)),
+            ]
+        }
+        self.assertEqual(
+            marked_verses(quoted), {("Birkat haMazon", 2): {(5, 0, 2): verse}}
+        )
+        self.assertEqual(
+            marked_verses(quoted, homes={(verse, "Hallel", 9)}),
+            {("Hallel", 9): {(24, 0): verse}},
+        )
+
+    def test_a_verse_that_is_a_text_of_the_project_is_marked_nowhere_else(self):
+        # the chapter quotes Psalm 121:4, which the project also writes as a text of its own;
+        # a run that ends with it marks it all the same
+        verse = T + "bible:psalms/121/4"
+        quoted = {verse: [(True, "Psalm 121", 1, (3, 0))]}
+        self.assertEqual(marked_verses(quoted, texts={verse}), {})
+        self.assertEqual(
+            marked_verses(quoted, {(verse, "Psalm 121", 1)}, texts={verse}),
+            {("Psalm 121", 1): {(3, 0): verse}},
+        )
+
 
 class TestScriptureRanges(unittest.TestCase):
     """A text named by a run of verses marks both of its end verses, as the resolver resolves a

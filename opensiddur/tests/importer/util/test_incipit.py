@@ -149,6 +149,20 @@ class TestLengths(unittest.TestCase):
                     )
                     self.assertEqual(found.incipit_of[verse], index.incipit_of[verse])
 
+    def test_a_chapter_is_not_indexed_by_the_bibles_words_of_it(self):
+        # a chapter opens like its first verse: only the verse is added under the Bible's words,
+        # so that four words of it still find one text
+        chapter, verse = f"{T}bible:ps/1", f"{T}bible:ps/1/1"
+        bible = f'<tei:div corresp="{chapter}"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{LONG}</tei:p></tei:div>'
+        prayer = (
+            f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>וְנֶאֱמַר {LONG} '
+            f"</tei:p></tei:div>"
+        )
+        held = f'<tei:div corresp="{chapter}"><tei:p>וְנֶאֱמַר {LONG}</tei:p></tei:div>'
+        index = self.projects(a_prayer=prayer + held, tanakh_wlc=bible)
+        self.assertIn(chapter, index.bible_words)
+        self.assertEqual(index.by_incipit[tuple(words(LONG))[:6]], {verse})
+
     def test_a_verse_the_bible_holds_long_has_no_length_from_a_half_quoted_first(self):
         verse = f"{T}bible:ps/1/1"
         half = " ".join(LONG.split()[:6])

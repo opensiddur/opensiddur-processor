@@ -97,7 +97,7 @@ def _key_word(skeleton: str) -> str:
 
 
 #: Words some sources print as two and others as one: (first, second) -> the one word.
-_JOINED_WORDS = {("הלל", "יה"): "הללה"}
+JOINED_WORDS = {("הלל", "יה"): "הללה"}
 
 
 def _words(text: str) -> list[str]:
@@ -112,8 +112,8 @@ def _words(text: str) -> list[str]:
     ]
     joined: list[str] = []
     for word in found:
-        if joined and (joined[-1], word) in _JOINED_WORDS:
-            joined[-1] = _JOINED_WORDS[(joined[-1], word)]
+        if joined and (joined[-1], word) in JOINED_WORDS:
+            joined[-1] = JOINED_WORDS[(joined[-1], word)]
         else:
             joined.append(word)
     return joined
@@ -273,6 +273,8 @@ class IncipitIndex:
         for urn, own in self.bible_words.items():
             if urn not in self.incipit_of or len(own) < SHORT_INCIPIT_WORDS:
                 continue
+            if urn[len(TEXT_PREFIX) :].count("/") < 2:
+                continue  # (a book or a chapter, which its first verse opens like)
             for key in _keys(list(own)):
                 self.by_incipit.setdefault(key, set()).add(urn)
             key = own[:INCIPIT_WORDS]

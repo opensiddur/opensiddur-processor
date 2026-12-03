@@ -957,6 +957,49 @@ class TestScriptureVerses(unittest.TestCase):
                 ]
                 self.assertEqual(scripture_verses(block, index), expected)
 
+    def test_a_citation_hints_a_verse_only_within_a_few_words_and_before_a_sof_pasuq(
+        self,
+    ):
+        from opensiddur.importer.sefaria.match import _cited, word_places
+
+        (block,) = [
+            i
+            for i in items(
+                "<b>עָלֵינוּ</b> לְשַׁבֵּחַ",
+                "כַּכָּתוּב בְּתוֹרָתוֹ אַחַת שְׁתַּיִם שָׁלֹשׁ אַרְבַּע חָמֵשׁ",
+                "כַּכָּתוּב שָׁם: אַחַת שְׁתַּיִם",
+            )
+            if isinstance(i, TextBlock)
+        ]
+        places = word_places(block)
+        at = {(place, token): i for i, (place, token) in enumerate(places)}
+        # בְּתוֹרָתוֹ opens a place of its own (after the formula); the words after it are inside it
+        self.assertTrue(_cited(places, at[((1, 1, 1), "אַחַת")]))
+        self.assertTrue(_cited(places, at[((1, 1, 3), "שָׁלֹשׁ")]))
+        self.assertFalse(_cited(places, at[((1, 1, 4), "אַרְבַּע")]))
+        # a sof pasuq between: not that formula's verse
+        self.assertFalse(_cited(places, at[((2, 2, 1), "שְׁתַּיִם")]))
+
+    def test_words_some_sources_print_as_two_are_one_in_the_place_they_start(self):
+        from opensiddur.importer.sefaria.match import word_places, words_of_places
+
+        (block,) = [
+            i for i in items("<b>הַלְלוּ</b> יָהּ הַלְלוּ אֶת יְהוָה") if isinstance(i, TextBlock)
+        ]
+        places = word_places(block)
+        joined = [w for found in words_of_places(places) for w in found]
+        self.assertEqual(joined, words("הַלְלוּ יָהּ הַלְלוּ אֶת יְהוָה"))
+
+    def test_an_undecided_place_takes_the_verse_after_the_verse_found_before(self):
+        from opensiddur.importer.sefaria.match import _resolve_alike
+
+        before = T + "bible:chronicles_1/16/8"
+        found = _resolve_alike(
+            {(0, 0): before},
+            {(1, 0): {T + "bible:chronicles_1/16/9", T + "bible:psalms/105/2"}},
+        )
+        self.assertEqual(found, {(0, 0): before, (1, 0): T + "bible:chronicles_1/16/9"})
+
     def test_a_text_ending_with_a_verses_first_words_does_not_quote_it(self):
         from opensiddur.importer.sefaria.match import scripture_verses
 

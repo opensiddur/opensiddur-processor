@@ -66,6 +66,7 @@ from opensiddur.importer.util.incipit import (
     CLOSING_WORDS,
     COLLECTED_WORDS,
     INCIPIT_WORDS,
+    JOINED_WORDS,
     SHORT_INCIPIT_WORDS,
     TEXT_PREFIX,
     IncipitIndex,
@@ -2504,6 +2505,25 @@ def word_places(block: TextBlock) -> list[tuple[tuple[int, ...], str]]:
     ]
 
 
+def words_of_places(places: list[tuple[tuple[int, ...], str]]) -> list[list[str]]:
+    """The words of each of :func:`word_places`, as :func:`words` reads its segment whole: a
+    word some sources print as two (``הַלְלוּ יָהּ``) is one, in the place it starts."""
+    found = [words(text) for _, text in places]
+    for i in range(1, len(found)):
+        if (
+            places[i][0][:2] == places[i - 1][0][:2]
+            and found[i - 1]
+            and found[i]
+            and (found[i - 1][-1], found[i][0]) in JOINED_WORDS
+        ):
+            found[i - 1] = [
+                *found[i - 1][:-1],
+                JOINED_WORDS[(found[i - 1][-1], found[i][0])],
+            ]
+            found[i] = found[i][1:]
+    return found
+
+
 #: How many words of a text's own a citation formula may come before a verse it introduces
 #: (Aleinu's כַּכָּתוּב בְּתוֹרָתוֹ): a verse opening inside a place so soon after one opens as it
 #: would at a place.
@@ -2560,8 +2580,8 @@ def _opened_inside(
     opens only once the words since the verse before reach that verse's quotation, as far as the
     index holds it (Nehemiah 9:9, after the whole of 9:8)."""
     order = {place: i for i, (place, _) in enumerate(places)}
-    place_words = [words(text) for _, text in places]
-    kept: dict[tuple[int, int], str] = {}
+    place_words = words_of_places(places)
+    kept: dict[tuple[int, ...], str] = {}
     previous: tuple[int, str] | None = None
     for place in sorted(found):
         at = order[place]
@@ -2601,7 +2621,7 @@ def scripture_verses(
     chapter = _chapter_of(urn) if urn else None
     text_urn = urn or ""
     places = word_places(block)
-    place_words = [words(text) for _, text in places]
+    place_words = words_of_places(places)
     found: dict[tuple[int, ...], str] = {}
     # (places where verses worded alike were found, and no rule here chose one)
     alike: dict[tuple[int, ...], set[str]] = {}
