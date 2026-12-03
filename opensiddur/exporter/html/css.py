@@ -265,12 +265,14 @@ def _scan_link_css(scan_links) -> list[str]:
     if scan_links.placement is ScanLinkPlacement.MARGIN:
         rules.append(
             "@supports (float: inline-start) { "
-            f".os-book {{ display: flow-root; padding-inline-start: {SCAN_LINK_GUTTER}; "
+            f".os-book {{ display: flow-root; padding-inline: {SCAN_LINK_GUTTER}; "
             f"--scan-link-offset: -{SCAN_LINK_GUTTER}; }} "
             f".par {{ padding-inline: {SCAN_LINK_GUTTER}; }} "
             f".col {{ position: relative; --scan-link-offset: -{SCAN_LINK_GUTTER}; }} "
             ".scan-link-margin { float: inline-start; clear: inline-start; width: 1em; "
+            "position: relative; text-indent: 0; "
             "margin-inline-start: var(--scan-link-offset); "
-            "margin-inline-end: calc(-1em - var(--scan-link-offset)); } }"
+            "margin-inline-end: calc(-1em - var(--scan-link-offset)); } "
+            ".l .scan-link-margin { inset-inline-start: -1.5em; } }"
         )
     return rules
