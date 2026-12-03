@@ -199,6 +199,17 @@ def main(argv=None):
                 str(args.project_directory),
             ]
         )
+    if (source / "batches/pesuqei_s26_s57/encoding_recipe.json").exists():
+        from .pesuqei import main as build_pesuqei
+
+        build_pesuqei(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
     return 0
 
 

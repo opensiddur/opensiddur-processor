@@ -155,3 +155,292 @@ class TestDaytimeMorningWitnesses(unittest.TestCase):
             [p[0].get("target").split("@")[0].rsplit(":", 1)[-1] for p in paragraphs],
             ["eizehu_meqoman", "middot"],
         )
+
+
+class TestDaytimePesuqei(unittest.TestCase):
+    def test_rehoming_changes_only_edition_urns(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            edition_contexts,
+        )
+
+        canonical = "urn:x-opensiddur:text:bible:psalms/1"
+        arrangement = "urn:x-opensiddur:text:siddur:rosh_hashanah/day_two/repeat"
+        printed = "Printed words rosh_hashanah/day_two/repeat"
+        result = edition_contexts(
+            {"urn": arrangement, "source": canonical, "text": printed}
+        )
+        self.assertEqual(ROOT_URN + "/repeat", result["urn"])
+        self.assertEqual(canonical, result["source"])
+        self.assertEqual(printed, result["text"])
+
+    def test_documentary_omission_and_range_keep_caller_paragraph(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            service_document,
+        )
+
+        chapter = "urn:x-opensiddur:text:bible:psalms/1"
+        recipe = {
+            "units": [
+                {"stem": "excerpt", "urn": chapter, "languages": {"he": [], "en": []}},
+                {
+                    "stem": "repeat",
+                    "urn": ROOT_URN + "/repeat",
+                    "languages": {"he": []},
+                },
+            ],
+            "order": [
+                {
+                    "key": "excerpt",
+                    "ranges": [
+                        {"target": chapter + "/1", "witnesses": ["he", "en"]},
+                        {"target": chapter + "/2", "witnesses": ["he"]},
+                        {"target": chapter + "/3", "witnesses": ["he", "en"]},
+                    ],
+                },
+                {"key": "repeat", "hebrew_only_repeat": True},
+            ],
+        }
+        ns = {"tei": TEI, "j": "http://jewishliturgy.org/ns/jlptei/2"}
+        en = service_document(recipe, "en")
+        calls = en.xpath("//j:transclude/@target", namespaces=ns)
+        self.assertEqual(
+            [chapter + "/1@" + PROJECTS["en"], chapter + "/3@" + PROJECTS["en"]], calls
+        )
+        self.assertEqual(2, len(en.xpath("//tei:p/j:transclude", namespaces=ns)))
+        he = service_document(recipe, "he")
+        self.assertEqual(4, len(he.xpath("//j:transclude", namespaces=ns)))
+        recipe["units"][1]["languages"]["en"] = []
+        with self.assertRaisesRegex(ValueError, "cannot invent English"):
+            service_document(recipe, "he")
+
+    def test_context_chapters_end_before_unrelated_bounded_quote(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            source_witness,
+        )
+
+        source = "urn:x-opensiddur:text:bible:psalms/1/1"
+        unit = {
+            "stem": "example",
+            "urn": ROOT_URN + "/example",
+            "title": {"he": "Example"},
+            "languages": {
+                "he": [
+                    {
+                        "paragraph": 1,
+                        "corresp": ROOT_URN + "/example/1",
+                        "reference_unit": "verse",
+                        "source": source,
+                        "fragments": [{"scan": "s26", "text": "מלה"}],
+                    },
+                    {
+                        "paragraph": 1,
+                        "source": "urn:x-opensiddur:text:bible:psalms/2/1",
+                        "fragments": [{"scan": "s26", "text": "אחרת"}],
+                    },
+                ]
+            },
+        }
+        root = source_witness(unit, "he")
+        chapters = root.xpath('//tei:milestone[@unit="chapter"]', namespaces=N)
+        self.assertEqual(2, len(chapters))
+        self.assertEqual(
+            "urn:x-opensiddur:text:bible:psalms/1", chapters[0].get("source")
+        )
+        self.assertTrue(chapters[0].get("corresp").startswith(ROOT_URN))
+        self.assertIsNone(chapters[1].get("corresp"))
+        self.assertIsNone(chapters[1].get("source"))
+
+    def test_instruction_retained_even_without_prayer_counterpart(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            service_document,
+        )
+
+        recipe = {
+            "units": [
+                {
+                    "stem": "example",
+                    "urn": ROOT_URN + "/example",
+                    "languages": {"he": []},
+                }
+            ],
+            "order": [
+                {
+                    "key": "example",
+                    "instructions": [
+                        {
+                            "witnesses": ["en"],
+                            "language": "en",
+                            "facs": "https://example.org/scan",
+                            "text": "Printed instruction.",
+                        }
+                    ],
+                }
+            ],
+        }
+        root = service_document(recipe, "en")
+        self.assertEqual(
+            ["Printed instruction."], root.xpath("//tei:note/text()", namespaces=N)
+        )
+        self.assertFalse(root.xpath('//*[local-name()="transclude"]'))
+
+    def test_continuation_stays_under_actual_shacharit_heading_once(self):
+        from lxml import etree
+
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            SERVICE_URN,
+            append_sequence,
+        )
+
+        root = etree.fromstring(
+            (
+                '<div xmlns="'
+                + TEI
+                + '"><div xml:id="morning_blessings"><head>Morning Prayer</head></div></div>'
+            ).encode()
+        )
+        result = append_sequence(root, "en")
+        parent = result.find("tei:div", N)
+        self.assertEqual("Morning Prayer", parent.find("tei:head", N).text)
+        self.assertEqual(SERVICE_URN + "@" + PROJECTS["en"], parent[-1].get("target"))
+        with self.assertRaisesRegex(ValueError, "already appended"):
+            append_sequence(result, "en")
+        self.assertEqual(1, len(root.find("tei:div", N)))
+
+    def test_unapproved_or_stale_source_writes_no_project_files(self):
+        import hashlib
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from opensiddur.importer.marmorstein_yom_kippur_day import BOOK
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import BATCH, main
+
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            batch = directory / BOOK / BATCH
+            batch.mkdir(parents=True)
+            resolved = b"{}\n"
+            digest = hashlib.sha256(resolved).hexdigest()
+            (batch / "resolved.json").write_bytes(resolved)
+            output = directory / "project"
+            cases = [
+                ("stale", "approved_source_only", digest),
+                (digest, "pending", digest),
+                (digest, "approved_source_only", "stale"),
+            ]
+            for recipe_hash, status, approved_hash in cases:
+                with self.subTest(
+                    recipe_hash=recipe_hash, status=status, approved_hash=approved_hash
+                ):
+                    (batch / "encoding_recipe.json").write_text(
+                        json.dumps({"resolved_sha256": recipe_hash})
+                    )
+                    (batch / "source_approval.json").write_text(
+                        json.dumps(
+                            {"status": status, "working_readings_sha256": approved_hash}
+                        )
+                    )
+                    with self.assertRaisesRegex(
+                        ValueError, "approval is missing or stale"
+                    ):
+                        main(
+                            [
+                                "--source-root",
+                                str(directory),
+                                "--project-directory",
+                                str(output),
+                            ]
+                        )
+                    self.assertFalse(output.exists())
+            (batch / "source_approval.json").unlink()
+            with self.assertRaises(FileNotFoundError):
+                main(
+                    [
+                        "--source-root",
+                        str(directory),
+                        "--project-directory",
+                        str(output),
+                    ]
+                )
+            self.assertFalse(output.exists())
+
+    def test_single_poetry_range_keeps_line_without_wrapping_other_calls(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            service_document,
+        )
+
+        chapter = "urn:x-opensiddur:text:bible:psalms/1"
+        recipe = {
+            "units": [
+                {
+                    "stem": "poem",
+                    "urn": chapter,
+                    "poetry": {"he": True, "en": True},
+                    "languages": {"he": [], "en": []},
+                }
+            ],
+            "order": [
+                {
+                    "key": "poem",
+                    "ranges": [
+                        {
+                            "target": chapter + "/1",
+                            "witnesses": ["he", "en"],
+                            "poetry_wrapper": ["he"],
+                        },
+                        {"target": chapter + "/2", "witnesses": ["he", "en"]},
+                    ],
+                }
+            ],
+        }
+        ns = {"tei": TEI, "j": "http://jewishliturgy.org/ns/jlptei/2"}
+        he = service_document(recipe, "he")
+        self.assertEqual(
+            [chapter + "/1@" + PROJECTS["he"]],
+            he.xpath("//tei:div/tei:lg/tei:l/j:transclude/@target", namespaces=ns),
+        )
+        self.assertEqual(
+            [chapter + "/2@" + PROJECTS["he"]],
+            he.xpath("//tei:div/j:transclude/@target", namespaces=ns),
+        )
+        self.assertFalse(he.xpath("//tei:p", namespaces=ns))
+        en = service_document(recipe, "en")
+        self.assertEqual(2, len(en.xpath("//tei:div/j:transclude", namespaces=ns)))
+        self.assertFalse(en.xpath("//tei:lg|//tei:p", namespaces=ns))
+
+    def test_printed_repeat_has_its_own_chapter_and_verse_scope(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (
+            source_witness,
+        )
+
+        unit = {
+            "stem": "psalm_150_repeat",
+            "urn": ROOT_URN + "/repeat",
+            "map_root": True,
+            "title": {"he": "Example"},
+            "languages": {
+                "he": [
+                    {
+                        "paragraph": 1,
+                        "source": "urn:x-opensiddur:text:bible:psalms/150/6",
+                        "fragments": [{"scan": "s52", "text": "מלה"}],
+                    }
+                ]
+            },
+        }
+        root = source_witness(unit, "he")
+        chapter = root.xpath(
+            '//tei:milestone[@unit="chapter"][@corresp]', namespaces=N
+        )[0]
+        verse = root.xpath('//tei:milestone[@unit="verse"][@corresp]', namespaces=N)[0]
+        self.assertEqual(ROOT_URN + "/repeat/quote/psalms/150", chapter.get("corresp"))
+        self.assertEqual(
+            "urn:x-opensiddur:text:bible:psalms/150", chapter.get("source")
+        )
+        self.assertEqual(ROOT_URN + "/repeat/quote/psalms/150/6", verse.get("corresp"))
+        self.assertTrue(
+            root.xpath(
+                '//tei:seg[@source="urn:x-opensiddur:text:bible:psalms/150/6"]',
+                namespaces=N,
+            )
+        )
