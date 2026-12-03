@@ -6,6 +6,8 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.validate_names import Spellings
+from opensiddur.importer.sefaria.align import align_leaf
+from opensiddur.importer.sefaria.blocks import TextBlock, divide
 from opensiddur.importer.sefaria.conditions import Conditions, Insertion, LeafGate
 from opensiddur.importer.sefaria.convert import (
     ConvertError,
@@ -18,6 +20,7 @@ from opensiddur.importer.sefaria.convert import (
     load_structure,
     marked_verses,
     passage_ending_rubrics,
+    text_verses,
     unknown_leaves,
     whole_quotation,
 )
@@ -28,6 +31,7 @@ from opensiddur.importer.sefaria.equivalents import (
     Join,
     Misquotation,
 )
+from opensiddur.importer.sefaria.source import Leaf
 from opensiddur.importer.util.incipit import IncipitIndex, words
 
 from .support import (
@@ -305,6 +309,55 @@ class TestWholeQuotation(unittest.TestCase):
         )
         self.assertFalse(whole_quotation(self.URN, phrases, self.index(), table, "L"))
         self.assertTrue(whole_quotation(self.URN, phrases, self.index(), table, "M"))
+
+
+class TestTextVerses(unittest.TestCase):
+    """The verses a text marks: those it quotes whole, unless the text is the verse."""
+
+    CHAPTER = T + "bible:psalms/900"
+    FIRST = "אַשְׁרֵי הָאִישׁ אֲשֶׁר לֹא הָלַךְ בַּעֲצַת רְשָׁעִים וּבְדֶרֶךְ חַטָּאִים לֹא עָמָד׃"
+    SECOND = "כִּי אִם בְּתוֹרַת יְהֹוָה חֶפְצוֹ וּבְתוֹרָתוֹ יֶהְגֶּה יוֹמָם וָלָיְלָה׃"
+
+    def index(self) -> IncipitIndex:
+        index = IncipitIndex()
+        for n, verse in ((1, self.FIRST), (2, self.SECOND)):
+            urn = f"{self.CHAPTER}/{n}"
+            index.add(urn, words(verse))
+            index.verse_length_of[urn] = len(words(verse))
+        return index
+
+    def block(self, *hebrew: str) -> TextBlock:
+        segments = list(hebrew)
+        leaf = Leaf(
+            ("L",), (("L", "L"),), tuple(segments), tuple("e" for _ in segments)
+        )
+        (block,) = [
+            i for i in divide(align_leaf(leaf).pairs) if isinstance(i, TextBlock)
+        ]
+        return block
+
+    def test_a_chapter_marks_every_verse_in_it(self):
+        found = text_verses(
+            self.block(self.FIRST, self.SECOND),
+            self.CHAPTER,
+            self.index(),
+            Equivalents(),
+        )
+        self.assertEqual(
+            [urn for _, urn in found], [self.CHAPTER + "/1", self.CHAPTER + "/2"]
+        )
+
+    def test_a_text_that_is_the_verse_does_not_mark_it(self):
+        found = text_verses(
+            self.block(self.FIRST), self.CHAPTER + "/1", self.index(), Equivalents()
+        )
+        self.assertEqual(found, [])
+
+    def test_a_text_that_is_half_the_verse_does_not_mark_it(self):
+        found = text_verses(
+            self.block(self.FIRST), self.CHAPTER + "/1/a", self.index(), Equivalents()
+        )
+        self.assertEqual(found, [])
 
 
 class TestEnglishTitle(unittest.TestCase):

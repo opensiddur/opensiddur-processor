@@ -318,29 +318,9 @@ def plan_work(
             if record.kind not in ("existing", "new"):
                 continue
             phrases = block.phrases
-            places = verse_places(block)
-            order = {place: i for i, (place, _) in enumerate(places)}
-            place_words = [words(text) for _, text in places]
-            found_verses = scripture_verses(block, index, record.urn)
-            run = split_range(record.urn) if range_ends(record.urn) else None
-            if run is not None:
+            if range_ends(record.urn):
                 runs[(leaf, block.first_index)] = record.urn
-            if run is not None and places and run[0] not in found_verses.values():
-                # A text named by its run of verses opens with the run's first verse, as the
-                # matcher found it (a verse worded like others, Numbers 6:22's וַיְדַבֵּר יְהוָה אֶל
-                # מֹשֶׁה לֵּאמֹר, or shorter than an incipit, Exodus 20:8): it is marked there.
-                found_verses[places[0][0]] = run[0]
-            for place, urn in sorted(found_verses.items()):
-                if (
-                    urn == record.urn
-                    or record.urn.startswith(urn + "/")
-                    or urn.startswith(record.urn + "/")
-                ):
-                    continue  # the text is that verse (or chapter): its URN is already on the division
-                if not whole_quotation(
-                    urn, place_words[order[place] :], index, equivalents, leaf
-                ):
-                    continue
+            for place, urn in text_verses(block, record.urn, index, equivalents, leaf):
                 english = bool(plain_text(phrases[place[0]].en).strip())
                 quoted.setdefault(urn, []).append(
                     (english, leaf, block.first_index, place)
@@ -376,6 +356,38 @@ def plan_work(
         equivalents.titles(),
         pending,
     )
+
+
+def text_verses(
+    block: TextBlock,
+    text_urn: str,
+    index: IncipitIndex,
+    equivalents: Equivalents,
+    leaf: str = "",
+) -> list[tuple[tuple[int, int], str]]:
+    """The verses the text ``block``, named ``text_urn``, quotes whole, by the place each opens
+    (:func:`match.verse_places`), in order: each a verse milestone, unless the project marks the
+    verse elsewhere first (:func:`marked_verses`). A text that is the verse, or half of it, has its
+    URN on the division and marks none; a text that is a chapter (``bible:psalms/29``) or a run of
+    verses marks each verse in it."""
+    places = verse_places(block)
+    order = {place: i for i, (place, _) in enumerate(places)}
+    place_words = [words(text) for _, text in places]
+    found_verses = scripture_verses(block, index, text_urn)
+    run = split_range(text_urn) if range_ends(text_urn) else None
+    if run is not None and places and run[0] not in found_verses.values():
+        # A text named by its run of verses opens with the run's first verse, as the
+        # matcher found it (a verse worded like others, Numbers 6:22's וַיְדַבֵּר יְהוָה אֶל
+        # מֹשֶׁה לֵּאמֹר, or shorter than an incipit, Exodus 20:8): it is marked there.
+        found_verses[places[0][0]] = run[0]
+    return [
+        (place, urn)
+        for place, urn in sorted(found_verses.items())
+        # (the text is that verse, or half of it: its URN is already on the division)
+        if urn != text_urn
+        and not text_urn.startswith(urn + "/")
+        and whole_quotation(urn, place_words[order[place] :], index, equivalents, leaf)
+    ]
 
 
 def whole_quotation(
