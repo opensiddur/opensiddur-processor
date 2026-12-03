@@ -1646,7 +1646,8 @@ def text_body(
     after the phrase they follow, conditional on it being true.
 
     ``verses`` (``match.scripture_verses``) gives the verse of scripture each place that opens
-    one opens -- (phrase position, ``verse_segments`` segment): its ``bible:`` URN is set there,
+    one opens -- (phrase position, ``verse_segments`` segment), or (phrase position, segment, word
+    in the segment) for one that opens at a word inside it: its ``bible:`` URN is set there,
     in both languages, and its scope closed where it ends -- at a sof pasuq, or by its length in
     words where ``verse_lengths`` knows it (``verse_texts``, its words as the index holds them,
     carry it past a sof pasuq the book sets inside it) -- across any rubric in between (one of
@@ -1695,7 +1696,7 @@ def text_body(
     # unless the text's own words, or another variant's, already mark it (two printings of the
     # Shema lining שְׁמַע יִשְׂרָאֵל otherwise, each naming Deuteronomy 6:4).
     skip = opening[1] if opening else 0
-    marked = {verse for (position, _), verse in verses.items() if position >= skip}
+    marked = {verse for place, verse in verses.items() if place[0] >= skip}
     pending = list(pending_verses)
 
     #: how many of a variant's pairs at an anchor are written already, before a verse opened
@@ -1905,6 +1906,10 @@ def text_body(
         for segment, text in enumerate(segments):
             if segment and (position, segment) in verses:
                 opens[boundary] = verses[(position, segment)]
+            # (a verse that opens at a word inside the segment: ``match.word_places``)
+            for k in range(1, len(text.split())):
+                if (position, segment, k) in verses:
+                    opens[boundary + k] = verses[(position, segment, k)]
             boundary += len(text.split())
         cuts: list[tuple[int, int, str]] = []
         # (the writer's state changes only once the phrase is written: writing it may first close

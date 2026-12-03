@@ -123,6 +123,46 @@ class TestLengths(unittest.TestCase):
         again = IncipitIndex.from_json(index.to_json())
         self.assertEqual(again.own_opening(verse), index.own_opening(verse))
 
+    def test_a_verse_a_prayer_read_first_words_otherwise_is_found_by_the_bibles_words(
+        self,
+    ):
+        verse = f"{T}bible:ps/1/1"
+        bible = f'<tei:div corresp="{T}bible:ps/1"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{LONG}</tei:p></tei:div>'
+        # a prayer book that holds the verse with a word in front (וְנֶאֱמַר), read first
+        prayer = (
+            f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>וְנֶאֱמַר {LONG} '
+            f"</tei:p></tei:div>"
+        )
+        # with and without a text that opens by transcluding a part, which rebuilds the keys
+        opening = TestTransclusions.PARENT + TestTransclusions.FIRST
+        for others in ("", opening):
+            with self.subTest(opens_with=bool(others)):
+                index = self.projects(a_prayer=prayer + others, tanakh_wlc=bible)
+                self.assertEqual(bool(index.opens_with), bool(others))
+                self.assertEqual(index.own_opening(verse), tuple(words(LONG))[:16])
+                for found in (index, IncipitIndex.from_json(index.to_json())):
+                    self.assertIn(verse, found.by_incipit[tuple(words(LONG))[:6]])
+                    self.assertIn(verse, found.by_incipit[tuple(words(LONG))[:4]])
+                    # ... and still by the words the prayer book prints
+                    self.assertIn(
+                        verse, found.by_incipit[tuple(words(f"וְנֶאֱמַר {LONG}"))[:6]]
+                    )
+                    self.assertEqual(found.incipit_of[verse], index.incipit_of[verse])
+
+    def test_a_chapter_is_not_indexed_by_the_bibles_words_of_it(self):
+        # a chapter opens like its first verse: only the verse is added under the Bible's words,
+        # so that four words of it still find one text
+        chapter, verse = f"{T}bible:ps/1", f"{T}bible:ps/1/1"
+        bible = f'<tei:div corresp="{chapter}"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>{LONG}</tei:p></tei:div>'
+        prayer = (
+            f'<tei:div corresp="{T}prayer:q"><tei:p><tei:milestone unit="verse" corresp="{verse}"/>וְנֶאֱמַר {LONG} '
+            f"</tei:p></tei:div>"
+        )
+        held = f'<tei:div corresp="{chapter}"><tei:p>וְנֶאֱמַר {LONG}</tei:p></tei:div>'
+        index = self.projects(a_prayer=prayer + held, tanakh_wlc=bible)
+        self.assertIn(chapter, index.bible_words)
+        self.assertEqual(index.by_incipit[tuple(words(LONG))[:6]], {verse})
+
     def test_a_verse_the_bible_holds_long_has_no_length_from_a_half_quoted_first(self):
         verse = f"{T}bible:ps/1/1"
         half = " ".join(LONG.split()[:6])

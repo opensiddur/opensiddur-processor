@@ -40,7 +40,11 @@ from opensiddur.exporter.condition_eval import (
     condition_to_json,
     parse_condition_element,
 )
-from opensiddur.exporter.conditional_markers import check_pairing, mark_silent_scopes
+from opensiddur.exporter.conditional_markers import (
+    check_pairing,
+    is_silent,
+    mark_silent_scopes,
+)
 from opensiddur.exporter.conditional_settings import (
     J_CONDITIONAL,
     J_END_CONDITIONAL,
@@ -474,6 +478,7 @@ def measure_text(root: etree.ElementBase, book: BookConditions) -> None:
 def prepare(root: etree.ElementBase) -> BookConditions:
     """Number, collect and label the undecided scopes in a compiled document, in place."""
     _conditional_separators(root)
+    _trailing_conditional_separators(root)
     openers, book = _number_scopes(root)
     if book.scopes:
         mark_silent_scopes(root)
@@ -484,6 +489,105 @@ def prepare(root: etree.ElementBase) -> BookConditions:
         _assign(root, measured)
         measure_text(root, book)
     return book
+
+
+def _trailing_conditional_separators(root):
+    """Put an inline closing bracket before its conditionally visible space.
+
+    The space keeps the original predicate in an auxiliary silent scope. Moving
+    it unconditionally would change the false reading of an insertion inside a
+    word. Nonbreaking spaces and nested/crossing scope endings are untouched.
+    """
+    identifiers = {node.get(XML_ID) for node in root.iter() if node.get(XML_ID)}
+    for opener in list(root.iter(J_CONDITIONAL)):
+        identifier = opener.get(XML_ID)
+        if not identifier or is_silent(opener):
+            continue
+        parent = opener.getparent()
+        if parent is None or not any(
+            node.tag in (f"{{{TEI_NS}}}p", f"{{{TEI_NS}}}l")
+            for node in [parent, *parent.iterancestors()]
+        ):
+            continue
+        endpoints = [
+            node
+            for node in parent
+            if node.tag == J_END_CONDITIONAL and node.get("target") == "#" + identifier
+        ]
+        if len(endpoints) != 1 or parent.index(endpoints[0]) <= parent.index(opener):
+            continue
+        closer = endpoints[0]
+        previous = closer.getprevious()
+        if previous is None:
+            continue
+        holder, attribute = previous, "tail"
+        value = previous.tail or ""
+        # An inline wrapper can hold the final words rather than its tail.
+        if not value and previous.tag not in (
+            J_CONDITIONAL,
+            J_END_CONDITIONAL,
+            f"{{{TEI_NS}}}note",
+        ):
+            if any(
+                node.tag in (J_CONDITIONAL, J_END_CONDITIONAL, f"{{{TEI_NS}}}choice")
+                for node in previous.iter()
+            ):
+                continue
+            for text in reversed(previous.xpath(".//text()")):
+                node = text.getparent()
+                owner = node.getparent() if text.is_tail else node
+                if any(
+                    ancestor.tag == f"{{{TEI_NS}}}note"
+                    for ancestor in [owner, *owner.iterancestors()]
+                    if ancestor is not parent
+                ):
+                    continue
+                holder = node
+                attribute = "tail" if text.is_tail else "text"
+                value = str(text)
+                break
+            # A note callout or empty inline element after the last word is
+            # visible too. Do not move a separator past that element.
+            blocked = attribute == "text" and len(holder) > 0
+            node = holder
+            while node is not previous:
+                if node.getnext() is not None:
+                    blocked = True
+                    break
+                node = node.getparent()
+            if blocked:
+                continue
+        match = re.search(r"[ \t\r\n]+$", value)
+        if not match:
+            continue
+        body = (opener.tail or "") + "".join(
+            "".join(node.itertext()) + (node.tail or "")
+            for node in list(parent)[parent.index(opener) + 1 : parent.index(closer)]
+        )
+        if not body.strip():
+            continue
+        setattr(holder, attribute, value[: match.start()])
+        new_id = identifier + "_trailing_separator"
+        while new_id in identifiers:
+            new_id += "_"
+        identifiers.add(new_id)
+        separator = deepcopy(opener)
+        separator.set(XML_ID, new_id)
+        separator.set(f"{{{PROCESSING_NAMESPACE}}}separator", "true")
+        separator.attrib.pop("type", None)
+        separator.attrib.pop(f"{{{PROCESSING_NAMESPACE}}}silent", None)
+        for child in list(separator):
+            if child.tag == f"{{{TEI_NS}}}note":
+                separator.remove(child)
+        separator.tail = None
+        space = etree.Element(f"{{{TEI_NS}}}seg")
+        space.text = match.group()
+        endpoint = etree.Element(J_END_CONDITIONAL, target="#" + new_id)
+        endpoint.tail, closer.tail = closer.tail, None
+        position = parent.index(closer) + 1
+        parent.insert(position, separator)
+        parent.insert(position + 1, space)
+        parent.insert(position + 2, endpoint)
 
 
 def _conditional_separators(root):

@@ -78,13 +78,17 @@ from opensiddur.importer.sefaria.match import (
     TextRecord,
     decide_work,
     excluded_projects,
+    following_verse,
+    in_verse_range,
     load_records,
+    preceding_verse,
     registry_urns,
     repeat_covers,
     save_records,
     scripture_verses,
     verse_length,
-    verse_places,
+    word_places,
+    words_of_places,
 )
 from opensiddur.importer.sefaria.phrases import (
     clashing_paths,
@@ -305,11 +309,13 @@ def plan_work(
     # that the English project does not mark it in a phrase the source leaves untranslated. A
     # verse milestone marks a whole verse: a quotation that leaves the verse for words of its own
     # (a selichah's line ending with a verse's first half), or misquotes it (``misquoted``), gets none.
-    quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]] = {}
+    quoted: dict[str, list[tuple[bool, str, int, tuple[int, ...]]]] = {}
     # (the verses that begin and end a text named by its run of verses, there)
     ends: set[tuple[str, str, int]] = set()
     # (the texts named by a run of verses: (leaf, block) -> URN)
     runs: dict[tuple[str, int], str] = {}
+    # (the verses quoted in their own chapter or run of verses, or among the verses beside them)
+    homes: set[tuple[str, str, int]] = set()
     for leaf, leaf_items in items.items():
         for block in leaf_items:
             if not isinstance(block, TextBlock):
@@ -318,36 +324,25 @@ def plan_work(
             if record.kind not in ("existing", "new"):
                 continue
             phrases = block.phrases
-            places = verse_places(block)
-            order = {place: i for i, (place, _) in enumerate(places)}
-            place_words = [words(text) for _, text in places]
-            found_verses = scripture_verses(block, index, record.urn)
-            run = split_range(record.urn) if range_ends(record.urn) else None
-            if run is not None:
+            if range_ends(record.urn):
                 runs[(leaf, block.first_index)] = record.urn
-            if run is not None and places and run[0] not in found_verses.values():
-                # A text named by its run of verses opens with the run's first verse, as the
-                # matcher found it (a verse worded like others, Numbers 6:22's וַיְדַבֵּר יְהוָה אֶל
-                # מֹשֶׁה לֵּאמֹר, or shorter than an incipit, Exodus 20:8): it is marked there.
-                found_verses[places[0][0]] = run[0]
-            for place, urn in sorted(found_verses.items()):
-                if (
-                    urn == record.urn
-                    or record.urn.startswith(urn + "/")
-                    or urn.startswith(record.urn + "/")
-                ):
-                    continue  # the text is that verse (or chapter): its URN is already on the division
-                if not whole_quotation(
-                    urn, place_words[order[place] :], index, equivalents, leaf
-                ):
-                    continue
+            found_here = text_verses(block, record.urn, index, equivalents, leaf)
+            in_text = {urn for _, urn in found_here}
+            for place, urn in found_here:
                 english = bool(plain_text(phrases[place[0]].en).strip())
                 quoted.setdefault(urn, []).append(
                     (english, leaf, block.first_index, place)
                 )
                 if urn in range_ends(record.urn):
                     ends.add((urn, leaf, block.first_index))
-    verses = marked_verses(quoted, ends)
+                if verse_home(urn, record.urn, in_text):
+                    homes.add((urn, leaf, block.first_index))
+    texts = {
+        r.urn
+        for r in decisions.records.values()
+        if r.work == work.key and r.kind in ("existing", "new")
+    }
+    verses = marked_verses(quoted, ends, homes, texts)
     # A run's end verse no place holds (Song of Songs 3:8, opening inside the Siddur Ashkenaz's
     # paragraph with no sof pasuq before it) and no other text marks: marked where it opens.
     marked = {urn for found in verses.values() for urn in found.values()}
@@ -375,6 +370,51 @@ def plan_work(
         texts,
         equivalents.titles(),
         pending,
+    )
+
+
+def text_verses(
+    block: TextBlock,
+    text_urn: str,
+    index: IncipitIndex,
+    equivalents: Equivalents,
+    leaf: str = "",
+) -> list[tuple[tuple[int, ...], str]]:
+    """The verses the text ``block``, named ``text_urn``, quotes whole, by the place each opens
+    (:func:`match.word_places`), in order: each a verse milestone, unless the project marks the
+    verse elsewhere first (:func:`marked_verses`). A text that is the verse, or half of it, has its
+    URN on the division and marks none; a text that is a chapter (``bible:psalms/29``) or a run of
+    verses marks each verse in it."""
+    places = word_places(block)
+    order = {place: i for i, (place, _) in enumerate(places)}
+    place_words = words_of_places(places)
+    found_verses = scripture_verses(block, index, text_urn)
+    run = split_range(text_urn) if range_ends(text_urn) else None
+    if run is not None and places and run[0] not in found_verses.values():
+        # A text named by its run of verses opens with the run's first verse, as the
+        # matcher found it (a verse worded like others, Numbers 6:22's וַיְדַבֵּר יְהוָה אֶל
+        # מֹשֶׁה לֵּאמֹר, or shorter than an incipit, Exodus 20:8): it is marked there.
+        found_verses[places[0][0]] = run[0]
+    return [
+        (place, urn)
+        for place, urn in sorted(found_verses.items())
+        # (the text is that verse, or half of it: its URN is already on the division)
+        if urn != text_urn
+        and not text_urn.startswith(urn + "/")
+        and whole_quotation(urn, place_words[order[place] :], index, equivalents, leaf)
+    ]
+
+
+def verse_home(verse: str, text_urn: str, in_text: Collection[str]) -> bool:
+    """Whether the text ``text_urn``, which quotes the verses ``in_text``, is the verse's home,
+    where the project marks it before a text that quotes it alone: its chapter
+    (``bible:psalms/136``), a run of verses holding it, or a text that quotes it among the verses
+    beside it (Hallel haGadol, Psalm 136 under a name of its own)."""
+    return (
+        verse.rsplit("/", 1)[0] == text_urn
+        or in_verse_range(verse, text_urn)
+        or following_verse(verse) in in_text
+        or preceding_verse(verse) in in_text
     )
 
 
@@ -418,21 +458,34 @@ def _quotes_every_word(quoted: list[str], own: tuple[str, ...]) -> bool:
 
 
 def marked_verses(
-    quoted: dict[str, list[tuple[bool, str, int, tuple[int, int]]]],
+    quoted: dict[str, list[tuple[bool, str, int, tuple[int, ...]]]],
     ends: Collection[tuple[str, str, int]] = (),
-) -> dict[tuple[str, int], dict[tuple[int, int], str]]:
+    homes: Collection[tuple[str, str, int]] = (),
+    texts: Collection[str] = (),
+) -> dict[tuple[str, int], dict[tuple[int, ...], str]]:
     """Where each verse is marked, by text (its leaf and first segment), then its place in it:
     ``quoted`` gives, for each verse in the project's order, where it is quoted -- with English
     there or not, the leaf, the text's first segment, the place. A verse, repeated even within one
     text, is marked once: at its first place with English, or else its first -- unless it begins
     or ends a text named by its run of verses (``ends``: the verse, the text's leaf and first
     segment), which marks it first: a transclusion of the run (``bible:numbers/6/22-27``) is
-    resolved by the milestones of its two end verses in one file."""
-    verses: dict[tuple[str, int], dict[tuple[int, int], str]] = {}
+    resolved by the milestones of its two end verses in one file. Else a verse is marked in its
+    own chapter or run of verses (``homes``: the verse, and the leaf and first segment of the text
+    that is its chapter, ``bible:psalms/136``, a run holding it, or a text that quotes it among the
+    verses beside it, Hallel haGadol), where the project has one, before a text that quotes it
+    alone (Birkat haMazon's Psalm 136:25). A verse that is a text of the
+    project (``texts``, the URNs of its texts: ``bible:psalms/121/4``) is marked nowhere else,
+    unless it ends a run."""
+    verses: dict[tuple[str, int], dict[tuple[int, ...], str]] = {}
     for urn, places in quoted.items():
+        if urn in texts and not any((urn, p[1], p[2]) in ends for p in places):
+            continue  # (a text of the project is the verse: its URN is on that division)
         _, leaf, first, place = next(
             (p for p in places if (urn, p[1], p[2]) in ends),
-            next((p for p in places if p[0]), places[0]),
+            next(
+                (p for p in places if (urn, p[1], p[2]) in homes),
+                next((p for p in places if p[0]), places[0]),
+            ),
         )
         verses.setdefault((leaf, first), {})[place] = urn
     return verses

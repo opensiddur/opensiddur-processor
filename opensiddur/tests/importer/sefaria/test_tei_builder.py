@@ -335,6 +335,25 @@ class TestTextBody(unittest.TestCase):
             "[אַחַת שְׁתַּיִם שָׁלֹשׁ ]אַרְבַּע חָמֵשׁ שֵׁשׁ",
         )
 
+    def test_a_verse_opened_at_a_word_inside_a_segment_is_marked_before_it(self):
+        (block,) = blocks(
+            [
+                (
+                    "<b>אַחַת</b> שְׁתַּיִם שָׁלֹשׁ אַרְבַּע חָמֵשׁ שֵׁשׁ",
+                    "One two three, four five, six",
+                )
+            ]
+        )
+        verse = T + "bible:psalms/136/25"
+        self.assertEqual(
+            self.verse_marks(block, {(0, 0, 2): verse}, {verse: 2}),
+            "אַחַת שְׁתַּיִם [שָׁלֹשׁ אַרְבַּע ]חָמֵשׁ שֵׁשׁ",
+        )
+        self.assertEqual(
+            self.verse_marks(block, {(0, 0, 2): verse}, {verse: 2}, "en"),
+            "One two [three, four ]five, six",
+        )
+
     def test_a_colon_short_of_a_verses_length_does_not_end_it(self):
         (block,) = blocks(
             [
