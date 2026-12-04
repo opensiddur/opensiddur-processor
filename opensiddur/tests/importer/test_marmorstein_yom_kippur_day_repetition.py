@@ -453,22 +453,42 @@ class TestPrintedOccurrences(unittest.TestCase):
         )
         unit = {
             "urn": "prayer",
-            "languages": {"en": [{"fragments": [{"text": "First."}]}]},
-            "printed_occurrences": {
+            "languages": {
                 "en": [
                     {
-                        "condition": "first",
+                        "fragments": [
+                            {"text": "First.", "scan": "s2", "printed_page": "1"}
+                        ]
+                    }
+                ]
+            },
+            "printed_occurrences": {
+                "he": [
+                    {
+                        "condition": "urn:x-opensiddur:condition:synthetic_printing/first",
+                        "text": "ראשון",
+                        "scan": "s2",
+                    },
+                    {
+                        "condition": "urn:x-opensiddur:condition:synthetic_printing/reprise",
+                        "text": "שני",
+                        "scan": "s4",
+                    },
+                ],
+                "en": [
+                    {
+                        "condition": "urn:x-opensiddur:condition:synthetic_printing/first",
                         "text": "First.",
                         "scan": "s2",
                         "printed_page": "1",
                     },
                     {
-                        "condition": "reprise",
+                        "condition": "urn:x-opensiddur:condition:synthetic_printing/reprise",
                         "text": "First,",
                         "scan": "s4",
                         "printed_page": "2",
                     },
-                ]
+                ],
             },
         }
         return root, unit
@@ -478,12 +498,96 @@ class TestPrintedOccurrences(unittest.TestCase):
         printed_occurrences(root, unit, "en")
         options = root.xpath("//j:option", namespaces=N)
         self.assertEqual(["".join(n.itertext()) for n in options], ["First.", "First,"])
-        self.assertEqual([n.get("corresp") for n in options], ["first", "reprise"])
+        self.assertEqual(
+            [n.get("corresp") for n in options],
+            [
+                "urn:x-opensiddur:condition:synthetic_printing/first",
+                "urn:x-opensiddur:condition:synthetic_printing/reprise",
+            ],
+        )
         self.assertTrue(options[0].find(T + "pb").get("facs").endswith("n1.jpg"))
         self.assertTrue(options[1].find(T + "pb").get("facs").endswith("n3.jpg"))
         self.assertEqual(
             root.xpath("count(//tei:div[@corresp='prayer'])", namespaces=N), 1
         )
+
+    def test_reprise_keeps_bounded_quotation_without_invented_numerals(self):
+        root, unit = self.source()
+        verse = "urn:x-opensiddur:text:bible:psalms/1/1"
+        for index, occurrence in enumerate(unit["printed_occurrences"]["en"]):
+            context = "urn:x-opensiddur:text:siddur:example/printing_" + str(index)
+            occurrence["quotations"] = [
+                {
+                    "text": "First",
+                    "source_reference": verse,
+                    "chapter_corresp": context + "/chapter",
+                    "source_reference_corresp": context + "/verse",
+                    "inline_scope": True,
+                }
+            ]
+        unit["languages"]["en"][0]["fragments"][0]["quotations"] = unit[
+            "printed_occurrences"
+        ]["en"][0]["quotations"]
+        for occurrence in unit["printed_occurrences"]["en"]:
+            occurrence["fragments"] = [
+                {
+                    key: occurrence[key]
+                    for key in ("text", "scan", "printed_page", "quotations")
+                }
+            ]
+        printed_occurrences(root, unit, "en")
+        options = root.xpath("//j:option", namespaces=N)
+        self.assertEqual(["".join(n.itertext()) for n in options], ["First.", "First,"])
+        for index, option in enumerate(options):
+            quote = option.find(T + "seg")
+            self.assertEqual(quote.get("source"), verse)
+            self.assertEqual("".join(quote.itertext()), "First")
+            markers = list(option.iter(T + "milestone"))
+            self.assertEqual(
+                [m.get("unit") for m in markers],
+                ["chapter", "verse", "verse", "chapter"],
+            )
+            self.assertTrue(all(m.get("n") is None for m in markers))
+            self.assertTrue(markers[1].get("corresp").endswith(str(index) + "/verse"))
+            self.assertIsNone(markers[2].get("corresp"))
+            self.assertEqual(quote.tail, "." if index == 0 else ",")
+
+    def test_source_and_occurrence_fragments_preserve_the_same_quotation(self):
+        from copy import deepcopy
+
+        verse = "urn:x-opensiddur:text:bible:psalms/1/1"
+        citation = {
+            "text": "First",
+            "source_reference": verse,
+            "chapter_corresp": "urn:x-opensiddur:text:siddur:example/chapter",
+            "source_reference_corresp": "urn:x-opensiddur:text:siddur:example/verse",
+            "inline_scope": True,
+        }
+        for case in ["identical", "changed source attribution", "extra alternate page"]:
+            with self.subTest(case=case):
+                root, unit = self.source()
+                first, alternate = unit["printed_occurrences"]["en"]
+                source = unit["languages"]["en"][0]["fragments"][0]
+                source["quotations"] = [deepcopy(citation)]
+                first["quotations"] = [deepcopy(citation)]
+                first["fragments"] = [deepcopy(source)]
+                if case == "changed source attribution":
+                    source["quotations"][0]["source_reference"] = verse + "/a"
+                if case == "extra alternate page":
+                    alternate["fragments"] = [
+                        {"text": "First", "scan": "s4"},
+                        {"text": ",", "scan": "s6"},
+                    ]
+                if case == "identical":
+                    printed_occurrences(root, unit, "en")
+                    quotes = root.xpath("//j:option/tei:seg", namespaces=N)
+                    self.assertEqual([q.get("source") for q in quotes], [verse])
+                    self.assertEqual("".join(quotes[0].itertext()), "First")
+                else:
+                    before = etree.tostring(root)
+                    with self.assertRaises(ValueError):
+                        printed_occurrences(root, unit, "en")
+                    self.assertEqual(etree.tostring(root), before)
 
     def test_stale_initial_or_duplicate_setting_is_rejected(self):
         for changed in ("words", "condition"):
@@ -491,6 +595,471 @@ class TestPrintedOccurrences(unittest.TestCase):
             if changed == "words":
                 unit["printed_occurrences"]["en"][0]["text"] = "Changed"
             else:
-                unit["printed_occurrences"]["en"][1]["condition"] = "first"
+                unit["printed_occurrences"]["en"][1]["condition"] = (
+                    "urn:x-opensiddur:condition:synthetic_printing/first"
+                )
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 printed_occurrences(root, unit, "en")
+
+    def sole_translation(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.morning import (
+            witness_header,
+        )
+
+        identity = "urn:x-opensiddur:text:prayer:synthetic_printing"
+        flag = "urn:x-opensiddur:condition:synthetic_printing/translated"
+        other = "urn:x-opensiddur:condition:synthetic_printing/untranslated"
+        root, body = witness_header("en", PROJECTS["en"], "Synthetic prayer", identity)
+        element(element(body, "div", corresp=identity), "p", "Printed translation.")
+        unit = {
+            "urn": identity,
+            "stem": "synthetic_printing",
+            "languages": {
+                "en": [
+                    {
+                        "fragments": [
+                            {
+                                "text": "Printed translation.",
+                                "scan": "s4",
+                                "printed_page": "2",
+                            }
+                        ]
+                    }
+                ]
+            },
+            "printed_occurrences": {
+                "he": [
+                    {"condition": flag, "text": "ראשון", "scan": "s4"},
+                    {"condition": other, "text": "שני", "scan": "s6"},
+                ],
+                "en": [
+                    {
+                        "condition": flag,
+                        "text": "Printed translation.",
+                        "scan": "s4",
+                        "printed_page": "2",
+                    }
+                ],
+            },
+        }
+        return root, unit, flag
+
+    def test_sole_translation_is_conditional_not_one_option_choice(self):
+        root, unit, flag = self.sole_translation()
+        printed_occurrences(root, unit, "en")
+        self.assertFalse(root.xpath("//tei:choice | //j:option", namespaces=N))
+        (condition,) = root.xpath("//j:conditional", namespaces=N)
+        (feature,) = condition.xpath("./tei:fs/tei:f", namespaces=N)
+        self.assertEqual(feature.getparent().get("type"), "opensiddur:variant")
+        self.assertEqual(feature.get("name"), flag)
+        self.assertEqual(feature[0].get("value"), "true")
+        (end,) = root.xpath("//j:endConditional", namespaces=N)
+        self.assertEqual(
+            end.get("target"),
+            "#" + condition.get("{http://www.w3.org/XML/1998/namespace}id"),
+        )
+
+    def test_two_sole_translations_keep_distinct_conditional_ranges(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.morning import (
+            witness_header,
+        )
+        from opensiddur.importer.scan.authoring import normalized_xml
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            project = PROJECTS["en"]
+            directory = base / project
+            directory.mkdir()
+            service, body = witness_header(
+                "en", project, "Service", "urn:x-opensiddur:text:siddur:example"
+            )
+            paragraph = element(body, "p")
+            with ReferenceDatabase(base / "references.sqlite") as database:
+                for stem in ("first_text", "second_text"):
+                    root, unit, _ = self.sole_translation()
+                    previous = unit["urn"]
+                    unit["stem"] = stem
+                    unit["urn"] = "urn:x-opensiddur:text:prayer:" + stem
+                    root.find(".//" + T + "div[@corresp]").set("corresp", unit["urn"])
+                    idno = root.find(".//" + T + "publicationStmt/" + T + "idno")
+                    idno.text = idno.text.replace(previous, unit["urn"])
+                    printed_occurrences(root, unit, "en")
+                    path = directory / (stem + ".xml")
+                    path.write_text(normalized_xml(root), encoding="utf-8")
+                    database.index_file(path, project, path.name)
+                    element(
+                        paragraph, "j:transclude", target=unit["urn"] + "@" + project
+                    )
+                path = directory / "service.xml"
+                path.write_text(normalized_xml(service), encoding="utf-8")
+                database.index_file(path, project, path.name)
+                output = ExternalCompilerProcessor(
+                    project,
+                    path.name,
+                    linear_data=LinearData(xml_cache=XMLCache(base)),
+                    reference_database=database,
+                ).process()[0]
+                ids = output.xpath("//j:conditional/@xml:id", namespaces=N)
+                ends = output.xpath("//j:endConditional/@target", namespaces=N)
+                self.assertEqual(
+                    [identity.rsplit("_", 1)[0] for identity in ids],
+                    [
+                        "first_text_translated_printing",
+                        "second_text_translated_printing",
+                    ],
+                )
+                self.assertEqual(ends, ["#" + i for i in ids])
+
+    def test_printing_requires_real_scan_and_text_but_allows_unnumbered_pages(self):
+        for case in (
+            "missing source scan",
+            "missing printed page",
+            "Hebrew flag only",
+            "malformed Hebrew scan",
+            "empty Hebrew text",
+            "unnumbered",
+        ):
+            with self.subTest(case=case):
+                root, unit, _ = self.sole_translation()
+                fragment = unit["languages"]["en"][0]["fragments"][0]
+                part = unit["printed_occurrences"]["en"][0]
+                hebrew = unit["printed_occurrences"]["he"][0]
+                if case == "missing source scan":
+                    fragment.pop("scan")
+                elif case == "missing printed page":
+                    fragment.pop("printed_page")
+                elif case == "Hebrew flag only":
+                    unit["printed_occurrences"]["he"][0] = {
+                        "condition": hebrew["condition"]
+                    }
+                elif case == "malformed Hebrew scan":
+                    hebrew["scan"] = "s0"
+                elif case == "empty Hebrew text":
+                    hebrew["text"] = " "
+                else:
+                    fragment["printed_page"] = None
+                    part.pop("printed_page")
+                    printed_occurrences(root, unit, "en")
+                    self.assertIsNone(root.find(".//" + T + "pb").get("n"))
+                    continue
+                with self.assertRaises(ValueError):
+                    printed_occurrences(root, unit, "en")
+
+    def test_sole_translation_compiles_only_at_its_printing_with_own_page(self):
+        from opensiddur.exporter.linear import ConditionalSettingEntry
+
+        for available in (True, False, None):
+            with (
+                self.subTest(available=available),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root, unit, flag = self.sole_translation()
+                printed_occurrences(root, unit, "en")
+                base = Path(tmp)
+                directory = base / PROJECTS["en"]
+                directory.mkdir()
+                path = directory / "source.xml"
+                path.write_bytes(etree.tostring(root))
+                original = path.read_bytes()
+                state = LinearData()
+                state.xml_cache.base_path = base
+                if available is not None:
+                    state.conditional_settings.append(
+                        ConditionalSettingEntry(
+                            declare_id="synthetic-local-printing",
+                            fs_type="opensiddur:variant",
+                            feature_name=flag,
+                            value=available,
+                            source="init",
+                        )
+                    )
+                (division,) = root.xpath("//tei:body/tei:div", namespaces=N)
+                end, tail = find_end_of_mapping(division)
+                result = ExternalCompilerProcessor(
+                    PROJECTS["en"],
+                    "source.xml",
+                    root.getroottree().getpath(division),
+                    end,
+                    include_tail_after_end=tail,
+                    linear_data=state,
+                    reference_database=MagicMock(),
+                ).process()
+                output = etree.Element("output")
+                output.extend(result)
+                words = "".join(output.itertext()).strip()
+                pages = output.xpath(".//tei:pb", namespaces=N)
+                if available is False:
+                    self.assertEqual(words, "")
+                    self.assertEqual(pages, [])
+                else:
+                    self.assertEqual(words, "Printed translation.")
+                    self.assertEqual(len(pages), 1)
+                    self.assertTrue(pages[0].get("facs").endswith("n3.jpg"))
+                    self.assertEqual(pages[0].get("n"), "2")
+                if available is None:
+                    self.assertTrue(output.xpath(".//j:conditional", namespaces=N))
+                else:
+                    self.assertFalse(output.xpath(".//j:conditional", namespaces=N))
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_sole_translation_requires_evidence_of_another_printing(self):
+        root, unit, _ = self.sole_translation()
+        unit["printed_occurrences"].pop("he")
+        with self.assertRaisesRegex(ValueError, "evidenced other occurrences"):
+            printed_occurrences(root, unit, "en")
+
+    def test_sole_translation_with_complete_header_passes_schema(self):
+        from opensiddur.importer.util.validation import validate
+
+        root, unit, _ = self.sole_translation()
+        printed_occurrences(root, unit, "en")
+        valid, errors = validate(etree.tostring(root, encoding="unicode"))
+        self.assertTrue(valid, errors)
+
+    def test_printing_rejects_source_structure_it_cannot_reconstruct(self):
+        from copy import deepcopy
+
+        cases = (
+            "two_fragments_one_page",
+            "two_pages",
+            "two_segments",
+            "segment_correspondence",
+            "segment_condition",
+            "fragment_optional_words",
+            "page_resumption",
+            "word_separator",
+            "wrong_initial_scan",
+        )
+        for case in cases:
+            root, unit, _ = self.sole_translation()
+            segment = unit["languages"]["en"][0]
+            fragment = segment["fragments"][0]
+            if case in ("two_fragments_one_page", "two_pages"):
+                fragment["text"] = "Printed"
+                second = {**deepcopy(fragment), "text": "translation."}
+                if case == "two_pages":
+                    second.update(scan="s6", printed_page="3")
+                segment["fragments"].append(second)
+            elif case == "two_segments":
+                fragment["text"] = "Printed"
+                second = deepcopy(segment)
+                second["fragments"][0]["text"] = "translation."
+                unit["languages"]["en"].append(second)
+            elif case == "segment_correspondence":
+                segment["corresp"] = unit["urn"] + "/part"
+            elif case == "segment_condition":
+                segment["conditions"] = [
+                    {
+                        "type": "opensiddur:holiday-aggregate",
+                        "features": {"shabbat": True},
+                    }
+                ]
+            elif case == "fragment_optional_words":
+                fragment["optional_spans"] = [
+                    {
+                        "printed": "translation.",
+                        "text": "translation.",
+                        "condition": "urn:x-opensiddur:condition:synthetic_printing/optional",
+                    }
+                ]
+            elif case == "page_resumption":
+                unit["page_resumptions"] = {"en": [{"scan": "s6"}]}
+            elif case == "word_separator":
+                unit["word_separators"] = {"en": ["translation."]}
+            elif case == "wrong_initial_scan":
+                fragment["scan"] = "s6"
+            before = etree.tostring(root)
+            with self.subTest(case=case):
+                with self.assertRaises(ValueError):
+                    printed_occurrences(root, unit, "en")
+                self.assertEqual(etree.tostring(root), before)
+
+    def test_translation_selectors_must_belong_to_hebrew_printings(self):
+        for count in (1, 2):
+            root, unit, _ = self.sole_translation()
+            unit["printed_occurrences"]["en"][0]["condition"] = (
+                "urn:x-opensiddur:condition:synthetic_printing/unrelated"
+            )
+            if count == 2:
+                unit["printed_occurrences"]["en"].append(
+                    {
+                        "condition": "urn:x-opensiddur:condition:synthetic_printing/translated",
+                        "text": "Another translation.",
+                        "scan": "s6",
+                        "printed_page": "3",
+                    }
+                )
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                printed_occurrences(root, unit, "en")
+
+    def test_hebrew_printing_preserves_poetry_line_structure(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.morning import (
+            witness_header,
+        )
+
+        _, unit, _ = self.sole_translation()
+        unit["poetry"] = {"he": True}
+        unit["languages"]["he"] = [
+            {
+                "paragraph": 1,
+                "fragments": [{"text": "ראשון.", "scan": "s2", "printed_page": "1"}],
+            }
+        ]
+        for occurrence, text, scan, page in zip(
+            unit["printed_occurrences"]["he"],
+            ["ראשון.", "שני."],
+            ["s2", "s4"],
+            ["1", "2"],
+        ):
+            occurrence.update(text=text, scan=scan, printed_page=page)
+        root, body = witness_header("he", PROJECTS["he"], "דוגמה", unit["urn"])
+        division = element(body, "div", corresp=unit["urn"])
+        element(element(division, "lg"), "l", "ראשון.")
+        printed_occurrences(root, unit, "he")
+        options = root.xpath("//tei:lg/tei:l/tei:choice/j:option", namespaces=N)
+        self.assertEqual(["".join(n.itertext()) for n in options], ["ראשון.", "שני."])
+        self.assertFalse(root.xpath("//tei:body//tei:p", namespaces=N))
+        self.assertEqual([n.find(T + "pb").get("n") for n in options], ["1", "2"])
+        from opensiddur.importer.util.validation import validate
+
+        valid, errors = validate(etree.tostring(root, encoding="unicode"))
+        self.assertTrue(valid, errors)
+
+    def test_service_requires_complete_exclusive_printing_selection(self):
+        from copy import deepcopy
+
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            service_document,
+            validate_documentary_recipe,
+        )
+
+        root, unit, flag = self.sole_translation()
+        unit["stem"] = "synthetic_printing"
+        unit["title"] = {"en": "Synthetic", "he": "דוגמה"}
+        printed_occurrences(root, unit, "en")
+        other = unit["printed_occurrences"]["he"][1]["condition"]
+        valid = {
+            "title": {"en": "Example", "he": "דוגמה"},
+            "units": [unit],
+            "order": [
+                {
+                    "key": unit["stem"],
+                    "declarations": [
+                        {
+                            "type": "opensiddur:variant",
+                            "features": {flag: True, other: False},
+                        }
+                    ],
+                }
+            ],
+        }
+        second = deepcopy(valid["order"][0])
+        second["declarations"][0]["features"] = {flag: False, other: True}
+        valid["order"].append(second)
+        sources = {("en", unit["stem"]): root}
+        service = service_document(valid, "en")
+        calls = service.xpath(
+            "//j:declare/following-sibling::j:transclude[1]", namespaces=N
+        )
+        self.assertEqual(
+            [n.get("target") for n in calls], [unit["urn"] + "@" + PROJECTS["en"]] * 2
+        )
+        for call in calls:
+            self.assertEqual(call.getnext().tag, f"{{{N['j']}}}endDeclare")
+        for bad in ("empty", "missing"):
+            broken = deepcopy(valid)
+            if bad == "empty":
+                broken["order"][0]["ranges"] = []
+            else:
+                broken["order"].pop()
+            with self.assertRaises(ValueError):
+                service_document(broken, "en")
+        validate_documentary_recipe(valid, sources)
+        for case in (
+            "absent",
+            "missing_flag",
+            "both_false",
+            "both_true",
+            "nonboolean",
+            "duplicate",
+        ):
+            recipe = deepcopy(valid)
+            item = recipe["order"][0]
+            features = item["declarations"][0]["features"]
+            if case == "absent":
+                item.pop("declarations")
+            elif case == "missing_flag":
+                features.pop(other)
+            elif case == "both_false":
+                features[flag] = False
+            elif case == "both_true":
+                features[other] = True
+            elif case == "nonboolean":
+                features[other] = "false"
+            else:
+                item["declarations"].append(
+                    {"type": "opensiddur:variant", "features": {flag: False}}
+                )
+            for validator in (
+                lambda recipe=recipe: service_document(recipe, "en"),
+                lambda recipe=recipe: validate_documentary_recipe(recipe, sources),
+            ):
+                with (
+                    self.subTest(case=case, validator=validator),
+                    self.assertRaises(ValueError),
+                ):
+                    validator()
+
+    def test_printing_cannot_add_unsupported_quotation_facts(self):
+        from copy import deepcopy
+
+        for alternate in (False, True):
+            root, unit = self.source()
+            occurrence = unit["printed_occurrences"]["en"][int(alternate)]
+            if alternate:
+                occurrence["fragments"] = [
+                    deepcopy(
+                        {k: occurrence[k] for k in ("text", "scan", "printed_page")}
+                    )
+                ]
+            occurrence["quotations"] = [
+                {
+                    "text": "First",
+                    "source_reference": "urn:x-opensiddur:text:bible:psalms/1/1",
+                    "chapter_corresp": "example/chapter",
+                    "source_reference_corresp": "example/verse",
+                    "inline_scope": True,
+                }
+            ]
+            before = etree.tostring(root)
+            with (
+                self.subTest(alternate=alternate),
+                self.assertRaisesRegex(
+                    ValueError, "differs from its source quotations"
+                ),
+            ):
+                printed_occurrences(root, unit, "en")
+            self.assertEqual(etree.tostring(root), before)
+
+    def test_ordinary_service_cannot_silently_emit_empty_explicit_range(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            service_document,
+            validate_documentary_recipe,
+        )
+
+        root, unit = self.source()
+        unit.pop("printed_occurrences")
+        unit["stem"] = "ordinary"
+        recipe = {
+            "title": {"en": "Example", "he": "דוגמה"},
+            "units": [unit],
+            "order": [{"key": "ordinary", "ranges": []}],
+        }
+        for check in (
+            lambda: service_document(recipe, "en"),
+            lambda: validate_documentary_recipe(recipe, {("en", "ordinary"): root}),
+        ):
+            with self.assertRaisesRegex(
+                ValueError, "explicit service range list must contain a range"
+            ):
+                check()

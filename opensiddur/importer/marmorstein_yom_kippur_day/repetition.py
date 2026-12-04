@@ -2,13 +2,18 @@
 
 import re
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import words
-from opensiddur.importer.scan.authoring import element
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+    feature_structures,
+    quotation_words,
+    words,
+)
+from opensiddur.importer.scan.authoring import XML, element
 from opensiddur.importer.util.internet_archive import page_image_url
 
 from . import IDENTIFIER, ROOT_URN
 from .continuation import SERVICE_URN as PREVIOUS_SERVICE
 from .continuation import main as build_continuation
+from .continuation import printing_conditions
 from .continuation import source_witness as render_source
 from .morning import T
 
@@ -122,23 +127,69 @@ def apparatus_transclusions(root, entries, lang):
     return root
 
 
+def _verify_printing_fragment(fragment, occurrence, label):
+    if set(fragment) - {
+        "text",
+        "scan",
+        "printed_page",
+        "page_start",
+        "source_span",
+        "quotations",
+    }:
+        raise ValueError("Printing choices cannot replace structured source fragments")
+    if (
+        not isinstance(fragment.get("text"), str)
+        or not fragment["text"].strip()
+        or not re.fullmatch(r"s[1-9][0-9]*", str(fragment.get("scan", "")))
+    ):
+        raise ValueError(label + " requires source text and a physical scan")
+    if fragment["text"] != occurrence["text"]:
+        raise ValueError(label + " differs from its source words")
+    if any(fragment.get(k) != occurrence.get(k) for k in ("scan", "printed_page")):
+        raise ValueError(label + " differs from its source page")
+    if fragment.get("quotations", []) != occurrence.get("quotations", []):
+        raise ValueError(label + " differs from its source quotations")
+
+
 def printed_occurrences(root, unit, lang):
     """One canonical provider retains each evidenced printing and its page."""
     occurrences = unit.get("printed_occurrences", {}).get(lang, [])
+    printing_conditions(unit)
     if not occurrences:
         return root
-    if len(occurrences) < 2 or unit.get("reference_groups") or unit.get("responsive"):
+    if any(
+        unit.get(key)
+        for key in (
+            "reference_groups",
+            "responsive",
+            "page_resumptions",
+            "word_separators",
+        )
+    ):
         raise ValueError("Printing choices require a whole simple prayer")
-    conditions = [part["condition"] for part in occurrences]
-    if len(set(conditions)) != len(conditions):
-        raise ValueError("Printing choices must have distinct conditions")
-    first = " ".join(
-        fragment["text"]
-        for segment in unit["languages"][lang]
-        for fragment in segment["fragments"]
+    segments = unit["languages"][lang]
+    if len(segments) != 1 or len(segments[0]["fragments"]) != 1:
+        raise ValueError("Printing choices require one source segment on one page")
+    segment = segments[0]
+    if set(segment) - {"paragraph", "fragments", "reference_unit"}:
+        raise ValueError("Printing choices cannot replace structured source segments")
+    _verify_printing_fragment(
+        segment["fragments"][0], occurrences[0], "Initial printing"
     )
-    if first != occurrences[0]["text"]:
-        raise ValueError("Initial printing differs from its source words")
+    for part in occurrences:
+        if set(part) - {
+            "condition",
+            "text",
+            "scan",
+            "printed_page",
+            "quotations",
+            "fragments",
+        }:
+            raise ValueError("Printing choices require a whole simple occurrence")
+        if "fragments" in part:
+            if len(part["fragments"]) != 1:
+                raise ValueError("Printing choices require one fragment per occurrence")
+            _verify_printing_fragment(part["fragments"][0], part, "Printed occurrence")
     divisions = root.xpath(
         "//tei:body//tei:div[@corresp=$identity]",
         namespaces={"tei": T[1:-1]},
@@ -150,12 +201,35 @@ def printed_occurrences(root, unit, lang):
     for child in list(division):
         division.remove(child)
     division.text = None
-    choice = element(element(division, "p"), "choice")
+    paragraph = (
+        element(element(division, "lg"), "l")
+        if unit.get("poetry", {}).get(lang)
+        else element(division, "p")
+    )
+    choice = element(paragraph, "choice") if len(occurrences) > 1 else None
+    if choice is None:
+        control = element(paragraph, "j:conditional")
+        control.set(XML + "id", unit["stem"] + "_translated_printing")
+        feature_structures(
+            control,
+            [
+                {
+                    "type": "opensiddur:variant",
+                    "features": {occurrences[0]["condition"]: True},
+                }
+            ],
+        )
     bibl = root.find(
         T + "teiHeader/" + T + "fileDesc/" + T + "sourceDesc/" + T + "bibl"
     )
+    if bibl is None:
+        raise ValueError("Printing choices require a source bibliography")
     for part in occurrences:
-        option = element(choice, "j:option", corresp=part["condition"])
+        option = (
+            element(choice, "j:option", corresp=part["condition"])
+            if choice is not None
+            else paragraph
+        )
         attributes = {
             "ed": "1965",
             "facs": page_image_url(IDENTIFIER, int(part["scan"][1:]) - 1, size=""),
@@ -163,7 +237,14 @@ def printed_occurrences(root, unit, lang):
         if part.get("printed_page") is not None:
             attributes["n"] = part["printed_page"]
         element(option, "pb", **attributes)
-        words(option, part["text"], lang)
+        if part.get("quotations"):
+            quotation_words(option, part["text"], part["quotations"], lang)
+            # These edition quotations have no printed chapter/verse numerals.
+            for marker in option.iter(T + "milestone"):
+                if marker.get("unit") in {"chapter", "verse"}:
+                    marker.attrib.pop("n", None)
+        else:
+            words(option, part["text"], lang)
         if part.get("printed_page") is not None:
             page = part["printed_page"]
             if not any(
@@ -171,6 +252,12 @@ def printed_occurrences(root, unit, lang):
                 for scope in bibl.findall(T + "biblScope")
             ):
                 element(bibl, "biblScope", unit="pages", **{"from": page, "to": page})
+    if choice is None:
+        element(
+            paragraph,
+            "j:endConditional",
+            target="#" + unit["stem"] + "_translated_printing",
+        )
     return root
 
 
