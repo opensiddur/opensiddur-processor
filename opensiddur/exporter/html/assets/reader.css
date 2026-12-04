@@ -64,6 +64,14 @@ span:is(.div, .lg, .list, .item, .label, .head, .doc-title) { display: block; }
    inline words. Its source containers must not separate a role label from them. */
 .l .lg, .l .tr .div { display: inline; margin: 0; }
 .l .lg .l { padding-inline-start: 0; text-indent: 0; }
+/* A single source paragraph can share its caller's paragraph and speaker label.
+   Multiple source paragraphs and standalone blocks keep their own boundaries. */
+p .tr > span.div:has(> span.np:only-child),
+p .tr > span.div > span.np:only-child {
+  display: inline;
+  margin: 0;
+  text-indent: 0;
+}
 
 .head { margin: 1.6em 0 0.6em; text-align: center; }
 
