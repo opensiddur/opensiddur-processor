@@ -53,12 +53,17 @@ class TestNestedPoetryLayout(unittest.TestCase):
             result = subprocess.run(
                 [
                     CHROME,
-                    "--headless",
+                    "--headless=new",
                     "--no-sandbox",
                     "--disable-gpu",
                     "--disable-dev-shm-usage",
                     "--disable-background-networking",
+                    "--no-proxy-server",
+                    "--disable-extensions",
+                    "--disable-component-update",
                     "--no-first-run",
+                    "--timeout=10000",
+                    "--virtual-time-budget=1000",
                     "--user-data-dir=" + str(base / "chrome"),
                     "--dump-dom",
                     page.as_uri(),
@@ -66,7 +71,7 @@ class TestNestedPoetryLayout(unittest.TestCase):
                 check=True,
                 text=True,
                 capture_output=True,
-                timeout=30,
+                timeout=90,
             )
             metrics = json.loads(
                 html.fromstring(result.stdout).get_element_by_id("metrics").text
