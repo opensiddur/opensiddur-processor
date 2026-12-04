@@ -38,14 +38,18 @@ class TestNestedPoetryLayout(unittest.TestCase):
             </div></div>
             <p><span class="rubric" id="prose-role">Reader:</span>
             <span class="seg"><span class="tr"><span class="div"><span class="np"><span id="prose-response">A single source paragraph.</span></span></span></span></span></p>
+            <p><span class="rubric" id="range-role">Reader:</span>
+            <span class="tr"><span class="div"><span class="np"><span id="range-response">Ranged paragraph.</span></span>
+            <span class="np"></span></span></span><span id="range-tail">Following words.</span></p>
             <p><span class="rubric" id="multi-role">Reader:</span>
             <span class="seg"><span class="tr"><span class="div"><span class="np"><span id="multi-first">First source paragraph.</span></span>
-            <span class="np"><span id="multi-second">Second source paragraph.</span></span></span></span></span></p>
+            <span class="np"><span id="multi-second">Second source paragraph.</span></span><span class="np"></span></span></span></span></p>
             <span class="div"><span class="np"><span id="standalone-prose-first">First standalone source paragraph.</span></span></span>
             <span class="div"><span class="np"><span id="standalone-prose-second">Second standalone source paragraph.</span></span></span>
             </main><script>
             const elementTop=id=>document.getElementById(id).getBoundingClientRect().top;
             const result={role:elementTop('role'),response:elementTop('response'),first:elementTop('first'),second:elementTop('second'),wrappedRole:elementTop('wrapped-role'),wrappedResponse:elementTop('wrapped-response'),proseRole:elementTop('prose-role'),proseResponse:elementTop('prose-response'),multiFirst:elementTop('multi-first'),multiSecond:elementTop('multi-second'),standaloneProseFirst:elementTop('standalone-prose-first'),standaloneProseSecond:elementTop('standalone-prose-second')};
+            for (const id of ['range-role', 'range-response', 'range-tail']) result[id] = elementTop(id);
             const p=document.createElement('pre');p.id='metrics';p.textContent=JSON.stringify(result);document.body.append(p);
             </script>""",
                 encoding="utf-8",
@@ -85,6 +89,8 @@ class TestNestedPoetryLayout(unittest.TestCase):
             self.assertAlmostEqual(
                 metrics["proseRole"], metrics["proseResponse"], delta=1
             )
+            for id_ in ("range-response", "range-tail"):
+                self.assertAlmostEqual(metrics["range-role"], metrics[id_], delta=1)
             self.assertGreater(metrics["multiSecond"], metrics["multiFirst"] + 10)
             self.assertGreater(
                 metrics["standaloneProseSecond"], metrics["standaloneProseFirst"] + 10
