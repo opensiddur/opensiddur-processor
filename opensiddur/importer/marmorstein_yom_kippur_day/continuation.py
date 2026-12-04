@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 import unicodedata
 from copy import deepcopy
 from pathlib import Path
@@ -293,6 +294,98 @@ def source_instruction(parent, instruction, lang):
         rubric_words(content, instruction, instruction["language"])
 
 
+def printing_conditions(unit):
+    printings = unit.get("printed_occurrences")
+    if not printings:
+        return set()
+    hebrew = {part["condition"] for part in printings.get("he", [])}
+    for occurrences in printings.values():
+        if any(
+            not isinstance(part.get("text"), str)
+            or not part["text"].strip()
+            or not re.fullmatch(r"s[1-9][0-9]*", str(part.get("scan", "")))
+            for part in occurrences
+        ):
+            raise ValueError("A printing requires source text and a physical scan")
+        flags = [part["condition"] for part in occurrences]
+        if len(flags) != len(set(flags)):
+            raise ValueError("Printing choices must have distinct conditions")
+        if not all(
+            isinstance(flag, str)
+            and flag.startswith("urn:x-opensiddur:condition:")
+            and flag.split(":")[-1]
+            for flag in flags
+        ):
+            raise ValueError("Printing choices require condition URNs")
+        if len(hebrew) < 2:
+            raise ValueError(
+                "A printing choice requires evidenced other occurrences in Hebrew"
+            )
+        if not set(flags) <= hebrew:
+            raise ValueError(
+                "Translation printing conditions must match Hebrew evidence"
+            )
+    if any(not printings.get(lang) for lang in unit["languages"]):
+        raise ValueError(
+            "Each printed language needs its evidenced printing occurrences"
+        )
+    return hebrew
+
+
+def validate_printing_selections(recipe):
+    flags_by_unit = {}
+    claimed = set()
+    selected_in_service = set()
+    units = {unit["stem"]: unit for unit in recipe["units"]}
+    for unit in recipe["units"]:
+        flags = printing_conditions(unit)
+        if flags & claimed:
+            raise ValueError("Printing conditions cannot be shared by distinct units")
+        if flags:
+            flags_by_unit[unit["stem"]] = flags
+            claimed.update(flags)
+    for item in recipe["order"]:
+        if "ranges" in item and not item["ranges"]:
+            raise ValueError("An explicit service range list must contain a range")
+        flags = flags_by_unit.get(item["key"])
+        if not flags:
+            continue
+        selected = {}
+        for declaration in item.get("declarations", []):
+            if declaration["type"] == "opensiddur:variant":
+                for flag, value in declaration["features"].items():
+                    if flag in flags:
+                        if flag in selected or type(value) is not bool:
+                            raise ValueError(
+                                "Printing selection requires one boolean per condition"
+                            )
+                        selected[flag] = value
+        if selected.keys() != flags or sum(selected.values()) != 1:
+            raise ValueError(
+                "Printing call must declare all conditions and select exactly one"
+            )
+        chosen = next(flag for flag, value in selected.items() if value)
+        selected_in_service.add(chosen)
+        unit = units[item["key"]]
+        for lang in unit["languages"]:
+            if chosen not in {
+                p["condition"] for p in unit["printed_occurrences"][lang]
+            }:
+                continue
+            targets = [
+                part["target"]
+                for span in _target_ranges(item, unit, lang)
+                for part in span.get("parts", [span])
+                if lang in part.get("witnesses", span.get("witnesses", PROJECTS))
+            ]
+            if targets != [unit_urn(unit)]:
+                raise ValueError(
+                    "A selected printing requires its whole source transclusion"
+                )
+    if selected_in_service != claimed:
+        raise ValueError("Every evidenced Hebrew printing needs its service occurrence")
+
+
 def _validate_order(recipe):
     current = None
     seen = set()
@@ -457,6 +550,7 @@ def condition_runs(order):
 def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     """Keep place-specific directions and choices around reusable source calls."""
     _validate_order(recipe)
+    validate_printing_selections(recipe)
     units = {unit["stem"]: unit for unit in recipe["units"]}
     if len(units) != len(recipe["units"]):
         raise ValueError("Duplicate continuation source filename")
@@ -482,7 +576,26 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
                         if item.get("heading_resp")
                         else {}
                     )
+                    # Close this shared heading row before either language's
+                    # opening rubric; the enclosing group still owns all words.
+                    heading_alignment = item.get("heading_alignment_corresp")
+                    if heading_alignment:
+                        element(
+                            groups[group],
+                            "milestone",
+                            unit="heading",
+                            corresp=heading_alignment,
+                        )
                     element(groups[group], "head", heading, **attributes)
+                    if heading_alignment:
+                        element(groups[group], "milestone", unit="heading")
+                        # A bare end marker bounds reference lookup but is not
+                        # a shared parallel split point. Put all titled content
+                        # in its own bounded, paired division so both headings
+                        # precede either language's opening preface on mobile.
+                        groups[group] = element(
+                            groups[group], "div", corresp=group + "/content"
+                        )
             caller = groups[group]
         caller = element(caller, "div")
         conditions = item.get("conditions", [])
@@ -609,6 +722,7 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
 
 def validate_documentary_recipe(recipe, sources):
     """Check language pairings and actual emitted identities before any write."""
+    validate_printing_selections(recipe)
     owners = {}
     known = {}
     for (lang, stem), root in sources.items():
@@ -738,8 +852,35 @@ def validate_documentary_recipe(recipe, sources):
                 )
 
 
+def approved_recipe(batch, *, literal_source=True):
+    """Load only a complete recipe bound to its adjudicated source bytes."""
+    recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
+    resolved_bytes = (batch / "resolved.json").read_bytes()
+    digest = hashlib.sha256(resolved_bytes).hexdigest()
+    resolved = json.loads(resolved_bytes)
+    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
+    if (
+        digest != recipe["resolved_sha256"]
+        or approval.get("status") != "approved_source_only"
+        or approval.get("working_readings_sha256") != digest
+    ):
+        raise ValueError("Daytime continuation source approval is missing or stale")
+    if not literal_source:
+        return recipe
+    if {
+        key: value for key, value in recipe.items() if key != "resolved_sha256"
+    } != resolved:
+        raise ValueError("Continuation recipe differs from the adjudicated source")
+    return resolved
+
+
 def validate_batch_isolation(recipe, batch, project_directory, sources):
-    """Refuse to overwrite another installment or duplicate its canonical providers."""
+    """Keep earlier and later providers separate during a complete daytime rebuild.
+
+    A full build briefly regenerates the earlier sources before it reinstalls the
+    later printing choices. Run the book build through completion to regenerate
+    a consolidated edition; an earlier stage alone does not restore later services.
+    """
     spellings = load_spellings()
     reserved = {}
     for other in batch.parent.glob("*/encoding_recipe.json"):
@@ -760,6 +901,7 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
         "urn:x-opensiddur:text:mishnah:",
         "urn:x-opensiddur:text:talmud:",
     )
+    restored_printings = None
     for lang, project in PROJECTS.items():
         current = {
             respell(stem, spellings) for language, stem in sources if language == lang
@@ -779,6 +921,16 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
             for node in root.iter():
                 for identity in node.get("corresp", "").split():
                     if identity in proposed:
+                        if restored_printings is None:
+                            from .repetition_before_selichot import (
+                                verified_initial_printings,
+                            )
+
+                            restored_printings = verified_initial_printings(
+                                batch.parent.parent, project_directory, sources
+                            )
+                        if path in restored_printings:
+                            continue
                         raise ValueError(
                             "Canonical source identity already exists: " + identity
                         )
@@ -806,37 +958,8 @@ def append_sequence(root, lang, *, service_urn=SERVICE_URN, after=None):
     return root
 
 
-def main(
-    argv=None,
-    *,
-    batch_name=BATCH,
-    service_urn=SERVICE_URN,
-    service_stem="nishmat_service",
-    after=None,
-    source_renderer=None,
-):
-    renderer = source_renderer or source_witness
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    args = parser.parse_args(argv)
-    batch = args.source_root / BOOK / batch_name
-    recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
-    resolved_bytes = (batch / "resolved.json").read_bytes()
-    digest = hashlib.sha256(resolved_bytes).hexdigest()
-    resolved = json.loads(resolved_bytes)
-    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
-    if (
-        digest != recipe["resolved_sha256"]
-        or approval.get("status") != "approved_source_only"
-        or approval.get("working_readings_sha256") != digest
-    ):
-        raise ValueError("Daytime continuation source approval is missing or stale")
-    if {
-        key: value for key, value in recipe.items() if key != "resolved_sha256"
-    } != resolved:
-        raise ValueError("Continuation recipe differs from the adjudicated source")
-    recipe = resolved
+def rendered_sources(recipe, project_directory, renderer):
+    """Render source documents and apply every correction at its production path."""
     documents = []
     sources = {}
     for unit in recipe["units"]:
@@ -848,17 +971,35 @@ def main(
             sources[key] = root
             documents.append(
                 (
-                    args.project_directory / PROJECTS[lang] / (unit["stem"] + ".xml"),
+                    project_directory / PROJECTS[lang] / (unit["stem"] + ".xml"),
                     root,
                 )
             )
     apply_corrections(
-        {
-            str(path.relative_to(args.project_directory)): root
-            for path, root in documents
-        },
+        {str(path.relative_to(project_directory)): root for path, root in documents},
         recipe.get("corrections", []),
     )
+    return documents, sources
+
+
+def main(
+    argv=None,
+    *,
+    batch_name=BATCH,
+    service_urn=SERVICE_URN,
+    service_stem="nishmat_service",
+    after=None,
+    source_renderer=None,
+    document_amender=None,
+):
+    renderer = source_renderer or source_witness
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
+    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    args = parser.parse_args(argv)
+    batch = args.source_root / BOOK / batch_name
+    recipe = approved_recipe(batch)
+    documents, sources = rendered_sources(recipe, args.project_directory, renderer)
     validate_documentary_recipe(recipe, sources)
     validate_batch_isolation(recipe, batch, args.project_directory, sources)
     for lang in PROJECTS:
@@ -880,6 +1021,8 @@ def main(
                 ),
             )
         )
+    if document_amender is not None:
+        documents = document_amender(documents, recipe, args.project_directory)
     for path in write_documents(
         normalize_document_names(documents), validator=validate
     ):

@@ -206,6 +206,163 @@ class TestContinuationService(unittest.TestCase):
             ],
         }
 
+    def test_paired_heading_range_ends_before_either_opening_preface(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            service_document,
+        )
+        from opensiddur.importer.util.validation import validate
+
+        recipe = self.recipe()
+        group = ROOT_URN + "/synthetic_section"
+        identity = group + "/heading"
+        item = recipe["order"][0]
+        item.update(
+            group=group,
+            heading={"he": "כותרת", "en": "Heading"},
+            heading_alignment_corresp=identity,
+            condition_labels=[
+                {
+                    "text": "Opening preface",
+                    "language": "en",
+                    "witnesses": ["he"],
+                    "type": "instruction",
+                }
+            ],
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            for lang in ("he", "en"):
+                with self.subTest(lang=lang):
+                    source = service_document(recipe, lang)
+                    self.assertEqual(
+                        validate(etree.tostring(source, encoding="unicode")), (True, [])
+                    )
+                    (container,) = source.xpath(
+                        "//tei:div[@corresp=$group]", group=group, namespaces=N
+                    )
+                    # No heading-only division; words stay in this same group.
+                    self.assertEqual(
+                        [node.tag for node in list(container)[:3]],
+                        [T + "milestone", T + "head", T + "milestone"],
+                    )
+                    self.assertTrue(container.xpath(".//*[local-name()='transclude']"))
+                    marker = container[0]
+                    self.assertEqual(marker.get("unit"), "heading")
+                    self.assertEqual(container[2].get("unit"), "heading")
+                    self.assertIsNone(container[2].get("corresp"))
+                    directory = base / PROJECTS[lang]
+                    directory.mkdir()
+                    (directory / "service.xml").write_bytes(
+                        etree.tostring(source, encoding="UTF-8")
+                    )
+                    end, include_tail = find_end_of_mapping(marker)
+                    state = LinearData()
+                    state.xml_cache.base_path = base
+                    processor = ExternalCompilerProcessor(
+                        PROJECTS[lang],
+                        "service.xml",
+                        source.getroottree().getpath(marker),
+                        end,
+                        include_tail_after_end=include_tail,
+                        linear_data=state,
+                        reference_database=MagicMock(),
+                    )
+                    nodes = processor.process()
+                    actual = "".join(
+                        "".join(node.itertext()) + (node.tail or "") for node in nodes
+                    ).strip()
+                    self.assertEqual(actual, item["heading"][lang])
+                    self.assertNotIn("Opening preface", actual)
+                    self.assertTrue(any(node.tag == T + "head" for node in nodes))
+
+    def test_actual_parallel_compile_pairs_both_heads_before_opening_rubric(self):
+        from opensiddur.exporter.cache import XMLCache
+        from opensiddur.exporter.refdb import ReferenceDatabase
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            service_document,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.morning import (
+            witness_header,
+        )
+
+        group = ROOT_URN + "/synthetic_heading_section"
+        prayer = "urn:x-opensiddur:text:prayer:synthetic_heading_words"
+        recipe = {
+            "title": {"he": "כותרת", "en": "Heading"},
+            "units": [
+                {"stem": "example", "urn": prayer, "languages": {"he": [], "en": []}}
+            ],
+            "order": [
+                {
+                    "key": "example",
+                    "group": group,
+                    "heading": {"he": "כותרת", "en": "Heading"},
+                    "heading_alignment_corresp": group + "/heading",
+                    "instructions": [
+                        {
+                            "text": "Opening preface",
+                            "language": "en",
+                            "witnesses": ["he"],
+                            "type": "instruction",
+                        }
+                    ],
+                    "ranges": [{"target": prayer, "witnesses": ["he", "en"]}],
+                }
+            ],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            with ReferenceDatabase(base / "private.sqlite") as db:
+                for lang, project in PROJECTS.items():
+                    directory = base / project
+                    directory.mkdir()
+                    service = service_document(recipe, lang)
+                    (directory / "service.xml").write_bytes(etree.tostring(service))
+                    source, body = witness_header(lang, project, "Words", prayer)
+                    div = etree.SubElement(body, T + "div", corresp=prayer)
+                    etree.SubElement(div, T + "p").text = (
+                        "מלים" if lang == "he" else "Prayer words"
+                    )
+                    (directory / "words.xml").write_bytes(etree.tostring(source))
+                    for name in ("service.xml", "words.xml"):
+                        db.index_file(directory / name, project, name)
+                state = LinearData(
+                    xml_cache=XMLCache(base),
+                    project_priority=[PROJECTS["he"], PROJECTS["en"]],
+                )
+                state.parallel_projects = [PROJECTS["en"]]
+                nodes = ExternalCompilerProcessor(
+                    PROJECTS["he"],
+                    "service.xml",
+                    linear_data=state,
+                    reference_database=db,
+                ).process()
+                output = etree.Element("output")
+                output.extend(nodes)
+                processing = "{http://jewishliturgy.org/ns/processing}"
+                rows = list(output.iter(processing + "parallel"))
+                heading_rows = [row for row in rows if row.findall(".//" + T + "head")]
+                self.assertTrue(heading_rows)
+                self.assertEqual(
+                    [
+                        "".join(h.itertext())
+                        for row in heading_rows
+                        for h in row.iter(T + "head")
+                    ],
+                    ["כותרת", "Heading"],
+                )
+                for row in heading_rows:
+                    self.assertNotIn("Opening preface", "".join(row.itertext()))
+                body_rows = [
+                    row for row in rows if "Opening preface" in "".join(row.itertext())
+                ]
+                self.assertTrue(body_rows)
+                self.assertGreater(
+                    rows.index(body_rows[0]), rows.index(heading_rows[-1])
+                )
+                self.assertIn("מלים", "".join(output.itertext()))
+                self.assertIn("Prayer words", "".join(output.itertext()))
+
     def test_role_ranges_get_a_legal_paragraph_without_prose_configuration(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
             service_document,

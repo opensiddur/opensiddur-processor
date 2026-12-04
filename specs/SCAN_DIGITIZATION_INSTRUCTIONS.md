@@ -652,3 +652,79 @@ and preserve the occurrence-specific evidence for both decisions.
   regenerate and inspect the derived map. An unrecognized correction key can
   silently leave verified pairs unset. Keep metadata-only repairs to previously
   accepted leaves explicit and separate from changes to their words.
+
+
+## Repeated printings and review reproducibility
+
+- Preserve distinct printings under one canonical prayer identity, with local
+  selection at every documentary occurrence. Keep each printing's words and
+  facsimile. If just one printing is translated, gate that translation on its
+  evidenced occurrence; do not invent an empty translated alternate or let it
+  fill the other occurrence. Test the actual source under each selection.
+- When consolidating an earlier provider, retain its complete quotation markup
+  and reference scopes. Bind both the original provider and its earlier callers
+  to immutable source snapshots. Before a full rebuild writes anything,
+  regenerate both from their owning recipes with the same correction pipeline
+  and compare them. Permit an apparent duplicate only when its relocated source
+  is exactly the reviewed derivation; unrelated or edited providers still fail.
+- Check normalized filenames against all earlier batches even in temporary
+  preview scripts. Use the production isolation checks before writing a draft.
+  Check structural correspondences across service files too: two installments
+  must not compete for one whole-group reference. Give partial sections distinct
+  identities and assemble their order explicitly.
+- A separate printed role block and speaker metadata can describe the same
+  physical label. Emit that label once, combining its source provenance with its
+  role and abbreviation semantics. Preserve labels repeated at different places.
+- Parse a transclusion range into its endpoint identities before registry lookup.
+  The range expression itself and truncated range prefixes are not new identities.
+- Give every external reader attempt a separate output file and explicit image
+  filenames. Do not restart an interrupted attempt into a file an earlier child
+  may still write. Preserve failed attempts; a failed image open is not a reading.
+  If recovering a complete first result from overlapping output, retain the raw
+  bytes and record the exact recovery and hashes rather than silently repairing
+  its transcription.
+- Preserve optional fields when preparing review extracts. An absent field and
+  an explicit empty list can have different behavior. Freeze the extract against
+  its full input and correct any review-only transformation errors explicitly.
+
+
+### Reflowed words, roles and actual bilingual rows
+
+- Preserve physical end-of-line hyphens in reading evidence, but join ordinary
+  words when generating reflowed text. Retain genuine compound hyphens while
+  removing the physical line-wrap whitespace. Audit every English fragment for
+  letter-hyphen-whitespace-letter, including same-fragment breaks; checking only
+  cross-page joins misses these. Do not use sic/corr for ordinary layout reflow.
+- Bind each citation to its actual source phrase and bounded target. After
+  export, check its occurrence count and visible attachment, not only that its
+  target exists. A citation with no bounded anchor can repeat in every stanza;
+  valid XML and consecutive note numbering do not establish correct ownership.
+- A source block's speaker metadata can describe a label later inside the block.
+  Do not automatically repeat it at the start of every extracted span. Bind
+  printed labels to their actual positions. Carry a continuing semantic speaker
+  scope across an unlabeled continuation without inventing another printed cue.
+  Column headings govern their own first utterances, rather than both preceding
+  the first column's text. Regional prelude rubrics precede the role and its words.
+- Verify actual compiled bilingual row membership for every shared performance
+  part. Exact per-language words and valid shared URNs alone do not establish
+  pairing. A one-sided continuation can disrupt later alignment; inspect the
+  paired resumption and ensure each expected Hebrew/English part occupies the
+  same actual parallel row. Recheck mobile role-to-words attachment separately.
+- A selected installed font can still lack a source punctuation glyph. Inspect
+  the rendered glyph and missing-character logs; font-family availability alone
+  does not prove character coverage. Preserve documentary punctuation when
+  addressing fallback, and verify the surrounding Hebrew face and pointing.
+
+- Audit every abbreviated role cue, rather than only a sample of known failures.
+  Verify its printed position and semantic speaker separately. At a mid-line
+  speaker change, retain the inherited speaker before the cue, split both
+  languages at the evidenced transition, and keep the outer stanza identity.
+- A bare milestone can correctly end a reference range without starting a new
+  parallel row. A heading-only extraction test therefore does not establish that
+  both headings precede a one-sided preface. Give the following content a bounded
+  shared structural container and test actual parallel compilation and mobile
+  reading order. Preserve the enclosing section's full content range.
+- Keep regional captions inside their conditions, and give each regional entry
+  a shared structural boundary before its caption. Check all such captions at
+  both widths: a caption correctly positioned on desktop can interrupt the
+  preceding Hebrew/English pair on mobile.

@@ -36,6 +36,8 @@ and per-batch checklists; no historical plan grants acceptance.
 - [x] Accept the Shacharit repetition opening, scans102–151 (50 scans), ending
   before scan152's ובכן לך הכל יכתירו / לאל עורך דין. Source, encoding,
   alignment and final Hebrew/parallel PDF/HTML reviews are complete.
+- [x] Accept repetition continuation scans 152–205 (54 physical scans),
+  including independent final documentary Hebrew and parallel PDF/HTML approval.
 
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
@@ -59,7 +61,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans 1–151 of 703; 552 remain. Scan 152 begins ובכן לך הכל יכתירו / לאל עורך דין.
+Current accepted coverage: physical scans 1–205 of 703; 498 remain. Scan 206 begins Shacharit Selichot.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -122,4 +124,24 @@ Exporter PR 368 is merged as `94f3c227d155c959de26825d6b28a61347628188`.
 Its marker module is byte-identical to the independently reviewed code used in
 the accepted proofs. Merge remaining processor dependencies before the companion
 project PR. No full-volume, complete/expanded Shacharit or
-missing-translation coverage is claimed. Continue at scan 102, the repetition.
+missing-translation coverage is claimed. That historical checkpoint continued at scan 102. The accepted coverage above
+and the current source progress record determine where work resumes.
+
+
+## Accepted continuation: scans 152–205
+
+All 54 physical scans are accepted after full source, guideline, identity, alignment,
+order, generated XML and independent final Hebrew/parallel PDF/HTML review.
+Current accepted coverage: physical scans 1–205 of 703; 498 remain. Scan 206 begins
+Shacharit Selichot. Receipt `batches/repetition_s152_s205/acceptance.json` is
+current; rejected presentation candidates remain as history. תְּיַסֵּד retains
+explicit critically uncertain tsere (patah possible), not false certainty.
+
+Canonical providers preserve separate earlier/later printings. Four untranslated
+English counterparts remain absent. All 705 production XML files match reviewed
+staging; 186 batch files passed schema. Source word, page, role, conditional and quotation
+ranges and full exact PDF/HTML manifests were independently approved. Separate
+exporter dependencies 369/370/371 precede processor 366 and projects 122; source 62
+carries corresponding evidence. No complete repetition/expanded daytime service
+or full volume is claimed. Durable proofs are outside Git in the accepted batch
+output. Continue at scan 206.

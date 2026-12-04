@@ -166,6 +166,9 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
+    from .repetition_before_selichot import preflight_existing_printings
+
+    preflight_existing_printings(source, args.project_directory)
     reading_path = source / "front_resolved.json"
     reading = json.loads(reading_path.read_text(encoding="utf-8"))
     checklist = json.loads(
@@ -225,6 +228,17 @@ def main(argv=None):
         from .repetition import main as build_repetition
 
         build_repetition(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+    if (source / "batches/repetition_s152_s205/encoding_recipe.json").exists():
+        from .repetition_before_selichot import main as build_before_selichot
+
+        build_before_selichot(
             [
                 "--source-root",
                 str(args.source_root),
