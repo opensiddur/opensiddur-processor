@@ -10,6 +10,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.common.validate_names import load_spellings, respell, respell_urns
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
     feature_structures,
     rubric_words,
@@ -281,9 +282,15 @@ def source_instruction(parent, instruction, lang):
         )
         words(note, after, instruction["language"])
     elif target := instruction.get("reference"):
-        element(note, "ref", instruction["text"], target=target + "@" + PROJECTS[lang])
+        destination = instruction.get("reference_occurrence", target)
+        element(
+            note, "ref", instruction["text"], target=destination + "@" + PROJECTS[lang]
+        )
     else:
-        rubric_words(note, instruction, instruction["language"])
+        content = element(note, "p") if instruction.get("paragraph") else note
+        if content is not note:
+            content.set(XML + "lang", instruction["language"])
+        rubric_words(content, instruction, instruction["language"])
 
 
 def _validate_order(recipe):
@@ -292,6 +299,29 @@ def _validate_order(recipe):
     alignment_keys = set()
     for item in recipe["order"]:
         ranges = item.get("ranges", [])
+        if item.get("align_parts"):
+            if not ranges or any(not span.get("alignment_corresp") for span in ranges):
+                raise ValueError("Part alignment requires aligned outer ranges")
+            for span in ranges:
+                expected = set(span.get("witnesses", PROJECTS))
+                if (
+                    not expected
+                    or not span.get("parts")
+                    or any(
+                        set(part.get("witnesses", expected)) != expected
+                        for part in span["parts"]
+                    )
+                ):
+                    raise ValueError(
+                        "Part alignment requires matching nonempty language witnesses"
+                    )
+                for index in range(1, len(span["parts"]) + 1):
+                    key = span["alignment_corresp"] + f"/part_{index}"
+                    if key in alignment_keys:
+                        raise ValueError(
+                            "Part alignment requires unique edition context identities"
+                        )
+                    alignment_keys.add(key)
         if any(span.get("alignment_corresp") for span in ranges):
             if not all(span.get("alignment_corresp") for span in ranges):
                 raise ValueError("Alignment rows require all ranges to be aligned")
@@ -424,16 +454,21 @@ def condition_runs(order):
     return starts, ends
 
 
-def service_document(recipe, lang):
+def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     """Keep place-specific directions and choices around reusable source calls."""
     _validate_order(recipe)
     units = {unit["stem"]: unit for unit in recipe["units"]}
     if len(units) != len(recipe["units"]):
         raise ValueError("Duplicate continuation source filename")
     root, body = witness_header(
-        lang, PROJECTS[lang], recipe["title"][lang], SERVICE_URN
+        lang, PROJECTS[lang], recipe["title"][lang], service_urn
     )
-    section = element(body, "div", corresp=SERVICE_URN)
+    section = element(body, "div", corresp=service_urn)
+    scope_prefix = (
+        "daytime_continuation"
+        if service_urn == SERVICE_URN
+        else "daytime_" + service_urn.rsplit("/", 1)[-1]
+    )
     groups = {}
     scope_starts, scope_ends = condition_runs(recipe["order"])
     for number, item in enumerate(recipe["order"]):
@@ -442,7 +477,12 @@ def service_document(recipe, lang):
             if group not in groups:
                 groups[group] = element(section, "div", corresp=group)
                 if heading := item.get("heading", {}).get(lang):
-                    element(groups[group], "head", heading)
+                    attributes = (
+                        {"resp": item["heading_resp"]}
+                        if item.get("heading_resp")
+                        else {}
+                    )
+                    element(groups[group], "head", heading, **attributes)
             caller = groups[group]
         caller = element(caller, "div")
         conditions = item.get("conditions", [])
@@ -453,7 +493,7 @@ def service_document(recipe, lang):
                 **({"type": "marked"} if item.get("marked") else {}),
             )
             caller.addprevious(marker)
-            marker.set(XML + "id", f"daytime_continuation_{number}")
+            marker.set(XML + "id", f"{scope_prefix}_{number}")
             labels = etree.Element("labels")
             for label in item.get("condition_labels", []):
                 if label.get("type", "instruction") != "instruction":
@@ -478,6 +518,12 @@ def service_document(recipe, lang):
                     for child in list(label):
                         paragraph.append(child)
             feature_structures(element(marker, "j:all"), conditions)
+        declaration_id = None
+        if item.get("declarations"):
+            declaration_id = f"{scope_prefix}_wording_{number}"
+            declaration = element(caller, "j:declare")
+            declaration.set(XML + "id", declaration_id)
+            feature_structures(declaration, item["declarations"])
         for instruction in item.get("instructions", []):
             if not instruction.get("before_target"):
                 source_instruction(caller, instruction, lang)
@@ -499,6 +545,10 @@ def service_document(recipe, lang):
                     if line_group is not None
                     else element(flow, "p")
                     if item.get("prose_range")
+                    or (
+                        flow.tag == T + "div"
+                        and any(part.get("role") for part in span.get("parts", []))
+                    )
                     else flow
                 )
                 if alignment := span.get("alignment_corresp"):
@@ -509,11 +559,22 @@ def service_document(recipe, lang):
                 for instruction in span.get("instructions", []):
                     source_instruction(destination, instruction, lang)
                 parts = span.get("parts", [{"target": target}])
-                for part in parts:
+                for part_number, part in enumerate(parts, 1):
                     if lang not in part.get(
                         "witnesses", span.get("witnesses", PROJECTS)
                     ):
                         continue
+                    if item.get("align_parts"):
+                        if not span.get("alignment_corresp"):
+                            raise ValueError(
+                                "Part alignment requires an aligned outer range"
+                            )
+                        element(
+                            destination,
+                            "milestone",
+                            unit="prayer-part",
+                            corresp=span["alignment_corresp"] + f"/part_{part_number}",
+                        )
                     for instruction in part.get("instructions", []):
                         source_instruction(destination, instruction, lang)
                     placement = (
@@ -527,17 +588,21 @@ def service_document(recipe, lang):
                         type="external",
                         target=part["target"] + "@" + PROJECTS[lang],
                     )
+                if item.get("align_parts"):
+                    element(destination, "milestone", unit="prayer-part")
                 for instruction in span.get("instructions_after", []):
                     source_instruction(destination, instruction, lang)
             if any(span.get("alignment_corresp") for span in targets):
                 element(flow, "milestone", unit="stanza")
         for instruction in item.get("instructions_after", []):
             source_instruction(caller, instruction, lang)
+        if declaration_id is not None:
+            element(caller, "j:endDeclare", target="#" + declaration_id)
         if number in scope_ends:
             element(
                 caller.getparent(),
                 "j:endConditional",
-                target=f"#daytime_continuation_{scope_ends[number]}",
+                target=f"#{scope_prefix}_{scope_ends[number]}",
             )
     return root
 
@@ -673,7 +738,53 @@ def validate_documentary_recipe(recipe, sources):
                 )
 
 
-def append_sequence(root, lang):
+def validate_batch_isolation(recipe, batch, project_directory, sources):
+    """Refuse to overwrite another installment or duplicate its canonical providers."""
+    spellings = load_spellings()
+    reserved = {}
+    for other in batch.parent.glob("*/encoding_recipe.json"):
+        if other.parent == batch:
+            continue
+        previous = json.loads(other.read_text(encoding="utf-8"))
+        for unit in previous.get("units", []):
+            reserved[respell(unit["stem"], spellings)] = other.parent.name
+    for unit in recipe["units"]:
+        if respell(unit["stem"], spellings) in reserved:
+            raise ValueError(
+                "Source filename belongs to another batch: " + unit["stem"]
+            )
+    canonical = (
+        "urn:x-opensiddur:text:prayer:",
+        "urn:x-opensiddur:text:poem:",
+        "urn:x-opensiddur:text:bible:",
+        "urn:x-opensiddur:text:mishnah:",
+        "urn:x-opensiddur:text:talmud:",
+    )
+    for lang, project in PROJECTS.items():
+        current = {
+            respell(stem, spellings) for language, stem in sources if language == lang
+        }
+        proposed = {
+            respell_urns(identity, spellings)
+            for (language, _stem), root in sources.items()
+            if language == lang
+            for node in root.iter()
+            for identity in node.get("corresp", "").split()
+            if identity.startswith(canonical)
+        }
+        for path in (project_directory / project).glob("*.xml"):
+            if path.stem in current:
+                continue
+            root = etree.parse(str(path)).getroot()
+            for node in root.iter():
+                for identity in node.get("corresp", "").split():
+                    if identity in proposed:
+                        raise ValueError(
+                            "Canonical source identity already exists: " + identity
+                        )
+
+
+def append_sequence(root, lang, *, service_urn=SERVICE_URN, after=None):
     root = deepcopy(root)
     parents = root.xpath(
         './/tei:div[@xml:id="morning_blessings"]',
@@ -681,19 +792,35 @@ def append_sequence(root, lang):
     )
     if len(parents) != 1:
         raise ValueError("Require the unique documentary Shacharit container")
-    target = SERVICE_URN + "@" + PROJECTS[lang]
+    target = service_urn + "@" + PROJECTS[lang]
     if any(node.get("target") == target for node in root.iter()):
         raise ValueError("Daytime continuation already appended")
+    if after is not None:
+        calls = list(
+            parents[0].iter("{http://jewishliturgy.org/ns/jlptei/2}transclude")
+        )
+        previous = after + "@" + PROJECTS[lang]
+        if not calls or calls[-1].get("target") != previous:
+            raise ValueError("Previous daytime installment must be present and last")
     element(parents[0], "j:transclude", type="external", target=target)
     return root
 
 
-def main(argv=None):
+def main(
+    argv=None,
+    *,
+    batch_name=BATCH,
+    service_urn=SERVICE_URN,
+    service_stem="nishmat_service",
+    after=None,
+    source_renderer=None,
+):
+    renderer = source_renderer or source_witness
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
-    batch = args.source_root / BOOK / BATCH
+    batch = args.source_root / BOOK / batch_name
     recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
     resolved_bytes = (batch / "resolved.json").read_bytes()
     digest = hashlib.sha256(resolved_bytes).hexdigest()
@@ -717,7 +844,7 @@ def main(argv=None):
             key = (lang, unit["stem"])
             if key in sources:
                 raise ValueError("Duplicate source filename")
-            root = source_witness(unit, lang)
+            root = renderer(unit, lang)
             sources[key] = root
             documents.append(
                 (
@@ -733,16 +860,25 @@ def main(argv=None):
         recipe.get("corrections", []),
     )
     validate_documentary_recipe(recipe, sources)
+    validate_batch_isolation(recipe, batch, args.project_directory, sources)
     for lang in PROJECTS:
         documents.append(
             (
-                args.project_directory / PROJECTS[lang] / "nishmat_service.xml",
-                service_document(recipe, lang),
+                args.project_directory / PROJECTS[lang] / (service_stem + ".xml"),
+                service_document(recipe, lang, service_urn=service_urn),
             )
         )
         path = args.project_directory / PROJECTS[lang] / "morning_prayers_service.xml"
         documents.append(
-            (path, append_sequence(etree.parse(str(path)).getroot(), lang))
+            (
+                path,
+                append_sequence(
+                    etree.parse(str(path)).getroot(),
+                    lang,
+                    service_urn=service_urn,
+                    after=after,
+                ),
+            )
         )
     for path in write_documents(
         normalize_document_names(documents), validator=validate

@@ -5,7 +5,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from lxml import etree
 
@@ -205,6 +205,75 @@ class TestContinuationService(unittest.TestCase):
                 }
             ],
         }
+
+    def test_role_ranges_get_a_legal_paragraph_without_prose_configuration(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            service_document,
+        )
+        from opensiddur.importer.util.validation import validate
+
+        recipe = self.recipe()
+        recipe["order"][0].pop("continuous_prose")
+        recipe["order"][0].pop("poetry_wrapper")
+        root = service_document(recipe, "en")
+        self.assertTrue(root.xpath("//tei:p/tei:seg[@ana]", namespaces=N))
+        self.assertEqual(validate(etree.tostring(root, encoding="unicode")), (True, []))
+
+    def test_next_installment_keeps_its_identity_and_follows_prior_sequence(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            SERVICE_URN,
+            append_sequence,
+            service_document,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
+            SERVICE_URN as REPETITION,
+        )
+
+        root = etree.Element(T + "TEI")
+        morning = etree.SubElement(root, T + "div")
+        morning.set("{http://www.w3.org/XML/1998/namespace}id", "morning_blessings")
+        for lang in ("he", "en"):
+            with self.subTest(lang=lang):
+                first = append_sequence(root, lang)
+                complete = append_sequence(first, lang, service_urn=REPETITION)
+                self.assertEqual(
+                    [
+                        SERVICE_URN + "@" + PROJECTS[lang],
+                        REPETITION + "@" + PROJECTS[lang],
+                    ],
+                    complete.xpath('//*[local-name()="transclude"]/@target'),
+                )
+                with self.assertRaisesRegex(ValueError, "already appended"):
+                    append_sequence(complete, lang, service_urn=REPETITION)
+                source = service_document(self.recipe(), lang, service_urn=REPETITION)
+                self.assertEqual(
+                    [REPETITION],
+                    source.xpath("//tei:body/tei:div/@corresp", namespaces=N),
+                )
+                self.assertNotIn(
+                    SERVICE_URN, etree.tostring(source, encoding="unicode")
+                )
+
+    def test_section_scopes_have_distinct_ids_and_close_their_own_openers(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            service_document,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
+            SERVICE_URN as REPETITION,
+        )
+
+        ns = {**N, "j": "http://jewishliturgy.org/ns/jlptei/2"}
+        first = service_document(self.recipe(), "he")
+        second = service_document(self.recipe(), "he", service_urn=REPETITION)
+        first_ids = first.xpath("//j:conditional/@xml:id", namespaces=ns)
+        second_ids = second.xpath("//j:conditional/@xml:id", namespaces=ns)
+        self.assertTrue(first_ids)
+        self.assertTrue(second_ids)
+        self.assertFalse(set(first_ids) & set(second_ids))
+        self.assertEqual(
+            ["#" + identity for identity in second_ids],
+            second.xpath("//j:endConditional/@target", namespaces=ns),
+        )
 
     def test_partial_translation_and_role_ranges_keep_scoped_directions(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
@@ -1282,3 +1351,137 @@ class TestPresentationEncoding(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, message),
             ):
                 separate_conditional_words(root, identities)
+
+
+class TestBatchIsolation(unittest.TestCase):
+    def test_refuses_previous_filename_and_duplicate_canonical_provider(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            validate_batch_isolation,
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            batch = root / "batches/new"
+            batch.mkdir(parents=True)
+            previous = root / "batches/old/encoding_recipe.json"
+            previous.parent.mkdir()
+            previous.write_text(
+                json.dumps({"units": [{"stem": "previous"}]}), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "another batch"):
+                validate_batch_isolation(
+                    {"units": [{"stem": "previous"}]}, batch, root, {}
+                )
+            canonical = "urn:x-opensiddur:text:prayer:synthetic_shared"
+            witness = etree.Element(T + "TEI")
+            etree.SubElement(witness, T + "div", corresp=canonical)
+            project = root / PROJECTS["he"]
+            project.mkdir()
+            old = project / "old_witness.xml"
+            old.write_bytes(etree.tostring(witness))
+            recipe = {"units": [{"stem": "new_witness"}]}
+            proposed = {("he", "new_witness"): witness}
+            with self.assertRaisesRegex(ValueError, "identity already exists"):
+                validate_batch_isolation(recipe, batch, root, proposed)
+            old.rename(project / "new_witness.xml")
+            validate_batch_isolation(recipe, batch, root, proposed)
+
+    def test_isolation_compares_normalized_filenames_and_urns(self):
+        from opensiddur.common.validate_names import Spellings
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            validate_batch_isolation,
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            batch = root / "batches/new"
+            batch.mkdir(parents=True)
+            project = root / PROJECTS["he"]
+            project.mkdir()
+            canonical = "urn:x-opensiddur:text:prayer:standard"
+            old = etree.Element(T + "TEI")
+            etree.SubElement(old, T + "div", corresp=canonical)
+            (project / "standard.xml").write_bytes(etree.tostring(old))
+            proposed = etree.Element(T + "TEI")
+            etree.SubElement(
+                proposed, T + "div", corresp="urn:x-opensiddur:text:prayer:variant"
+            )
+            recipe = {"units": [{"stem": "variant"}]}
+            with patch(
+                "opensiddur.importer.marmorstein_yom_kippur_day.continuation.load_spellings",
+                return_value=Spellings(frozenset(), {"variant": "standard"}),
+            ):
+                validate_batch_isolation(
+                    recipe, batch, root, {("he", "variant"): proposed}
+                )
+                (project / "standard.xml").rename(project / "different.xml")
+                with self.assertRaisesRegex(ValueError, "identity already exists"):
+                    validate_batch_isolation(
+                        recipe, batch, root, {("he", "variant"): proposed}
+                    )
+
+    def test_repetition_reads_its_own_pending_approval(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
+            BATCH as NEXT_BATCH,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
+            main as build_next,
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            resolved = {
+                "title": {"he": "Example", "en": "Example"},
+                "units": [],
+                "order": [],
+            }
+            raw = json.dumps(resolved).encode()
+            digest = hashlib.sha256(raw).hexdigest()
+            for name, status in (
+                (BATCH, "approved_source_only"),
+                (NEXT_BATCH, "pending"),
+            ):
+                batch = root / BOOK / name
+                batch.mkdir(parents=True)
+                (batch / "resolved.json").write_bytes(raw)
+                (batch / "encoding_recipe.json").write_text(
+                    json.dumps({**resolved, "resolved_sha256": digest}),
+                    encoding="utf-8",
+                )
+                (batch / "source_approval.json").write_text(
+                    json.dumps({"status": status, "working_readings_sha256": digest}),
+                    encoding="utf-8",
+                )
+            output = root / "projects"
+            with self.assertRaisesRegex(ValueError, "approval is missing or stale"):
+                build_next(
+                    ["--source-root", str(root), "--project-directory", str(output)]
+                )
+            self.assertFalse(output.exists())
+
+    def test_repetition_requires_the_prior_installment_to_be_last(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            SERVICE_URN,
+            append_sequence,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
+            SERVICE_URN as NEXT,
+        )
+
+        root = etree.Element(T + "TEI")
+        parent = etree.SubElement(root, T + "div")
+        parent.set("{http://www.w3.org/XML/1998/namespace}id", "morning_blessings")
+        with self.assertRaisesRegex(ValueError, "present and last"):
+            append_sequence(root, "he", service_urn=NEXT, after=SERVICE_URN)
+        ready = append_sequence(root, "he")
+        result = append_sequence(ready, "he", service_urn=NEXT, after=SERVICE_URN)
+        self.assertEqual(
+            NEXT + "@" + PROJECTS["he"], list(result.iter())[-1].get("target")
+        )
+        etree.SubElement(
+            ready[0],
+            "{http://jewishliturgy.org/ns/jlptei/2}transclude",
+            target="urn:x-opensiddur:text:poem:synthetic@" + PROJECTS["he"],
+        )
+        with self.assertRaisesRegex(ValueError, "present and last"):
+            append_sequence(ready, "he", service_urn=NEXT, after=SERVICE_URN)

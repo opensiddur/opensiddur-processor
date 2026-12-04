@@ -33,7 +33,9 @@ and per-batch checklists; no historical plan grants acceptance.
 - [x] Accept Pesuqei de-Zimrah scans26–57, from Barukh Sheamar through the
   Song at the Sea and closing verses; next scan58 begins Nishmat.
 - [x] Accept Nishmat through the silent Amidah, scans58–101.
-- [ ] Continue from the Shacharit repetition at scan102 in the next large batch.
+- [x] Accept the Shacharit repetition opening, scans102–151 (50 scans), ending
+  before scan152's ובכן לך הכל יכתירו / לאל עורך דין. Source, encoding,
+  alignment and final Hebrew/parallel PDF/HTML reviews are complete.
 
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
@@ -57,7 +59,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans 1–101 of 703; 602 remain. Scan 102 begins the Shacharit repetition.
+Current accepted coverage: physical scans 1–151 of 703; 552 remain. Scan 152 begins ובכן לך הכל יכתירו / לאל עורך דין.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -116,7 +118,8 @@ browser checks, including six Shabbat insertions in each language under five
 setting routes. Known Shabbat includes without brackets; definite weekday omits.
 Final artifacts and receipts are under the accepted `nishmat_s58_s101` output.
 
-Exporter PR 368 (`8c3c228`) is separate, independently reviewed and has green CI.
-Merge it before publishing the current HTML output; merge processor dependencies
-before the companion project PR. No full-volume, complete/expanded Shacharit or
+Exporter PR 368 is merged as `94f3c227d155c959de26825d6b28a61347628188`.
+Its marker module is byte-identical to the independently reviewed code used in
+the accepted proofs. Merge remaining processor dependencies before the companion
+project PR. No full-volume, complete/expanded Shacharit or
 missing-translation coverage is claimed. Continue at scan 102, the repetition.

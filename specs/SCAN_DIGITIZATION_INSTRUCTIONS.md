@@ -64,6 +64,12 @@ witnesses they describe.
   Approximate line coordinates do not establish page coverage. Check the first
   and last actual source lines; before accepting any claim that text is absent,
   inspect the complete page. Preserve rejected crop-based reviews as history.
+- A large upscaled image can still be downscaled by the reviewer's image viewer.
+  For disputed marks, supply a tight word or phrase crop with every upper/lower
+  point and enough neighboring text, rather than enlarging a whole page or wide
+  band. Verify the target itself is present. An empty mark inventory accompanied
+  by a resolution limitation is incomplete review, not evidence that marks are
+  absent; preserve it as such and repeat with suitable crops.
 - Preserve immutable independent readings even after adjudication. Encode clear
   source mistakes with `tei:choice/tei:sic` and `tei:corr`, retaining the printed
   reading and an evidenced correction. Do not silently modernize archaic forms.
@@ -122,6 +128,14 @@ witnesses they describe.
   languages, including longer translations and Hebrew-only cues. Do not mix
   aligned and unaligned ranges in one row group or silently drop every part of
   an aligned row in one language.
+- For responsive bilingual poetry, a stanza-level row can be too coarse when a
+  translation wraps. Give each coherent call, response or refrain its own shared
+  service alignment boundary, while retaining the complete source poem in one
+  file and its stanza identities. Do not split a complete quoted response at a
+  physical source line break. Check the actual PDF, including long English
+  lines and page transitions; matching words in the compiled XML does not prove
+  that their visible counterparts stay together. Reject alignment boundaries
+  with missing language counterparts or colliding occurrence identities.
 - A printed condition label governs its complete passage, including consecutive
   continuation files. Keep its scope open through those files when the condition
   is identical; do not print the closing rule after the first fragment alone.
@@ -158,9 +172,30 @@ witnesses they describe.
   A verse correspondence does not require a printed verse numeral: omit
   `tei:milestone/@n` where it would display a number that the source does not
   print. Treat a printed Psalm identifier as a citation, not a verse number.
+- Preserve abbreviated reprise cues that fall between planned stanza spans; a
+  word-span ledger must account for these directions and whole alternate prefaces,
+  not just the spoken rows. Match repeated quotations by source coordinates, while
+  giving corresponding Hebrew and English occurrences shared semantic identities.
+- Put reusable alternate words with chapter/verse milestones in a source text
+  module and transclude that module from apparatus. Milestone scopes in a
+  `standOff` note do not have the same text-container boundaries as body text.
+- If two printed occurrences differ in punctuation or page provenance, preserve
+  both readings and select them with local declarations at their service places.
+  Verify that the declarations close and do not change later repetitions.
 - Derive or verify bibliographic end pages through nested quotations and optional
   spans. A span beginning with a page marker needs the following page's `facs`,
   even when selected without its preceding source paragraph.
+- Check navigation against anchors in the compiled book, not just source URN
+  resolution. If the service transcludes only a part, link a repeat cue to that
+  displayed edition occurrence; the canonical whole may have no output anchor.
+- Review a role label together with the response it introduces. Nested source
+  poetry inside an arranged line must not force a break between them in HTML.
+  Check prose-preface callers too: a single transcluded source paragraph can
+  otherwise become a block below its label. Geometry checks must include both
+  caller shapes; a passing inventory of poetry rows does not cover prose rows.
+  Preserve standalone and multiple-paragraph boundaries when fixing this case.
+  After removing inline apparatus from spoken words, remove its separator gap
+  before punctuation without normalizing unrelated source spacing.
 - Put a condition's printed label inside its `j:conditional` note, so a decided
   condition suppresses the label. Combine bilingual labels in that one note.
   Keep speaker/how descriptions distinct from directives. In a shared expanded
@@ -357,6 +392,11 @@ witnesses they describe.
   synthetic regressions for reusable changes. Cover repeated page labels,
   missing/partial counterparts, conditional destinations, repeated transclusions
   and mixed ritual/navigation clauses. Test shared algorithms with invented data.
+- Compare every new recitation range with its expected source words through the
+  actual resolver and compiler, including inner performance parts and outer
+  stanzas containing Bible quotations. Count the tails of returned sibling nodes
+  as text. Nonempty output and a valid reference database do not prove complete
+  extraction; recognized liturgical units must survive nested biblical milestones.
 - After creating or renaming projects, refresh the reference database before
   exporting. Assert actual counterpart discovery and parallel output mode; a
   warning about fallback to per-transclusion parallels can hide missing English

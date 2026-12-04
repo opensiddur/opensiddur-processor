@@ -221,6 +221,17 @@ def main(argv=None):
                 str(args.project_directory),
             ]
         )
+    if (source / "batches/repetition_s102_s151/encoding_recipe.json").exists():
+        from .repetition import main as build_repetition
+
+        build_repetition(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
     return 0
 
 
