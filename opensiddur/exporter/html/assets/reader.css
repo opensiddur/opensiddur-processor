@@ -60,6 +60,11 @@ p { hyphens: auto; }
 .np { display: block; }
 span:is(.div, .lg, .list, .item, .label, .head, .doc-title) { display: block; }
 .l { padding-inline-start: 1.5em; text-indent: -1.5em; }
+/* A transcluded group inside an already arranged recitation line contributes
+   inline words. Its source containers must not separate a role label from them. */
+.l .lg { display: inline; margin: 0; }
+.l .lg .l { padding-inline-start: 0; text-indent: 0; }
+
 .head { margin: 1.6em 0 0.6em; text-align: center; }
 
 .title-page { text-align: center; margin: 3rem 0; }
