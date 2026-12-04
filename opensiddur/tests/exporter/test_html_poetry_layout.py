@@ -32,9 +32,12 @@ class TestNestedPoetryLayout(unittest.TestCase):
             <div class="l"><span id="second">Second standalone line</span></div></div>
             <div class="lg"><div class="l">Reader words <span class="rubric" id="role">Congregation:</span>
             <span class="seg"><span class="tr"><span class="lg"><span class="l"><span id="response">Response words</span></span></span></span></span>
+            </div></div><div class="lg"><div class="l">Reader words
+            <span class="rubric" id="wrapped-role">Congregation:</span>
+            <span class="seg"><span class="tr"><span class="div"><span class="lg"><span class="l"><span id="wrapped-response">Wrapped response</span></span></span></span></span></span>
             </div></div></main><script>
             const elementTop=id=>document.getElementById(id).getBoundingClientRect().top;
-            const result={role:elementTop('role'),response:elementTop('response'),first:elementTop('first'),second:elementTop('second')};
+            const result={role:elementTop('role'),response:elementTop('response'),first:elementTop('first'),second:elementTop('second'),wrappedRole:elementTop('wrapped-role'),wrappedResponse:elementTop('wrapped-response')};
             const p=document.createElement('pre');p.id='metrics';p.textContent=JSON.stringify(result);document.body.append(p);
             </script>""",
                 encoding="utf-8",
@@ -61,4 +64,7 @@ class TestNestedPoetryLayout(unittest.TestCase):
                 html.fromstring(result.stdout).get_element_by_id("metrics").text
             )
             self.assertAlmostEqual(metrics["role"], metrics["response"], delta=1)
+            self.assertAlmostEqual(
+                metrics["wrappedRole"], metrics["wrappedResponse"], delta=1
+            )
             self.assertGreater(metrics["second"], metrics["first"] + 10)
