@@ -227,8 +227,9 @@ class TestFonts(unittest.TestCase):
         tex = _tex({"fonts": {"latin": ["First", "Second", "Third"]}})
         self.assertIn(r"\IfFontExistsTF{First}", tex)
         self.assertIn(r"\IfFontExistsTF{Second}", tex)
-        # The last name is the fallback, not another test.
-        self.assertNotIn(r"\IfFontExistsTF{Third}", tex)
+        # The final primary remains unconditional; glyph-fallback candidates
+        # are separately guarded so absent optional faces are never loaded.
+        self.assertIn(r"\IfFontExistsTF{Third}{\directlua", tex)
         self.assertIn(r"\setmainfont{Third}", tex)
 
     def test_a_resolved_chain_names_one_font_outright(self):
