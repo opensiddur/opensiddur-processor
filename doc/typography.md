@@ -615,3 +615,11 @@ Adding a setting means adding a field to the model, a case to the emitter, a row
 document, and a test. `opensiddur/tests/exporter/test_typography_doc.py` fails if the row is
 missing, and `test_typography_defaults.py` fails if its default is not the model's or does not
 reach the stylesheet.
+
+### Missing glyphs in configured font chains
+
+The first installed face remains the family’s primary face. For characters it
+does not contain, LuaLaTeX tries the remaining installed faces in the configured
+order. Absent optional faces are skipped. Fallback glyphs use the current point
+size and the fallback face’s regular design; the primary face retains its
+configured shaping and style. A single-face family has no glyph fallback.
