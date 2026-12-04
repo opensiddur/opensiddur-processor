@@ -65,9 +65,9 @@ span:is(.div, .lg, .list, .item, .label, .head, .doc-title) { display: block; }
 .l .lg, .l .tr .div { display: inline; margin: 0; }
 .l .lg .l { padding-inline-start: 0; text-indent: 0; }
 /* A single source paragraph can share its caller's paragraph and speaker label.
-   Multiple source paragraphs and standalone blocks keep their own boundaries. */
-p .tr > span.div:has(> span.np:only-child),
-p .tr > span.div > span.np:only-child {
+   A compiled range can end with an empty paragraph after its closing milestone. */
+p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty:last-child),
+p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty:last-child) > span.np {
   display: inline;
   margin: 0;
   text-indent: 0;
