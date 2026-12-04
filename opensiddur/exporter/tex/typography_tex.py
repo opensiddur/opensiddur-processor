@@ -23,6 +23,8 @@ nothing else. A macro the stylesheet relies on is therefore *defined* here, with
 
 from __future__ import annotations
 
+import hashlib
+
 from opensiddur.exporter.tex.escape import escape_tex
 from opensiddur.exporter.tex.scan_links import MARGIN_PLACEMENT_LUA
 from opensiddur.exporter.typography import (
@@ -288,7 +290,31 @@ def _font_declaration(
     """
 
     def declaration(index: int) -> str:
-        result = f"{command}{options}{{{names[index]}}}"
+        face_options = options
+        setup: list[str] = []
+        remaining = names[index + 1 :]
+        if remaining:
+            # Missing optional faces must not make luaotfload fail while loading
+            # the primary. TeX checks availability even without fontconfig.
+            key = (
+                "osfallback"
+                + hashlib.sha256(
+                    (command + repr(names[index:])).encode("utf-8")
+                ).hexdigest()[:16]
+            )
+            setup.append(r"\directlua{OSfallbackfaces = {}}")
+            for name in remaining:
+                setup.append(
+                    rf"\IfFontExistsTF{{{name}}}{{\directlua{{table.insert(OSfallbackfaces, "
+                    rf'"name:\luaescapestring{{{name}}}:mode=harf;")}}}}{{}}'
+                )
+            setup.append(
+                rf'\directlua{{luaotfload.add_fallback("{key}", OSfallbackfaces)}}'
+            )
+            face_options = (
+                face_options[:-1] + "," if face_options else "["
+            ) + f"RawFeature={{fallback={key}}}]"
+        result = "\n".join(setup + [f"{command}{face_options}{{{names[index]}}}"])
         if entries is not None and entries[index].normal_size is not None:
             size = str(entries[index].normal_size)
             result += rf"\OSRegisterFontSize{{{selector}}}{{{size}}}"
