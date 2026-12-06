@@ -216,6 +216,7 @@ class TestReport(unittest.TestCase):
             parse_post(make_post(101)),
             candidates=["candidate"],
             skipped_columns={"en": "hold"},
+            undecided_credits=["print-transcriber"],
         )
         run = UpdateResult(
             DownloadResult("a" * 40, [], [], 0, {}),
@@ -228,6 +229,10 @@ class TestReport(unittest.TestCase):
                 skipped={103: "licence"},
                 left={104: ["old-he"]},
                 removed={105: ["gone-he"]},
+                registered_contributors=[
+                    '{"urn": "urn:x-opensiddur:contributor:opensiddur.org/new-person", '
+                    '"status": "canonical", "label_en": "New Person"}'
+                ],
             ),
             lapsed_licences={107: "hold"},
             rows_changed={108: ([1], [2])},
@@ -243,7 +248,7 @@ class TestReport(unittest.TestCase):
                 "lapsed-licence",
                 "conversion-failed",
                 "conversion-skipped",
-                "unregistered-contributor",
+                "credit-kind",
                 "column-skipped",
                 "projects-retained",
                 "projects-rejected",
@@ -259,6 +264,11 @@ class TestReport(unittest.TestCase):
         self.assertEqual(data["report_path"], "report.md")
         for reason in data["review_reasons"]:
             self.assertIn(reason["message"], report(run))
+        # Registered contributors are listed, not asked about.
+        self.assertIn(
+            "- New Person (`urn:x-opensiddur:contributor:opensiddur.org/new-person`)",
+            report(run),
+        )
 
     def test_clean_status_and_cli_output(self) -> None:
         run = UpdateResult(

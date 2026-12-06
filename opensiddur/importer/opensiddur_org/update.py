@@ -48,7 +48,6 @@ from opensiddur.common.constants import OUTPUT_DIRECTORY, PROJECT_DIRECTORY
 from opensiddur.exporter.urn import split_project, split_range
 from opensiddur.importer.opensiddur_org import match
 from opensiddur.importer.opensiddur_org.convert import (
-    CANDIDATES_PATH,
     ConvertRun,
     convert_posts,
     print_run,
@@ -136,7 +135,14 @@ def overrides(post_id: int, decisions: PostDecisions) -> list[str]:
     """The kinds of decision ``post_decisions.yaml`` holds about a post."""
     return [
         name
-        for name in ("out_of_scope", "column_languages", "colours", "essays", "layouts")
+        for name in (
+            "out_of_scope",
+            "column_languages",
+            "colours",
+            "essays",
+            "layouts",
+            "credit_kinds",
+        )
         if post_id in getattr(decisions, name)
     ]
 
@@ -424,7 +430,6 @@ def update(
             project_directory,
             posts=sorted(new + changed),
             register=True,
-            candidates_path=CANDIDATES_PATH,
         )
         print_run(run.conversion)
     logger.info("Checking departed projects for removal (prune=%s)", prune)
@@ -466,11 +471,14 @@ def review_reasons(run: UpdateResult) -> list[dict]:
         for post_id, why in conversion.skipped.items():
             add("conversion-skipped", post_id, f"not converted: {why}")
         for plan in conversion.plans:
-            if plan.candidates:
+            if plan.undecided_credits and plan.post.post_id in conversion.converted:
                 add(
-                    "unregistered-contributor",
+                    "credit-kind",
                     plan.post.post_id,
-                    f"unregistered contributors; review `{CANDIDATES_PATH.name}`",
+                    f"{', '.join(plan.undecided_credits)}: an editor, credited as "
+                    "digitising the text; if the editing made a new version, decide "
+                    "`source` in `credit_kinds` in `post_decisions.yaml`, else "
+                    "`digitization`",
                 )
             if plan.post.post_id in conversion.converted:
                 for lang, why in sorted(plan.skipped_columns.items()):
@@ -578,6 +586,20 @@ def report(run: UpdateResult) -> str:
             *[f"- {name(p)}: {what}" for p, what in sorted(run.decided.items())],
             "",
             f"Proposals that matched existing texts are in `{PROPOSALS_PATH.name}` (in `output/`).",
+            "",
+        ]
+    registered = run.conversion.registered_contributors if run.conversion else []
+    if registered:
+        lines += [
+            "## Contributors registered",
+            "",
+            "Profiles on opensiddur.org that a converted post credits, added to "
+            "`specs/urn_registry/contributor.jsonl`:",
+            "",
+            *[
+                f"- {json.loads(line)['label_en']} (`{json.loads(line)['urn']}`)"
+                for line in registered
+            ],
             "",
         ]
     review = [

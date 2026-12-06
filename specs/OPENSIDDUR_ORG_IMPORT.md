@@ -32,8 +32,8 @@ What the export holds:
   - One person often has several users, one per role: "Isaac Gantwerk Mayer",
     "Isaac Gantwerk Mayer (translation)", "Isaac Gantwerk Mayer (transcription & naqdanut)".
     `sibling_ids` ties them together.
-  - The site also keeps `inactive` profiles for people who never used it, mostly the
-    translators of the printed books it transcribes.
+  - `status` is the account's WordPress role: `active` for a `contributor`, `inactive` for
+    an `author`. The site lists them as living and deceased.
 - `posts/posts.json` and `tags.json` are not needed: a coauthor's `profile_link` names their
   user directly, and a post carries its own tags.
 - No media. Uploads appear only as `https://opensiddur.org/wp-content/uploads/...` URLs.
@@ -68,7 +68,9 @@ How the export changes:
 - **`last_updated` decides whether a post needs refreshing.** A post whose `last_updated`
   matches the manifest is not rewritten.
 - **Licences are decided once, per column.** See [Licences](#licences).
-- **Only people who made the digital text get a contributor URN.** See [Credits](#credits).
+- **Everyone credited with a profile on the site gets its contributor URN**, which claims
+  nothing more. Who made the digital text is said by where they are credited. See
+  [Credits](#credits).
 - **Output is deterministic.** The same input gives byte-identical TEI. The access date
   recorded in the TEI is the upstream commit date, not the clock.
 - **A post is cited by its post ID.** The source bibliography links to
@@ -143,7 +145,7 @@ are:
 - verse and prose mixed in one column
 - a heading inside a cell of text
 - two columns in the same language
-- an unregistered contributor
+- an unregistered contributor (only when not registering)
 - no URN decision, or an existing URN with unmapped rows
 
 #### Columns the converter resolves
@@ -390,21 +392,35 @@ in the original edition). It is encoded so that the two can be told apart:
 
 ### Credits
 
-- **A coauthor with a role who uses the site** made the digital text. That means their
-  account, or one of its siblings, is `active`. They get a `tei:respStmt`:
-  - translation → `trl`, on translation columns
-  - transcription or naqdanut → `trc`, on source and transliteration columns
-  - The name `ref` is `urn:x-opensiddur:contributor:opensiddur.org/<slug of the person's
-    user with no role>`.
-- **A coauthor with a role and only an inactive profile** is credited in the source bibl,
-  with a `respStmt` and no URN. An `opensiddur.org` URN claims that the person contributed
-  to the Open Siddur.
-- **A coauthor without a role, or with a death date,** is an original author, a
-  `tei:author` in the bibl.
-- **"Unknown" and "Anonymous"** are credited with nothing.
-- **New contributors are registered by hand.** `convert --emit-contributor-candidates`
-  writes candidate `contributor.jsonl` lines to `output/`; they are reviewed in the
-  opensiddur-ai pull request.
+Every coauthor the site credits is credited under
+`urn:x-opensiddur:contributor:opensiddur.org/<slug of the person's user with no role>`.
+That URN claims only that the person has a profile on opensiddur.org. A collective or a
+corporation is credited like a person. Two kinds of profile are credited with nothing: the
+placeholders "Unknown" and "Anonymous", and profiles that are no agent at all (the Mesorah,
+a text tradition), listed in `contributor_decisions.yaml` under `not_credited`. The export's `status`
+is no part of it: it is the account's WordPress role (`contributor` → `active`, `author` →
+`inactive`), which the site lists as living and deceased.
+
+Where a credit goes depends on the work it credits:
+
+- **Work that made a new document** is credited in the source bibl. The original's authors
+  (a coauthor without a role) are `tei:author`s; translators are
+  `respStmt`s with `trl`. A translation is a new document whether it was printed or made
+  for the Open Siddur: a born-digital submission has no source but itself.
+- **Work that digitised a document from another source** is a `tei:respStmt` in the
+  header: transcription or naqdanut (`trc`, on source and transliteration columns) and
+  imaging (`fac`). A transcriber always transcribed from something else, whoever they are
+  and whenever they did it (a scholar's printed transcription of a manuscript too).
+- **Editing and emendation (`edt`) can be either.** An emended text can be a new version
+  (Alex and Peri Sinclair's Eshet Ḥayil, 4378, with verses replaced). Each editor is decided
+  per post in `post_decisions.yaml`, under `credit_kinds`: profile slug → `source` (bibl)
+  or `digitization` (`respStmt`). An editor with no decision is reported when their post is
+  converted, and credited as digitising until decided.
+- **Contributors are registered by the import.** `convert --register` adds a
+  `contributor.jsonl` line for each credited person who has none, from the export
+  (`label_en` is their name without the role). The update report lists them. Without
+  `--register`, a post crediting an unregistered person is skipped, and
+  `--emit-contributor-candidates` writes the lines to `output/`.
 
 ### URNs
 
@@ -605,8 +621,8 @@ uv run python -m opensiddur.importer.opensiddur_org.update [--prune]
      post that already had a URN decision is listed too: it left the import and came back.
 
    It also lists the URNs decided for new posts. The proposals behind those that matched
-   existing texts are in `output/opensiddur_org_urn_proposals.jsonl`. Contributor
-   candidates are written as `convert --emit-contributor-candidates` writes them.
+   existing texts are in `output/opensiddur_org_urn_proposals.jsonl`, and the contributors
+   the run registered.
 
 Reconverting a post whose content did not change produces no TEI diff, because the output
 is deterministic. A run against the export already imported does nothing.
@@ -653,8 +669,8 @@ publication. Output, databases, caches, and submodule pointers are excluded.
 The updater's optional `--status-json PATH` writes schema version 1, the pinned
 `upstream_commit`, `report_path`, `needs_review`, and `review_reasons` (each with
 `code`, `post_id`, and `message`). These reasons also populate the Markdown report's
-**Needs review** section. In addition to the cases above, they include unregistered
-contributors, pending URN proposals, and new table/row matches whose evidence is in
+**Needs review** section. In addition to the cases above, they include credits whose kind
+of work needs a decision (`credit_kinds`), pending URN proposals, and new table/row matches whose evidence is in
 `post_urns.jsonl` rather than the proposal file. Newly minted URNs without proposed
 matches do not alone require intervention.
 

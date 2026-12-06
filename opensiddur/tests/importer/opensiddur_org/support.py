@@ -31,6 +31,18 @@ UNKNOWN_TRANSLATOR = {
     "name": "Unknown (translation)",
     "profile_link": "https://opensiddur.org/profile/unknown",
 }
+PRINT_TRANSCRIBER = {
+    "name": "Print Transcriber (transcription)",
+    "profile_link": "https://opensiddur.org/profile/print-transcriber",
+}
+EDITOR = {
+    "name": "An Editor (emendation)",
+    "profile_link": "https://opensiddur.org/profile/an-editor",
+}
+LATE_TRANSLATOR = {
+    "name": "Late Translator (translation)",
+    "profile_link": "https://opensiddur.org/profile/late-translator-translation",
+}
 NEW_PERSON = {
     "name": "New Person (transcription)",
     "profile_link": "https://opensiddur.org/profile/new-person-transcription",

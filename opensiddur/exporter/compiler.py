@@ -1724,6 +1724,13 @@ def gather_credits(element, linear_data) -> None:
     built from two dozen files came to name the contributors of one of them.
     """
     for resp_stmt in element.iter(f"{{{TEI_NS}}}respStmt"):
+        # A respStmt in the source's citation credits the work the text was taken from (its
+        # translator), which the bibliography cites; it digitised nothing.
+        if any(
+            ancestor.tag == f"{{{TEI_NS}}}sourceDesc"
+            for ancestor in resp_stmt.iterancestors()
+        ):
+            continue
         resp = resp_stmt.find(f"{{{TEI_NS}}}resp")
         name = resp_stmt.find(f"{{{TEI_NS}}}name")
         if resp is None or name is None:

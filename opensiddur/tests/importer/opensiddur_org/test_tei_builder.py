@@ -22,6 +22,7 @@ from opensiddur.importer.util.prettify import prettify_xml
 from opensiddur.importer.util.validation import validate
 from opensiddur.tests.importer.opensiddur_org.support import (
     FIXTURES,
+    POET,
     PRINT_TRANSLATOR,
     TRANSCRIBER,
     TRANSLATOR,
@@ -207,11 +208,26 @@ class TestCredits(unittest.TestCase):
             )
         ]
 
+    def bibl(self, files):
+        index = tree(files.files["index"])
+        bibl = index.find(".//tei:sourceDesc/tei:bibl", NS)
+        return (
+            [(a.text, a.get("ref")) for a in bibl.findall("tei:author", NS)],
+            [
+                (r.find("tei:resp", NS).get("key"), r.find("tei:name", NS).get("ref"))
+                for r in bibl.findall("tei:respStmt", NS)
+            ],
+        )
+
     def test_credits_by_column(self) -> None:
         _, projects = build(make_post(coauthors=[TRANSLATOR, TRANSCRIBER]))
         person = "urn:x-opensiddur:contributor:opensiddur.org/rivka-translator"
-        self.assertEqual(self.resp(projects["en"]), [("trl", person)])
+        # The transcription digitised the source; the translation is a new document.
+        self.assertEqual(self.resp(projects["en"]), [])
+        self.assertEqual(self.bibl(projects["en"])[1], [("trl", person)])
         self.assertEqual(self.resp(projects["he"]), [("trc", person)])
+        # The original's bibl does not name the translation's translator.
+        self.assertEqual(self.bibl(projects["he"])[1], [])
 
     def test_print_translator_is_credited_in_the_bibl(self) -> None:
         _, projects = build(make_post(coauthors=[PRINT_TRANSLATOR]))
@@ -220,6 +236,27 @@ class TestCredits(unittest.TestCase):
         self.assertEqual(
             index.find(".//tei:sourceDesc//tei:respStmt/tei:name", NS).text,
             "Old Print Translator",
+        )
+        self.assertEqual(
+            self.bibl(projects["en"])[1],
+            [
+                (
+                    "trl",
+                    "urn:x-opensiddur:contributor:opensiddur.org/old-print-translator",
+                )
+            ],
+        )
+
+    def test_authors_carry_their_profile_urn(self) -> None:
+        _, projects = build(make_post(coauthors=[POET]))
+        self.assertEqual(
+            self.bibl(projects["he"])[0],
+            [
+                (
+                    "Yehudah Poet",
+                    "urn:x-opensiddur:contributor:opensiddur.org/yehudah-poet",
+                )
+            ],
         )
 
 

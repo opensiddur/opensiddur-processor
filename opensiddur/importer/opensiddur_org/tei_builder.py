@@ -516,12 +516,15 @@ def source_bibl(
         f'<tei:title xml:lang="{lang}">{esc(title)}</tei:title>'
         for lang, title in titles_by_language(post)
     )
+    # Who made the document the text is: its authors and translators, under their profile
+    # URNs, which claim nothing more than a profile on the site.
     authors = "".join(
-        f"<tei:author>{esc(name)}</tei:author>" for name in credits.authors
+        f'<tei:author ref="{attr(credit.urn)}">{esc(credit.name)}</tei:author>'
+        for credit in credits.authors
     )
     authors += "".join(
         f'<tei:respStmt><tei:resp key="{credit.key}">{esc(credit.resp)}</tei:resp>'
-        f"<tei:name>{esc(credit.name)}</tei:name></tei:respStmt>"
+        f'<tei:name ref="{attr(credit.urn)}">{esc(credit.name)}</tei:name></tei:respStmt>'
         for credit in credits.source_responsibilities
     )
     sources = "".join(
@@ -716,7 +719,7 @@ def build_project(
         licence=licence,
         source_desc=source_bibl(
             post,
-            credits,
+            credits.source_for_column_role(column.role),
             upstream_commit=upstream_commit,
             upstream_commit_date=upstream_commit_date,
         ),

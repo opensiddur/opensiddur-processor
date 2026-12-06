@@ -2796,6 +2796,22 @@ class TestGatherCredits(unittest.TestCase):
         merge_credits(root, self.linear_data)
         self.assertEqual(self.credited(root), ["Dovi", "Neriah"])
 
+    def test_a_sources_credits_are_not_gathered(self):
+        from lxml import etree as _etree
+
+        from opensiddur.exporter.compiler import gather_credits
+
+        root = _etree.fromstring(
+            f'<tei:TEI xmlns:tei="{self.TEI}"><tei:teiHeader><tei:fileDesc>'
+            "<tei:titleStmt><tei:title>t</tei:title></tei:titleStmt>"
+            '<tei:sourceDesc><tei:bibl><tei:respStmt><tei:resp key="trl">Translated by'
+            '</tei:resp><tei:name ref="urn:x-opensiddur:contributor:opensiddur.org/t">T'
+            "</tei:name></tei:respStmt></tei:bibl></tei:sourceDesc>"
+            "</tei:fileDesc></tei:teiHeader><tei:text><tei:body/></tei:text></tei:TEI>"
+        )
+        gather_credits(root, self.linear_data)
+        self.assertEqual(self.linear_data.credits, [])
+
     def test_the_same_person_is_credited_once(self):
         from opensiddur.exporter.compiler import gather_credits, merge_credits
 

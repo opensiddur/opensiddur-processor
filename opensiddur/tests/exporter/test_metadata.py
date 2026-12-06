@@ -94,6 +94,21 @@ class TestExtractSources(_Projects):
             ),
         )
 
+    def test_a_sources_translator_and_other_responsibilities(self):
+        (source,) = self._sources(
+            '<tei:bibl><tei:title>A Prayer</tei:title><tei:author ref="urn:x">Poet</tei:author>'
+            '<tei:respStmt><tei:resp key="trl">Translated by</tei:resp>'
+            '<tei:name ref="urn:y">Translator</tei:name></tei:respStmt>'
+            '<tei:respStmt><tei:resp key="trc">Transcribed by</tei:resp>'
+            "<tei:name>Scholar</tei:name></tei:respStmt>"
+            '<tei:respStmt><tei:resp key="edt">Edited by</tei:resp>'
+            "<tei:name>Reviser</tei:name></tei:respStmt></tei:bibl>"
+        )
+        self.assertEqual(source.authors, ["Poet"])
+        self.assertEqual(source.translators, ["Translator"])
+        self.assertEqual(source.editors, ["Reviser"])
+        self.assertIn("Transcribed by Scholar", source.notes)
+
     def test_an_online_source_is_distributed_and_consulted(self):
         (source,) = self._sources(
             "<tei:bibl><tei:title>Bible</tei:title>"
@@ -362,6 +377,17 @@ class TestSerialisers(unittest.TestCase):
     def test_online_distributor_is_an_organization(self):
         source = SourceRecord(key="k", entry_type="online", distributor="Wikisource")
         self.assertIn("  organization = {Wikisource},\n", source_to_bibtex(source))
+
+    def test_a_translator_is_cited(self):
+        source = SourceRecord(
+            key="k",
+            entry_type="misc",
+            title="A Prayer",
+            authors=["Poet"],
+            translators=["Rivka Translator"],
+        )
+        self.assertIn("  translator = {Rivka Translator},\n", source_to_bibtex(source))
+        self.assertIn("Translated by Rivka Translator", source_html(source))
 
     def test_html(self):
         self.assertEqual(
