@@ -615,10 +615,6 @@ class TestBuilders(unittest.TestCase):
         self.assertNotIn("Philip Birnbaum", names)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestPrefixedDivineNameWithSheva(unittest.TestCase):
     """A prefixed divine name is printed without a sheva under its first yod."""
 
@@ -672,3 +668,7 @@ class TestPrefixedDivineNameWithSheva(unittest.TestCase):
         with self.assertNoLogs(common.logger, level="WARNING"):
             self._write(common.PROJECT_HE, self.WITHOUT_SHEVA)
             self._write(common.PROJECT_EN, self.WITH_SHEVA)
+
+
+if __name__ == "__main__":
+    unittest.main()

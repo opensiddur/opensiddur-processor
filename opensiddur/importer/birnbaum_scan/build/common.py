@@ -27,7 +27,8 @@ logger = logging.getLogger(__name__)
 #: Birnbaum prints the sheva on the bare name (יְיָ), but after a patah prefix the first yod is
 #: unpointed (לַייָ, בַּייָ, וַייָ): the prefix has taken over the hataf of אֲדֹנָי. After a
 #: prefix that leaves the hataf in place (שֶׁ, מֵ) the print usually keeps the sheva (שֶׁיְיָ),
-#: but not always (מֵייָ on page 315, מֵיְיָ on page 560), so only the patah case is flagged.
+#: but not always (מֵייָ on pages 315 and 669, מֵיְיָ on page 560), so only the patah case is
+#: flagged.
 PREFIXED_DIVINE_NAME_WITH_SHEVA = re.compile(
     "[\u05d0-\u05ea][\u05bc\u05bd\u05c1\u05c2]*\u05b7[\u05bc\u05bd]*\u05d9\u05b0\u05d9\u05b8"
 )
