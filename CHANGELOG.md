@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A settings check before compiling.** `python -m opensiddur.exporter.check_book SETTINGS.yaml`
+  reports every transclusion the compile would fail on, without compiling. It reports the project
+  that carries a missing text, to add to `priority.transclusion`, and the paratext feature that
+  leaves it out. A machine-readable copy is written with `--json`. The
+  builder runs it before each build, so that a build fails with a readable reason, not a
+  traceback.
+
 ### Fixed
 - **An electronic book compiles wherever print does.** The electronic compile leaves the
   reader's settings undecided, so it kept passages the settings file leaves out, and failed
