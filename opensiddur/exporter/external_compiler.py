@@ -441,7 +441,12 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 # whether its tail survives is then include_tail_after_end's decision.
                 self._update_processing_context_after(child)
 
-                if child.tail and result and self._tail_is_in_range():
+                if (
+                    child.tail
+                    and result
+                    and self._tail_is_in_range()
+                    and not self._should_skip_conditional_content()
+                ):
                     result[-1].tail = (result[-1].tail or "") + child.tail
                 self._flush_closers_due(result)
             else:
