@@ -687,7 +687,12 @@ class CompilerProcessor:
             # For commentary/editorial notes, select all annotations for corresp or xml_id
             # May be standoff annotation, or inline.
             references = self._refdb.get_references_to(
-                corresp, xml_id, project, file_name, element_tag=f"{{{TEI_NS}}}note"
+                corresp,
+                xml_id,
+                project,
+                file_name,
+                element_tag=f"{{{TEI_NS}}}note",
+                target_project=self.project,
             )
             note_references = [
                 r
