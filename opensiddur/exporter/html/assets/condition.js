@@ -286,6 +286,15 @@
       });
       if (!shows) hidden.push(".r" + number);
     });
+    // A pure caption/rule row vanishes once no undecided marker remains visible.
+    (book.markerRows || []).forEach(function (occurrences, number) {
+      var shows = occurrences.some(function (item) {
+        return states[book.scopes[item.cid]] === UNDEFINED && item.scopes.every(function (cid) {
+          return states[book.scopes[cid]] !== FALSE;
+        });
+      });
+      if (!shows) hidden.push(".mr" + number);
+    });
     // An optional page reference goes when every occurrence of one of its destinations does.
     (book.optionalReferences || []).forEach(function (destinations, number) {
       var reachable = destinations.every(function (occurrences) {

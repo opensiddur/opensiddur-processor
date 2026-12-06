@@ -41,6 +41,7 @@ from opensiddur.exporter.condition_eval import (
     parse_condition_element,
 )
 from opensiddur.exporter.conditional_markers import (
+    P_SILENT,
     check_pairing,
     is_silent,
     mark_silent_scopes,
@@ -67,6 +68,7 @@ P_PARALLEL_ITEM = f"{{{PROCESSING_NAMESPACE}}}parallelItem"
 P_SECTION = f"{{{PROCESSING_NAMESPACE}}}section"
 P_PARALLEL = f"{{{PROCESSING_NAMESPACE}}}parallel"
 P_ROW = f"{{{PROCESSING_NAMESPACE}}}row"
+P_MARKER_ROW = f"{{{PROCESSING_NAMESPACE}}}marker-row"
 P_OPTIONAL_REFERENCE = f"{{{PROCESSING_NAMESPACE}}}optional-reference"
 P_HEADING_LEVEL = f"{{{PROCESSING_NAMESPACE}}}heading-level"
 TEI_HEAD = f"{{{TEI_NS}}}head"
@@ -129,6 +131,9 @@ class BookConditions:
     #: set has no scope that is false. A row the settings leave with no text is hidden whole, so
     #: that, off screen, it is not taken to have a row's height.
     rows: list[list[list[int]]] = field(default_factory=list)
+    #: Marker-only rows: each occurrence has a cid and the scopes active there.
+    #: It shows only while that marker is undecided and no outer scope is false.
+    marker_rows: list[list[dict[str, Any]]] = field(default_factory=list)
 
 
 def _leaf_values(condition: dict[str, Any]):
@@ -329,6 +334,74 @@ def _sections(root: etree.ElementBase, measured, book: BookConditions) -> None:
     ]
 
 
+def _marker_row_occurrences(row, measured):
+    """Recognize only structural wrappers containing pure conditional markers.
+
+    Keep annotations, anchors and source controls out of this optimization. A
+    comment on a settled marker remains visible even after its rubric disappears.
+    """
+    allowed = {P_PARALLEL, P_PARALLEL_ITEM, f"{{{TEI_NS}}}div"}
+    conditions = {
+        f"{{{TEI_NS}}}fs",
+        P_PINNED,
+        *(f"{{{JLPTEI_NAMESPACE}}}{name}" for name in ("all", "any", "none", "one")),
+    }
+    found = []
+    seen_marker = False
+
+    def walk(element):
+        nonlocal seen_marker
+        if _is_marker(element):
+            seen_marker = True
+            if any(_is_marker(node) for node in element.iterdescendants()):
+                return False
+            if (element.text or "").strip():
+                return False
+            for child in element:
+                if (child.tail or "").strip():
+                    return False
+                if child.tag == f"{{{TEI_NS}}}note":
+                    if child.get("type") not in {"instruction", "description"}:
+                        return False
+                    # Plain foreign-language words belong to the same rubric.
+                    # Other descendants could be annotations or source controls.
+                    for inline in child.iterdescendants():
+                        if inline.tag != f"{{{TEI_NS}}}foreign" or any(
+                            key != "{http://www.w3.org/XML/1998/namespace}lang"
+                            for key in inline.attrib
+                        ):
+                            return False
+                elif child.tag not in conditions:
+                    return False
+            if element.get(P_SILENT) != "true":
+                found.append(
+                    {
+                        "cid": int(element.get(P_CID)),
+                        "scopes": sorted(measured[element][0]),
+                    }
+                )
+            return True
+        if element.tag not in allowed or element.get(XML_ID):
+            return False
+        if element.tag == f"{{{TEI_NS}}}div" and any(
+            key not in {"corresp", f"{{{PROCESSING_NAMESPACE}}}part"}
+            for key in element.attrib
+        ):
+            return False
+        if (element.text or "").strip():
+            return False
+        for child in element:
+            if (
+                not is_element_node(child)
+                or not walk(child)
+                or (child.tail or "").strip()
+            ):
+                return False
+        return True
+
+    return found if walk(row) and seen_marker else None
+
+
 def _rows(root: etree.ElementBase, measured, book: BookConditions) -> None:
     """Which scopes each row of parallel text turns on (see BookConditions.rows).
 
@@ -364,6 +437,11 @@ def _rows(root: etree.ElementBase, measured, book: BookConditions) -> None:
         if sets and not unconditional:
             row.set(P_ROW, str(len(book.rows)))
             book.rows.append(sorted(sorted(s) for s in sets))
+        elif not sets and not unconditional:
+            occurrences = _marker_row_occurrences(row, measured)
+            if occurrences is not None:
+                row.set(P_MARKER_ROW, str(len(book.marker_rows)))
+                book.marker_rows.append(occurrences)
 
 
 def _optional_references(

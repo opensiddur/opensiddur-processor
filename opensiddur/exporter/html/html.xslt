@@ -683,7 +683,7 @@
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class"
                                 select="('par', @column-order ! concat('par-', .),
-                                         @p:row ! concat('r', .))"/>
+                                         @p:row ! concat('r', .), @p:marker-row ! concat('mr', .))"/>
             </xsl:call-template>
             <xsl:apply-templates/>
         </div>

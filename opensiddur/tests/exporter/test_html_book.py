@@ -1504,6 +1504,49 @@ class TestBuildBook(unittest.TestCase):
         )
         self.assertIn(".r0", result["css"])
 
+    def test_marker_rows_python_and_device_agree_for_all_outer_and_own_states(self):
+        import itertools
+
+        from opensiddur.exporter.condition_eval import TriState
+
+        node = require_node(self)
+        names = ["urn:x-opensiddur:condition:synthetic/" + str(i) for i in range(4)]
+        expressions = [
+            {
+                "cond": {"fs": "opensiddur:variant", "f": [{"name": name, "v": True}]},
+                "pinned": {},
+            }
+            for name in names
+        ]
+        occurrences = [[{"cid": 1, "scopes": [0]}, {"cid": 3, "scopes": [2]}]]
+        book = BookConditions(
+            expressions=expressions, scopes=[0, 1, 2, 3], marker_rows=occurrences
+        )
+        cases = list(itertools.product([True, False, None], repeat=4))
+        readers = [{"opensiddur:variant": dict(zip(names, values))} for values in cases]
+        actual = run_js(
+            node,
+            "return args.readers.map(r => OSCond.scopeCss(args.book, r, {}).css);",
+            {
+                "book": {
+                    "expressions": expressions,
+                    "scopes": book.scopes,
+                    "markerRows": occurrences,
+                },
+                "readers": readers,
+            },
+        )
+        convert = {True: TriState.TRUE, False: TriState.FALSE, None: TriState.UNDEFINED}
+        for values, css in zip(cases, actual):
+            with self.subTest(states=values):
+                expected = scope_css(book, [convert[v] for v in values])
+                self.assertEqual(css, expected)
+                shows = any(
+                    values[own] is None and values[outer] is not False
+                    for outer, own in [(0, 1), (2, 3)]
+                )
+                self.assertEqual(".mr0" not in css, shows)
+
     def test_optional_reference_goes_when_every_destination_does(self):
         """The destination occurs at a wedding and at a circumcision. The settings file says
         it is a wedding, and not a circumcision."""
