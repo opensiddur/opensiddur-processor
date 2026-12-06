@@ -484,7 +484,13 @@ def load_settings(
             # The reader's settings are the book's defaults, which the reader can change; they
             # reach the electronic book from the settings file, not from the compile. They stay
             # on the stack, undefined, so that they still rank as explicit: a derivation does
-            # not override them, any more than it would in print.
+            # not override them, any more than it would in print. What they said is kept, for
+            # a passage the book cannot contain (ConditionalScope.print_excluded_pins).
+            linear_data.reader_declarations = {
+                (entry.fs_type, entry.feature_name): entry.value
+                for entry in entries
+                if is_reader_supplied(entry.fs_type)
+            }
             entries = [
                 entry.model_copy(update={"value": Undefined})
                 if is_reader_supplied(entry.fs_type)

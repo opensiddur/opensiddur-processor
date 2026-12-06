@@ -64,6 +64,11 @@ or `python -m opensiddur.exporter.books --format html` for the books in the sett
   declarations and the static defaults, so their conditions stay undecided.
 - Each undecided conditional records in `p:pinned` the values the compile did know for its
   condition: what the document declared there, and what was derived from it.
+- A passage print would leave out whose text the priority list cannot reach (front matter in a
+  project the volume does not use, under `opensiddur:paratext/include: false`) is left out, not
+  an error: its conditional is pinned to the values print used, so the device leaves it out and
+  the settings panel offers nothing that would bring it back. A passage print would keep fails,
+  as in print.
 - The settings file's declarations become the book's defaults. Read without scripts, the
   page shows exactly what the PDF of the same settings file shows.
 - Calendar settings are answered on the device: see below.
