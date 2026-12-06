@@ -12,10 +12,12 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
 )
 from opensiddur.importer.marmorstein_yom_kippur_day import IDENTIFIER
 from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
-    service_document as base_service,
+    condition_runs,
+    conditional_scope_prefix,
+    source_instruction,
 )
 from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
-    source_instruction,
+    service_document as base_service,
 )
 from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
     source_witness as base_source,
@@ -77,7 +79,12 @@ def structured_fragment(parent, text, events, lang, prefix):
                     "milestone",
                     unit="chapter",
                     corresp=e["chapter_corresp"],
-                    source=target.rsplit("/", 1)[0],
+                    source=(
+                        "urn:x-opensiddur:text:bible:"
+                        + "/".join(target.split(":bible:", 1)[1].split("/")[:2])
+                        if ":bible:" in target
+                        else target.rsplit("/", 1)[0]
+                    ),
                 )
                 element(
                     q, "milestone", unit="verse", corresp=e["source_reference_corresp"]
@@ -310,7 +317,7 @@ def source_witness(unit, lang):
     return root
 
 
-def service_document(recipe, lang):
+def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     r = deepcopy(recipe)
     placements = []
     junctions = []
@@ -337,7 +344,7 @@ def service_document(recipe, lang):
                             placements.append(
                                 (number, part["target"], side, instruction)
                             )
-    root = base_service(r, lang, service_urn=SERVICE_URN)
+    root = base_service(r, lang, service_urn=service_urn)
     callers = {}
     counts = {}
     section = root.find(T + "text/" + T + "body/" + T + "div")
@@ -349,6 +356,10 @@ def service_document(recipe, lang):
             if group
             else section
         )
+        if group:
+            content = parent.find(T + "div[@corresp='" + group + "/content']")
+            if content is not None:
+                parent = content
         children = [n for n in parent if n.tag == T + "div" and not n.get("corresp")]
         index = counts.get(key, 0)
         counts[key] = index + 1
@@ -359,7 +370,7 @@ def service_document(recipe, lang):
         occurrences[key] = occurrences.get(key, 0) + 1
         caller.set(
             "corresp",
-            SERVICE_URN + "/service_occurrences/" + key + "/" + str(occurrences[key]),
+            service_urn + "/service_occurrences/" + key + "/" + str(occurrences[key]),
         )
     for number in heading_items:
         caller = callers[number]
@@ -441,15 +452,19 @@ def service_document(recipe, lang):
                 after_nodes[(number, target)] = node
             else:
                 insertion.addprevious(node)
+    scope_starts, scope_ends = condition_runs(r["order"])
+    junction_after_nodes = {}
     for number, instruction in junctions:
         call = exact_call(instruction["source_target"], number)
         row = call.getparent()
+        after = instruction.get("source_placement") == "after"
+        scope_number = (scope_ends if after else scope_starts).get(number)
+        scope_identity = conditional_scope_prefix(service_urn) + "_" + str(scope_number)
         marker = root.xpath(
             "//j:conditional[@xml:id=$identity]",
             namespaces=NS,
-            identity="daytime_close_and_torah_" + str(number),
+            identity=scope_identity,
         )
-        after = instruction.get("source_placement") == "after"
         if marker:
             if len(marker) != 1:
                 raise ValueError("Junction requires unique branch")
@@ -457,7 +472,7 @@ def service_document(recipe, lang):
                 closers = root.xpath(
                     "//j:endConditional[@target=$target]",
                     namespaces=NS,
-                    target="#daytime_close_and_torah_" + str(number),
+                    target="#" + scope_identity,
                 )
                 if len(closers) != 1:
                     raise ValueError("Junction after branch requires exact closer")
@@ -466,12 +481,17 @@ def service_document(recipe, lang):
                 insertion = marker[0]
         else:
             insertion = row
+        anchor = insertion
+        if after:
+            insertion = junction_after_nodes.get(anchor, anchor)
         for node in instruction_nodes(instruction):
             if after:
                 insertion.addnext(node)
                 insertion = node
             else:
                 insertion.addprevious(node)
+        if after:
+            junction_after_nodes[anchor] = insertion
     for number, item in enumerate(r["order"]):
         if item["key"] not in [
             "priestly_blessing_responses",

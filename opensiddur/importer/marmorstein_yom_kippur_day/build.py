@@ -3,6 +3,9 @@
 import argparse
 import hashlib
 import json
+import shutil
+import tempfile
+from copy import copy
 from pathlib import Path
 
 from lxml import etree
@@ -166,6 +169,63 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
+    batch = source / "batches/musaf_opening_s324_s379"
+    if not (batch / "encoding_recipe.json").exists():
+        return _build(args)
+    from .continuation import approved_recipe
+
+    # Later receipts must not fail after earlier stages replace a consolidated index.
+    approved_recipe(batch)
+    with tempfile.TemporaryDirectory(prefix="opensiddur-daytime-build-") as temporary:
+        staged = copy(args)
+        staged.project_directory = Path(temporary)
+        originals = {}
+        for project in PROJECTS.values():
+            current = args.project_directory / project
+            if current.exists():
+                copied = staged.project_directory / project
+                shutil.copytree(current, copied)
+                for path in copied.glob("*.xml"):
+                    originals[project, path.name] = path.read_bytes()
+        _build(staged)
+        # Every generated file was validated in the private build. Promote only
+        # after all stages succeed; preserve unrelated files in the destination.
+        candidates = [
+            candidate
+            for project in PROJECTS.values()
+            for candidate in (staged.project_directory / project).glob("*.xml")
+        ]
+        promotions = []
+        for candidate in sorted(
+            candidates, key=lambda path: (path.name == "index.xml", str(path))
+        ):
+            old = originals.get((candidate.parent.name, candidate.name))
+            data = candidate.read_bytes()
+            if old == data:
+                continue
+            target = args.project_directory / candidate.parent.name / candidate.name
+            current = target.read_bytes() if target.exists() else None
+            if current != old:
+                raise ValueError("Project changed during staged build: " + str(target))
+            promotions.append((candidate, target, data))
+        for candidate, target, data in promotions:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                dir=target.parent, delete=False
+            ) as pending:
+                pending_path = Path(pending.name)
+                try:
+                    pending.write(data)
+                    pending.flush()
+                    shutil.copymode(candidate, pending_path)
+                    pending_path.replace(target)
+                finally:
+                    pending_path.unlink(missing_ok=True)
+    return 0
+
+
+def _build(args):
+    source = args.source_root / BOOK
     from .repetition_before_selichot import preflight_existing_printings
 
     preflight_existing_printings(source, args.project_directory)
@@ -263,6 +323,17 @@ def main(argv=None):
         from .shacharit_close import main as build_shacharit_close
 
         build_shacharit_close(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+    if (source / "batches/musaf_opening_s324_s379/encoding_recipe.json").exists():
+        from .musaf_opening import main as build_musaf_opening
+
+        build_musaf_opening(
             [
                 "--source-root",
                 str(args.source_root),

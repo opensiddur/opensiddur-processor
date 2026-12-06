@@ -87,6 +87,32 @@ class TestStructuredFragments(unittest.TestCase):
             "https://scan.example/leaf6", quoted.find(T + "pb").get("facs")
         )
 
+    def test_subverse_quotation_keeps_its_actual_biblical_chapter(self):
+        parent = etree.Element(T + "p")
+        reference = "urn:x-opensiddur:text:bible:exodus/19/19/vayehi_qol"
+        structured_fragment(
+            parent,
+            "quoted",
+            [
+                {
+                    "kind": "quote",
+                    "text": "quoted",
+                    "source_reference": reference,
+                    "chapter_corresp": ROOT_URN + "/test/chapter",
+                    "source_reference_corresp": ROOT_URN + "/test/verse",
+                }
+            ],
+            "en",
+            "subverse",
+        )
+        self.assertEqual(reference, parent[0].get("source"))
+        self.assertEqual(
+            "urn:x-opensiddur:text:bible:exodus/19",
+            parent.xpath(".//tei:milestone[@unit='chapter'][@corresp]", namespaces=NS)[
+                0
+            ].get("source"),
+        )
+
     def test_repeated_and_overlapping_literals_require_exact_coordinates(self):
         for text, printed in [("אב אב", "אב"), ("aaa", "aa")]:
             with (
