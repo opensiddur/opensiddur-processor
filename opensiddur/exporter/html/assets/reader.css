@@ -60,6 +60,19 @@ p { hyphens: auto; }
 .np { display: block; }
 span:is(.div, .lg, .list, .item, .label, .head, .doc-title) { display: block; }
 .l { padding-inline-start: 1.5em; text-indent: -1.5em; }
+/* A transcluded group inside an already arranged recitation line contributes
+   inline words. Its source containers must not separate a role label from them. */
+.l .lg, .l .tr .div { display: inline; margin: 0; }
+.l .lg .l { padding-inline-start: 0; text-indent: 0; }
+/* A single source paragraph can share its caller's paragraph and speaker label.
+   A compiled range can end with an empty paragraph after its closing milestone. */
+p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty:last-child),
+p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty:last-child) > span.np {
+  display: inline;
+  margin: 0;
+  text-indent: 0;
+}
+
 .head { margin: 1.6em 0 0.6em; text-align: center; }
 
 .title-page { text-align: center; margin: 3rem 0; }
@@ -402,3 +415,8 @@ body.os-viewing-horizontal { padding-bottom: calc(50vh + 1rem); }
     * var(--os-rend-scale, 1)
   );
 }
+
+/* A source link is shown only at a change in the visible reading stream. */
+.scan-link-repeat { display: none !important; }
+
+html:not([data-scan-live]) [data-scan-default-repeat] { display: none !important; }

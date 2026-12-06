@@ -73,6 +73,7 @@ from opensiddur.exporter.linear import (
     ConditionalScope,
     ConditionalSettingEntry,
     LinearData,
+    Undefined,
     get_linear_data,
     reset_linear_data,
 )
@@ -155,6 +156,45 @@ def transclusion_type_of(element: ElementBase) -> str:
 
 class UnresolvedTarget(ValueError):
     """A transclusion target that no project in the priority list carries."""
+
+
+#: On a retained j:conditional that print would have left out: its scoped id, so that the
+#: values print used can be pinned on it if its text cannot be compiled. Electronic only;
+#: settle_unavailable_scopes removes it.
+P_PRINT_EXCLUDED = f"{{{PROCESSING_NAMESPACE}}}print-excluded"
+#: On the p:transclude left by a transclusion that could not be resolved inside such a scope.
+P_UNAVAILABLE = f"{{{PROCESSING_NAMESPACE}}}unavailable"
+P_PINNED = f"{{{PROCESSING_NAMESPACE}}}pinned"
+
+
+class _AsPrinted:
+    """The settings as print would have them, as far as the compile can tell. An electronic
+    compile leaves the reader's features undecided; print decides them from the settings file
+    and the static defaults.
+
+    A reader's feature that a derivation writes (the reading cycle, from the triennial year;
+    the quorum, from the minyan) is unknown unless declared outright: print would have derived
+    it from inputs the electronic compile deferred, and an unknown value never decides a
+    condition false.
+    """
+
+    def __init__(self, processor):
+        self._processor = processor
+
+    def get_active_setting(self, fs_type: str, feature_name: str):
+        entry = self._processor.get_active_setting_entry(fs_type, feature_name)
+        if not is_reader_supplied(fs_type) or (
+            entry is not None and entry.source == "declared"
+        ):
+            return entry.value if entry is not None else None
+        declared = self._processor.linear_data.reader_declarations
+        if (fs_type, feature_name) in declared:
+            return declared[(fs_type, feature_name)]
+        if fs_type in DERIVED_FS_TYPES:
+            return None
+        if entry is not None and entry.source == "derived":
+            return entry.value
+        return STATIC_DEFAULTS.get(fs_type, {}).get(feature_name)
 
 
 class _TheDay:
@@ -519,7 +559,15 @@ class CompilerProcessor:
                 processing_element.set("targetEnd", target_end)
             processing_element.set("type", transclusion_type)
 
-            transclude_range = self._get_start_and_end_from_ranges(target, target_end)
+            try:
+                transclude_range = self._get_start_and_end_from_ranges(
+                    target, target_end
+                )
+            except UnresolvedTarget as error:
+                if not self._settle_unavailable_scope(error):
+                    raise
+                processing_element.set(P_UNAVAILABLE, "true")
+                return processing_element
 
             # Parallel trigger: delegate to subclass if parallel projects are configured
             if (
@@ -687,7 +735,12 @@ class CompilerProcessor:
             # For commentary/editorial notes, select all annotations for corresp or xml_id
             # May be standoff annotation, or inline.
             references = self._refdb.get_references_to(
-                corresp, xml_id, project, file_name, element_tag=f"{{{TEI_NS}}}note"
+                corresp,
+                xml_id,
+                project,
+                file_name,
+                element_tag=f"{{{TEI_NS}}}note",
+                target_project=self.project,
             )
             note_references = [
                 r
@@ -981,6 +1034,60 @@ class CompilerProcessor:
             holder = etree.SubElement(retained, f"{{{PROCESSING_NAMESPACE}}}pinned")
             holder.text = json.dumps(pinned, ensure_ascii=False, sort_keys=True)
 
+    def _print_excluded_pins(self, node) -> dict[str, dict[str, Any]] | None:
+        """For a condition print would decide false, the reader's features it reads, with the
+        values print would give them, as p:pinned JSON; None for any other condition.
+
+        Pinned, they decide the condition false on the reader's device too, whatever else it
+        knows: a condition false while some of its features are undefined is false for any
+        value they take.
+        """
+        as_printed = _AsPrinted(self)
+        if evaluate_condition(node, as_printed) != TriState.FALSE:
+            return None
+        pins: dict[str, dict[str, Any]] = {}
+        for fs_type, feature_name in sorted(condition_features(node)):
+            if is_reader_supplied(fs_type):
+                value = as_printed.get_active_setting(fs_type, feature_name)
+                pins.setdefault(fs_type, {})[feature_name] = value_to_json(
+                    Undefined if value is None else value
+                )
+        return pins or None
+
+    def _settle_unavailable_scope(self, error: UnresolvedTarget) -> bool:
+        """Leave out the rest of the innermost open scope that print would have left out.
+
+        An electronic book leaves the reader's features undecided, and so keeps every passage
+        that turns on them -- including one the settings file leaves out, whose text the
+        priority list need not reach (a preface in a project the volume does not use). Print
+        would have compiled without it, and so does the electronic book: the scope is pinned to
+        the values print used (settle_unavailable_scopes), so that the reader's device leaves it
+        out too, and its settings panel offers nothing that would bring it back.
+
+        False if no open scope is one print would have left out: the target is then missing
+        from the book as print would have it, and the compile fails as print's would. False,
+        too, inside a parallel column, which resolves against its own projects only: its
+        failure falls back to the primary text's transclusion (_transclude_parallel), and must
+        not decide anything about the scopes around it.
+        """
+        if self._in_parallel_compilation:
+            return False
+        for scope in reversed(self.linear_data.conditional_scope_stack):
+            if scope.print_excluded_pins is None:
+                continue
+            logger.warning(
+                "%s; leaving out the rest of the conditional %s, which the settings file "
+                "leaves out",
+                error,
+                scope.scoped_id,
+            )
+            scope.unavailable = True
+            self.linear_data.unavailable_scopes[scope.scoped_id] = (
+                scope.print_excluded_pins
+            )
+            return True
+        return False
+
     def _copy_element_subtree(self, element: ElementBase) -> ElementBase:
         """Deep-copy an element subtree for retained conditional markers.
 
@@ -1005,7 +1112,7 @@ class CompilerProcessor:
 
     def _should_skip_conditional_content(self) -> bool:
         return any(
-            scope.result == TriState.FALSE.value
+            scope.result == TriState.FALSE.value or scope.unavailable
             for scope in self.linear_data.conditional_scope_stack
         )
 
@@ -1333,6 +1440,12 @@ class CompilerProcessor:
                 return True, None
             if result == TriState.UNDEFINED:
                 retained = self._copy_element_subtree(element)
+                scope = self.linear_data.conditional_scope_stack[-1]
+                scope.retained = True
+                if self.linear_data.defer_reader_settings and not day_gate:
+                    scope.print_excluded_pins = self._print_excluded_pins(node)
+                    if scope.print_excluded_pins is not None:
+                        retained.set(P_PRINT_EXCLUDED, scoped_id)
                 # The conditional's note may hold markers of its own (a printing's label,
                 # conditional on the printing): their ids are rewritten as the conditional's
                 # is, below, so that a text transcluded twice does not repeat them.
@@ -1373,10 +1486,9 @@ class CompilerProcessor:
             scope = self._pop_conditional_scope(scoped_id)
             if scope.result == TriState.FALSE.value:
                 self._omitted_conditional_end = element
-            if (
-                scope.result == TriState.UNDEFINED.value
-                and not self._should_skip_conditional_content()
-            ):
+            # The closer of every opener that went into the output, even one whose scope's
+            # text was cut short (_settle_unavailable_scope), so that the markers pair.
+            if scope.result == TriState.UNDEFINED.value and scope.retained:
                 return True, self._copy_element_subtree(element)
             return True, None
 
@@ -1683,6 +1795,35 @@ def join_split_paragraphs(root) -> None:
                 following = element.getnext()
 
 
+def settle_unavailable_scopes(root, linear_data) -> None:
+    """Pin the values print used on the scopes whose text could not be compiled, and remove
+    what is left of that text's transclusions (CompilerProcessor._settle_unavailable_scope).
+
+    Before drop_empty_scopes: a scope left with nothing in it goes altogether.
+    """
+    for opener in root.iter(J_CONDITIONAL):
+        scoped_id = opener.attrib.pop(P_PRINT_EXCLUDED, None)
+        pins = linear_data.unavailable_scopes.get(scoped_id)
+        if pins is None:
+            continue
+        holder = opener.find(P_PINNED)
+        if holder is None:
+            holder = etree.SubElement(opener, P_PINNED)
+        merged = json.loads(holder.text) if holder.text else {}
+        for fs_type, features in pins.items():
+            merged.setdefault(fs_type, {}).update(features)
+        holder.text = json.dumps(merged, ensure_ascii=False, sort_keys=True)
+    for element in list(root.iter(f"{{{PROCESSING_NAMESPACE}}}transclude")):
+        if element.get(P_UNAVAILABLE) == "true":
+            parent = element.getparent()
+            previous = element.getprevious()
+            if previous is None:
+                parent.text = (parent.text or "") + (element.tail or "")
+            else:
+                previous.tail = (previous.tail or "") + (element.tail or "")
+            parent.remove(element)
+
+
 def drop_empty_scopes(root) -> None:
     """Remove a conditional that governs nothing.
 
@@ -1868,6 +2009,7 @@ def main(argv: list[str] | None = None):  # pragma: no cover
     if not compiled:
         raise ValueError(f"{args.project}/{args.file_name} compiled to nothing")
     result = compiled[0]
+    settle_unavailable_scopes(result, linear_data)
     drop_empty_scopes(result)
     close_up_whitespace(result)
     join_split_paragraphs(result)

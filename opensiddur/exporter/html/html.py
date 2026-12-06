@@ -131,6 +131,61 @@ def expression_states(
     ]
 
 
+def default_scan_links(main: str, condition_css: str) -> str:
+    """Mark repeats on the no-script route without removing live-reader candidates."""
+    tree = etree.HTML(main)
+    classes = {}
+    for node in tree.iter():
+        for name in node.get("class", "").split():
+            classes.setdefault(name, set()).add(node)
+
+    def matching(compound):
+        groups = [
+            classes.get(name, set()) for name in compound.removeprefix(".").split(".")
+        ]
+        return set.intersection(*groups)
+
+    hidden = set()
+    for rule in condition_css.split("{display:none}")[:-1]:
+        for selector in rule.strip().split(","):
+            # The selector grammar is owned by scope_css, not arbitrary book CSS.
+            if " > " in selector:
+                parent, child = selector.split(" > ")
+                parents = matching(parent)
+                hidden.update(n for n in matching(child) if n.getparent() in parents)
+            elif " " in selector:
+                ancestor, child = selector.split(" ")
+                ancestors = matching(ancestor)
+                hidden.update(
+                    n
+                    for n in matching(child)
+                    if any(a in ancestors for a in n.iterancestors())
+                )
+            else:
+                hidden.update(matching(selector))
+    repeats = set()
+    pages = {}
+    for index, link in enumerate(tree.xpath("//a[@data-scan-lane]")):
+        if any(n in hidden for n in [link, *link.iterancestors()]):
+            continue
+        lane, page = link.get("data-scan-lane"), link.get("href")
+        if pages.get(lane) == page:
+            repeats.add(index)
+        pages[lane] = page
+    ordinal = -1
+
+    def mark(match):
+        nonlocal ordinal
+        ordinal += 1
+        return (
+            match[0][:-1] + ' data-scan-default-repeat="true">'
+            if ordinal in repeats
+            else match[0]
+        )
+
+    return re.sub(r'<a\b[^>]*\bdata-scan-lane="[^"]*"[^>]*>', mark, main)
+
+
 def scope_css(book: BookConditions, states: list[TriState]) -> str:
     """The rules that show and hide the book's scopes. condition.js's scopeCss writes the same
     rules on the device; a test holds the two to it."""
@@ -151,6 +206,15 @@ def scope_css(book: BookConditions, states: list[TriState]) -> str:
             for scopes in sets
         ):
             hidden.append(f".r{number}")
+    for number, occurrences in enumerate(book.marker_rows):
+        if not any(
+            states[book.scopes[item["cid"]]] == TriState.UNDEFINED
+            and all(
+                states[book.scopes[cid]] != TriState.FALSE for cid in item["scopes"]
+            )
+            for item in occurrences
+        ):
+            hidden.append(f".mr{number}")
     for number, destinations in enumerate(book.optional_references):
         if not all(
             any(
@@ -711,6 +775,7 @@ def book_json(
         "sections": book.sections,
         "optionalReferences": book.optional_references,
         "rows": book.rows,
+        "markerRows": book.marker_rows,
         "calendarScopes": calendar,
         # Only a book with passages that turn on the day needs places to work it out at.
         "places": read_places() if calendar else [],
@@ -802,6 +867,8 @@ def build_book(
     main, editions = split_colophons(main)
     defaults = book_defaults(settings)
     title = book_title(root, settings)
+    default_conditions = scope_css(book, expression_states(book, defaults))
+    main = default_scan_links(main, default_conditions)
 
     replacements = {
         "@@GENERATOR@@": html.escape(generator()),
@@ -811,7 +878,7 @@ def build_book(
             + typography_css(typography),
             "</style",
         ),
-        "@@DEFAULT_CONDITIONS@@": scope_css(book, expression_states(book, defaults)),
+        "@@DEFAULT_CONDITIONS@@": default_conditions,
         "@@MAIN@@": main,
         "@@ABOUT@@": about_html(
             title, compiled_file, project_directory, settings.distribution, editions
@@ -831,6 +898,9 @@ def build_book(
         ),
         "@@CONDITION_JS@@": _inline(
             (ASSETS / "condition.js").read_text(encoding="utf-8"), "</script"
+        ),
+        "@@SCAN_LINKS_JS@@": _inline(
+            (ASSETS / "scan_links.js").read_text(encoding="utf-8"), "</script"
         ),
         "@@READER_JS@@": _inline(
             (ASSETS / "reader.js").read_text(encoding="utf-8"), "</script"

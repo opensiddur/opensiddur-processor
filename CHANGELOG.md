@@ -10,10 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **A settings check before compiling.** `python -m opensiddur.exporter.check_book SETTINGS.yaml`
   reports every transclusion the compile would fail on, without compiling. It reports the project
-  that carries a missing text, to add to `priority.transclusion`, and, for a printed book, the
-  paratext feature that leaves it out. A machine-readable copy is written with `--json`. The
+  that carries a missing text, to add to `priority.transclusion`, and the paratext feature that
+  leaves it out. A machine-readable copy is written with `--json`. The
   builder runs it before each build, so that a build fails with a readable reason, not a
   traceback.
+
+### Fixed
+- **An electronic book compiles wherever print does.** The electronic compile leaves the
+  reader's settings undecided, so it kept passages the settings file leaves out, and failed
+  when one transcluded a text the volume's priority list does not reach (Birnbaum's Hebrew
+  volume with `opensiddur:paratext/include: false` and no English project). Such a passage is
+  now left out, and pinned to the values print used: the reader's device leaves it out too, and
+  the settings panel does not offer a setting that would bring back nothing. A passage print
+  would keep still fails, as it does in print.
 
 ### Changed
 - The code is formatted with `ruff format`, and CI checks the formatting. The formatting commit

@@ -1454,6 +1454,24 @@ class TestReferenceDatabaseReferences(unittest.TestCase):
         element_types = {r.element_type for r in results}
         self.assertEqual(element_types, {"type1", "type2"})
 
+    def test_target_edition_is_distinct_from_annotation_project(self):
+        target = "urn:x-opensiddur:test:target"
+        for suffix, name in [("", "bare"), ("@text-a", "a"), ("@text-b", "b")]:
+            note = self._create_first_standoff_note(target + suffix)
+            self.db.add_reference("commentary", name + ".xml", note)
+        selected = self.db.get_references_to(
+            urn=target,
+            target_project="text-a",
+            element_tag="{http://www.tei-c.org/ns/1.0}note",
+        )
+        self.assertEqual({r.file_name for r in selected}, {"bare.xml", "a.xml"})
+        self.assertEqual({r.project for r in selected}, {"commentary"})
+        self.assertEqual(len(self.db.get_references_to(urn=target)), 1)
+        self.assertEqual(
+            [r.file_name for r in self.db.get_references_to(urn=target + "@text-b")],
+            ["b.xml"],
+        )
+
     def test_reference_tag_filter_keeps_notes_and_excludes_transclusions(self):
         target = "urn:x-opensiddur:test:target"
         root = etree.Element("root")
@@ -1770,6 +1788,40 @@ class TestMilestoneScoping(unittest.TestCase):
         end_path, _ = find_end_of_mapping(milestone)
         return end_path
 
+    def test_prayer_part_keeps_a_shorter_canonical_biblical_quotation(self):
+        part, _chapter, _verse, _following_part = self._document(
+            (
+                "prayer-part",
+                "1",
+                "urn:x-opensiddur:text:poem:example/performance/first",
+            ),
+            ("chapter", "22", "urn:x-opensiddur:text:bible:psalms/22"),
+            ("verse", "4", "urn:x-opensiddur:text:bible:psalms/22/4"),
+            (
+                "prayer-part",
+                "2",
+                "urn:x-opensiddur:text:poem:example/performance/second",
+            ),
+        )
+        self.assertTrue(self._scope_end(part).endswith("seg[3]"))
+
+    def test_stanza_keeps_its_parts_and_scripture(self):
+        stanza, _part, _chapter, _verse, _next_stanza = self._document(
+            ("stanza", "1", "urn:x-opensiddur:text:poem:example/1"),
+            ("prayer-part", "1", "urn:x-opensiddur:text:poem:example/1/response"),
+            ("chapter", "22", "urn:x-opensiddur:text:bible:psalms/22"),
+            ("verse", "4", "urn:x-opensiddur:text:bible:psalms/22/4"),
+            ("stanza", "2", "urn:x-opensiddur:text:poem:example/2"),
+        )
+        self.assertTrue(self._scope_end(stanza).endswith("seg[4]"))
+
+    def test_next_named_stanza_ends_a_prayer_part(self):
+        part, _next_stanza = self._document(
+            ("prayer-part", "1", "urn:x-opensiddur:text:poem:example/1/response"),
+            ("stanza", "2", "urn:x-opensiddur:text:poem:example/2"),
+        )
+        self.assertTrue(self._scope_end(part).endswith("seg[1]"))
+
     def test_verse_ends_at_next_verse(self):
         verse1, _verse2 = self._document(
             ("verse", "1", "urn:x-opensiddur:text:bible:genesis/1/1"),
@@ -1973,8 +2025,8 @@ class TestMilestoneScoping(unittest.TestCase):
     def test_unknown_unit_falls_back_to_urn_depth(self):
         """A unit absent from the containment table still terminates by URN depth."""
         first, _second = self._document(
-            ("stanza", "1", "urn:x-opensiddur:text:poem:example/1"),
-            ("stanza", "2", "urn:x-opensiddur:text:poem:example/2"),
+            ("custom-stanza", "1", "urn:x-opensiddur:text:poem:example/1"),
+            ("custom-section", "2", "urn:x-opensiddur:text:poem:example/2"),
         )
         self.assertTrue(self._scope_end(first).endswith("seg[1]"))
 

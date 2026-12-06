@@ -564,7 +564,11 @@ its output.
 - `p:pinned` — inside a retained `j:conditional` of an electronic compile, a JSON object of the
   settings decided at compile time that the condition reads -- and, where it reads anything
   derived, that any derivation reads (`derivation_graph.READ_FEATURES`) -- for the reader's
-  device. A fixed static default is not pinned: the device puts it in place itself.
+  device. A fixed static default is not pinned: the device puts it in place itself. A scope
+  print would have left out, whose text includes a transclusion the priority list cannot
+  resolve, is also pinned to the values print used for the reader's features its condition
+  reads, so that the device decides it false; the rest of its text, from the transclusion on,
+  is left out (`CompilerProcessor._settle_unavailable_scope`, `settle_unavailable_scopes`).
 
 **Processing attributes**
 - `@p:project`, `@p:file_name` — on content that came from a file other than its parent's:

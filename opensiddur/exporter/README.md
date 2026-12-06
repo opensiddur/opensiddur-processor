@@ -64,6 +64,11 @@ or `python -m opensiddur.exporter.books --format html` for the books in the sett
   declarations and the static defaults, so their conditions stay undecided.
 - Each undecided conditional records in `p:pinned` the values the compile did know for its
   condition: what the document declared there, and what was derived from it.
+- A passage print would leave out whose text the priority list cannot reach (front matter in a
+  project the volume does not use, under `opensiddur:paratext/include: false`) is left out, not
+  an error: its conditional is pinned to the values print used, so the device leaves it out and
+  the settings panel offers nothing that would bring it back. A passage print would keep fails,
+  as in print.
 - The settings file's declarations become the book's defaults. Read without scripts, the
   page shows exactly what the PDF of the same settings file shows.
 - Calendar settings are answered on the device: see below.
@@ -259,8 +264,8 @@ It walks every transclusion the compile would resolve, by the compiler's own mea
 
 It reports every transclusion that would stop the compile, not just the first. Where it can, it
 gives a remedy: the project carrying the text, to add to `priority.transclusion`, or a paratext
-feature whose falsity leaves it out. An electronic book leaves paratext and variants to its
-reader, so the paratext remedy is offered only when the check covers print alone.
+feature whose falsity leaves it out. An electronic book leaves out what print leaves out and
+cannot contain, as its compile does, so that remedy serves both destinations.
 
 The destinations checked are those the book's `formats` need, or each `--destination` given.
 The report goes to standard output, and the exit status is 2 if there is an error. Parallel

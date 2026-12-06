@@ -2387,7 +2387,12 @@ class TestCompilerProcessorAnnotations(unittest.TestCase):
 
         # make sure refdb was called with the correct arguments
         self.refdb.get_references_to.assert_called_once_with(
-            urn, None, None, None, element_tag="{http://www.tei-c.org/ns/1.0}note"
+            urn,
+            None,
+            None,
+            None,
+            element_tag="{http://www.tei-c.org/ns/1.0}note",
+            target_project=project,
         )
 
         # Find the note element
@@ -2458,6 +2463,7 @@ class TestCompilerProcessorAnnotations(unittest.TestCase):
             project,
             file_name,
             element_tag="{http://www.tei-c.org/ns/1.0}note",
+            target_project=project,
         )
 
         # Find the new note element

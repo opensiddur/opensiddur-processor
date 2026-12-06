@@ -394,7 +394,7 @@
     </xsl:template>
 
     <xsl:template match="tei:pb[@p:scan-link = 'true'][$scan-links != 'none']" priority="1">
-        <a href="{@facs}" data-n="{@n}" title="{$scan-link-label} {@n}"
+        <a href="{@facs}" data-n="{@n}" data-scan-lane="{@p:scan-lane}" title="{$scan-link-label} {@n}"
            aria-label="{$scan-link-label} {@n}" target="_blank" rel="noopener">
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class"
@@ -683,7 +683,7 @@
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class"
                                 select="('par', @column-order ! concat('par-', .),
-                                         @p:row ! concat('r', .))"/>
+                                         @p:row ! concat('r', .), @p:marker-row ! concat('mr', .))"/>
             </xsl:call-template>
             <xsl:apply-templates/>
         </div>

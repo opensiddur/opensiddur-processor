@@ -47,6 +47,22 @@ def _paratext(content: str, xml_id: str = "gate") -> str:
     )
 
 
+OPTION = "urn:x-opensiddur:condition:test/x"
+
+
+def _variant_book() -> str:
+    """A transclusion in a wording that print leaves out and an electronic book keeps."""
+    return (
+        "<tei:p><tei:choice>"
+        f'<j:option corresp="{OPTION}">{_transclude("missing")}</j:option>'
+        '<j:option corresp="urn:x-opensiddur:condition:test/y">words</j:option>'
+        "</tei:choice></tei:p>"
+    )
+
+
+OPTION_OFF = {"opensiddur:variant": {"urn:x-opensiddur:condition:test/x": False}}
+
+
 class _Projects(unittest.TestCase):
     """Synthetic projects, a settings file and a reference database built from them."""
 
@@ -145,32 +161,34 @@ class CheckBookTest(_Projects):
         )
         self.assertEqual(self.check(settings, destinations=("print",)), [])
 
-    def test_an_electronic_book_resolves_what_its_reader_may_turn_on(self):
+    def test_an_electronic_book_leaves_out_what_print_leaves_out(self):
+        # The compiler settles the scope (_settle_unavailable_scope): no failure in either.
         self.write("book", "index.xml", _paratext(_transclude("front")))
         self.write("other", "front.xml", _text("front"))
         settings = self.settings(
             ["book"], declarations={"opensiddur:paratext": {"include": False}}
         )
-        problems = self.check(settings)
-        self.assertEqual(len(problems), 1)
-        self.assertEqual(problems[0].destinations, ["electronic"])
-        self.assertEqual(problems[0].leave_out, [])
+        self.assertEqual(self.check(settings), [])
 
-    def test_paratext_can_be_left_out_of_a_printed_book(self):
-        self.write("book", "index.xml", _paratext(_transclude("front")))
+    def test_the_rest_of_a_settled_scope_is_not_walked(self):
+        self.write(
+            "book",
+            "index.xml",
+            _paratext(_transclude("front") + _transclude("nowhere")),
+        )
         self.write("other", "front.xml", _text("front"))
-        problems = self.check(self.settings(["book"]), destinations=("print",))
-        self.assertEqual(problems[0].leave_out, ["opensiddur:paratext/include"])
-        self.assertIn("opensiddur:paratext/include: false", problems[0].fix)
+        settings = self.settings(
+            ["book"], declarations={"opensiddur:paratext": {"include": False}}
+        )
+        self.assertEqual(self.check(settings, destinations=("electronic",)), [])
 
-    def test_leaving_paratext_out_is_no_remedy_where_the_electronic_book_is_made_too(
-        self,
-    ):
+    def test_paratext_can_be_left_out(self):
         self.write("book", "index.xml", _paratext(_transclude("front")))
         self.write("other", "front.xml", _text("front"))
         problems = self.check(self.settings(["book"]))
-        self.assertEqual(problems[0].leave_out, [])
-        self.assertNotIn("paratext", problems[0].fix)
+        self.assertEqual(problems[0].destinations, ["print", "electronic"])
+        self.assertEqual(problems[0].leave_out, ["opensiddur:paratext/include"])
+        self.assertIn("opensiddur:paratext/include: false", problems[0].fix)
 
     def test_leaving_paratext_out_is_offered_only_if_it_covers_every_place(self):
         self.write(
@@ -377,13 +395,9 @@ class CheckBookTest(_Projects):
         self.assertEqual([p.code for p in problems], ["transclusion-error"])
 
     def test_the_books_formats_choose_the_destinations(self):
-        self.write("book", "index.xml", _paratext(_transclude("front")))
-        self.write("other", "front.xml", _text("front"))
-        settings = self.settings(
-            ["book"],
-            declarations={"opensiddur:paratext": {"include": False}},
-            formats=["pdf"],
-        )
+        self.write("book", "index.xml", _variant_book())
+        self.write("other", "missing.xml", _text("missing"))
+        settings = self.settings(["book"], declarations=OPTION_OFF, formats=["pdf"])
         db = ReferenceDatabase(self.db_path)
         try:
             db.sync_projects(self.projects)
@@ -438,10 +452,18 @@ class ReportAndCliTest(_Projects):
         self.assertTrue(report.rstrip().endswith("2 errors, 0 warnings."))
 
     def test_report_says_when_a_problem_is_in_one_destination_only(self):
-        self.write("book", "index.xml", _paratext(_transclude("front")))
-        self.write("other", "front.xml", _text("front"))
+        option = "urn:x-opensiddur:condition:test/x"
+        self.write(
+            "book",
+            "index.xml",
+            "<tei:p><tei:choice>"
+            f'<j:option corresp="{option}">{_transclude("missing")}</j:option>'
+            '<j:option corresp="urn:x-opensiddur:condition:test/y">words</j:option>'
+            "</tei:choice></tei:p>",
+        )
+        self.write("other", "missing.xml", _text("missing"))
         settings = self.settings(
-            ["book"], declarations={"opensiddur:paratext": {"include": False}}
+            ["book"], declarations={"opensiddur:variant": {option: False}}
         )
         report = format_report(self.check(settings), settings)
         self.assertIn("Only in the electronic compile.", report)
@@ -491,13 +513,13 @@ class ReportAndCliTest(_Projects):
         self.assertEqual(status, 0)
 
     def test_cli_checks_only_the_destinations_named(self):
-        self.write("book", "index.xml", _paratext(_transclude("front")))
-        self.write("other", "front.xml", _text("front"))
-        settings = self.settings(
-            ["book"], declarations={"opensiddur:paratext": {"include": False}}
-        )
+        self.write("book", "index.xml", _variant_book())
+        self.write("other", "missing.xml", _text("missing"))
+        settings = self.settings(["book"], declarations=OPTION_OFF)
         status, _ = self.run_main(str(settings), "--destination", "print")
         self.assertEqual(status, 0)
+        status, _ = self.run_main(str(settings), "--destination", "electronic")
+        self.assertEqual(status, 2)
 
 
 if __name__ == "__main__":

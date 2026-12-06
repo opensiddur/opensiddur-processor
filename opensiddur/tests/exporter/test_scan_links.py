@@ -331,6 +331,7 @@ class TestMovingUpToTheWords(unittest.TestCase):
         mark_scan_links(root)
         pb = root.find(f".//{TEI}pb")
         del pb.attrib[SCAN_LINK]
+        del pb.attrib[f"{{{PROCESSING_NAMESPACE}}}scan-lane"]
         self.assertEqual(before, etree.tostring(root.find(f".//{TEI}p")))
 
     def test_a_break_skips_a_rubric_of_its_own(self):
@@ -984,3 +985,48 @@ class TestPageChanges(unittest.TestCase):
             )
             mark_scan_links(result)
             self.assertEqual(_linked(result), ["1", "1"])
+
+
+class TestFixedPageSequence(unittest.TestCase):
+    def test_print_links_follow_only_emitted_candidates(self):
+        from opensiddur.exporter.tex.latex import resolve_scan_candidates
+
+        candidates = {
+            "0": ("he", "p298"),
+            "1": ("he", "p300"),
+            "2": ("he", "p300"),
+            "3": ("he", "p298"),
+        }
+        for optional, expected in [(r"\OSScanCandidate{1}", 3), ("", 3)]:
+            text = (
+                r"\OSScanCandidate{0}"
+                + optional
+                + r"\OSScanCandidate{2}\OSScanCandidate{3}"
+            )
+            result = resolve_scan_candidates(text, candidates)
+            self.assertEqual(result.count(r"\OSScanLink{"), expected)
+            self.assertNotIn("Candidate", result)
+
+    def test_lane_follows_primary_full_width_and_separates_other_editions(self):
+        def words(page, ed="1965"):
+            return "<tei:p>" + _pb(page, ed) + "words</tei:p>"
+
+        root = _tree(
+            '<p:transclude p:project="he">'
+            '<p:parallel><p:parallelItem role="primary" p:project="he">'
+            + words("1")
+            + "</p:parallelItem>"
+            '<p:parallelItem role="parallel" p:project="en">'
+            + words("1")
+            + "</p:parallelItem></p:parallel>"
+            + words("1")
+            + words("1", "1949")
+            + "</p:transclude>"
+        )
+        mark_scan_links(root)
+        lanes = [
+            n.get(f"{{{PROCESSING_NAMESPACE}}}scan-lane") for n in root.iter(f"{TEI}pb")
+        ]
+        self.assertEqual(lanes[0], lanes[2])
+        self.assertNotEqual(lanes[0], lanes[1])
+        self.assertNotEqual(lanes[0], lanes[3])

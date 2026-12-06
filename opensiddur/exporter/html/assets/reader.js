@@ -354,7 +354,12 @@
       if (liveStyle.textContent !== result.css) liveStyle.textContent = result.css;
       if (columns) page.setAttribute("data-columns", columns);
       else page.removeAttribute("data-columns");
+      defaultStyle.disabled = true;
+      if (window.OSScanLinks) window.OSScanLinks.refresh(document);
       keepInPlace(before, near);
+    } else {
+      defaultStyle.disabled = true;
+      if (window.OSScanLinks) window.OSScanLinks.refresh(document);
     }
     defaultStyle.disabled = true;
     applied = true;
@@ -1204,6 +1209,14 @@
   function settleOn(hash) {
     var target = destination(hash);
     if (!target) return;
+    // Opening counterparts can have different top edges. Keep their shared row
+    // below the toolbar; later headings and word anchors still use their own position.
+    if (target.matches("[data-heading-level]")) {
+      var row = target.closest(".par");
+      var primary = row && row.querySelector(".col-primary [data-heading-level]");
+      var parallel = row && row.querySelector(".col-parallel [data-heading-level]");
+      if (primary && parallel && (target === primary || target === parallel)) target = row;
+    }
     var run = ++settling, frames = 0, still = 0;
     target.scrollIntoView();
     var last = target.getBoundingClientRect().top;

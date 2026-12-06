@@ -44,6 +44,7 @@ page: the words are on the later page. Repeated links to the same source page ac
 paragraphs and transclusions are suppressed until that column changes source page.
 """
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -369,6 +370,7 @@ def _suppress_repeated_pages(root: etree.ElementBase) -> None:
             # role unset would give it a fresh page state whenever a translation
             # gap switches the layout between columns and full width.
             key = (*lane(node, column), _parse(node).edition)
+            node.set(f"{{{PROCESSING_NAMESPACE}}}scan-lane", json.dumps(key))
             page = node.get("facs")
             if states.get(key) == frozenset({page}):
                 del node.attrib[SCAN_LINK]

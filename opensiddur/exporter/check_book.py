@@ -370,7 +370,11 @@ class _Walk:
 
         try:
             resolved = processor._get_start_and_end_from_ranges(target, target_end)
-        except UnresolvedTarget:
+        except UnresolvedTarget as error:
+            # As the compile does: in an electronic book, a target missing from a scope print
+            # would leave out leaves out the rest of that scope, and is no failure.
+            if processor._settle_unavailable_scope(error):
+                return
             self._record(self._unresolved(processor, target, target_end), place)
             return
         except ValueError as exc:
@@ -497,8 +501,7 @@ class _Walk:
                 urn=target,
             )
         listed = ", ".join(priority)
-        # An electronic book leaves paratext to its reader, and resolves it regardless.
-        gates = self._paratext_gates() if self.destination == "print" else []
+        gates = self._paratext_gates()
         return BookProblem(
             severity="error",
             code="unresolved-transclusion",
