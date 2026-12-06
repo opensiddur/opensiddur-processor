@@ -63,7 +63,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans 1–323 of 703; 380 remain. Continue at scan 324.
+Current accepted coverage: physical scans1–379 of703;324 remain. Continue at scan380.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -265,3 +265,29 @@ preserve documentary wording and facsimile provenance. Exporter PR 374 resolves
 scan backlinks against visible page transitions. Production regeneration matches
 all 1,030 XML files; 826 earlier source files remain byte-identical, with only the
 two morning service spine appends. Merge processor dependencies before projects.
+
+
+## Accepted Musaf opening: scans324–379
+
+The cantor preparations, silent Musaf and opening repetition through the first
+Adir Adirenu are accepted, with all56 scans independently read and reviewed.
+The source question on scan362 is בִּבְדֽוּדֵי; no sic/corr is needed.
+All six source questions are resolved. Current evidence and checklist:
+`sources/marmorstein_yom_kippur_day/batches/musaf_opening_s324_s379/acceptance.json`.
+
+Pure works retain canonical ownership. Derived structural row renditions pair
+474 complete bilingual occurrences and two Hebrew-only occurrences, preserving
+716 semantic roles,182 printed directions/captions,11 variant notes and seven
+reprise links. Signed alternatives are apparatus notes; missing translations
+remain absent. Community endings and Shabbat passages have independent runtime
+checks with known true, false and unknown settings. The Al Chet alternatives
+join one shared refrain and common continuation. Unspecified communities stay
+explicitly labeled; do not assign their custom to all other communities.
+
+Eleven new works and105 complete stanza identities have separately reviewed
+ownership and extent; existing identities are reused elsewhere. The entire
+1302-file project pair reproduces the reviewed outputs, with all1028 earlier
+non-index XML files unchanged. Final Hebrew136-page and parallel312-page PDFs
+and desktop/mobile HTML have independent presentation approval. Earlier PDF
+prefixes of114 Hebrew and265 parallel pages are pixel-identical. This does not
+claim complete Musaf or an expanded daytime recitation route; next scan380.

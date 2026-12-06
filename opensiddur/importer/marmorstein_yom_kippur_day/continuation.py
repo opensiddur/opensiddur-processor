@@ -535,7 +535,15 @@ def condition_runs(order):
             while last + 1 < len(order):
                 following = order[last + 1]
                 if (
-                    following.get("conditions") != first["conditions"]
+                    any(
+                        instruction.get("source_placement") == "after"
+                        for instruction in order[last].get("junction_instructions", [])
+                    )
+                    or any(
+                        instruction.get("source_placement") != "after"
+                        for instruction in following.get("junction_instructions", [])
+                    )
+                    or following.get("conditions") != first["conditions"]
                     or following.get("group") != first.get("group")
                     or following.get("marked")
                     or following.get("condition_labels")
@@ -549,6 +557,15 @@ def condition_runs(order):
     return starts, ends
 
 
+def conditional_scope_prefix(service_urn):
+    """Use the same branch identity for rendering and adjacent directions."""
+    return (
+        "daytime_continuation"
+        if service_urn == SERVICE_URN
+        else "daytime_" + service_urn.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+    )
+
+
 def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     """Keep place-specific directions and choices around reusable source calls."""
     _validate_order(recipe)
@@ -560,11 +577,7 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
         lang, PROJECTS[lang], recipe["title"][lang], service_urn
     )
     section = element(body, "div", corresp=service_urn)
-    scope_prefix = (
-        "daytime_continuation"
-        if service_urn == SERVICE_URN
-        else "daytime_" + service_urn.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
-    )
+    scope_prefix = conditional_scope_prefix(service_urn)
     groups = {}
     scope_starts, scope_ends = condition_runs(recipe["order"])
     for number, item in enumerate(recipe["order"]):

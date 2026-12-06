@@ -26,6 +26,26 @@ witnesses they describe.
   individual readings in source evidence. Do not generalize a confirmed mark
   from one occurrence to other occurrences of the same word.
 
+## Documentary parallel row targets
+
+- Verify alignment in the actual compiled parallel output. Shared caller milestones
+  do not pair external calls whose target URNs differ between languages. A logical
+  bilingual row may contain several speaker parts in Hebrew and one English
+  translation. Give the complete documentary occurrence a shared row target;
+  retain its internal role changes and all genuine missing counterparts.
+- When deriving structural row renditions from verified pure-work files, preserve
+  exact words, page markers, quotation provenance, notes, conditions and credits.
+  Keep canonical work/stanza providers in the unchanged pure files; local row
+  targets identify only documentary occurrences. Record ordered source-part
+  membership, reject omissions/duplicates/reordering, remap local note IDs, and
+  send reprise links to anchors actually displayed by the row rendition. The
+  expanded compilation continues to use canonical edition-independent selectors.
+- A literal printed speaker caption need not define a globally substitutable
+  instruction wording. Keep its exact abbreviation/expansion as a local note and
+  the semantic role on the spoken words. Omit a shared role `@corresp` from the
+  caption when different printed forms (such as קו״ח and חו״ק) must remain distinct.
+  Check compiler warnings and the final captions, not only source XML.
+
 ## Inventory and documentary fidelity
 
 - Account for every physical scan page, including covers, blanks, front matter
@@ -833,3 +853,28 @@ and preserve the occurrence-specific evidence for both decisions.
   selection: a link inside an omitted instruction must not suppress a later body
   link. Keep edition and column histories separate, including full-width
   continuations, and preserve every documentary page marker in source XML.
+
+- End a reusable stanza before the following line's page marker and conditional
+  entry, rather than merely before its next prayer-part milestone. Check every
+  page event in the compiled range, including empty trailing markers; correct
+  words and word-bearing facsimiles alone do not exclude a later page leak.
+- Equivalent caller and source conditions must not print nested copies of the
+  same undecided delimiters. Inside a positive caller gate, a locally scoped
+  declaration may assert only the predicate that gate already entails, allowing
+  the source gate to resolve without removing its standalone behavior. Restore
+  the declaration at the gate's end and test true, false and unset states,
+  including unrelated conditions afterward and each printed language's marks.
+- Review every signed source variant, including those no reader asked about.
+  Keep independently optional phrases distinct from signed alternative readings.
+  Put signed alternatives in anchored apparatus and preserve the main reading;
+  do not leave an incidental second spelling among the recited prayer words.
+- Where competing orders share a full refrain, select one order and recite the
+  shared refrain and continuation once. Link a printed abbreviated reprise to
+  that displayed full occurrence. Retain a second physical translation printing
+  with its own provenance; collapse it in the service only with an explicit,
+  verified equivalence record, never by assuming that two translations agree.
+- Exact Bible projections must identify their enclosing chapter and verse before
+  a half-verse or named subverse, without claiming missing words. Verify each
+  continuation belongs to that same source identity; reject an explicitly
+  foreign-source paragraph even when it lacks a new correspondence marker.
+  Test the actual resolver and compiler across paragraph and page boundaries.
