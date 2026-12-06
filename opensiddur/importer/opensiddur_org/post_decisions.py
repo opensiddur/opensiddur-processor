@@ -49,6 +49,11 @@ class PostDecisions:
     essays: dict[int, str] = field(default_factory=dict)
     #: Post ID -> where its text is, for a post whose layout the rules cannot read.
     layouts: dict[int, Layout] = field(default_factory=dict)
+    #: Post ID -> an editor's profile slug -> the kind of work it credits: ``source`` (it made
+    #: a new document, credited in the source bibl) or ``digitization`` (part of digitising
+    #: one, credited in a respStmt). Translators and transcribers are never decided: see
+    #: ``contributors.py``.
+    credit_kinds: dict[int, dict[str, str]] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -72,7 +77,25 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
         },
         essays={int(k): str(v) for k, v in (data.get("essays") or {}).items()},
         layouts={int(k): _layout(v) for k, v in (data.get("layouts") or {}).items()},
+        credit_kinds={
+            int(post_id): {
+                str(slug): _credit_kind(kind) for slug, kind in kinds.items()
+            }
+            for post_id, kinds in (data.get("credit_kinds") or {}).items()
+        },
     )
+
+
+CREDIT_KINDS = ("source", "digitization")
+
+
+def _credit_kind(value: object) -> str:
+    kind = str(value)
+    if kind not in CREDIT_KINDS:
+        raise ValueError(
+            f"credit_kinds: {kind!r} is not one of {', '.join(CREDIT_KINDS)}"
+        )
+    return kind
 
 
 def _layout(data: dict) -> Layout:

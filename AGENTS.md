@@ -154,8 +154,14 @@ section of `specs/OPENSIDDUR_ORG_IMPORT.md` for credentials, artifacts and recov
 Licence decisions live in `opensiddur/importer/opensiddur_org/licence_decisions.yaml`; a licence or post not
 decided there is asked about, then recorded. A decision about one post lapses when a later export updates or
 relicenses it. Decisions about single posts that the spec's rules get wrong or leave open (out of scope, a column's
-language, what a post's colours mean, essays, where a post outside the site's tables keeps its text) live in `post_decisions.yaml`. `convert --emit-contributor-candidates` writes lines for
-unregistered contributors to `output/` for review; they are never registered automatically.
+language, what a post's colours mean, essays, where a post outside the site's tables keeps its text) live in `post_decisions.yaml`. `convert --register` registers the contributors a post
+credits (an `opensiddur.org` contributor URN claims only a profile on the site); without it,
+`--emit-contributor-candidates` writes their lines to `output/`. Where a credit goes depends on
+the work: a new document (authors, translators) in the source bibl, digitising one
+(transcription, naqdanut) in a header `respStmt`; editors are decided per post in
+`credit_kinds` in `post_decisions.yaml`. Profiles that are no agent (the Mesorah) are
+listed in `contributor_decisions.yaml` and credited with nothing; collectives and corporations
+are credited.
 
 **Import from Sefaria** (see `specs/SEFARIA_IMPORT.md`): the Metsudah linear volumes, a Hebrew and an
 English project per work. The works are listed in `opensiddur/importer/sefaria/works.yaml`; each work's

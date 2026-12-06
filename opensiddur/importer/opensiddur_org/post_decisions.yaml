@@ -87,3 +87,13 @@ colours:
   68328: {red: amendment}  # in the oldest manuscripts, completing the acrostic
   68472: {dodgerblue: quotation, red: quotation, magenta: quotation}
   69351: {dodgerblue: cantillation eikhah, red: cantillation niggun}
+
+# The kind of work an editor's credit is (see contributors.py): post -> coauthor's profile
+# slug -> source (it made a new document, credited in the source bibl) or digitization (it
+# edited a document from another source as it was digitised, credited in a header respStmt).
+# Translators are always source and transcribers always digitization; they are not decided.
+credit_kinds:
+  4378:
+    alex-sinclair: source  # an emended Eshet Ḥayil, verses replaced: a new version
+  5094:
+    alex-sinclair: source  # an emended Mi sheBerakh: a new version

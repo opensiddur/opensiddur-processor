@@ -181,6 +181,24 @@ class TestExtractCredits(unittest.TestCase):
         self.assertEqual(credits[0].namespace, "ns")
         self.assertEqual(credits[0].contributor, "person")
 
+    def test_a_sources_credits_are_not_contributors(self):
+        # A translator in the source's bibl made the document the text was taken from: the
+        # bibliography cites them, and the colophon does not list them as digitising it.
+        xml = b"""<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"><tei:teiHeader>
+          <tei:fileDesc><tei:titleStmt><tei:respStmt>
+            <tei:resp key="trc">Transcribed by</tei:resp>
+            <tei:name ref="urn:x-opensiddur:contributor:ns/digitiser">D</tei:name>
+          </tei:respStmt></tei:titleStmt>
+          <tei:sourceDesc><tei:bibl><tei:respStmt>
+            <tei:resp key="trl">Translated by</tei:resp>
+            <tei:name ref="urn:x-opensiddur:contributor:ns/translator">T</tei:name>
+          </tei:respStmt></tei:bibl></tei:sourceDesc></tei:fileDesc>
+        </tei:teiHeader></tei:TEI>"""
+        f = self._create("p", "a.xml", xml)
+        self.assertEqual(
+            [c.contributor for c in extract_credits([f])[f]], ["digitiser"]
+        )
+
     def test_a_credit_with_no_reference_is_still_a_person(self):
         # It used to be dropped in silence. A respStmt records who digitised a text, so
         # one without a reference is malformed data rather than somebody to leave out --

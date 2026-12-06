@@ -17,10 +17,13 @@ from opensiddur.importer.opensiddur_org.convert import (
 )
 from opensiddur.importer.opensiddur_org.licences import load_decisions
 from opensiddur.importer.opensiddur_org.parse_post import parse_post
+from opensiddur.importer.opensiddur_org.post_decisions import PostDecisions
 from opensiddur.importer.opensiddur_org.urns import PostUrns, save_post_urns
 from opensiddur.tests.importer.opensiddur_org.support import (
+    EDITOR,
     FIXTURES,
     NEW_PERSON,
+    POET,
     TRANSLATOR,
     make_post,
     write_data_dir,
@@ -446,6 +449,114 @@ class TestConvertPosts(ConvertTestCase):
         self.assertIn(101, run.converted)
         once.assert_called_once_with(self.registry)
         per_project.assert_not_called()
+
+
+class TestRegisteringContributors(ConvertTestCase):
+    def registry_lines(self) -> list[dict]:
+        text = (self.registry / "contributor.jsonl").read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.splitlines() if line.strip()]
+
+    def test_registering_converts_a_post_crediting_someone_new(self) -> None:
+        before = len(self.registry_lines())
+        run = convert_posts(
+            self.data_dir,
+            self.projects,
+            posts=[103],
+            register=True,
+            context=self.context,
+            registry_directory=self.registry,
+        )
+        self.assertEqual((run.converted, run.failed), ([103], {}))
+        added = self.registry_lines()[before:]
+        self.assertEqual(
+            [(r["urn"], r["label_en"]) for r in added],
+            [
+                (
+                    "urn:x-opensiddur:contributor:opensiddur.org/new-person-transcription",
+                    "New Person",
+                )
+            ],
+        )
+        self.assertEqual(len(run.registered_contributors), 1)
+
+    def test_registering_twice_adds_nothing(self) -> None:
+        for _ in range(2):
+            convert_posts(
+                self.data_dir,
+                self.projects,
+                posts=[103],
+                register=True,
+                context=load_context(
+                    self.data_dir,
+                    post_urns_path=self.post_urns,
+                    registry_directory=self.registry,
+                    decisions=load_decisions(FIXTURES / "licence_decisions.yaml"),
+                ),
+                registry_directory=self.registry,
+            )
+        urns = [r["urn"] for r in self.registry_lines()]
+        self.assertEqual(len(urns), len(set(urns)))
+
+    def test_a_dry_run_plans_as_registering_would_and_writes_nothing(self) -> None:
+        before = self.registry_lines()
+        run = convert_posts(
+            self.data_dir,
+            self.projects,
+            posts=[103],
+            register=True,
+            dry_run=True,
+            context=self.context,
+            registry_directory=self.registry,
+        )
+        self.assertEqual((run.converted, run.skipped), ([103], {}))
+        self.assertEqual(self.registry_lines(), before)
+        self.assertNotIn(
+            "urn:x-opensiddur:contributor:opensiddur.org/new-person-transcription",
+            self.context.registered,
+        )
+
+    def test_register_and_emit_candidates_are_exclusive(self) -> None:
+        with mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            main(["--register", "--emit-contributor-candidates"])
+
+    def test_without_registering_the_post_is_skipped(self) -> None:
+        run = convert_posts(
+            self.data_dir,
+            self.projects,
+            posts=[103],
+            context=self.context,
+            registry_directory=self.registry,
+        )
+        self.assertIn("unregistered contributor", run.skipped[103])
+
+    def test_a_credit_kind_decision_places_an_editor(self) -> None:
+        registry = self.registry / "contributor.jsonl"
+        registry.write_text(
+            registry.read_text()
+            + json.dumps(
+                {
+                    "urn": "urn:x-opensiddur:contributor:opensiddur.org/an-editor",
+                    "status": "canonical",
+                    "label_en": "An Editor",
+                }
+            )
+            + "\n"
+        )
+        self.posts[0] = make_post(101, coauthors=[TRANSLATOR, EDITOR, POET])
+        data_dir = write_data_dir(Path(self.tmp.name) / "sources2", self.posts)
+        for kind, in_header in (("digitization", True), ("source", False)):
+            self.context = load_context(
+                data_dir,
+                post_urns_path=self.post_urns,
+                registry_directory=self.registry,
+                decisions=load_decisions(FIXTURES / "licence_decisions.yaml"),
+                post_decisions=PostDecisions(credit_kinds={101: {"an-editor": kind}}),
+            )
+            self.convert(0)
+            index = (self.projects / "a_song-poet-2020-he" / "index.xml").read_text()
+            header, _, source = index.partition("<tei:sourceDesc>")
+            self.assertEqual('key="edt"' in header, in_header, kind)
+            self.assertEqual('key="edt"' in source, not in_header, kind)
 
 
 class TestMain(ConvertTestCase):

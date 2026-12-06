@@ -254,6 +254,13 @@ def source_to_bibtex(source: SourceRecord) -> str:
         fields.append(
             ("author", " and ".join(map(escape_with_hebrew_runs, source.authors)))
         )
+    if source.translators:
+        fields.append(
+            (
+                "translator",
+                " and ".join(map(escape_with_hebrew_runs, source.translators)),
+            )
+        )
     add("edition", source.edition)
     add("publisher", source.publisher)
     # The site that hosts an online source is its organization: biblatex prints

@@ -1,0 +1,13 @@
+# Decisions about opensiddur.org profiles, as opposed to single posts (post_decisions.yaml).
+
+# Profiles that are not agents of any kind, credited with nothing, like "Unknown". A person,
+# a collective or a corporation is credited, under its profile URN; only a profile that
+# stands for something that made nothing (a text tradition) is listed here, by its slug.
+not_credited:
+  mesorah: the Masoretic text, a text tradition
+  b-layer-redaction-mesorah: a layer of the Masoretic text
+  d1-layer-redaction-mesorah: a layer of the Masoretic text
+  dp-layer-redaction-mesorah: a layer of the Masoretic text
+  e-kernel-mesorah: a layer of the Masoretic text
+  j-layer-redaction-mesorah: a layer of the Masoretic text
+  p-layer-redaction-mesorah: a layer of the Masoretic text

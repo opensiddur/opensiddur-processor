@@ -122,6 +122,17 @@ def _contributor_of(
     return namespace, contributor
 
 
+def is_source_credit(resp_stmt) -> bool:
+    """Whether a ``tei:respStmt`` is part of a source's citation (inside ``tei:sourceDesc``):
+    work that made the document a text was taken from, such as its translation, which the
+    bibliography cites. Only the others say who digitised the text, for the colophon."""
+    return any(
+        etree.QName(ancestor).localname == "sourceDesc"
+        for ancestor in resp_stmt.iterancestors()
+        if isinstance(ancestor.tag, str)
+    )
+
+
 def extract_credits(xml_file_paths: list[Path]) -> dict[Path, list[CreditRecord]]:
     """Extract credits (respStmt entries) from a list of JLPTEI XML files."""
     ns = {"tei": "http://www.tei-c.org/ns/1.0"}
@@ -133,6 +144,8 @@ def extract_credits(xml_file_paths: list[Path]) -> dict[Path, list[CreditRecord]
             tree = etree.parse(file_path)
             root = tree.getroot()
             for resp_stmt in root.findall(".//tei:respStmt", ns):
+                if is_source_credit(resp_stmt):
+                    continue
                 resp = resp_stmt.find("tei:resp", ns)
                 name = resp_stmt.find("tei:name", ns)
 
@@ -311,6 +324,7 @@ class SourceRecord(BaseModel):
     subtitle: str = ""
     authors: list[str] = []
     editors: list[str] = []
+    translators: list[str] = []
     edition: str = ""
     publisher: str = ""
     # The site or body that distributes the work. Only kept when it has no publisher, for
@@ -504,6 +518,22 @@ def _source_records(root: etree._Element) -> list[SourceRecord]:
             # whoever reads the XML. It is no part of a citation of the book.
             if note.get("type") != "encoding" and _text(note)
         ] + [f"Accession: {value}" for kind, value in idnos if kind == "Accession"]
+        # The bibl's own respStmts: who else made the work. A translator or an editor is a
+        # field of the citation; anyone else is said in a note ("Transcribed by ...").
+        responsibilities = [
+            (resp.get("key") or "", _text(resp), _text(name))
+            for stmt in _children(bibl, "respStmt")
+            if (resp := stmt.find(TEI + "resp")) is not None
+            and (name := stmt.find(TEI + "name")) is not None
+            and _text(name)
+        ]
+        translators = [name for key, _, name in responsibilities if key == "trl"]
+        bibl_editors = [name for key, _, name in responsibilities if key == "edt"]
+        notes += [
+            f"{resp} {name}" if resp else name
+            for key, resp, name in responsibilities
+            if key not in ("trl", "edt")
+        ]
         records.append(
             SourceRecord(
                 key=key,
@@ -519,7 +549,9 @@ def _source_records(root: etree._Element) -> list[SourceRecord]:
                     text
                     for editor in _children(bibl, "editor")
                     if (text := _text(editor))
-                ],
+                ]
+                + bibl_editors,
+                translators=translators,
                 edition=_first_text(bibl, "edition"),
                 publisher=_first_text(bibl, "publisher"),
                 distributor=(

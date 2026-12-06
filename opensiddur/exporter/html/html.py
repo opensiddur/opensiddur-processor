@@ -487,6 +487,8 @@ def source_html(source: SourceRecord) -> str:
         )
     if source.authors and source.editors:
         pieces.append("Edited by " + _names(source.editors))
+    if source.translators:
+        pieces.append("Translated by " + _names(source.translators))
     if source.edition:
         pieces.append(_value(source.edition))
     imprint = ", ".join(
