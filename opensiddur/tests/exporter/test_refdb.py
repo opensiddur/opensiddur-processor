@@ -1454,6 +1454,24 @@ class TestReferenceDatabaseReferences(unittest.TestCase):
         element_types = {r.element_type for r in results}
         self.assertEqual(element_types, {"type1", "type2"})
 
+    def test_target_edition_is_distinct_from_annotation_project(self):
+        target = "urn:x-opensiddur:test:target"
+        for suffix, name in [("", "bare"), ("@text-a", "a"), ("@text-b", "b")]:
+            note = self._create_first_standoff_note(target + suffix)
+            self.db.add_reference("commentary", name + ".xml", note)
+        selected = self.db.get_references_to(
+            urn=target,
+            target_project="text-a",
+            element_tag="{http://www.tei-c.org/ns/1.0}note",
+        )
+        self.assertEqual({r.file_name for r in selected}, {"bare.xml", "a.xml"})
+        self.assertEqual({r.project for r in selected}, {"commentary"})
+        self.assertEqual(len(self.db.get_references_to(urn=target)), 1)
+        self.assertEqual(
+            [r.file_name for r in self.db.get_references_to(urn=target + "@text-b")],
+            ["b.xml"],
+        )
+
     def test_reference_tag_filter_keeps_notes_and_excludes_transclusions(self):
         target = "urn:x-opensiddur:test:target"
         root = etree.Element("root")
