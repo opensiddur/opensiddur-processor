@@ -813,3 +813,23 @@ and preserve the occurrence-specific evidence for both decisions.
   marker-only rows must collapse when no undecided marker remains visible,
   while unknown closing rules, commentary and source controls stay intact.
   Include false outer scopes around unknown inner captions in the tests.
+
+- A conditional's own instruction note describes when the passage is selected;
+  it disappears when that condition is true. Keep ritual actions, speaker cues,
+  reprise directions and other instructions that still apply inside the selected
+  passage as ordinary notes at their exact source positions. Removing a redundant
+  nested condition must not move an end instruction to the beginning, or turn an
+  action into a condition caption. Test both the chosen and undecided routes.
+- A transparent speaker wrapper around an external transclusion can change the
+  compiler's parallel-stream boundaries when an untranslated paragraph intervenes.
+  Where the printed paragraph contains one source call, put its semantic role on
+  that paragraph and keep the transclusion directly accessible. Verify every
+  counterpart row through the actual compiler; shared identities alone do not
+  prove that a long translated response stays beside its Hebrew counterpart.
+- Evaluate scan-link repetition against the text actually displayed. Keep
+  candidates needed by alternative electronic routes, then suppress repeats on
+  the reader's visible route after every settings change. The static HTML
+  fallback must also show only page transitions. For PDF, decide after instruction
+  selection: a link inside an omitted instruction must not suppress a later body
+  link. Keep edition and column histories separate, including full-width
+  continuations, and preserve every documentary page marker in source XML.
