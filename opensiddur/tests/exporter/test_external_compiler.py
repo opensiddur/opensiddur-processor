@@ -2225,6 +2225,8 @@ def _linear_data_with_root_parallel(root: etree._Element):
         parallel_projects = ["primary", "bad", "parallel"]
         parallel_column_order = 0
         parallel_compilation_depth = 0
+        parallel_column_scope_floors = []
+        conditional_scope_stack = []
         transclusion_chain = []
         index_checked = set()
         credits = []
@@ -2266,6 +2268,8 @@ class TestPrimaryColumnAnnotations(unittest.TestCase):
             parallel_projects = parallel
             parallel_column_order = 0
             parallel_compilation_depth = 0
+            parallel_column_scope_floors = []
+            conditional_scope_stack = []
             transclusion_chain = []
             index_checked = set()
             credits = []

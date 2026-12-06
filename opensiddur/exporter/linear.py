@@ -168,6 +168,14 @@ class LinearData(BaseModel):
     # Ambient on LinearData rather than per-processor: nested processors are constructed in five
     # places and a per-instance flag is silently dropped by all of them.
     parallel_compilation_depth: int = 0
+    # While a parallel *column* -- the counterpart, not the primary text -- is compiled
+    # (ExternalCompilerProcessor._parallel_priority): the depth of conditional_scope_stack when
+    # it began, innermost last. A column resolves against the parallel projects only, and its
+    # failures fall back to the primary text, so they decide nothing about the scopes opened
+    # around it (CompilerProcessor._settle_unavailable_scope); the scopes it opens itself are
+    # its own. The primary text is compiled inside the parallel sub-compilation too, against
+    # the volume's own priority list, and settles its scopes as it would alone.
+    parallel_column_scope_floors: list[int] = Field(default_factory=list)
     # Every contributor credit met while compiling, in the order met, as
     # (resp key, name/@ref, name, resp wording). A transcluded document contributes its
     # text and not its header, so its credits would otherwise be lost at the moment its
