@@ -63,7 +63,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans 1–261 of 703; 442 remain. Continue at scan 262 within Shacharit Selichot.
+Current accepted coverage: physical scans 1–323 of 703; 380 remain. Continue at scan 324.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -242,5 +242,26 @@ PDFs. PR 372 fixes edition-qualified annotation lookup. These join #369/#370/#37
 as processor dependencies before #366, then revalidate projects #122.
 
 Book checks pass 118 tests and 150 subtests; annotation-exporter suite 2,525 / 2,363;
-HTML-relevant suite 205 / 753. Current acceptance is
-`batches/selichot_s206_s261/acceptance.json`. Continue at scan 262; 442 scans remain.
+HTML-relevant suite 205 / 753. At the scans 206–261 checkpoint, acceptance was recorded in
+`batches/selichot_s206_s261/acceptance.json`; the accepted continuation follows below.
+
+
+## Accepted continuation: scans 262–323
+
+This 62-scan batch covers the confession, Shacharit conclusion, priestly blessing,
+Avinu Malkenu, Torah and Haftarah readings, and return of the Torah. It ends
+before scan 324’s independent prayer for the reader. Current acceptance is recorded in
+`batches/shacharit_close_torah_s262_s323/acceptance.json`; source, encoding and
+final presentation gates are complete.
+
+Accepted Shacharit conclusion and Torah service, scans 262–323 (62 scans).
+All source, guideline, identity, alignment and final Hebrew/parallel PDF/HTML
+reviews are complete, with hash-bound evidence in the source batch. The Metz
+route moves Hashivenu before the Al Tira block; Umeahavatkha closes both routes.
+Partial Amarti/Hayom selections do not claim complete canonical work coverage.
+The two-chapter Haftarah shares one heading, and missing English stays absent.
+Three complete canonical assemblies and four nonperforming verse projections
+preserve documentary wording and facsimile provenance. Exporter PR 374 resolves
+scan backlinks against visible page transitions. Production regeneration matches
+all 1,030 XML files; 826 earlier source files remain byte-identical, with only the
+two morning service spine appends. Merge processor dependencies before projects.

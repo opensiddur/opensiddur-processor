@@ -257,6 +257,19 @@ def main(argv=None):
                 str(args.project_directory),
             ]
         )
+    if (
+        source / "batches/shacharit_close_torah_s262_s323/encoding_recipe.json"
+    ).exists():
+        from .shacharit_close import main as build_shacharit_close
+
+        build_shacharit_close(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
     return 0
 
 

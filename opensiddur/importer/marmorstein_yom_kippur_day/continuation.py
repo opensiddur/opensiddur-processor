@@ -529,7 +529,9 @@ def condition_runs(order):
             index += 1
             continue
         last = index
-        if first.get("condition_labels") and not first.get("marked"):
+        if (
+            first.get("condition_labels") or first.get("merge_condition_continuations")
+        ) and not first.get("marked"):
             while last + 1 < len(order):
                 following = order[last + 1]
                 if (
