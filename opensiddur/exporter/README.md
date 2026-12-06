@@ -252,14 +252,20 @@ is checked by `check_book`, which needs the reference database:
 uv run python -m opensiddur.exporter.check_book settings.yaml [--json problems.json] [--destination print]
 ```
 
-It walks every transclusion the compile would resolve, by the compiler's own means: a
-`j:conditional` scope the settings make false is skipped, an undecided one is walked. It reports
-every one that would stop the compile, not just the first. Where it can, it gives a remedy: the
-project carrying the text, to add to `priority.transclusion`, or a paratext feature to declare
-false. An electronic book leaves paratext to its reader, so the paratext remedy is offered only
-when the check covers print alone. Each `--destination` is checked, by default both. The report
-goes to standard output, and the exit status is 2 if there is an error. Parallel columns,
-headers and standoff annotations are not walked, as a compile does not fail on them.
+It walks every transclusion the compile would resolve, by the compiler's own means:
+- a `j:conditional` scope the settings make false is skipped, and an undecided one is walked;
+- only the readings the settings select are walked;
+- a rubric another project in `priority.instructions` replaces is walked as its replacement.
+
+It reports every transclusion that would stop the compile, not just the first. Where it can, it
+gives a remedy: the project carrying the text, to add to `priority.transclusion`, or a paratext
+feature whose falsity leaves it out. An electronic book leaves paratext and variants to its
+reader, so the paratext remedy is offered only when the check covers print alone.
+
+The destinations checked are those the book's `formats` need, or each `--destination` given.
+The report goes to standard output, and the exit status is 2 if there is an error. Parallel
+columns are not walked, nor the notes `annotations` inserts. A target that does not resolve is
+not walked into, so fixing one problem can bring to light others inside the text it names.
 
 A book that fails is reported and skipped and the rest are still built; the exit status is
 nonzero if any failed. Each book's compiler and LaTeX output goes to

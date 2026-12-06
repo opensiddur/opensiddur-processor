@@ -14,8 +14,15 @@ each destination it is compiled for, because an electronic book leaves the setti
 supplies undecided: a transclusion the print compile skips may still be resolved by the
 electronic one.
 
-What it does not walk, as a compile does not fail on it: parallel columns (a column that does not
-resolve is dropped), the TEI header, and standoff annotations.
+It walks only the readings the settings select (an abbreviation's expansion, an error's
+correction, the alternate wordings declared), and an instruction that another project in
+``priority.instructions`` replaces is walked as the replacement. It does not walk parallel
+columns, as a column that does not resolve is dropped, nor the commentary and editorial notes
+``annotations`` inserts. A transclusion whose target does not resolve is not walked into, so
+fixing one problem may bring to light others inside the text it names.
+
+By default a book is checked for the destinations its ``formats`` are built for: print for
+``pdf``, electronic for ``html``.
 
     uv run python -m opensiddur.exporter.check_book SETTINGS.yaml [--json OUT]
         [--destination print|electronic ...] [--reference-db PATH]
@@ -33,6 +40,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
+from lxml import etree
 from lxml.etree import ElementBase
 from pydantic import ValidationError
 
@@ -43,13 +51,16 @@ from opensiddur.exporter.compiler import (
     _ProcessingContext,
 )
 from opensiddur.exporter.condition_eval import (
+    TriState,
     condition_features,
+    evaluate_condition,
     parse_condition_element,
 )
 from opensiddur.exporter.conditional_settings import (
     CONDITIONAL_CONTROL_TAGS,
     J_CONDITIONAL,
 )
+from opensiddur.exporter.constants import RUBRIC_NOTE_TYPES
 from opensiddur.exporter.derived_settings import FS_PARATEXT, get_active_setting_entry
 from opensiddur.exporter.linear import LinearData
 from opensiddur.exporter.refdb import ReferenceDatabase
@@ -64,7 +75,9 @@ from opensiddur.exporter.urn import UrnResolver, split_project
 TEI_NS = "http://www.tei-c.org/ns/1.0"
 JLPTEI_NS = "http://jewishliturgy.org/ns/jlptei/2"
 J_TRANSCLUDE = f"{{{JLPTEI_NS}}}transclude"
-_NOT_WALKED = frozenset({f"{{{TEI_NS}}}teiHeader", f"{{{TEI_NS}}}standOff"})
+#: What a walk can fail on that the compile fails on too: a bad range or control, a file
+#: missing or malformed. Reported, never raised.
+_WALK_ERRORS = (ValueError, OSError, etree.XMLSyntaxError)
 
 Destination = Literal["print", "electronic"]
 DESTINATIONS: tuple[Destination, ...] = ("print", "electronic")
@@ -112,6 +125,22 @@ class BookProblem:
         return asdict(self)
 
 
+class _Declared:
+    """The active settings, with one feature declared otherwise: what declaring it would do."""
+
+    def __init__(self, settings, fs_type: str, feature_name: str, value):
+        self._settings, self._feature, self._value = (
+            settings,
+            (fs_type, feature_name),
+            value,
+        )
+
+    def get_active_setting(self, fs_type: str, feature_name: str):
+        if (fs_type, feature_name) == self._feature:
+            return self._value
+        return self._settings.get_active_setting(fs_type, feature_name)
+
+
 class _Walk:
     """The transclusions one destination's compile would resolve, and those that fail."""
 
@@ -144,7 +173,17 @@ class _Walk:
         return self.linear_data.project_priority
 
     def run(self, project: str, file_name: str) -> None:
-        self._walk_range(project, file_name, None, None, None, [])
+        try:
+            self._walk_range(project, file_name, None, None, None, [])
+        except _WALK_ERRORS as exc:
+            self._record(
+                BookProblem(
+                    severity="error",
+                    code="transclusion-error",
+                    message=f"{project}/{file_name} cannot be compiled: {exc}",
+                ),
+                lambda: Place(project=project, file_name=file_name, element_path="/"),
+            )
 
     def _file_has_transclusions(self, processor: CompilerProcessor) -> bool:
         key = (processor.project, processor.file_name)
@@ -169,20 +208,34 @@ class _Walk:
             linear_data=self.linear_data,
             reference_database=self.reference_db,
         )
-        if not self._file_has_transclusions(processor):
-            return
+        # Settled before anything is skipped: a stale path fails the compile whatever the
+        # range holds.
         start, end = processor._get_start_and_end_elements_from_ranges(
             from_start, to_end
         )
-        state = {"in_range": start is None, "done": False}
+        if not self._file_has_transclusions(processor):
+            return
+        # What _wording_options reads to tell which alternate wordings the range holds.
+        processor.start_element, processor.end_element = start, end
+        context = _ProcessingContext(
+            project=project,
+            file_name=file_name,
+            element_path=None,
+            from_start=from_start,
+            to_end=to_end,
+            before_start=start is not None,
+            after_end=False,
+            include_tail_after_end=bool(include_tail),
+            inside_deepest_common_ancestor=False,
+            command=_ProcessingCommand.COPY_AND_RECURSE,
+        )
+        state = {"done": False}
 
         def visit(element: ElementBase) -> None:
             if state["done"] or not isinstance(element.tag, str):
                 return
-            if element.tag in _NOT_WALKED:
-                return
             if element is start:
-                state["in_range"] = True
+                context["before_start"] = False
             # The compiler's order: a false scope omits all but the controls, which keep the
             # scope stack; then declarations; then conditionals; then the element itself.
             if (
@@ -198,32 +251,56 @@ class _Walk:
                     scope = self.linear_data.conditional_scope_stack[-1]
                     self._conditionals[scope.scoped_id] = element
             elif element.tag == J_TRANSCLUDE:
-                if state["in_range"]:
+                if not context["before_start"]:
                     self._check_transclusion(processor, element, via)
+            elif not context["before_start"] and self._replaced_instruction(
+                processor, element, via
+            ):
+                pass
             else:
-                for child in element:
+                # Only the reading the settings select: an abbreviation's expansion or
+                # not, an error's correction or not, the alternate wordings declared.
+                for child in processor._reading_children(element):
                     visit(child)
             if element is end:
                 state["done"] = True
 
         with (
             processor._conditional_settings_checkpoint(),
-            processor._processing_frame(
-                _ProcessingContext(
-                    project=project,
-                    file_name=file_name,
-                    element_path=None,
-                    from_start=from_start,
-                    to_end=to_end,
-                    before_start=start is not None,
-                    after_end=False,
-                    include_tail_after_end=bool(include_tail),
-                    inside_deepest_common_ancestor=False,
-                    command=_ProcessingCommand.COPY_AND_RECURSE,
-                )
-            ),
+            processor._processing_frame(context),
         ):
             visit(processor.root_tree)
+
+    def _replaced_instruction(
+        self, processor: CompilerProcessor, element: ElementBase, via: list[str]
+    ) -> bool:
+        """Walk the instruction the compile puts in place of ``element``, if it replaces it.
+
+        A rubric whose URN a project earlier in ``priority.instructions`` also carries is
+        replaced by that project's (CompilerProcessor._annotate): its own content is never
+        compiled, and the replacement's is.
+        """
+        corresp = element.get("corresp")
+        if (
+            element.tag != f"{{{TEI_NS}}}note"
+            or element.get("type") not in RUBRIC_NOTE_TYPES
+            or not corresp
+        ):
+            return False
+        chosen = UrnResolver.prioritize_range(
+            self.resolver.resolve(corresp), self.linear_data.instruction_priority
+        )
+        if not chosen or chosen.project == processor.project:
+            return False
+        self._walk_range(
+            chosen.project,
+            chosen.file_name,
+            chosen.element_path,
+            chosen.element_path,
+            False,
+            via + [corresp],
+        )
+        return True
 
     def _place(self, processor: CompilerProcessor, element, via) -> Place:
         return Place(
@@ -234,29 +311,45 @@ class _Walk:
         )
 
     def _paratext_gates(self) -> list[tuple[str, str]]:
-        """The paratext features gating the element being visited, that the settings decide.
+        """Paratext features which, declared false, leave out the element being visited.
 
         Front matter is gated on opensiddur:paratext, and a book whose front matter only
         another project carries can leave it out instead of adding that project. A feature
-        the document itself declares is not the settings' to change, and is left out.
+        is offered only if declaring it false makes one of the scopes around the element
+        false, and only if the document does not declare it itself: then the settings
+        cannot change it.
         """
         features: set[tuple[str, str]] = set()
         for scope in self.linear_data.conditional_scope_stack:
             conditional = self._conditionals.get(scope.scoped_id)
             if conditional is None:
                 continue
-            for fs_type, feature in condition_features(
-                parse_condition_element(conditional)
-            ):
+            node = parse_condition_element(conditional)
+            for fs_type, feature in condition_features(node):
                 if fs_type != FS_PARATEXT:
                     continue
                 entry = get_active_setting_entry(self.linear_data, fs_type, feature)
-                if entry is None or entry.source != "declared":
+                if entry is not None and entry.source == "declared":
+                    continue
+                if (
+                    evaluate_condition(node, _Declared(self, fs_type, feature, False))
+                    == TriState.FALSE
+                ):
                     features.add((fs_type, feature))
         return sorted(features)
 
+    def get_active_setting(self, fs_type: str, feature_name: str):
+        entry = get_active_setting_entry(self.linear_data, fs_type, feature_name)
+        return entry.value if entry is not None else None
+
     def _record(self, problem: BookProblem, place) -> None:
-        key = (problem.code, problem.urn or problem.message)
+        # Errors in the text are told apart by what they say; the rest by their URN.
+        key = (
+            problem.code,
+            problem.message
+            if problem.code == "transclusion-error"
+            else problem.urn or problem.message,
+        )
         existing = self.problems.setdefault(key, problem)
         if existing is not problem:
             # A remedy has to leave out the transclusion everywhere it stands.
@@ -336,7 +429,7 @@ class _Walk:
                 end.end_includes_tail,
                 via + [target],
             )
-        except ValueError as exc:
+        except _WALK_ERRORS as exc:
             self._record(
                 BookProblem(
                     severity="error",
@@ -357,6 +450,18 @@ class _Walk:
             carriers = sorted({r.project for r in self.resolver.resolve_range(bare)})
         except ValueError:
             carriers = []
+        if target_end and carriers:
+            # The end is resolved in the start's project, in the same file.
+            ends = {(r.project, r.file_name) for r in self.resolver.resolve(target_end)}
+            carriers = [
+                p
+                for p in carriers
+                if any(
+                    (r.project, r.file_name) in ends
+                    for r in self.resolver.resolve(bare)
+                    if r.project == p
+                )
+            ]
         if named_project:
             return BookProblem(
                 severity="error",
@@ -441,16 +546,26 @@ def _settings_problems(error: ValidationError) -> list[BookProblem]:
     return problems
 
 
+def destinations_for(formats) -> tuple[Destination, ...]:
+    """The compiles a book's formats need: print for pdf, electronic for html."""
+    return tuple(
+        destination
+        for destination, output in (("print", "pdf"), ("electronic", "html"))
+        if output in formats
+    )
+
+
 def check_book(
     settings_file: Path,
     *,
     project_directory: Path | None = None,
     reference_db: ReferenceDatabase | None = None,
-    destinations: tuple[Destination, ...] = DESTINATIONS,
+    destinations: tuple[Destination, ...] | None = None,
 ) -> list[BookProblem]:
     """Every problem that would stop ``settings_file``'s book compiling, and warnings.
 
-    Errors come first, then warnings; within each, in the order the walk met them.
+    ``destinations`` defaults to those the settings' ``formats`` are built for. Errors come
+    first, then warnings; within each, in the order the walk met them.
     """
     project_directory = Path(project_directory or PROJECT_DIRECTORY).resolve()
     try:
@@ -477,6 +592,8 @@ def check_book(
                 message="book: the settings name no book to compile",
             )
         ]
+    if destinations is None:
+        destinations = destinations_for(settings.formats)
     reference_db = reference_db or ReferenceDatabase()
     merged: dict[tuple[str, str], BookProblem] = {}
     for destination in destinations:
@@ -545,7 +662,8 @@ def main(argv: list[str] | None = None) -> int:
         "--destination",
         action="append",
         choices=DESTINATIONS,
-        help="A destination the book is compiled for (repeatable; default: both).",
+        help="A destination the book is compiled for (repeatable; default: those its "
+        "formats need).",
     )
     parser.add_argument("--reference-db", type=Path, help="The reference database.")
     parser.add_argument(
@@ -554,7 +672,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Base directory containing project subdirectories.",
     )
     args = parser.parse_args(argv)
-    destinations = tuple(dict.fromkeys(args.destination or DESTINATIONS))
+    destinations = tuple(dict.fromkeys(args.destination)) if args.destination else None
     reference_db = ReferenceDatabase(args.reference_db) if args.reference_db else None
     problems = check_book(
         args.settings,
@@ -562,6 +680,12 @@ def main(argv: list[str] | None = None) -> int:
         reference_db=reference_db,
         destinations=destinations,
     )
+    if destinations is None:
+        try:
+            data = yaml.safe_load(args.settings.read_text(encoding="utf-8")) or {}
+            destinations = destinations_for(data.get("formats") or ("pdf", "html"))
+        except (OSError, yaml.YAMLError, AttributeError):
+            destinations = DESTINATIONS
     sys.stdout.write(format_report(problems, args.settings, destinations))
     if args.json:
         args.json.write_text(

@@ -255,22 +255,151 @@ class CheckBookTest(_Projects):
         problems = self.check(self.settings(["book", "texts"]))
         self.assertEqual([p.code for p in problems], ["transclusion-cycle"])
 
-    def test_headers_and_standoff_are_not_walked(self):
+    def standoff_book(self):
         standoff = (
             '<tei:standOff type="notes"><tei:note>'
             + _transclude("missing")
             + "</tei:note></tei:standOff>"
         )
+        return _document(_transclude("a")).replace(
+            "</tei:text>", "</tei:text>" + standoff
+        )
+
+    def test_a_whole_file_is_walked_standoff_and_all(self):
         directory = self.projects / "book"
         directory.mkdir()
-        (directory / "index.xml").write_text(
-            _document(_transclude("a")).replace(
-                "</tei:text>", "</tei:text>" + standoff
-            ),
+        (directory / "index.xml").write_text(self.standoff_book(), encoding="utf-8")
+        self.write("texts", "a.xml", _text("a"))
+        problems = self.check(self.settings(["book", "texts"]))
+        self.assertEqual([p.urn for p in problems], [f"{URN}missing"])
+
+    def test_a_ranges_standoff_lies_outside_it(self):
+        self.write("book", "index.xml", _transclude("a"))
+        directory = self.projects / "texts"
+        directory.mkdir()
+        (directory / "a.xml").write_text(
+            self.standoff_book().replace(_transclude("a"), _text("a")),
             encoding="utf-8",
         )
-        self.write("texts", "a.xml", _text("a"))
         self.assertEqual(self.check(self.settings(["book", "texts"])), [])
+
+    def test_only_the_selected_alternate_wording_is_walked(self):
+        option = "urn:x-opensiddur:condition:test/x"
+        self.write(
+            "book",
+            "index.xml",
+            "<tei:p><tei:choice>"
+            f'<j:option corresp="{option}">{_transclude("missing")}</j:option>'
+            '<j:option corresp="urn:x-opensiddur:condition:test/y">words</j:option>'
+            "</tei:choice></tei:p>",
+        )
+        settings = self.settings(
+            ["book"], declarations={"opensiddur:variant": {option: False}}
+        )
+        self.assertEqual(self.check(settings, destinations=("print",)), [])
+        # An electronic book leaves the variant to its reader, and keeps both wordings.
+        problems = self.check(settings, destinations=("electronic",))
+        self.assertEqual([p.urn for p in problems], [f"{URN}missing"])
+
+    def test_an_error_read_as_corrected_skips_the_printed_form(self):
+        self.write(
+            "book",
+            "index.xml",
+            "<tei:p><tei:choice><tei:sic>"
+            + _transclude("missing")
+            + "</tei:sic><tei:corr>words</tei:corr></tei:choice></tei:p>",
+        )
+        self.assertEqual(self.check(self.settings(["book"])), [])
+
+    def test_a_replaced_instruction_is_walked_as_its_replacement(self):
+        def rubric(content):
+            return f'<tei:note type="instruction" corresp="{URN}rubric">{content}</tei:note>'
+
+        self.write("book", "index.xml", rubric(_transclude("missing")))
+        self.write("rub", "r.xml", rubric(_transclude("also_missing")))
+        settings = self.settings(["book"])
+        data = yaml.safe_load(settings.read_text())
+        data["priority"]["instructions"] = ["rub", "book"]
+        settings.write_text(yaml.safe_dump(data))
+        problems = self.check(settings)
+        self.assertEqual([p.urn for p in problems], [f"{URN}also_missing"])
+        self.assertEqual(problems[0].places[0].via, [f"{URN}rubric"])
+
+    def test_paratext_is_offered_only_where_declaring_it_false_leaves_the_text_out(
+        self,
+    ):
+        gate = (
+            '<j:conditional xml:id="g"><j:none><tei:fs type="opensiddur:paratext">'
+            '<tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f>'
+            "</tei:fs></j:none></j:conditional>"
+            + _transclude("front")
+            + '<j:endConditional target="#g"/>'
+        )
+        self.write("book", "index.xml", gate)
+        self.write("other", "front.xml", _text("front"))
+        problems = self.check(self.settings(["book"]), destinations=("print",))
+        self.assertEqual(problems[0].leave_out, [])
+
+    def test_a_file_gone_since_indexing_is_reported_not_raised(self):
+        self.write("book", "index.xml", _transclude("a"))
+        self.write("texts", "a.xml", _text("a"))
+        db = ReferenceDatabase(self.db_path)
+        db.sync_projects(self.projects)
+        db.close()
+        (self.projects / "texts" / "a.xml").unlink()
+        db = ReferenceDatabase(self.db_path)
+        try:
+            problems = check_book(
+                self.settings(["book", "texts"]),
+                project_directory=self.projects,
+                reference_db=db,
+            )
+        finally:
+            db.close()
+        self.assertEqual([p.code for p in problems], ["transclusion-error"])
+
+    def test_a_stale_range_in_a_file_without_transclusions_is_reported(self):
+        self.write("book", "index.xml", _transclude("a"))
+        self.write("texts", "a.xml", _text("x") + _text("a"))
+        db = ReferenceDatabase(self.db_path)
+        db.sync_projects(self.projects)
+        db.close()
+        self.write("texts", "a.xml", _text("a"))  # the indexed path now names nothing
+        db = ReferenceDatabase(self.db_path)
+        try:
+            problems = check_book(
+                self.settings(["book", "texts"]),
+                project_directory=self.projects,
+                reference_db=db,
+            )
+        finally:
+            db.close()
+        self.assertEqual([p.code for p in problems], ["transclusion-error"])
+
+    def test_the_books_formats_choose_the_destinations(self):
+        self.write("book", "index.xml", _paratext(_transclude("front")))
+        self.write("other", "front.xml", _text("front"))
+        settings = self.settings(
+            ["book"],
+            declarations={"opensiddur:paratext": {"include": False}},
+            formats=["pdf"],
+        )
+        db = ReferenceDatabase(self.db_path)
+        try:
+            db.sync_projects(self.projects)
+            problems = check_book(
+                settings, project_directory=self.projects, reference_db=db
+            )
+        finally:
+            db.close()
+        self.assertEqual(problems, [])
+
+    def test_a_carrier_must_have_both_ends_of_a_range(self):
+        self.write("book", "index.xml", _transclude("a", end="b"))
+        self.write("half", "a.xml", _text("a"))
+        self.write("whole", "ab.xml", _text("a") + _text("b"))
+        problems = self.check(self.settings(["book"]))
+        self.assertEqual(problems[0].suggested_projects, ["whole"])
 
     def test_without_a_priority_the_books_own_project_is_used(self):
         self.write("book", "index.xml", _transclude("a"))
