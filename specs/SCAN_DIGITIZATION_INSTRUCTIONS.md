@@ -728,3 +728,88 @@ and preserve the occurrence-specific evidence for both decisions.
   a shared structural boundary before its caption. Check all such captions at
   both widths: a caption correctly positioned on desktop can interrupt the
   preceding Hebrew/English pair on mobile.
+
+
+### Performance turns, bounded reuse and acrostics
+
+- A translated clause can reverse the order of two Hebrew performance turns.
+  Align the complete coherent clause; retain the printed Hebrew speaker change
+  at its exact lexical boundary. Strophes follow the poem's acrostic, rhyme and
+  punctuation, independently of speaker turns and bilingual display rows.
+- Test initial labels beside their words in the actual parallel output. A label
+  outside a direct transclusion can become a separate row; wrapping that
+  transclusion in an opaque inline element can instead disrupt later pairing.
+  Where this demonstrably prevents keeping the label outside the source, use
+  the documented local `performance-rubrics` exception for that literal label
+  alone. Default it off for standalone reuse, select it locally in the source
+  performance, and keep it outside any nested canonical Bible range.
+- Mark verified acrostic letters as complete graphemes, including their points.
+  Bind repeated words to source offsets and exact fragments, preserving Divine
+  Name and quotation markup. Record an undecoded closing signature honestly;
+  retain its caption and do not invent letter selections from the author's name.
+- Prefer known milestone units for repeated reference units. A bounded,
+  nonrepeated canonical opening phrase can use an inline `seg/@corresp`.
+  An unknown milestone unit can invoke path-depth fallback and truncate an
+  enclosing source part. Test the enclosing part, stanza, phrase and quotation
+  through the actual resolver and compiler, including root-level text tails.
+- Audit a whole biblical verse across consecutive performance fragments, rather
+  than rejecting each fragment separately as incomplete. If the containment
+  hierarchy prevents a complete verse range across those turns, expose a
+  separately verified canonical source projection from the exact same printing.
+  Preserve its paragraphs, pointing, facsimiles and credits; do not transclude
+  that projection into the service a second time. Reuse existing half-verse and
+  subverse identities at their actual extents, not merely their incipit words.
+- Check numbered Bible book identities against actual canonical providers.
+  English display names such as “1 Kings” do not establish the URN spelling;
+  the existing corpus uses `kings_1`, `samuel_2`, and analogous names.
+- Standalone compiler checks must initialize the public default-settings path.
+  Constructing a raw `LinearData` object alone does not apply static defaults.
+  Distinguish that uninitialized state from a book's deliberately undefined
+  reader setting when testing the three conditional states.
+- Matching alignment markers do not prove that words are present or that labels
+  share their actual row. Verify words, label attachment, link rectangles and
+  final desktop/mobile geometry. Keep independently printed reprise blocks
+  outside a long poetry line when their documentary structure permits it.
+
+- Verify source-page provenance for every directly reusable range, including
+  half-verses, subverses and bounded opening phrases. A page marker preceding
+  the range is excluded when that range is extracted. Resume the same verified
+  page inside the range before its first word, without duplicating visible
+  backlinks when the page has not changed.
+- Validate canonical provider uniqueness after all source amendments and
+  projections have run, covering both earlier files and distinct files generated
+  in the current batch. Include reused identities from translation collections
+  such as Metsudah. A resolver can warn and discard one duplicate provider;
+  resolving to one mapping therefore does not prove uniqueness.
+- Give an independently printed closing reprise cue an explicit paragraph when
+  it otherwise joins the following composition in export. Preserve its position,
+  wording, destination and conditional ownership. Inspect the generated TeX and
+  rendered page: a standalone note in source XML need not become a standalone
+  printed paragraph.
+
+- Put counterpart condition captions in their own shared alignment context.
+  A caption-only `tei:div/@corresp` can contain the existing `j:conditional`,
+  retaining its instruction note and the original explicit closer after the
+  governed words. Verify true, false and undefined states through the actual
+  compiler; the closing division must not shorten the conditional scope.
+- Recognize Hebrew condition rubrics without their combining marks when testing
+  wording, while preserving every mark in transcription. A literal unpointed
+  substring such as שבת will not match the pointed שַׁבָּת and can misclassify
+  a ritual instruction as explanatory commentary.
+- A caller anchor before an external transclusion can remain in an empty
+  parallel row even when it follows the alignment milestone. Use the existing
+  standoff annotation mechanism to target the exact edition-qualified source
+  range, keeping commentary in its annotation project. Verify every caption
+  survives inside the intended lexical paragraph, appears in the correct
+  language column and retains source order; do not silently broaden its target
+  by dropping an edition qualifier.
+
+- Test Contents landings against every visible counterpart heading, including
+  the toolbar edge, rather than only the primary heading. An opening paired
+  heading can use its shared row as the scroll target; later nested headings
+  and ordinary word anchors must retain their own positions.
+- Inspect decided caption scopes on mobile as well as desktop. Hiding rubric
+  text alone can leave a grid gap and a translated-column divider. Pure
+  marker-only rows must collapse when no undecided marker remains visible,
+  while unknown closing rules, commentary and source controls stay intact.
+  Include false outer scopes around unknown inner captions in the tests.

@@ -561,7 +561,7 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     scope_prefix = (
         "daytime_continuation"
         if service_urn == SERVICE_URN
-        else "daytime_" + service_urn.rsplit("/", 1)[-1]
+        else "daytime_" + service_urn.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
     )
     groups = {}
     scope_starts, scope_ends = condition_runs(recipe["order"])
@@ -887,9 +887,17 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
         if other.parent == batch:
             continue
         previous = json.loads(other.read_text(encoding="utf-8"))
-        for unit in previous.get("units", []):
+        for unit in (
+            previous.get("units", [])
+            + previous.get("canonical_wrappers", [])
+            + previous.get("canonical_verse_projections", [])
+        ):
             reserved[respell(unit["stem"], spellings)] = other.parent.name
-    for unit in recipe["units"]:
+    for unit in (
+        recipe["units"]
+        + recipe.get("canonical_wrappers", [])
+        + recipe.get("canonical_verse_projections", [])
+    ):
         if respell(unit["stem"], spellings) in reserved:
             raise ValueError(
                 "Source filename belongs to another batch: " + unit["stem"]
@@ -900,20 +908,29 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
         "urn:x-opensiddur:text:bible:",
         "urn:x-opensiddur:text:mishnah:",
         "urn:x-opensiddur:text:talmud:",
+        "urn:x-opensiddur:text:metsudah:",
     )
     restored_printings = None
     for lang, project in PROJECTS.items():
         current = {
             respell(stem, spellings) for language, stem in sources if language == lang
         }
-        proposed = {
-            respell_urns(identity, spellings)
-            for (language, _stem), root in sources.items()
-            if language == lang
-            for node in root.iter()
-            for identity in node.get("corresp", "").split()
-            if identity.startswith(canonical)
-        }
+        providers = {}
+        for (language, stem), root in sources.items():
+            if language != lang:
+                continue
+            for node in root.iter():
+                for identity in node.get("corresp", "").split():
+                    if not identity.startswith(canonical):
+                        continue
+                    identity = respell_urns(identity, spellings)
+                    if identity in providers and providers[identity] != stem:
+                        raise ValueError(
+                            "Canonical source identity has multiple batch providers: "
+                            + identity
+                        )
+                    providers[identity] = stem
+        proposed = set(providers)
         for path in (project_directory / project).glob("*.xml"):
             if path.stem in current:
                 continue
@@ -934,6 +951,22 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
                         raise ValueError(
                             "Canonical source identity already exists: " + identity
                         )
+
+
+def validate_amended_batch_isolation(recipe, batch, project_directory, documents):
+    """Check providers introduced by amendments as well as the literal sources."""
+    stems = {
+        unit["stem"]
+        for collection in ("units", "canonical_wrappers", "canonical_verse_projections")
+        for unit in recipe.get(collection, [])
+    }
+    languages = {project: lang for lang, project in PROJECTS.items()}
+    sources = {
+        (languages[path.parent.name], path.stem): root
+        for path, root in documents
+        if path.parent.name in languages and path.stem in stems
+    }
+    validate_batch_isolation(recipe, batch, project_directory, sources)
 
 
 def append_sequence(root, lang, *, service_urn=SERVICE_URN, after=None):
@@ -1023,6 +1056,7 @@ def main(
         )
     if document_amender is not None:
         documents = document_amender(documents, recipe, args.project_directory)
+    validate_amended_batch_isolation(recipe, batch, args.project_directory, documents)
     for path in write_documents(
         normalize_document_names(documents), validator=validate
     ):

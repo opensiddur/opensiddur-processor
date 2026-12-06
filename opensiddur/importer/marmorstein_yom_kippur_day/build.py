@@ -246,6 +246,17 @@ def main(argv=None):
                 str(args.project_directory),
             ]
         )
+    if (source / "batches/selichot_s206_s261/encoding_recipe.json").exists():
+        from .selichot_opening import main as build_selichot_opening
+
+        build_selichot_opening(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
     return 0
 
 

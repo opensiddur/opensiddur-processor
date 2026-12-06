@@ -38,6 +38,8 @@ and per-batch checklists; no historical plan grants acceptance.
   alignment and final Hebrew/parallel PDF/HTML reviews are complete.
 - [x] Accept repetition continuation scans 152–205 (54 physical scans),
   including independent final documentary Hebrew and parallel PDF/HTML approval.
+- [x] Accept Shacharit Selichot opening scans 206–261 (56 physical scans),
+  including independent final documentary Hebrew and parallel PDF/HTML approval.
 
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
@@ -61,7 +63,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans 1–205 of 703; 498 remain. Scan 206 begins Shacharit Selichot.
+Current accepted coverage: physical scans 1–261 of 703; 442 remain. Continue at scan 262 within Shacharit Selichot.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -132,7 +134,7 @@ and the current source progress record determine where work resumes.
 
 All 54 physical scans are accepted after full source, guideline, identity, alignment,
 order, generated XML and independent final Hebrew/parallel PDF/HTML review.
-Current accepted coverage: physical scans 1–205 of 703; 498 remain. Scan 206 begins
+At this historical checkpoint, scans 1–205 were accepted; scan 206 began
 Shacharit Selichot. Receipt `batches/repetition_s152_s205/acceptance.json` is
 current; rejected presentation candidates remain as history. תְּיַסֵּד retains
 explicit critically uncertain tsere (patah possible), not false certainty.
@@ -144,4 +146,101 @@ ranges and full exact PDF/HTML manifests were independently approved. Separate
 exporter dependencies 369/370/371 precede processor 366 and projects 122; source 62
 carries corresponding evidence. No complete repetition/expanded daytime service
 or full volume is claimed. Durable proofs are outside Git in the accepted batch
-output. Continue at scan 206.
+output. The accepted continuation below supersedes that next-scan checkpoint.
+
+
+## Accepted continuation: scans 206–261
+
+This accepted larger batch begins at the Shacharit Selichot heading and covers 56
+physical scans. It ends after the complete supplication on scan 261; scan 262
+begins a new responsive sequence. This is an internal Selichot boundary, not the
+end of Selichot. All acceptance gates passed; the accepted prefix is now 1–261.
+
+The source portfolio is `batches/selichot_s206_s261`. Primary and blind readings
+must cover every page and fine-mark class. Preserve complete poems as separate reusable works, including continuations on
+interleaved pages. The user settled scans 244–247 explicitly: Shofet Kol Haaretz
+is recited on all days; Sarei Qodesh stanzas are added on Shabbat at their printed
+interleaved positions. They are not mutually exclusive complete alternatives. Keep Frankfurt and ordinary supplication tracks separate and
+locally conditional. Repeated attributes and refrains reuse canonical identities
+while preserving each actual printing and its facsimile. A generic “many
+communities” rubric must not be turned into an unsupported named regional rite.
+
+Acceptance requires source adjudication, existing-identity and exact-extent
+checks, independent guideline/alignment/order review, generated XML validation,
+and independent final Hebrew/parallel PDF and HTML review. The accepted XML
+baseline through scan 205 is frozen for preservation checks. Commit and push the
+three companion PRs only after these gates pass.
+
+### Selichot arrangement contexts and reusable words
+
+For this batch only, apply the URN scheme’s ordered biblical-composite exception
+explicitly to the documentary chains headed If Avonot, Layy Hayeshuah, Al Tavo,
+Tov Adonai Lakkol, Hinneh Mah Tov, Ladonai Hayeshuah, the supplications after
+Shofet, and the ordinary/Frankfurt scriptural petitions. Their outer `siddur:`
+correspondences identify an edition arrangement, not new canonical prayers.
+Keep existing prayer identities on bounded recognized parts, including
+`prayer:zekhor_rachamekha`. Nonbiblical joins must not acquire biblical identities.
+Only complete verified verses/subverses supply canonical Bible correspondences;
+adapted, partial and repeated quotations retain bounded source attribution and
+local occurrence scopes. End every scope before the next unrelated part.
+
+Reuse the existing exact three-word invocation identity
+`prayer:even_haroshah/1`, with one canonical provider and separate literal
+publication occurrences. Do not import English into untranslated occurrences.
+Keep the regional selection for `prayer:vidui/15` in a composition wrapper;
+its reusable `prayer:vidui/7` insert remains available independently of that
+occurrence’s regional condition. Independently verified new poem stanzas use
+stable ordinal `stanza_N` identities; response/reading rows remain separate.
+The current Adabberah source analysis distinguishes 34 stanzas and 51 performance
+parts. These decisions do not by themselves establish batch acceptance.
+
+
+Opening-Selichot human questions 1–15 are settled in the current source
+records. Later individual enlarged-image adjudications are recorded separately;
+no current human source-reading question remains open. The scan 206 list retains its own pointing, including השם without the
+shin dagesh printed in the later incipit. Source attributions are anchored
+commentary at their actual positions around the invocations. The German
+shortened-order statement is source commentary before the first paired prayer
+row; the anonymous full-order condition separately gates the nine additional
+poems and their preceding frames/invocations only through Emunim. It does not
+assign that custom to a named community or omit later sections by inference.
+Generic documentary settings leave circumcision explicitly undefined; explicit
+reader true/false settings select or omit that insertion. Two supplementary
+parentheticals in El Melekh remain independently marked and undecided.
+Documentary reprise anchors select the actual displayed complete cycle or
+refrain occurrence. Those anchors include paratext and are navigation targets,
+not word-only ranges for a future expanded edition. Cross-page quotations keep
+one context scope with their internal facsimile markers. These decisions are independently reviewed and bound to the current acceptance record.
+
+
+The rejected candidate C exposed empty Aseh ranges, detached initial role labels,
+and an inverted English clause in El Erekh Appayim. The current candidate repairs
+these with a bounded existing opening-phrase correspondence, locally selected
+literal performance labels, and a coherent bilingual clause with its Hebrew
+midpoint role preserved. Source strophes remain independent of those display
+turns. Verified acrostic graphemes and bounded explicit quotations are recorded
+by source coordinates; unverified signature decoding is not asserted.
+
+A separate `exodus_34_6_printing_206` source projection exposes the complete
+already printed verse and existing subdivisions without adding another service
+recitation. Its literal source performance remains intact. The two scan 248
+Jerusalem forms receive the standing meteg–CGJ–hiriq encoding convention as an
+explicit normalization, not as a claim of a visible meteg. The human-confirmed
+scan 218 exception remains without that meteg. These repairs have independent source, encoding and final PDF/HTML approval.
+The final source/PDF candidate is H; all 828 production XML files and both settings are
+byte-identical to its frozen manifest. All 483 bilingual spoken parts pair.
+All 34 documentary reprises have separate paragraphs; 122 Hebrew role labels
+stay local, and 20 source-caption notes attach at their exact edition targets.
+The 17 condition-caption contexts retain scope through their explicit closers.
+
+Both PDFs converged in 3 passes and passed independent review through colophons;
+all earlier accepted pages remain pixel-identical. Original H HTML exposed two
+reader-only defects, retained as rejected evidence. Separate PR 373 fixes paired
+heading Contents landings and blank rows under decided conditions. Its final
+HTML-only supplement is independently approved without changing source XML or
+PDFs. PR 372 fixes edition-qualified annotation lookup. These join #369/#370/#371
+as processor dependencies before #366, then revalidate projects #122.
+
+Book checks pass 118 tests and 150 subtests; annotation-exporter suite 2,525 / 2,363;
+HTML-relevant suite 205 / 753. Current acceptance is
+`batches/selichot_s206_s261/acceptance.json`. Continue at scan 262; 442 scans remain.
