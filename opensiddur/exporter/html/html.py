@@ -151,6 +151,15 @@ def scope_css(book: BookConditions, states: list[TriState]) -> str:
             for scopes in sets
         ):
             hidden.append(f".r{number}")
+    for number, occurrences in enumerate(book.marker_rows):
+        if not any(
+            states[book.scopes[item["cid"]]] == TriState.UNDEFINED
+            and all(
+                states[book.scopes[cid]] != TriState.FALSE for cid in item["scopes"]
+            )
+            for item in occurrences
+        ):
+            hidden.append(f".mr{number}")
     for number, destinations in enumerate(book.optional_references):
         if not all(
             any(
@@ -711,6 +720,7 @@ def book_json(
         "sections": book.sections,
         "optionalReferences": book.optional_references,
         "rows": book.rows,
+        "markerRows": book.marker_rows,
         "calendarScopes": calendar,
         # Only a book with passages that turn on the day needs places to work it out at.
         "places": read_places() if calendar else [],

@@ -346,6 +346,82 @@ class TestRows(unittest.TestCase):
         self.assertEqual(book.rows, [[[0]]])
 
 
+class TestMarkerRows(unittest.TestCase):
+    _row = staticmethod(TestColumns._row)
+
+    def test_caption_rows_record_markers_and_governing_outer_scopes(self):
+        root = _tree(
+            _cond("outer")
+            + self._row(_cond("inner", rubric="Only here:") + _end("inner"), "")
+            + _end("outer")
+        )
+        book = prepare(root)
+        self.assertEqual(len(book.marker_rows), 1)
+        self.assertTrue(
+            all(
+                item["cid"] == 1 and 0 in item["scopes"] for item in book.marker_rows[0]
+            )
+        )
+        self.assertEqual(root.find(f"{{{P}}}parallel").get(f"{{{P}}}marker-row"), "0")
+
+    def test_openers_and_closers_are_recorded_in_their_separate_rows(self):
+        root = _tree(
+            self._row(_cond("a", rubric="Only here:"), "")
+            + self._row("<tei:p>words</tei:p>" + _end("a"), "")
+        )
+        book = prepare(root)
+        self.assertEqual(len(book.marker_rows), 1)
+        self.assertEqual(book.marker_rows[0][0]["cid"], 0)
+        closer = _tree(
+            self._row(_cond("b", rubric="Only here:") + "<tei:p>words</tei:p>", "")
+            + self._row(_end("b"), "")
+        )
+        book = prepare(closer)
+        self.assertEqual(book.marker_rows[0][0]["cid"], 0)
+
+    def test_inert_foreign_words_stay_part_of_the_rubric(self):
+        root = _tree(
+            self._row(
+                _cond(
+                    "a",
+                    rubric='Instead of <tei:foreign xml:lang="he">רחם</tei:foreign>:',
+                )
+                + _end("a"),
+                "",
+            )
+        )
+        self.assertEqual(len(prepare(root).marker_rows), 1)
+
+    def test_words_commentary_and_source_controls_are_not_marker_only(self):
+        for extra in [
+            "<tei:p>Words</tei:p>",
+            "<tei:anchor xml:id='keep'/>",
+            "<tei:pb facs='https://example.org/page'/>",
+            "<tei:ref target='https://example.org'/>",
+        ]:
+            with self.subTest(extra=extra):
+                root = _tree(
+                    self._row(_cond("a", rubric="Only here:") + extra + _end("a"), "")
+                )
+                self.assertEqual(prepare(root).marker_rows, [])
+        commentary = _cond("a", rubric="Only here:").replace(
+            "</j:conditional>",
+            '<tei:note type="commentary">Keep this.</tei:note></j:conditional>',
+        )
+        root = _tree(self._row(commentary + _end("a"), ""))
+        self.assertEqual(prepare(root).marker_rows, [])
+
+    def test_a_silent_marker_row_can_collapse_even_when_undecided(self):
+        root = _tree(self._row(_cond("a") + _end("a"), ""))
+        self.assertEqual(prepare(root).marker_rows, [[]])
+
+    def test_unpaired_marker_is_not_hidden(self):
+        root = _tree(self._row(_cond("a", rubric="Keep this:"), ""))
+        with self.assertLogs("opensiddur.exporter.html.markers", level="WARNING"):
+            book = prepare(root)
+        self.assertEqual(book.marker_rows, [])
+
+
 class TestSilence(unittest.TestCase):
     """A scope the book does not mark and no rubric announces shows no markers of its own."""
 
