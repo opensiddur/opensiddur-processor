@@ -5,6 +5,7 @@ holds only what every file repeats: the header, the URN, the source pointer and 
 break sigils. Scaffolding — the TEI files it writes are the artifact.
 """
 
+import logging
 import re
 from pathlib import Path
 
@@ -19,6 +20,23 @@ DEFAULT_PROJECT_DIRECTORY = (
     Path(__file__).resolve().parents[4] / "opensiddur-projects" / "project"
 )
 OUT = DEFAULT_PROJECT_DIRECTORY
+
+logger = logging.getLogger(__name__)
+
+#: A divine name after a patah prefix pointed with a sheva under its first yod (לַיְיָ).
+#: Birnbaum prints the sheva on the bare name (יְיָ), but after a patah prefix the first yod is
+#: unpointed (לַייָ, בַּייָ, וַייָ): the prefix has taken over the hataf of אֲדֹנָי. After a
+#: prefix that leaves the hataf in place (שֶׁ, מֵ) the print usually keeps the sheva (שֶׁיְיָ),
+#: but not always (מֵייָ on pages 315 and 669, מֵיְיָ on page 560), so only the patah case is
+#: flagged.
+PREFIXED_DIVINE_NAME_WITH_SHEVA = re.compile(
+    "[\u05d0-\u05ea][\u05bc\u05bd\u05c1\u05c2]*\u05b7[\u05bc\u05bd]*\u05d9\u05b0\u05d9\u05b8"
+)
+
+
+def prefixed_divine_names_with_sheva(text: str) -> list[str]:
+    """Every divine name after a patah prefix in `text` with a sheva under its first yod."""
+    return [match.group() for match in PREFIXED_DIVINE_NAME_WITH_SHEVA.finditer(text)]
 
 
 def set_project_directory(path) -> Path:
@@ -179,6 +197,14 @@ def document(*, body: str, lang: str, **kw) -> str:
 
 def write(project: str, name: str, text: str) -> Path:
     path = OUT / project / f"{name}.xml"
+    if project == PROJECT_HE:
+        for word in prefixed_divine_names_with_sheva(text):
+            logger.warning(
+                "%s: %s has a sheva under the first yod; after a patah prefix Birnbaum "
+                "prints the divine name without one. Check the scan.",
+                name,
+                word,
+            )
     path.parent.mkdir(parents=True, exist_ok=True)
     from .page_references import dynamic_instructions
 

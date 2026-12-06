@@ -615,5 +615,60 @@ class TestBuilders(unittest.TestCase):
         self.assertNotIn("Philip Birnbaum", names)
 
 
+class TestPrefixedDivineNameWithSheva(unittest.TestCase):
+    """A prefixed divine name is printed without a sheva under its first yod."""
+
+    WITH_SHEVA = "הוֹדוּ לַיְיָ כִּי טוֹב"
+    WITHOUT_SHEVA = "הוֹדוּ לַייָ כִּי טוֹב"
+    BARE_NAME = "בָּרוּךְ אַתָּה, יְיָ אֱלֹהֵֽינוּ"
+
+    def test_finds_a_prefixed_name_with_sheva(self):
+        self.assertEqual(
+            common.prefixed_divine_names_with_sheva(self.WITH_SHEVA),
+            ["לַיְיָ"],
+        )
+
+    def test_finds_a_prefix_with_dagesh(self):
+        self.assertEqual(
+            common.prefixed_divine_names_with_sheva("בְּטַח בַּיְיָ"),
+            ["בַּיְיָ"],
+        )
+
+    def test_ignores_the_correct_prefixed_form_and_the_bare_name(self):
+        self.assertEqual(
+            common.prefixed_divine_names_with_sheva(self.WITHOUT_SHEVA), []
+        )
+        self.assertEqual(common.prefixed_divine_names_with_sheva(self.BARE_NAME), [])
+
+    def test_ignores_prefixes_that_keep_the_hataf(self):
+        for text in (
+            "אַשְׁרֵי הָעָם שֶׁ\u05d9\u05b0\u05d9\u05b8",
+            "צַדִּיקִים מֵ\u05d9\u05b0\u05d9\u05b8",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(common.prefixed_divine_names_with_sheva(text), [])
+
+    def _write(self, project, text):
+        with TemporaryDirectory() as directory:
+            with (
+                mock.patch.object(common, "OUT", Path(directory)),
+                mock.patch(
+                    "opensiddur.importer.birnbaum_scan.build.page_references.dynamic_instructions",
+                    side_effect=lambda text, project: text,
+                ),
+            ):
+                common.write(project, "synthetic", text)
+
+    def test_writing_the_hebrew_project_warns(self):
+        with self.assertLogs(common.logger, level="WARNING") as logs:
+            self._write(common.PROJECT_HE, self.WITH_SHEVA)
+        self.assertIn("synthetic", logs.output[0])
+
+    def test_writing_correct_hebrew_or_the_english_project_is_silent(self):
+        with self.assertNoLogs(common.logger, level="WARNING"):
+            self._write(common.PROJECT_HE, self.WITHOUT_SHEVA)
+            self._write(common.PROJECT_EN, self.WITH_SHEVA)
+
+
 if __name__ == "__main__":
     unittest.main()
