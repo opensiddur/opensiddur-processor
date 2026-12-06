@@ -44,6 +44,11 @@
          is still empty. -->
     <xsl:param name="scan-links" as="xs:string" select="'none'"/>
     <xsl:param name="scan-link-label" as="xs:string" select="'Scan of page'"/>
+    <!-- typography.markers.skip_link: whether the rubric that announces an undecided scope
+         ends with a link past the scope, to its closing marker. The symbol is drawn by CSS,
+         so copying the rubric does not copy it. -->
+    <xsl:param name="skip-link" as="xs:boolean" select="false()"/>
+    <xsl:param name="skip-link-label" as="xs:string" select="'Skip this passage'"/>
 
     <!-- The first element to carry a URN gets it as its id, so #urn:x-opensiddur:... links
          to it; the parallel column's copy, and every later one, does not, ids being unique. -->
@@ -95,6 +100,33 @@
             and not(self::tei:note[not(@type = ('instruction', 'description'))])][1]
             [self::tei:note[@type = ('instruction', 'description')]])"/>
     </xsl:function>
+
+    <!-- Whether a paired scope gets a link past it, after the rubric that announces it: a
+         scope that has such a rubric, whose markers are shown. -->
+    <xsl:function name="f:skips" as="xs:boolean">
+        <xsl:param name="opener" as="element()?"/>
+        <xsl:sequence select="$skip-link and exists($opener[@p:cid])
+            and not($opener/@p:separator = 'true') and not($opener/@p:silent = 'true')
+            and (exists($opener/tei:note[@type = ('instruction', 'description')])
+                 or f:opens-with-rubric($opener))"/>
+    </xsl:function>
+
+    <!-- The scope a rubric announces by being the first thing it governs
+         (f:opens-with-rubric), when the scope's opener has no rubric of its own. -->
+    <xsl:function name="f:announced-scope" as="element()?">
+        <xsl:param name="note" as="element()"/>
+        <xsl:sequence select="$note/preceding-sibling::node()[
+            not(self::text()[normalize-space() = '']) and not(self::tei:milestone or self::tei:pb)
+            and not(self::tei:note[not(@type = ('instruction', 'description'))])][1]
+            [self::j:conditional[@p:cid]][not(tei:note[@type = ('instruction', 'description')])]"/>
+    </xsl:function>
+
+    <!-- The link past a scope. -->
+    <xsl:template name="skip-link">
+        <xsl:param name="cid" as="xs:string"/>
+        <a class="cm-skip sk{$cid}" href="#cend-{$cid}" aria-label="{$skip-link-label}"
+           title="{$skip-link-label}"/>
+    </xsl:template>
 
     <!-- Whether a node sits in running text, where only phrasing content is allowed. -->
     <xsl:function name="f:in-text" as="xs:boolean">
@@ -560,11 +592,17 @@
     <!-- ── Notes ──────────────────────────────────────────────────────────── -->
 
     <xsl:template match="tei:note[@type = ('instruction', 'description')]">
+        <xsl:variable name="announced" select="f:announced-scope(.)"/>
         <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class" select="'rubric'"/>
             </xsl:call-template>
             <xsl:apply-templates/>
+            <xsl:if test="f:skips($announced)">
+                <xsl:call-template name="skip-link">
+                    <xsl:with-param name="cid" select="string($announced/@p:cid)"/>
+                </xsl:call-template>
+            </xsl:if>
         </xsl:element>
             <!-- This must be a real text space, not a CSS margin: copying or
              reading a run-in rubric must not join it to the following word. -->
@@ -619,8 +657,15 @@
                                          if (@p:silent = 'true') then 'cm-silent' else (),
                                          if ($opener/@type = 'marked') then 'cm-marked' else ())"/>
             </xsl:call-template>
+            <!-- Where the link past the scope goes. -->
+            <xsl:if test="not($opens) and f:skips($opener)">
+                <xsl:attribute name="id" select="concat('cend-', @p:cid)"/>
+            </xsl:if>
             <xsl:if test="$opens">
-                <xsl:apply-templates select="tei:note[@type = ('instruction', 'description')]" mode="rubric"/>
+                <xsl:variable name="rubrics" select="tei:note[@type = ('instruction', 'description')]"/>
+                <xsl:apply-templates select="$rubrics" mode="rubric">
+                    <xsl:with-param name="skip" select="if (f:skips(.)) then string(@p:cid) else ()"/>
+                </xsl:apply-templates>
                 <!-- Notes the compiler set on the rubric: numbered with the others, so shown. -->
                 <xsl:apply-templates select="tei:note[not(@type = ('instruction', 'description'))]"/>
             </xsl:if>
@@ -640,6 +685,8 @@
     <xsl:template match="j:endConditional"/>
 
     <xsl:template match="tei:note" mode="rubric">
+        <!-- The scope to link past, after the last of its rubrics. -->
+        <xsl:param name="skip" as="xs:string?" select="()"/>
         <!-- A block rubric needs its own paragraph direction when its language
              differs from the prayer column. Inline scopes keep phrasing content. -->
         <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
@@ -647,6 +694,11 @@
                 <xsl:with-param name="class" select="'rubric'"/>
             </xsl:call-template>
             <xsl:apply-templates/>
+            <xsl:if test="exists($skip) and position() = last()">
+                <xsl:call-template name="skip-link">
+                    <xsl:with-param name="cid" select="$skip"/>
+                </xsl:call-template>
+            </xsl:if>
         </xsl:element>
     </xsl:template>
 

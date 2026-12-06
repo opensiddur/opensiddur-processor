@@ -84,6 +84,10 @@
          link are those marked p:scan-link by the pre-pass (scan_links.py), which also moves
          each one up to the words it precedes. -->
     <xsl:param name="scan-links" as="xs:string" required="yes"/>
+    <!-- typography.markers.skip_link: whether the rubric that announces an undecided scope
+         ends with a link past the scope (\OSCondSkip, defined in the typography preamble
+         only when this is true). -->
+    <xsl:param name="skip-link" as="xs:boolean" required="yes"/>
     <!-- The Python driver resolves candidates after rubric selection has removed hidden links. -->
     <xsl:param name="scan-link-candidates" as="xs:boolean" select="false()"/>
 
@@ -1285,8 +1289,21 @@
                       select="if (empty($other-content) or empty($ink)) then count($leaves)
                               else if ($other-content[1] &lt;&lt; $item) then $ink[1] - 1
                               else $ink[last()]"/>
+        <!-- The places the other item's skip links go to, when this item has no closer of
+             its own to set them at (f:counterpart-skip-labels): set as a page label is,
+             after the text. -->
+        <xsl:variable name="skip-targets" as="element()*">
+            <xsl:if test="$skip-link and empty($item//j:endConditional)">
+                <xsl:for-each select="($block/p:parallelItem except $item)//j:endConditional">
+                    <xsl:variable name="start" select="f:matching-start(.)"/>
+                    <xsl:if test="exists($start) and f:skips($start)">
+                        <tei:anchor type="page-label" n="{f:skip-label($start)}"/>
+                    </xsl:if>
+                </xsl:for-each>
+            </xsl:if>
+        </xsl:variable>
         <xsl:sequence select="subsequence($leaves, 1, $at), $other-content,
-                              subsequence($leaves, $at + 1)"/>
+                              subsequence($leaves, $at + 1), $skip-targets"/>
     </xsl:function>
 
     <!-- Blocks with text in one language, set across the whole page between column
@@ -3254,6 +3271,11 @@ end
             <xsl:copy-of select="@*"/>
             <xsl:attribute name="f:note-lang" select="$note-lang"/>
             <xsl:attribute name="f:text-lang" select="$text-lang"/>
+            <!-- The scope it links past, found while it still stands among its siblings
+                 and its scope's closer. -->
+            <xsl:for-each select="f:skipped-scope(.)">
+                <xsl:attribute name="f:skip-label" select="f:skip-label(.)"/>
+            </xsl:for-each>
             <!-- Preserve the trailing word boundary before a parallel copy
                  detaches this rubric from its paragraph and next sibling. -->
             <xsl:attribute name="f:needs-space-after"
@@ -3955,6 +3977,60 @@ end
 
     <xsl:template match="j:endConditional" mode="emit">
         <xsl:variable name="start" select="f:matching-start(.)"/>
+        <xsl:call-template name="end-conditional-marker">
+            <xsl:with-param name="start" select="$start"/>
+        </xsl:call-template>
+        <!-- Where the link past the scope goes: after its closing marker, bound to the
+             line, as a page label's destination is. -->
+        <xsl:variable name="labels" as="xs:string*"
+                      select="(if (exists($start) and f:skips($start)) then f:skip-label($start) else (),
+                               f:counterpart-skip-labels(.))"/>
+        <xsl:if test="exists($labels)">
+            <xsl:if test="ancestor::tei:p or ancestor::tei:ab or ancestor::tei:l">
+                <xsl:text>\leavevmode</xsl:text>
+            </xsl:if>
+            <xsl:for-each select="$labels">
+                <xsl:text>\phantomsection\label{</xsl:text>
+                <xsl:value-of select="."/>
+                <xsl:text>}</xsl:text>
+            </xsl:for-each>
+        </xsl:if>
+    </xsl:template>
+
+    <!-- A block whose markers are all its items hold is set once, across the page, from
+         one item (f:single-item); the other item's closers are not set, and nor would the
+         labels the links in that item's column go to. Its closers' labels are set at this
+         item's closers instead, the nth at the nth, and any left over at the last. An item
+         with no closer of its own has them set after its text (f:single-row-leaves). -->
+    <xsl:function name="f:counterpart-skip-labels" as="xs:string*">
+        <xsl:param name="end" as="element()"/>
+        <xsl:variable name="item" select="$end/ancestor::p:parallelItem[1]"/>
+        <!-- Only a block in the body's flow is set as a parallel run (tei:body); one
+             anywhere else is flattened, both items and all their closers. -->
+        <xsl:variable name="block"
+                      select="$item/parent::p:parallel[ancestor::*[not(self::p:transclude)][1]
+                                                       [self::tei:body or self::tei:back]]"/>
+        <xsl:variable name="others" as="element()*"
+                      select="if ($skip-link and exists($block))
+                              then ($block/p:parallelItem except $item)//j:endConditional
+                              else ()"/>
+        <xsl:variable name="skipped" as="xs:boolean*"
+                      select="$others ! (let $start := f:matching-start(.)
+                                         return exists($start) and f:skips($start))"/>
+        <xsl:if test="$skipped = true()
+                      and f:parallel-row-kind($block) ne 'columns'
+                      and f:single-item($block) is $item">
+            <xsl:variable name="own" select="$item//j:endConditional"/>
+            <xsl:variable name="n" select="index-of($own ! generate-id(.), generate-id($end))"/>
+            <xsl:sequence select="for $i in 1 to count($others)
+                                  return if ($skipped[$i] and ($i = $n or ($n = count($own) and $i gt $n)))
+                                         then f:skip-label(f:matching-start($others[$i]))
+                                         else ()"/>
+        </xsl:if>
+    </xsl:function>
+
+    <xsl:template name="end-conditional-marker">
+        <xsl:param name="start" as="element()?"/>
         <xsl:choose>
             <!-- Matching the opening: a scope whose instruction stands in for its
                  opening bracket takes no closing one. -->
@@ -4107,6 +4183,16 @@ end
         <xsl:call-template name="note-content">
             <xsl:with-param name="separate-direction-runs" select="$command = 'OSInstructionBlock'"/>
         </xsl:call-template>
+        <!-- The link past the scope this rubric announces, on the rubric's own line. -->
+        <!-- A rubric that pairing copied out of its tree carries the label (stamp-rubric). -->
+        <xsl:variable name="skip-label" as="xs:string?"
+                      select="if (@f:skip-label) then string(@f:skip-label)
+                              else f:skipped-scope(.) ! f:skip-label(.)"/>
+        <xsl:if test="exists($skip-label)">
+            <xsl:text>\OSCondSkip{</xsl:text>
+            <xsl:value-of select="$skip-label"/>
+            <xsl:text>}</xsl:text>
+        </xsl:if>
         <xsl:text>}</xsl:text>
         <xsl:if test="$standalone and $command = 'instructionnote'"><xsl:text>}</xsl:text></xsl:if>
         <!-- Run-in rubrics need a word boundary before an inline scope's
@@ -4572,6 +4658,40 @@ end
             not(self::text()[normalize-space() = '']) and not(self::tei:milestone or self::tei:pb)
             and not(self::tei:note[not(@type = ('instruction', 'description'))])][1]"/>
         <xsl:sequence select="exists($first-governed[self::tei:note[@type = ('instruction', 'description')]])"/>
+    </xsl:function>
+
+    <!-- Whether a scope gets a link past it, after the rubric that announces it
+         (typography.markers.skip_link): a paired scope that has such a rubric, whose
+         markers are set. html.xslt asks the same question. -->
+    <xsl:function name="f:skips" as="xs:boolean">
+        <xsl:param name="start" as="element()?"/>
+        <xsl:sequence select="$skip-link and exists($start)
+            and not($start/@p:separator = 'true') and not(f:is-silent($start))
+            and (exists($start/tei:note[@type = ('instruction', 'description')])
+                 or f:opens-with-rubric($start))
+            and exists(f:matching-end($start))"/>
+    </xsl:function>
+
+    <!-- The scope a rubric is to link past: its own scope's, when it is the last of the
+         opener's rubrics, or the scope it opens (f:opens-with-rubric), when the opener has
+         none of its own. -->
+    <xsl:function name="f:skipped-scope" as="element()?">
+        <xsl:param name="note" as="element()"/>
+        <xsl:variable name="rubric" select="('instruction', 'description')"/>
+        <xsl:variable name="start" select="
+            if ($note/parent::j:conditional)
+            then $note/parent::j:conditional[$note is tei:note[@type = $rubric][last()]]
+            else $note/preceding-sibling::node()[
+                not(self::text()[normalize-space() = '']) and not(self::tei:milestone or self::tei:pb)
+                and not(self::tei:note[not(@type = $rubric)])][1]
+                [self::j:conditional][not(tei:note[@type = $rubric])]"/>
+        <xsl:sequence select="$start[f:skips(.)]"/>
+    </xsl:function>
+
+    <!-- The label of the place after a scope: one per opener. -->
+    <xsl:function name="f:skip-label" as="xs:string">
+        <xsl:param name="start" as="element()"/>
+        <xsl:sequence select="concat('oscskip:', generate-id($start))"/>
     </xsl:function>
 
     <!-- True when an undecided scope is announced by a rubric, its own or the one it

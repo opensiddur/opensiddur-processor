@@ -288,6 +288,19 @@ _EXPECTED: dict[str, list[Expect]] = {
     "markers.scan_links.symbol": [
         _preamble(lambda v: rf"\newcommand{{\OSScanLinkSymbol}}{{{v}}}")
     ],
+    # Unset, the skip link is off in a PDF, and its macros are not defined at all.
+    "markers.skip_link.enabled": [
+        Expect("skip-link", lambda v: "False"),
+        _preamble(lambda v: r"\OSCondSkip", present=False),
+    ],
+    "markers.skip_link.symbol": [
+        _preamble(
+            lambda v: rf"\newcommand{{\OSCondSkipSymbol}}{{{v}}}",
+            settings={"markers": {"skip_link": {"enabled": True}}},
+        )
+    ],
+    # The screen reader's words for the link: the electronic book's only.
+    "markers.skip_link.label": [_preamble(lambda v: v, present=False)],
     "lists.item_indent": [_preamble(lambda v: rf"\newcommand{{\OSListIndent}}{{{v}}}")],
     "parallel.layout": [_parameter("layout")],
     "parallel.column_width": [

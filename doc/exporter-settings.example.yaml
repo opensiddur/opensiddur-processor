@@ -261,6 +261,13 @@ typography:
     scan_links:
       placement: none              # none | inline | margin
       symbol: "↗"                  # set in the Latin family
+    # A link, after the rubric that announces an undecided passage ("On Hanukkah
+    # add:"), past the passage. Unset, it is on in the electronic book and off in
+    # the PDF.
+    skip_link:
+      # enabled: true              # true | false; unset follows the output
+      symbol: "↓"                  # set in the Latin family
+      label: Skip this passage     # for a screen reader, in the electronic book
 
   parallel:
     layout: pairs            # pairs: two columns on a page. pages: facing pages,
