@@ -63,7 +63,7 @@ passage(
         (
             "gaddelu",
             "psalms/34/4",
-            "גַּדְּלוּ לַיְיָ אִתִּי, וּנְרוֹמְמָה שְׁמוֹ יַחְדָּו.",
+            "גַּדְּלוּ לַייָ אִתִּי, וּנְרוֹמְמָה שְׁמוֹ יַחְדָּו.",
             "Exalt the Lord with me, and let us extol his name together.",
         ),
     ],
@@ -157,7 +157,7 @@ passage(
         (
             "veattem",
             "deuteronomy/4/4",
-            "וְאַתֶּם הַדְּבֵקִים בַּיְיָ אֱלֹהֵיכֶם, חַיִּים כֻּלְּכֶם הַיּוֹם.",
+            "וְאַתֶּם הַדְּבֵקִים בַּייָ אֱלֹהֵיכֶם, חַיִּים כֻּלְּכֶם הַיּוֹם.",
             "And you who cling to the Lord your God are all alive today.",
         ),
     ],
@@ -334,7 +334,7 @@ passage(
         (
             "1",
             "psalms/24/1",
-            "לְדָוִד מִזְמוֹר. לַיְיָ הָאָֽרֶץ וּמְלוֹאָהּ, תֵּבֵל וְיֹֽשְׁבֵי בָהּ.",
+            "לְדָוִד מִזְמוֹר. לַייָ הָאָֽרֶץ וּמְלוֹאָהּ, תֵּבֵל וְיֹֽשְׁבֵי בָהּ.",
             "A psalm of David. The earth and its entire contents belong to the Lord, the world and its inhabitants.",
         ),
         (

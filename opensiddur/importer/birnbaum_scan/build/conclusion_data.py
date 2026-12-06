@@ -81,7 +81,7 @@ passage(
         (
             "targum_barukh",
             "ezekiel/3/12",
-            "וּנְטָלַֽתְנִי רוּחָא, וּשְׁמָעִית בַּתְרַי קָל זִֽיעַ שַׂגִּיא דִּמְשַׁבְּחִין וְאָמְרִין: בְּרִיךְ יְקָרָא דַיְיָ מֵאֲתַר בֵּית שְׁכִינְתֵּהּ.",
+            "וּנְטָלַֽתְנִי רוּחָא, וּשְׁמָעִית בַּתְרַי קָל זִֽיעַ שַׂגִּיא דִּמְשַׁבְּחִין וְאָמְרִין: בְּרִיךְ יְקָרָא דַייָ מֵאֲתַר בֵּית שְׁכִינְתֵּהּ.",
             "Then a wind lifted me up and I heard behind me a great moving sound of those who uttered praises, saying: “Blessed be the glory of the Lord from the {pb:134}place of his divine abode.”",
         ),
         (
@@ -165,13 +165,13 @@ passage(
         (
             "barukh_hagever",
             "jeremiah/17/7",
-            "בָּרוּךְ הַגֶּֽבֶר אֲשֶׁר יִבְטַח בַּיְיָ, וְהָיָה יְיָ מִבְטַחוֹ.",
+            "בָּרוּךְ הַגֶּֽבֶר אֲשֶׁר יִבְטַח בַּייָ, וְהָיָה יְיָ מִבְטַחוֹ.",
             "Blessed is the man who trusts in the Lord; the Lord will be his protection.",
         ),
         (
             "bitchu",
             "isaiah/26/4",
-            "בִּטְחוּ בַיְיָ עֲדֵי עַד, כִּי בְּיָהּ יְיָ צוּר עוֹלָמִים.",
+            "בִּטְחוּ בַייָ עֲדֵי עַד, כִּי בְּיָהּ יְיָ צוּר עוֹלָמִים.",
             "Trust in the Lord forever and ever, for the Lord God is an everlasting stronghold.",
         ),
         (
@@ -343,7 +343,7 @@ passage(
         (
             "1",
             "psalms/95/1",
-            "לְכוּ נְרַנְּנָה לַיְיָ, נָרִֽיעָה לְצוּר יִשְׁעֵֽנוּ.",
+            "לְכוּ נְרַנְּנָה לַייָ, נָרִֽיעָה לְצוּר יִשְׁעֵֽנוּ.",
             "Come, let us sing to the Lord; let us acclaim our saving Stronghold.",
         ),
         (
@@ -407,11 +407,11 @@ psalm(
 אִם תַּחֲנֶה עָלַי מַחֲנֶה, לֹא יִירָא לִבִּי; אִם תָּקוּם עָלַי מִלְחָמָה, בְּזֹאת אֲנִי בוֹטֵֽחַ. || Even though an army were arrayed against me, my heart would not fear; though war should arise against me, still would I be confident.
 אַחַת שָׁאַֽלְתִּי מֵאֵת יְיָ, אוֹתָהּ אֲבַקֵּשׁ: שִׁבְתִּי בְּבֵית יְיָ כָּל יְמֵי חַיַּי, לַחֲזוֹת בְּנֹֽעַם יְיָ וּלְבַקֵּר בְּהֵיכָלוֹ. || One thing I ask from the Lord, one thing I desire—that I may dwell in the house of the Lord all the days of my life, to behold the pleasantness of the Lord, and to meditate in his sanctuary.
 כִּי יִצְפְּנֵֽנִי בְּסֻכֹּה בְּיוֹם רָעָה, יַסְתִּרֵֽנִי בְּסֵֽתֶר אָהֳלוֹ; בְּצוּר יְרוֹמְמֵֽנִי. || Surely, he will hide me within his own tabernacle in the day of distress; he will conceal me in the shelter of his tent; he will set me safe upon a rock.
-וְעַתָּה יָרוּם רֹאשִׁי עַל אֹיְבַי סְבִיבוֹתַי, וְאֶזְבְּחָה בְאָהֳלוֹ זִבְחֵי תְרוּעָה; אָשִֽׁירָה וַאֲזַמְּרָה לַיְיָ. || Thus my head shall be high above all my foes around me; I will offer sacrifices within his tabernacle to the sound of trumpets; I will sing and chant praises to the Lord.
+וְעַתָּה יָרוּם רֹאשִׁי עַל אֹיְבַי סְבִיבוֹתַי, וְאֶזְבְּחָה בְאָהֳלוֹ זִבְחֵי תְרוּעָה; אָשִֽׁירָה וַאֲזַמְּרָה לַייָ. || Thus my head shall be high above all my foes around me; I will offer sacrifices within his tabernacle to the sound of trumpets; I will sing and chant praises to the Lord.
 שְׁמַע יְיָ קוֹלִי אֶקְרָא, וְחָנֵּֽנִי וַעֲנֵֽנִי. || Hear, O Lord, my voice when I call; be gracious to me and answer me.
 לְךָ אָמַר לִבִּי, בַּקְּשׁוּ פָנָי; אֶת פָּנֶֽיךָ יְיָ {pb:149}אֲבַקֵּשׁ. || In thy behalf my heart has said: “Seek you my presence”; {pb:150}thy presence, O Lord, I do seek.
 אַל תַּסְתֵּר פָּנֶֽיךָ מִמֶּֽנִּי, אַל תַּט בְּאַף עַבְדֶּֽךָ, עֶזְרָתִי הָיִֽיתָ; אַל תִּטְּשֵֽׁנִי וְאַל תַּעַזְבֵֽנִי, אֱלֹהֵי יִשְׁעִי. || Hide not thy face from me; turn not thy servant away in anger; thou hast been my help; do not abandon me, forsake me not, O God my Savior.
-כִּי אָבִי וְאִמִּי עֲזָבֽוּנִי, וַיְיָ יַאַסְפֵֽנִי. || Though my father and mother have forsaken me, the Lord will take care of me.
+כִּי אָבִי וְאִמִּי עֲזָבֽוּנִי, וַייָ יַאַסְפֵֽנִי. || Though my father and mother have forsaken me, the Lord will take care of me.
 הוֹרֵֽנִי יְיָ דַּרְכֶּֽךָ, וּנְחֵֽנִי בְּאֹֽרַח מִישׁוֹר, לְמַֽעַן שׁוֹרְרָי. || Teach me thy way, O Lord, and guide me in a straight path, in spite of my enemies.
 אַל תִּתְּנֵֽנִי בְּנֶֽפֶשׁ צָרָי; כִּי קָֽמוּ בִי עֵדֵי שֶֽׁקֶר וִיפֵֽחַ חָמָס. || Deliver me not to the will of my adversaries; for false witnesses have risen up against me, such as breathe forth violence.
 לוּלֵא הֶאֱמַֽנְתִּי לִרְאוֹת בְּטוּב יְיָ בְּאֶֽרֶץ חַיִּים. || I do believe I shall yet see the goodness of the Lord in the land of the living.

@@ -131,7 +131,7 @@ KIDDUSH = [
     ),
     (
         "exodus/20/10",
-        "וְיוֹם הַשְּׁבִיעִי שַׁבָּת לַיְיָ אֱלֹהֶֽיךָ; לֹא תַעֲשֶׂה כָל מְלָאכָה, אַתָּה וּבִנְךָ וּבִתֶּֽךָ, עַבְדְּךָ וַאֲמָתְךָ וּבְהֶמְתֶּֽךָ, וְגֵרְךָ אֲשֶׁר בִּשְׁעָרֶֽיךָ.",
+        "וְיוֹם הַשְּׁבִיעִי שַׁבָּת לַייָ אֱלֹהֶֽיךָ; לֹא תַעֲשֶׂה כָל מְלָאכָה, אַתָּה וּבִנְךָ וּבִתֶּֽךָ, עַבְדְּךָ וַאֲמָתְךָ וּבְהֶמְתֶּֽךָ, וְגֵרְךָ אֲשֶׁר בִּשְׁעָרֶֽיךָ.",
         "but on the seventh day, which is a day of rest in honor of the Lord your God, you shall not do any work, neither you, nor your son, nor your daughter, nor your male or female servant, nor your cattle, nor the stranger who is within your gates;",
     ),
     (

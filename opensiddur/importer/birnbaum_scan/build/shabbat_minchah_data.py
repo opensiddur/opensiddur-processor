@@ -131,11 +131,11 @@ PSALMS = {
             "He looks on the earth, and it trembles; he touches the mountains, and they smoke.",
         ),
         (
-            "אָשִׁירָה לַיְיָ בְּחַיָּי, אֲזַמְּרָה לֵאלֹהַי בְּעוֹדִי.",
+            "אָשִׁירָה לַייָ בְּחַיָּי, אֲזַמְּרָה לֵאלֹהַי בְּעוֹדִי.",
             "I will sing to the Lord as long as I live; I will sing praise to my God while I exist.",
         ),
         (
-            "יֶעֱרַב עָלָיו שִׂיחִי; אָנֹכִי אֶשְׂמַח בַּיְיָ.",
+            "יֶעֱרַב עָלָיו שִׂיחִי; אָנֹכִי אֶשְׂמַח בַּייָ.",
             "May my meditation please him; I will rejoice in the Lord.",
         ),
         (
@@ -299,11 +299,11 @@ PSALMS = {
     ],
     125: [
         (
-            "שִׁיר הַמַּעֲלוֹת. הַבֹּטְחִים בַּיְיָ כְּהַר צִיּוֹן לֹא יִמּוֹט, לְעוֹלָם יֵשֵׁב.",
+            "שִׁיר הַמַּעֲלוֹת. הַבֹּטְחִים בַּייָ כְּהַר צִיּוֹן לֹא יִמּוֹט, לְעוֹלָם יֵשֵׁב.",
             "A Pilgrim Song. Those who trust in the Lord are like Mount Zion which cannot be shaken, but abides forever.",
         ),
         (
-            "יְרוּשָׁלַיִם הָרִים סָבִיב לָהּ, וַיְיָ סָבִיב לְעַמּוֹ, מֵעַתָּה וְעַד עוֹלָם.",
+            "יְרוּשָׁלַיִם הָרִים סָבִיב לָהּ, וַייָ סָבִיב לְעַמּוֹ, מֵעַתָּה וְעַד עוֹלָם.",
             "The mountains are round about Jerusalem, and the Lord is round about his people, henceforth and forever.",
         ),
         (
@@ -481,7 +481,7 @@ PSALMS = {
             "A Pilgrim Song. O Lord, remember David and all his affliction;",
         ),
         (
-            "אֲשֶׁר נִשְׁבַּע לַיְיָ, נָדַר לַאֲבִיר יַעֲקֹב.",
+            "אֲשֶׁר נִשְׁבַּע לַייָ, נָדַר לַאֲבִיר יַעֲקֹב.",
             "how he swore to the Lord, and vowed to the Mighty One of Jacob:",
         ),
         (
@@ -493,7 +493,7 @@ PSALMS = {
             "I will not give sleep to my eyes, nor slumber to my eyelids,",
         ),
         (
-            "עַד אֶמְצָא מָקוֹם לַיְיָ, מִשְׁכָּנוֹת לַאֲבִיר יַעֲקֹב.",
+            "עַד אֶמְצָא מָקוֹם לַייָ, מִשְׁכָּנוֹת לַאֲבִיר יַעֲקֹב.",
             "until I find a place for the Lord, a residence for the Mighty One of Jacob.”",
         ),
         (
