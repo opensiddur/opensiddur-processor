@@ -237,10 +237,11 @@ class TestDerivedSettings(_Compiling):
             )
 
 
+BOOK = "urn:x-opensiddur:text:synthetic_book"
+
+
 class TestParallelColumn(_Compiling):
-    def test_a_column_decides_nothing_about_the_scopes_around_it(self):
-        """A column resolves against its own projects only; its failure falls back to the
-        primary text, and must not mark the enclosing scope unavailable."""
+    def _settling(self, *, compilation_depth: int, column_depth: int) -> bool:
         linear_data = LinearData(defer_reader_settings=True)
         linear_data.conditional_scope_stack.append(
             ConditionalScope(
@@ -250,17 +251,64 @@ class TestParallelColumn(_Compiling):
                 print_excluded_pins={PARATEXT: {"include": False}},
             )
         )
-        linear_data.parallel_compilation_depth = 1
+        linear_data.parallel_compilation_depth = compilation_depth
+        linear_data.parallel_column_depth = column_depth
         self._write("he", _document("<tei:p>BODY-TEXT</tei:p>"))
         linear_data.xml_cache.base_path = self.base
         processor = ExternalCompilerProcessor(
             "he", "index.xml", linear_data=linear_data, reference_database=self.db
         )
-        self.assertFalse(
-            processor._settle_unavailable_scope(UnresolvedTarget("missing"))
+        settled = processor._settle_unavailable_scope(UnresolvedTarget("missing"))
+        self.assertEqual(linear_data.conditional_scope_stack[0].unavailable, settled)
+        return settled
+
+    def test_a_column_decides_nothing_about_the_scopes_around_it(self):
+        """A column resolves against its own projects only; its failure falls back to the
+        primary text, and must not mark the enclosing scope unavailable."""
+        self.assertFalse(self._settling(compilation_depth=1, column_depth=1))
+
+    def test_the_primary_text_of_a_parallel_compilation_settles_its_scopes(self):
+        """The primary text is compiled inside the parallel sub-compilation too, but resolves
+        against the volume's own priority list, as it would alone."""
+        self.assertTrue(self._settling(compilation_depth=1, column_depth=0))
+
+    def test_a_parallel_book_compiles_without_what_print_leaves_out(self):
+        """The whole book paired with its translation, as Birnbaum's Hebrew volume is with its
+        English: the dedication, which only a third project carries, is left out."""
+        self._write(
+            "bookhe",
+            _document("<tei:p>BODY-TEXT</tei:p>").replace(
+                "<tei:div>",
+                f'<tei:div corresp="{BOOK}">'
+                + ALONE.replace("<tei:p>BODY-TEXT</tei:p>", ""),
+                1,
+            ),
         )
-        self.assertFalse(linear_data.conditional_scope_stack[0].unavailable)
-        self.assertEqual(linear_data.unavailable_scopes, {})
+        self._write(
+            "booken",
+            _document("<tei:p>BODY-TRANSLATION</tei:p>", lang="en").replace(
+                "<tei:div>", f'<tei:div corresp="{BOOK}">', 1
+            ),
+        )
+        settings = self.base / "settings.yaml"
+        settings.write_text(
+            "priority:\n  transclusion: [bookhe]\n"
+            "parallel:\n  projects: [booken]\n"
+            f"declarations:\n  {PARATEXT}:\n    include: false\n",
+            encoding="utf-8",
+        )
+        linear_data = LinearData(defer_reader_settings=True)
+        linear_data.xml_cache.base_path = self.base
+        load_settings(settings, linear_data=linear_data, project_directory=self.base)
+        result = ExternalCompilerProcessor(
+            "bookhe", "index.xml", linear_data=linear_data, reference_database=self.db
+        ).process()[0]
+        self.assertTrue(result.xpath("//*[local-name()='parallel']"))
+        settle_unavailable_scopes(result, linear_data)
+        drop_empty_scopes(result)
+        text = "".join(result.itertext())
+        self.assertIn("BODY-TEXT", text)
+        self.assertNotIn("DEDICATION-TEXT", text)
 
 
 class TestAvailableInTheElectronicBook(_Compiling):

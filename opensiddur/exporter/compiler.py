@@ -1068,9 +1068,11 @@ class CompilerProcessor:
         from the book as print would have it, and the compile fails as print's would. False,
         too, inside a parallel column, which resolves against its own projects only: its
         failure falls back to the primary text's transclusion (_transclude_parallel), and must
-        not decide anything about the scopes around it.
+        not decide anything about the scopes around it. The primary text of a parallel
+        compilation is not a column: it resolves against the volume's priority list, and
+        settles its scopes as it would alone.
         """
-        if self._in_parallel_compilation:
+        if self.linear_data.parallel_column_depth > 0:
             return False
         for scope in reversed(self.linear_data.conditional_scope_stack):
             if scope.print_excluded_pins is None:

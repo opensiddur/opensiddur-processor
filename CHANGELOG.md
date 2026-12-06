@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now left out, and pinned to the values print used: the reader's device leaves it out too, and
   the settings panel does not offer a setting that would bring back nothing. A passage print
   would keep still fails, as it does in print.
+- **…including a book compiled beside its translation.** The primary text of a parallel
+  compilation was treated as a parallel column, which settles nothing, so Birnbaum's Hebrew
+  volume with its English column still failed. Only the column now settles nothing.
 
 ### Changed
 - The code is formatted with `ruff format`, and CI checks the formatting. The formatting commit
