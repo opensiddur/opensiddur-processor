@@ -416,6 +416,107 @@ class TestPublish(unittest.TestCase):
         self.assertTrue(all(r["pushed"] for r in state["repositories"]))
         self.assertFalse(any(c[:3] == ["gh", "pr", "ready"] for c in self.calls))
 
+    def test_a_huge_report_still_fits_a_pull_request(self):
+        # A month in which upstream re-saved every post lists thousands of them.
+        listing = ", ".join(f"{n} (A Prayer Titled {n})" for n in range(20_000))
+        Path(self.state["report_path"]).write_text(
+            "# Original update report\n\nPosts: 17 new, 3215 changed.\n\n"
+            f"## Converted\n\n- changed: {listing}\n\n"
+            "## Needs review\n\n- 1548: changed since a decision about it\n"
+        )
+        for repo in self.state["repositories"]:
+            repo["commit"] = "abc"
+        self.publish()
+        body = (self.path.parent / "opensiddur_org_pr_body.md").read_text()
+        self.assertLess(len(body), 65_536)
+        self.assertIn("Posts: 17 new, 3215 changed.", body)
+        self.assertIn("1548: changed since a decision about it", body)
+        self.assertIn("`report.md` in the run's artifacts", body)
+        self.assertIn("https://example.org/opensiddur/sourcetexts/pull/1", body)
+        self.assertNotIn("A Prayer Titled 19999", body)
+
+    def test_what_gh_said_is_reported_and_tokens_are_masked(self):
+        monthly.save(self.path, self.state | {"repositories": []})
+        error = subprocess.CalledProcessError(
+            1, ["gh", "pr", "create"], stderr="body is too long (secret-token)\n"
+        )
+        stderr = io.StringIO()
+        with (
+            mock.patch(f"{MODULE}.publish", side_effect=error),
+            mock.patch.dict("os.environ", {"GH_TOKEN": "secret-token"}),
+            mock.patch("sys.stderr", stderr),
+        ):
+            code = monthly.main(["publish", "--state", str(self.path)])
+        self.assertEqual(code, 1)
+        self.assertIn("gh said: body is too long (***)", stderr.getvalue())
+        self.assertNotIn("secret-token", stderr.getvalue())
+        self.assertIn("body is too long", json.loads(self.path.read_text())["error"])
+
+    def test_what_git_said_is_not_reported(self):
+        monthly.save(self.path, self.state | {"repositories": []})
+        error = subprocess.CalledProcessError(
+            1, ["git", "push"], stderr="https://user:secret@github.com rejected"
+        )
+        stderr = io.StringIO()
+        with (
+            mock.patch(f"{MODULE}.publish", side_effect=error),
+            mock.patch("sys.stderr", stderr),
+        ):
+            monthly.main(["publish", "--state", str(self.path)])
+        self.assertNotIn("secret", stderr.getvalue())
+
+
+class TestFitReport(unittest.TestCase):
+    REPORT = (
+        "# Report\n\nPosts: 2 changed.\n\n## Converted\n\n- changed: 1 (A), 2 (B)\n\n"
+        "## Needs review\n\n- 1: decide\n"
+    )
+
+    def test_a_short_report_is_unchanged(self):
+        self.assertEqual(monthly.fit_report(self.REPORT, 1000, "r.md"), self.REPORT)
+
+    def test_the_listing_goes_first(self):
+        listing = ", ".join(f"{n} (Title {n})" for n in range(3, 200))
+        report = self.REPORT.replace("2 (B)", f"2 (B), {listing}")
+        fitted = monthly.fit_report(report, len(report) - 1, "r.md")
+        self.assertNotIn("1 (A)", fitted)
+        self.assertIn("## Converted", fitted)
+        self.assertIn("Posts: 2 changed.", fitted)
+        self.assertIn("- 1: decide", fitted)
+        self.assertIn("`r.md`", fitted)
+
+    def test_then_the_tail_is_cut_at_a_line(self):
+        long = self.REPORT + "".join(f"- {n}: decide\n" for n in range(2, 5000))
+        fitted = monthly.fit_report(long, 2000, "r.md")
+        self.assertLessEqual(len(fitted), 2000)
+        self.assertIn("Shortened to fit", fitted)
+        body = fitted.split("\n*Shortened")[0]
+        self.assertTrue(body.endswith("decide\n"))
+
+    def test_new_post_urns_go_before_needs_review(self):
+        urns = "".join(f"- {n} (Title {n}): new urn:x:{n}\n" for n in range(300))
+        report = self.REPORT.replace(
+            "## Needs review", f"## URNs of new posts\n\n{urns}\n## Needs review"
+        )
+        fitted = monthly.fit_report(report, len(self.REPORT) + 200, "r.md")
+        self.assertNotIn("urn:x:1", fitted)
+        self.assertIn("- 1: decide", fitted)
+
+    def test_hebrew_is_measured_in_bytes(self):
+        report = "# Report\n\n## Needs review\n\n" + "- שָׁלוֹם\n" * 5000
+        fitted = monthly.fit_report(report, 3000, "r.md")
+        self.assertLessEqual(len(fitted.encode("utf-8")), 3000)
+        self.assertIn("Shortened to fit", fitted)
+
+    def test_a_report_with_no_listing_and_no_line_breaks(self):
+        fitted = monthly.fit_report("x" * 10_000, 500, "r.md")
+        self.assertLessEqual(len(fitted.encode("utf-8")), 500)
+        self.assertTrue(fitted.startswith("\n*Shortened"))
+
+    def test_a_tiny_limit_never_returns_the_report(self):
+        fitted = monthly.fit_report("x\n" * 10_000, -5, "r.md")
+        self.assertNotIn("x", fitted.replace("pull request", "").replace("text", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

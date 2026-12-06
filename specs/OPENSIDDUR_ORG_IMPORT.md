@@ -662,7 +662,12 @@ After conversion, the workflow synchronizes refdb and runs `urn_registry --check
 `validate_names --check`, and URN/contributor reference validation across the whole
 project corpus. The converter continues to validate each XML file before writing.
 PRs are opened only in repositories with changes, with the report, check results,
-companion links, and artifact links in their descriptions. The entire set remains
+companion links, and artifact links in their descriptions. GitHub caps a description at
+65536 characters; a report longer than that (a month in which upstream re-saved every
+post) loses its list of converted posts first, then its new posts' URNs, then its tail
+(never **Needs review** before those), and points to the full report in the run's
+artifacts. When a `gh` command fails, what it said is printed and
+recorded in the publication state. The entire set remains
 draft if any review reason or failing check exists. A complete clean set is marked
 ready for review after linking and assignment; merging is always manual. Validation
 failures still produce drafts and a failed workflow. An updater exception before a
