@@ -245,6 +245,22 @@ uv run python -m opensiddur.exporter.books chumash-opensiddur-he/annual --format
 Each book is built in its own `formats:`. `--format` narrows that to one; a book that does not
 list it is skipped, not failed.
 
+`books --check` validates the settings files themselves. Whether a book's transclusions resolve
+is checked by `check_book`, which needs the reference database:
+
+```bash
+uv run python -m opensiddur.exporter.check_book settings.yaml [--json problems.json] [--destination print]
+```
+
+It walks every transclusion the compile would resolve, by the compiler's own means: a
+`j:conditional` scope the settings make false is skipped, an undecided one is walked. It reports
+every one that would stop the compile, not just the first. Where it can, it gives a remedy: the
+project carrying the text, to add to `priority.transclusion`, or a paratext feature to declare
+false. An electronic book leaves paratext to its reader, so the paratext remedy is offered only
+when the check covers print alone. Each `--destination` is checked, by default both. The report
+goes to standard output, and the exit status is 2 if there is an error. Parallel columns,
+headers and standoff annotations are not walked, as a compile does not fail on them.
+
 A book that fails is reported and skipped and the rest are still built; the exit status is
 nonzero if any failed. Each book's compiler and LaTeX output goes to
 `<output>/<book>-<variant>.log`.
