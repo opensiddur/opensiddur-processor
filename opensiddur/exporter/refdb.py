@@ -111,7 +111,12 @@ def file_hash(file_path: Path | str) -> str:
 # 34:7. Neither contains the other, so neither ends the other's scope. Note also that `verse`
 # does not name them among *its* containers, so a sub-verse milestone never truncates the verse
 # it sits inside.
+# Liturgy scopes are independent of the depth of the Scripture identities quoted
+# inside them. A performance part belongs to its stanza; neither unit is ended
+# merely by encountering a chapter or verse.
 UNIT_CONTAINED_BY: dict[str, frozenset[str]] = {
+    "stanza": frozenset(),
+    "prayer-part": frozenset({"stanza"}),
     "verse": frozenset({"chapter"}),
     "half-verse": frozenset({"verse", "chapter"}),
     "verse-part": frozenset({"verse", "chapter"}),

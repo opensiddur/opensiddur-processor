@@ -179,7 +179,7 @@ All URIs reference the following scopes:
 1. If the URI is on an element with non-empty content, it references that content.
 2. If the URI is on an empty milestone like element (`milestone`, `pb`, `lb`, etc.) it references that milestone unit until the first of these that follows it:
    - the next milestone of the same unit;
-   - the next milestone of a unit that *contains* it. A verse ends at the next chapter, but a chapter does not end at the next verse. The containment table is `UNIT_CONTAINED_BY` in `opensiddur/exporter/refdb.py`. Units it does not name end at the next milestone with as many or fewer `/`-separated components in its URN;
+   - the next milestone of a unit that *contains* it. A verse ends at the next chapter, but a chapter does not end at the next verse. The containment table is `UNIT_CONTAINED_BY` in `opensiddur/exporter/refdb.py`. `stanza` contains `prayer-part`; biblical chapter and verse milestones inside either do not end the surrounding liturgical scope. Units it does not name end at the next milestone with as many or fewer `/`-separated components in its URN;
    - a terminator (rule 3);
    - otherwise, the end of its outermost `tei:div`, or of the section of the text it is in (`tei:body`, `tei:front` or `tei:back`) when it is in no division. This runs past the end of its own paragraph, so the last chapter of a book runs to the end of the book, not to the end of its first paragraph. It does not run past the division: material after the book's division, such as a colophon, is not in the scope, and a milestone after it does not end the scope.
 
