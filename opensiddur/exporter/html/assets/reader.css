@@ -415,3 +415,8 @@ body.os-viewing-horizontal { padding-bottom: calc(50vh + 1rem); }
     * var(--os-rend-scale, 1)
   );
 }
+
+/* A source link is shown only at a change in the visible reading stream. */
+.scan-link-repeat { display: none !important; }
+
+html:not([data-scan-live]) [data-scan-default-repeat] { display: none !important; }
