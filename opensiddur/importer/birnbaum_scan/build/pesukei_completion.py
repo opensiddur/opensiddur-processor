@@ -3,7 +3,7 @@
 import re
 from html import escape
 
-from .common import PRAYER, SIGIL_PESUKEI, pb
+from .common import PRAYER, PROJECT_EN, PROJECT_HE, SIGIL_PESUKEI, pb
 from .milestones import Correspondences
 from .pesukei_completion_data import PASSAGES
 from .pesukei_data import PASSAGES as EARLIER
@@ -138,9 +138,11 @@ def prayers(lang):
                 "<tei:div>" + paragraph("psalm_150_repeat") + "</tei:div>",
             ]
         elif name == "kaddish_chatzi":
+            # Bound to this edition: other projects define the same Kaddish parts.
+            project = PROJECT_HE if lang == "he" else PROJECT_EN
             body += ['<tei:note type="instruction" xml:lang="en">Reader:</tei:note>']
             body += [
-                f'<j:transclude type="external" target="{PRAYER}kaddish/{part}"/>'
+                f'<j:transclude type="external" target="{PRAYER}kaddish/{part}@{project}"/>'
                 for part in ("yitgaddal", "yehe_shemeh", "yitbarakh")
             ]
         else:

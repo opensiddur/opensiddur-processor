@@ -67,9 +67,9 @@ prayer(
     "\n".join(
         [
             f'<tei:div corresp="{U}kaddish/yatom">',
-            f'<j:transclude type="external" target="{U}kaddish/yitgaddal"/>',
-            f'<j:transclude type="external" target="{U}kaddish/yehe_shemeh"/>',
-            f'<j:transclude type="external" target="{U}kaddish/yitbarakh"/>',
+            f'<j:transclude type="external" target="{U}kaddish/yitgaddal@{common.PROJECT_HE}"/>',
+            f'<j:transclude type="external" target="{U}kaddish/yehe_shemeh@{common.PROJECT_HE}"/>',
+            f'<j:transclude type="external" target="{U}kaddish/yitbarakh@{common.PROJECT_HE}"/>',
             d(
                 U + "kaddish/yatom/yehe_shelama",
                 f"{pb(51)}"
