@@ -1080,7 +1080,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
         saved_priority = self.linear_data.project_priority
         saved_instr = self.linear_data.instruction_priority
         saved_annotations = self.linear_data.annotation_projects
-        self.linear_data.parallel_column_depth += 1
+        self.linear_data.parallel_column_scope_floors.append(
+            len(self.linear_data.conditional_scope_stack)
+        )
         try:
             column_priority = [parallel_project] + [
                 project
@@ -1094,7 +1096,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
             ]
             yield
         finally:
-            self.linear_data.parallel_column_depth -= 1
+            self.linear_data.parallel_column_scope_floors.pop()
             self.linear_data.project_priority = saved_priority
             self.linear_data.instruction_priority = saved_instr
             self.linear_data.annotation_projects = saved_annotations

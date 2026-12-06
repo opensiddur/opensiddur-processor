@@ -241,7 +241,7 @@ BOOK = "urn:x-opensiddur:text:synthetic_book"
 
 
 class TestParallelColumn(_Compiling):
-    def _settling(self, *, compilation_depth: int, column_depth: int) -> bool:
+    def _settling(self, *, compilation_depth: int, column_floors: list[int]) -> bool:
         linear_data = LinearData(defer_reader_settings=True)
         linear_data.conditional_scope_stack.append(
             ConditionalScope(
@@ -252,7 +252,7 @@ class TestParallelColumn(_Compiling):
             )
         )
         linear_data.parallel_compilation_depth = compilation_depth
-        linear_data.parallel_column_depth = column_depth
+        linear_data.parallel_column_scope_floors = column_floors
         self._write("he", _document("<tei:p>BODY-TEXT</tei:p>"))
         linear_data.xml_cache.base_path = self.base
         processor = ExternalCompilerProcessor(
@@ -265,12 +265,16 @@ class TestParallelColumn(_Compiling):
     def test_a_column_decides_nothing_about_the_scopes_around_it(self):
         """A column resolves against its own projects only; its failure falls back to the
         primary text, and must not mark the enclosing scope unavailable."""
-        self.assertFalse(self._settling(compilation_depth=1, column_depth=1))
+        self.assertFalse(self._settling(compilation_depth=1, column_floors=[1]))
+
+    def test_a_column_settles_the_scopes_it_opened_itself(self):
+        """A whole-book column's front matter is its own, as it would be alone."""
+        self.assertTrue(self._settling(compilation_depth=1, column_floors=[0]))
 
     def test_the_primary_text_of_a_parallel_compilation_settles_its_scopes(self):
         """The primary text is compiled inside the parallel sub-compilation too, but resolves
         against the volume's own priority list, as it would alone."""
-        self.assertTrue(self._settling(compilation_depth=1, column_depth=0))
+        self.assertTrue(self._settling(compilation_depth=1, column_floors=[]))
 
     def test_a_parallel_book_compiles_without_what_print_leaves_out(self):
         """The whole book paired with its translation, as Birnbaum's Hebrew volume is with its
@@ -309,6 +313,65 @@ class TestParallelColumn(_Compiling):
         text = "".join(result.itertext())
         self.assertIn("BODY-TEXT", text)
         self.assertNotIn("DEDICATION-TEXT", text)
+
+
+class TestPairedTransclusion(_Compiling):
+    """A volume with no counterpart of its own, whose transclusions pair one by one."""
+
+    PASSAGE = "urn:x-opensiddur:text:synthetic_passage"
+
+    def _passage(self, project: str, body: str, lang: str) -> None:
+        self._write(
+            project,
+            _document(f'<tei:div corresp="{self.PASSAGE}">{body}</tei:div>', lang=lang),
+        )
+
+    def _compile_volume(self, linear_data: LinearData) -> etree.ElementBase:
+        self._write(
+            "he",
+            _document(
+                f'{_gate("front")}<j:transclude type="external" target="{self.PASSAGE}"/>'
+                '<j:endConditional target="#front"/><tei:p>BODY-TEXT</tei:p>'
+            ),
+        )
+        settings = self.base / "settings.yaml"
+        settings.write_text(
+            "priority:\n  transclusion: [he, hetexts]\n"
+            "parallel:\n  projects: [entexts]\n"
+            f"declarations:\n  {PARATEXT}:\n    include: false\n",
+            encoding="utf-8",
+        )
+        linear_data.xml_cache.base_path = self.base
+        load_settings(settings, linear_data=linear_data, project_directory=self.base)
+        result = ExternalCompilerProcessor(
+            "he", "index.xml", linear_data=linear_data, reference_database=self.db
+        ).process()[0]
+        settle_unavailable_scopes(result, linear_data)
+        drop_empty_scopes(result)
+        return result
+
+    def test_the_primary_text_settles_the_scope_around_the_pair(self):
+        self._passage("hetexts", f"<tei:p>PASSAGE-TEXT</tei:p>{TRANSCLUSION}", "he")
+        self._passage("entexts", "<tei:p>PASSAGE-TRANSLATION</tei:p>", "en")
+        linear_data = LinearData(defer_reader_settings=True)
+        result = self._compile_volume(linear_data)
+        self.assertTrue(result.xpath("//*[local-name()='parallel']"))
+        self.assertEqual(len(linear_data.unavailable_scopes), 1)
+        self.assertNotIn("DEDICATION-TEXT", "".join(result.itertext()))
+        self.assertIn("BODY-TEXT", "".join(result.itertext()))
+
+    def test_a_failing_column_settles_nothing_around_it(self):
+        self._passage("hetexts", "<tei:p>PASSAGE-TEXT</tei:p>", "he")
+        self._passage(
+            "entexts",
+            '<tei:p>PASSAGE-TRANSLATION</tei:p><j:transclude type="external" '
+            'target="urn:x-opensiddur:text:nowhere"/>',
+            "en",
+        )
+        linear_data = LinearData(defer_reader_settings=True)
+        result = self._compile_volume(linear_data)
+        self.assertEqual(linear_data.unavailable_scopes, {})
+        self.assertIn("PASSAGE-TEXT", "".join(result.itertext()))
 
 
 class TestAvailableInTheElectronicBook(_Compiling):
