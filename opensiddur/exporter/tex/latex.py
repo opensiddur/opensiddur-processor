@@ -60,7 +60,10 @@ from opensiddur.exporter.tex.typography_tex import (  # noqa: E402
     build_typography_preamble,
     documentclass_options,
 )
-from opensiddur.exporter.typography import TypographyConfig  # noqa: E402
+from opensiddur.exporter.typography import (  # noqa: E402
+    TypographyConfig,
+    skip_link_enabled,
+)
 
 XSLT_FILE = Path(__file__).parent / "reledmac.xslt"
 
@@ -363,6 +366,7 @@ def typography_parameters(typography: TypographyConfig, root: etree._Element) ->
         "notes-placement": typography.notes.placement.value,
         "notes-mark": typography.notes.mark.value,
         "scan-links": typography.markers.scan_links.placement.value,
+        "skip-link": skip_link_enabled(typography.markers.skip_link, electronic=False),
         "table-of-contents": typography.table_of_contents.enabled,
         "table-of-contents-depth": typography.table_of_contents.depth,
         "bookmarks-from": typography.bookmarks.from_.value,

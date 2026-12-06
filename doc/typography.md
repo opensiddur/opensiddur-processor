@@ -317,6 +317,22 @@ the scans inside the book instead of in a new tab.
 | `markers.scan_links.placement` | `none` \| `inline` \| `margin` | `none` | Where the symbol is set: nowhere, in the line at the page break, or in the margin beside that line. In the PDF the margin is the line numbers', outside the numbers when they are shown; in a paired layout each column's is its outer side. In the electronic book it is the side each column's lines begin on, and a narrow screen sets it in the line. |
 | `markers.scan_links.symbol` | text | `↗` | The symbol. It is set in the Latin family, since Hebrew fonts often lack symbols. |
 
+### `markers.skip_link`
+
+A link past a passage the book could not decide, set after the rubric that announces it. Where
+the book says "On Hanukkah add:" before Al haNissim, a reader for whom it is not Hanukkah can
+follow the link to where the passage ends instead of scrolling past it. It is set only for a
+scope that is announced by an instruction or a description (its own, or one it opens with),
+not for a silent scope or one the book only brackets. In the electronic book the link goes as
+soon as the passage is decided, either way: a passage that is said no longer needs skipping,
+and one that is not is hidden with its rubric.
+
+| Key | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `markers.skip_link.enabled` | `true` \| `false` | — | Whether the link is set. Unset, it follows the output: on in the electronic book, off in the PDF, which is more often printed than read on a screen. |
+| `markers.skip_link.symbol` | text | `↓` | The symbol. It is set in the Latin family, since Hebrew fonts often lack symbols. |
+| `markers.skip_link.label` | text | `Skip this passage` | What the link says to a screen reader, and its tooltip, in the electronic book. |
+
 ## `lists`
 
 A labelled list sets out alternatives among the paragraphs of a prose passage — Birnbaum's
@@ -583,7 +599,7 @@ HTML, CSS, and reader controls:
 | `styles` | Every text role except `line_number` has an HTML selector. Font, size, weight, italic style, small caps, alignment and applicable vertical spacing are emitted. Named sizes scale with the chosen family's normal size. Absolute sizes remain exact across language changes. |
 | `paragraphs` | Indent, spacing, line spacing and alignment apply to running text. |
 | `lists.item_indent` | Applies to both margins of list items. |
-| `markers` | Verse/chapter visibility, section separators, conditional brackets and rule dimensions apply. `scan_links` applies; its margin is the start side of each column, and narrow screens set the symbol in the line. |
+| `markers` | Verse/chapter visibility, section separators, conditional brackets and rule dimensions apply. `scan_links` applies; its margin is the start side of each column, and narrow screens set the symbol in the line. `skip_link` applies, and is on unless it is turned off. |
 | `notes` | Numeric, alphabetic, Roman and symbol marks apply, as do inline, superscript and interlinear anchors. `placement: none` omits notes. Both physical-page placements use accessible popovers on screen. |
 | `parallel` | Wide-screen pairs use the configured column width and position. Interleaved output uses its translation size, indent and spacing. Narrow screens and the reader's one-column choice continue to reflow. Facing-page layout uses responsive columns on screen. |
 | `table_of_contents.depth` | Limits the reader's Contents dialog to the configured heading depth, including level four. |
