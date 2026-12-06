@@ -84,6 +84,8 @@
          link are those marked p:scan-link by the pre-pass (scan_links.py), which also moves
          each one up to the words it precedes. -->
     <xsl:param name="scan-links" as="xs:string" required="yes"/>
+    <!-- The Python driver resolves candidates after rubric selection has removed hidden links. -->
+    <xsl:param name="scan-link-candidates" as="xs:boolean" select="false()"/>
 
     <!-- Auto-generated table of contents (driven by settings.yaml
          `typography.table_of_contents`). Depth is independent of the PDF
@@ -3854,9 +3856,18 @@ end
          cannot go, so there the symbol stands in the line. -->
     <xsl:template match="tei:pb[@p:scan-link = 'true'][$scan-links != 'none']" mode="emit"
                   priority="10">
-        <xsl:value-of select="if ($scan-links = 'margin' and not(ancestor::tei:titlePage))
-                              then '\OSScanLinkMargin{' else '\OSScanLink{'"/>
-        <xsl:value-of select="f:escape-url(@facs)"/>
+        <xsl:choose>
+            <xsl:when test="$scan-link-candidates and @p:scan-candidate">
+                <xsl:value-of select="if ($scan-links = 'margin' and not(ancestor::tei:titlePage))
+                    then '\OSScanCandidateMargin{' else '\OSScanCandidate{'"/>
+                <xsl:value-of select="@p:scan-candidate"/>
+            </xsl:when>
+            <xsl:otherwise>
+                <xsl:value-of select="if ($scan-links = 'margin' and not(ancestor::tei:titlePage))
+                    then '\OSScanLinkMargin{' else '\OSScanLink{'"/>
+                <xsl:value-of select="f:escape-url(@facs)"/>
+            </xsl:otherwise>
+        </xsl:choose>
         <xsl:text>}</xsl:text>
     </xsl:template>
 

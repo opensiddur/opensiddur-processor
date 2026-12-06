@@ -15,6 +15,7 @@ Typography settings (font, paper, layout, fontsize, running heads) are pulled fr
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -45,6 +46,7 @@ from opensiddur.exporter.metadata import (  # noqa: E402
     build_colophon,
 )
 from opensiddur.exporter.notices import RunKind  # noqa: E402
+from opensiddur.exporter.scan_links import SCAN_LINK  # noqa: E402
 from opensiddur.exporter.settings import (  # noqa: E402
     TEX_UNSAFE_PATH_CHARACTERS,
     DistributionNotice,
@@ -64,6 +66,28 @@ XSLT_FILE = Path(__file__).parent / "reledmac.xslt"
 
 # Default project root for resolving p:project/p:file_name references in compiled XML.
 projects_source_root = PROJECT_DIRECTORY
+
+
+def resolve_scan_candidates(tex: str, candidates: dict) -> str:
+    """Link only transitions among links the stylesheet actually emitted.
+
+    Rubric pairing can discard candidate links, so deciding this on the compiled
+    XML would either repeat a link or suppress one whose predecessor was hidden.
+    """
+    pages = {}
+
+    def replace(match):
+        lane, page = candidates[match.group(2)]
+        if pages.get(lane) == page:
+            return ""
+        pages[lane] = page
+        escaped = page.replace("\\", r"\textbackslash{}")
+        for char in "%#&":
+            escaped = escaped.replace(char, "\\" + char)
+        return "\\OSScanLink" + (match.group(1) or "") + "{" + escaped + "}"
+
+    # No TeX parsing is needed: only this generated sentinel's integer is read.
+    return re.sub(r"\\OSScanCandidate(Margin)?\{(\d+)\}", replace, tex)
 
 
 def extract_licenses(
@@ -397,12 +421,22 @@ def transform_xml_to_tex(
     parsed = etree.parse(input_file)
     root = parsed.getroot()
     prepare_compiled_tree(root, scan_links=scan_links_wanted(typography))
+    scan_candidates = {}
+    for node in root.iter():
+        if node.get(SCAN_LINK):
+            number = str(len(scan_candidates))
+            node.set("{http://jewishliturgy.org/ns/processing}scan-candidate", number)
+            scan_candidates[number] = (
+                node.get("{http://jewishliturgy.org/ns/processing}scan-lane"),
+                node.get("facs"),
+            )
     input_xml = etree.tostring(root, encoding="unicode")
 
     result = xslt_transform_string(
         Path(xslt_file),
         input_xml,
         xslt_params={
+            "scan-link-candidates": True,
             "additional-preamble": sources_preamble_tex,
             "additional-postamble": (
                 "\\par\\bigskip\n"
@@ -419,6 +453,8 @@ def transform_xml_to_tex(
             **typography_parameters(typography, root),
         },
     )
+
+    result = resolve_scan_candidates(result, scan_candidates)
 
     if output_file:
         with open(output_file, "w", encoding="utf-8") as output_fd:
