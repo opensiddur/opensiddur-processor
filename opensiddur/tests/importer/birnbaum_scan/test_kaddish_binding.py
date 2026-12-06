@@ -1,9 +1,9 @@
 """The weekday Kaddish files transclude their parts from this edition only.
 
 Other projects (the Heidenheim, Marmorstein and Asher books, and the opensiddur.org Kaddish
-texts) define the same Kaddish part URNs, so an unqualified target would resolve by the caller's project priorities and could
-splice another book's words into Birnbaum's Kaddish. Only the targets are checked here,
-not the prayer texts.
+texts) define the same Kaddish part URNs, so an unqualified target would resolve by the
+caller's project priorities and could splice another book's words into Birnbaum's Kaddish.
+Only the targets are checked here, not the prayer texts.
 """
 
 import re
