@@ -21,6 +21,7 @@ from opensiddur.common.constants import PROJECT_DIRECTORY
 from opensiddur.common.progress import progress
 from opensiddur.common.urn_registry import (
     ROSTERED_CONTRIBUTOR_NAMESPACES,
+    Registry,
     check_contributor_urn,
     load_registry,
     split_contributor_urn,
@@ -264,6 +265,7 @@ def validate_project_contributor_references(
     *,
     project_directory: Path = PROJECT_DIRECTORY,
     registry_directory: Path | None = None,
+    registry: Registry | None = None,
 ) -> list[InvalidContributorReference]:
     """Validate the contributor URNs a project credits.
 
@@ -280,7 +282,9 @@ def validate_project_contributor_references(
     if not project_path.exists() or not project_path.is_dir():
         raise ValueError(f"Project directory does not exist: {project_path}")
 
-    registry, _ = load_registry(registry_directory)
+    if registry is None:
+        # A caller checking many projects passes the registry it loaded once.
+        registry, _ = load_registry(registry_directory)
 
     failures: list[InvalidContributorReference] = []
     for xml_file in _iter_project_xml_files(project_path):

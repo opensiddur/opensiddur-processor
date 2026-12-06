@@ -28,7 +28,7 @@ from pathlib import Path
 
 from opensiddur.common.constants import OUTPUT_DIRECTORY, PROJECT_DIRECTORY
 from opensiddur.common.progress import progress
-from opensiddur.common.urn_registry import REGISTRY_DIRECTORY
+from opensiddur.common.urn_registry import REGISTRY_DIRECTORY, Registry, load_registry
 from opensiddur.exporter.validate_urn_references import (
     validate_project_contributor_references,
     validate_project_urn_references,
@@ -74,7 +74,10 @@ from opensiddur.importer.opensiddur_org.urns import (
     registry_lines,
 )
 from opensiddur.importer.util.pages import opensiddur_org_data_directory
-from opensiddur.importer.util.tei_project import prune_stale_files, validate_and_write
+from opensiddur.importer.util.tei_project import (
+    prune_stale_files,
+    validate_and_write_all,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -239,6 +242,7 @@ def convert_post(
     ids: dict[tuple[int, str], str],
     existing: dict[int, list[Path]] | None = None,
     registry_directory: Path = REGISTRY_DIRECTORY,
+    registry: Registry | None = None,
 ) -> list[str]:
     """Write the post's projects, named by ``ids`` (see :func:`project_ids`). Returns their IDs.
 
@@ -269,6 +273,7 @@ def convert_post(
                 ids=ids,
                 existing=existing,
                 registry_directory=registry_directory,
+                registry=registry,
             )
         except Exception:
             for directory in touched:
@@ -287,6 +292,7 @@ def _write_post(
     ids: dict[tuple[int, str], str],
     existing: dict[int, list[Path]],
     registry_directory: Path,
+    registry: Registry | None = None,
 ) -> list[str]:
     post = plan.post
     urns = context.post_urns[post.post_id]
@@ -314,6 +320,7 @@ def _write_post(
         (column.key for column, _ in plan.columns if column.lang == essay_lang), None
     )
     written_projects: list[str] = []
+    built = []
     for column, decision in plan.columns:
         files = build_project(
             post,
@@ -328,13 +335,21 @@ def _write_post(
             with_own_introduction=column.key in own_intro_keys,
             project_id=ids[(post.post_id, column.key)],
         )
-        project_dir = project_directory / files.project_id
-        project_dir.mkdir(parents=True, exist_ok=True)
-        for stem, document in files.files.items():
-            validate_and_write(
-                _compact(document), stem, project_dir, keep_blank_text=True
-            )
-        prune_stale_files(project_dir, set(files.files))
+        built.append(files)
+
+    # Every file of the post is validated in one RelaxNG run before any is written: starting
+    # the validator costs more than validating a post's files.
+    validate_and_write_all(
+        [
+            (project_directory / files.project_id, stem, _compact(document))
+            for files in built
+            for stem, document in files.files.items()
+        ],
+        keep_blank_text=True,
+        make_directories=True,
+    )
+    for files in built:
+        prune_stale_files(project_directory / files.project_id, set(files.files))
         written_projects.append(files.project_id)
 
     # A language the post no longer has (or may no longer import), or a name its retitling
@@ -356,6 +371,7 @@ def _write_post(
             pid,
             project_directory=project_directory,
             registry_directory=registry_directory,
+            registry=registry,
         )
         if problems:
             raise RuntimeError(f"{pid}: {problems}")
@@ -504,6 +520,13 @@ def convert_posts(
     run = ConvertRun(plans)
     existing = imported_projects(project_directory)
     ids = project_ids(list(every_plan.values()), project_directory, existing)
+    # Loaded once: each project's contributor check would otherwise read the whole registry.
+    # register_urns adds only text URNs during the run, never contributors.
+    registry = (
+        load_registry(registry_directory)[0]
+        if not dry_run and Path(registry_directory).is_dir()
+        else None
+    )
 
     if candidates_path is not None:
         lines = sorted({line for plan in plans for line in plan.candidates})
@@ -541,6 +564,7 @@ def convert_posts(
                     ids=ids,
                     existing=existing,
                     registry_directory=registry_directory,
+                    registry=registry,
                 )
             except Exception as error:  # one post's failure must not stop the others
                 run.failed[post_id] = str(error)

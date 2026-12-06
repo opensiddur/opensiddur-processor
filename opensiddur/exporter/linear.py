@@ -99,6 +99,14 @@ class ConditionalScope(BaseModel):
 
     scoped_id: str
     result: str  # TriState value
+    # Whether the scope's opener went into the output, so that its closer must too.
+    retained: bool = False
+    # Electronic compiles only: for a scope left undecided for the reader that print would have
+    # left out, the reader's features its condition reads, with the values print would have
+    # used, as p:pinned JSON. Pinned on the scope if its text cannot be compiled.
+    print_excluded_pins: dict[str, dict[str, Any]] | None = None
+    # Its text could not be compiled: the rest of it is skipped (see print_excluded_pins).
+    unavailable: bool = False
 
 
 class ParallelColumnOrder(StrEnum):
@@ -160,6 +168,14 @@ class LinearData(BaseModel):
     # Ambient on LinearData rather than per-processor: nested processors are constructed in five
     # places and a per-instance flag is silently dropped by all of them.
     parallel_compilation_depth: int = 0
+    # While a parallel *column* -- the counterpart, not the primary text -- is compiled
+    # (ExternalCompilerProcessor._parallel_priority): the depth of conditional_scope_stack when
+    # it began, innermost last. A column resolves against the parallel projects only, and its
+    # failures fall back to the primary text, so they decide nothing about the scopes opened
+    # around it (CompilerProcessor._settle_unavailable_scope); the scopes it opens itself are
+    # its own. The primary text is compiled inside the parallel sub-compilation too, against
+    # the volume's own priority list, and settles its scopes as it would alone.
+    parallel_column_scope_floors: list[int] = Field(default_factory=list)
     # Every contributor credit met while compiling, in the order met, as
     # (resp key, name/@ref, name, resp wording). A transcluded document contributes its
     # text and not its header, so its credits would otherwise be lost at the moment its
@@ -174,6 +190,14 @@ class LinearData(BaseModel):
     # left undecided, for the reader's device to resolve, and each retained conditional records
     # the values the compile did know (p:pinned).
     defer_reader_settings: bool = False
+    # Electronic compiles only: the values the settings file declared for the reader's
+    # features, by (fs type, feature), which the compile defers. Print would have used them.
+    reader_declarations: dict[tuple[str, str], Any] = Field(default_factory=dict)
+    # Electronic compiles only: the scopes whose text could not be compiled, by scoped id, with
+    # the values pinned on them (ConditionalScope.print_excluded_pins).
+    unavailable_scopes: dict[str, dict[str, dict[str, Any]]] = Field(
+        default_factory=dict
+    )
 
 
 _linear_data = LinearData()

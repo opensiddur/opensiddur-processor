@@ -441,7 +441,12 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 # whether its tail survives is then include_tail_after_end's decision.
                 self._update_processing_context_after(child)
 
-                if child.tail and result and self._tail_is_in_range():
+                if (
+                    child.tail
+                    and result
+                    and self._tail_is_in_range()
+                    and not self._should_skip_conditional_content()
+                ):
                     result[-1].tail = (result[-1].tail or "") + child.tail
                 self._flush_closers_due(result)
             else:
@@ -1075,6 +1080,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
         saved_priority = self.linear_data.project_priority
         saved_instr = self.linear_data.instruction_priority
         saved_annotations = self.linear_data.annotation_projects
+        self.linear_data.parallel_column_scope_floors.append(
+            len(self.linear_data.conditional_scope_stack)
+        )
         try:
             column_priority = [parallel_project] + [
                 project
@@ -1088,6 +1096,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
             ]
             yield
         finally:
+            self.linear_data.parallel_column_scope_floors.pop()
             self.linear_data.project_priority = saved_priority
             self.linear_data.instruction_priority = saved_instr
             self.linear_data.annotation_projects = saved_annotations

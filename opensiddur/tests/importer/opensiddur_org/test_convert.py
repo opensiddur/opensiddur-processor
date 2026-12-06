@@ -171,6 +171,41 @@ class TestConversion(ConvertTestCase):
         }
         self.assertEqual(after, before)
 
+    def test_an_invalid_file_writes_none_of_the_posts_projects(self) -> None:
+        # _write_post itself, not convert_post, whose restore would hide a partial write.
+        from opensiddur.importer.opensiddur_org.convert import _write_post
+
+        plan = self.plan(0)
+        ids = project_ids([self.plan(i) for i in range(len(self.posts))], self.projects)
+        failing = ids[(101, plan.columns[-1][0].key)]
+
+        total = 4  # two projects, an index and a text each
+        calls = []
+
+        def fail_last_project(text, *args, **kwargs):
+            calls.append(text)
+            # The last document validated belongs to the last project.
+            return (False, ["synthetic failure"]) if len(calls) == total else (True, [])
+
+        with (
+            mock.patch(
+                "opensiddur.importer.util.tei_project.schematron_validate",
+                side_effect=fail_last_project,
+            ),
+            self.assertRaisesRegex(RuntimeError, f"{failing}/"),
+        ):
+            _write_post(
+                plan,
+                self.context,
+                self.projects,
+                ids=ids,
+                existing={},
+                registry_directory=self.registry,
+            )
+        self.assertEqual(len(calls), total)
+        # The first project was valid, but it was not written either.
+        self.assertEqual(list(self.projects.iterdir()), [])
+
     def test_a_name_another_project_has_adds_the_post_id(self) -> None:
         (self.projects / "a_song-poet-2020-he").mkdir()  # a project no post made
         (self.projects / "a_song-poet-2020-he" / "index.xml").write_text(
@@ -388,6 +423,29 @@ class TestConvertPosts(ConvertTestCase):
             registry_directory=self.registry,
         )
         self.assertEqual((run.converted, run.failed), ([101], {}))
+
+    def test_the_registry_is_read_once_per_run(self) -> None:
+        from opensiddur.common.urn_registry import load_registry
+
+        module = "opensiddur.importer.opensiddur_org.convert"
+        with (
+            mock.patch(f"{module}.load_registry", side_effect=load_registry) as once,
+            mock.patch(
+                "opensiddur.exporter.validate_urn_references.load_registry",
+                side_effect=load_registry,
+            ) as per_project,
+        ):
+            run = convert_posts(
+                self.data_dir,
+                self.projects,
+                posts=[101, 103],
+                context=self.context,
+                registry_directory=self.registry,
+            )
+        self.assertEqual(run.failed, {})
+        self.assertIn(101, run.converted)
+        once.assert_called_once_with(self.registry)
+        per_project.assert_not_called()
 
 
 class TestMain(ConvertTestCase):
