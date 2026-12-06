@@ -196,7 +196,8 @@
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class" select="('head',
                     if (preceding-sibling::tei:head or ancestor::p:parallelItem[@role = 'parallel'])
-                    then 'head-translation' else ())"/>
+                    then 'head-translation' else (),
+                    @p:heading ! concat('hs', .))"/>
             </xsl:call-template>
             <!-- Which section it heads, for the contents to know whether any of its text shows
                  (markers.py, _sections). -->
@@ -683,7 +684,8 @@
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class"
                                 select="('par', @column-order ! concat('par-', .),
-                                         @p:row ! concat('r', .), @p:marker-row ! concat('mr', .))"/>
+                                         @p:row ! concat('r', .), @p:marker-row ! concat('mr', .),
+                                         @p:heading-row ! concat('hsr', .))"/>
             </xsl:call-template>
             <xsl:apply-templates/>
         </div>

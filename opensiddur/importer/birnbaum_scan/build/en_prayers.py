@@ -101,13 +101,14 @@ prayer(
             ),
             cond(
                 "cond_avot_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur add:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/avot/zokhrenu",
-                f"({epb(83)}Remember us to life, O King who delightest in life; inscribe us in the book "
-                "of life for thy sake, O living God.)",
+                f"{epb(83)}Remember us to life, O King who delightest in life; inscribe us in the book "
+                "of life for thy sake, O living God.",
             ),
             endcond("cond_avot_aseret"),
             d(
@@ -134,12 +135,13 @@ prayer(
             ),
             cond(
                 "cond_gevurot_geshem",
+                marked=True,
                 note="Between Sukkoth and Pesaḥ add:",
                 fs=feature(AGG, "geshem"),
             ),
             d(
                 U + "amidah/gevurot/mashiv_haruach",
-                "(Thou causest the wind to blow and the rain to fall.)",
+                "Thou causest the wind to blow and the rain to fall.",
             ),
             endcond("cond_gevurot_geshem"),
             d(
@@ -152,12 +154,13 @@ prayer(
             ),
             cond(
                 "cond_gevurot_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur add:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/gevurot/mi_khamokha",
-                "(Who is like thee, merciful Father? In mercy thou rememberest thy creatures to life.)",
+                "Who is like thee, merciful Father? In mercy thou rememberest thy creatures to life.",
             ),
             endcond("cond_gevurot_aseret"),
             d(
@@ -225,12 +228,13 @@ prayer(
             endcond("cond_qedushah_seal_ordinary"),
             cond(
                 "cond_qedushah_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur substitute:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/qedushah/hamelekh_haqadosh",
-                "(Blessed art thou, O Lord, holy King.)",
+                "Blessed art thou, O Lord, holy King.",
             ),
             endcond("cond_qedushah_seal_aseret"),
             endcond("cond_qedushah_repetition"),
@@ -260,12 +264,13 @@ prayer(
             endcond("cond_qh_seal_ordinary"),
             cond(
                 "cond_qh_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur substitute:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/qedushat_hashem/hamelekh_haqadosh",
-                "(Blessed art thou, O Lord, holy King.)",
+                "Blessed art thou, O Lord, holy King.",
             ),
             endcond("cond_qh_seal_aseret"),
             "        </tei:div>",
@@ -316,6 +321,7 @@ prayer(
             ),
             cond(
                 "cond_geullah_aneinu",
+                marked=True,
                 note="On fast days (except Tish‘ah b’Av) the Reader adds:",
                 fs="\n".join(
                     [
@@ -329,13 +335,13 @@ prayer(
             ),
             d(
                 U + "amidah/aneinu",
-                "(Answer us, O Lord, answer us on the day of our fast, for we are in great distress. "
+                "Answer us, O Lord, answer us on the day of our fast, for we are in great distress. "
                 "Regard not our wickedness; conceal not thy presence from us, and hide not thyself from "
                 "our supplication. Be near to our cry, and let thy kindness comfort us; even before we "
                 "call to thee answer us, as it is said: “Before they call, I will answer; while they are "
                 "yet speaking, I will hear.” For thou, O Lord, art he who answers in time of trouble, who "
                 "redeems and delivers in all times of woe and stress. Blessed art thou, O Lord, who "
-                "answerest in time of distress.)",
+                "answerest in time of distress.",
             ),
             endcond("cond_geullah_aneinu"),
             "        </tei:div>",
@@ -431,12 +437,13 @@ prayer(
             endcond("cond_mishpat_seal_ordinary"),
             cond(
                 "cond_mishpat_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur substitute:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/mishpat/hamelekh_hamishpat",
-                "(Blessed art thou, O Lord, King of Justice.)",
+                "Blessed art thou, O Lord, King of Justice.",
             ),
             endcond("cond_mishpat_seal_aseret"),
             "        </tei:div>",
@@ -520,6 +527,7 @@ prayer(
             ),
             cond(
                 "cond_avodah_yaaleh",
+                marked=True,
                 note="On Rosh Ḥodesh and Ḥol ha-Mo‘ed add:",
                 fs="\n".join(
                     [
@@ -553,7 +561,7 @@ prayer(
             f'        <tei:div corresp="{U}yaaleh_veyavo">',
             d(
                 U + "yaaleh_veyavo/eloheinu_velohei",
-                "(Our God and God of our fathers, may the remembrance of us, of our fathers, of "
+                "Our God and God of our fathers, may the remembrance of us, of our fathers, of "
                 "Messiah the son of David thy servant, of Jerusalem thy holy city, and of all thy "
                 "people the house of Israel, ascend and come and be accepted before thee for "
                 "deliverance and happiness, for grace, kindness and mercy, for life and peace, on "
@@ -585,7 +593,7 @@ prayer(
                 "Remember us this day, Lord our God, for happiness; be mindful"
                 f"{epb(91)} of us for blessing; save us to enjoy life. With a promise of salvation "
                 "and mercy spare us and be gracious to us; have pity on us and save us, for we look "
-                "to thee, for thou art a gracious and merciful God and King.)",
+                "to thee, for thou art a gracious and merciful God and King.",
             ),
             "        </tei:div>",
         ]
@@ -603,6 +611,7 @@ prayer(
             f'        <tei:div corresp="{U}amidah/hodaah">',
             cond(
                 "cond_modim_derabbanan",
+                marked=True,
                 note="When the Reader repeats the Shemoneh Esreh, the Congregation responds here by saying:",
                 fs="<j:all>"
                 + feature(RECITATION, "repetition")
@@ -611,12 +620,12 @@ prayer(
             ),
             d(
                 U + "amidah/hodaah/modim_derabbanan",
-                "(We thank thee, who art the Lord our God and the God of our fathers. God of all mankind, "
+                "We thank thee, who art the Lord our God and the God of our fathers. God of all mankind, "
                 "our Creator and Creator of the universe, blessings and thanks are due to thy great and "
                 "holy name, because thou hast kept us alive and sustained us; mayest thou ever grant us "
                 "life and sustenance. O gather our exiles to thy holy courts to observe thy laws, to do thy "
                 "will, and to serve thee with a perfect heart. For this we thank thee. Blessed be God to "
-                "whom all thanks are due.)",
+                "whom all thanks are due.",
             ),
             endcond("cond_modim_derabbanan"),
             d(
@@ -631,6 +640,7 @@ prayer(
             ),
             cond(
                 "cond_hodaah_chanukah",
+                marked=True,
                 note="On Ḥanukkah add:",
                 fs=feature(HOL, "hanukkah", '<tei:numeric value="1" max="8"/>'),
             ),
@@ -638,6 +648,7 @@ prayer(
             endcond("cond_hodaah_chanukah"),
             cond(
                 "cond_hodaah_purim",
+                marked=True,
                 note="On Purim add:",
                 fs=feature(HOL, "purim-observed", '<tei:numeric value="1"/>'),
             ),
@@ -649,12 +660,13 @@ prayer(
             ),
             cond(
                 "cond_hodaah_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur add:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/hodaah/ukhetov",
-                "(Inscribe all thy people of the covenant for a happy life.)",
+                "Inscribe all thy people of the covenant for a happy life.",
             ),
             endcond("cond_hodaah_aseret"),
             d(
@@ -680,7 +692,7 @@ prayer(
             [
                 d(
                     U + "al_hanissim/chanukah/al_hanissim",
-                    "(We thank thee for the miracles, for the redemption, for the mighty deeds and "
+                    "We thank thee for the miracles, for the redemption, for the mighty deeds and "
                     "triumphs, and for the battles which thou didst perform for our fathers in those "
                     "days, at this season—",
                 ),
@@ -698,7 +710,7 @@ prayer(
                     "perform a great deliverance unto this day. Thereupon thy children entered the "
                     "shrine of thy house, cleansed thy Temple, purified thy sanctuary, kindled lights "
                     "in thy holy courts, and designated these eight days of Ḥanukkah for giving thanks "
-                    "and praise to thy great name.)",
+                    "and praise to thy great name.",
                 ),
             ]
         ),
@@ -717,7 +729,7 @@ prayer(
             [
                 d(
                     U + "al_hanissim/purim/al_hanissim",
-                    "(We thank thee for the miracles, for the redemption, for the mighty deeds and "
+                    "We thank thee for the miracles, for the redemption, for the mighty deeds and "
                     "triumphs, and for the battles which thou didst perform for our fathers in those "
                     "days, at this season—",
                 ),
@@ -728,7 +740,7 @@ prayer(
                     "Jews, young and old, infants and women, in one day, on the thirteenth of the "
                     "twelfth month Adar, and to plunder their wealth. Thou in thy great mercy didst "
                     "frustrate his counsel and upset his plan; thou didst cause his mischief to recoil "
-                    "on his own head, so that he and his sons were hanged upon the gallows.)",
+                    "on his own head, so that he and his sons were hanged upon the gallows.",
                 ),
             ]
         ),
@@ -780,14 +792,15 @@ prayer(
             endcond("cond_shalom_seal_ordinary"),
             cond(
                 "cond_shalom_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur say:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/shalom/besefer_chayyim",
-                "(May we and all Israel thy people be remembered and inscribed before thee in the book of "
+                "May we and all Israel thy people be remembered and inscribed before thee in the book of "
                 "life and blessing, peace and prosperity, for a happy life and for peace. Blessed art thou, "
-                "O Lord, Author of peace.)",
+                "O Lord, Author of peace.",
             ),
             endcond("cond_shalom_seal_aseret"),
             "        </tei:div>",

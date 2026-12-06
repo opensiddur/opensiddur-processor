@@ -66,6 +66,8 @@ P_SPAN = f"{{{PROCESSING_NAMESPACE}}}span"
 P_PINNED = f"{{{PROCESSING_NAMESPACE}}}pinned"
 P_PARALLEL_ITEM = f"{{{PROCESSING_NAMESPACE}}}parallelItem"
 P_SECTION = f"{{{PROCESSING_NAMESPACE}}}section"
+P_HEADING = f"{{{PROCESSING_NAMESPACE}}}heading"
+P_HEADING_ROW = f"{{{PROCESSING_NAMESPACE}}}heading-row"
 P_PARALLEL = f"{{{PROCESSING_NAMESPACE}}}parallel"
 P_ROW = f"{{{PROCESSING_NAMESPACE}}}row"
 P_MARKER_ROW = f"{{{PROCESSING_NAMESPACE}}}marker-row"
@@ -134,6 +136,11 @@ class BookConditions:
     #: Marker-only rows: each occurrence has a cid and the scopes active there.
     #: It shows only while that marker is undecided and no outer scope is false.
     marker_rows: list[list[dict[str, Any]]] = field(default_factory=list)
+    #: For each heading all of whose text is governed by scopes, by its number (p:heading;
+    #: p:heading-row on a parallel row holding only such headings), the distinct sets of scopes
+    #: that govern that text (see _headings): it shows, with its row, if any one set has no
+    #: scope that is false.
+    headings: list[list[list[int]]] = field(default_factory=list)
 
 
 def _leaf_values(condition: dict[str, Any]):
@@ -334,6 +341,120 @@ def _sections(root: etree.ElementBase, measured, book: BookConditions) -> None:
     ]
 
 
+def _headings(root: etree.ElementBase, measured, book: BookConditions) -> None:
+    """Which scopes the text each heading heads turns on (BookConditions.headings), so that
+    the page can leave out a heading none of whose text will show.
+
+    That is its section's text (BookConditions.sections), and the sections of the headings
+    that follow it at its level only under some further condition: a conditional subheading
+    the compiler gave the same level, such as Birnbaum's "Taḥanun for Mondays and Thursdays"
+    under "Taḥanun", divides the section rather than ending it. A run of sibling headings --
+    the same heading in each language, each a section, only the last with text -- goes
+    together. A heading some of whose text no scope governs always shows.
+    """
+    heads = [h for h in root.iter(TEI_HEAD) if h.get(P_SECTION) is not None]
+
+    def level(head):
+        return int(head.get(P_HEADING_LEVEL) or 2)
+
+    def is_run_member(head):
+        previous = head.getprevious()
+        while previous is not None and not is_element_node(previous):
+            previous = previous.getprevious()
+        return previous is not None and previous.tag == TEI_HEAD
+
+    index = 0
+    while index < len(heads):
+        first = heads[index]
+        run = [first]
+        while (
+            index + len(run) < len(heads)
+            and is_run_member(heads[index + len(run)])
+            and level(heads[index + len(run)]) == level(first)
+        ):
+            run.append(heads[index + len(run)])
+        index += len(run)
+        scopes = measured[first][0]
+        covered = [run[-1]]
+        following = index
+        while following < len(heads):
+            head = heads[following]
+            if level(head) < level(first):
+                break
+            if level(head) == level(first) and not (
+                measured[head][0] > scopes or is_run_member(head)
+            ):
+                break
+            if level(head) == level(first):
+                covered.append(head)
+            following += 1
+        sets: set[tuple[int, ...]] = set()
+        unconditional = False
+        for head in covered:
+            section = book.sections[int(head.get(P_SECTION))]
+            if section is None:
+                unconditional = True
+                break
+            sets.update(tuple(s) for s in section)
+        if unconditional or not sets:
+            continue
+        number = str(len(book.headings))
+        book.headings.append(sorted(list(s) for s in sets))
+        for member in run:
+            member.set(P_HEADING, number)
+
+
+def _heading_row(row, measured) -> str | None:
+    """The heading (p:heading) a row of parallel text goes with; or None.
+
+    A row goes with its heading when each column begins with a heading and has nothing
+    after it that no scope governs: text before a heading belongs to the section before.
+    """
+    found = None
+
+    def column(item) -> bool:
+        nonlocal found
+        seen_head = False
+
+        def walk(element, in_head) -> bool:
+            nonlocal seen_head, found
+            if _is_marker(element):
+                return True
+            if element.tag == TEI_HEAD and not in_head:
+                seen_head = True
+                in_head = True
+                if found is None and element.get(P_HEADING) is not None:
+                    found = element.get(P_HEADING)
+            if not in_head and not text_ok(element.text, measured[element][0]):
+                return False
+            for child in element:
+                if is_element_node(child):
+                    if not walk(child, in_head):
+                        return False
+                    scopes = measured[child][1]
+                else:
+                    scopes = measured[element][0]
+                if not in_head and not text_ok(child.tail, scopes):
+                    return False
+            return True
+
+        def text_ok(text, scopes) -> bool:
+            return not (text and text.strip()) or (seen_head and bool(scopes))
+
+        return walk(item, False)
+
+    for child in row:
+        if not is_element_node(child):
+            if child.tail and child.tail.strip():
+                return None
+            continue
+        if child.tag != P_PARALLEL_ITEM:
+            return None
+        if not column(child):
+            return None
+    return found
+
+
 def _marker_row_occurrences(row, measured):
     """Recognize only structural wrappers containing pure conditional markers.
 
@@ -434,6 +555,10 @@ def _rows(root: etree.ElementBase, measured, book: BookConditions) -> None:
                     record(child.tail, measured[element][0])
 
         walk(row)
+        if unconditional:
+            heading = _heading_row(row, measured)
+            if heading is not None:
+                row.set(P_HEADING_ROW, heading)
         if sets and not unconditional:
             row.set(P_ROW, str(len(book.rows)))
             book.rows.append(sorted(sorted(s) for s in sets))
@@ -562,6 +687,7 @@ def prepare(root: etree.ElementBase) -> BookConditions:
         mark_silent_scopes(root)
         measured = _measure(root)
         _sections(root, measured, book)
+        _headings(root, measured, book)
         _rows(root, measured, book)
         _optional_references(root, measured, book)
         _assign(root, measured)

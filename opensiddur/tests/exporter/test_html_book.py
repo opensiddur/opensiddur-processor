@@ -1579,6 +1579,58 @@ class TestBuildBook(unittest.TestCase):
         )
         self.assertNotIn(".oref0", milah)
 
+    def test_a_heading_goes_when_none_of_its_sections_text_shows(self):
+        """Not at a wedding: the wedding section's headings go; the other section's stay."""
+        from opensiddur.exporter.condition_eval import TriState
+
+        self.compiled.write_bytes(
+            _compiled(
+                '<tei:div><tei:head xml:lang="he">Wedding H</tei:head>'
+                '<tei:head xml:lang="en">Wedding</tei:head>'
+                + _cond("a", "wedding")
+                + "<tei:p>One</tei:p>"
+                + '<j:endConditional target="#a"/>'
+                + _cond("b", "wedding")
+                + "<tei:p>Two</tei:p>"
+                + '<j:endConditional target="#b"/></tei:div>'
+                "<tei:div><tei:head>Always</tei:head><tei:p>Three</tei:p>"
+                + _cond("c", "wedding")
+                + "<tei:p>Four</tei:p>"
+                + '<j:endConditional target="#c"/></tei:div>'
+            )
+        )
+        page = build_book(self.compiled, None, self.base)
+        self.assertEqual(len(re.findall(r'class="head[^"]* hs0"', page)), 2)
+        default = self._between(page, '<style id="os-cond-default">', "</style>")
+        # By default it is not a wedding: the first section's headings go; the second has
+        # text no scope governs, and its heading has no class to hide it by.
+        self.assertIn(".hs0,", default)
+        self.assertNotIn(".hs1", page)
+        node = require_node(self)
+        book = self._book(page)
+        for wedding, hidden in ((False, True), (True, False)):
+            with self.subTest(wedding=wedding):
+                css = run_js(
+                    node,
+                    "return OSCond.scopeCss(args.book, {'opensiddur:override': "
+                    "{wedding: args.wedding}}, args.book.defaults).css;",
+                    {"book": book, "wedding": wedding},
+                )
+                selectors = ",".join(re.findall(r"^(.*)\{display:none\}$", css, re.M))
+                self.assertEqual(".hs0" in selectors.split(","), hidden)
+                conditions = BookConditions(
+                    scopes=book["scopes"],
+                    sections=book["sections"],
+                    rows=book["rows"],
+                    marker_rows=book["markerRows"],
+                    optional_references=book["optionalReferences"],
+                    headings=book["headings"],
+                )
+                states = [TriState.TRUE if wedding else TriState.FALSE] * len(
+                    book["expressions"]
+                )
+                self.assertEqual(css, scope_css(conditions, states))
+
     def test_sections_shown(self):
         node = require_node(self)
         book = {"scopes": [0, 1, 1], "sections": [None, [[0]], [[0], [1]], [[0, 2]]]}

@@ -185,7 +185,7 @@ def header(
 def document(*, body: str, lang: str, **kw) -> str:
     from .scopes import scope_section_headings
 
-    body = scope_section_headings(body)
+    body = mark_parenthesised(scope_section_headings(body))
     return (
         f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
         f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="{lang}">\n'
@@ -319,6 +319,68 @@ def cond(
 
 def endcond(cid: str) -> str:
     return f'        <j:endConditional target="#{cid}"/>'
+
+
+#: The Amidah additions Birnbaum prints in parentheses wherever he prints them. Their text
+#: is written without the parentheses: a marked conditional around them says the same thing.
+PARENTHESISED_PASSAGES = frozenset(
+    "urn:x-opensiddur:text:prayer:" + slug
+    for slug in (
+        "amidah/avot/zokhrenu",
+        "amidah/gevurot/mashiv_haruach",
+        "amidah/gevurot/mi_khamokha",
+        "amidah/qedushah/hamelekh_haqadosh",
+        "amidah/qedushat_hashem/hamelekh_haqadosh",
+        "amidah/aneinu",
+        "amidah/mishpat/hamelekh_hamishpat",
+        "yaaleh_veyavo",
+        "amidah/hodaah/modim_derabbanan",
+        "al_hanissim/chanukah",
+        "al_hanissim/purim",
+        "amidah/hodaah/ukhetov",
+        "amidah/shalom/besefer_chayyim",
+    )
+)
+
+_OPENER = re.compile(r'<j:conditional xml:id="([^"]+)"([^>]*)>')
+_NOTE = re.compile(r"<tei:note\b[^>]*>.*?</tei:note>", re.S)
+_TRANSCLUSION = re.compile(
+    r'<j:transclude type="external" target="([^"@]+)(?:@[^"]*)?"/>'
+)
+
+
+def _only_parenthesised(scope: str) -> bool:
+    rest = _NOTE.sub("", scope)
+    targets = _TRANSCLUSION.findall(rest)
+    return (
+        bool(targets)
+        and not _TRANSCLUSION.sub("", rest).strip()
+        and set(targets) <= PARENTHESISED_PASSAGES
+    )
+
+
+def mark_parenthesised(body: str) -> str:
+    """Mark every conditional whose scope is only a passage of PARENTHESISED_PASSAGES.
+
+    A service that reprints one of those passages under its own rubric reprints its
+    parentheses too, so its conditional is set off as the book sets it off (``cond``'s
+    ``marked``). Conditionals that already state a type are left alone.
+    """
+    marked = set()
+    for opener in _OPENER.finditer(body):
+        cid, attrs = opener.groups()
+        if "type=" in attrs:
+            continue
+        test_end = body.index("</j:conditional>", opener.end()) + len(
+            "</j:conditional>"
+        )
+        scope_end = body.find(f'<j:endConditional target="#{cid}"/>', test_end)
+        if scope_end != -1 and _only_parenthesised(body[test_end:scope_end]):
+            marked.add(cid)
+    for cid in marked:
+        opener = f'<j:conditional xml:id="{cid}"'
+        body = body.replace(opener, opener + ' type="marked"', 1)
+    return body
 
 
 def feature(fs_type: str, name: str, value: str = '<tei:binary value="true"/>') -> str:

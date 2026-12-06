@@ -692,6 +692,138 @@ class TestSections(unittest.TestCase):
         self.assertEqual(book.sections, [[[0], [1]]])
 
 
+class TestHeadings(unittest.TestCase):
+    """Which scopes the text each heading heads turns on, for the page to leave out a heading
+    none of whose text will show."""
+
+    H = f"{{{P}}}heading"
+
+    @staticmethod
+    def _head(text, lang="en"):
+        return f'<tei:head xml:lang="{lang}" p:heading-level="3">{text}</tei:head>'
+
+    def test_a_heading_goes_with_its_conditional_subheadings(self):
+        """The same heading in each language goes together, and a subheading the compiler
+        gave the same level does not end the division."""
+        root = _tree(
+            "<tei:div>"
+            + self._head("H", "he")
+            + self._head("E")
+            + _cond("a")
+            + "<tei:p>x</tei:p>"
+            + _end("a")
+            + _cond("b")
+            + self._head("For Mondays")
+            + "<tei:p>y</tei:p>"
+            + _end("b")
+            + "</tei:div>"
+        )
+        book = prepare(root)
+        heads = list(root.iter(f"{{{TEI_NS}}}head"))
+        self.assertEqual([h.get(self.H) for h in heads], ["0", "0", "1"])
+        self.assertEqual(book.headings, [[[0], [1]], [[1]]])
+
+    def test_a_heading_with_unconditional_text_always_shows(self):
+        root = _tree(
+            "<tei:div>"
+            + self._head("A")
+            + "<tei:p>always</tei:p>"
+            + _cond("a")
+            + "<tei:p>x</tei:p>"
+            + _end("a")
+            + "</tei:div>"
+        )
+        book = prepare(root)
+        self.assertIsNone(next(root.iter(f"{{{TEI_NS}}}head")).get(self.H))
+        self.assertEqual(book.headings, [])
+
+    def test_a_heading_at_its_level_under_no_further_condition_ends_it(self):
+        root = _tree(
+            "<tei:div>"
+            + self._head("A")
+            + _cond("a")
+            + "<tei:p>x</tei:p>"
+            + _end("a")
+            + "</tei:div><tei:div>"
+            + self._head("B")
+            + _cond("b")
+            + "<tei:p>y</tei:p>"
+            + _end("b")
+            + "</tei:div>"
+        )
+        self.assertEqual(prepare(root).headings, [[[0]], [[1]]])
+
+    def test_a_row_of_headings_goes_with_its_heading(self):
+        root = _tree(
+            '<p:parallel><p:parallelItem role="primary"><tei:div>'
+            + self._head("Heb", "he")
+            + _cond("a")
+            + "<tei:p>h</tei:p>"
+            + _end("a")
+            + '</tei:div></p:parallelItem><p:parallelItem role="parallel"><tei:div>'
+            + self._head("Eng")
+            + _cond("b")
+            + "<tei:p>e</tei:p>"
+            + _end("b")
+            + "</tei:div></p:parallelItem></p:parallel>"
+        )
+        prepare(root)
+        row = next(root.iter(f"{{{P}}}parallel"))
+        self.assertEqual(row.get(f"{{{P}}}heading-row"), "0")
+
+    def test_a_row_with_text_before_its_heading_is_not_a_heading_row(self):
+        """The text before the heading belongs to the section before it."""
+        root = _tree(
+            '<p:parallel><p:parallelItem role="primary">'
+            + _cond("z")
+            + "<tei:p>prev</tei:p>"
+            + _end("z")
+            + "<tei:div>"
+            + self._head("Heb", "he")
+            + _cond("a")
+            + "<tei:p>h</tei:p>"
+            + _end("a")
+            + '</tei:div></p:parallelItem><p:parallelItem role="parallel"><tei:div>'
+            + self._head("Eng")
+            + "</tei:div></p:parallelItem></p:parallel>"
+        )
+        prepare(root)
+        row = next(root.iter(f"{{{P}}}parallel"))
+        self.assertIsNone(row.get(f"{{{P}}}heading-row"))
+
+    def test_a_run_of_headings_ends_where_its_level_changes(self):
+        """A chapter heading followed at once by its first part's heading: the chapter goes
+        with the chapter, which also has text the condition does not govern."""
+        root = _tree(
+            "<tei:div>"
+            + '<tei:head p:heading-level="2">A</tei:head>'
+            + '<tei:head p:heading-level="3">B</tei:head>'
+            + _cond("a")
+            + "<tei:p>x</tei:p>"
+            + _end("a")
+            + '<tei:head p:heading-level="3">C</tei:head>'
+            + "<tei:p>always</tei:p>"
+            + "</tei:div>"
+        )
+        prepare(root)
+        heads = list(root.iter(f"{{{TEI_NS}}}head"))
+        self.assertEqual([h.get(self.H) for h in heads], [None, "0", None])
+
+    def test_a_row_with_other_unconditional_text_is_not_a_heading_row(self):
+        root = _tree(
+            '<p:parallel><p:parallelItem role="primary"><tei:div>'
+            + self._head("Heb", "he")
+            + _cond("a")
+            + "<tei:p>h</tei:p>"
+            + _end("a")
+            + '</tei:div></p:parallelItem><p:parallelItem role="parallel">'
+            + "<tei:p>always</tei:p></p:parallelItem></p:parallel>"
+        )
+        prepare(root)
+        row = next(root.iter(f"{{{P}}}parallel"))
+        self.assertIsNone(row.get(f"{{{P}}}heading-row"))
+
+
 class TestText(unittest.TestCase):
     """How much text each scope governs, for ranking the settings."""
 
