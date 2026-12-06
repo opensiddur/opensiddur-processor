@@ -1,17 +1,22 @@
 """Writing JLPTEI projects: the document skeleton, validate-then-write, and pruning.
 
 Shared by importers that build their TEI as strings. Every file is validated against the
-RelaxNG and Schematron before it is written and again on disk, so a project directory never
-holds an invalid file.
+RelaxNG and Schematron before it is written, so a project directory never holds an invalid
+file.
 """
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Collection
 from pathlib import Path
 
 from opensiddur.importer.util.prettify import prettify_xml
-from opensiddur.importer.util.validation import validate
+from opensiddur.importer.util.validation import (
+    relaxng_validate_files,
+    schematron_validate,
+    validate,
+)
 
 #: The ``xml:id`` of the ``tei:bibl`` in a project's index that every document cites as its
 #: source. See ``schema/JLPTEI-3.md``.
@@ -48,6 +53,17 @@ def xml_id_ref(project_id: str, file_stem: str, fragment: str) -> str:
     return f"/{project_id}/{file_stem}#{fragment}"
 
 
+def _pretty(
+    tei_content: str, *, keep_blank_text: bool, keep_blank_text_in: Collection[str]
+) -> str:
+    return prettify_xml(
+        tei_content,
+        remove_xml_declaration=True,
+        keep_blank_text=keep_blank_text,
+        keep_blank_text_in=keep_blank_text_in,
+    )
+
+
 def validate_and_write(
     tei_content: str,
     file_name: str,
@@ -56,12 +72,11 @@ def validate_and_write(
     keep_blank_text: bool = False,
     keep_blank_text_in: Collection[str] = (),
 ) -> Path:
-    """Validate, write, and validate again on disk. See :func:`prettify_xml` for
-    ``keep_blank_text`` and ``keep_blank_text_in``."""
+    """Validate, then write. See :func:`prettify_xml` for ``keep_blank_text`` and
+    ``keep_blank_text_in``. The file written is exactly the text validated."""
     out_path = project_dir / f"{file_name}.xml"
-    pretty_xml = prettify_xml(
+    pretty_xml = _pretty(
         tei_content,
-        remove_xml_declaration=True,
         keep_blank_text=keep_blank_text,
         keep_blank_text_in=keep_blank_text_in,
     )
@@ -69,12 +84,56 @@ def validate_and_write(
     if not is_valid:
         raise RuntimeError(f"JLPTEI validation failed for {file_name}: {errors}")
     out_path.write_text(pretty_xml, encoding="utf-8")
-    is_valid_on_disk, disk_errors = validate(out_path)
-    if not is_valid_on_disk:
-        raise RuntimeError(
-            f"JLPTEI validation failed after write for {file_name}: {disk_errors}"
-        )
     return out_path
+
+
+def validate_and_write_all(
+    documents: list[tuple[Path, str, str]],
+    *,
+    keep_blank_text: bool = False,
+    keep_blank_text_in: Collection[str] = (),
+    make_directories: bool = False,
+) -> list[Path]:
+    """:func:`validate_and_write` for several ``(project_dir, file_name, tei_content)`` at once,
+    with one RelaxNG run for all of them. Nothing is written unless every document is valid;
+    ``make_directories`` then creates the project directories that do not exist yet."""
+    pretty = [
+        (
+            project_dir,
+            file_name,
+            _pretty(
+                content,
+                keep_blank_text=keep_blank_text,
+                keep_blank_text_in=keep_blank_text_in,
+            ),
+        )
+        for project_dir, file_name, content in documents
+    ]
+    failures: list[str] = []
+    with tempfile.TemporaryDirectory() as scratch:
+        paths = []
+        for number, (_, file_name, text) in enumerate(pretty):
+            # One directory each: two projects may write files of the same name.
+            path = Path(scratch) / str(number) / f"{file_name}.xml"
+            path.parent.mkdir()
+            path.write_text(text, encoding="utf-8")
+            paths.append(path)
+        relaxng = relaxng_validate_files(paths)
+        for path, (project_dir, file_name, text) in zip(paths, pretty):
+            _, schematron_errors = schematron_validate(text)
+            errors = relaxng[path] + schematron_errors
+            if errors:
+                failures.append(f"{project_dir.name}/{file_name}: {errors}")
+    if failures:
+        raise RuntimeError(f"JLPTEI validation failed for {'; '.join(failures)}")
+    written = []
+    for project_dir, file_name, text in pretty:
+        if make_directories:
+            project_dir.mkdir(parents=True, exist_ok=True)
+        out_path = project_dir / f"{file_name}.xml"
+        out_path.write_text(text, encoding="utf-8")
+        written.append(out_path)
+    return written
 
 
 def validate_project_directory(project_dir: Path) -> None:

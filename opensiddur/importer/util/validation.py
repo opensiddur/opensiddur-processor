@@ -190,6 +190,59 @@ def relaxng_validate(
         return False, [f"Error during validation: {str(e)}"]
 
 
+def relaxng_validate_files(
+    paths: list[Path], schema_file: str | Path | None = None
+) -> dict[Path, list[str]]:
+    """Validate several XML files against a RelaxNG schema file with one Jing run.
+
+    Starting Jing costs far more than validating a small file, so a caller with many files
+    should use this rather than :func:`relaxng_validate` per file. Returns each file's errors
+    (an empty list when it is valid). An error Jing reports against no file given (a broken
+    schema, say) is attributed to every file, so nothing passes by accident.
+    """
+    schema_file = schema_file or SCHEMA_RNG_PATH
+    paths = [Path(p) for p in paths]
+    errors: dict[Path, list[str]] = {path: [] for path in paths}
+    if not paths:
+        return errors
+    try:
+        result = subprocess.run(
+            ["jing", str(schema_file), *map(str, paths)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+    except FileNotFoundError:
+        message = "Error: Jing validator not found. Please install Jing (https://relaxng.org/jclark/jing.html)"
+        return {path: [message] for path in paths}
+    except Exception as e:
+        return {path: [f"Error during validation: {e}"] for path in paths}
+    if result.returncode == 0:
+        return errors
+    # Longest first, so a path that is a prefix of another is not credited with its errors.
+    prefixes = sorted(((f"{path}:", path) for path in paths), key=lambda p: -len(p[0]))
+    unattributed = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        owner = next(
+            (path for prefix, path in prefixes if line.startswith(prefix)), None
+        )
+        if owner is not None:
+            errors[owner].append("XML" + line[len(str(owner)) :])
+        else:
+            unattributed.append(line)
+    if not any(errors.values()):
+        # Jing failed without naming a file: what it said (or its stderr) goes to every file.
+        said = unattributed or [
+            line for line in result.stderr.splitlines() if line.strip()
+        ]
+        for path in paths:
+            errors[path] = said or [f"Jing failed (exit {result.returncode})"]
+    return errors
+
+
 def _rng_with_start(start_element: str) -> str:
     # make sure the new start exists. It may be named s/:/_/
 

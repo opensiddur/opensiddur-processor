@@ -15,7 +15,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 360
     env:
       PYTHONUNBUFFERED: '1'
       GH_TOKEN: ${{ secrets.OPENSIDDUR_IMPORT_TOKEN || github.token }}
