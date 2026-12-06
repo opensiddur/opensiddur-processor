@@ -49,9 +49,13 @@ WINTER_RUBRIC = (
 TZIDKATKHA_RUBRIC = "The following paragraph is omitted on occasions when the Taḥanun (page {page}) is omitted on weekdays."
 
 
-def conditional(cid, rubric, condition, body, *, negate=False):
+def conditional(cid, rubric, condition, body, *, negate=False, marked=False):
     cid = "shabbat_minchah_" + cid
-    return cond(cid, note=rubric, fs=condition, negate=negate) + body + endcond(cid)
+    return (
+        cond(cid, note=rubric, fs=condition, negate=negate, marked=marked)
+        + body
+        + endcond(cid)
+    )
 
 
 def shared(lang, prayers):
@@ -295,12 +299,16 @@ def amidah(lang):
         "When the Reader repeats the Amidah, the Congregation responds here by saying:",
         READER,
         transclude(ROOT + "/amidah/modim_derabbanan"),
+        # This printing's own division around the parenthesised passage
+        # (common.PARENTHESISED_PASSAGES), which mark_parenthesised cannot see through.
+        marked=True,
     ) + transclude(ROOT + "/amidah/modim")
     text += conditional(
         "chanukah",
         "On Ḥanukkah add:",
         holiday("hanukkah", 8),
         transclude(ROOT + "/amidah/chanukah"),
+        marked=True,
     ) + tr("hodaah/veal_kullam")
     text += conditional(
         "ukhetov",

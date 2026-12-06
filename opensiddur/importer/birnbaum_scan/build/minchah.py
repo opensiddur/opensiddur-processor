@@ -93,13 +93,7 @@ def shared(lang, prayers):
             "amidah_shalom_besefer_chayyim",
         ),
     ):
-        detached = detach_division(by_name[parent], urn, name)
-        detached["body"] = (
-            detached["body"]
-            .replace("<tei:p>(", "<tei:p>")
-            .replace(")</tei:p>", "</tei:p>")
-        )
-        result.append(detached)
+        result.append(detach_division(by_name[parent], urn, name))
     # The one differing Avinu petition is selected inside the shared prayer;
     # the condition for saying Avinu Malkenu stays in each service caller.
     import re

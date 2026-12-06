@@ -23,6 +23,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now left out, and pinned to the values print used: the reader's device leaves it out too, and
   the settings panel does not offer a setting that would bring back nothing. A passage print
   would keep still fails, as it does in print.
+- **A heading goes with its section in the electronic book.** When the reader's settings leave
+  out all of a section's text, its heading is hidden as well, along with a row of parallel text
+  that holds only that heading. Before, the heading stayed on the page and the section was
+  dropped only from the contents. On a day without Taḥanun, for example, Hallel now follows the
+  Amidah directly, with no Taḥanun heading between them. A heading printed once in each language
+  goes with the section of the last one.
+- **Birnbaum's parenthesised Amidah additions are marked, not bracketed in the text.** Zokhrenu,
+  Mashiv haRuaḥ, Mi khamokha, the Ten Days seals, ‘Anenu, Ya‘aleh veYavo, Modim deRabbanan,
+  Al haNissim, Ukhtov and Besefer Ḥayyim no longer carry the printed parentheses as text, which
+  were shown even once the passage was known to be said. Their conditionals, including those of
+  every service that reprints them, are `type="marked"` instead. An undecided passage is still
+  set off, and a decided one is shown plainly.
 - **…including a book compiled beside its translation.** The primary text of a parallel
   compilation was treated as a parallel column, which settles nothing, so Birnbaum's Hebrew
   volume with its English column still failed. Only the column now settles nothing.
