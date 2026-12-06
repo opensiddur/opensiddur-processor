@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from lxml import etree
 from opensiddur.importer.util.validation import (
     _add_missing_namespaces,
     relaxng_validate,
+    relaxng_validate_files,
     schematron_validate,
     validate,
     validate_with_start,
@@ -953,3 +955,61 @@ class TestDeclarationsAndConditionsAreWellFormed(_DocumentInADiv, unittest.TestC
 
 if __name__ == "__main__":
     unittest.main()
+
+
+TINY_RNG = (
+    '<element name="r" xmlns="http://relaxng.org/ns/structure/1.0"><text/></element>\n'
+)
+
+
+@unittest.skipUnless(shutil.which("jing"), "jing is not installed")
+class TestRelaxngValidateFiles(unittest.TestCase):
+    """One Jing run for several files, with each error credited to its own file."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.schema = self.root / "tiny.rng"
+        self.schema.write_text(TINY_RNG, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name: str, text: str) -> Path:
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_all_valid(self):
+        paths = [self.write("a.xml", "<r>x</r>"), self.write("b.xml", "<r/>")]
+        self.assertEqual(
+            relaxng_validate_files(paths, self.schema), {p: [] for p in paths}
+        )
+
+    def test_errors_go_to_their_own_file(self):
+        good = self.write("a b/good.xml", "<r>x</r>")
+        bad = self.write("c:d/bad.xml", "<q/>")
+        broken = self.write("broken.xml", "<r>")
+        errors = relaxng_validate_files([good, bad, broken], self.schema)
+        self.assertEqual(errors[good], [])
+        self.assertEqual(len(errors[bad]), 1)
+        self.assertIn('element "q" not allowed', errors[bad][0])
+        self.assertTrue(errors[bad][0].startswith("XML:"))
+        self.assertEqual(len(errors[broken]), 1)
+
+    def test_a_path_that_prefixes_another_is_not_credited_with_its_errors(self):
+        short = self.write("x.xml", "<r/>")
+        long = self.write("x.xml.xml", "<q/>")
+        errors = relaxng_validate_files([short, long], self.schema)
+        self.assertEqual(errors[short], [])
+        self.assertEqual(len(errors[long]), 1)
+
+    def test_a_broken_schema_fails_every_file(self):
+        self.schema.write_text("<not-a-schema/>", encoding="utf-8")
+        paths = [self.write("a.xml", "<r/>"), self.write("b.xml", "<r/>")]
+        errors = relaxng_validate_files(paths, self.schema)
+        self.assertTrue(all(errors[p] for p in paths))
+
+    def test_no_files(self):
+        self.assertEqual(relaxng_validate_files([], self.schema), {})
