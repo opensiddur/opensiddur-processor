@@ -354,7 +354,12 @@
       if (liveStyle.textContent !== result.css) liveStyle.textContent = result.css;
       if (columns) page.setAttribute("data-columns", columns);
       else page.removeAttribute("data-columns");
+      defaultStyle.disabled = true;
+      if (window.OSScanLinks) window.OSScanLinks.refresh(document);
       keepInPlace(before, near);
+    } else {
+      defaultStyle.disabled = true;
+      if (window.OSScanLinks) window.OSScanLinks.refresh(document);
     }
     defaultStyle.disabled = true;
     applied = true;
