@@ -66,6 +66,13 @@ class PostDecisions:
     #: Post ID -> the title field of its projects' names, where the rules would give two
     #: posts of one work different titles.
     project_titles: dict[int, str] = field(default_factory=dict)
+    #: Post ID -> column key -> the profile slugs of the authors of the work that column is,
+    #: where they are not every author the post credits (a column that is another author's
+    #: work, such as Saadiah's Arabic beside the Psalm).
+    column_authors: dict[int, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+    #: Post ID -> the language of each part of its title, in order, where the script does
+    #: not tell (a German title beside an English one).
+    title_languages: dict[int, tuple[str, ...]] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -109,6 +116,16 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
         },
         project_titles={
             int(k): _title(v) for k, v in (data.get("project_titles") or {}).items()
+        },
+        column_authors={
+            int(post_id): {
+                str(key): _slugs(slugs) for key, slugs in (columns or {}).items()
+            }
+            for post_id, columns in (data.get("column_authors") or {}).items()
+        },
+        title_languages={
+            int(k): tuple(str(lang) for lang in (v or ()))
+            for k, v in (data.get("title_languages") or {}).items()
         },
     )
 

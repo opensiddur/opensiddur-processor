@@ -237,6 +237,10 @@ class Post:
     column_dates: dict[str, str] = field(default_factory=dict)
     #: The title field of its projects' names, if decided (``project_titles``).
     project_title: str = ""
+    #: The authors of the work each column is, by column key, if decided (``column_authors``).
+    column_authors: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: The language of each part of the title, if decided (``title_languages``).
+    title_languages: tuple[str, ...] = ()
 
     @property
     def titles(self) -> list[str]:
@@ -801,6 +805,8 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
         column_translators=dict(decisions.column_credits.get(int(data["post_id"]), {})),
         column_dates=dict(decisions.column_dates.get(int(data["post_id"]), {})),
         project_title=decisions.project_titles.get(int(data["post_id"]), ""),
+        column_authors=dict(decisions.column_authors.get(int(data["post_id"]), {})),
+        title_languages=decisions.title_languages.get(int(data["post_id"]), ()),
     )
     content = data.get("content") or ""
     if not content.strip():

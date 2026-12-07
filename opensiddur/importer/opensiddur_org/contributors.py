@@ -132,13 +132,22 @@ class Credits:
         """As :meth:`source_for_column_role`, naming only the translators of this column when
         the post says who translated which (:func:`column_translators`). A decision can also
         credit a translator on a source column: a printed translation the post digitises."""
+        authors = self.authors
+        if column.key in post.column_authors:
+            decided = {
+                self.people.get(slug, slug) for slug in post.column_authors[column.key]
+            }
+            authors = tuple(credit for credit in self.authors if credit.slug in decided)
         chosen = column_translators(post, column)
         if chosen is None:
-            return self.source_for_column_role(column.role)
+            role = self.source_for_column_role(column.role)
+            return Credits(
+                (), authors, role.source_responsibilities, self.people, self.deceased
+            )
         slugs = {self.people.get(c.profile_slug, c.profile_slug) for c in chosen}
         return Credits(
             (),
-            self.authors,
+            authors,
             tuple(
                 credit
                 for credit in self.source_responsibilities
@@ -402,6 +411,14 @@ def header_translators(column: Column, candidates: list[Coauthor]) -> list[Coaut
         for coauthor in candidates
         if (own := _name_words(coauthor.name)) and any(words <= own for words in named)
     ]
+
+
+def column_authors(post: Post, column: Column) -> list[Coauthor] | None:
+    """The authors of the work a column is, if decided (``column_authors``): a column that
+    is another author's work than the rest of the post."""
+    if column.key not in post.column_authors:
+        return None
+    return [c for c in post.coauthors if _decided(c, post.column_authors[column.key])]
 
 
 def column_translators(post: Post, column: Column) -> list[Coauthor] | None:

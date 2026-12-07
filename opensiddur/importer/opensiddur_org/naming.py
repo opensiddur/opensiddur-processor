@@ -41,6 +41,7 @@ from lxml import etree
 from opensiddur.common.validate_names import PROJECT_ID_RE
 from opensiddur.importer.opensiddur_org.contributors import (
     PLACEHOLDER_SLUGS,
+    column_authors,
     column_translators,
     promoted_translators,
     role_key,
@@ -206,11 +207,20 @@ def _joined(words: list[str], limit: int | None = None) -> str:
 
 
 def latin_title(post: Post) -> str | None:
-    """The part of the post's title written in Latin letters, if any."""
-    from opensiddur.importer.opensiddur_org.tei_builder import titles_by_language
+    """The first part of the post's title written in Latin letters, if any, in whatever
+    language (``title_languages`` may say it is German)."""
+    from opensiddur.importer.opensiddur_org.tei_builder import (
+        _script_language,
+        titles_by_language,
+    )
 
     return next(
-        (title for lang, title in titles_by_language(post) if lang == "en"), None
+        (
+            title
+            for _, title in titles_by_language(post)
+            if _script_language(title) == "en"
+        ),
+        None,
     )
 
 
@@ -407,6 +417,11 @@ def _display(coauthor) -> str:
 
 
 def author_field(post: Post, column: Column) -> str:
+    decided_authors = column_authors(post, column)
+    if decided_authors and not (
+        column.role in TRANSLATION_ROLES and column_translators(post, column)
+    ):
+        return name_field(_display(decided_authors[0]))
     translators, others = _named(post)
     translated, authored = _attributions(post)
     if (

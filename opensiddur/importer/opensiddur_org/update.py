@@ -146,6 +146,8 @@ def overrides(post_id: int, decisions: PostDecisions) -> list[str]:
             "column_credits",
             "column_dates",
             "project_titles",
+            "column_authors",
+            "title_languages",
         )
         if post_id in getattr(decisions, name)
     ]

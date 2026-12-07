@@ -126,8 +126,12 @@ def _is_latin(lang: str) -> bool:
 
 
 def titles_by_language(post: Post) -> list[tuple[str, str]]:
-    """The title's parts with the language each is written in."""
-    return [(_script_language(title), title) for title in post.titles]
+    """The title's parts with the language each is written in: as decided
+    (``title_languages``), else as its script tells."""
+    titles = post.titles
+    if len(post.title_languages) == len(titles):
+        return list(zip(post.title_languages, titles))
+    return [(_script_language(title), title) for title in titles]
 
 
 # --------------------------------------------------------------------------------------------

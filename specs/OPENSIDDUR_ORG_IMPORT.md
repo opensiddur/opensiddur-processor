@@ -258,7 +258,8 @@ decision; and the URN proposals.
 
 - **Titles:** split from the `Hebrew | English` title. A part in Hebrew letters is taken as
   Hebrew, one in Latin letters as English, and one in another script is tagged by script
-  only (`und-Arab`). The title in the project's language is `main`; the others are `alt`.
+  only (`und-Arab`), unless `title_languages` (`post_decisions.yaml`) gives each part's
+  language (a German title beside an English one). The title in the project's language is `main`; the others are `alt`.
 - **Licence:** from `licence_decisions.yaml`. An allowed licence that is not the post's own
   says why, as a `tei:p` in `tei:availability`.
 - **Credits:** see [Credits](#credits).
@@ -443,6 +444,9 @@ Where a credit goes depends on the work it credits:
   ("Source translation (German)"). The project's name takes the column's own translator, and
   a translation column whose translator tells it apart from the post's other columns in its
   language needs no variant in its name.
+- **A column can be another author's work.** Every author the post credits is credited on
+  every column, unless `column_authors` (`post_decisions.yaml`) names a column's own:
+  Saadiah Gaon's Arabic beside the Psalm (47110) is his work, not the Psalm's authors'.
 - **A translator the site credits with no role is a translator.** The site lists a translator
   who has died as an author. A coauthor with no role is credited as a translator when the
   title credits their translation ("Adōn Olam (Romanian translation by Moses Gaster, 1883)"),

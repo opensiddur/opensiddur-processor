@@ -334,6 +334,52 @@ class TestPromotedTranslators(unittest.TestCase):
         self.assertEqual(column_translators(post, column), [])
 
 
+class TestColumnAuthorsAndTitles(unittest.TestCase):
+    def setUp(self) -> None:
+        self.contributors = Contributors.load(FIXTURES / "contributors_by_id.json")
+
+    def test_a_column_can_be_another_authors_work(self) -> None:
+        other = {
+            "name": "Saadiah Gaon",
+            "profile_link": "https://opensiddur.org/profile/saadiah-gaon",
+        }
+        post = parse_post(
+            make_post(coauthors=[POET, other]),
+            PostDecisions(
+                column_authors={
+                    101: {"he": ("yehudah-poet",), "en": ("saadiah-gaon",)}
+                },
+                column_credits={101: {"en": ()}},
+            ),
+        )
+        credits = post_credits(post, self.contributors)
+        source, translation = post.columns
+        self.assertEqual(
+            [c.slug for c in credits.source_for_column(post, source).authors],
+            ["yehudah-poet"],
+        )
+        self.assertEqual(
+            [c.slug for c in credits.source_for_column(post, translation).authors],
+            ["saadiah-gaon"],
+        )
+        self.assertEqual(author_field(post, translation), "gaon")
+        self.assertEqual(author_field(post, source), "poet")
+
+    def test_a_decision_gives_the_title_parts_languages(self) -> None:
+        from opensiddur.importer.opensiddur_org.tei_builder import titles_by_language
+
+        data = make_post(
+            title="[Gebet] Vor der Entbindung | [Prayer] Before the Childbirth"
+        )
+        self.assertEqual(
+            [lang for lang, _ in titles_by_language(parse_post(data))], ["en", "en"]
+        )
+        decided = parse_post(data, PostDecisions(title_languages={101: ("de", "en")}))
+        self.assertEqual(
+            [lang for lang, _ in titles_by_language(decided)], ["de", "en"]
+        )
+
+
 class TestSourceDesc(unittest.TestCase):
     def setUp(self) -> None:
         self.contributors = Contributors.load(FIXTURES / "contributors_by_id.json")

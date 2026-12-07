@@ -120,12 +120,11 @@ column_credits:
   34137: {trg-Hebr: [yaacov-maoz], en: [aharon-varady-translation]}
   34790: {la: [thomas-hyde], en: [nina-salaman]}
   36045: {en: [isaac-gantwerk-mayer-translation], lad: [yaaqov-moshe-hai-altarats], lad-Latn: [yaaqov-moshe-hai-altarats], en/5: [isaac-gantwerk-mayer-translation]}
-  # Rittangel's Latin; the intros give the English to Aharon Varady, whom the posts do not
-  # credit as a translator (Mayer transcribed the Latin).
-  36369: {la: [johann-stephan-rittangel], en: []}
-  36379: {la: [johann-stephan-rittangel], en: []}
-  36382: {la: [johann-stephan-rittangel], en: []}
-  36389: {la: [johann-stephan-rittangel], en: []}
+  # Rittangel's Latin; the English is Mayer's, as the posts credit (Varady transcribed).
+  36369: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  36379: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  36382: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  36389: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
   38002: {en: [johannes-niehoff-panagiotidis, elisabeth-hollender], en/5: [johannes-niehoff-panagiotidis, elisabeth-hollender]}  # both from their joint edition
   # Wertheimer's English of 1852; the 2022 English was machine-translated and proofread for
   # the site, by no credited translator.
@@ -136,7 +135,7 @@ column_credits:
   42699: {de: [yehoshua-heshil-miro], en: [aharon-varady-translation]}
   43774: {he: [], lad: [], yi: [raphael-finkel, zackary-sholem-berger-translation]}  # the Hebrew and Ladino are uncredited
   44602: {en: [], he: [avraham-shlonsky], en/4: [ron-kuzar, aharon-varady-translation]}
-  47110: {mr: [joseph-ezekiel-rajpurkar], aju: [], en: [isaac-gantwerk-mayer-translation]}  # the Arabic is Saadiah Gaon's tafsir
+  47110: {mr: [joseph-ezekiel-rajpurkar], aju: [], en: [isaac-gantwerk-mayer-translation]}  # the Arabic is Saadiah's own work (column_authors)
   49258: {en: []}  # Yaacov David Shulman's (2009), given for reference; not a coauthor
   # The intro does not say who made the English; Gutheim published the two stanzas (1871).
   51229: {de/christian_1821: [], de/jewish_1850: [], en: []}
@@ -175,6 +174,7 @@ column_dates:
   41452: {en/1852: "1852"}
   41508: {en: "1852"}
   43774: {yi: "1998"}
+  47110: {aju: "0900/0942"}  # Saadiah Gaon's Arabic tafsir
   49258: {en: "2009", en/morrison_david_bial: "1962"}
   62892: {nl: "2007"}
   64595: {en/4: "1992"}
@@ -195,3 +195,15 @@ project_titles:
   69817: a_prayer_for_the_kaiser_and_our_homeland  # not post 40338's 1889 prayer; as its URN
   69842: em_mesraqa_tzachay  # ʾƎm-məśraqä Ẓäḥäy, weekdays; as its URN
   69856: em_mesraqa_tzachay_rosh_hashanah  # the same title, for Bərhan Śäräqä; as its URN
+
+# The authors of the work a column is, where it is not every author the post credits: post ->
+# column key -> profile slugs (see contributors.column_authors).
+column_authors:
+  # The Psalm is the Bnei Qoraḥ's; the Arabic beside it is Saadiah Gaon's own work, not a
+  # translation anyone made for the site.
+  47110: {he: [bnei-korah], mr: [bnei-korah], en: [bnei-korah], aju: [saadiah-ben-yosef]}
+
+# The language of each part of a post's title, in order, where the script does not tell:
+# post -> [lang, ...] (see tei_builder.titles_by_language).
+title_languages:
+  29942: [de, en]  # "[Gebet] Vor der Entbindung | [Prayer] Before the Childbirth"
