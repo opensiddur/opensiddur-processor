@@ -414,9 +414,15 @@ in the original edition). It is encoded so that the two can be told apart:
 Every coauthor the site credits is credited under
 `urn:x-opensiddur:contributor:opensiddur.org/<slug of the person's user with no role>`.
 That URN claims only that the person has a profile on opensiddur.org. A collective or a
-corporation is credited like a person. Two kinds of profile are credited with nothing: the
-placeholders "Unknown" and "Anonymous", and profiles that are no agent at all (the Mesorah,
-a text tradition), listed in `contributor_decisions.yaml` under `not_credited`. The export's `status`
+corporation is credited like a person. Some profiles are credited with nothing, and no
+project is named after them:
+- the placeholders "Unknown" and "Anonymous";
+- profiles that are no agent at all (the Mesorah, a text tradition);
+- the authors the TaNaKh attributes its texts to (David, the Bnei Qoraḥ, Isaiah). A biblical
+  text is cited to the book-source it is taken from, as JPS 1917 and Miqra al pi ha-Masorah
+  are, not to its attributed author.
+
+The last two are listed in `contributor_decisions.yaml` under `not_credited`. The export's `status`
 decides no one's credit: it is the account's WordPress role (`contributor` → `active`, `author` →
 `inactive`), which the site lists as living and deceased. It only tells a translation printed
 before the site (a deceased translator's) from one made for it (see the `sourceDesc` above).
