@@ -100,7 +100,7 @@ credit_kinds:
     alex-sinclair: source  # an emended Mi sheBerakh: a new version
 
 # Who translated each translation column (see contributors.column_translators): post ->
-# column key -> profile slugs of the coauthors who made it, [] when the post credits none of
+# column key -> the profile slugs the post credits them under, [] when it credits none of
 # them. Needed where a post credits several translators across several translation columns
 # and the headers do not name them. A column of another kind is listed only to credit the
 # translator of a printed translation the post digitises as its source. From each post's
@@ -117,6 +117,7 @@ column_credits:
   31146: {en: [aharon-varady-translation], yi: [hillel-meitin]}
   31758: {he: [gershon-rosenzweig], yi: [berl-lapin]}
   32971: {de: [gershom-scholem], en: [paula-schwebel]}
+  34137: {trg-Hebr: [yaacov-maoz], en: [aharon-varady-translation]}
   34790: {la: [thomas-hyde], en: [nina-salaman]}
   36045: {en: [isaac-gantwerk-mayer-translation], lad: [yaaqov-moshe-hai-altarats], lad-Latn: [yaaqov-moshe-hai-altarats], en/5: [isaac-gantwerk-mayer-translation]}
   # Rittangel's Latin; the intros give the English to Aharon Varady, whom the posts do not
@@ -126,10 +127,19 @@ column_credits:
   36382: {la: [johann-stephan-rittangel], en: []}
   36389: {la: [johann-stephan-rittangel], en: []}
   38002: {en: [johannes-niehoff-panagiotidis, elisabeth-hollender], en/5: [johannes-niehoff-panagiotidis, elisabeth-hollender]}  # both from their joint edition
+  # Wertheimer's English of 1852; the 2022 English was machine-translated and proofread for
+  # the site, by no credited translator.
+  41419: {en: [], en/1852: [miriam-wertheimer]}
+  41452: {en: [], en/1852: [miriam-wertheimer]}
+  41508: {en: [miriam-wertheimer], en/2022: []}
   42302: {ka: [tamari-lomtadze, reuven-enoch], ka-Hebr: [tamari-lomtadze, reuven-enoch], ka-Latn: [tamari-lomtadze, reuven-enoch], en: []}  # the English is Eve Levavi Feinstein's
+  42699: {de: [yehoshua-heshil-miro], en: [aharon-varady-translation]}
   43774: {he: [], lad: [], yi: [raphael-finkel, zackary-sholem-berger-translation]}  # the Hebrew and Ladino are uncredited
   44602: {en: [], he: [avraham-shlonsky], en/4: [ron-kuzar, aharon-varady-translation]}
   47110: {mr: [joseph-ezekiel-rajpurkar], aju: [], en: [isaac-gantwerk-mayer-translation]}  # the Arabic is Saadiah Gaon's tafsir
+  49258: {en: []}  # Yaacov David Shulman's (2009), given for reference; not a coauthor
+  # The intro does not say who made the English; Gutheim published the two stanzas (1871).
+  51229: {de/christian_1821: [], de/jewish_1850: [], en: []}
   51249: {he: [isaac-gantwerk-mayer-translation], en: [christopher-morrissey]}
   52929: {en: [efrat-rotem, levi-weiman-kelman], uk: [], ru: []}  # Miriam Klimova's, not a coauthor
   53418: {jpa: [isaac-gantwerk-mayer-translation], he: [aharon-varady-translation], yi: [aharon-varady-translation], ar: [aharon-varady-translation]}
@@ -161,9 +171,14 @@ column_dates:
   36379: {la: "1644"}
   36382: {la: "1644"}
   36389: {la: "1644"}
+  41419: {en/1852: "1852"}
+  41452: {en/1852: "1852"}
+  41508: {en: "1852"}
   43774: {yi: "1998"}
+  49258: {en: "2009", en/morrison_david_bial: "1962"}
   62892: {nl: "2007"}
   64595: {en/4: "1992"}
+  66553: {de: "1717"}
   66563: {de: "1717"}
   66580: {de: "1717"}
   66656: {it: "1949"}

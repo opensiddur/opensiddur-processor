@@ -149,23 +149,6 @@ class TestColumnTranslators(unittest.TestCase):
         self.assertEqual(column_translators(post, two), [])
         self.assertEqual(undecided_column_credits(post), [])
 
-    def test_a_person_slug_decides_their_role_profile(self) -> None:
-        undecided = two_translations(("Translation (English)", "Second (English)"))
-        first = translation_columns(undecided)[0].key
-        post = two_translations(
-            ("Translation (English)", "Second (English)"),
-            decisions=PostDecisions(
-                column_credits={101: {first: ("rivka-translator",)}}
-            ),
-        )
-        self.assertEqual(
-            [
-                c.profile_slug
-                for c in column_translators(post, translation_columns(post)[0])
-            ],
-            ["rivka-translator-translation"],
-        )
-
     def test_one_translation_column_credits_every_translator(self) -> None:
         post = parse_post(make_post(coauthors=[TRANSLATOR, PRINT_TRANSLATOR, POET]))
         self.assertEqual(len(translation_columns(post)), 1)
@@ -241,6 +224,114 @@ class TestColumnTranslators(unittest.TestCase):
         self.assertEqual(decisions.column_credits, {7: {"en": ("a-person",), "ru": ()}})
         self.assertEqual(decisions.column_dates, {7: {"ru": "1899"}})
         self.assertEqual(decisions.project_titles, {7: "a_title"})
+
+    def test_decisions_are_checked_as_they_load(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "decisions.yaml"
+            path.write_text(
+                "column_credits:\n  7:\n    en: a-person\n    ru:\n  8:\n",
+                encoding="utf-8",
+            )
+            decisions = load_post_decisions(path)
+            self.assertEqual(
+                decisions.column_credits, {7: {"en": ("a-person",), "ru": ()}, 8: {}}
+            )
+            for bad in (
+                "column_dates:\n  7:\n    en: ca. 1790\n",
+                "project_titles:\n  7: A Title\n",
+            ):
+                path.write_text(bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_post_decisions(path)
+
+
+class TestPromotedTranslators(unittest.TestCase):
+    def setUp(self) -> None:
+        self.contributors = Contributors.load(FIXTURES / "contributors_by_id.json")
+
+    def test_a_title_crediting_a_translation_makes_a_role_less_coauthor_its_translator(
+        self,
+    ) -> None:
+        # The site lists a translator who has died with no role, as an author.
+        post = parse_post(
+            make_post(
+                title="שִׁירָה | A Song (Romanian translation by Yehudah Poet, 1900)",
+                coauthors=[POET],
+            )
+        )
+        credits = post_credits(post, self.contributors)
+        self.assertEqual(credits.authors, ())
+        self.assertEqual(
+            [(c.key, c.slug) for c in credits.source_responsibilities],
+            [("trl", "yehudah-poet")],
+        )
+        column = next(c for c in post.columns if c.role == "translation")
+        self.assertEqual(source_kind(post, column, credits), "printed-translation")
+
+    def test_an_adaptation_keeps_its_maker_as_author(self) -> None:
+        post = parse_post(
+            make_post(
+                title="שִׁירָה | A Song, an adaptation by Yehudah Poet", coauthors=[POET]
+            )
+        )
+        credits = post_credits(post, self.contributors)
+        self.assertEqual([c.slug for c in credits.authors], ["yehudah-poet"])
+
+    def test_a_header_can_name_a_role_less_coauthor(self) -> None:
+        post = parse_post(
+            make_post(
+                content=three_columns(
+                    "Translation (English)", "Translation by Y. Poet (English)"
+                ),
+                coauthors=[TRANSLATOR, POET],
+            )
+        )
+        first, second = translation_columns(post)
+        self.assertEqual(
+            [c.profile_slug for c in column_translators(post, second)], ["yehudah-poet"]
+        )
+        credits = post_credits(post, self.contributors)
+        self.assertEqual(
+            [
+                c.slug
+                for c in credits.source_for_column(post, second).source_responsibilities
+            ],
+            ["yehudah-poet"],
+        )
+
+    def test_a_decision_credits_a_translator_on_a_source_column(self) -> None:
+        post = parse_post(
+            make_post(coauthors=[PRINT_TRANSLATOR, POET]),
+            PostDecisions(column_credits={101: {"he": ("old-print-translator",)}}),
+        )
+        source = next(c for c in post.columns if c.role == "source")
+        credits = post_credits(post, self.contributors)
+        self.assertEqual(
+            [
+                (c.key, c.slug)
+                for c in credits.source_for_column(post, source).source_responsibilities
+            ],
+            [("trl", "old-print-translator")],
+        )
+
+    def test_one_translator_with_columns_dated_apart_is_undecided(self) -> None:
+        post = parse_post(
+            make_post(
+                content=three_columns(
+                    "Translation, 1852 (English)", "Translation, 2022 (English)"
+                ),
+                coauthors=[TRANSLATOR, POET],
+            )
+        )
+        self.assertEqual(len(undecided_column_credits(post)), 2)
+
+    def test_a_decided_slug_names_only_that_person(self) -> None:
+        post = parse_post(
+            make_post(coauthors=[TRANSLATOR, POET]),
+            PostDecisions(column_credits={101: {"en": ("rivka",)}}),
+        )
+        column = next(c for c in post.columns if c.role == "translation")
+        self.assertEqual(column_translators(post, column), [])
 
 
 class TestSourceDesc(unittest.TestCase):
@@ -363,7 +454,44 @@ class TestSourceDesc(unittest.TestCase):
         )
 
 
+class TestVariantStability(unittest.TestCase):
+    def test_a_held_sibling_does_not_rename_a_column(self) -> None:
+        levin = {
+            "name": "Sara Levin (translation)",
+            "profile_link": "https://opensiddur.org/profile/sara-levin-translation",
+        }
+        post = parse_post(
+            make_post(
+                content=three_columns(
+                    "Translation (English)", "Rhyming Translation (English)"
+                ),
+                coauthors=[levin, POET],
+            )
+        )
+        rhyming = next(c for c in post.columns if c.variant)
+        every = assign_project_ids(Candidate(post, c) for c in post.columns)
+        alone = assign_project_ids([Candidate(post, rhyming)])
+        self.assertEqual(every[(101, rhyming.key)], alone[(101, rhyming.key)])
+
+
 class TestFindingProjects(unittest.TestCase):
+    def test_the_incipit_index_leaves_out_a_project_by_its_post_bibl(self) -> None:
+        from opensiddur.importer.util.incipit import projects_with_source
+
+        with tempfile.TemporaryDirectory() as tmp:
+            projects = Path(tmp)
+            (projects / "a").mkdir()
+            (projects / "a" / "index.xml").write_text(
+                '<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><sourceDesc>'
+                '<bibl xml:id="project_source_bibl"><title>The work</title></bibl>'
+                f'<bibl xml:id="{POST_BIBL_ID}"><idno type="opensiddur.org">1</idno></bibl>'
+                "</sourceDesc></teiHeader></TEI>",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                projects_with_source(projects, ["opensiddur.org"]), {projects / "a"}
+            )
+
     def test_a_project_is_found_by_the_post_bibl(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             projects = Path(tmp)
@@ -431,8 +559,8 @@ class TestFormatOnlyChanges(unittest.TestCase):
         self.assertFalse(format_only_change(self.data_dir, 101))
 
     def test_the_previous_post_is_read_with_the_decisions(self) -> None:
-        # A layout decision is what finds some posts' rows: read without it, the committed
-        # copy would seem to have none, and every such post would seem to change its rows.
+        # Some posts' rows are found only by a layout decision: read without the decisions,
+        # the committed copy would seem to have none. Any decision shows they are applied.
         decisions = PostDecisions(project_titles={101: "decided"})
         self.assertEqual(
             previous_post(self.data_dir, 101, decisions).project_title, "decided"

@@ -433,13 +433,21 @@ Where a credit goes depends on the work it credits:
 - **Each translation column credits its own translators.** A post may credit several
   translators across several translation columns (a Latin and an English, say). A column
   credits, in this order: those decided for it in `post_decisions.yaml` under
-  `column_credits` (column key → profile slugs, `[]` for none of them); those its header names
-  ("Translation of Yosef Goldman (English)", "1902 Translation, Berthold Feiwel (German)");
-  else every translator. A post with several translators and several translation columns
-  that says neither is reported (`column-credits`) and credits everyone on each until decided.
-  A decision can also credit a translator on a source column: a printed translation the post
-  digitises ("Source translation (German)"). The project's name takes the column's own
-  translator.
+  `column_credits` (column key → the profile slugs the post credits them under, `[]` for none
+  of them); those its header names ("Translation of Yosef Goldman (English)", "1902
+  Translation, Berthold Feiwel (German)"); else every translator. A post with several
+  translation columns that says neither is reported (`column-credits`) and credits everyone
+  on each until decided, when that would be wrong: it has several translators, or one whose
+  columns the headers date apart ("Translation, 1852", "Translation, 2022"). A decision can
+  also credit a translator on a source column: a printed translation the post digitises
+  ("Source translation (German)"). The project's name takes the column's own translator, and
+  a translation column whose translator tells it apart from the post's other columns in its
+  language needs no variant in its name.
+- **A translator the site credits with no role is a translator.** The site lists a translator
+  who has died as an author. A coauthor with no role is credited as a translator when the
+  title credits their translation ("Adōn Olam (Romanian translation by Moses Gaster, 1883)"),
+  a column's header names them, or a decision does. An adaptation's maker ("an adaptation
+  of Aleinu by Lise Tarlau") made a new work, and stays its author.
 - **Editing and emendation (`edt`) can be either.** An emended text can be a new version
   (Alex and Peri Sinclair's Eshet Ḥayil, 4378, with verses replaced). Each editor is decided
   per post in `post_decisions.yaml`, under `credit_kinds`: profile slug → `source` (bibl)

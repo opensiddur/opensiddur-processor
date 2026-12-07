@@ -292,29 +292,103 @@ def translation_columns(post: Post) -> list[Column]:
     return list(columns.values())
 
 
-def translators(post: Post) -> list[Coauthor]:
-    """The coauthors the post credits as translators, placeholders aside."""
+def _placeholder(coauthor: Coauthor) -> bool:
+    return (
+        coauthor.profile_slug in PLACEHOLDER_SLUGS
+        or coauthor.name.lower() in PLACEHOLDER_SLUGS
+    )
+
+
+def _role_translators(post: Post) -> list[Coauthor]:
+    """The coauthors the post credits with a translator's role."""
     return [
         coauthor
         for coauthor in post.coauthors
         if (role := role_key(coauthor.qualifier)) is not None
         and role[0] in TRANSLATOR_KEYS
-        and coauthor.profile_slug not in PLACEHOLDER_SLUGS
-        and coauthor.name.lower() not in PLACEHOLDER_SLUGS
+        and not _placeholder(coauthor)
     ]
 
 
-def _decided(coauthor: Coauthor, slugs: tuple[str, ...]) -> bool:
-    """Whether a decision's slug names this coauthor: their profile, or the person behind a
-    role-specific profile (``aharon-varady`` for ``aharon-varady-translation``)."""
-    return any(
-        coauthor.profile_slug == slug or coauthor.profile_slug.startswith(slug + "-")
-        for slug in slugs
+#: In a title's clause, words before "by" that make it credit a translation ("Romanian
+#: translation by Moses Gaster"); not "transliterated", and not an adaptation, whose maker
+#: made a new work of their own.
+_TITLE_TRANSLATED = re.compile(r"\btrans(?!lit)", re.IGNORECASE)
+_TITLE_TRANS_NAMED = re.compile(
+    r"\btrans(?:lated|lation)?\.?\s+(?!by\b)(?P<who>.+)", re.IGNORECASE
+)
+_TITLE_CLAUSE = re.compile(r"[,()\[\];|–—]")
+_TITLE_BY = re.compile(r"\bby\s+(?P<who>.+)", re.IGNORECASE)
+
+
+def _title_names(post: Post) -> tuple[list[set[str]], list[set[str]]]:
+    """The words of each name the post's title credits: (as translator, as author)."""
+    titles = [t for t in post.titles if re.search(r"[A-Za-z]", t)]
+    translated: list[set[str]] = []
+    authored: list[set[str]] = []
+    for clause in _TITLE_CLAUSE.split(titles[-1] if titles else ""):
+        if match := _TITLE_BY.search(clause):
+            target = (
+                translated
+                if _TITLE_TRANSLATED.search(clause[: match.start()])
+                else authored
+            )
+            target.append(_name_words(match.group("who")))
+        elif match := _TITLE_TRANS_NAMED.search(clause):
+            translated.append(_name_words(match.group("who")))
+    return translated, authored
+
+
+def _named_in(coauthor: Coauthor, names: list[set[str]]) -> bool:
+    own = _name_words(coauthor.name)
+    return bool(own) and any(own <= words for words in names if words)
+
+
+def promoted_translators(post: Post) -> list[Coauthor]:
+    """Coauthors the site credits with no role who translated the text: the title credits
+    their translation ("Adōn Olam (Romanian translation by Moses Gaster, 1883)"), a column's
+    header names them ("Translation by A.I. Cohon"), or a decision does (``column_credits``).
+    The site lists a translator who has died as an author; they are credited as translators,
+    on their columns."""
+    role_less = [
+        coauthor
+        for coauthor in post.coauthors
+        if role_key(coauthor.qualifier) is None and not _placeholder(coauthor)
+    ]
+    translated, authored = _title_names(post)
+    decided = tuple(
+        slug for slugs in post.column_translators.values() for slug in slugs
     )
+    promoted = []
+    for coauthor in role_less:
+        if (
+            (_named_in(coauthor, translated) and not _named_in(coauthor, authored))
+            or any(
+                header_translators(column, [coauthor])
+                for column in translation_columns(post)
+            )
+            or _decided(coauthor, decided)
+        ):
+            promoted.append(coauthor)
+    return promoted
+
+
+def translators(post: Post) -> list[Coauthor]:
+    """The coauthors who translated the text, placeholders aside: those the site credits as
+    translators, and those it credits with no role who did (:func:`promoted_translators`)."""
+    found = _role_translators(post)
+    return found + [c for c in promoted_translators(post) if c not in found]
+
+
+def _decided(coauthor: Coauthor, slugs: tuple[str, ...]) -> bool:
+    """Whether a decision names this coauthor, by the profile slug the post credits them
+    under (``aharon-varady-translation``). Only the whole slug counts: a prefix of it can be
+    someone else's."""
+    return coauthor.profile_slug in slugs
 
 
 def header_translators(column: Column, candidates: list[Coauthor]) -> list[Coauthor]:
-    """The translators a column's header names, of ``candidates``."""
+    """The people a column's header names as its translators, of ``candidates``."""
     match = _HEADER_CREDIT.search(column.header or "")
     if not match:
         return []
@@ -331,36 +405,46 @@ def header_translators(column: Column, candidates: list[Coauthor]) -> list[Coaut
 
 
 def column_translators(post: Post, column: Column) -> list[Coauthor] | None:
-    """Who translated a translation column, or None when every translator the post credits is
-    credited on it.
+    """Who translated a column, or None when every translator the post credits is credited on
+    it (or, on a column that is not a translation, none is).
 
-    A decision (``column_credits`` in ``post_decisions.yaml``) wins, on a column of any kind;
-    then, on a translation column, the translators its header names; else all of them. That is right for a post with one translation
-    column or one translator; a post with several of each that says nothing is undecided
-    (:func:`undecided_column_credits`) until it is decided."""
-    if column.role not in TRANSLATION_ROLES:
-        return None
+    A decision (``column_credits`` in ``post_decisions.yaml``) wins, on a column of any kind:
+    a source column can be a printed translation the post digitises. Then, on a translation
+    column, the translators its header names; else all of them. A post with several
+    translation columns that says neither is undecided (:func:`undecided_column_credits`)
+    until it is decided."""
     candidates = translators(post)
     if column.key in post.column_translators:
         return [
             c for c in candidates if _decided(c, post.column_translators[column.key])
         ]
+    if column.role not in TRANSLATION_ROLES:
+        return None
     if named := header_translators(column, candidates):
         return named
     return None
 
 
+_YEAR = re.compile(r"\b\d{4}\b")
+
+
 def undecided_column_credits(post: Post) -> list[str]:
-    """The translation columns of a post with more than one translator and more than one
-    translation column for which nothing says who translated them: their keys."""
+    """The translation columns of a post for which nothing says who translated them, when
+    crediting every translator on each would be wrong: their keys. That is a post with more
+    than one translation column and more than one translator, or one translator whose columns
+    the headers date apart ("Translation, 1852", "Translation, 2022")."""
     columns = translation_columns(post)
-    if len(columns) < 2 or len({c.profile_slug for c in translators(post)}) < 2:
+    people = translators(post)
+    years = {tuple(_YEAR.findall(column.header or "")) for column in columns}
+    if len(columns) < 2 or (
+        len({c.profile_slug for c in people}) < 2 and len(years - {()}) < 2
+    ):
         return []
     return [
         column.key
         for column in columns
         if column.key not in post.column_translators
-        and not header_translators(column, translators(post))
+        and not header_translators(column, people)
     ]
 
 
@@ -385,6 +469,7 @@ def post_credits(
     authors: list[Credit] = []
     people: dict[str, str] = {}
     deceased: set[str] = set()
+    promoted = promoted_translators(post)
     for coauthor in post.coauthors:
         role = role_key(coauthor.qualifier)
         name = contributors.display_name(coauthor.profile_slug, coauthor.name)
@@ -398,6 +483,8 @@ def post_credits(
             deceased.add(slug)
         # The role decides, not whether the person is alive: a translator who has died is
         # still the translation's translator, credited on translation columns only.
+        if role is None and coauthor in promoted:
+            role = role_key("translation")
         if role is None:
             author = Credit(key="", resp="", name=name, slug=slug)
             if author not in authors:

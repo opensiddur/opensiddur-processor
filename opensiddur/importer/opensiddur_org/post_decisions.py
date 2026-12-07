@@ -7,6 +7,7 @@ leave open, is decided once by a person and recorded here, so the question is no
 from __future__ import annotations
 
 import functools
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,8 +55,8 @@ class PostDecisions:
     #: one, credited in a respStmt). Translators and transcribers are never decided: see
     #: ``contributors.py``.
     credit_kinds: dict[int, dict[str, str]] = field(default_factory=dict)
-    #: Post ID -> translation column key (``en``, ``en/rhyming``) -> the profile slugs of the
-    #: people who translated it; empty when the post names no one. For a post with more than
+    #: Post ID -> column key (``en``, ``en/rhyming``) -> the profile slugs, as the post
+    #: credits them, of the people who translated it; empty when the post names no one. For a post with more than
     #: one translation column whose headers do not name their translators (see
     #: ``contributors.column_translators``).
     column_credits: dict[int, dict[str, tuple[str, ...]]] = field(default_factory=dict)
@@ -96,22 +97,53 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
         },
         column_credits={
             int(post_id): {
-                str(key): tuple(str(slug) for slug in (slugs or ()))
-                for key, slugs in columns.items()
+                str(key): _slugs(slugs) for key, slugs in (columns or {}).items()
             }
             for post_id, columns in (data.get("column_credits") or {}).items()
         },
         column_dates={
-            int(post_id): {str(key): str(date) for key, date in columns.items()}
+            int(post_id): {
+                str(key): _date(date) for key, date in (columns or {}).items()
+            }
             for post_id, columns in (data.get("column_dates") or {}).items()
         },
         project_titles={
-            int(k): str(v) for k, v in (data.get("project_titles") or {}).items()
+            int(k): _title(v) for k, v in (data.get("project_titles") or {}).items()
         },
     )
 
 
 CREDIT_KINDS = ("source", "digitization")
+
+_ISO = r"-?\d{4}(?:-\d{2}(?:-\d{2})?)?"
+_DATE = re.compile(rf"^{_ISO}(?:/{_ISO})?$")
+_TITLE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
+
+
+def _slugs(value: object) -> tuple[str, ...]:
+    """A ``column_credits`` entry: a list of profile slugs; one slug alone, or none, is read
+    as such rather than as the letters of a string."""
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        return (value,)
+    return tuple(str(slug) for slug in value)
+
+
+def _date(value: object) -> str:
+    date = str(value)
+    if not _DATE.match(date):
+        raise ValueError(f"column_dates: {date!r} is not an ISO date or start/end")
+    return date
+
+
+def _title(value: object) -> str:
+    title = str(value)
+    if not _TITLE.match(title):
+        raise ValueError(
+            f"project_titles: {title!r} is not lowercase ASCII words joined by _"
+        )
+    return title
 
 
 def _credit_kind(value: object) -> str:
