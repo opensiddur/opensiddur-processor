@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-07
+
 **Highlights.** Two more Heidenheim–Marmorstein maḥzorim are digitized from their scans: Rosh
 ha-Shanah, volume II, and the Eve of Yom Kippur, with an expanded Minḥah (#331, #357). The Metsudah
 Siddur Ashkenaz is imported from Sefaria, and most of the Bible verses that the Sefaria importer
@@ -139,6 +141,11 @@ Settings and texts that name them must be updated.
 - **Birnbaum's divine name after a patah prefix is לַייָ**, with no sheva under the first yod,
   as printed. 78 such forms are corrected, and two after מֵ that the page prints without the
   sheva. The importer warns about any others after a patah (#382).
+
+### Pinned sources
+
+- `opensiddur-projects`: a3b51640e94b95f1f1adb75ff224f8592f96b969
+- `sourcetexts`: 9934136aa622cb4a46f843a48e545046f4063bef
 
 ## [0.8.0] - 2026-11-26
 
