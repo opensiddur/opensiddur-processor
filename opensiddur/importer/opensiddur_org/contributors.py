@@ -493,6 +493,11 @@ def post_credits(
         slug = contributors.person_slug(coauthor.profile_slug)
         if not contributors.is_credited(coauthor.profile_slug):
             continue
+        if post.source_book and coauthor.profile_slug == (
+            post.source_book.publisher_profile
+        ):
+            # The press that printed the book: its publisher, in the work's bibl.
+            continue
         people[coauthor.profile_slug] = slug
         if contributors.is_deceased(coauthor.profile_slug) or contributors.is_deceased(
             slug

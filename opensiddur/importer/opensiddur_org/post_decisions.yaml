@@ -208,3 +208,15 @@ column_authors:
 # post -> [lang, ...] (see tei_builder.titles_by_language).
 title_languages:
   29942: [de, en]  # "[Gebet] Vor der Entbindung | [Prayer] Before the Childbirth"
+
+# The printed book a post's text was digitised from, where the export gives it only as a link
+# or in the introduction: the work its projects cite (see tei_builder.source_desc). A press
+# the site credits as if an author is its publisher (publisher_profile), not an author.
+source_books:
+  16587:  # Psalms 12 in Ladino: a small excerpt of the book
+    title: "Tehilim, o los Salmos, trezladados del leshon ha-ḳodesh en la lingua Sefaradit"
+    publisher: Estampado por Ǧ. Griffit
+    pub_place: Izmir
+    date: "1852/1853"
+    url: https://archive.org/details/TehilimEnLaLinguaSefaradit
+    publisher_profile: estampado-por-g-griffit

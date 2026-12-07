@@ -377,6 +377,10 @@ def _named(post: Post) -> tuple[list[str], list[str]]:
             coauthor.name.lower() in PLACEHOLDER_SLUGS
             or coauthor.profile_slug in PLACEHOLDER_SLUGS
             or coauthor.profile_slug in not_credited
+            or (
+                post.source_book is not None
+                and coauthor.profile_slug == post.source_book.publisher_profile
+            )
         ):
             continue
         name = (

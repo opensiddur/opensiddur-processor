@@ -607,6 +607,9 @@ def source_kind(post: Post, column: Column, credits: Credits) -> str:
     - ``printed-translation``: a translation printed before the site: by a translator the
       site lists as deceased, or dated by a decision (``column_dates``).
     """
+    if post.source_book is not None:
+        # Every column was digitised from the book the post names.
+        return "digitized"
     if column.role in TRANSLATION_ROLES:
         cited = credits.source_for_column(post, column).source_responsibilities
         made_by = {c.slug for c in cited if c.key in TRANSLATOR_KEYS}
@@ -677,6 +680,27 @@ def source_desc(
         if kind == "printed-translation"
         else decided_date or _date_of_original(post)
     )
+    book = post.source_book
+    if book is not None:
+        # The book the text was digitised from (``source_books``): cited as a book.
+        return (
+            f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">'
+            f"<tei:title>{esc(book.title)}</tei:title>{_bibl_credits(cited)}"
+            + (
+                f"<tei:publisher>{esc(book.publisher)}</tei:publisher>"
+                if book.publisher
+                else ""
+            )
+            + (
+                f"<tei:pubPlace>{esc(book.pub_place)}</tei:pubPlace>"
+                if book.pub_place
+                else ""
+            )
+            + (decided_date or (_decided_date(book.date) if book.date else ""))
+            + (f'<tei:idno type="url">{esc(book.url)}</tei:idno>' if book.url else "")
+            + f"{_source_notes(post)}</tei:bibl>"
+            f'<tei:bibl xml:id="{POST_BIBL_ID}">{titles}{post_parts(posted)}{note}</tei:bibl>'
+        )
     return (
         f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">{titles}{_bibl_credits(cited)}'
         f"{work_date}{_source_notes(post)}</tei:bibl>"

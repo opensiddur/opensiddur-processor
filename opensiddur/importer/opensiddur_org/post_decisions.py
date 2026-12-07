@@ -39,6 +39,21 @@ class Layout:
 
 
 @dataclass(frozen=True)
+class SourceBook:
+    """The printed book a post's text was digitised from, where the export gives it only as a
+    link or in prose: the work its projects cite."""
+
+    title: str
+    url: str = ""
+    publisher: str = ""
+    pub_place: str = ""
+    #: ISO, or ``start/end``.
+    date: str = ""
+    #: The profile the site credits the publisher under, as if an author.
+    publisher_profile: str = ""
+
+
+@dataclass(frozen=True)
 class PostDecisions:
     #: Post ID -> why it is out of scope.
     out_of_scope: dict[int, str] = field(default_factory=dict)
@@ -73,6 +88,8 @@ class PostDecisions:
     #: Post ID -> the language of each part of its title, in order, where the script does
     #: not tell (a German title beside an English one).
     title_languages: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    #: Post ID -> the book its text was digitised from (:class:`SourceBook`).
+    source_books: dict[int, SourceBook] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -127,6 +144,9 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
             int(k): tuple(str(lang) for lang in (v or ()))
             for k, v in (data.get("title_languages") or {}).items()
         },
+        source_books={
+            int(k): _source_book(v) for k, v in (data.get("source_books") or {}).items()
+        },
     )
 
 
@@ -152,6 +172,19 @@ def _date(value: object) -> str:
     if not _DATE.match(date):
         raise ValueError(f"column_dates: {date!r} is not an ISO date or start/end")
     return date
+
+
+def _source_book(data: dict) -> SourceBook:
+    if not data or not data.get("title"):
+        raise ValueError(f"source_books: {data!r} has no title")
+    return SourceBook(
+        title=str(data["title"]),
+        url=str(data.get("url") or ""),
+        publisher=str(data.get("publisher") or ""),
+        pub_place=str(data.get("pub_place") or ""),
+        date=_date(data["date"]) if data.get("date") else "",
+        publisher_profile=str(data.get("publisher_profile") or ""),
+    )
 
 
 def _title(value: object) -> str:

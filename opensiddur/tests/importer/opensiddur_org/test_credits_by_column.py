@@ -386,6 +386,49 @@ class TestColumnAuthorsAndTitles(unittest.TestCase):
         credits = post_credits(post, self.contributors)
         self.assertEqual(credits.source_for_column(post, source).authors, ())
 
+    def test_a_source_book_is_the_work_and_its_press_its_publisher(self) -> None:
+        from opensiddur.importer.opensiddur_org.post_decisions import SourceBook
+
+        press = {
+            "name": "A Press",
+            "profile_link": "https://opensiddur.org/profile/a-press",
+        }
+        book = SourceBook(
+            title="The Book",
+            url="https://archive.org/details/the_book",
+            publisher="A Press",
+            pub_place="Izmir",
+            date="1852/1853",
+            publisher_profile="a-press",
+        )
+        post = parse_post(
+            make_post(coauthors=[POET, press], date_src=("-1000-00-00", "")),
+            PostDecisions(source_books={101: book}),
+        )
+        credits = post_credits(post, self.contributors)
+        self.assertNotIn("a-press", [c.slug for c in credits.everyone()])
+        for column in post.columns:
+            self.assertEqual(source_kind(post, column, credits), "digitized")
+            work, cited_post = sourcedesc(
+                source_desc(
+                    post,
+                    column,
+                    credits,
+                    upstream_commit=COMMIT,
+                    upstream_commit_date="2026-12-05",
+                )
+            ).findall(f"{TEI}bibl")
+            self.assertEqual(work.findtext(f"{TEI}title"), "The Book")
+            self.assertEqual(work.findtext(f"{TEI}publisher"), "A Press")
+            self.assertEqual(work.findtext(f"{TEI}pubPlace"), "Izmir")
+            self.assertEqual(work.find(f"{TEI}date").get("from"), "1852")
+            self.assertEqual(
+                work.findtext(f"{TEI}idno[@type='url']"),
+                "https://archive.org/details/the_book",
+            )
+            self.assertEqual(cited_post.get(XML_ID), POST_BIBL_ID)
+        self.assertNotIn("press", author_field(post, post.columns[0]))
+
     def test_a_decision_gives_the_title_parts_languages(self) -> None:
         from opensiddur.importer.opensiddur_org.tei_builder import titles_by_language
 

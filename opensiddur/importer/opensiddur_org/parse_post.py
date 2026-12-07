@@ -241,6 +241,8 @@ class Post:
     column_authors: dict[str, tuple[str, ...]] = field(default_factory=dict)
     #: The language of each part of the title, if decided (``title_languages``).
     title_languages: tuple[str, ...] = ()
+    #: The book its text was digitised from, if decided (``source_books``).
+    source_book: Any = None
 
     @property
     def titles(self) -> list[str]:
@@ -807,6 +809,7 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
         project_title=decisions.project_titles.get(int(data["post_id"]), ""),
         column_authors=dict(decisions.column_authors.get(int(data["post_id"]), {})),
         title_languages=decisions.title_languages.get(int(data["post_id"]), ()),
+        source_book=decisions.source_books.get(int(data["post_id"])),
     )
     content = data.get("content") or ""
     if not content.strip():

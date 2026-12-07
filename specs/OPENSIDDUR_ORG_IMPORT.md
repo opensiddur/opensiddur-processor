@@ -450,6 +450,12 @@ Where a credit goes depends on the work it credits:
   ("Source translation (German)"). The project's name takes the column's own translator, and
   a translation column whose translator tells it apart from the post's other columns in its
   language needs no variant in its name.
+- **A book the post names only as a link is decided.** Where a post digitises an excerpt of a
+  printed book that the export gives only as a Source link or in prose, `source_books`
+  (`post_decisions.yaml`) records it: title, publisher, place, date and address. Every
+  column's source bibl cites that book. A press the site credits as if an author
+  (`publisher_profile`) is its publisher, and is neither credited as an author nor named in
+  a project's name.
 - **A column can be another author's work.** Every author the post credits is credited on
   every column, unless `column_authors` (`post_decisions.yaml`) names a column's own:
   Saadiah Gaon's Arabic beside the Psalm (47110) is his work, not the Psalm's authors'.
