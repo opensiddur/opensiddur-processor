@@ -159,7 +159,9 @@ credits (an `opensiddur.org` contributor URN claims only a profile on the site);
 `--emit-contributor-candidates` writes their lines to `output/`. Where a credit goes depends on
 the work: a new document (authors, translators) in the source bibl, digitising one
 (transcription, naqdanut) in a header `respStmt`; editors are decided per post in
-`credit_kinds` in `post_decisions.yaml`. Profiles that are no agent (the Mesorah) are
+`credit_kinds` in `post_decisions.yaml`; who translated which column, where the headers do not
+say, in `column_credits`. The source bibl cites the work; the opensiddur.org post it was
+taken from is a second bibl (`opensiddur_org_post`) unless the post is the work. Profiles that are no agent (the Mesorah) are
 listed in `contributor_decisions.yaml` and credited with nothing; collectives and corporations
 are credited.
 

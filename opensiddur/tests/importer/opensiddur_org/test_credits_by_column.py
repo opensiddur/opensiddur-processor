@@ -17,6 +17,8 @@ from opensiddur.importer.opensiddur_org.contributors import (
     undecided_column_credits,
 )
 from opensiddur.importer.opensiddur_org.naming import (
+    Candidate,
+    assign_project_ids,
     author_field,
     imported_projects,
     title_field,
@@ -183,6 +185,40 @@ class TestColumnTranslators(unittest.TestCase):
         self.assertNotEqual(
             column_translators(post, first), column_translators(post, second)
         )
+
+    def test_a_variant_tells_apart_only_columns_nothing_else_does(self) -> None:
+        def english_ids(headers, coauthors):
+            post = parse_post(
+                make_post(content=three_columns(*headers), coauthors=coauthors)
+            )
+            ids = assign_project_ids(Candidate(post, c) for c in post.columns)
+            return sorted(pid for (_, key), pid in ids.items() if key.startswith("en"))
+
+        levin = {
+            "name": "Sara Levin (translation)",
+            "profile_link": "https://opensiddur.org/profile/sara-levin-translation",
+        }
+        cohen = {
+            "name": "Dan Cohen (translation)",
+            "profile_link": "https://opensiddur.org/profile/dan-cohen-translation",
+        }
+        # Two translators: their names tell their projects apart.
+        self.assertEqual(
+            english_ids(
+                (
+                    "Translation of Sara Levin (English)",
+                    "Translation of Dan Cohen (English)",
+                ),
+                [levin, cohen, POET],
+            ),
+            ["a_song-cohen-en", "a_song-levin-en"],
+        )
+        # One translator for both: the header's variant tells them apart.
+        ids = english_ids(
+            ("Translation (English)", "Rhyming Translation (English)"), [levin, POET]
+        )
+        self.assertEqual(ids[0], "a_song-levin-en")
+        self.assertTrue(ids[1].startswith("a_song-levin-") and ids[1] != ids[0], ids)
 
     def test_a_decided_title_names_two_posts_of_one_work_alike(self) -> None:
         post = parse_post(

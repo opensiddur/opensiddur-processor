@@ -20,7 +20,8 @@ A post is named by what it is, not by its number on the site:
 - ``lang``: the column's language.
 
 A second column in the same language as another (a literal and a singable translation) is
-told apart by its variant, added before the language. Two posts that would share an identifier
+told apart by its variant, added before the language, unless its other fields already tell it
+apart (two translators' translations). Two posts that would share an identifier
 are told apart by their post IDs, added before the language. A post that already has the plain identifier keeps it, and otherwise the older post,
 by ID, has it, so adding a post never renames an older one. A post's projects are found again by the post ID in their ``index.xml``, not by
 their names.
@@ -469,11 +470,20 @@ def assign_project_ids(
     taken = set(taken)
     held = held or {}
     wanting: dict[str, list[tuple[Candidate, str, str]]] = {}
-    for candidate in sorted(candidates, key=lambda c: (c.post.post_id, c.column.key)):
+    ordered = sorted(candidates, key=lambda c: (c.post.post_id, c.column.key))
+    bases = {id(c): base_project_id(c.post, c.column) for c in ordered}
+    for candidate in ordered:
         lang = candidate.column.lang.lower()
-        base = base_project_id(candidate.post, candidate.column)
-        if candidate.column.variant:
-            # A second column in one language, told apart by its header (see parse_post).
+        base = bases[id(candidate)]
+        if candidate.column.variant and any(
+            other is not candidate
+            and other.post.post_id == candidate.post.post_id
+            and other.column.lang.lower() == lang
+            and bases[id(other)] == base
+            for other in ordered
+        ):
+            # A second column in one language, told apart by its header (see parse_post),
+            # when nothing else tells it apart: two translations by one translator.
             base = f"{base}-{candidate.column.variant}"
         wanting.setdefault(f"{base}-{lang}", []).append((candidate, base, lang))
 

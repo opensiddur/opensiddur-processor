@@ -262,17 +262,35 @@ decision; and the URN proposals.
 - **Licence:** from `licence_decisions.yaml`. An allowed licence that is not the post's own
   says why, as a `tei:p` in `tei:availability`.
 - **Credits:** see [Credits](#credits).
-- **`sourceDesc/bibl xml:id="project_source_bibl"`:**
-  - the titles and the original authors
+- **`sourceDesc`: the work and the post, cited apart.** The source bibl
+  (`xml:id="project_source_bibl"`) cites the work the project's text is: who made it and
+  when. The post on opensiddur.org, when it is not itself that work, is cited in a bibl of its
+  own (`xml:id="opensiddur_org_post"`), as the JPS 1917 project cites both the printing and
+  Wikisource. What a column's post is to its text (`tei_builder.source_kind`):
+  - **digitised:** the post digitised the work from another document: its column credits a
+    transcriber, or the work (`date_src_*`) is older than the post. Two bibls: the work (its
+    authors, its date, the Source(s) links) and the post.
+  - **born digital:** nothing was digitised and the work dates from the post's year or
+    later. One bibl, the source bibl, that is both: the work's authors and date and the post's
+    parts below.
+  - **translation:** a translation made for the site, by a translator the site lists among
+    the living (or by no one it names). The post is the translation: the source bibl names
+    the original's authors and the translator, and is dated as the post. A second bibl, with
+    no `xml:id`, cites the original it translates: its authors, its date and the Source(s)
+    links.
+  - **printed translation:** a translator the site lists as deceased, or a date decided in
+    `column_dates`. Two bibls: the translation (dated only by a decision, since the export
+    gives the original's date) and the post.
+
+  The post's parts:
   - opensiddur.org as distributor
-  - the date of the original
-  - the upstream commit date as the access date
+  - the post's date, and the upstream commit date as the access date
   - `<tei:idno type="url">https://opensiddur.org/?p=<post_id></tei:idno>`, the export's
     `source_link`, as the **first** `idno type="url"`. The exporter's bibliography links each
     entry to its first URL (`exporter/metadata.py`, `_url`), and a link by post ID still
     reaches the post after it moves category, where the permalink would not.
-  - `<tei:idno type="opensiddur.org">` with the post ID
-  - the Source(s) captions and links
+  - `<tei:idno type="opensiddur.org">` with the post ID, by which a later run finds the
+    post's projects again (in `opensiddur_org_post`, else `project_source_bibl`)
   - the upstream commit, in an encoding note
 
 **Body**
@@ -398,8 +416,9 @@ That URN claims only that the person has a profile on opensiddur.org. A collecti
 corporation is credited like a person. Two kinds of profile are credited with nothing: the
 placeholders "Unknown" and "Anonymous", and profiles that are no agent at all (the Mesorah,
 a text tradition), listed in `contributor_decisions.yaml` under `not_credited`. The export's `status`
-is no part of it: it is the account's WordPress role (`contributor` → `active`, `author` →
-`inactive`), which the site lists as living and deceased.
+decides no one's credit: it is the account's WordPress role (`contributor` → `active`, `author` →
+`inactive`), which the site lists as living and deceased. It only tells a translation printed
+before the site (a deceased translator's) from one made for it (see the `sourceDesc` above).
 
 Where a credit goes depends on the work it credits:
 
@@ -411,6 +430,16 @@ Where a credit goes depends on the work it credits:
   header: transcription or naqdanut (`trc`, on source and transliteration columns) and
   imaging (`fac`). A transcriber always transcribed from something else, whoever they are
   and whenever they did it (a scholar's printed transcription of a manuscript too).
+- **Each translation column credits its own translators.** A post may credit several
+  translators across several translation columns (a Latin and an English, say). A column
+  credits, in this order: those decided for it in `post_decisions.yaml` under
+  `column_credits` (column key → profile slugs, `[]` for none of them); those its header names
+  ("Translation of Yosef Goldman (English)", "1902 Translation, Berthold Feiwel (German)");
+  else every translator. A post with several translators and several translation columns
+  that says neither is reported (`column-credits`) and credits everyone on each until decided.
+  A decision can also credit a translator on a source column: a printed translation the post
+  digitises ("Source translation (German)"). The project's name takes the column's own
+  translator.
 - **Editing and emendation (`edt`) can be either.** An emended text can be a new version
   (Alex and Peri Sinclair's Eshet Ḥayil, 4378, with verses replaced). Each editor is decided
   per post in `post_decisions.yaml`, under `credit_kinds`: profile slug → `source` (bibl)
@@ -595,7 +624,7 @@ uv run python -m opensiddur.importer.opensiddur_org.update [--prune]
 |---|---|---|
 | `new` | newly published, or entered scope | match its URNs (stage 3) and convert it |
 | `changed` | `last_updated` differs | reconvert it |
-| `override-stale` | changed, and `post_decisions.yaml` holds a decision about it | report it, for the decision to be reviewed; not reconverted |
+| `override-stale` | changed, and `post_decisions.yaml` holds a decision about it | report it, for the decision to be reviewed; not reconverted. A post that changed only in what the export's format decides (`last_updated`, `author_id`, `category_terms`, `tag_terms`, `content_raw`, a coauthor's `id`) is `changed`: the decision was made against the same post |
 | `left-scope` | still exported, but no longer a prayer or no longer filed under 1132 | report it; with `--prune`, remove its projects |
 | `deleted` | no longer exported | likewise |
 
@@ -617,7 +646,12 @@ uv run python -m opensiddur.importer.opensiddur_org.update [--prune]
      that changed is listed here and asked about again. So is a column a converted post
      could not import, and any per-post licence decision that lapsed;
    - changed posts, stale overrides included, whose rows changed in number. Their row URNs
-     were decided against the old rows, so `post_urns.jsonl` is reviewed for them. A new
+     were decided against the old rows, so `post_urns.jsonl` is reviewed for them. Both
+     copies are read with today's `post_decisions.yaml`, so a layout decision does not seem
+     to add rows;
+   - translation columns that need a `column_credits` decision (see [Credits](#credits));
+   - a lapsed licence decision on a post whose export changed only in format says so: bumping
+     its `as_of` reaffirms it. A new
      post that already had a URN decision is listed too: it left the import and came back.
 
    It also lists the URNs decided for new posts. The proposals behind those that matched
