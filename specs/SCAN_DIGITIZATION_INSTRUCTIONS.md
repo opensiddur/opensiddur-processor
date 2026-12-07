@@ -427,6 +427,12 @@ witnesses they describe.
   synthetic regressions for reusable changes. Cover repeated page labels,
   missing/partial counterparts, conditional destinations, repeated transclusions
   and mixed ritual/navigation clauses. Test shared algorithms with invented data.
+- Run the final registry check against the actual refreshed reference database
+  and project tree. A registry-only `--no-refdb --no-projects` pass does not check
+  emitted identities or contributor credits. Register documentary occurrence
+  and alignment URNs as contexts, including their parents, without inventing
+  canonical prayer identities. Reconcile merged upstream contributor records
+  when companion CI validates against a newer project tree.
 - Compare every new recitation range with its expected source words through the
   actual resolver and compiler, including inner performance parts and outer
   stanzas containing Bible quotations. Count the tails of returned sibling nodes
