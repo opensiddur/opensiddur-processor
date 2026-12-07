@@ -54,6 +54,14 @@ class PostDecisions:
     #: one, credited in a respStmt). Translators and transcribers are never decided: see
     #: ``contributors.py``.
     credit_kinds: dict[int, dict[str, str]] = field(default_factory=dict)
+    #: Post ID -> translation column key (``en``, ``en/rhyming``) -> the profile slugs of the
+    #: people who translated it; empty when the post names no one. For a post with more than
+    #: one translation column whose headers do not name their translators (see
+    #: ``contributors.column_translators``).
+    column_credits: dict[int, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+    #: Post ID -> column key -> the date of the document that column is (ISO, or
+    #: ``start/end``): a printed translation's, which the export does not give.
+    column_dates: dict[int, dict[str, str]] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -82,6 +90,17 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
                 str(slug): _credit_kind(kind) for slug, kind in kinds.items()
             }
             for post_id, kinds in (data.get("credit_kinds") or {}).items()
+        },
+        column_credits={
+            int(post_id): {
+                str(key): tuple(str(slug) for slug in (slugs or ()))
+                for key, slugs in columns.items()
+            }
+            for post_id, columns in (data.get("column_credits") or {}).items()
+        },
+        column_dates={
+            int(post_id): {str(key): str(date) for key, date in columns.items()}
+            for post_id, columns in (data.get("column_dates") or {}).items()
         },
     )
 

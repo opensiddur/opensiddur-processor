@@ -41,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -142,19 +143,65 @@ def overrides(post_id: int, decisions: PostDecisions) -> list[str]:
             "essays",
             "layouts",
             "credit_kinds",
+            "column_credits",
+            "column_dates",
         )
         if post_id in getattr(decisions, name)
     ]
 
 
-def mark_stale_overrides(changes: list[Change], decisions: PostDecisions) -> None:
+def mark_stale_overrides(
+    changes: list[Change],
+    decisions: PostDecisions,
+    format_only: Callable[[int], bool] = lambda post_id: False,
+) -> None:
     """A changed post a person decided something about goes back to them: the decision was made
-    against the post as it was."""
+    against the post as it was. A post whose export changed only in format (``format_only``)
+    is the post the decision was made against."""
     for change in changes:
         held = overrides(change.post_id, decisions)
-        if change.kind == CHANGED and held:
+        if change.kind == CHANGED and held and not format_only(change.post_id):
             change.kind = OVERRIDE_STALE
             change.reason = ", ".join(held)
+
+
+#: Fields of an exported post that say nothing about the post itself: the export's own
+#: bookkeeping, which a change of the export's format adds or rewrites for every post.
+FORMAT_FIELDS = (
+    "last_updated",
+    "author_id",
+    "category_terms",
+    "tag_terms",
+    "content_raw",
+)
+#: The same, in each coauthor.
+COAUTHOR_FORMAT_FIELDS = ("id",)
+
+
+def substance(data: dict) -> dict:
+    """An exported post without the fields that only the export's format decides."""
+    kept = {k: v for k, v in data.items() if k not in FORMAT_FIELDS}
+    kept["coauthors"] = [
+        {k: v for k, v in coauthor.items() if k not in COAUTHOR_FORMAT_FIELDS}
+        for coauthor in data.get("coauthors") or []
+    ]
+    return kept
+
+
+def format_only_change(data_dir: Path, post_id: int) -> bool:
+    """Whether a post differs from its last committed copy only in what the export's format
+    decides (:data:`FORMAT_FIELDS`): a new export that adds fields to every post leaves the
+    decisions about it standing."""
+    raw = committed(data_dir / "posts" / f"{post_id}.json")
+    path = data_dir / "posts" / f"{post_id}.json"
+    if raw is None or not path.is_file():
+        return False
+    try:
+        before = json.loads(raw)
+        now = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return False
+    return substance(before) == substance(now)
 
 
 def row_counts(post: Post) -> list[int]:
@@ -366,7 +413,9 @@ def update(
     logger.info("Classified %d changed, new or departed posts", len(run.changes))
     if not run.changes:
         return run
-    mark_stale_overrides(run.changes, decisions)
+    mark_stale_overrides(
+        run.changes, decisions, lambda post_id: format_only_change(data_dir, post_id)
+    )
 
     def now(post_id: int) -> Post | None:
         path = data_dir / "posts" / f"{post_id}.json"
@@ -385,6 +434,10 @@ def update(
             )
             run.lapsed_licences[change.post_id] = (
                 f"{what}: {entry.get(what) if what != 'allow' else entry.get('reason', '')}"
+            ) + (
+                "; only the export's format changed, so bumping `as_of` reaffirms it"
+                if format_only_change(data_dir, change.post_id)
+                else ""
             )
         if change.kind in (CHANGED, OVERRIDE_STALE) and before is not None:
             counts = (row_counts(before), row_counts(post))
@@ -479,6 +532,14 @@ def review_reasons(run: UpdateResult) -> list[dict]:
                     "digitising the text; if the editing made a new version, decide "
                     "`source` in `credit_kinds` in `post_decisions.yaml`, else "
                     "`digitization`",
+                )
+            if plan.undecided_columns and plan.post.post_id in conversion.converted:
+                add(
+                    "column-credits",
+                    plan.post.post_id,
+                    f"{', '.join(plan.undecided_columns)}: nothing says who translated "
+                    "each, so every translator is credited on each; decide "
+                    "`column_credits` in `post_decisions.yaml`",
                 )
             if plan.post.post_id in conversion.converted:
                 for lang, why in sorted(plan.skipped_columns.items()):

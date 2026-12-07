@@ -6,8 +6,10 @@ A post is named by what it is, not by its number on the site:
   anything in brackets left out, folded to ASCII. A post that romanizes its own name keeps its
   romanization; only the style guide's diacritics are mapped onto the table's digraphs. A post
   whose title has no Latin part is named from its slug.
-- ``author``: whoever made this column what it is. A translation is its translator's, and has
-  no author when its translator is unknown; any other column is the original author's. The
+- ``author``: whoever made this column what it is. A translation is its translator's -- in a
+  post with several, the one its header or a decision names (``contributors.column_translators``)
+  -- and has no author when its translator is unknown; any other column is the original
+  author's. The
   credits do not always say which is which -- a translator who has died is credited as an
   author, and so is a congregation -- so the title's "by" settles it where it names one of
   them: "... by Penina Moïse", "trans. by Frederick de Sola Mendes". A name with a patronymic
@@ -36,7 +38,11 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.validate_names import PROJECT_ID_RE
-from opensiddur.importer.opensiddur_org.contributors import PLACEHOLDER_SLUGS, role_key
+from opensiddur.importer.opensiddur_org.contributors import (
+    PLACEHOLDER_SLUGS,
+    column_translators,
+    role_key,
+)
 from opensiddur.importer.opensiddur_org.parse_post import Column, Post
 
 logger = logging.getLogger(__name__)
@@ -387,10 +393,23 @@ def _in(name: str, attributions: list[set[str]]) -> bool:
     return bool(words) and any(words <= named for named in attributions)
 
 
+def _display(coauthor) -> str:
+    return (
+        coauthor.name
+        if fold(coauthor.name)
+        else coauthor.profile_slug.replace("-", " ")
+    )
+
+
 def author_field(post: Post, column: Column) -> str:
     translators, others = _named(post)
     translated, authored = _attributions(post)
-    if column.role in TRANSLATION_ROLES:
+    if (
+        column.role in TRANSLATION_ROLES
+        and (decided := column_translators(post, column)) is not None
+    ):
+        chosen = [_display(c) for c in decided][:1]
+    elif column.role in TRANSLATION_ROLES:
         chosen = (
             [n for n in translators if _in(n, translated + authored)][:1]
             or translators[:1]
@@ -485,10 +504,12 @@ def imported_projects(project_directory: Path) -> dict[int, list[Path]]:
             root = etree.parse(str(index)).getroot()
         except (OSError, etree.XMLSyntaxError):
             continue
-        # The post the project was converted from, in its own source bibl -- not a post some
-        # other project cites.
+        # The post the project was converted from, in the bibl of the post or, before the
+        # post had a bibl of its own, the project's own source bibl -- not a post some other
+        # bibl cites.
         ids = root.xpath(
-            "/tei:TEI/tei:teiHeader//tei:bibl[@xml:id='project_source_bibl']"
+            "/tei:TEI/tei:teiHeader//tei:bibl"
+            "[@xml:id='opensiddur_org_post' or @xml:id='project_source_bibl']"
             "/tei:idno[@type='opensiddur.org']/text()",
             namespaces={"tei": "http://www.tei-c.org/ns/1.0"},
         )

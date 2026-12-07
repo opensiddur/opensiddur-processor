@@ -33,7 +33,8 @@ from __future__ import annotations
 import html
 import json
 import re
-from dataclasses import dataclass
+import unicodedata
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -41,7 +42,7 @@ import yaml
 
 from opensiddur.common.bidi import strip_bidi_formatting
 from opensiddur.common.urn_registry import REGISTRY_DIRECTORY
-from opensiddur.importer.opensiddur_org.parse_post import Post
+from opensiddur.importer.opensiddur_org.parse_post import Coauthor, Column, Post
 
 CONTRIBUTOR_PREFIX = "urn:x-opensiddur:contributor:opensiddur.org/"
 
@@ -90,6 +91,10 @@ SOURCE, DIGITIZATION = "source", "digitization"
 #: Responsibilities that make a new document, and that digitise one, whatever the post. Any
 #: other (editing) is decided per post.
 NEW_DOCUMENT_KEYS = frozenset({"trl"})
+#: The responsibility a translation column credits, each to the columns they translated.
+TRANSLATOR_KEYS = frozenset({"trl"})
+#: The kinds of column a translator made.
+TRANSLATION_ROLES = frozenset(RESP_COLUMN_ROLES["trl"])
 DIGITIZATION_KEYS = frozenset({"trc", "fac"})
 
 
@@ -102,6 +107,11 @@ class Credits:
     responsibilities: tuple[Credit, ...]
     authors: tuple[Credit, ...]
     source_responsibilities: tuple[Credit, ...] = ()
+    #: Each coauthor's profile slug -> the slug of the person behind it.
+    people: dict[str, str] = field(default_factory=dict, compare=False)
+    #: The person slugs of those credited who have died: a translation one of them made was
+    #: printed before the site, not made for it.
+    deceased: frozenset[str] = frozenset()
 
     def for_column_role(self, role: str) -> tuple[Credit, ...]:
         """The header credits of a column of this kind."""
@@ -110,7 +120,33 @@ class Credits:
     def source_for_column_role(self, role: str) -> Credits:
         """The credits a column of this kind cites its source with: a translation's bibl
         names its translator, the original's does not."""
-        return Credits((), self.authors, _for_role(self.source_responsibilities, role))
+        return Credits(
+            (),
+            self.authors,
+            _for_role(self.source_responsibilities, role),
+            self.people,
+            self.deceased,
+        )
+
+    def source_for_column(self, post: Post, column: Column) -> Credits:
+        """As :meth:`source_for_column_role`, naming only the translators of this column when
+        the post says who translated which (:func:`column_translators`)."""
+        credits = self.source_for_column_role(column.role)
+        chosen = column_translators(post, column)
+        if chosen is None:
+            return credits
+        slugs = {self.people.get(c.profile_slug, c.profile_slug) for c in chosen}
+        return Credits(
+            (),
+            credits.authors,
+            tuple(
+                c
+                for c in credits.source_responsibilities
+                if c.key not in TRANSLATOR_KEYS or c.slug in slugs
+            ),
+            self.people,
+            self.deceased,
+        )
 
     def everyone(self) -> tuple[Credit, ...]:
         return self.responsibilities + self.authors + self.source_responsibilities
@@ -185,6 +221,13 @@ class Contributors:
     def death_date(self, profile_slug: str) -> str:
         return str((self.by_slug.get(profile_slug) or {}).get("death_date") or "")
 
+    def is_deceased(self, profile_slug: str) -> bool:
+        """Whether the site lists the person among the deceased: a death date, or the
+        account's ``status`` ``inactive`` (the WordPress role the site groups as
+        "Deceased"; living contributors are ``active``)."""
+        entry = self.by_slug.get(profile_slug) or {}
+        return bool(entry.get("death_date")) or entry.get("status") == "inactive"
+
 
 def _sibling_ids(entry: dict[str, Any]) -> list[int]:
     value = entry.get("sibling_ids") or []
@@ -194,6 +237,127 @@ def _sibling_ids(entry: dict[str, Any]) -> list[int]:
         except json.JSONDecodeError:
             return []
     return [int(v) for v in value if str(v).isdigit()]
+
+
+#: A column header that names who translated it: "Translation of Yosef Goldman (English)",
+#: "Tanslation by Rabbi David Nelson (English)", "1902 Translation, Berthold Feiwel (German)".
+_HEADER_CREDIT = re.compile(
+    r"\b(?:t\w*nslat\w*|adapt\w*)\s*(?:\b(?:of|by|from)\b|,)\s*(?P<who>[^()]+)",
+    re.IGNORECASE,
+)
+_NAME_SEPARATORS = re.compile(r"\s*(?:&|\band\b|,|\+)\s*", re.IGNORECASE)
+#: Words a header may put before a name that are not part of it.
+_HONORIFICS = frozenset(
+    {
+        "rabbi",
+        "rav",
+        "rebbe",
+        "dr",
+        "prof",
+        "professor",
+        "hakham",
+        "haham",
+        "mr",
+        "mrs",
+        "ms",
+    }
+)
+
+
+def _name_words(name: str) -> set[str]:
+    """A name's words, folded to lowercase ASCII, without initials or honorifics."""
+    folded = unicodedata.normalize("NFKD", html.unescape(name))
+    folded = "".join(ch for ch in folded if not unicodedata.combining(ch)).lower()
+    return {
+        word
+        for word in re.findall(r"[a-z]+", folded)
+        if len(word) > 1 and word not in _HONORIFICS
+    }
+
+
+def translation_columns(post: Post) -> list[Column]:
+    """The post's translation columns, each column key once."""
+    columns: dict[str, Column] = {}
+    for table in post.tables or []:
+        for column in table.columns:
+            if column.role in TRANSLATION_ROLES:
+                columns.setdefault(column.key, column)
+    for column in post.columns:
+        if column.role in TRANSLATION_ROLES:
+            columns.setdefault(column.key, column)
+    return list(columns.values())
+
+
+def translators(post: Post) -> list[Coauthor]:
+    """The coauthors the post credits as translators, placeholders aside."""
+    return [
+        coauthor
+        for coauthor in post.coauthors
+        if (role := role_key(coauthor.qualifier)) is not None
+        and role[0] in TRANSLATOR_KEYS
+        and coauthor.profile_slug not in PLACEHOLDER_SLUGS
+        and coauthor.name.lower() not in PLACEHOLDER_SLUGS
+    ]
+
+
+def _decided(coauthor: Coauthor, slugs: tuple[str, ...]) -> bool:
+    """Whether a decision's slug names this coauthor: their profile, or the person behind a
+    role-specific profile (``aharon-varady`` for ``aharon-varady-translation``)."""
+    return any(
+        coauthor.profile_slug == slug or coauthor.profile_slug.startswith(slug + "-")
+        for slug in slugs
+    )
+
+
+def header_translators(column: Column, candidates: list[Coauthor]) -> list[Coauthor]:
+    """The translators a column's header names, of ``candidates``."""
+    match = _HEADER_CREDIT.search(column.header or "")
+    if not match:
+        return []
+    named = [
+        words
+        for part in _NAME_SEPARATORS.split(match.group("who"))
+        if (words := _name_words(part))
+    ]
+    return [
+        coauthor
+        for coauthor in candidates
+        if (own := _name_words(coauthor.name)) and any(words <= own for words in named)
+    ]
+
+
+def column_translators(post: Post, column: Column) -> list[Coauthor] | None:
+    """Who translated a translation column, or None when every translator the post credits is
+    credited on it.
+
+    A decision (``column_credits`` in ``post_decisions.yaml``) wins; then the translators the
+    column's header names; else all of them. That is right for a post with one translation
+    column or one translator; a post with several of each that says nothing is undecided
+    (:func:`undecided_column_credits`) until it is decided."""
+    if column.role not in TRANSLATION_ROLES:
+        return None
+    candidates = translators(post)
+    if column.key in post.column_translators:
+        return [
+            c for c in candidates if _decided(c, post.column_translators[column.key])
+        ]
+    if named := header_translators(column, candidates):
+        return named
+    return None
+
+
+def undecided_column_credits(post: Post) -> list[str]:
+    """The translation columns of a post with more than one translator and more than one
+    translation column for which nothing says who translated them: their keys."""
+    columns = translation_columns(post)
+    if len(columns) < 2 or len({c.profile_slug for c in translators(post)}) < 2:
+        return []
+    return [
+        column.key
+        for column in columns
+        if column.key not in post.column_translators
+        and not header_translators(column, translators(post))
+    ]
 
 
 def role_key(qualifier: str) -> tuple[str, str] | None:
@@ -215,12 +379,19 @@ def post_credits(
     responsibilities: list[Credit] = []
     source_responsibilities: list[Credit] = []
     authors: list[Credit] = []
+    people: dict[str, str] = {}
+    deceased: set[str] = set()
     for coauthor in post.coauthors:
         role = role_key(coauthor.qualifier)
         name = contributors.display_name(coauthor.profile_slug, coauthor.name)
         slug = contributors.person_slug(coauthor.profile_slug)
         if not contributors.is_credited(coauthor.profile_slug):
             continue
+        people[coauthor.profile_slug] = slug
+        if contributors.is_deceased(coauthor.profile_slug) or contributors.is_deceased(
+            slug
+        ):
+            deceased.add(slug)
         # The role decides, not whether the person is alive: a translator who has died is
         # still the translation's translator, credited on translation columns only.
         if role is None:
@@ -239,7 +410,11 @@ def post_credits(
         if credit not in target:
             target.append(credit)
     return Credits(
-        tuple(responsibilities), tuple(authors), tuple(source_responsibilities)
+        tuple(responsibilities),
+        tuple(authors),
+        tuple(source_responsibilities),
+        people,
+        frozenset(deceased),
     )
 
 

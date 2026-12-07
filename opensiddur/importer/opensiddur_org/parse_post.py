@@ -230,6 +230,11 @@ class Post:
     undecided_colours: set[str] = field(default_factory=set)
     file_links: list[str] = field(default_factory=list)
     embeds: list[str] = field(default_factory=list)
+    #: Who translated each translation column, by column key, as decided in
+    #: ``post_decisions.yaml`` (``column_credits``): profile slugs.
+    column_translators: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    #: The date of the document a column is, by column key (``column_dates``).
+    column_dates: dict[str, str] = field(default_factory=dict)
 
     @property
     def titles(self) -> list[str]:
@@ -791,6 +796,8 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
         languages=_languages_meta(custom_fields),
         date_src_start=_first(custom_fields.get("date_src_start")),
         date_src_end=_first(custom_fields.get("date_src_end")),
+        column_translators=dict(decisions.column_credits.get(int(data["post_id"]), {})),
+        column_dates=dict(decisions.column_dates.get(int(data["post_id"]), {})),
     )
     content = data.get("content") or ""
     if not content.strip():
