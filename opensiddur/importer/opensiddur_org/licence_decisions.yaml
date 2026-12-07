@@ -94,3 +94,9 @@ posts:
     reject: Kurt Vonnegut's text (1963) and its 1978 Hebrew translation are under copyright, posted under a claim of fair use.
     as_of: "2026-12-03"
     licence: https://www.law.cornell.edu/uscode/text/17/107
+  # Decided 2026-12-06: open upstream questions, to be settled at the next import.
+  69817:
+    hold: Kochanowski made the 1899 Russian; the post names no one for the English ("Translation of Russian"). Held until upstream says who translated it.
+    columns: [en]
+    as_of: "2026-12-03"
+    licence: https://creativecommons.org/publicdomain/zero/1.0/

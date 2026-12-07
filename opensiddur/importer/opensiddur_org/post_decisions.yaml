@@ -155,7 +155,7 @@ column_credits:
   68892: {en: [isaac-gantwerk-mayer-translation], lad: [reuven-eliyahu-yisrael], lad-Latn: [reuven-eliyahu-yisrael], en/5: [isaac-gantwerk-mayer-translation]}
   69152: {hr: [salom-miroslav-freiberger], en: [aharon-varady-translation]}
   # Kochanowski made the 1899 Russian. Who translated the Russian into English is asked
-  # upstream; until then no one is credited.
+  # upstream; the English is held until then (licence_decisions.yaml).
   69817: {ru: [l-kochanowski], en: []}
 
 # The date of the document a column is, where the export does not give it (see
