@@ -87,3 +87,136 @@ colours:
   68328: {red: amendment}  # in the oldest manuscripts, completing the acrostic
   68472: {dodgerblue: quotation, red: quotation, magenta: quotation}
   69351: {dodgerblue: cantillation eikhah, red: cantillation niggun}
+  69889: {blue: none, red: none, green: none, mediumpurple: none}  # a reading aid: Joseph, Potiphar, his wife, Pharaoh
+
+# The kind of work an editor's credit is (see contributors.py): post -> coauthor's profile
+# slug -> source (it made a new document, credited in the source bibl) or digitization (it
+# edited a document from another source as it was digitised, credited in a header respStmt).
+# Translators are always source and transcribers always digitization; they are not decided.
+credit_kinds:
+  4378:
+    alex-sinclair: source  # an emended Eshet Ḥayil, verses replaced: a new version
+  5094:
+    alex-sinclair: source  # an emended Mi sheBerakh: a new version
+
+# Who translated each translation column (see contributors.column_translators): post ->
+# column key -> the profile slugs the post credits them under, [] when it credits none of
+# them. Needed where a post credits several translators across several translation columns
+# and the headers do not name them. A column of another kind is listed only to credit the
+# translator of a printed translation the post digitises as its source. From each post's
+# introduction.
+column_credits:
+  13457: {en: [aharon-varady-translation], uk: [vladyslava-moskalets], ro: [mona-lantz-levi]}
+  14255: {en: [isaac-leeser, gabriel-seed], lad: []}  # Leeser vv. 1-5, Kretzmer-Seed v. 6; the Ladino is uncredited
+  15582: {en: [], ar: [thabet-abu-rass], de: [dani-kranz, carina-brankovic]}  # the English is the author's own
+  18257: {uk: [comyakowenko], en: [noam-lerman]}
+  20604: {yi: [rachel-kirsch-holtman], he: [karen-alkalay-gut], en/translation: []}
+  25144: {yi: [leah-garfinkle], en: [], hu: [chana-deutsch]}  # the English is the author's own
+  30613: {he: [isaac-abraham-euchel], en: [harry-friedenwald], hu: [chana-deutsch]}
+  30843: {he: [gershon-rosenzweig], yi: [berl-lapin]}
+  31146: {en: [aharon-varady-translation], yi: [hillel-meitin]}
+  31758: {he: [gershon-rosenzweig], yi: [berl-lapin]}
+  32971: {de: [gershom-scholem], en: [paula-schwebel]}
+  34137: {trg-Hebr: [yaacov-maoz], en: [aharon-varady-translation]}
+  34790: {la: [thomas-hyde], en: [nina-salaman]}
+  36045: {en: [isaac-gantwerk-mayer-translation], lad: [yaaqov-moshe-hai-altarats], lad-Latn: [yaaqov-moshe-hai-altarats], en/5: [isaac-gantwerk-mayer-translation]}
+  # Rittangel's Latin; the English is Mayer's, as the posts credit (Varady transcribed).
+  36369: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  36379: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  36382: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  36389: {la: [johann-stephan-rittangel], en: [isaac-gantwerk-mayer-translation]}
+  38002: {en: [johannes-niehoff-panagiotidis, elisabeth-hollender], en/5: [johannes-niehoff-panagiotidis, elisabeth-hollender]}  # both from their joint edition
+  # Wertheimer's English of 1852; the 2022 English was machine-translated and proofread for
+  # the site, by no credited translator.
+  41419: {en: [], en/1852: [miriam-wertheimer]}
+  41452: {en: [], en/1852: [miriam-wertheimer]}
+  41508: {en: [miriam-wertheimer], en/2022: []}
+  42302: {ka: [tamari-lomtadze, reuven-enoch], ka-Hebr: [tamari-lomtadze, reuven-enoch], ka-Latn: [tamari-lomtadze, reuven-enoch], en: []}  # the English is Eve Levavi Feinstein's
+  42699: {de: [yehoshua-heshil-miro], en: [aharon-varady-translation]}
+  43774: {he: [], lad: [], yi: [raphael-finkel, zackary-sholem-berger-translation]}  # the Hebrew and Ladino are uncredited
+  44602: {en: [], he: [avraham-shlonsky], en/4: [ron-kuzar, aharon-varady-translation]}
+  47110: {mr: [joseph-ezekiel-rajpurkar], aju: [], en: [isaac-gantwerk-mayer-translation]}  # the Arabic is Saadiah's own work (column_authors)
+  49258: {en: []}  # Yaacov David Shulman's (2009), given for reference; not a coauthor
+  # The intro does not say who made the English; Gutheim published the two stanzas (1871).
+  51229: {de/christian_1821: [], de/jewish_1850: [], en: []}
+  51249: {he: [isaac-gantwerk-mayer-translation], en: [christopher-morrissey]}
+  52929: {en: [efrat-rotem, levi-weiman-kelman], uk: [], ru: []}  # Miriam Klimova's, not a coauthor
+  53418: {jpa: [isaac-gantwerk-mayer-translation], he: [aharon-varady-translation], yi: [aharon-varady-translation], ar: [aharon-varady-translation]}
+  55294: {jrb: [], en: [akiva-sanders, aharon-varady-translation]}  # the Judeo-Arabic is from the 1887 Seder al-Tawḥid; Mayer vocalised it
+  62892: {nl: [renee-citroen-translation], en: [aharon-varady-translation]}
+  64595: {en: [moshe-rosman], yi/adaptation: [], en/4: [tracy-guren-klirs]}  # the Yiddish is Leah Horowitz's own
+  65711: {en: [aharon-varady-translation], fr: [ephraim-kahn]}
+  66553: {de: [paul-christian-kirchner], de/modern: [isaac-gantwerk-mayer-translation], en: [isaac-gantwerk-mayer-translation]}
+  66563: {de: [paul-christian-kirchner], de/modern: [isaac-gantwerk-mayer-translation], en: [isaac-gantwerk-mayer-translation]}
+  66580: {de: [paul-christian-kirchner], de/modern: [isaac-gantwerk-mayer-translation], en: [isaac-gantwerk-mayer-translation]}
+  66656: {it: [david-prato], en: [aharon-varady-translation]}
+  68767: {en: [isaac-gantwerk-mayer-translation], lad: [reuven-eliyahu-yisrael], lad-Latn: [reuven-eliyahu-yisrael], en/5: [isaac-gantwerk-mayer-translation]}
+  68892: {en: [isaac-gantwerk-mayer-translation], lad: [reuven-eliyahu-yisrael], lad-Latn: [reuven-eliyahu-yisrael], en/5: [isaac-gantwerk-mayer-translation]}
+  69152: {hr: [salom-miroslav-freiberger], en: [aharon-varady-translation]}
+  # Kochanowski made the 1899 Russian. Who translated the Russian into English is asked
+  # upstream; the English is held until then (licence_decisions.yaml).
+  69817: {ru: [l-kochanowski], en: []}
+
+# The date of the document a column is, where the export does not give it (see
+# tei_builder.source_kind): a printed translation's. ISO, or start/end.
+column_dates:
+  20604: {yi: "1938"}
+  30613: {he: "1790", en: "1917"}
+  30843: {he: "1898", yi: "1950"}
+  31758: {he: "1898", yi: "1950"}
+  34790: {la: "1694", en: "1901"}
+  36045: {lad: "1904"}
+  36369: {la: "1644"}
+  36379: {la: "1644"}
+  36382: {la: "1644"}
+  36389: {la: "1644"}
+  41419: {en/1852: "1852"}
+  41452: {en/1852: "1852"}
+  41508: {en: "1852"}
+  43774: {yi: "1998"}
+  47110: {aju: "0900/0942"}  # Saadiah Gaon's Arabic tafsir
+  49258: {en: "2009", en/morrison_david_bial: "1962"}
+  62892: {nl: "2007"}
+  64595: {en/4: "1992"}
+  66553: {de: "1717"}
+  66563: {de: "1717"}
+  66580: {de: "1717"}
+  66656: {it: "1949"}
+  68767: {lad: "1910", lad-Latn: "1910"}
+  68892: {lad: "1910", lad-Latn: "1910"}
+  69152: {hr: "1938"}
+  69817: {ru: "1899"}
+
+# The title field of a post's project names, where two posts of one work would otherwise be
+# named apart (see naming.title_field): post -> field.
+project_titles:
+  34548: mi_khamokha_shabbat_vachanukah  # Sharvit haZahav's dispute piyyuṭ, with Rank's translation
+  69962: mi_khamokha_shabbat_vachanukah  # the same piyyuṭ, with Mayer's translations
+  69817: a_prayer_for_the_kaiser_and_our_homeland  # not post 40338's 1889 prayer; as its URN
+  69842: em_mesraqa_tzachay  # ʾƎm-məśraqä Ẓäḥäy, weekdays; as its URN
+  69856: em_mesraqa_tzachay_rosh_hashanah  # the same title, for Bərhan Śäräqä; as its URN
+
+# The authors of the work a column is, where it is not every author the post credits: post ->
+# column key -> profile slugs (see contributors.column_authors).
+column_authors:
+  # The Arabic beside the Psalm is Saadiah Gaon's own work, not a translation anyone made for
+  # the site. The Psalm and its translations credit no author: a biblical text is cited to
+  # its book-source (contributor_decisions.yaml).
+  47110: {he: [], mr: [], en: [], aju: [saadiah-ben-yosef]}
+
+# The language of each part of a post's title, in order, where the script does not tell:
+# post -> [lang, ...] (see tei_builder.titles_by_language).
+title_languages:
+  29942: [de, en]  # "[Gebet] Vor der Entbindung | [Prayer] Before the Childbirth"
+
+# The printed book a post's text was digitised from, where the export gives it only as a link
+# or in the introduction: the work its projects cite (see tei_builder.source_desc). A press
+# the site credits as if an author is its publisher (publisher_profile), not an author.
+source_books:
+  16587:  # Psalms 12 in Ladino: a small excerpt of the book
+    title: "Tehilim, o los Salmos, trezladados del leshon ha-ḳodesh en la lingua Sefaradit"
+    publisher: Estampado por Ǧ. Griffit
+    pub_place: Izmir
+    date: "1852/1853"
+    url: https://archive.org/details/TehilimEnLaLinguaSefaradit
+    publisher_profile: estampado-por-g-griffit

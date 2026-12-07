@@ -42,6 +42,21 @@ def command(
     )
 
 
+def gh_error_detail(error: BaseException) -> str:
+    """What a failed ``gh`` command said, which is otherwise lost. Only ``gh``: its messages
+    never echo the token, unlike a credentialed ``git`` URL. Any token is masked anyway."""
+    if not isinstance(error, subprocess.CalledProcessError):
+        return ""
+    if not error.cmd or error.cmd[0] != "gh":
+        return ""
+    text = (error.stderr or "").strip() or (error.output or "").strip()
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "IMPORT_TOKEN"):
+        token = os.environ.get(name)
+        if token:
+            text = text.replace(token, "***")
+    return f"gh said: {text}" if text else ""
+
+
 def git(directory: Path, *args: str, check: bool = True, input: str | None = None):
     return command(["git", *args], cwd=directory, check=check, input=input)
 
@@ -385,28 +400,79 @@ def prepare(root: Path, state_path: Path) -> dict:
     return state
 
 
+#: GitHub refuses a pull request body longer than 65536 characters. Sizes here are UTF-8
+#: bytes, which is never fewer than characters however GitHub counts, and the margin leaves
+#: room for the links, which are filled in after the first PR is created.
+PR_BODY_LIMIT = 60_000
+
+#: Report sections that list every post they cover, and so grow with the export, in the
+#: order they are given up. **Needs review** is never among them: it is what a reviewer needs.
+LISTING_SECTIONS = ("Converted", "URNs of new posts")
+
+
+def _size(text: str) -> int:
+    return len(text.encode("utf-8"))
+
+
+def _without_sections(report: str, sections: tuple[str, ...], pointer: str) -> str:
+    kept, skipping = [], False
+    for line in report.split("\n"):
+        if line.startswith("## "):
+            skipping = line[3:].strip() in sections
+            kept.append(line)
+            if skipping:
+                kept += ["", f"Too long to list here. {pointer}", ""]
+            continue
+        if not skipping:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def fit_report(report: str, limit: int, report_name: str) -> str:
+    """``report``, shortened to ``limit`` UTF-8 bytes if need be. The listing sections go
+    first, one at a time (the post counts above them remain), then the tail is cut at a line
+    boundary. The full report is always in the run's artifacts as ``report_name``."""
+    if _size(report) <= limit:
+        return report
+    pointer = f"The full report is `{report_name}` in the run's artifacts."
+    shortened = report
+    for number in range(1, len(LISTING_SECTIONS) + 1):
+        shortened = _without_sections(report, LISTING_SECTIONS[:number], pointer)
+        if _size(shortened) <= limit:
+            return shortened
+    note = f"\n*Shortened to fit a pull request description. {pointer}*\n"
+    room = max(0, limit - _size(note))
+    cut = shortened.encode("utf-8")[:room].decode("utf-8", errors="ignore")
+    return cut[: cut.rfind("\n") + 1] + note
+
+
 def pr_body(state: dict, run_url: str) -> str:
-    body = Path(state["report_path"]).read_text(encoding="utf-8")
-    body += "\n## Automated validation\n\n"
-    body += "\n".join(
+    report_path = Path(state["report_path"])
+    tail = "\n## Automated validation\n\n"
+    tail += "\n".join(
         f"- {name}: {'passed' if code == 0 else f'FAILED (exit {code})'}"
         for name, code in state["checks"].items()
     )
-    body += f"\n\n[Run, logs, and review artifacts]({run_url}#artifacts).\n\n## Companion PRs\n\n"
+    tail += f"\n\n[Run, logs, and review artifacts]({run_url}#artifacts).\n\n## Companion PRs\n\n"
     for repo in state["repositories"]:
         link = repo.get("pr")
-        body += (
+        tail += (
             f"- [{repo['repository']}]({link})\n"
             if link
             else f"- {repo['repository']}: {'publication pending' if repo.get('commit') else 'no changes'}\n"
         )
-    body += (
+    tail += (
         "\nMerge the processor PR first, delete its companion branch, then re-run the projects check "
         "before merging the data PRs. Omit repositories with no changes. "
         "Resolve every Needs review item and failing check before marking drafts ready. "
         "Merging is manual.\n"
     )
-    return body
+    report = fit_report(
+        report_path.read_text(encoding="utf-8"),
+        PR_BODY_LIMIT - _size(tail),
+        report_path.name,
+    )
+    return report + tail
 
 
 def publish(state_path: Path, maintainer: str, run_url: str) -> dict:
@@ -575,6 +641,10 @@ def main(argv: list[str] | None = None) -> int:
         # included credentials in its error text. GitHub masks its registered secrets.
         message = f"{type(error).__name__}: {error}"
         print(message, file=sys.stderr)
+        detail = gh_error_detail(error)
+        if detail:
+            print(detail, file=sys.stderr)
+            message += f"\n{detail}"
         if args.state.is_file():
             state = json.loads(args.state.read_text(encoding="utf-8"))
             state.update(error=message, failed_phase=state["phase"], phase="failed")

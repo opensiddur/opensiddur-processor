@@ -275,8 +275,9 @@
       if (state === FALSE) {
         hidden.push(".c" + cid, ".m" + cid);
       } else if (state === TRUE) {
+        // The link past a passage that is simply said goes too.
         settled.push(".m" + cid + ".cm-close", ".m" + cid + " > .rubric",
-                     ".m" + cid + " .cm-br");
+                     ".m" + cid + " .cm-br", ".sk" + cid);
       }
     });
     // A row none of whose text shows goes whole, so that off screen it is no row's height.
@@ -294,6 +295,13 @@
         });
       });
       if (!shows) hidden.push(".mr" + number);
+    });
+    // A heading, and a row of headings, go when none of their division's text shows.
+    (book.headings || []).forEach(function (sets, number) {
+      var shows = sets.some(function (set) {
+        return set.every(function (cid) { return states[book.scopes[cid]] !== FALSE; });
+      });
+      if (!shows) hidden.push(".hs" + number, ".hsr" + number);
     });
     // An optional page reference goes when every occurrence of one of its destinations does.
     (book.optionalReferences || []).forEach(function (destinations, number) {

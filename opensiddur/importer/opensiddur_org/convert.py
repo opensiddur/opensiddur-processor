@@ -10,13 +10,16 @@ retitling changed -- are removed. A post's projects are found by the post ID the
 A post needs a URN decision in ``specs/opensiddur_org/post_urns.jsonl`` (see
 :mod:`match`) and every person it credits registered in
 ``specs/urn_registry/contributor.jsonl``. ``--register`` adds the registry records a post's
-new URNs need; ``--emit-contributor-candidates`` writes the lines for unregistered people to
-``output/`` for review, and never registers anyone.
+new URNs need, and registers the people it credits from the export (an ``opensiddur.org``
+contributor URN claims only a profile on the site). Without it, a post crediting someone
+unregistered is skipped, and ``--emit-contributor-candidates`` writes their lines to
+``output/``.
 """
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import logging
 import re
@@ -36,8 +39,11 @@ from opensiddur.exporter.validate_urn_references import (
 from opensiddur.importer.opensiddur_org.contributors import (
     Contributors,
     candidate_line,
+    load_not_credited,
     post_credits,
     registered_contributors,
+    undecided_column_credits,
+    undecided_credits,
     unregistered,
 )
 from opensiddur.importer.opensiddur_org.download import MANIFEST_NAME, load_manifest
@@ -52,6 +58,10 @@ from opensiddur.importer.opensiddur_org.naming import (
     imported_projects,
 )
 from opensiddur.importer.opensiddur_org.parse_post import Column, Post, load_post
+from opensiddur.importer.opensiddur_org.post_decisions import (
+    PostDecisions,
+    default_post_decisions,
+)
 from opensiddur.importer.opensiddur_org.scope import (
     content_scope,
     descendant_categories,
@@ -93,7 +103,13 @@ class PostPlan:
     #: (column, licence decision) for each project the post makes.
     columns: list[tuple[Column, LicenceDecision]] = field(default_factory=list)
     skipped_columns: dict[str, str] = field(default_factory=dict)
+    #: Registry lines for the people it credits who are not registered yet.
     candidates: list[str] = field(default_factory=list)
+    #: Coauthors whose kind of work needs a decision (see ``undecided_credits``).
+    undecided_credits: list[str] = field(default_factory=list)
+    #: Translation columns that need a decision about who translated them (see
+    #: ``undecided_column_credits``).
+    undecided_columns: list[str] = field(default_factory=list)
 
     @property
     def standard(self) -> bool:
@@ -109,6 +125,13 @@ class Context:
     registered: set[str]
     upstream_commit: str
     upstream_commit_date: str
+    post_decisions: PostDecisions = field(default_factory=default_post_decisions)
+    #: Whether a run registers the contributors it is missing, rather than skipping their
+    #: posts.
+    register_contributors: bool = False
+
+    def credit_kinds(self, post_id: int) -> dict[str, str]:
+        return self.post_decisions.credit_kinds.get(post_id, {})
 
 
 def load_context(
@@ -117,18 +140,22 @@ def load_context(
     post_urns_path: Path = POST_URNS_PATH,
     registry_directory: Path = REGISTRY_DIRECTORY,
     decisions: LicenceDecisions | None = None,
+    post_decisions: PostDecisions | None = None,
 ) -> Context:
     manifest = load_manifest(data_dir)
     if not manifest:
         raise SystemExit(f"No {MANIFEST_NAME} in {data_dir}; run the download first.")
     return Context(
         data_dir=data_dir,
-        contributors=Contributors.load(data_dir / "contributors_by_id.json"),
+        contributors=Contributors.load(
+            data_dir / "contributors_by_id.json", load_not_credited()
+        ),
         decisions=decisions or load_decisions(),
         post_urns=load_post_urns(post_urns_path),
         registered=registered_contributors(registry_directory),
         upstream_commit=manifest["upstream_commit"],
         upstream_commit_date=manifest["upstream_commit_date"],
+        post_decisions=post_decisions or default_post_decisions(),
     )
 
 
@@ -140,13 +167,16 @@ def plan_post(post: Post, context: Context) -> PostPlan:
         return plan
     plan.reasons.extend(irregularities(post))
 
-    credits = post_credits(post, context.contributors)
+    kinds = context.credit_kinds(post.post_id)
+    credits = post_credits(post, context.contributors, kinds)
     missing = unregistered(credits, context.registered)
-    if missing:
+    plan.candidates = [candidate_line(c) for c in missing]
+    if missing and not context.register_contributors:
         plan.reasons.append(
             "unregistered contributor(s): " + ", ".join(c.slug for c in missing)
         )
-        plan.candidates = [candidate_line(c) for c in missing]
+    plan.undecided_credits = undecided_credits(post, context.contributors, kinds)
+    plan.undecided_columns = undecided_column_credits(post)
 
     if post.post_id not in context.post_urns:
         plan.reasons.append("no URN decision")
@@ -296,7 +326,9 @@ def _write_post(
 ) -> list[str]:
     post = plan.post
     urns = context.post_urns[post.post_id]
-    credits = post_credits(post, context.contributors)
+    credits = post_credits(
+        post, context.contributors, context.credit_kinds(post.post_id)
+    )
     languages = [column.lang for column, _ in plan.columns]
     front_lang = front_language(post, languages)
     # The first project in that language has it, not a variant.
@@ -480,6 +512,32 @@ class ConvertRun:
     removed: dict[int, list[str]] = field(default_factory=dict)
     #: Post ID -> projects converted earlier and left as they were.
     left: dict[int, list[str]] = field(default_factory=dict)
+    #: The registry lines this run added for contributors it credits.
+    registered_contributors: list[str] = field(default_factory=list)
+
+
+def register_contributors(
+    plans: list[PostPlan], registry_directory: Path, registered: set[str]
+) -> list[str]:
+    """Add the registry lines the standard plans' contributors are missing, to
+    ``contributor.jsonl``. The lines come from the export (an opensiddur.org URN claims only
+    a profile on the site), so they need no review. Returns the lines added."""
+    added: list[str] = []
+    for plan in plans:
+        if not plan.standard:
+            continue
+        for line in plan.candidates:
+            urn = json.loads(line)["urn"]
+            if urn in registered:
+                continue
+            registered.add(urn)
+            added.append(line)
+    if added:
+        with (registry_directory / "contributor.jsonl").open(
+            "a", encoding="utf-8"
+        ) as handle:
+            handle.write("".join(line + "\n" for line in added))
+    return added
 
 
 def convert_posts(
@@ -494,8 +552,14 @@ def convert_posts(
     context: Context | None = None,
     registry_directory: Path = REGISTRY_DIRECTORY,
 ) -> ConvertRun:
-    """Convert the standard posts among those selected (default: all), and report the rest."""
-    context = context or load_context(data_dir)
+    """Convert the standard posts among those selected (default: all), and report the rest.
+    With ``register``, the contributors they credit are registered first."""
+    context = context or load_context(data_dir, registry_directory=registry_directory)
+    if register:
+        # A dry run plans as the real run would, registering no one.
+        context = dataclasses.replace(
+            context, register_contributors=True, registered=set(context.registered)
+        )
     # Every post is planned, so that names are given against the whole export. One that cannot
     # be read is reported, and stops only a run that asked for it.
     every_plan: dict[int, PostPlan] = {}
@@ -518,17 +582,24 @@ def convert_posts(
             )
     plans = [every_plan[post_id] for post_id in selected]
     run = ConvertRun(plans)
+    new_contributors: list[str] = []
+    if context.register_contributors and not dry_run:
+        # Before the registry is loaded for the checks below, which require every credited
+        # contributor to be registered.
+        new_contributors = register_contributors(
+            plans, Path(registry_directory), context.registered
+        )
     existing = imported_projects(project_directory)
     ids = project_ids(list(every_plan.values()), project_directory, existing)
     # Loaded once: each project's contributor check would otherwise read the whole registry.
-    # register_urns adds only text URNs during the run, never contributors.
+    # Contributors are registered above; register_urns adds only text URNs during the run.
     registry = (
         load_registry(registry_directory)[0]
         if not dry_run and Path(registry_directory).is_dir()
         else None
     )
 
-    if candidates_path is not None:
+    if candidates_path is not None and not context.register_contributors:
         lines = sorted({line for plan in plans for line in plan.candidates})
         candidates_path.parent.mkdir(parents=True, exist_ok=True)
         candidates_path.write_text(
@@ -572,6 +643,17 @@ def convert_posts(
             if register:
                 register_urns([plan], context, registry_directory)
         run.converted.append(post_id)
+    # Reported for the posts that credit them and were converted; a post that failed may
+    # have registered someone too, which is harmless (the URN claims only a profile).
+    credited = {
+        line
+        for plan in plans
+        if plan.post.post_id in run.converted
+        for line in plan.candidates
+    }
+    run.registered_contributors = [
+        line for line in new_contributors if line in credited
+    ]
     return run
 
 
@@ -591,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--register",
         action="store_true",
-        help="append the registry records new post URNs need",
+        help="append the registry records new post URNs and credited contributors need",
     )
     parser.add_argument(
         "--emit-contributor-candidates",
@@ -604,6 +686,11 @@ def main(argv: list[str] | None = None) -> int:
         help="report what would be converted; write nothing",
     )
     args = parser.parse_args(argv)
+    if args.register and args.emit_contributor_candidates:
+        parser.error(
+            "--register registers the contributors; --emit-contributor-candidates is "
+            "for a run that does not"
+        )
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     run = convert_posts(

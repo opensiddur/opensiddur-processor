@@ -66,28 +66,37 @@ posts:
     allow: pd-mark-1.0
     reason: John Keble's poem was published in 1834 and is in the public domain.
   53593:
-    reject: A modern work posted under a claim of fair use.
-    as_of: "2026-09-25"
-    licence: https://www.law.cornell.edu/uscode/text/17/107
+    hold: The export credits the stanza to Aharon N. Varady, but the post's title gives it to Dana Pearl; held until upstream says who wrote it and whether it may be licensed CC BY-SA, as the post now is. (Decided 2026-12-06.)
+    as_of: "2026-12-03"
+    licence: https://creativecommons.org/licenses/by-sa/4.0/
   # Decided 2026-11-01, from the export of 2026-11-02.
   4017:
     hold: Held until Rabbi David Seidenberg gives permission for this adaptation of Rabbi Danny Nevins's 1992 work.
-    as_of: "2026-10-26"
+    as_of: "2026-12-03"
     licence: https://www.law.cornell.edu/uscode/text/17/107
   29942:
-    hold: The English is Aharon N. Varady's own translation, posted under a claim of fair use; held until he licenses it.
-    columns: [en]
-    as_of: "2026-11-01"
-    licence: https://www.law.cornell.edu/uscode/text/17/107
+    # Varady licensed his English CC BY-SA (2026-12-03), as the post now is; Neuda's German
+    # of 1855 stays in the public domain.
+    allow: pd-mark-1.0
+    columns: [de]
+    reason: The original was published in 1855 and is in the public domain.
+    as_of: "2026-12-03"
+    licence: https://creativecommons.org/licenses/by-sa/4.0/
   29959:
     reject: A published modern translation (Devra Kay's), posted under a claim of fair use.
-    as_of: "2026-11-01"
+    as_of: "2026-12-03"
     licence: https://www.law.cornell.edu/uscode/text/17/107
   36831:
     reject: Harry Nilsson's lyrics (1967) are under copyright, posted under a claim of fair use.
-    as_of: "2026-10-26"
+    as_of: "2026-12-03"
     licence: https://www.law.cornell.edu/uscode/text/17/107
   52834:
     reject: Kurt Vonnegut's text (1963) and its 1978 Hebrew translation are under copyright, posted under a claim of fair use.
-    as_of: "2026-10-26"
+    as_of: "2026-12-03"
     licence: https://www.law.cornell.edu/uscode/text/17/107
+  # Decided 2026-12-06: open upstream questions, to be settled at the next import.
+  69817:
+    hold: Kochanowski made the 1899 Russian; the post names no one for the English ("Translation of Russian"). Held until upstream says who translated it.
+    columns: [en]
+    as_of: "2026-12-03"
+    licence: https://creativecommons.org/publicdomain/zero/1.0/

@@ -17,6 +17,7 @@ from opensiddur.exporter import typography as typography_module
 from opensiddur.exporter.cli_common import SettingsError
 from opensiddur.exporter.client_settings import is_reader_supplied
 from opensiddur.exporter.compiler import CompilerProcessor
+from opensiddur.exporter.condition_eval import TriState
 from opensiddur.exporter.conditional_settings import yaml_to_declaration_entries
 from opensiddur.exporter.constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS
 from opensiddur.exporter.derived_settings import STATIC_DEFAULTS
@@ -708,6 +709,164 @@ class TestLabelsReachEveryElement(unittest.TestCase):
         self.assertNotIn("cm-norubric", _classes(opener))
 
 
+class TestSkipLink(unittest.TestCase):
+    """The link, after the rubric that announces an undecided passage, past the passage."""
+
+    def _links(self, main):
+        return main.xpath("//h:a[contains(@class, 'cm-skip')]", namespaces=NS)
+
+    def _target(self, main, link):
+        href = link.get("href")
+        self.assertTrue(href.startswith("#"))
+        targets = main.xpath(f"//*[@id='{href[1:]}']")
+        self.assertEqual(len(targets), 1)
+        return targets[0]
+
+    def test_block_scope_links_past_its_closer(self):
+        main = _render(
+            _cond("a", "brit-milah", rubric="On Hanukkah add:")
+            + '<tei:p>al hanissim</tei:p><j:endConditional target="#a"/><tei:p>after</tei:p>'
+        )
+        (link,) = self._links(main)
+        rubric = link.getparent()
+        self.assertEqual(_classes(rubric), ["rubric"])
+        self.assertIn("cm-open", _classes(rubric.getparent()))
+        self.assertIs(rubric[-1], link)
+        self.assertEqual(_classes(link), ["cm-skip", "sk0"])
+        self.assertEqual(link.get("aria-label"), "Skip this passage")
+        # The symbol is drawn by CSS: copying the rubric copies none of it.
+        self.assertEqual("".join(link.itertext()), "")
+        self.assertEqual(rubric.xpath("string(.)"), "On Hanukkah add:")
+        target = self._target(main, link)
+        self.assertEqual(_classes(target), ["cm", "cm-close", "m0", "cm-block"])
+        self.assertEqual(target.get("id"), "cend-0")
+
+    def test_inline_scope(self):
+        main = _render(
+            "<tei:p>before "
+            + _cond("a", "brit-milah", rubric="on Hanukkah:")
+            + 'inside<j:endConditional target="#a"/> after</tei:p>'
+        )
+        (link,) = self._links(main)
+        self.assertEqual(link.getparent().tag, f"{{{H}}}span")
+        self.assertIn("cm-inline", _classes(self._target(main, link)))
+
+    def test_a_rubric_that_opens_the_scope_links_past_it(self):
+        main = _render(
+            '<j:conditional xml:id="a"><tei:fs type="opensiddur:override">'
+            '<tei:f name="brit-milah"><tei:binary value="true"/></tei:f></tei:fs>'
+            "</j:conditional>"
+            '<tei:note type="instruction">On Hanukkah add:</tei:note>'
+            '<tei:p>al hanissim</tei:p><j:endConditional target="#a"/>'
+        )
+        (link,) = self._links(main)
+        rubric = link.getparent()
+        self.assertEqual(_classes(rubric), ["rubric", "c0"])
+        self.assertEqual(_classes(link), ["cm-skip", "sk0"])
+        self.assertIn("cm-close", _classes(self._target(main, link)))
+
+    def test_only_the_last_of_the_openers_rubrics_links(self):
+        notes = (
+            '<tei:note type="instruction">On Hanukkah</tei:note>'
+            '<tei:note type="description">Al hanissim</tei:note>'
+        )
+        condition = _cond("a", "brit-milah").replace("<tei:fs", notes + "<tei:fs", 1)
+        main = _render(condition + '<tei:p>x</tei:p><j:endConditional target="#a"/>')
+        (link,) = self._links(main)
+        self.assertEqual(link.getparent().xpath("string(.)"), "Al hanissim")
+
+    def test_nested_scopes_link_past_their_own_ends(self):
+        main = _render(
+            _cond("a", "brit-milah", rubric="On Hanukkah:")
+            + "<tei:p>x</tei:p>"
+            + _cond("b", "wedding", rubric="At a wedding:")
+            + '<tei:p>y</tei:p><j:endConditional target="#b"/>'
+            + '<tei:p>z</tei:p><j:endConditional target="#a"/>'
+        )
+        outer, inner = self._links(main)
+        self.assertEqual(self._target(main, outer).get("id"), "cend-0")
+        self.assertEqual(self._target(main, inner).get("id"), "cend-1")
+
+    def test_no_link_without_a_rubric(self):
+        for marked in (False, True):
+            with self.subTest(marked=marked):
+                main = _render(
+                    _cond("a", "wedding", marked=marked)
+                    + '<tei:p>x</tei:p><j:endConditional target="#a"/>'
+                )
+                self.assertEqual(self._links(main), [])
+                self.assertEqual(main.xpath("//*[starts-with(@id, 'cend-')]"), [])
+
+    def test_no_link_past_an_unpaired_opener(self):
+        main = _render(
+            _cond("a", "wedding", rubric="At a wedding:") + "<tei:p>x</tei:p>"
+        )
+        self.assertEqual(self._links(main), [])
+        self.assertTrue(main.xpath("//*[@class='rubric']"))
+
+    def test_no_link_for_a_separator_scope(self):
+        root = etree.fromstring(
+            _compiled(
+                '<tei:note type="instruction">Say:</tei:note>'
+                + _cond("a", "wedding")
+                + '<tei:p>x</tei:p><j:endConditional target="#a"/>'
+            )
+        )
+        prepare(root)
+        opener = root.find(f".//{{{J}}}conditional")
+        opener.set(f"{{{P}}}separator", "true")
+        # Not silent, so that only the separator keeps the link off.
+        for marker in root.iter(f"{{{J}}}conditional", f"{{{J}}}endConditional"):
+            marker.set(f"{{{P}}}silent", "false")
+        # The rubric announces the separator scope as if it opened it.
+        opener.addnext(opener.getprevious())
+        main = etree.fromstring(
+            xslt_transform_string(
+                XSLT_FILE,
+                etree.tostring(root, encoding="unicode"),
+                xslt_params=xslt_parameters(TypographyConfig()),
+            )
+        )
+        self.assertEqual(self._links(main), [])
+
+    def test_off_in_the_settings(self):
+        typography = TypographyConfig.model_validate(
+            {"markers": {"skip_link": {"enabled": False}}}
+        )
+        main = _render(
+            _cond("a", "brit-milah", rubric="On Hanukkah add:")
+            + '<tei:p>x</tei:p><j:endConditional target="#a"/>',
+            **xslt_parameters(typography),
+        )
+        self.assertEqual(self._links(main), [])
+        self.assertEqual(main.xpath("//*[starts-with(@id, 'cend-')]"), [])
+
+    def test_label_and_symbol_follow_the_settings(self):
+        typography = TypographyConfig.model_validate(
+            {"markers": {"skip_link": {"symbol": "⤓", "label": "Skip"}}}
+        )
+        main = _render(
+            _cond("a", "brit-milah", rubric="On Hanukkah add:")
+            + '<tei:p>x</tei:p><j:endConditional target="#a"/>',
+            **xslt_parameters(typography),
+        )
+        (link,) = self._links(main)
+        self.assertEqual(link.get("aria-label"), "Skip")
+        self.assertIn('.cm-skip::before { content: "⤓"; }', typography_css(typography))
+
+    def test_on_by_default_in_electronic_books(self):
+        self.assertIs(xslt_parameters(TypographyConfig())["skip-link"], True)
+
+    def test_the_link_goes_when_the_passage_is_decided(self):
+        book = BookConditions()
+        book.scopes = [0, 1]
+        css = scope_css(book, [TriState.TRUE, TriState.FALSE])
+        settled = css.splitlines()[1].removesuffix("{display:none}")
+        self.assertIn(".sk0", settled.split(","))
+        # A passage that is not said hides its rubric, and the link in it, whole.
+        self.assertTrue(css.splitlines()[0].startswith(".c1,.m1"))
+
+
 class TestCss(unittest.TestCase):
     def setUp(self):
         # Whether this machine has the fonts named is not what these tests are about.
@@ -1216,8 +1375,8 @@ class TestBuildBook(unittest.TestCase):
             css.splitlines(),
             [
                 ".c1,.m1{display:none}",
-                ".m0.cm-close,.m0 > .rubric,.m0 .cm-br,.m4.cm-close,.m4 > .rubric,.m4 .cm-br"
-                "{display:none}",
+                ".m0.cm-close,.m0 > .rubric,.m0 .cm-br,.sk0,"
+                ".m4.cm-close,.m4 > .rubric,.m4 .cm-br,.sk4{display:none}",
             ],
         )
 
@@ -1578,6 +1737,58 @@ class TestBuildBook(unittest.TestCase):
             book,
         )
         self.assertNotIn(".oref0", milah)
+
+    def test_a_heading_goes_when_none_of_its_sections_text_shows(self):
+        """Not at a wedding: the wedding section's headings go; the other section's stay."""
+        from opensiddur.exporter.condition_eval import TriState
+
+        self.compiled.write_bytes(
+            _compiled(
+                '<tei:div><tei:head xml:lang="he">Wedding H</tei:head>'
+                '<tei:head xml:lang="en">Wedding</tei:head>'
+                + _cond("a", "wedding")
+                + "<tei:p>One</tei:p>"
+                + '<j:endConditional target="#a"/>'
+                + _cond("b", "wedding")
+                + "<tei:p>Two</tei:p>"
+                + '<j:endConditional target="#b"/></tei:div>'
+                "<tei:div><tei:head>Always</tei:head><tei:p>Three</tei:p>"
+                + _cond("c", "wedding")
+                + "<tei:p>Four</tei:p>"
+                + '<j:endConditional target="#c"/></tei:div>'
+            )
+        )
+        page = build_book(self.compiled, None, self.base)
+        self.assertEqual(len(re.findall(r'class="head[^"]* hs0"', page)), 2)
+        default = self._between(page, '<style id="os-cond-default">', "</style>")
+        # By default it is not a wedding: the first section's headings go; the second has
+        # text no scope governs, and its heading has no class to hide it by.
+        self.assertIn(".hs0,", default)
+        self.assertNotIn(".hs1", page)
+        node = require_node(self)
+        book = self._book(page)
+        for wedding, hidden in ((False, True), (True, False)):
+            with self.subTest(wedding=wedding):
+                css = run_js(
+                    node,
+                    "return OSCond.scopeCss(args.book, {'opensiddur:override': "
+                    "{wedding: args.wedding}}, args.book.defaults).css;",
+                    {"book": book, "wedding": wedding},
+                )
+                selectors = ",".join(re.findall(r"^(.*)\{display:none\}$", css, re.M))
+                self.assertEqual(".hs0" in selectors.split(","), hidden)
+                conditions = BookConditions(
+                    scopes=book["scopes"],
+                    sections=book["sections"],
+                    rows=book["rows"],
+                    marker_rows=book["markerRows"],
+                    optional_references=book["optionalReferences"],
+                    headings=book["headings"],
+                )
+                states = [TriState.TRUE if wedding else TriState.FALSE] * len(
+                    book["expressions"]
+                )
+                self.assertEqual(css, scope_css(conditions, states))
 
     def test_sections_shown(self):
         node = require_node(self)

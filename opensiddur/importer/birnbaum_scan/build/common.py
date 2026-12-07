@@ -5,6 +5,7 @@ holds only what every file repeats: the header, the URN, the source pointer and 
 break sigils. Scaffolding — the TEI files it writes are the artifact.
 """
 
+import logging
 import re
 from pathlib import Path
 
@@ -19,6 +20,23 @@ DEFAULT_PROJECT_DIRECTORY = (
     Path(__file__).resolve().parents[4] / "opensiddur-projects" / "project"
 )
 OUT = DEFAULT_PROJECT_DIRECTORY
+
+logger = logging.getLogger(__name__)
+
+#: A divine name after a patah prefix pointed with a sheva under its first yod (לַיְיָ).
+#: Birnbaum prints the sheva on the bare name (יְיָ), but after a patah prefix the first yod is
+#: unpointed (לַייָ, בַּייָ, וַייָ): the prefix has taken over the hataf of אֲדֹנָי. After a
+#: prefix that leaves the hataf in place (שֶׁ, מֵ) the print usually keeps the sheva (שֶׁיְיָ),
+#: but not always (מֵייָ on pages 315 and 669, מֵיְיָ on page 560), so only the patah case is
+#: flagged.
+PREFIXED_DIVINE_NAME_WITH_SHEVA = re.compile(
+    "[\u05d0-\u05ea][\u05bc\u05bd\u05c1\u05c2]*\u05b7[\u05bc\u05bd]*\u05d9\u05b0\u05d9\u05b8"
+)
+
+
+def prefixed_divine_names_with_sheva(text: str) -> list[str]:
+    """Every divine name after a patah prefix in `text` with a sheva under its first yod."""
+    return [match.group() for match in PREFIXED_DIVINE_NAME_WITH_SHEVA.finditer(text)]
 
 
 def set_project_directory(path) -> Path:
@@ -167,7 +185,7 @@ def header(
 def document(*, body: str, lang: str, **kw) -> str:
     from .scopes import scope_section_headings
 
-    body = scope_section_headings(body)
+    body = mark_parenthesised(scope_section_headings(body))
     return (
         f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
         f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="{lang}">\n'
@@ -179,6 +197,14 @@ def document(*, body: str, lang: str, **kw) -> str:
 
 def write(project: str, name: str, text: str) -> Path:
     path = OUT / project / f"{name}.xml"
+    if project == PROJECT_HE:
+        for word in prefixed_divine_names_with_sheva(text):
+            logger.warning(
+                "%s: %s has a sheva under the first yod; after a patah prefix Birnbaum "
+                "prints the divine name without one. Check the scan.",
+                name,
+                word,
+            )
     path.parent.mkdir(parents=True, exist_ok=True)
     from .page_references import dynamic_instructions
 
@@ -293,6 +319,68 @@ def cond(
 
 def endcond(cid: str) -> str:
     return f'        <j:endConditional target="#{cid}"/>'
+
+
+#: The Amidah additions Birnbaum prints in parentheses wherever he prints them. Their text
+#: is written without the parentheses: a marked conditional around them says the same thing.
+PARENTHESISED_PASSAGES = frozenset(
+    "urn:x-opensiddur:text:prayer:" + slug
+    for slug in (
+        "amidah/avot/zokhrenu",
+        "amidah/gevurot/mashiv_haruach",
+        "amidah/gevurot/mi_khamokha",
+        "amidah/qedushah/hamelekh_haqadosh",
+        "amidah/qedushat_hashem/hamelekh_haqadosh",
+        "amidah/aneinu",
+        "amidah/mishpat/hamelekh_hamishpat",
+        "yaaleh_veyavo",
+        "amidah/hodaah/modim_derabbanan",
+        "al_hanissim/chanukah",
+        "al_hanissim/purim",
+        "amidah/hodaah/ukhetov",
+        "amidah/shalom/besefer_chayyim",
+    )
+)
+
+_OPENER = re.compile(r'<j:conditional xml:id="([^"]+)"([^>]*)>')
+_NOTE = re.compile(r"<tei:note\b[^>]*>.*?</tei:note>", re.S)
+_TRANSCLUSION = re.compile(
+    r'<j:transclude type="external" target="([^"@]+)(?:@[^"]*)?"/>'
+)
+
+
+def _only_parenthesised(scope: str) -> bool:
+    rest = _NOTE.sub("", scope)
+    targets = _TRANSCLUSION.findall(rest)
+    return (
+        bool(targets)
+        and not _TRANSCLUSION.sub("", rest).strip()
+        and set(targets) <= PARENTHESISED_PASSAGES
+    )
+
+
+def mark_parenthesised(body: str) -> str:
+    """Mark every conditional whose scope is only a passage of PARENTHESISED_PASSAGES.
+
+    A service that reprints one of those passages under its own rubric reprints its
+    parentheses too, so its conditional is set off as the book sets it off (``cond``'s
+    ``marked``). Conditionals that already state a type are left alone.
+    """
+    marked = set()
+    for opener in _OPENER.finditer(body):
+        cid, attrs = opener.groups()
+        if "type=" in attrs:
+            continue
+        test_end = body.index("</j:conditional>", opener.end()) + len(
+            "</j:conditional>"
+        )
+        scope_end = body.find(f'<j:endConditional target="#{cid}"/>', test_end)
+        if scope_end != -1 and _only_parenthesised(body[test_end:scope_end]):
+            marked.add(cid)
+    for cid in marked:
+        opener = f'<j:conditional xml:id="{cid}"'
+        body = body.replace(opener, opener + ' type="marked"', 1)
+    return body
 
 
 def feature(fs_type: str, name: str, value: str = '<tei:binary value="true"/>') -> str:

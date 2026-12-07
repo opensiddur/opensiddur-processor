@@ -1111,6 +1111,41 @@ class ScanLinkConfig(ForbidExtra):
     )
 
 
+class SkipLinkConfig(ForbidExtra):
+    """A link, after the instruction that opens an undecided passage, past the passage.
+
+    Where the reader is told when to say a passage ("On Hanukkah add:") and it does not
+    apply, the link skips over it to where the passage ends. It is set only after an
+    instruction or description that announces a scope the book could not decide.
+    """
+
+    enabled: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the link is set. Unset, it follows the output: on in an electronic "
+            "book, off in a PDF, which is more often printed than read on a screen."
+        ),
+    )
+    symbol: str = Field(
+        default="\u2193",
+        min_length=1,
+        description=(
+            "The symbol that links past the passage. In a PDF it is set in the Latin "
+            "family, whose fonts have symbols that Hebrew fonts often lack."
+        ),
+    )
+    label: str = Field(
+        default="Skip this passage",
+        min_length=1,
+        description="What the link says to a screen reader.",
+    )
+
+
+def skip_link_enabled(skip_link: SkipLinkConfig, electronic: bool) -> bool:
+    """Whether the skip link is set: as configured, or by default in electronic books only."""
+    return electronic if skip_link.enabled is None else skip_link.enabled
+
+
 class MarkerConfig(ForbidExtra):
     """The small marks that structure a text without being part of it."""
 
@@ -1134,6 +1169,13 @@ class MarkerConfig(ForbidExtra):
     scan_links: ScanLinkConfig = Field(
         default_factory=ScanLinkConfig,
         description="Links from the source edition's page breaks to its scanned pages.",
+    )
+    skip_link: SkipLinkConfig = Field(
+        default_factory=SkipLinkConfig,
+        description=(
+            "A link, after the instruction that opens an undecided passage, past the "
+            "passage."
+        ),
     )
 
 

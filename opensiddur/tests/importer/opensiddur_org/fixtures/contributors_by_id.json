@@ -5,5 +5,8 @@
   "20": {"display_name": "Yehudah Poet", "author_slug": "yehudah-poet", "role_label": "", "status": "inactive", "death_date": "1141", "sibling_ids": "[]"},
   "30": {"display_name": "Old Print Translator (translation)", "author_slug": "old-print-translator", "role_label": "translation", "status": "inactive", "death_date": "", "sibling_ids": "[]"},
   "40": {"display_name": "Unknown", "author_slug": "unknown", "role_label": "", "status": "inactive", "death_date": "", "sibling_ids": "[]"},
-  "50": {"display_name": "New Person (transcription)", "author_slug": "new-person-transcription", "role_label": "transcription", "status": "active", "death_date": "", "sibling_ids": "[]"}
+  "50": {"display_name": "New Person (transcription)", "author_slug": "new-person-transcription", "role_label": "transcription", "status": "active", "death_date": "", "sibling_ids": "[]"},
+  "60": {"display_name": "Print Transcriber (transcription)", "author_slug": "print-transcriber", "role_label": "transcription", "status": "inactive", "death_date": "", "sibling_ids": "[]"},
+  "70": {"display_name": "An Editor (emendation)", "author_slug": "an-editor", "role_label": "emendation", "status": "active", "death_date": "", "sibling_ids": "[]"},
+  "80": {"display_name": "Late Translator (translation)", "author_slug": "late-translator-translation", "role_label": "translation", "status": "inactive", "death_date": "1984-01-01", "sibling_ids": "[]"}
 }

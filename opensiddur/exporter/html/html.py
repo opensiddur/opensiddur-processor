@@ -197,8 +197,14 @@ def scope_css(book: BookConditions, states: list[TriState]) -> str:
             hidden += [f".c{cid}", f".m{cid}"]
         elif state == TriState.TRUE:
             # A passage that is simply said: the rubric that said when goes with its rules and
-            # brackets. Commentary the compiler anchored on the rubric stays.
-            settled += [f".m{cid}.cm-close", f".m{cid} > .rubric", f".m{cid} .cm-br"]
+            # brackets, and so does the link past it. Commentary the compiler anchored on the
+            # rubric stays.
+            settled += [
+                f".m{cid}.cm-close",
+                f".m{cid} > .rubric",
+                f".m{cid} .cm-br",
+                f".sk{cid}",
+            ]
     # A row none of whose text shows goes whole (BookConditions.rows).
     for number, sets in enumerate(book.rows):
         if not any(
@@ -215,6 +221,14 @@ def scope_css(book: BookConditions, states: list[TriState]) -> str:
             for item in occurrences
         ):
             hidden.append(f".mr{number}")
+    # A heading, and a row of headings, go when none of their division's text shows
+    # (BookConditions.headings).
+    for number, sets in enumerate(book.headings):
+        if not any(
+            all(states[book.scopes[cid]] != TriState.FALSE for cid in scopes)
+            for scopes in sets
+        ):
+            hidden += [f".hs{number}", f".hsr{number}"]
     for number, destinations in enumerate(book.optional_references):
         if not all(
             any(
@@ -487,6 +501,8 @@ def source_html(source: SourceRecord) -> str:
         )
     if source.authors and source.editors:
         pieces.append("Edited by " + _names(source.editors))
+    if source.translators:
+        pieces.append("Translated by " + _names(source.translators))
     if source.edition:
         pieces.append(_value(source.edition))
     imprint = ", ".join(
@@ -773,6 +789,7 @@ def book_json(
         ],
         "basic": settings_catalogue(book, controls, always_basic(basic_settings)),
         "sections": book.sections,
+        "headings": book.headings,
         "optionalReferences": book.optional_references,
         "rows": book.rows,
         "markerRows": book.marker_rows,

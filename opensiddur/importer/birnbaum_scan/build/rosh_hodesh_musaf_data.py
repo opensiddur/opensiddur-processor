@@ -146,7 +146,7 @@ ROWS = [
     {
         "page": 579,
         "key": "offerings",
-        "he": "וּבְרָאשֵׁי חָדְשֵׁיכֶם תַּקְרִֽיבוּ עֹלָה לַיְיָ: פָּרִים בְּנֵי בָקָר שְׁנַֽיִם, וְאַֽיִל אֶחָד, "
+        "he": "וּבְרָאשֵׁי חָדְשֵׁיכֶם תַּקְרִֽיבוּ עֹלָה לַייָ: פָּרִים בְּנֵי בָקָר שְׁנַֽיִם, וְאַֽיִל אֶחָד, "
         "כְּבָשִׂים בְּנֵי שָׁנָה שִׁבְעָה, תְּמִימִם.",
         "en": "On your new moon festivals you shall offer as a burnt-offering to the Lord two young bullocks, one "
         "ram and seven yearling male lambs without blemish.",
@@ -319,7 +319,7 @@ ROWS = [
         "key": "yehi",
         "he": "יְהִי רָצוֹן מִלְּפָנֶֽיךָ, יְיָ אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ, שֶׁיִּבָּנֶה בֵּית הַמִּקְדָּשׁ "
         "בִּמְהֵרָה בְיָמֵֽינוּ, וְתֵן חֶלְקֵֽנוּ בְּתוֹרָתֶֽךָ. וְשָׁם נַעֲבָדְךָ בְּיִרְאָה, כִּימֵי "
-        "עוֹלָם וּכְשָׁנִים קַדְמוֹנִיּוֹת. וְעָרְבָה לַיְיָ מִנְחַת יְהוּדָה וִירוּשָׁלָֽיִם, כִּימֵי "
+        "עוֹלָם וּכְשָׁנִים קַדְמוֹנִיּוֹת. וְעָרְבָה לַייָ מִנְחַת יְהוּדָה וִירוּשָׁלָֽיִם, כִּימֵי "
         "עוֹלָם וּכְשָׁנִים קַדְמוֹנִיּוֹת.",
         "en": "May it be thy will, Lord our God and God of our fathers, that the Temple be speedily rebuilt in our "
         "days, and grant us a share in thy Torah. There we will serve thee with reverence, as in the days of "

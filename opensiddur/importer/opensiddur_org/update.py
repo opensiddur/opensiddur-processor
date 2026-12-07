@@ -41,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,7 +49,6 @@ from opensiddur.common.constants import OUTPUT_DIRECTORY, PROJECT_DIRECTORY
 from opensiddur.exporter.urn import split_project, split_range
 from opensiddur.importer.opensiddur_org import match
 from opensiddur.importer.opensiddur_org.convert import (
-    CANDIDATES_PATH,
     ConvertRun,
     convert_posts,
     print_run,
@@ -136,19 +136,75 @@ def overrides(post_id: int, decisions: PostDecisions) -> list[str]:
     """The kinds of decision ``post_decisions.yaml`` holds about a post."""
     return [
         name
-        for name in ("out_of_scope", "column_languages", "colours", "essays", "layouts")
+        for name in (
+            "out_of_scope",
+            "column_languages",
+            "colours",
+            "essays",
+            "layouts",
+            "credit_kinds",
+            "column_credits",
+            "column_dates",
+            "project_titles",
+            "column_authors",
+            "title_languages",
+        )
         if post_id in getattr(decisions, name)
     ]
 
 
-def mark_stale_overrides(changes: list[Change], decisions: PostDecisions) -> None:
+def mark_stale_overrides(
+    changes: list[Change],
+    decisions: PostDecisions,
+    format_only: Callable[[int], bool] = lambda post_id: False,
+) -> None:
     """A changed post a person decided something about goes back to them: the decision was made
-    against the post as it was."""
+    against the post as it was. A post whose export changed only in format (``format_only``)
+    is the post the decision was made against."""
     for change in changes:
         held = overrides(change.post_id, decisions)
-        if change.kind == CHANGED and held:
+        if change.kind == CHANGED and held and not format_only(change.post_id):
             change.kind = OVERRIDE_STALE
             change.reason = ", ".join(held)
+
+
+#: Fields of an exported post that say nothing about the post itself: the export's own
+#: bookkeeping, which a change of the export's format adds or rewrites for every post.
+FORMAT_FIELDS = (
+    "last_updated",
+    "author_id",
+    "category_terms",
+    "tag_terms",
+    "content_raw",
+)
+#: The same, in each coauthor.
+COAUTHOR_FORMAT_FIELDS = ("id",)
+
+
+def substance(data: dict) -> dict:
+    """An exported post without the fields that only the export's format decides."""
+    kept = {k: v for k, v in data.items() if k not in FORMAT_FIELDS}
+    kept["coauthors"] = [
+        {k: v for k, v in coauthor.items() if k not in COAUTHOR_FORMAT_FIELDS}
+        for coauthor in data.get("coauthors") or []
+    ]
+    return kept
+
+
+def format_only_change(data_dir: Path, post_id: int) -> bool:
+    """Whether a post differs from its last committed copy only in what the export's format
+    decides (:data:`FORMAT_FIELDS`): a new export that adds fields to every post leaves the
+    decisions about it standing."""
+    raw = committed(data_dir / "posts" / f"{post_id}.json")
+    path = data_dir / "posts" / f"{post_id}.json"
+    if raw is None or not path.is_file():
+        return False
+    try:
+        before = json.loads(raw)
+        now = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return False
+    return substance(before) == substance(now)
 
 
 def row_counts(post: Post) -> list[int]:
@@ -177,11 +233,18 @@ def committed(path: Path) -> bytes | None:
         return None
 
 
-def previous_post(data_dir: Path, post_id: int) -> Post | None:
-    """The post as ``sourcetexts`` last committed it, if it did."""
+def previous_post(
+    data_dir: Path, post_id: int, decisions: PostDecisions | None = None
+) -> Post | None:
+    """The post as ``sourcetexts`` last committed it, if it did, read with the same decisions
+    as the post now: a post whose text a layout decision finds has no rows without it."""
     raw = committed(data_dir / "posts" / f"{post_id}.json")
     try:
-        return parse_post(json.loads(raw)) if raw else None
+        return (
+            parse_post(json.loads(raw), decisions or default_post_decisions())
+            if raw
+            else None
+        )
     except ValueError:
         return None
 
@@ -360,14 +423,19 @@ def update(
     logger.info("Classified %d changed, new or departed posts", len(run.changes))
     if not run.changes:
         return run
-    mark_stale_overrides(run.changes, decisions)
+    mark_stale_overrides(
+        run.changes, decisions, lambda post_id: format_only_change(data_dir, post_id)
+    )
 
     def now(post_id: int) -> Post | None:
         path = data_dir / "posts" / f"{post_id}.json"
-        return load_post(path) if path.is_file() else None
+        return load_post(path, decisions) if path.is_file() else None
 
     for change in run.changes:
-        post, before = now(change.post_id), previous_post(data_dir, change.post_id)
+        post, before = (
+            now(change.post_id),
+            previous_post(data_dir, change.post_id, decisions),
+        )
         if (post or before) is not None:
             run.titles[change.post_id] = (post or before).title
         if post is None:
@@ -379,6 +447,10 @@ def update(
             )
             run.lapsed_licences[change.post_id] = (
                 f"{what}: {entry.get(what) if what != 'allow' else entry.get('reason', '')}"
+            ) + (
+                "; only the export's format changed, so bumping `as_of` reaffirms it"
+                if format_only_change(data_dir, change.post_id)
+                else ""
             )
         if change.kind in (CHANGED, OVERRIDE_STALE) and before is not None:
             counts = (row_counts(before), row_counts(post))
@@ -424,7 +496,6 @@ def update(
             project_directory,
             posts=sorted(new + changed),
             register=True,
-            candidates_path=CANDIDATES_PATH,
         )
         print_run(run.conversion)
     logger.info("Checking departed projects for removal (prune=%s)", prune)
@@ -466,11 +537,22 @@ def review_reasons(run: UpdateResult) -> list[dict]:
         for post_id, why in conversion.skipped.items():
             add("conversion-skipped", post_id, f"not converted: {why}")
         for plan in conversion.plans:
-            if plan.candidates:
+            if plan.undecided_credits and plan.post.post_id in conversion.converted:
                 add(
-                    "unregistered-contributor",
+                    "credit-kind",
                     plan.post.post_id,
-                    f"unregistered contributors; review `{CANDIDATES_PATH.name}`",
+                    f"{', '.join(plan.undecided_credits)}: an editor, credited as "
+                    "digitising the text; if the editing made a new version, decide "
+                    "`source` in `credit_kinds` in `post_decisions.yaml`, else "
+                    "`digitization`",
+                )
+            if plan.undecided_columns and plan.post.post_id in conversion.converted:
+                add(
+                    "column-credits",
+                    plan.post.post_id,
+                    f"{', '.join(plan.undecided_columns)}: nothing says who translated "
+                    "each, so every translator is credited on each; decide "
+                    "`column_credits` in `post_decisions.yaml`",
                 )
             if plan.post.post_id in conversion.converted:
                 for lang, why in sorted(plan.skipped_columns.items()):
@@ -578,6 +660,20 @@ def report(run: UpdateResult) -> str:
             *[f"- {name(p)}: {what}" for p, what in sorted(run.decided.items())],
             "",
             f"Proposals that matched existing texts are in `{PROPOSALS_PATH.name}` (in `output/`).",
+            "",
+        ]
+    registered = run.conversion.registered_contributors if run.conversion else []
+    if registered:
+        lines += [
+            "## Contributors registered",
+            "",
+            "Profiles on opensiddur.org that a converted post credits, added to "
+            "`specs/urn_registry/contributor.jsonl`:",
+            "",
+            *[
+                f"- {json.loads(line)['label_en']} (`{json.loads(line)['urn']}`)"
+                for line in registered
+            ],
             "",
         ]
     review = [

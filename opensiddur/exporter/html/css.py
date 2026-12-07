@@ -23,6 +23,7 @@ from opensiddur.exporter.typography import (
     ScanLinkPlacement,
     TypographyConfig,
     Visibility,
+    skip_link_enabled,
 )
 
 
@@ -172,6 +173,8 @@ def xslt_parameters(typography: TypographyConfig) -> dict[str, str | bool]:
         "notes-mark": typography.notes.mark.value,
         "notes-visible": typography.notes.placement.value != "none",
         "scan-links": typography.markers.scan_links.placement.value,
+        "skip-link": skip_link_enabled(typography.markers.skip_link, electronic=True),
+        "skip-link-label": typography.markers.skip_link.label,
     }
 
 
@@ -234,6 +237,11 @@ def typography_css(typography: TypographyConfig) -> str:
     if conditional.block != ConditionalBlock.RULE:
         rules.append(".cm-block .cm-br { border: 0; width: auto; }")
     rules += _scan_link_css(markers.scan_links)
+    rules.append(
+        ".cm-skip { margin-inline-start: 0.25em; padding-inline: 0.2em; "
+        "text-decoration: none; color: inherit; } "
+        f".cm-skip::before {{ content: {css_string(markers.skip_link.symbol)}; }}"
+    )
     return "\n".join(rules) + "\n"
 
 

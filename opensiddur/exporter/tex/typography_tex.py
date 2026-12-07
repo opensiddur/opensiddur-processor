@@ -54,6 +54,7 @@ from opensiddur.exporter.typography import (
     Visibility,
     resolve_font,
     right_bound_pages,
+    skip_link_enabled,
 )
 
 # ---------------------------------------------------------------------------
@@ -1139,6 +1140,25 @@ def _scan_links_section(config: TypographyConfig, uses_reledpar: bool) -> list[s
 # ---------------------------------------------------------------------------
 
 
+def _skip_link_section(config: TypographyConfig) -> list[str]:
+    """The link past an undecided passage, after the rubric that announces it.
+
+    ``\\OSCondSkip{label}`` links to the ``\\phantomsection\\label`` reledmac.xslt sets
+    after the passage's closing marker. Like the scan link's, the symbol is set in the
+    Latin family, whose fonts have the symbols Hebrew fonts often lack, and without the
+    coloured box hyperref would draw around it. Nothing is defined in a book that sets no
+    link, so its preamble is as it was.
+    """
+    if not skip_link_enabled(config.markers.skip_link, electronic=False):
+        return []
+    return [
+        rf"\newcommand{{\OSCondSkipSymbol}}{{{escape_tex(config.markers.skip_link.symbol)}}}",
+        r"\newcommand{\OSCondSkip}[1]{\nobreak\hskip0.25em{\hypersetup{hidelinks}"
+        r"\hbox dir TLT{\hyperref[#1]{\foreignlanguage{english}{\normalfont"
+        r"\OSCondSkipSymbol}}}}}",
+    ]
+
+
 def build_typography_preamble(
     config: TypographyConfig, has_parallel: bool = False
 ) -> str:
@@ -1164,6 +1184,7 @@ def build_typography_preamble(
         ("Line numbers", _line_numbers_section(config, uses_reledpar)),
         ("Markers", _markers_section(config)),
         ("Scan links", _scan_links_section(config, uses_reledpar)),
+        ("Skip links", _skip_link_section(config)),
         ("Lists", _lists_section(config)),
         ("Parallel columns", _parallel_section(config, has_parallel)),
         ("Interleaved parallel", _interleaved_section(config, has_parallel)),

@@ -401,12 +401,14 @@ URNs described above — a contributor is not a text and must not be mistaken fo
 The `namespace` indicates where the identifier is meaningful. For example:
 - `en.wikisource.org/{username}` for English Wikisource contributors
 - `he.wikisource.org/{username}` for Hebrew Wikisource contributors
-- `opensiddur.org/{identifier}` for original Open Siddur contributors
+- `opensiddur.org/{identifier}` for people with a profile on opensiddur.org
 
-The namespace is a claim about the person, not a default. `opensiddur.org/` names someone who
-contributed to Open Siddur; minting one for a historical figure who never did asserts an
-identity that does not exist. The author, editor or translator of a source gets no contributor
-URN at all, because they are not credited as a contributor — see below.
+The namespace is a claim about the person, not a default. A URN says only that the person has
+an identity there: `opensiddur.org/` names someone with a profile on opensiddur.org, whether
+they digitised a text, wrote one, or translated one; minting one for someone with no profile
+asserts an identity that does not exist. Such a URN may stand wherever the person is credited,
+including on a source's `tei:author` or `tei:respStmt/tei:name` (see below). A source's
+author, editor or translator with no such identity is credited by name alone.
 
 Example:
 ```xml
@@ -425,6 +427,23 @@ did not do, and pushes the people who did do it out of view. This holds however 
 names them: a translator or an editor of the printed book carries a responsibility for the
 source, not a contribution to the digital text, and belongs in the `tei:bibl`. Where the fact
 needs saying in prose, say it in `tei:editionStmt` or a `tei:note` on the bibl.
+
+So the line between the two is the kind of work, not the person: **work that made a new
+document** (writing it, translating it, making a new version of it) belongs in the
+`tei:bibl`, and **work that digitised a document from another source** (transcribing it,
+pointing it, imaging it) in a header `tei:respStmt`. A transcription is always of another
+source, so a transcriber is always credited in a `tei:respStmt`. A born-digital text has no source but
+itself: everyone who made it is credited in its `tei:bibl`. The exporter lists only header
+`respStmt`s as contributors, and cites what is in the `tei:bibl` in the bibliography.
+
+**Cite the work and the edition it was digitised from apart.** The source bibl
+(`xml:id="project_source_bibl"`) is the work the text is: its authors, translators and date.
+A digital edition the text was taken from — Wikisource, a post on opensiddur.org — is a bibl
+of its own beside it, with its own distributor, date, address and access date, so the work's
+date and authors never describe the website, nor the website's the work
+(`tanakh-jps-1917-en`; the opensiddur.org imports' `opensiddur_org_post`). When the edition
+*is* the work, as a translation first published on the site is, one bibl cites both, and a
+second may cite the original it translates.
 
 **Name a contributor as they are known.** A real name where it is known; the username they
 chose where it is not, since that is what identifies them. There is no need to guess: a

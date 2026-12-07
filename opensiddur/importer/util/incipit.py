@@ -717,7 +717,8 @@ def load_incipit_index(
 def projects_with_source(
     project_directory: Path, idno_types: Collection[str]
 ) -> set[Path]:
-    """The projects whose own source bibl (``project_source_bibl``) carries an ``idno`` of one
+    """The projects whose own source bibl (``project_source_bibl``), or the bibl of the
+    digital edition it was converted from (``opensiddur_org_post``), carries an ``idno`` of one
     of ``idno_types``: what an importer made, and so leaves out of the index it matches its
     source against."""
     found: set[Path] = set()
@@ -728,7 +729,8 @@ def projects_with_source(
         except (OSError, etree.XMLSyntaxError):
             continue
         types = root.xpath(
-            "/tei:TEI/tei:teiHeader//tei:bibl[@xml:id='project_source_bibl']/tei:idno/@type",
+            "/tei:TEI/tei:teiHeader//tei:bibl"
+            "[@xml:id='project_source_bibl' or @xml:id='opensiddur_org_post']/tei:idno/@type",
             namespaces={"tei": "http://www.tei-c.org/ns/1.0"},
         )
         if wanted.intersection(types):

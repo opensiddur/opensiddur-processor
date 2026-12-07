@@ -185,6 +185,16 @@ the XSLT parameters `page-ref-text` and `page-ref-label` set it and its spoken l
   (`BookConditions.optional_references`).
 - A required reference to a passage the settings hide stays, and goes nowhere.
 
+The rubric that announces an undecided passage ("On Hanukkah add:") ends with a link past it,
+↓ by default (`typography.markers.skip_link`, on in electronic books and off in PDFs).
+- The link goes to the passage's closing marker, which takes the id `cend-<n>`, where `n` is
+  the scope's number.
+- The link carries the class `sk<n>`. `scope_css` and `condition.js`'s `scopeCss` hide it
+  once the passage is decided either way.
+- In the PDF, the link is `\OSCondSkip`, set inside the rubric's macro. `reledmac.xslt` sets
+  a `\phantomsection\label` after the closing marker, named from the opener's
+  `generate-id()`.
+
 The device's evaluator (`html/assets/condition.js`) is a port of the compiler's
 (`condition_eval.py`, `client_settings.py`). The tests run the same corpus
 (`opensiddur/tests/fixtures/condition_agreement/`) through both, the JavaScript under Node.

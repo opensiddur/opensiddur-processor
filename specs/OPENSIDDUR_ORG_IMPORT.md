@@ -32,8 +32,8 @@ What the export holds:
   - One person often has several users, one per role: "Isaac Gantwerk Mayer",
     "Isaac Gantwerk Mayer (translation)", "Isaac Gantwerk Mayer (transcription & naqdanut)".
     `sibling_ids` ties them together.
-  - The site also keeps `inactive` profiles for people who never used it, mostly the
-    translators of the printed books it transcribes.
+  - `status` is the account's WordPress role: `active` for a `contributor`, `inactive` for
+    an `author`. The site lists them as living and deceased.
 - `posts/posts.json` and `tags.json` are not needed: a coauthor's `profile_link` names their
   user directly, and a post carries its own tags.
 - No media. Uploads appear only as `https://opensiddur.org/wp-content/uploads/...` URLs.
@@ -68,7 +68,9 @@ How the export changes:
 - **`last_updated` decides whether a post needs refreshing.** A post whose `last_updated`
   matches the manifest is not rewritten.
 - **Licences are decided once, per column.** See [Licences](#licences).
-- **Only people who made the digital text get a contributor URN.** See [Credits](#credits).
+- **Everyone credited with a profile on the site gets its contributor URN**, which claims
+  nothing more. Who made the digital text is said by where they are credited. See
+  [Credits](#credits).
 - **Output is deterministic.** The same input gives byte-identical TEI. The access date
   recorded in the TEI is the upstream commit date, not the clock.
 - **A post is cited by its post ID.** The source bibliography links to
@@ -143,7 +145,7 @@ are:
 - verse and prose mixed in one column
 - a heading inside a cell of text
 - two columns in the same language
-- an unregistered contributor
+- an unregistered contributor (only when not registering)
 - no URN decision, or an existing URN with unmapped rows
 
 #### Columns the converter resolves
@@ -256,21 +258,40 @@ decision; and the URN proposals.
 
 - **Titles:** split from the `Hebrew | English` title. A part in Hebrew letters is taken as
   Hebrew, one in Latin letters as English, and one in another script is tagged by script
-  only (`und-Arab`). The title in the project's language is `main`; the others are `alt`.
+  only (`und-Arab`), unless `title_languages` (`post_decisions.yaml`) gives each part's
+  language (a German title beside an English one). The title in the project's language is `main`; the others are `alt`.
 - **Licence:** from `licence_decisions.yaml`. An allowed licence that is not the post's own
   says why, as a `tei:p` in `tei:availability`.
 - **Credits:** see [Credits](#credits).
-- **`sourceDesc/bibl xml:id="project_source_bibl"`:**
-  - the titles and the original authors
+- **`sourceDesc`: the work and the post, cited apart.** The source bibl
+  (`xml:id="project_source_bibl"`) cites the work the project's text is: who made it and
+  when. The post on opensiddur.org, when it is not itself that work, is cited in a bibl of its
+  own (`xml:id="opensiddur_org_post"`), as the JPS 1917 project cites both the printing and
+  Wikisource. What a column's post is to its text (`tei_builder.source_kind`):
+  - **digitised:** the post digitised the work from another document: its column credits a
+    transcriber, or the work (`date_src_*`) is older than the post. Two bibls: the work (its
+    authors, its date, the Source(s) links) and the post.
+  - **born digital:** nothing was digitised and the work dates from the post's year or
+    later. One bibl, the source bibl, that is both: the work's authors and date and the post's
+    parts below.
+  - **translation:** a translation made for the site, by a translator the site lists among
+    the living (or by no one it names). The post is the translation: the source bibl names
+    the original's authors and the translator, and is dated as the post. A second bibl, with
+    no `xml:id`, cites the original it translates: its authors, its date and the Source(s)
+    links.
+  - **printed translation:** a translator the site lists as deceased, or a date decided in
+    `column_dates`. Two bibls: the translation (dated only by a decision, since the export
+    gives the original's date) and the post.
+
+  The post's parts:
   - opensiddur.org as distributor
-  - the date of the original
-  - the upstream commit date as the access date
+  - the post's date, and the upstream commit date as the access date
   - `<tei:idno type="url">https://opensiddur.org/?p=<post_id></tei:idno>`, the export's
     `source_link`, as the **first** `idno type="url"`. The exporter's bibliography links each
     entry to its first URL (`exporter/metadata.py`, `_url`), and a link by post ID still
     reaches the post after it moves category, where the permalink would not.
-  - `<tei:idno type="opensiddur.org">` with the post ID
-  - the Source(s) captions and links
+  - `<tei:idno type="opensiddur.org">` with the post ID, by which a later run finds the
+    post's projects again (in `opensiddur_org_post`, else `project_source_bibl`)
   - the upstream commit, in an encoding note
 
 **Body**
@@ -390,21 +411,69 @@ in the original edition). It is encoded so that the two can be told apart:
 
 ### Credits
 
-- **A coauthor with a role who uses the site** made the digital text. That means their
-  account, or one of its siblings, is `active`. They get a `tei:respStmt`:
-  - translation → `trl`, on translation columns
-  - transcription or naqdanut → `trc`, on source and transliteration columns
-  - The name `ref` is `urn:x-opensiddur:contributor:opensiddur.org/<slug of the person's
-    user with no role>`.
-- **A coauthor with a role and only an inactive profile** is credited in the source bibl,
-  with a `respStmt` and no URN. An `opensiddur.org` URN claims that the person contributed
-  to the Open Siddur.
-- **A coauthor without a role, or with a death date,** is an original author, a
-  `tei:author` in the bibl.
-- **"Unknown" and "Anonymous"** are credited with nothing.
-- **New contributors are registered by hand.** `convert --emit-contributor-candidates`
-  writes candidate `contributor.jsonl` lines to `output/`; they are reviewed in the
-  opensiddur-ai pull request.
+Every coauthor the site credits is credited under
+`urn:x-opensiddur:contributor:opensiddur.org/<slug of the person's user with no role>`.
+That URN claims only that the person has a profile on opensiddur.org. A collective or a
+corporation is credited like a person. Some profiles are credited with nothing, and no
+project is named after them:
+- the placeholders "Unknown" and "Anonymous";
+- profiles that are no agent at all (the Mesorah, a text tradition);
+- the authors the TaNaKh attributes its texts to (David, the Bnei Qoraḥ, Isaiah). A biblical
+  text is cited to the book-source it is taken from, as JPS 1917 and Miqra al pi ha-Masorah
+  are, not to its attributed author.
+
+The last two are listed in `contributor_decisions.yaml` under `not_credited`. The export's `status`
+decides no one's credit: it is the account's WordPress role (`contributor` → `active`, `author` →
+`inactive`), which the site lists as living and deceased. It only tells a translation printed
+before the site (a deceased translator's) from one made for it (see the `sourceDesc` above).
+
+Where a credit goes depends on the work it credits:
+
+- **Work that made a new document** is credited in the source bibl. The original's authors
+  (a coauthor without a role) are `tei:author`s; translators are
+  `respStmt`s with `trl`. A translation is a new document whether it was printed or made
+  for the Open Siddur: a born-digital submission has no source but itself.
+- **Work that digitised a document from another source** is a `tei:respStmt` in the
+  header: transcription or naqdanut (`trc`, on source and transliteration columns) and
+  imaging (`fac`). A transcriber always transcribed from something else, whoever they are
+  and whenever they did it (a scholar's printed transcription of a manuscript too).
+- **Each translation column credits its own translators.** A post may credit several
+  translators across several translation columns (a Latin and an English, say). A column
+  credits, in this order: those decided for it in `post_decisions.yaml` under
+  `column_credits` (column key → the profile slugs the post credits them under, `[]` for none
+  of them); those its header names ("Translation of Yosef Goldman (English)", "1902
+  Translation, Berthold Feiwel (German)"); else every translator. A post with several
+  translation columns that says neither is reported (`column-credits`) and credits everyone
+  on each until decided, when that would be wrong: it has several translators, or one whose
+  columns the headers date apart ("Translation, 1852", "Translation, 2022"). A decision can
+  also credit a translator on a source column: a printed translation the post digitises
+  ("Source translation (German)"). The project's name takes the column's own translator, and
+  a translation column whose translator tells it apart from the post's other columns in its
+  language needs no variant in its name.
+- **A book the post names only as a link is decided.** Where a post digitises an excerpt of a
+  printed book that the export gives only as a Source link or in prose, `source_books`
+  (`post_decisions.yaml`) records it: title, publisher, place, date and address. Every
+  column's source bibl cites that book. A press the site credits as if an author
+  (`publisher_profile`) is its publisher, and is neither credited as an author nor named in
+  a project's name.
+- **A column can be another author's work.** Every author the post credits is credited on
+  every column, unless `column_authors` (`post_decisions.yaml`) names a column's own:
+  Saadiah Gaon's Arabic beside the Psalm (47110) is his work, not the Psalm's authors'.
+- **A translator the site credits with no role is a translator.** The site lists a translator
+  who has died as an author. A coauthor with no role is credited as a translator when the
+  title credits their translation ("Adōn Olam (Romanian translation by Moses Gaster, 1883)"),
+  a column's header names them, or a decision does. An adaptation's maker ("an adaptation
+  of Aleinu by Lise Tarlau") made a new work, and stays its author.
+- **Editing and emendation (`edt`) can be either.** An emended text can be a new version
+  (Alex and Peri Sinclair's Eshet Ḥayil, 4378, with verses replaced). Each editor is decided
+  per post in `post_decisions.yaml`, under `credit_kinds`: profile slug → `source` (bibl)
+  or `digitization` (`respStmt`). An editor with no decision is reported when their post is
+  converted, and credited as digitising until decided.
+- **Contributors are registered by the import.** `convert --register` adds a
+  `contributor.jsonl` line for each credited person who has none, from the export
+  (`label_en` is their name without the role). The update report lists them. Without
+  `--register`, a post crediting an unregistered person is skipped, and
+  `--emit-contributor-candidates` writes the lines to `output/`.
 
 ### URNs
 
@@ -579,7 +648,7 @@ uv run python -m opensiddur.importer.opensiddur_org.update [--prune]
 |---|---|---|
 | `new` | newly published, or entered scope | match its URNs (stage 3) and convert it |
 | `changed` | `last_updated` differs | reconvert it |
-| `override-stale` | changed, and `post_decisions.yaml` holds a decision about it | report it, for the decision to be reviewed; not reconverted |
+| `override-stale` | changed, and `post_decisions.yaml` holds a decision about it | report it, for the decision to be reviewed; not reconverted. A post that changed only in what the export's format decides (`last_updated`, `author_id`, `category_terms`, `tag_terms`, `content_raw`, a coauthor's `id`) is `changed`: the decision was made against the same post |
 | `left-scope` | still exported, but no longer a prayer or no longer filed under 1132 | report it; with `--prune`, remove its projects |
 | `deleted` | no longer exported | likewise |
 
@@ -601,12 +670,17 @@ uv run python -m opensiddur.importer.opensiddur_org.update [--prune]
      that changed is listed here and asked about again. So is a column a converted post
      could not import, and any per-post licence decision that lapsed;
    - changed posts, stale overrides included, whose rows changed in number. Their row URNs
-     were decided against the old rows, so `post_urns.jsonl` is reviewed for them. A new
+     were decided against the old rows, so `post_urns.jsonl` is reviewed for them. Both
+     copies are read with today's `post_decisions.yaml`, so a layout decision does not seem
+     to add rows;
+   - translation columns that need a `column_credits` decision (see [Credits](#credits));
+   - a lapsed licence decision on a post whose export changed only in format says so: bumping
+     its `as_of` reaffirms it. A new
      post that already had a URN decision is listed too: it left the import and came back.
 
    It also lists the URNs decided for new posts. The proposals behind those that matched
-   existing texts are in `output/opensiddur_org_urn_proposals.jsonl`. Contributor
-   candidates are written as `convert --emit-contributor-candidates` writes them.
+   existing texts are in `output/opensiddur_org_urn_proposals.jsonl`, and the contributors
+   the run registered.
 
 Reconverting a post whose content did not change produces no TEI diff, because the output
 is deterministic. A run against the export already imported does nothing.
@@ -653,8 +727,8 @@ publication. Output, databases, caches, and submodule pointers are excluded.
 The updater's optional `--status-json PATH` writes schema version 1, the pinned
 `upstream_commit`, `report_path`, `needs_review`, and `review_reasons` (each with
 `code`, `post_id`, and `message`). These reasons also populate the Markdown report's
-**Needs review** section. In addition to the cases above, they include unregistered
-contributors, pending URN proposals, and new table/row matches whose evidence is in
+**Needs review** section. In addition to the cases above, they include credits whose kind
+of work needs a decision (`credit_kinds`), pending URN proposals, and new table/row matches whose evidence is in
 `post_urns.jsonl` rather than the proposal file. Newly minted URNs without proposed
 matches do not alone require intervention.
 
@@ -662,7 +736,12 @@ After conversion, the workflow synchronizes refdb and runs `urn_registry --check
 `validate_names --check`, and URN/contributor reference validation across the whole
 project corpus. The converter continues to validate each XML file before writing.
 PRs are opened only in repositories with changes, with the report, check results,
-companion links, and artifact links in their descriptions. The entire set remains
+companion links, and artifact links in their descriptions. GitHub caps a description at
+65536 characters; a report longer than that (a month in which upstream re-saved every
+post) loses its list of converted posts first, then its new posts' URNs, then its tail
+(never **Needs review** before those), and points to the full report in the run's
+artifacts. When a `gh` command fails, what it said is printed and
+recorded in the publication state. The entire set remains
 draft if any review reason or failing check exists. A complete clean set is marked
 ready for review after linking and assignment; merging is always manual. Validation
 failures still produce drafts and a failed workflow. An updater exception before a

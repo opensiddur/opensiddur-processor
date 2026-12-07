@@ -1,0 +1,27 @@
+# Decisions about opensiddur.org profiles, as opposed to single posts (post_decisions.yaml).
+
+# Profiles credited with nothing, like "Unknown", listed by slug. A person, a collective or a
+# corporation is credited, under its profile URN. Listed here are profiles that stand for
+# something that made nothing (a text tradition), and the authors the TaNaKh attributes its
+# texts to, since a biblical text is cited to its book-source.
+not_credited:
+  mesorah: the Masoretic text, a text tradition
+  b-layer-redaction-mesorah: a layer of the Masoretic text
+  d1-layer-redaction-mesorah: a layer of the Masoretic text
+  dp-layer-redaction-mesorah: a layer of the Masoretic text
+  e-kernel-mesorah: a layer of the Masoretic text
+  j-layer-redaction-mesorah: a layer of the Masoretic text
+  p-layer-redaction-mesorah: a layer of the Masoretic text
+  h-layer-redaction-mesorah: a layer of the Masoretic text
+  # Authors the TaNaKh attributes its texts to. A biblical text is cited to the book it is
+  # taken from (as JPS 1917 and Miqra al pi ha-Masorah are), not to its attributed author.
+  asaph: an attribution within the TaNaKh (Psalms)
+  bnei-korah: an attribution within the TaNaKh (Psalms)
+  david-ben-yishai: an attribution within the TaNaKh (Psalms)
+  eitan-haezrahi: an attribution within the TaNaKh (Psalms)
+  shlomo-ben-david: an attribution within the TaNaKh
+  yeshayahu-ben-amoz: an attribution within the TaNaKh (Isaiah)
+  yirmiyah-ben-hilkiyah-hakohen: an attribution within the TaNaKh (Jeremiah)
+  yehezqel-ben-buzi-hakohen: an attribution within the TaNaKh (Ezekiel)
+  habaquq: an attribution within the TaNaKh (Habakkuk)
+  haggai-hanavi: an attribution within the TaNaKh (Haggai)

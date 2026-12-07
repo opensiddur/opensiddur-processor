@@ -7,6 +7,7 @@ leave open, is decided once by a person and recorded here, so the question is no
 from __future__ import annotations
 
 import functools
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -38,6 +39,21 @@ class Layout:
 
 
 @dataclass(frozen=True)
+class SourceBook:
+    """The printed book a post's text was digitised from, where the export gives it only as a
+    link or in prose: the work its projects cite."""
+
+    title: str
+    url: str = ""
+    publisher: str = ""
+    pub_place: str = ""
+    #: ISO, or ``start/end``.
+    date: str = ""
+    #: The profile the site credits the publisher under, as if an author.
+    publisher_profile: str = ""
+
+
+@dataclass(frozen=True)
 class PostDecisions:
     #: Post ID -> why it is out of scope.
     out_of_scope: dict[int, str] = field(default_factory=dict)
@@ -49,6 +65,31 @@ class PostDecisions:
     essays: dict[int, str] = field(default_factory=dict)
     #: Post ID -> where its text is, for a post whose layout the rules cannot read.
     layouts: dict[int, Layout] = field(default_factory=dict)
+    #: Post ID -> an editor's profile slug -> the kind of work it credits: ``source`` (it made
+    #: a new document, credited in the source bibl) or ``digitization`` (part of digitising
+    #: one, credited in a respStmt). Translators and transcribers are never decided: see
+    #: ``contributors.py``.
+    credit_kinds: dict[int, dict[str, str]] = field(default_factory=dict)
+    #: Post ID -> column key (``en``, ``en/rhyming``) -> the profile slugs, as the post
+    #: credits them, of the people who translated it; empty when the post names no one. For a post with more than
+    #: one translation column whose headers do not name their translators (see
+    #: ``contributors.column_translators``).
+    column_credits: dict[int, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+    #: Post ID -> column key -> the date of the document that column is (ISO, or
+    #: ``start/end``): a printed translation's, which the export does not give.
+    column_dates: dict[int, dict[str, str]] = field(default_factory=dict)
+    #: Post ID -> the title field of its projects' names, where the rules would give two
+    #: posts of one work different titles.
+    project_titles: dict[int, str] = field(default_factory=dict)
+    #: Post ID -> column key -> the profile slugs of the authors of the work that column is,
+    #: where they are not every author the post credits (a column that is another author's
+    #: work, such as Saadiah's Arabic beside the Psalm).
+    column_authors: dict[int, dict[str, tuple[str, ...]]] = field(default_factory=dict)
+    #: Post ID -> the language of each part of its title, in order, where the script does
+    #: not tell (a German title beside an English one).
+    title_languages: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    #: Post ID -> the book its text was digitised from (:class:`SourceBook`).
+    source_books: dict[int, SourceBook] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -72,7 +113,96 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
         },
         essays={int(k): str(v) for k, v in (data.get("essays") or {}).items()},
         layouts={int(k): _layout(v) for k, v in (data.get("layouts") or {}).items()},
+        credit_kinds={
+            int(post_id): {
+                str(slug): _credit_kind(kind) for slug, kind in kinds.items()
+            }
+            for post_id, kinds in (data.get("credit_kinds") or {}).items()
+        },
+        column_credits={
+            int(post_id): {
+                str(key): _slugs(slugs) for key, slugs in (columns or {}).items()
+            }
+            for post_id, columns in (data.get("column_credits") or {}).items()
+        },
+        column_dates={
+            int(post_id): {
+                str(key): _date(date) for key, date in (columns or {}).items()
+            }
+            for post_id, columns in (data.get("column_dates") or {}).items()
+        },
+        project_titles={
+            int(k): _title(v) for k, v in (data.get("project_titles") or {}).items()
+        },
+        column_authors={
+            int(post_id): {
+                str(key): _slugs(slugs) for key, slugs in (columns or {}).items()
+            }
+            for post_id, columns in (data.get("column_authors") or {}).items()
+        },
+        title_languages={
+            int(k): tuple(str(lang) for lang in (v or ()))
+            for k, v in (data.get("title_languages") or {}).items()
+        },
+        source_books={
+            int(k): _source_book(v) for k, v in (data.get("source_books") or {}).items()
+        },
     )
+
+
+CREDIT_KINDS = ("source", "digitization")
+
+_ISO = r"-?\d{4}(?:-\d{2}(?:-\d{2})?)?"
+_DATE = re.compile(rf"^{_ISO}(?:/{_ISO})?$")
+_TITLE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
+
+
+def _slugs(value: object) -> tuple[str, ...]:
+    """A ``column_credits`` entry: a list of profile slugs; one slug alone, or none, is read
+    as such rather than as the letters of a string."""
+    if value is None:
+        return ()
+    if isinstance(value, str):
+        return (value,)
+    return tuple(str(slug) for slug in value)
+
+
+def _date(value: object) -> str:
+    date = str(value)
+    if not _DATE.match(date):
+        raise ValueError(f"column_dates: {date!r} is not an ISO date or start/end")
+    return date
+
+
+def _source_book(data: dict) -> SourceBook:
+    if not data or not data.get("title"):
+        raise ValueError(f"source_books: {data!r} has no title")
+    return SourceBook(
+        title=str(data["title"]),
+        url=str(data.get("url") or ""),
+        publisher=str(data.get("publisher") or ""),
+        pub_place=str(data.get("pub_place") or ""),
+        date=_date(data["date"]) if data.get("date") else "",
+        publisher_profile=str(data.get("publisher_profile") or ""),
+    )
+
+
+def _title(value: object) -> str:
+    title = str(value)
+    if not _TITLE.match(title):
+        raise ValueError(
+            f"project_titles: {title!r} is not lowercase ASCII words joined by _"
+        )
+    return title
+
+
+def _credit_kind(value: object) -> str:
+    kind = str(value)
+    if kind not in CREDIT_KINDS:
+        raise ValueError(
+            f"credit_kinds: {kind!r} is not one of {', '.join(CREDIT_KINDS)}"
+        )
+    return kind
 
 
 def _layout(data: dict) -> Layout:

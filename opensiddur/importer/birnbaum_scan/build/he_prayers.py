@@ -99,13 +99,14 @@ prayer(
             ),
             cond(
                 "cond_avot_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur add:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/avot/zokhrenu",
-                f"({pb(83)}זָכְרֵֽנוּ לְחַיִּים, מֶֽלֶךְ חָפֵץ בַּחַיִּים, וְכָתְבֵֽנוּ בְּסֵֽפֶר הַחַיִּים, "
-                f"לְמַעַנְךָ אֱלֹהִים חַיִּים.)",
+                f"{pb(83)}זָכְרֵֽנוּ לְחַיִּים, מֶֽלֶךְ חָפֵץ בַּחַיִּים, וְכָתְבֵֽנוּ בְּסֵֽפֶר הַחַיִּים, "
+                f"לְמַעַנְךָ אֱלֹהִים חַיִּים.",
                 indent=10,
             ),
             endcond("cond_avot_aseret"),
@@ -136,12 +137,13 @@ prayer(
             ),
             cond(
                 "cond_gevurot_geshem",
+                marked=True,
                 note="Between Sukkoth and Pesaḥ add:",
                 fs=feature(AGG, "geshem"),
             ),
             d(
                 U + "amidah/gevurot/mashiv_haruach",
-                "(מַשִּׁיב הָרֽוּחַ וּמוֹרִיד הַגָּֽשֶׁם.)",
+                "מַשִּׁיב הָרֽוּחַ וּמוֹרִיד הַגָּֽשֶׁם.",
                 indent=10,
             ),
             endcond("cond_gevurot_geshem"),
@@ -154,12 +156,13 @@ prayer(
             ),
             cond(
                 "cond_gevurot_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur add:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/gevurot/mi_khamokha",
-                "(מִי כָמֽוֹךָ, אַב הָרַחֲמִים, זוֹכֵר יְצוּרָיו לְחַיִּים בְּרַחֲמִים.)",
+                "מִי כָמֽוֹךָ, אַב הָרַחֲמִים, זוֹכֵר יְצוּרָיו לְחַיִּים בְּרַחֲמִים.",
                 indent=10,
             ),
             endcond("cond_gevurot_aseret"),
@@ -232,12 +235,13 @@ prayer(
             endcond("cond_qedushah_seal_ordinary"),
             cond(
                 "cond_qedushah_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur substitute:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/qedushah/hamelekh_haqadosh",
-                "(בָּרוּךְ אַתָּה, יְיָ, הַמֶּֽלֶךְ הַקָּדוֹשׁ.)",
+                "בָּרוּךְ אַתָּה, יְיָ, הַמֶּֽלֶךְ הַקָּדוֹשׁ.",
                 indent=10,
             ),
             endcond("cond_qedushah_seal_aseret"),
@@ -271,12 +275,13 @@ prayer(
             endcond("cond_qh_seal_ordinary"),
             cond(
                 "cond_qh_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur substitute:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/qedushat_hashem/hamelekh_haqadosh",
-                "(בָּרוּךְ אַתָּה, יְיָ, הַמֶּֽלֶךְ הַקָּדוֹשׁ.)",
+                "בָּרוּךְ אַתָּה, יְיָ, הַמֶּֽלֶךְ הַקָּדוֹשׁ.",
                 indent=10,
             ),
             endcond("cond_qh_seal_aseret"),
@@ -329,6 +334,7 @@ prayer(
             # and the Reader's repetition. Tish'ah b'Av is excluded by name in the rubric.
             cond(
                 "cond_geullah_aneinu",
+                marked=True,
                 note="On fast days (except Tish‘ah b’Av) the Reader adds:",
                 fs="\n".join(
                     [
@@ -342,11 +348,11 @@ prayer(
             ),
             d(
                 U + "amidah/aneinu",
-                "(עֲנֵֽנוּ, יְיָ, עֲנֵֽנוּ בְּיוֹם צוֹם תַּעֲנִיתֵֽנוּ, כִּי בְצָרָה גְדוֹלָה אֲנָֽחְנוּ. אַל תֵּֽפֶן אֶל רִשְׁעֵֽנוּ, "
+                "עֲנֵֽנוּ, יְיָ, עֲנֵֽנוּ בְּיוֹם צוֹם תַּעֲנִיתֵֽנוּ, כִּי בְצָרָה גְדוֹלָה אֲנָֽחְנוּ. אַל תֵּֽפֶן אֶל רִשְׁעֵֽנוּ, "
                 "וְאַל תַּסְתֵּר פָּנֶֽיךָ מִמֶּֽנּוּ, וְאַל תִּתְעַלַּם מִתְּחִנָּתֵֽנוּ. הֱיֵה נָא קָרוֹב לְשַׁוְעָתֵֽנוּ, יְהִי נָא "
                 "חַסְדְּךָ לְנַחֲמֵֽנוּ; טֶֽרֶם נִקְרָא אֵלֶֽיךָ עֲנֵֽנוּ, כַּדָּבָר שֶׁנֶּאֱמַר: וְהָיָה טֶֽרֶם יִקְרָֽאוּ, וַאֲנִי "
                 "אֶעֱנֶה; עוֹד הֵם מְדַבְּרִים, וַאֲנִי אֶשְׁמָע. כִּי אַתָּה, יְיָ, הָעוֹנֶה בְּעֵת צָרָה, פּוֹדֶה וּמַצִּיל "
-                "בְּכָל עֵת צָרָה וְצוּקָה. בָּרוּךְ אַתָּה, יְיָ, הָעוֹנֶה בְּעֵת צָרָה.)",
+                "בְּכָל עֵת צָרָה וְצוּקָה. בָּרוּךְ אַתָּה, יְיָ, הָעוֹנֶה בְּעֵת צָרָה.",
                 indent=10,
             ),
             endcond("cond_geullah_aneinu"),
@@ -458,12 +464,13 @@ prayer(
             endcond("cond_mishpat_seal_ordinary"),
             cond(
                 "cond_mishpat_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur substitute:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/mishpat/hamelekh_hamishpat",
-                "(בָּרוּךְ אַתָּה, יְיָ, הַמֶּֽלֶךְ הַמִּשְׁפָּט.)",
+                "בָּרוּךְ אַתָּה, יְיָ, הַמֶּֽלֶךְ הַמִּשְׁפָּט.",
                 indent=10,
             ),
             endcond("cond_mishpat_seal_aseret"),
@@ -563,6 +570,7 @@ prayer(
             ),
             cond(
                 "cond_avodah_yaaleh",
+                marked=True,
                 note="On Rosh Ḥodesh and Ḥol ha-Mo‘ed add:",
                 fs="\n".join(
                     [
@@ -600,7 +608,7 @@ prayer(
             f'        <tei:div corresp="{U}yaaleh_veyavo">',
             d(
                 U + "yaaleh_veyavo/eloheinu_velohei",
-                "(אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ, יַעֲלֶה וְיָבֹא, וְיַגִּֽיעַ וְיֵרָאֶה, וְיֵרָצֶה וְיִשָּׁמַע, "
+                "אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ, יַעֲלֶה וְיָבֹא, וְיַגִּֽיעַ וְיֵרָאֶה, וְיֵרָצֶה וְיִשָּׁמַע, "
                 "וְיִפָּקֵד וְיִזָּכֵר זִכְרוֹנֵֽנוּ וּפִקְדוֹנֵֽנוּ, וְזִכְרוֹן אֲבוֹתֵֽינוּ, וְזִכְרוֹן מָשִֽׁיחַ בֶּן דָּוִד "
                 "עַבְדֶּֽךָ, וְזִכְרוֹן יְרוּשָׁלַֽיִם עִיר קָדְשֶֽׁךָ, וְזִכְרוֹן כָּל עַמְּךָ בֵּית יִשְׂרָאֵל לְפָנֶֽיךָ, "
                 "לִפְלֵיטָה וּלְטוֹבָה, לְחֵן וּלְחֶֽסֶד וּלְרַחֲמִים, לְחַיִּים וּלְשָׁלוֹם, בְּיוֹם",
@@ -631,7 +639,7 @@ prayer(
                 U + "yaaleh_veyavo/zokhrenu",
                 "הַזֶּה. זָכְרֵֽנוּ, יְיָ אֱלֹהֵֽינוּ, בּוֹ לְטוֹבָה, וּפָקְדֵֽנוּ בוֹ לִבְרָכָה, "
                 f"{pb(91)}וְהוֹשִׁיעֵֽנוּ בוֹ לְחַיִּים; וּבִדְבַר יְשׁוּעָה וְרַחֲמִים חוּס וְחָנֵּֽנוּ, וְרַחֵם עָלֵֽינוּ "
-                "וְהוֹשִׁיעֵֽנוּ, כִּי אֵלֶֽיךָ עֵינֵֽינוּ, כִּי אֵל מֶֽלֶךְ חַנּוּן וְרַחוּם אָֽתָּה.)",
+                "וְהוֹשִׁיעֵֽנוּ, כִּי אֵלֶֽיךָ עֵינֵֽינוּ, כִּי אֵל מֶֽלֶךְ חַנּוּן וְרַחוּם אָֽתָּה.",
                 indent=10,
             ),
             "        </tei:div>",
@@ -655,6 +663,7 @@ prayer(
             f'        <tei:div corresp="{U}amidah/hodaah">',
             cond(
                 "cond_modim_derabbanan",
+                marked=True,
                 note="When the Reader repeats the Shemoneh Esreh, the Congregation responds here by saying:",
                 fs="<j:all>"
                 + feature(RECITATION, "repetition")
@@ -663,11 +672,11 @@ prayer(
             ),
             d(
                 U + "amidah/hodaah/modim_derabbanan",
-                "(מוֹדִים אֲנַֽחְנוּ לָךְ, שָׁאַתָּה הוּא יְיָ אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ. אֱלֹהֵי כָל בָּשָׂר, "
+                "מוֹדִים אֲנַֽחְנוּ לָךְ, שָׁאַתָּה הוּא יְיָ אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ. אֱלֹהֵי כָל בָּשָׂר, "
                 "יוֹצְרֵֽנוּ, יוֹצֵר בְּרֵאשִׁית. בְּרָכוֹת וְהוֹדָאוֹת לְשִׁמְךָ הַגָּדוֹל וְהַקָּדוֹשׁ עַל שֶׁהֶחֱיִיתָֽנוּ "
                 "וְקִיַּמְתָּֽנוּ. כֵּן תְּחַיֵּֽנוּ וּתְקַיְּמֵֽנוּ, וְתֶאֱסוֹף גָּלֻיּוֹתֵֽינוּ לְחַצְרוֹת קָדְשֶֽׁךָ לִשְׁמֹר "
                 "חֻקֶּֽיךָ וְלַעֲשׂוֹת רְצוֹנֶֽךָ, וּלְעָבְדְּךָ בְּלֵבָב שָׁלֵם, עַל שֶׁאֲנַֽחְנוּ מוֹדִים לָךְ. "
-                "בָּרוּךְ אֵל הַהוֹדָאוֹת.)",
+                "בָּרוּךְ אֵל הַהוֹדָאוֹת.",
                 indent=10,
             ),
             endcond("cond_modim_derabbanan"),
@@ -682,6 +691,7 @@ prayer(
             ),
             cond(
                 "cond_hodaah_chanukah",
+                marked=True,
                 note="On Ḥanukkah add:",
                 fs=feature(HOL, "hanukkah", '<tei:numeric value="1" max="8"/>'),
             ),
@@ -689,6 +699,7 @@ prayer(
             endcond("cond_hodaah_chanukah"),
             cond(
                 "cond_hodaah_purim",
+                marked=True,
                 note="On Purim add:",
                 fs=feature(HOL, "purim-observed", '<tei:numeric value="1"/>'),
             ),
@@ -701,12 +712,13 @@ prayer(
             ),
             cond(
                 "cond_hodaah_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur add:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/hodaah/ukhetov",
-                "(וּכְתוֹב לְחַיִּים טוֹבִים כָּל בְּנֵי בְרִיתֶֽךָ.)",
+                "וּכְתוֹב לְחַיִּים טוֹבִים כָּל בְּנֵי בְרִיתֶֽךָ.",
                 indent=10,
             ),
             endcond("cond_hodaah_aseret"),
@@ -723,7 +735,8 @@ prayer(
 
 # Al HaNissim is in the Amidah and in Birkat HaMazon, so it is top-level. Birnbaum prints
 # the two occasions as TWO COMPLETE PASSAGES, one after the other, each under its own
-# rubric and its own parentheses -- not one passage with a variable middle. They are
+# rubric and its own parentheses (expressed by the caller's marked conditional, not
+# printed in the text) -- not one passage with a variable middle. They are
 # named by the occasion because that is what tells them apart.
 prayer(
     "al_hanissim_chanukah",
@@ -737,7 +750,7 @@ prayer(
             [
                 d(
                     U + "al_hanissim/chanukah/al_hanissim",
-                    "(עַל הַנִּסִּים וְעַל הַפֻּרְקָן, וְעַל הַגְּבוּרוֹת וְעַל הַתְּשׁוּעוֹת, וְעַל הַמִּלְחָמוֹת, "
+                    "עַל הַנִּסִּים וְעַל הַפֻּרְקָן, וְעַל הַגְּבוּרוֹת וְעַל הַתְּשׁוּעוֹת, וְעַל הַמִּלְחָמוֹת, "
                     "שֶׁעָשִֽׂיתָ לַאֲבוֹתֵֽינוּ בַּיָּמִים הָהֵם בַּזְּמַן הַזֶּה—",
                     indent=10,
                 ),
@@ -751,7 +764,7 @@ prayer(
                     "עוֹסְקֵי תוֹרָתֶֽךָ. וּלְךָ עָשִֽׂיתָ שֵׁם גָּדוֹל וְקָדוֹשׁ בְּעוֹלָמֶֽךָ, וּלְעַמְּךָ יִשְׂרָאֵל "
                     "עָשִֽׂיתָ תְּשׁוּעָה גְדוֹלָה וּפֻרְקָן כְּהַיּוֹם הַזֶּה. וְאַחַר כֵּן בָּֽאוּ בָנֶֽיךָ לִדְבִיר "
                     "בֵּיתֶֽךָ, וּפִנּוּ אֶת הֵיכָלֶֽךָ, וְטִהֲרוּ אֶת מִקְדָּשֶֽׁךָ, וְהִדְלִֽיקוּ נֵרוֹת בְּחַצְרוֹת "
-                    "קָדְשֶֽׁךָ, וְקָבְעוּ שְׁמוֹנַת יְמֵי חֲנֻכָּה אֵֽלּוּ לְהוֹדוֹת וּלְהַלֵּל לְשִׁמְךָ הַגָּדוֹל.)",
+                    "קָדְשֶֽׁךָ, וְקָבְעוּ שְׁמוֹנַת יְמֵי חֲנֻכָּה אֵֽלּוּ לְהוֹדוֹת וּלְהַלֵּל לְשִׁמְךָ הַגָּדוֹל.",
                     indent=10,
                 ),
             ]
@@ -771,7 +784,7 @@ prayer(
             [
                 d(
                     U + "al_hanissim/purim/al_hanissim",
-                    "(עַל הַנִּסִּים וְעַל הַפֻּרְקָן, וְעַל הַגְּבוּרוֹת וְעַל הַתְּשׁוּעוֹת, וְעַל הַמִּלְחָמוֹת, "
+                    "עַל הַנִּסִּים וְעַל הַפֻּרְקָן, וְעַל הַגְּבוּרוֹת וְעַל הַתְּשׁוּעוֹת, וְעַל הַמִּלְחָמוֹת, "
                     "שֶׁעָשִֽׂיתָ לַאֲבוֹתֵֽינוּ בַּיָּמִים הָהֵם בַּזְּמַן הַזֶּה—",
                     indent=10,
                 ),
@@ -781,7 +794,7 @@ prayer(
                     "לְהַשְׁמִיד לַהֲרוֹג וּלְאַבֵּד אֶת כָּל הַיְּהוּדִים, מִנַּֽעַר וְעַד זָקֵן, טַף וְנָשִׁים, "
                     "בְּיוֹם אֶחָד, בִּשְׁלוֹשָׁה עָשָׂר לְחֹֽדֶשׁ שְׁנֵים עָשָׂר, הוּא חֹֽדֶשׁ אֲדָר, וּשְׁלָלָם לָבוֹז. "
                     "וְאַתָּה בְּרַחֲמֶֽיךָ הָרַבִּים הֵפַֽרְתָּ אֶת עֲצָתוֹ, וְקִלְקַֽלְתָּ אֶת מַחֲשַׁבְתּוֹ, "
-                    "וַהֲשֵׁבֽוֹתָ גְּמוּלוֹ בְּרֹאשׁוֹ, וְתָלוּ אוֹתוֹ וְאֶת בָּנָיו עַל הָעֵץ.)",
+                    "וַהֲשֵׁבֽוֹתָ גְּמוּלוֹ בְּרֹאשׁוֹ, וְתָלוּ אוֹתוֹ וְאֶת בָּנָיו עַל הָעֵץ.",
                     indent=10,
                 ),
             ]
@@ -841,14 +854,15 @@ prayer(
             endcond("cond_shalom_seal_ordinary"),
             cond(
                 "cond_shalom_seal_aseret",
+                marked=True,
                 note="Between Rosh Hashanah and Yom Kippur say:",
                 fs=AYT,
             ),
             d(
                 U + "amidah/shalom/besefer_chayyim",
-                "(בְּסֵֽפֶר חַיִּים, בְּרָכָה וְשָׁלוֹם וּפַרְנָסָה טוֹבָה, נִזָּכֵר וְנִכָּתֵב לְפָנֶֽיךָ, אֲנַֽחְנוּ "
+                "בְּסֵֽפֶר חַיִּים, בְּרָכָה וְשָׁלוֹם וּפַרְנָסָה טוֹבָה, נִזָּכֵר וְנִכָּתֵב לְפָנֶֽיךָ, אֲנַֽחְנוּ "
                 "וְכָל עַמְּךָ בֵּית יִשְׂרָאֵל, לְחַיִּים טוֹבִים וּלְשָׁלוֹם. "
-                "בָּרוּךְ אַתָּה, יְיָ, עוֹשֵׂה הַשָּׁלוֹם.)",
+                "בָּרוּךְ אַתָּה, יְיָ, עוֹשֵׂה הַשָּׁלוֹם.",
                 indent=10,
             ),
             endcond("cond_shalom_seal_aseret"),
@@ -891,7 +905,7 @@ prayer(
             None,
             "יְהִי רָצוֹן מִלְּפָנֶֽיךָ, יְיָ אֱלֹהֵֽינוּ וֵאלֹהֵי אֲבוֹתֵֽינוּ, שֶׁיִּבָּנֶה בֵּית הַמִּקְדָּשׁ "
             f"בִּמְהֵרָה בְיָמֵֽינוּ, וְתֵן חֶלְקֵֽנוּ בְּתוֹרָתֶֽךָ. וְשָׁם נַעֲבָדְךָ{pb(97)} בְּיִרְאָה, "
-            "כִּימֵי עוֹלָם וּכְשָׁנִים קַדְמוֹנִיּוֹת. וְעָרְבָה לַיְיָ מִנְחַת יְהוּדָה וִירוּשָׁלָֽיִם, "
+            "כִּימֵי עוֹלָם וּכְשָׁנִים קַדְמוֹנִיּוֹת. וְעָרְבָה לַייָ מִנְחַת יְהוּדָה וִירוּשָׁלָֽיִם, "
             "כִּימֵי עוֹלָם וּכְשָׁנִים קַדְמוֹנִיּוֹת.",
             indent=10,
         ),

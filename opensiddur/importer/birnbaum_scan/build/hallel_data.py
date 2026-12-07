@@ -35,7 +35,7 @@ ROWS = [
     {
         "page": 567,
         "key": "113/5",
-        "he": "מִי כַּיְיָ אֱלֹהֵֽינוּ, הַמַּגְבִּיהִי לָשָֽׁבֶת.",
+        "he": "מִי כַּייָ אֱלֹהֵֽינוּ, הַמַּגְבִּיהִי לָשָֽׁבֶת.",
         "en": "Who is like the Lord our God, enthroned on high,",
     },
     {
@@ -163,19 +163,19 @@ ROWS = [
     {
         "page": 567,
         "key": "115/9",
-        "he": "יִשְׂרָאֵל, בְּטַח בַּיְיָ; עֶזְרָם וּמָגִנָּם הוּא.",
+        "he": "יִשְׂרָאֵל, בְּטַח בַּייָ; עֶזְרָם וּמָגִנָּם הוּא.",
         "en": "O Israel, trust in the Lord! He is your help and your shield.",
     },
     {
         "page": 567,
         "key": "115/10",
-        "he": "בֵּית אַהֲרֹן, בִּטְחוּ בַיְיָ; עֶזְרָם וּמָגִנָּם הוּא.",
+        "he": "בֵּית אַהֲרֹן, בִּטְחוּ בַייָ; עֶזְרָם וּמָגִנָּם הוּא.",
         "en": "House of Aaron, trust in the Lord! He is your help and your shield.",
     },
     {
         "page": 567,
         "key": "115/11",
-        "he": "יִרְאֵי יְיָ, בִּטְחוּ בַיְיָ; עֶזְרָם וּמָגִנָּם הוּא.",
+        "he": "יִרְאֵי יְיָ, בִּטְחוּ בַייָ; עֶזְרָם וּמָגִנָּם הוּא.",
         "en": "You who revere the Lord, trust in the Lord! He is your help and your shield.",
     },
     {
@@ -200,13 +200,13 @@ ROWS = [
     {
         "page": 569,
         "key": "115/15",
-        "he": "בְּרוּכִים אַתֶּם לַיְיָ, עֹשֵׂה שָׁמַֽיִם וָאָֽרֶץ.",
+        "he": "בְּרוּכִים אַתֶּם לַייָ, עֹשֵׂה שָׁמַֽיִם וָאָֽרֶץ.",
         "en": "May you be blessed by the Lord, Creator of heaven and earth.",
     },
     {
         "page": 569,
         "key": "115/16",
-        "he": "הַשָּׁמַֽיִם שָׁמַֽיִם לַיְיָ, וְהָאָֽרֶץ נָתַן לִבְנֵי אָדָם.",
+        "he": "הַשָּׁמַֽיִם שָׁמַֽיִם לַייָ, וְהָאָֽרֶץ נָתַן לִבְנֵי אָדָם.",
         "en": "The heaven is the Lord’s heaven, but the earth he has given to mankind.",
     },
     {
@@ -290,7 +290,7 @@ ROWS = [
     {
         "page": 569,
         "key": "116/12",
-        "he": "מָה אָשִׁיב לַיְיָ כָּל תַּגְמוּלֽוֹהִי עָלָי.",
+        "he": "מָה אָשִׁיב לַייָ כָּל תַּגְמוּלֽוֹהִי עָלָי.",
         "en": "What can I render to the Lord for all his kind acts toward me?",
     },
     {
@@ -302,7 +302,7 @@ ROWS = [
     {
         "page": 569,
         "key": "116/14",
-        "he": "נְדָרַי לַיְיָ אֲשַׁלֵּם, נֶגְדָה־נָּא לְכָל עַמּוֹ.",
+        "he": "נְדָרַי לַייָ אֲשַׁלֵּם, נֶגְדָה־נָּא לְכָל עַמּוֹ.",
         "en": "My vows to the Lord I will pay in the presence of all his people.",
     },
     {
@@ -327,7 +327,7 @@ ROWS = [
     {
         "page": 569,
         "key": "116/18",
-        "he": "נְדָרַי לַיְיָ אֲשַׁלֵּם, נֶגְדָה־נָּא לְכָל עַמּוֹ.",
+        "he": "נְדָרַי לַייָ אֲשַׁלֵּם, נֶגְדָה־נָּא לְכָל עַמּוֹ.",
         "en": "My vows to the Lord I will pay in the presence of all his people,",
     },
     {
@@ -351,7 +351,7 @@ ROWS = [
     {
         "page": 571,
         "key": "118/1",
-        "he": "הוֹדוּ לַיְיָ כִּי טוֹב\nכִּי לְעוֹלָם חַסְדּוֹ.",
+        "he": "הוֹדוּ לַייָ כִּי טוֹב\nכִּי לְעוֹלָם חַסְדּוֹ.",
         "en": "Give thanks to the Lord, for he is good;\nHis mercy endures forever.",
     },
     {
@@ -393,13 +393,13 @@ ROWS = [
     {
         "page": 571,
         "key": "118/8",
-        "he": "טוֹב לַחֲסוֹת בַּיְיָ מִבְּטֹֽחַ בָּאָדָם.",
+        "he": "טוֹב לַחֲסוֹת בַּייָ מִבְּטֹֽחַ בָּאָדָם.",
         "en": "It is better to seek refuge in the Lord than to trust in man.",
     },
     {
         "page": 571,
         "key": "118/9",
-        "he": "טוֹב לַחֲסוֹת בַּיְיָ מִבְּטֹֽחַ בִּנְדִיבִים.",
+        "he": "טוֹב לַחֲסוֹת בַּייָ מִבְּטֹֽחַ בִּנְדִיבִים.",
         "en": "It is better to seek refuge in the Lord than to trust in princes.",
     },
     {
@@ -424,7 +424,7 @@ ROWS = [
     {
         "page": 571,
         "key": "118/13",
-        "he": "דָּחֹה דְחִיתַֽנִי לִנְפֹּל, וַיְיָ עֲזָרָֽנִי.",
+        "he": "דָּחֹה דְחִיתַֽנִי לִנְפֹּל, וַייָ עֲזָרָֽנִי.",
         "en": "You did thrust at me that I might fall, but the Lord helped me.",
     },
     {
@@ -467,7 +467,7 @@ ROWS = [
     {
         "page": 571,
         "key": "118/20",
-        "he": "זֶה הַשַּֽׁעַר לַיְיָ, צַדִּיקִים יָבֹֽאוּ בוֹ.",
+        "he": "זֶה הַשַּֽׁעַר לַייָ, צַדִּיקִים יָבֹֽאוּ בוֹ.",
         "en": "This is the gateway of the Lord; the righteous alone may enter.",
     },
     {
@@ -539,7 +539,7 @@ ROWS = [
     {
         "page": 573,
         "key": "118/29",
-        "he": "הוֹדוּ לַיְיָ כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ.",
+        "he": "הוֹדוּ לַייָ כִּי טוֹב, כִּי לְעוֹלָם חַסְדּוֹ.",
         "en": "Give thanks to the Lord, for he is good;\nHis mercy endures forever.",
     },
     {
