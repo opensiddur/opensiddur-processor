@@ -41,6 +41,12 @@ and per-batch checklists; no historical plan grants acceptance.
 - [x] Accept Shacharit Selichot opening scans 206–261 (56 physical scans),
   including independent final documentary Hebrew and parallel PDF/HTML approval.
 
+- [x] Accept the remaining Shacharit material and Torah service, scans262–323.
+- [x] Accept the Musaf opening, scans324–379.
+- [x] Accept the Musaf continuation and Avodah, scans380–429.
+- [x] Accept Musaf Selichot and confession material, scans430–485, including
+  independent final Hebrew/parallel PDF and HTML review.
+
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
 2. Blind independent second reading (Claude Opus5.5 medium; authorized GPT6.2
@@ -63,7 +69,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans1–379 of703;324 remain. Continue at scan380.
+Current accepted coverage: physical scans1–485 of703;218 remain. Continue at scan486 (יום אתא).
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -299,3 +305,13 @@ Accepted coverage is429/703 physical scans;274 remain, next430. This installment
 Review covers616 source blocks,366 bilingual occurrence rows,256 role cues,682 acrostic carriers and all six signed Hebrew variants.32 existing canonical identities are reused with bounded extents;18 new work roots are registered. Pure work paragraphs remain independent of responsive documentary rows. Rebuild guards permit owned apparatus transclusions while rejecting structural collisions.
 
 All170 daytime importer tests pass. Independent reviews approved source readings and guideline adherence,1222 runtime condition checks,264 exact canonical stanza transclusions, and the final153-page Hebrew and356-page parallel PDFs plus desktop/mobile HTML. All earlier compiled content and the first133/309 PDF pages respectively are unchanged. The source batch acceptance record binds the final hashes and review evidence. Historical OCR misreadings of ע״ס as ע״ם are explicitly superseded across all four volumes without changing immutable blind-reading records.
+
+## Accepted Musaf Selichot and confession: scans430–485
+
+All56 physical scans are accepted, bringing the volume to485/703;218 remain, next486. The batch adds250 XML files and appends the two existing Musaf continuation entries. A guarded full rebuild produces1724 exact files, preserving1472 prior files byte-for-byte and permitting only the two reviewed service appends.
+
+There are268 source blocks,87 reusable units,968 source parts and528 documentary rows:367 bilingual and161 Hebrew-only. English476–485 is absent; English directions on those leaves belong to the Hebrew witness. Existing prayer identities are reused in94 exact associations; ten genuinely new poem roots and6736 documentary contexts are registered. Biblical quotations have exact chapter/verse scope. Source paragraphs and verse clauses remain independent from documentary alignment, including14 prose English translations and seven Hebrew page-spanning clauses.
+
+Frankfurt alternatives remain complete chains, Ki Anu responses follow horizontal call/response order, and the two penalty orders rejoin one full refrain. Six optional-word settings reuse existing identities; Shabbat and regional controls are checked in true, false and undecided states. The abbreviated short-Selichot notice is preserved without guessing an unprinted omission extent.
+
+All189 importer tests and210 subtests pass, with302 runtime assertions,48 standalone canonical/projection probes and320 actual HTML conditional checks. Final174-page Hebrew and400-page parallel PDFs and desktop/mobile HTML are independently approved; the prior150/353 PDF pages remain pixel-identical. A late signed-variant separator before a colon was removed without changing source words or points and the affected output was freshly reviewed. Acceptance records bind exact inputs, artifacts and review hashes.

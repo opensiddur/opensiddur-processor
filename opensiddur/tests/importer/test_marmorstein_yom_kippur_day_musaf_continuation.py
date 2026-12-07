@@ -412,6 +412,64 @@ class TestIndependentDocumentaryRows(unittest.TestCase):
             )
         return root, recipe
 
+    def test_prose_source_can_have_independent_documentary_verse_rows(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation import (
+            documentary_rows,
+            documentary_views,
+        )
+
+        root, recipe = self.fixture()
+        recipe["units"][0]["documentary_poetry"] = {"en": True}
+        original = etree.tostring(root)
+        prepared, sources = documentary_views(recipe, {("en", "poem"): root})
+        self.assertEqual(original, etree.tostring(root))
+        self.assertEqual(1, len(root.xpath("//tei:text//tei:p", namespaces=NS)))
+        self.assertFalse(root.xpath("//tei:text//tei:l", namespaces=NS))
+        view = sources[("en", "poem")]
+        self.assertEqual(2, len(view.xpath("//tei:text//tei:l", namespaces=NS)))
+        self.assertEqual(
+            "".join(root.find(T + "text").itertext()),
+            "".join(view.find(T + "text").itertext()),
+        )
+        _, rows, _, records = documentary_rows(
+            prepared,
+            sources,
+            Path("unused"),
+            service_urn="urn:x-opensiddur:text:siddur:synthetic",
+        )
+        rendered = rows[("en", "poem_service_rows")]
+        self.assertEqual(2, len(records))
+        self.assertEqual(
+            2, len(rendered.xpath("//tei:text//tei:lg/tei:l", namespaces=NS))
+        )
+        self.assertEqual(
+            ["https://example.test/page/n9.jpg", "https://example.test/page/n10.jpg"],
+            rendered.xpath("//tei:pb/@facs", namespaces=NS),
+        )
+        self.assertEqual(
+            1,
+            len(
+                rendered.xpath(
+                    "//tei:seg[@type='quotation']/j:divineName", namespaces=NS
+                )
+            ),
+        )
+        self.assertEqual(
+            "#documentary_row_note_a",
+            rendered.find(T + "standOff/" + T + "note").get("target"),
+        )
+
+    def test_documentary_poetry_rejects_foreign_or_nonboolean_flags(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation import (
+            documentary_views,
+        )
+
+        for flags in [{"he": True}, {"en": "true"}, {"en": 1}]:
+            root, recipe = self.fixture()
+            recipe["units"][0]["documentary_poetry"] = flags
+            with self.assertRaisesRegex(ValueError, "boolean source-witness"):
+                documentary_views(recipe, {("en", "poem"): root})
+
     def test_views_preserve_pure_paragraphs_quotes_and_note_targets(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation import (
             documentary_rows,

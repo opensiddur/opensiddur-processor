@@ -55,6 +55,13 @@ witnesses they describe.
   retaining punctuation and case, and repack only the documentary copy. Preserve
   quotations, conditional words, note anchors and page markers with their exact
   source parts; reject outer setting scopes that cannot safely be split.
+- Determine prose or verse independently for each printed language. A prose
+  translation of Hebrew poetry uses source paragraphs, even when its documentary
+  rendition uses verse rows for bilingual alignment. Preserve continuous source
+  paragraphs and poetic clauses across page breaks, with page markers and
+  reference milestones inside them. Record the source grouping separately from
+  documentary rows and verify exact words, canonical ranges and compiled-output
+  equivalence after regrouping.
 - A literal printed speaker caption need not define a globally substitutable
   instruction wording. Keep its exact abbreviation/expansion as a local note and
   the semantic role on the spoken words. Omit a shared role `@corresp` from the
@@ -904,3 +911,10 @@ and preserve the occurrence-specific evidence for both decisions.
   continuation belongs to that same source identity; reject an explicitly
   foreign-source paragraph even when it lacks a new correspondence marker.
   Test the actual resolver and compiler across paragraph and page boundaries.
+
+- Check later-service appends on both freshly rendered trees and parsed XML.
+  Appending before versus after serialization can change otherwise unchanged
+  predecessor files on the next full rebuild. Use the same serialization boundary
+  before an absent call is added, preserve an existing valid call, and test exact
+  bytes, scoped content, pointing and binding spaces on both paths. Retain failed
+  equivalence records; do not hide a semantic change behind a formatting exemption.
