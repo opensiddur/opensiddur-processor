@@ -291,3 +291,11 @@ non-index XML files unchanged. Final Hebrew136-page and parallel312-page PDFs
 and desktop/mobile HTML have independent presentation approval. Earlier PDF
 prefixes of114 Hebrew and265 parallel pages are pixel-identical. This does not
 claim complete Musaf or an expanded daytime recitation route; next scan380.
+
+## Accepted Musaf continuation: scans 380–429
+
+Accepted coverage is429/703 physical scans;274 remain, next430. This installment finishes the current Musaf continuation through Ammitz Koach and its printed epilogues. It adds172 XML modules and extends the two existing service files without changing their earlier words or contexts.
+
+Review covers616 source blocks,366 bilingual occurrence rows,256 role cues,682 acrostic carriers and all six signed Hebrew variants.32 existing canonical identities are reused with bounded extents;18 new work roots are registered. Pure work paragraphs remain independent of responsive documentary rows. Rebuild guards permit owned apparatus transclusions while rejecting structural collisions.
+
+All170 daytime importer tests pass. Independent reviews approved source readings and guideline adherence,1222 runtime condition checks,264 exact canonical stanza transclusions, and the final153-page Hebrew and356-page parallel PDFs plus desktop/mobile HTML. All earlier compiled content and the first133/309 PDF pages respectively are unchanged. The source batch acceptance record binds the final hashes and review evidence. Historical OCR misreadings of ע״ס as ע״ם are explicitly superseded across all four volumes without changing immutable blind-reading records.

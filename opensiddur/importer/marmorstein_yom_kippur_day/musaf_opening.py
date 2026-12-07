@@ -297,7 +297,7 @@ def validate_completed_morning(directory, lang):
         raise ValueError("Musaf requires the matching closing Torah provider")
 
 
-def validate_destinations(documents):
+def validate_destinations(documents, *, allow_apparatus=False):
     """Reject normalized collisions and earlier structural file ownership."""
     paths = [path for path, _ in documents]
     if len(paths) != len(set(paths)):
@@ -306,9 +306,14 @@ def validate_destinations(documents):
         if path.stem == "index" or not path.exists():
             continue
         existing = etree.parse(str(path)).getroot()
-        if path.stem != SERVICE_STEM and existing.xpath(
-            ".//j:transclude", namespaces=NS
-        ):
+        calls = existing.xpath(".//j:transclude", namespaces=NS)
+        if allow_apparatus:
+            calls = [
+                call
+                for call in calls
+                if not any(node.tag == T + "standOff" for node in call.iterancestors())
+            ]
+        if path.stem != SERVICE_STEM and calls:
             raise ValueError(
                 "Musaf source would overwrite an existing structural service: "
                 + path.name
@@ -402,12 +407,19 @@ def main(argv=None):
     )
     documents.extend(row_documents)
     validate_documentary_recipe(service_recipe, {**sources, **rows})
+    from .musaf_continuation import preserve_approved_continuation
+
     for lang, project in PROJECTS.items():
         directory = args.project_directory / project
         documents.append(
             (
                 directory / (SERVICE_STEM + ".xml"),
-                service_document(service_recipe, lang),
+                preserve_approved_continuation(
+                    service_document(service_recipe, lang),
+                    lang,
+                    args.source_root,
+                    args.project_directory,
+                ),
             )
         )
         documents.append(

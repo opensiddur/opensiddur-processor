@@ -40,6 +40,21 @@ witnesses they describe.
   membership, reject omissions/duplicates/reordering, remap local note IDs, and
   send reprise links to anchors actually displayed by the row rendition. The
   expanded compilation continues to use canonical edition-independent selectors.
+- Check a second build after apparatus transclusions have been written. A
+  literal witness can transclude an alternate reading inside `tei:standOff`;
+  that does not make it a service spine. Keep identity and ownership checks,
+  and continue rejecting unintended transclusions in the recitation body.
+- A source-span inventory that classifies a signed variant as paratext is not
+  evidence that its words were encoded. Check every source variant against its
+  actual apparatus note or transclusion, including parentheses split across
+  physical lines. Remove both delimiters from the recitation when moving the
+  reading into apparatus, and preserve punctuation outside them.
+- Keep documentary row identities separate from pure-source paragraph numbers.
+  A joined translation sentence can contain a call and response with distinct
+  shared alignment boundaries. Split at independently verified clause extents,
+  retaining punctuation and case, and repack only the documentary copy. Preserve
+  quotations, conditional words, note anchors and page markers with their exact
+  source parts; reject outer setting scopes that cannot safely be split.
 - A literal printed speaker caption need not define a globally substitutable
   instruction wording. Keep its exact abbreviation/expansion as a local note and
   the semantic role on the spoken words. Omit a shared role `@corresp` from the
@@ -763,6 +778,11 @@ and preserve the occurrence-specific evidence for both decisions.
   the documented local `performance-rubrics` exception for that literal label
   alone. Default it off for standalone reuse, select it locally in the source
   performance, and keep it outside any nested canonical Bible range.
+- In Heidenheim–Marmorstein acrostic captions, the user superseded earlier
+  readings of ע״ם with ע״ס (על סדר). Check current authoring inputs and generated
+  output across volumes, and record a superseding adjudication beside immutable
+  reading history. Preserve original OCR and independent-reader reports. This
+  correction does not replace a genuinely printed ע״פ caption.
 - Mark verified acrostic letters as complete graphemes, including their points.
   Bind repeated words to source offsets and exact fragments, preserving Divine
   Name and quotation markup. Record an undecoded closing signature honestly;
