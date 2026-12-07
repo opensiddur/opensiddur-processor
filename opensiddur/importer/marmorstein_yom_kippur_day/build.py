@@ -171,11 +171,18 @@ def main(argv=None):
     source = args.source_root / BOOK
     batch = source / "batches/musaf_opening_s324_s379"
     if not (batch / "encoding_recipe.json").exists():
+        if (
+            source / "batches/musaf_continuation_s380_s429/encoding_recipe.json"
+        ).exists():
+            raise ValueError("Musaf continuation requires the approved opening recipe")
         return _build(args)
     from .continuation import approved_recipe
 
     # Later receipts must not fail after earlier stages replace a consolidated index.
     approved_recipe(batch)
+    continuation = source / "batches/musaf_continuation_s380_s429"
+    if (continuation / "encoding_recipe.json").exists():
+        approved_recipe(continuation)
     with tempfile.TemporaryDirectory(prefix="opensiddur-daytime-build-") as temporary:
         staged = copy(args)
         staged.project_directory = Path(temporary)
@@ -334,6 +341,17 @@ def _build(args):
         from .musaf_opening import main as build_musaf_opening
 
         build_musaf_opening(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+    if (source / "batches/musaf_continuation_s380_s429/encoding_recipe.json").exists():
+        from .musaf_continuation import main as build_musaf_continuation
+
+        build_musaf_continuation(
             [
                 "--source-root",
                 str(args.source_root),
