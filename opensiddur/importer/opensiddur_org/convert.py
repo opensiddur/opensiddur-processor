@@ -42,6 +42,7 @@ from opensiddur.importer.opensiddur_org.contributors import (
     load_not_credited,
     post_credits,
     registered_contributors,
+    undecided_column_credits,
     undecided_credits,
     unregistered,
 )
@@ -106,6 +107,9 @@ class PostPlan:
     candidates: list[str] = field(default_factory=list)
     #: Coauthors whose kind of work needs a decision (see ``undecided_credits``).
     undecided_credits: list[str] = field(default_factory=list)
+    #: Translation columns that need a decision about who translated them (see
+    #: ``undecided_column_credits``).
+    undecided_columns: list[str] = field(default_factory=list)
 
     @property
     def standard(self) -> bool:
@@ -172,6 +176,7 @@ def plan_post(post: Post, context: Context) -> PostPlan:
             "unregistered contributor(s): " + ", ".join(c.slug for c in missing)
         )
     plan.undecided_credits = undecided_credits(post, context.contributors, kinds)
+    plan.undecided_columns = undecided_column_credits(post)
 
     if post.post_id not in context.post_urns:
         plan.reasons.append("no URN decision")

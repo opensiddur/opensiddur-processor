@@ -623,7 +623,7 @@
 {"post_id": 25379, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms", "rows": {"1": null, "2": null, "3": null, "4": "urn:x-opensiddur:text:bible:psalms/104/2/a", "5": null, "6": "urn:x-opensiddur:text:bible:psalms/104/5/a", "7": "urn:x-opensiddur:text:bible:psalms/104/11/a", "8": "urn:x-opensiddur:text:bible:psalms/104/12/a", "9": "urn:x-opensiddur:text:bible:psalms/104/13/a", "10": "urn:x-opensiddur:text:bible:psalms/104/14/a", "11": null, "12": "urn:x-opensiddur:text:bible:psalms/104/16/a", "13": "urn:x-opensiddur:text:bible:psalms/104/19/a", "14": "urn:x-opensiddur:text:bible:psalms/104/24/a", "15": null, "16": "urn:x-opensiddur:text:bible:psalms/148/2/a", "17": "urn:x-opensiddur:text:bible:psalms/148/3/a", "18": "urn:x-opensiddur:text:bible:psalms/148/5/a", "19": "urn:x-opensiddur:text:bible:psalms/148/7/a", "20": "urn:x-opensiddur:text:bible:psalms/148/8/a", "21": "urn:x-opensiddur:text:bible:psalms/148/9/a", "22": "urn:x-opensiddur:text:bible:psalms/148/10/a", "23": "urn:x-opensiddur:text:bible:psalms/148/11/a", "24": "urn:x-opensiddur:text:bible:psalms/148/12/a", "25": "urn:x-opensiddur:text:bible:psalms/148/13/a", "26": "urn:x-opensiddur:text:bible:psalms/104/31/a", "27": null, "28": null, "29": "urn:x-opensiddur:text:bible:psalms/65/12/a", "30": "urn:x-opensiddur:text:bible:psalms/65/13/a", "31": "urn:x-opensiddur:text:bible:psalms/65/14/a"}, "spans": {"1": "", "2": "", "3": "", "5": "", "11": "", "15": "", "27": "", "28": ""}}
 {"post_id": 25384, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gods_goodness_steinberg_25384"}
 {"post_id": 25392, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gods_goodness_steinberg_25392"}
-{"post_id": 25448, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:el_mistatter", "rows": {"1": "urn:x-opensiddur:text:poem:el_mistatter/1", "2": "urn:x-opensiddur:text:poem:el_mistatter/2", "3": "urn:x-opensiddur:text:poem:el_mistatter/3", "4": "urn:x-opensiddur:text:poem:el_mistatter/4", "5": "urn:x-opensiddur:text:poem:el_mistatter/5", "6": "urn:x-opensiddur:text:poem:el_mistatter/6", "7": "urn:x-opensiddur:text:poem:el_mistatter/7", "8": "urn:x-opensiddur:text:poem:el_mistatter/8", "9": "urn:x-opensiddur:text:poem:el_mistatter/9", "10": "urn:x-opensiddur:text:poem:el_mistatter/10", "11": "urn:x-opensiddur:text:poem:el_mistatter/11"}, "spans": {}}
+{"post_id": 25448, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:el_mistatter", "rows": {"1": "urn:x-opensiddur:text:poem:el_mistatter/1", "2": "urn:x-opensiddur:text:poem:el_mistatter/2", "3": "urn:x-opensiddur:text:poem:el_mistatter/3", "4": "urn:x-opensiddur:text:poem:el_mistatter/4", "5": "urn:x-opensiddur:text:poem:el_mistatter/5", "6": "urn:x-opensiddur:text:poem:el_mistatter/6", "7": "urn:x-opensiddur:text:poem:el_mistatter/7", "8": "urn:x-opensiddur:text:poem:el_mistatter/8", "9": "urn:x-opensiddur:text:poem:el_mistatter/9", "10": "urn:x-opensiddur:text:poem:el_mistatter/10", "11": "urn:x-opensiddur:text:poem:el_mistatter/11"}}
 {"post_id": 25489, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:selichah_for_the_days_of_awe_uziel"}
 {"post_id": 25507, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:remember_the_shabbat_day_to_keep_it_holy"}
 {"post_id": 25524, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:remember_the_shabbat_day_to_keep_it_holy_varady"}
@@ -1082,7 +1082,7 @@
 {"post_id": 34370, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:historiola_of_smamit_and_sideros"}
 {"post_id": 34415, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:who_are_these"}
 {"post_id": 34465, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shavat_nashim_byisrael"}
-{"post_id": 34548, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shabbat_and_chanukah_met_and_fought_shelomoh"}
+{"post_id": 34548, "kind": "new", "urn": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh"}
 {"post_id": 34657, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_our_country_abernethy"}
 {"post_id": 34677, "kind": "new", "urn": "urn:x-opensiddur:text:poem:our_liberation_will_not_be_live_streamed_weiss"}
 {"post_id": 34719, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:opening_prayer_on_the_significance_of_thanksgiving_day_kaplan"}
@@ -3247,3 +3247,20 @@
 {"post_id": 69577, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_election_days_mayer"}
 {"post_id": 69617, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_tefillah_for_election_day_tzohar"}
 {"post_id": 69669, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eimatai_niglah_laneehav_mayer"}
+{"post_id": 69817, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_the_kaiser_and_our_homeland"}
+{"post_id": 69832, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shirot_uzmirot_mosheh"}
+{"post_id": 69842, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:em_mesraqa_tzachay"}
+{"post_id": 69847, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:macharanna"}
+{"post_id": 69856, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:em_mesraqa_tzachay_rosh_hashanah"}
+{"post_id": 69871, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eli_arommenhu_pinto"}
+{"post_id": 69881, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yachad_beorkha_yehudah"}
+{"post_id": 69889, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yatsa_limlokh_mibeit_surim_najara"}
+{"post_id": 69904, "kind": "new", "urn": "urn:x-opensiddur:text:poem:lo_pigyonim_buzaglo"}
+{"post_id": 69942, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ezkor_miqedem_nisei_el_mordecai"}
+{"post_id": 69957, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:or_meir_bemishchat_shemen_mayer"}
+{"post_id": 69962, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh", "rows": {"1": null, "2": null, "3": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/2", "4": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/3", "5": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/4", "6": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/5", "7": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/6", "8": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/7", "9": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/8", "10": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/9", "11": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/10", "12": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/11", "13": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/12"}, "spans": {"1": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/1", "2": "urn:x-opensiddur:text:poem:mi_khamokha_shabbat_vachanukah_shelomoh/1"}}
+{"post_id": 69973, "kind": "new", "urn": "urn:x-opensiddur:text:poem:mi_khamokhah_leshabbat_shel_chanukah_messas"}
+{"post_id": 70006, "kind": "new", "urn": "urn:x-opensiddur:text:poem:piyyut_additions_to_nishmat_kol_chai_for_shacharit_shabbat"}
+{"post_id": 70018, "kind": "new", "urn": "urn:x-opensiddur:text:poem:piyyut_additions_for_shacharit_before_and_after_hallel"}
+{"post_id": 70025, "kind": "new", "urn": "urn:x-opensiddur:text:poem:lomir_farloybn_mayer"}
+{"post_id": 70030, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ved_la_yegada_mayer"}

@@ -436,6 +436,15 @@ source, so a transcriber is always credited in a `tei:respStmt`. A born-digital 
 itself: everyone who made it is credited in its `tei:bibl`. The exporter lists only header
 `respStmt`s as contributors, and cites what is in the `tei:bibl` in the bibliography.
 
+**Cite the work and the edition it was digitised from apart.** The source bibl
+(`xml:id="project_source_bibl"`) is the work the text is: its authors, translators and date.
+A digital edition the text was taken from — Wikisource, a post on opensiddur.org — is a bibl
+of its own beside it, with its own distributor, date, address and access date, so the work's
+date and authors never describe the website, nor the website's the work
+(`tanakh-jps-1917-en`; the opensiddur.org imports' `opensiddur_org_post`). When the edition
+*is* the work, as a translation first published on the site is, one bibl cites both, and a
+second may cite the original it translates.
+
 **Name a contributor as they are known.** A real name where it is known; the username they
 chose where it is not, since that is what identifies them. There is no need to guess: a
 pseudonym is an identity, and a wrong real name is worse than none.

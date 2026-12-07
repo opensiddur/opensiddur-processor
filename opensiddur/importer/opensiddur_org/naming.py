@@ -6,8 +6,10 @@ A post is named by what it is, not by its number on the site:
   anything in brackets left out, folded to ASCII. A post that romanizes its own name keeps its
   romanization; only the style guide's diacritics are mapped onto the table's digraphs. A post
   whose title has no Latin part is named from its slug.
-- ``author``: whoever made this column what it is. A translation is its translator's, and has
-  no author when its translator is unknown; any other column is the original author's. The
+- ``author``: whoever made this column what it is. A translation is its translator's -- in a
+  post with several, the one its header or a decision names (``contributors.column_translators``)
+  -- and has no author when its translator is unknown; any other column is the original
+  author's. The
   credits do not always say which is which -- a translator who has died is credited as an
   author, and so is a congregation -- so the title's "by" settles it where it names one of
   them: "... by Penina Moïse", "trans. by Frederick de Sola Mendes". A name with a patronymic
@@ -18,7 +20,8 @@ A post is named by what it is, not by its number on the site:
 - ``lang``: the column's language.
 
 A second column in the same language as another (a literal and a singable translation) is
-told apart by its variant, added before the language. Two posts that would share an identifier
+told apart by its variant, added before the language, unless it is a translation whose
+translator already tells it apart from every other column of the post in its language. Two posts that would share an identifier
 are told apart by their post IDs, added before the language. A post that already has the plain identifier keeps it, and otherwise the older post,
 by ID, has it, so adding a post never renames an older one. A post's projects are found again by the post ID in their ``index.xml``, not by
 their names.
@@ -26,6 +29,7 @@ their names.
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 import unicodedata
@@ -36,7 +40,14 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.validate_names import PROJECT_ID_RE
-from opensiddur.importer.opensiddur_org.contributors import PLACEHOLDER_SLUGS, role_key
+from opensiddur.importer.opensiddur_org.contributors import (
+    PLACEHOLDER_SLUGS,
+    column_authors,
+    column_translators,
+    load_not_credited,
+    promoted_translators,
+    role_key,
+)
 from opensiddur.importer.opensiddur_org.parse_post import Column, Post
 
 logger = logging.getLogger(__name__)
@@ -198,11 +209,20 @@ def _joined(words: list[str], limit: int | None = None) -> str:
 
 
 def latin_title(post: Post) -> str | None:
-    """The part of the post's title written in Latin letters, if any."""
-    from opensiddur.importer.opensiddur_org.tei_builder import titles_by_language
+    """The first part of the post's title written in Latin letters, if any, in whatever
+    language (``title_languages`` may say it is German)."""
+    from opensiddur.importer.opensiddur_org.tei_builder import (
+        _script_language,
+        titles_by_language,
+    )
 
     return next(
-        (title for lang, title in titles_by_language(post) if lang == "en"), None
+        (
+            title
+            for _, title in titles_by_language(post)
+            if _script_language(title) == "en"
+        ),
+        None,
     )
 
 
@@ -275,7 +295,9 @@ def title_words(post: Post, *, prefixes_joined: bool = False) -> list[str]:
 
 
 def title_field(post: Post) -> str:
-    return _joined(title_words(post), TITLE_LENGTH)
+    """The title field of a post's project names: decided (``project_titles``, for two posts
+    of one work), else from the post's title."""
+    return post.project_title or _joined(title_words(post), TITLE_LENGTH)
 
 
 def text_name(post: Post, variants: Mapping[str, str]) -> str:
@@ -336,15 +358,29 @@ def name_field(name: str) -> str:
     return _joined(fold(words[0] if patronymic else words[-1]))
 
 
+@functools.cache
+def _not_credited() -> frozenset[str]:
+    """The profiles credited with nothing (``contributor_decisions.yaml``): no project is
+    named after them either."""
+    return load_not_credited()
+
+
 def _named(post: Post) -> tuple[list[str], list[str]]:
     """The people the post credits: (translators, everyone credited with no role). A name in a
     script that folds to nothing -- Hebrew -- is given by the person's profile slug."""
     translators: list[str] = []
     others: list[str] = []
+    promoted = promoted_translators(post)
+    not_credited = _not_credited()
     for coauthor in post.coauthors:
         if (
             coauthor.name.lower() in PLACEHOLDER_SLUGS
             or coauthor.profile_slug in PLACEHOLDER_SLUGS
+            or coauthor.profile_slug in not_credited
+            or (
+                post.source_book is not None
+                and coauthor.profile_slug == post.source_book.publisher_profile
+            )
         ):
             continue
         name = (
@@ -353,9 +389,9 @@ def _named(post: Post) -> tuple[list[str], list[str]]:
             else coauthor.profile_slug.replace("-", " ")
         )
         role = role_key(coauthor.qualifier)
-        if role is None:
+        if role is None and coauthor not in promoted:
             others.append(name)
-        elif role[0] == "trl":
+        elif role is None or role[0] == "trl":
             translators.append(name)
     return translators, others
 
@@ -387,10 +423,28 @@ def _in(name: str, attributions: list[set[str]]) -> bool:
     return bool(words) and any(words <= named for named in attributions)
 
 
+def _display(coauthor) -> str:
+    return (
+        coauthor.name
+        if fold(coauthor.name)
+        else coauthor.profile_slug.replace("-", " ")
+    )
+
+
 def author_field(post: Post, column: Column) -> str:
+    decided_authors = column_authors(post, column)
+    if decided_authors is not None and not (
+        column.role in TRANSLATION_ROLES and column_translators(post, column)
+    ):
+        return name_field(_display(decided_authors[0])) if decided_authors else ""
     translators, others = _named(post)
     translated, authored = _attributions(post)
-    if column.role in TRANSLATION_ROLES:
+    if (
+        column.role in TRANSLATION_ROLES
+        and (decided := column_translators(post, column)) is not None
+    ):
+        chosen = [_display(c) for c in decided][:1]
+    elif column.role in TRANSLATION_ROLES:
         chosen = (
             [n for n in translators if _in(n, translated + authored)][:1]
             or translators[:1]
@@ -423,6 +477,32 @@ def base_project_id(post: Post, column: Column) -> str:
     return "-".join(f for f in fields if f)
 
 
+def _text_columns(post: Post) -> list[Column]:
+    """Every column of the post's tables, each key once, whether or not it is imported."""
+    columns: dict[str, Column] = {}
+    for table in post.tables or []:
+        for column in table.columns:
+            columns.setdefault(column.key, column)
+    for column in post.columns:
+        columns.setdefault(column.key, column)
+    return list(columns.values())
+
+
+def _told_apart(post: Post, column: Column) -> bool:
+    """Whether a translation column's own translator tells its project's name apart from
+    every other column of the post in its language, so it needs no variant. It depends only
+    on the post, not on which of its columns may be imported, so a name stays put when a
+    sibling column is held."""
+    if column.role != "translation" or not author_field(post, column):
+        return False
+    base = base_project_id(post, column)
+    return all(
+        base_project_id(post, other) != base
+        for other in _text_columns(post)
+        if other.key != column.key and other.lang.lower() == column.lang.lower()
+    )
+
+
 @dataclass(frozen=True)
 class Candidate:
     """One column of one post that will be a project."""
@@ -448,10 +528,13 @@ def assign_project_ids(
     taken = set(taken)
     held = held or {}
     wanting: dict[str, list[tuple[Candidate, str, str]]] = {}
-    for candidate in sorted(candidates, key=lambda c: (c.post.post_id, c.column.key)):
+    ordered = sorted(candidates, key=lambda c: (c.post.post_id, c.column.key))
+    for candidate in ordered:
         lang = candidate.column.lang.lower()
         base = base_project_id(candidate.post, candidate.column)
-        if candidate.column.variant:
+        if candidate.column.variant and not _told_apart(
+            candidate.post, candidate.column
+        ):
             # A second column in one language, told apart by its header (see parse_post).
             base = f"{base}-{candidate.column.variant}"
         wanting.setdefault(f"{base}-{lang}", []).append((candidate, base, lang))
@@ -485,10 +568,12 @@ def imported_projects(project_directory: Path) -> dict[int, list[Path]]:
             root = etree.parse(str(index)).getroot()
         except (OSError, etree.XMLSyntaxError):
             continue
-        # The post the project was converted from, in its own source bibl -- not a post some
-        # other project cites.
+        # The post the project was converted from, in the bibl of the post or, before the
+        # post had a bibl of its own, the project's own source bibl -- not a post some other
+        # bibl cites.
         ids = root.xpath(
-            "/tei:TEI/tei:teiHeader//tei:bibl[@xml:id='project_source_bibl']"
+            "/tei:TEI/tei:teiHeader//tei:bibl"
+            "[@xml:id='opensiddur_org_post' or @xml:id='project_source_bibl']"
             "/tei:idno[@type='opensiddur.org']/text()",
             namespaces={"tei": "http://www.tei-c.org/ns/1.0"},
         )

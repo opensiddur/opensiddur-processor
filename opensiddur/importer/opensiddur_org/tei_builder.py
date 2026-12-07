@@ -20,7 +20,13 @@ import html
 import re
 from dataclasses import dataclass
 
-from opensiddur.importer.opensiddur_org.contributors import Credit, Credits
+from opensiddur.importer.opensiddur_org.contributors import (
+    DIGITIZATION_KEYS,
+    TRANSLATION_ROLES,
+    TRANSLATOR_KEYS,
+    Credit,
+    Credits,
+)
 from opensiddur.importer.opensiddur_org.languages import DEFAULT_SCRIPT, ISO639_1
 from opensiddur.importer.opensiddur_org.licences import LicenceDecision
 from opensiddur.importer.opensiddur_org.parse_post import (
@@ -120,8 +126,12 @@ def _is_latin(lang: str) -> bool:
 
 
 def titles_by_language(post: Post) -> list[tuple[str, str]]:
-    """The title's parts with the language each is written in."""
-    return [(_script_language(title), title) for title in post.titles]
+    """The title's parts with the language each is written in: as decided
+    (``title_languages``), else as its script tells."""
+    titles = post.titles
+    if len(post.title_languages) == len(titles):
+        return list(zip(post.title_languages, titles))
+    return [(_script_language(title), title) for title in titles]
 
 
 # --------------------------------------------------------------------------------------------
@@ -494,8 +504,7 @@ def iso_date(value: str) -> str:
     return f"{year}-{month}-{day}"
 
 
-def _date_of_original(post: Post) -> str:
-    start, end = iso_date(post.date_src_start), iso_date(post.date_src_end)
+def _date_element(start: str, end: str) -> str:
     if not start and not end:
         return ""
     if start and end and start != end:
@@ -504,50 +513,198 @@ def _date_of_original(post: Post) -> str:
     return f'<tei:date when="{attr(when)}">{esc(when)}</tei:date>'
 
 
+def _date_of_original(post: Post) -> str:
+    return _date_element(iso_date(post.date_src_start), iso_date(post.date_src_end))
+
+
+def _decided_date(value: str) -> str:
+    """A ``column_dates`` decision: an ISO date, or ``start/end``."""
+    start, _, end = value.partition("/")
+    return _date_element(iso_date(start), iso_date(end or start))
+
+
+def _year_of(value: str) -> int | None:
+    match = re.match(r"^(-?\d{4})", (value or "").strip())
+    return int(match.group(1)) if match else None
+
+
 def post_url(post: Post) -> str:
     """The post's address by ID, which WordPress redirects to wherever the post is filed."""
     return f"{SITE_URL}/?p={post.post_id}"
 
 
-def source_bibl(
-    post: Post, credits: Credits, *, upstream_commit: str, upstream_commit_date: str
-) -> str:
-    titles = "".join(
+#: The ``xml:id`` of the bibl of the opensiddur.org post a project was converted from, when the
+#: post is not itself the work the project cites (``project_source_bibl``).
+POST_BIBL_ID = "opensiddur_org_post"
+
+
+def _bibl_titles(post: Post) -> str:
+    return "".join(
         f'<tei:title xml:lang="{lang}">{esc(title)}</tei:title>'
         for lang, title in titles_by_language(post)
     )
-    # Who made the document the text is: its authors and translators, under their profile
-    # URNs, which claim nothing more than a profile on the site.
-    authors = "".join(
+
+
+def _bibl_credits(credits: Credits, *, translators: bool = True) -> str:
+    """Who made the document a bibl cites: its authors and, for a translation, its
+    translators, under their profile URNs, which claim nothing more than a profile on the
+    site."""
+    out = "".join(
         f'<tei:author ref="{attr(credit.urn)}">{esc(credit.name)}</tei:author>'
         for credit in credits.authors
     )
-    authors += "".join(
+    out += "".join(
         f'<tei:respStmt><tei:resp key="{credit.key}">{esc(credit.resp)}</tei:resp>'
         f'<tei:name ref="{attr(credit.urn)}">{esc(credit.name)}</tei:name></tei:respStmt>'
         for credit in credits.source_responsibilities
+        if translators or credit.key not in TRANSLATOR_KEYS
     )
-    sources = "".join(
+    return out
+
+
+def _source_notes(post: Post) -> str:
+    return "".join(
         f"<tei:note>Source: {esc(source.caption) + ' ' if source.caption else ''}"
         f'<tei:ref target="{attr(source.url)}">{esc(source.url)}</tei:ref></tei:note>'
         for source in post.sources
     )
+
+
+def _post_parts(
+    post: Post, date: str, *, upstream_commit: str, upstream_commit_date: str
+) -> str:
+    """What cites the post on the site: its publisher, ``date`` (a ``tei:date``, or empty),
+    its address and the export it was converted from."""
     return (
-        f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">'
-        f"{titles}{authors}"
         f'<tei:distributor><tei:ref target="{SITE_URL}">{SITE_NAME}</tei:ref></tei:distributor>'
-        f"{_date_of_original(post)}"
+        f"{date}"
         f'<tei:date type="accessed" when="{attr(upstream_commit_date)}">{esc(upstream_commit_date)}</tei:date>'
         # The post is cited by its ID: the exporter's bibliography links an entry to its URL,
         # and this one reaches the post wherever it is filed. The permalink is not kept: it
         # changes whenever the post moves category.
         f'<tei:idno type="url">{esc(post_url(post))}</tei:idno>'
         f'<tei:idno type="opensiddur.org">{post.post_id}</tei:idno>'
-        f"{sources}"
+    )
+
+
+def _encoding_note(upstream_commit: str) -> str:
+    return (
         '<tei:note type="encoding">Converted from the export of opensiddur.org at '
         f'<tei:ref target="{UPSTREAM_REPOSITORY}/tree/{attr(upstream_commit)}">{esc(upstream_commit[:10])}</tei:ref>.'
         "</tei:note>"
-        "</tei:bibl>"
+    )
+
+
+def source_kind(post: Post, column: Column, credits: Credits) -> str:
+    """What the post is to the text of a column (see :func:`source_desc`):
+
+    - ``born-digital``: the post is the work. Nothing was digitised from another document,
+      and the work dates from the year of the post or later.
+    - ``digitized``: the post digitised a work from another document: its column credits a
+      transcriber, or the work is older than the post.
+    - ``translation``: a translation made for the site, by a living translator (or one the
+      post does not name). The post is the translation; it cites the original it translates.
+    - ``printed-translation``: a translation printed before the site: by a translator the
+      site lists as deceased, or dated by a decision (``column_dates``).
+    """
+    if post.source_book is not None:
+        # Every column was digitised from the book the post names.
+        return "digitized"
+    if column.role in TRANSLATION_ROLES:
+        cited = credits.source_for_column(post, column).source_responsibilities
+        made_by = {c.slug for c in cited if c.key in TRANSLATOR_KEYS}
+        # A decided date (``column_dates``) is a printed translation's: the export gives none.
+        if column.key in post.column_dates or (made_by and made_by <= credits.deceased):
+            return "printed-translation"
+        return "translation"
+    if any(
+        credit.key in DIGITIZATION_KEYS
+        for credit in credits.for_column_role(column.role)
+    ):
+        return "digitized"
+    work = _year_of(post.date_src_start) or _year_of(post.date_src_end)
+    posted = _year_of(post.date)
+    if work is not None and posted is not None and work < posted:
+        return "digitized"
+    return "born-digital"
+
+
+def source_desc(
+    post: Post,
+    column: Column,
+    credits: Credits,
+    *,
+    upstream_commit: str,
+    upstream_commit_date: str,
+) -> str:
+    """The ``tei:sourceDesc`` content of a column's project: the work it cites
+    (``project_source_bibl``) and, when the post is not that work, the post it was converted
+    from (``opensiddur_org_post``), as the JPS 1917 project cites both the printing and
+    Wikisource. A translation made for the site is the post itself, and cites the original
+    it translates in a bibl of its own."""
+    kind = source_kind(post, column, credits)
+    cited = credits.source_for_column(post, column)
+    titles = _bibl_titles(post)
+    decided = post.column_dates.get(column.key)
+    decided_date = _decided_date(decided) if decided else ""
+    posted = _date_element(iso_date(post.date), "")
+    note = _encoding_note(upstream_commit)
+
+    def post_parts(date: str) -> str:
+        return _post_parts(
+            post,
+            date,
+            upstream_commit=upstream_commit,
+            upstream_commit_date=upstream_commit_date,
+        )
+
+    if kind == "born-digital":
+        # The post is the work: dated as the work, else as the post.
+        date = decided_date or _date_of_original(post) or posted
+        return (
+            f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">{titles}{_bibl_credits(cited)}'
+            f"{post_parts(date)}{_source_notes(post)}{note}</tei:bibl>"
+        )
+    if kind == "translation":
+        # The post is the translation, made when it was posted; the original is cited apart.
+        return (
+            f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">{titles}{_bibl_credits(cited)}'
+            f"{post_parts(decided_date or posted)}{note}</tei:bibl>"
+            f"<tei:bibl>{titles}{_bibl_credits(cited, translators=False)}"
+            f"{_date_of_original(post)}{_source_notes(post)}</tei:bibl>"
+        )
+    # The post digitised the work from another document: a printed original, or a printed
+    # translation, whose date is not the original's and so is given only when decided.
+    work_date = (
+        decided_date
+        if kind == "printed-translation"
+        else decided_date or _date_of_original(post)
+    )
+    book = post.source_book
+    if book is not None:
+        # The book the text was digitised from (``source_books``): cited as a book.
+        return (
+            f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">'
+            f"<tei:title>{esc(book.title)}</tei:title>{_bibl_credits(cited)}"
+            + (
+                f"<tei:publisher>{esc(book.publisher)}</tei:publisher>"
+                if book.publisher
+                else ""
+            )
+            + (
+                f"<tei:pubPlace>{esc(book.pub_place)}</tei:pubPlace>"
+                if book.pub_place
+                else ""
+            )
+            + (decided_date or (_decided_date(book.date) if book.date else ""))
+            + (f'<tei:idno type="url">{esc(book.url)}</tei:idno>' if book.url else "")
+            + f"{_source_notes(post)}</tei:bibl>"
+            f'<tei:bibl xml:id="{POST_BIBL_ID}">{titles}{post_parts(posted)}{note}</tei:bibl>'
+        )
+    return (
+        f'<tei:bibl xml:id="{PROJECT_SOURCE_BIBL_ID}">{titles}{_bibl_credits(cited)}'
+        f"{work_date}{_source_notes(post)}</tei:bibl>"
+        f'<tei:bibl xml:id="{POST_BIBL_ID}">{titles}{post_parts(posted)}{note}</tei:bibl>'
     )
 
 
@@ -717,9 +874,10 @@ def build_project(
         lang=lang,
         credits=column_credits,
         licence=licence,
-        source_desc=source_bibl(
+        source_desc=source_desc(
             post,
-            credits.source_for_column_role(column.role),
+            column,
+            credits,
             upstream_commit=upstream_commit,
             upstream_commit_date=upstream_commit_date,
         ),
