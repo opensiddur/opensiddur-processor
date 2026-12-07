@@ -235,6 +235,8 @@ class Post:
     column_translators: dict[str, tuple[str, ...]] = field(default_factory=dict)
     #: The date of the document a column is, by column key (``column_dates``).
     column_dates: dict[str, str] = field(default_factory=dict)
+    #: The title field of its projects' names, if decided (``project_titles``).
+    project_title: str = ""
 
     @property
     def titles(self) -> list[str]:
@@ -798,6 +800,7 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
         date_src_end=_first(custom_fields.get("date_src_end")),
         column_translators=dict(decisions.column_credits.get(int(data["post_id"]), {})),
         column_dates=dict(decisions.column_dates.get(int(data["post_id"]), {})),
+        project_title=decisions.project_titles.get(int(data["post_id"]), ""),
     )
     content = data.get("content") or ""
     if not content.strip():

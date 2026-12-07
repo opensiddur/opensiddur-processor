@@ -16,7 +16,11 @@ from opensiddur.importer.opensiddur_org.contributors import (
     translation_columns,
     undecided_column_credits,
 )
-from opensiddur.importer.opensiddur_org.naming import author_field, imported_projects
+from opensiddur.importer.opensiddur_org.naming import (
+    author_field,
+    imported_projects,
+    title_field,
+)
 from opensiddur.importer.opensiddur_org.parse_post import parse_post
 from opensiddur.importer.opensiddur_org.post_decisions import (
     PostDecisions,
@@ -33,6 +37,7 @@ from opensiddur.importer.opensiddur_org.update import (
     Change,
     format_only_change,
     mark_stale_overrides,
+    previous_post,
     substance,
 )
 from opensiddur.tests.importer.opensiddur_org.support import (
@@ -179,17 +184,27 @@ class TestColumnTranslators(unittest.TestCase):
             column_translators(post, first), column_translators(post, second)
         )
 
+    def test_a_decided_title_names_two_posts_of_one_work_alike(self) -> None:
+        post = parse_post(
+            make_post(title="שִׁירָה | A Song, by someone"),
+            PostDecisions(project_titles={101: "shirah"}),
+        )
+        self.assertEqual(title_field(post), "shirah")
+        self.assertEqual(title_field(parse_post(make_post())), "a_song")
+
     def test_decisions_load_from_yaml(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "decisions.yaml"
             path.write_text(
                 "column_credits:\n  7:\n    en: [a-person]\n    ru: []\n"
-                "column_dates:\n  7:\n    ru: '1899'\n",
+                "column_dates:\n  7:\n    ru: '1899'\n"
+                "project_titles:\n  7: a_title\n",
                 encoding="utf-8",
             )
             decisions = load_post_decisions(path)
         self.assertEqual(decisions.column_credits, {7: {"en": ("a-person",), "ru": ()}})
         self.assertEqual(decisions.column_dates, {7: {"ru": "1899"}})
+        self.assertEqual(decisions.project_titles, {7: "a_title"})
 
 
 class TestSourceDesc(unittest.TestCase):
@@ -378,6 +393,14 @@ class TestFormatOnlyChanges(unittest.TestCase):
     def test_a_changed_title_is_a_change(self) -> None:
         self.write({**self.post, "title": "Another", "last_updated": "2026-12-03"})
         self.assertFalse(format_only_change(self.data_dir, 101))
+
+    def test_the_previous_post_is_read_with_the_decisions(self) -> None:
+        # A layout decision is what finds some posts' rows: read without it, the committed
+        # copy would seem to have none, and every such post would seem to change its rows.
+        decisions = PostDecisions(project_titles={101: "decided"})
+        self.assertEqual(
+            previous_post(self.data_dir, 101, decisions).project_title, "decided"
+        )
 
     def test_a_format_only_change_leaves_a_decision_standing(self) -> None:
         decisions = PostDecisions(colours={101: {"red": "added"}})

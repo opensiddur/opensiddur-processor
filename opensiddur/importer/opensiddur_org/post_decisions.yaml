@@ -87,6 +87,7 @@ colours:
   68328: {red: amendment}  # in the oldest manuscripts, completing the acrostic
   68472: {dodgerblue: quotation, red: quotation, magenta: quotation}
   69351: {dodgerblue: cantillation eikhah, red: cantillation niggun}
+  69889: {blue: none, red: none, green: none, mediumpurple: none}  # a reading aid: Joseph, Potiphar, his wife, Pharaoh
 
 # The kind of work an editor's credit is (see contributors.py): post -> coauthor's profile
 # slug -> source (it made a new document, credited in the source bibl) or digitization (it
@@ -97,3 +98,82 @@ credit_kinds:
     alex-sinclair: source  # an emended Eshet Ḥayil, verses replaced: a new version
   5094:
     alex-sinclair: source  # an emended Mi sheBerakh: a new version
+
+# Who translated each translation column (see contributors.column_translators): post ->
+# column key -> profile slugs of the coauthors who made it, [] when the post credits none of
+# them. Needed where a post credits several translators across several translation columns
+# and the headers do not name them. A column of another kind is listed only to credit the
+# translator of a printed translation the post digitises as its source. From each post's
+# introduction.
+column_credits:
+  13457: {en: [aharon-varady-translation], uk: [vladyslava-moskalets], ro: [mona-lantz-levi]}
+  14255: {en: [isaac-leeser, gabriel-seed], lad: []}  # Leeser vv. 1-5, Kretzmer-Seed v. 6; the Ladino is uncredited
+  15582: {en: [], ar: [thabet-abu-rass], de: [dani-kranz, carina-brankovic]}  # the English is the author's own
+  18257: {uk: [comyakowenko], en: [noam-lerman]}
+  20604: {yi: [rachel-kirsch-holtman], he: [karen-alkalay-gut], en/translation: []}
+  25144: {yi: [leah-garfinkle], en: [], hu: [chana-deutsch]}  # the English is the author's own
+  30613: {he: [isaac-abraham-euchel], en: [harry-friedenwald], hu: [chana-deutsch]}
+  30843: {he: [gershon-rosenzweig], yi: [berl-lapin]}
+  31146: {en: [aharon-varady-translation], yi: [hillel-meitin]}
+  31758: {he: [gershon-rosenzweig], yi: [berl-lapin]}
+  32971: {de: [gershom-scholem], en: [paula-schwebel]}
+  34790: {la: [thomas-hyde], en: [nina-salaman]}
+  36045: {en: [isaac-gantwerk-mayer-translation], lad: [yaaqov-moshe-hai-altarats], lad-Latn: [yaaqov-moshe-hai-altarats], en/5: [isaac-gantwerk-mayer-translation]}
+  # Rittangel's Latin; the intros give the English to Aharon Varady, whom the posts do not
+  # credit as a translator (Mayer transcribed the Latin).
+  36369: {la: [johann-stephan-rittangel], en: []}
+  36379: {la: [johann-stephan-rittangel], en: []}
+  36382: {la: [johann-stephan-rittangel], en: []}
+  36389: {la: [johann-stephan-rittangel], en: []}
+  38002: {en: [johannes-niehoff-panagiotidis, elisabeth-hollender], en/5: [johannes-niehoff-panagiotidis, elisabeth-hollender]}  # both from their joint edition
+  42302: {ka: [tamari-lomtadze, reuven-enoch], ka-Hebr: [tamari-lomtadze, reuven-enoch], ka-Latn: [tamari-lomtadze, reuven-enoch], en: []}  # the English is Eve Levavi Feinstein's
+  43774: {he: [], lad: [], yi: [raphael-finkel, zackary-sholem-berger-translation]}  # the Hebrew and Ladino are uncredited
+  44602: {en: [], he: [avraham-shlonsky], en/4: [ron-kuzar, aharon-varady-translation]}
+  47110: {mr: [joseph-ezekiel-rajpurkar], aju: [], en: [isaac-gantwerk-mayer-translation]}  # the Arabic is Saadiah Gaon's tafsir
+  51249: {he: [isaac-gantwerk-mayer-translation], en: [christopher-morrissey]}
+  52929: {en: [efrat-rotem, levi-weiman-kelman], uk: [], ru: []}  # Miriam Klimova's, not a coauthor
+  53418: {jpa: [isaac-gantwerk-mayer-translation], he: [aharon-varady-translation], yi: [aharon-varady-translation], ar: [aharon-varady-translation]}
+  55294: {jrb: [], en: [akiva-sanders, aharon-varady-translation]}  # the Judeo-Arabic is from the 1887 Seder al-Tawḥid; Mayer vocalised it
+  62892: {nl: [renee-citroen-translation], en: [aharon-varady-translation]}
+  64595: {en: [moshe-rosman], yi/adaptation: [], en/4: [tracy-guren-klirs]}  # the Yiddish is Leah Horowitz's own
+  65711: {en: [aharon-varady-translation], fr: [ephraim-kahn]}
+  66553: {de: [paul-christian-kirchner], de/modern: [isaac-gantwerk-mayer-translation], en: [isaac-gantwerk-mayer-translation]}
+  66563: {de: [paul-christian-kirchner], de/modern: [isaac-gantwerk-mayer-translation], en: [isaac-gantwerk-mayer-translation]}
+  66580: {de: [paul-christian-kirchner], de/modern: [isaac-gantwerk-mayer-translation], en: [isaac-gantwerk-mayer-translation]}
+  66656: {it: [david-prato], en: [aharon-varady-translation]}
+  68767: {en: [isaac-gantwerk-mayer-translation], lad: [reuven-eliyahu-yisrael], lad-Latn: [reuven-eliyahu-yisrael], en/5: [isaac-gantwerk-mayer-translation]}
+  68892: {en: [isaac-gantwerk-mayer-translation], lad: [reuven-eliyahu-yisrael], lad-Latn: [reuven-eliyahu-yisrael], en/5: [isaac-gantwerk-mayer-translation]}
+  69152: {hr: [salom-miroslav-freiberger], en: [aharon-varady-translation]}
+  # Kochanowski made the 1899 Russian. Who translated the Russian into English is asked
+  # upstream; until then no one is credited.
+  69817: {ru: [l-kochanowski], en: []}
+
+# The date of the document a column is, where the export does not give it (see
+# tei_builder.source_kind): a printed translation's. ISO, or start/end.
+column_dates:
+  20604: {yi: "1938"}
+  30613: {he: "1790", en: "1917"}
+  30843: {he: "1898", yi: "1950"}
+  31758: {he: "1898", yi: "1950"}
+  34790: {la: "1694", en: "1901"}
+  36045: {lad: "1904"}
+  36369: {la: "1644"}
+  36379: {la: "1644"}
+  36382: {la: "1644"}
+  36389: {la: "1644"}
+  43774: {yi: "1998"}
+  62892: {nl: "2007"}
+  64595: {en/4: "1992"}
+  66563: {de: "1717"}
+  66580: {de: "1717"}
+  66656: {it: "1949"}
+  68767: {lad: "1910", lad-Latn: "1910"}
+  68892: {lad: "1910", lad-Latn: "1910"}
+  69152: {hr: "1938"}
+  69817: {ru: "1899"}
+
+# The title field of a post's project names, where two posts of one work would otherwise be
+# named apart (see naming.title_field): post -> field.
+project_titles:
+  34548: mi_khamokha_shabbat_vachanukah  # Sharvit haZahav's dispute piyyuṭ, with Rank's translation
+  69962: mi_khamokha_shabbat_vachanukah  # the same piyyuṭ, with Mayer's translations

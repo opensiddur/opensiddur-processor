@@ -130,19 +130,23 @@ class Credits:
 
     def source_for_column(self, post: Post, column: Column) -> Credits:
         """As :meth:`source_for_column_role`, naming only the translators of this column when
-        the post says who translated which (:func:`column_translators`)."""
-        credits = self.source_for_column_role(column.role)
+        the post says who translated which (:func:`column_translators`). A decision can also
+        credit a translator on a source column: a printed translation the post digitises."""
         chosen = column_translators(post, column)
         if chosen is None:
-            return credits
+            return self.source_for_column_role(column.role)
         slugs = {self.people.get(c.profile_slug, c.profile_slug) for c in chosen}
         return Credits(
             (),
-            credits.authors,
+            self.authors,
             tuple(
-                c
-                for c in credits.source_responsibilities
-                if c.key not in TRANSLATOR_KEYS or c.slug in slugs
+                credit
+                for credit in self.source_responsibilities
+                if (
+                    credit.slug in slugs
+                    if credit.key in TRANSLATOR_KEYS
+                    else bool(_for_role((credit,), column.role))
+                )
             ),
             self.people,
             self.deceased,
@@ -330,8 +334,8 @@ def column_translators(post: Post, column: Column) -> list[Coauthor] | None:
     """Who translated a translation column, or None when every translator the post credits is
     credited on it.
 
-    A decision (``column_credits`` in ``post_decisions.yaml``) wins; then the translators the
-    column's header names; else all of them. That is right for a post with one translation
+    A decision (``column_credits`` in ``post_decisions.yaml``) wins, on a column of any kind;
+    then, on a translation column, the translators its header names; else all of them. That is right for a post with one translation
     column or one translator; a post with several of each that says nothing is undecided
     (:func:`undecided_column_credits`) until it is decided."""
     if column.role not in TRANSLATION_ROLES:

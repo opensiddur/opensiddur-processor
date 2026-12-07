@@ -281,7 +281,9 @@ def title_words(post: Post, *, prefixes_joined: bool = False) -> list[str]:
 
 
 def title_field(post: Post) -> str:
-    return _joined(title_words(post), TITLE_LENGTH)
+    """The title field of a post's project names: decided (``project_titles``, for two posts
+    of one work), else from the post's title."""
+    return post.project_title or _joined(title_words(post), TITLE_LENGTH)
 
 
 def text_name(post: Post, variants: Mapping[str, str]) -> str:

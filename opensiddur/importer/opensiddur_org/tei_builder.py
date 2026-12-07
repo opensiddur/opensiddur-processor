@@ -600,13 +600,14 @@ def source_kind(post: Post, column: Column, credits: Credits) -> str:
       transcriber, or the work is older than the post.
     - ``translation``: a translation made for the site, by a living translator (or one the
       post does not name). The post is the translation; it cites the original it translates.
-    - ``printed-translation``: a translation by a translator the site lists as deceased,
-      printed before the site.
+    - ``printed-translation``: a translation printed before the site: by a translator the
+      site lists as deceased, or dated by a decision (``column_dates``).
     """
     if column.role in TRANSLATION_ROLES:
         cited = credits.source_for_column(post, column).source_responsibilities
         made_by = {c.slug for c in cited if c.key in TRANSLATOR_KEYS}
-        if made_by and made_by <= credits.deceased:
+        # A decided date (``column_dates``) is a printed translation's: the export gives none.
+        if column.key in post.column_dates or (made_by and made_by <= credits.deceased):
             return "printed-translation"
         return "translation"
     if any(

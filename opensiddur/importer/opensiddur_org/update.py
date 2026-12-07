@@ -230,11 +230,18 @@ def committed(path: Path) -> bytes | None:
         return None
 
 
-def previous_post(data_dir: Path, post_id: int) -> Post | None:
-    """The post as ``sourcetexts`` last committed it, if it did."""
+def previous_post(
+    data_dir: Path, post_id: int, decisions: PostDecisions | None = None
+) -> Post | None:
+    """The post as ``sourcetexts`` last committed it, if it did, read with the same decisions
+    as the post now: a post whose text a layout decision finds has no rows without it."""
     raw = committed(data_dir / "posts" / f"{post_id}.json")
     try:
-        return parse_post(json.loads(raw)) if raw else None
+        return (
+            parse_post(json.loads(raw), decisions or default_post_decisions())
+            if raw
+            else None
+        )
     except ValueError:
         return None
 
@@ -419,10 +426,13 @@ def update(
 
     def now(post_id: int) -> Post | None:
         path = data_dir / "posts" / f"{post_id}.json"
-        return load_post(path) if path.is_file() else None
+        return load_post(path, decisions) if path.is_file() else None
 
     for change in run.changes:
-        post, before = now(change.post_id), previous_post(data_dir, change.post_id)
+        post, before = (
+            now(change.post_id),
+            previous_post(data_dir, change.post_id, decisions),
+        )
         if (post or before) is not None:
             run.titles[change.post_id] = (post or before).title
         if post is None:

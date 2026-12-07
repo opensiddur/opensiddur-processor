@@ -62,6 +62,9 @@ class PostDecisions:
     #: Post ID -> column key -> the date of the document that column is (ISO, or
     #: ``start/end``): a printed translation's, which the export does not give.
     column_dates: dict[int, dict[str, str]] = field(default_factory=dict)
+    #: Post ID -> the title field of its projects' names, where the rules would give two
+    #: posts of one work different titles.
+    project_titles: dict[int, str] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -101,6 +104,9 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
         column_dates={
             int(post_id): {str(key): str(date) for key, date in columns.items()}
             for post_id, columns in (data.get("column_dates") or {}).items()
+        },
+        project_titles={
+            int(k): str(v) for k, v in (data.get("project_titles") or {}).items()
         },
     )
 
