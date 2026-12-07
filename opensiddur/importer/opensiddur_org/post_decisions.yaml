@@ -199,9 +199,10 @@ project_titles:
 # The authors of the work a column is, where it is not every author the post credits: post ->
 # column key -> profile slugs (see contributors.column_authors).
 column_authors:
-  # The Psalm is the Bnei Qoraḥ's; the Arabic beside it is Saadiah Gaon's own work, not a
-  # translation anyone made for the site.
-  47110: {he: [bnei-korah], mr: [bnei-korah], en: [bnei-korah], aju: [saadiah-ben-yosef]}
+  # The Arabic beside the Psalm is Saadiah Gaon's own work, not a translation anyone made for
+  # the site. The Psalm and its translations credit no author: a biblical text is cited to
+  # its book-source (contributor_decisions.yaml).
+  47110: {he: [], mr: [], en: [], aju: [saadiah-ben-yosef]}
 
 # The language of each part of a post's title, in order, where the script does not tell:
 # post -> [lang, ...] (see tei_builder.titles_by_language).

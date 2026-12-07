@@ -29,6 +29,7 @@ their names.
 
 from __future__ import annotations
 
+import functools
 import logging
 import re
 import unicodedata
@@ -43,6 +44,7 @@ from opensiddur.importer.opensiddur_org.contributors import (
     PLACEHOLDER_SLUGS,
     column_authors,
     column_translators,
+    load_not_credited,
     promoted_translators,
     role_key,
 )
@@ -356,16 +358,25 @@ def name_field(name: str) -> str:
     return _joined(fold(words[0] if patronymic else words[-1]))
 
 
+@functools.cache
+def _not_credited() -> frozenset[str]:
+    """The profiles credited with nothing (``contributor_decisions.yaml``): no project is
+    named after them either."""
+    return load_not_credited()
+
+
 def _named(post: Post) -> tuple[list[str], list[str]]:
     """The people the post credits: (translators, everyone credited with no role). A name in a
     script that folds to nothing -- Hebrew -- is given by the person's profile slug."""
     translators: list[str] = []
     others: list[str] = []
     promoted = promoted_translators(post)
+    not_credited = _not_credited()
     for coauthor in post.coauthors:
         if (
             coauthor.name.lower() in PLACEHOLDER_SLUGS
             or coauthor.profile_slug in PLACEHOLDER_SLUGS
+            or coauthor.profile_slug in not_credited
         ):
             continue
         name = (
@@ -418,10 +429,10 @@ def _display(coauthor) -> str:
 
 def author_field(post: Post, column: Column) -> str:
     decided_authors = column_authors(post, column)
-    if decided_authors and not (
+    if decided_authors is not None and not (
         column.role in TRANSLATION_ROLES and column_translators(post, column)
     ):
-        return name_field(_display(decided_authors[0]))
+        return name_field(_display(decided_authors[0])) if decided_authors else ""
     translators, others = _named(post)
     translated, authored = _attributions(post)
     if (

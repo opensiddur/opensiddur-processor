@@ -365,6 +365,27 @@ class TestColumnAuthorsAndTitles(unittest.TestCase):
         self.assertEqual(author_field(post, translation), "gaon")
         self.assertEqual(author_field(post, source), "poet")
 
+    def test_a_profile_credited_with_nothing_names_no_project(self) -> None:
+        from unittest import mock
+
+        post = parse_post(make_post(coauthors=[POET], date_src=("-1000-00-00", "")))
+        source = next(c for c in post.columns if c.role == "source")
+        self.assertEqual(author_field(post, source), "poet")
+        with mock.patch(
+            "opensiddur.importer.opensiddur_org.naming._not_credited",
+            return_value=frozenset({"yehudah-poet"}),
+        ):
+            self.assertEqual(author_field(post, source), "")
+
+    def test_an_empty_column_authors_decision_names_no_author(self) -> None:
+        post = parse_post(
+            make_post(coauthors=[POET]), PostDecisions(column_authors={101: {"he": ()}})
+        )
+        source = next(c for c in post.columns if c.role == "source")
+        self.assertEqual(author_field(post, source), "")
+        credits = post_credits(post, self.contributors)
+        self.assertEqual(credits.source_for_column(post, source).authors, ())
+
     def test_a_decision_gives_the_title_parts_languages(self) -> None:
         from opensiddur.importer.opensiddur_org.tei_builder import titles_by_language
 
