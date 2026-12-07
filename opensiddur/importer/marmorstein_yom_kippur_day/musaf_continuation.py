@@ -15,6 +15,7 @@ from opensiddur.importer.scan.authoring import (
     _insert_at,
     apply_corrections,
     element,
+    normalized_xml,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -132,9 +133,9 @@ def validate_part_instructions(recipe):
                             )
 
 
-def service_document(recipe, lang):
+def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     validate_part_instructions(recipe)
-    root = render_service(recipe, lang, service_urn=SERVICE_URN)
+    root = render_service(recipe, lang, service_urn=service_urn)
     if responsibility := recipe.get("title_resp"):
         titles = root.xpath(
             "./tei:teiHeader/tei:fileDesc/tei:titleStmt/tei:title", namespaces=NS
@@ -199,6 +200,11 @@ def documentary_views(recipe, sources):
     selected = deepcopy(recipe)
     views = dict(sources)
     for unit in selected["units"]:
+        documentary_poetry = unit.get("documentary_poetry", {})
+        if set(documentary_poetry) - set(unit["languages"]) or any(
+            type(value) is not bool for value in documentary_poetry.values()
+        ):
+            raise ValueError("Documentary poetry requires boolean source-witness flags")
         for lang, segments in unit["languages"].items():
             if not any("documentary_row" in part for part in segments):
                 continue
@@ -276,7 +282,11 @@ def documentary_views(recipe, sources):
                 pieces.append(
                     (
                         part["documentary_row"],
-                        container.tag,
+                        (
+                            T + ("l" if documentary_poetry[lang] else "p")
+                            if lang in documentary_poetry
+                            else container.tag
+                        ),
                         dict(container.attrib),
                         [deepcopy(node) for node in children[start:end]],
                     )
@@ -370,6 +380,11 @@ def append_to_opening(root, lang):
         ):
             raise ValueError("Musaf continuation must occur once at the end")
         return root
+    # Preservation can receive a freshly rendered tree, while a later stage
+    # receives parsed XML. Append after the same serialization boundary so both
+    # paths retain identical interelement whitespace on a full rebuild.
+    root = etree.fromstring(normalized_xml(root).encode("utf-8"))
+    section = root.find(T + "text/" + T + "body/" + T + "div")
     element(section, "j:transclude", target=target, type="external")
     return root
 
@@ -499,6 +514,21 @@ def main(argv=None):
                 ),
             )
         )
+    # A standalone rebuild must not truncate an already accepted later stage.
+    from .musaf_selichot import preserve_approved_selichot
+
+    documents = [
+        (
+            path,
+            preserve_approved_selichot(
+                root, lang, args.source_root, args.project_directory
+            )
+            if path.stem == SERVICE_STEM
+            else root,
+        )
+        for path, root in documents
+        for lang in [next(k for k, v in PROJECTS.items() if v == path.parent.name)]
+    ]
     apply_corrections(
         {
             str(path.relative_to(args.project_directory)): root

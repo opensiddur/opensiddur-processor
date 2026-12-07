@@ -169,6 +169,15 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
+    later = source / "batches/musaf_selichot_s430_s485"
+    if (later / "encoding_recipe.json").exists():
+        from .continuation import approved_recipe
+
+        approved_recipe(later)
+        if not (
+            source / "batches/musaf_continuation_s380_s429/encoding_recipe.json"
+        ).exists():
+            raise ValueError("Musaf Selichot requires the approved continuation recipe")
     batch = source / "batches/musaf_opening_s324_s379"
     if not (batch / "encoding_recipe.json").exists():
         if (
@@ -352,6 +361,17 @@ def _build(args):
         from .musaf_continuation import main as build_musaf_continuation
 
         build_musaf_continuation(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+    if (source / "batches/musaf_selichot_s430_s485/encoding_recipe.json").exists():
+        from .musaf_selichot import main as build_musaf_selichot
+
+        build_musaf_selichot(
             [
                 "--source-root",
                 str(args.source_root),
