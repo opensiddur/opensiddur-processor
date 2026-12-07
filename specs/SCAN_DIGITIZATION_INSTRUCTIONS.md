@@ -438,8 +438,9 @@ witnesses they describe.
   and project tree. A registry-only `--no-refdb --no-projects` pass does not check
   emitted identities or contributor credits. Register documentary occurrence
   and alignment URNs as contexts, including their parents, without inventing
-  canonical prayer identities. Reconcile merged upstream contributor records
-  when companion CI validates against a newer project tree.
+  canonical prayer identities. Reconcile merged upstream registry records
+  when companion CI validates against a newer project tree, including newly
+  registered text identities as well as contributors.
 - Compare every new recitation range with its expected source words through the
   actual resolver and compiler, including inner performance parts and outer
   stanzas containing Bible quotations. Count the tails of returned sibling nodes
