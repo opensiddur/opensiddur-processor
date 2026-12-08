@@ -54,19 +54,21 @@ def italicize(parent, phrases):
         hi.tail = original[position + len(phrase) : end]
 
 
-def normalized_xml(root):
+def normalized_xml(root, *, normalize_unicode=True):
     """Normalize source glyphs while preserving binding spaces before phrase dots.
 
     A unit that is a whole paragraph or stanza has its milestones put outside the block
     (see `hoist_block_milestones`), so a transclusion of it keeps the block. `root` itself
-    is not changed.
+    is not changed. With ``normalize_unicode=False`` the text keeps the code points it
+    was built from.
     """
     root = deepcopy(root)
     hoist_block_milestones(root)
     xml = etree.tostring(root, encoding="unicode", pretty_print=True)
-    xml = "\u00a0".join(
-        unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
-    )
+    if normalize_unicode:
+        xml = "\u00a0".join(
+            unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
+        )
     return xml.replace(" ·", "\u00a0·")
 
 
@@ -414,16 +416,29 @@ def refuse_changes(prepared, obsolete_paths=()):
     return unchanged
 
 
-def write_documents(documents, *, validator, obsolete_paths=(), overwrite=True):
+def write_documents(
+    documents,
+    *,
+    validator,
+    obsolete_paths=(),
+    overwrite=True,
+    normalize_unicode=True,
+):
     """Validate the complete generated set before writing or removing any files.
 
     With ``overwrite=False``, refuse (writing nothing) when the set would change or remove
     an existing file, and leave files that are already equivalent as they are: see
-    :func:`refuse_changes`.
+    :func:`refuse_changes`. ``normalize_unicode`` is passed to :func:`normalized_xml`;
+    it may also be a function of the path, for a set whose documents differ.
     """
     prepared = []
     for path, root in documents:
-        xml = normalized_xml(root)
+        normalize = (
+            normalize_unicode(path)
+            if callable(normalize_unicode)
+            else normalize_unicode
+        )
+        xml = normalized_xml(root, normalize_unicode=normalize)
         valid, errors = validator(xml)
         if not valid:
             raise ValueError(f"{path}: " + "\n".join(errors))

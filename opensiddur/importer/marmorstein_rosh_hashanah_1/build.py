@@ -214,6 +214,10 @@ def quotation_words(parent, text, quotations, lang):
             raise ValueError(
                 "Quotation requires chapter and verse correspondences or a canonical half-verse"
             )
+        exact = quotation.get("exact_verse_part")
+        if exact:
+            # The quoted words are the named part, not the whole verse.
+            source = source + "/" + exact["n"]
         scope = (
             element(parent, "seg", source=source, type="quotation")
             if inline_scope
@@ -243,11 +247,20 @@ def quotation_words(parent, text, quotations, lang):
         )
         if part:
             element(scope, "milestone", **part)
+        # Opt-in: a named verse-part inside a whole-verse quotation.
+        if exact and (part or exact.get("unit") != "verse-part"):
+            raise ValueError(
+                "An exact verse part must be a verse-part of a whole verse"
+            )
+        if exact:
+            element(scope, "milestone", **exact)
         words(
             scope if inline_scope else element(parent, "seg", source=source),
             quoted,
             lang,
         )
+        if exact:
+            element(scope, "milestone", unit=exact["unit"])
         if part:
             element(scope, "milestone", unit=part["unit"])
         element(scope, "milestone", unit="verse")
@@ -537,6 +550,12 @@ def unit_document(
                 note.set(XML + "lang", citation["language"])
             if citation.get("resp"):
                 note.set("resp", citation["resp"])
+            if citation.get("facs"):
+                # Opt-in: the scan the citation is printed on.
+                note.set(
+                    "facs",
+                    page_image_url(identifier, int(citation["scan"][1:]) - 1, size=""),
+                )
             if citation.get("conditions"):
                 condition = element(note, "j:condition")
                 feature_structures(element(condition, "j:all"), citation["conditions"])
@@ -548,7 +567,11 @@ def unit_document(
                 element(paragraph, "ref", citation_text, target=citation["reference"])
             elif citation.get("text_type"):
                 element(paragraph, "seg", citation_text, type=citation["text_type"])
-            elif citation.get("uncertain_characters") or citation.get("abbreviations"):
+            elif (
+                citation.get("uncertain_characters")
+                or citation.get("abbreviations")
+                or citation.get("language_spans")
+            ):
                 rubric_words(paragraph, dict(citation, text=citation_text), lang)
             else:
                 paragraph.text = citation_text
@@ -781,6 +804,21 @@ def unit_document(
             and not any(f.get("line") or f.get("instructions") for f in fragments)
         )
         source_span = None
+        # Opt-in: a quotation segment's milestones and words inside one
+        # seg[@type="quotation"] (the second-day volume's convention).
+        quotation_scope = None
+        if segment.get("quotation_scope") and (
+            not segment.get("source_reference") or not segment.get("source")
+        ):
+            raise ValueError("A quotation scope needs a source reference and source")
+        if segment.get("quotation_scope") and (
+            any("line" in fragment for fragment in fragments)
+            or (len(fragments) > 1 and not continuous_source)
+        ):
+            # Page breaks and lines of later fragments would fall outside the scope.
+            raise ValueError(
+                "A quotation scope supports one fragment or one continuous source"
+            )
         for index, fragment in enumerate(fragments):
             if "line" in fragment:
                 if not poetry or segment_conditions:
@@ -996,12 +1034,19 @@ def unit_document(
                                 + context
                             )
                 book, chapter, verse = source_reference.rsplit(":", 1)[-1].split("/")
+                if segment.get("quotation_scope"):
+                    quotation_scope = element(
+                        paragraph, "seg", type="quotation", source=segment["source"]
+                    )
+                quoted_parent = (
+                    paragraph if quotation_scope is None else quotation_scope
+                )
                 chapter_attributes = {"unit": "chapter", "n": chapter}
                 if segment.get("chapter_corresp"):
                     chapter_attributes["corresp"] = segment["chapter_corresp"]
-                element(paragraph, "milestone", **chapter_attributes)
+                element(quoted_parent, "milestone", **chapter_attributes)
                 element(
-                    paragraph,
+                    quoted_parent,
                     "milestone",
                     unit="verse",
                     n=verse,
@@ -1019,20 +1064,23 @@ def unit_document(
                         raise ValueError(
                             "Quotation subverse must belong to its verse context"
                         )
-                    element(paragraph, "milestone", **part)
+                    element(quoted_parent, "milestone", **part)
             if index == 0 and segment.get("anchor"):
-                element(paragraph, "anchor").set(XML + "id", segment["anchor"])
-            content = paragraph
+                # Before the words, inside their quotation scope if they have one.
+                element(
+                    paragraph if quotation_scope is None else quotation_scope, "anchor"
+                ).set(XML + "id", segment["anchor"])
+            content = paragraph if quotation_scope is None else quotation_scope
             if segment.get("source"):
                 attributes = {"source": segment["source"]}
                 if segment.get("source_type"):
                     attributes["type"] = segment["source_type"]
                 if continuous_source:
                     if source_span is None:
-                        source_span = element(paragraph, "seg", **attributes)
+                        source_span = element(content, "seg", **attributes)
                     content = source_span
                 else:
-                    content = element(paragraph, "seg", **attributes)
+                    content = element(content, "seg", **attributes)
             if fragment.get("quotations") and any(
                 fragment.get(key)
                 for key in (
@@ -1231,10 +1279,11 @@ def unit_document(
             else:
                 words(content, fragment["text"], text_language)
             if source_reference and index == len(segment["fragments"]) - 1:
+                closing = paragraph if quotation_scope is None else quotation_scope
                 if part := segment.get("source_reference_part"):
-                    element(paragraph, "milestone", unit=part["unit"])
-                element(paragraph, "milestone", unit="verse")
-                element(paragraph, "milestone", unit="chapter")
+                    element(closing, "milestone", unit=part["unit"])
+                element(closing, "milestone", unit="verse")
+                element(closing, "milestone", unit="chapter")
             next_fragment = None
             if unit.get("join_source_fragments"):
                 if index + 1 < len(fragments):
@@ -1260,6 +1309,8 @@ def unit_document(
                     source_span
                     if continuous_source and index + 1 < len(fragments)
                     else paragraph
+                    if quotation_scope is None
+                    else quotation_scope
                 )
                 append_words(separator_parent, " ")
         if segment.get("end_reference"):

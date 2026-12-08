@@ -1,0 +1,820 @@
+"""Build the modules of scans 104–312 from their production recipes.
+
+The production recipes of these batches use the first-day readings schema
+(units → segments → fragments). Each unit is rendered by the first-day
+``unit_document`` with this volume's header, then given this volume's page
+conventions. The stage writes modules only: never a spine, an index, an
+expanded entry or a settings file.
+
+``--check`` writes nothing. It compares each generated module with the
+committed project file and reports the ones that differ. A module that differs
+only in its ``j:divineName`` markup is reported as matching: the builder marks
+names with the first-day rule (the Tetragrammaton) until the shared marker of
+issue #391 replaces it, and the committed files from scan 138 on mark more.
+Writing therefore removes those names; do not write before #391 is in place.
+"""
+
+import argparse
+import difflib
+import json
+import re
+import sys
+from copy import deepcopy
+from dataclasses import dataclass
+from pathlib import Path
+
+from lxml import etree
+
+from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+from opensiddur.importer.scan.authoring import (
+    TEI,
+    XML,
+    J,
+    WouldChangeExisting,
+    apply_corrections,
+    element,
+    normalized_xml,
+    write_documents,
+)
+from opensiddur.importer.util.internet_archive import page_image_url
+from opensiddur.importer.util.validation import validate
+
+from . import BOOK, IDENTIFIER, PROJECTS
+
+EDITIONS = {
+    "source": (
+        "JLPTEI source witness. Exact review scope and complete-scan acceptance "
+        "are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
+    ),
+    "draft": (
+        "Draft source witness. Exact review scope and complete-scan acceptance "
+        "are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Batch:
+    directory: str
+    edition: str = "source"
+    # Put the source's speaker labels behind opensiddur:paratext/performance-rubrics.
+    gate_role_notes: bool = False
+    # Open a segment with its reference milestone, then its notes (day one puts the
+    # notes first).
+    notes_after_reference: bool = False
+    # NFKD-normalize the text when writing; otherwise keep the recipe's code points.
+    normalize_unicode: bool = False
+    # Wrap each sub-verse quotation segment in seg[@type="quotation"].
+    subverse_quotation_scope: bool = False
+
+
+BATCHES = (
+    Batch("amidah_repetition_s104_s119", gate_role_notes=True, normalize_unicode=True),
+    Batch("qedushta_s120_s137", edition="draft", notes_after_reference=True),
+    Batch("melekh_elyon_s138_s147"),
+    Batch("silluq_s148_s162"),
+    Batch("tzaddiqim_s163_s189"),
+    Batch("teqiot_s190_s223", subverse_quotation_scope=True),
+    Batch("gevurot_to_malkhuyot_s224_s263", subverse_quotation_scope=True),
+    Batch("malkhuyot_to_musaf_close_s264_s312"),
+)
+
+_PB = f"{{{TEI}}}pb"
+_MILESTONE = f"{{{TEI}}}milestone"
+_NOTE = f"{{{TEI}}}note"
+_BLOCKS = {f"{{{TEI}}}p", f"{{{TEI}}}l"}
+ROLE_PREFIX = "urn:x-opensiddur:instruction:role/"
+
+
+def header_factory(edition):
+    """A first-day ``document_factory`` that writes this volume's module header."""
+
+    def document(lang, project, title, urn, *, index=False):
+        if index:
+            raise ValueError("Module headers do not describe an index")
+        root = etree.Element(
+            f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
+        )
+        desc = element(element(root, "teiHeader"), "fileDesc")
+        titles = element(desc, "titleStmt")
+        element(titles, "title", title, type="main")
+        for key, description in [
+            ("trc", "AI-assisted image transcription"),
+            ("mrk", "JLPTEI markup"),
+        ]:
+            responsibility = element(titles, "respStmt")
+            element(responsibility, "resp", description, key=key)
+            element(
+                responsibility,
+                "name",
+                "Codex",
+                ref="urn:x-opensiddur:contributor:opensiddur.org/codex",
+            )
+        element(element(desc, "editionStmt"), "edition", EDITIONS[edition])
+        publication = element(desc, "publicationStmt")
+        element(
+            element(publication, "distributor"),
+            "ref",
+            "Open Siddur Project",
+            target="https://opensiddur.org",
+        )
+        element(publication, "idno", urn + "@" + project, type="urn")
+        element(
+            element(publication, "availability", status="free"),
+            "licence",
+            "Creative Commons Zero (Public Domain Dedication)",
+            target="http://www.creativecommons.org/publicdomain/zero/1.0",
+        )
+        bibl = element(element(desc, "sourceDesc"), "bibl")
+        element(bibl, "ptr", target=f"/{project}/index#day_two_source_bibl")
+        return root, element(element(root, "text"), "body")
+
+    return document
+
+
+def notes_after_reference(root, keep=frozenset()):
+    """Move each reference milestone in front of the notes that open its segment.
+
+    Milestones whose corresp is in ``keep`` stay after their notes.
+    """
+    for milestone in list(root.find(f"{{{TEI}}}text").iter(_MILESTONE)):
+        if not milestone.get("corresp") or milestone.get("corresp") in keep:
+            continue
+        first = None
+        previous = milestone.getprevious()
+        while (
+            previous is not None
+            and previous.tag == _NOTE
+            and not (previous.tail or "").strip()
+        ):
+            first, previous = previous, previous.getprevious()
+        if first is None:
+            continue
+        # The milestone takes the (blank) tail of the last note; the last note
+        # takes the milestone's, so the words after it stay where they were.
+        last = milestone.getprevious()
+        last.tail, milestone.tail = milestone.tail, last.tail
+        first.addprevious(milestone)
+
+
+def _is_whole_chapter(milestone):
+    """A chapter milestone that names a whole Biblical chapter, not a quotation's context."""
+    corresp = milestone.get("corresp", "")
+    return (
+        milestone.get("unit") == "chapter"
+        and ":bible:" in corresp
+        and corresp.rsplit(":", 1)[-1].count("/") == 1
+    )
+
+
+def page_context_breaks(root, inner_parts=frozenset()):
+    """Repeat the current page after every reference milestone that starts a unit.
+
+    A transclusion of a milestone range then opens with the page its words are
+    on. A milestone already followed by a page break keeps that one, and a whole
+    chapter gets none: its first verse carries it, as an inline quotation's verse
+    leaves it to the named part (``inner_parts``) that follows it.
+    """
+    body = root.find(f"{{{TEI}}}text/{{{TEI}}}body")
+    current = None
+    for node in list(body.iter(_PB, _MILESTONE)):
+        if node.tag == _PB:
+            current = node
+            continue
+        if current is None or not node.get("corresp") or _is_whole_chapter(node):
+            continue
+        following = node.getnext()
+        if following is not None and following.tag == _PB and not node.tail:
+            continue
+        if (
+            following is not None
+            and following.tag == _MILESTONE
+            and following.get("corresp") in inner_parts
+            and not node.tail
+        ):
+            continue
+        repeated = deepcopy(current)
+        # The repeated page starts the unit; only the original falls inside a word.
+        repeated.attrib.pop("break", None)
+        repeated.tail = node.tail
+        node.tail = None
+        node.addnext(repeated)
+
+
+def _remove(node):
+    """Remove ``node``, keeping its tail where it was."""
+    parent, previous = node.getparent(), node.getprevious()
+    if previous is not None:
+        previous.tail = (previous.tail or "") + (node.tail or "")
+    else:
+        parent.text = (parent.text or "") + (node.tail or "")
+    parent.remove(node)
+
+
+def _next_milestone(milestone):
+    """The milestone right after ``milestone`` with no words between them, if any.
+
+    That is its next sibling, or, when it ends its block, the first child of the
+    next block of the same kind.
+    """
+    if (milestone.tail or "").strip():
+        return None
+    following = milestone.getnext()
+    if following is not None:
+        return following if following.tag == _MILESTONE else None
+    block = milestone.getparent()
+    following = block.getnext()
+    if (
+        block.tag not in _BLOCKS
+        or following is None
+        or following.tag != block.tag
+        or (following.text or "").strip()
+        or not len(following)
+    ):
+        return None
+    return following[0] if following[0].tag == _MILESTONE else None
+
+
+def join_chapters(root):
+    """Keep one chapter milestone open across consecutive quotations of the same chapter.
+
+    Day one closes a quotation's chapter at its end and opens it again for the
+    next; this volume keeps it open until the chapter changes. The page
+    repeated after the removed opening stays.
+    """
+    body = root.find(f"{{{TEI}}}text/{{{TEI}}}body")
+    open_chapter = None
+    for milestone in list(body.iter(_MILESTONE)):
+        if milestone.get("unit") != "chapter" or milestone.getparent() is None:
+            continue
+        if milestone.get("corresp"):
+            open_chapter = milestone.get("corresp")
+            continue
+        start = _next_milestone(milestone)
+        if (
+            start is not None
+            and start.get("unit") == "chapter"
+            and start.get("corresp") == open_chapter
+        ):
+            _remove(milestone)
+            _remove(start)
+
+
+def instruction_paragraphs(root, lang):
+    """Make each paragraph of an instruction-only unit one instruction note."""
+    div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
+    for paragraph in div.iter(f"{{{TEI}}}p"):
+        note = etree.Element(_NOTE, type="instruction")
+        note.set(XML + "lang", lang)
+        note.text, paragraph.text = paragraph.text, None
+        for child in list(paragraph):
+            note.append(child)
+        paragraph.append(note)
+
+
+def gate_role_notes(root, stem):
+    """Put each speaker label behind the performance-rubrics paratext setting."""
+    notes = [
+        note
+        for note in root.find(f"{{{TEI}}}text").iter(_NOTE)
+        if note.get("corresp", note.get("ana", "")).startswith(ROLE_PREFIX)
+    ]
+    for number, note in enumerate(notes, 1):
+        identifier = f"{stem}_source_role_{number}"
+        gate = etree.Element(f"{{{J}}}conditional")
+        gate.set(XML + "id", identifier)
+        structure = etree.SubElement(gate, f"{{{TEI}}}fs", type="opensiddur:paratext")
+        feature = etree.SubElement(structure, f"{{{TEI}}}f", name="performance-rubrics")
+        etree.SubElement(feature, f"{{{TEI}}}binary", value="true")
+        note.addprevious(gate)
+        end = etree.Element(f"{{{J}}}endConditional", target="#" + identifier)
+        end.tail, note.tail = note.tail, None
+        note.addnext(end)
+
+
+def notes_standoff(root):
+    """The document's standOff for notes, made before its text if it has none."""
+    standoff = root.find(f'{{{TEI}}}standOff[@type="notes"]')
+    if standoff is None:
+        standoff = etree.Element(f"{{{TEI}}}standOff", type="notes")
+        root.find(f"{{{TEI}}}text").addprevious(standoff)
+    return standoff
+
+
+def printed_variant_notes(root, unit, lang):
+    """Anchor each printed variant ("(נ״א …)") and give it a commentary note.
+
+    A fragment's ``variant_note`` names the siglum and the alternative wording
+    of the alternatives it prints; the note is set at the anchor before them.
+    """
+    variants = [
+        fragment
+        for segment in unit["languages"][lang]
+        for fragment in segment["fragments"]
+        if fragment.get("variant_note")
+    ]
+    if not variants:
+        return
+    if len(variants) > 1:
+        raise ValueError(f"{unit['stem']}: one printed variant per unit is supported")
+    variant = variants[0]["variant_note"]
+    readings = [
+        reading if isinstance(reading, str) else reading["text"]
+        for reading in variants[0]["alternatives"][0]["readings"]
+    ]
+    choices = [
+        choice
+        for choice in root.find(f"{{{TEI}}}text").iter(f"{{{TEI}}}choice")
+        if ["".join(option.itertext()) for option in choice] == readings
+    ]
+    if len(choices) != 1:
+        raise ValueError(f"{unit['stem']}: printed variant must match one choice")
+    identifier = unit["stem"] + "_printed_variant"
+    anchor = etree.Element(f"{{{TEI}}}anchor")
+    anchor.set(XML + "id", identifier)
+    choices[0].addprevious(anchor)
+    note = element(
+        notes_standoff(root), "note", type="commentary", target="#" + identifier
+    )
+    paragraph = element(note, "p")
+    if variant["siglum"]:
+        choice = element(paragraph, "choice")
+        element(choice, "abbr", variant["siglum"])
+        element(choice, "expan", "נוסח אחר")
+        choice.tail = " " + variant["alternative"]
+    else:
+        paragraph.text = variant["alternative"]
+
+
+SIGLA = {"נ״א": "נוסח אחר", "כ״א": "כתיב אחר"}
+
+
+_WORD = re.compile(r"[\w\u0591-\u05c7]")
+
+
+def _text_position(root, text, what):
+    """The one (node, attribute, offset) in the body where ``text`` occurs.
+
+    A match must not begin or end inside a word.
+    """
+    matches = []
+    for node in root.find(f"{{{TEI}}}text").iter():
+        if not isinstance(node.tag, str):
+            continue
+        for attribute in ("text", "tail"):
+            value = getattr(node, attribute) or ""
+            for found in re.finditer(re.escape(text), value):
+                start, end = found.start(), found.end()
+                inside = (
+                    start > 0 and _WORD.match(text[0]) and _WORD.match(value[start - 1])
+                ) or (
+                    end < len(value)
+                    and _WORD.match(text[-1])
+                    and _WORD.match(value[end])
+                )
+                if not inside:
+                    matches.append((node, attribute, start))
+    if len(matches) != 1:
+        raise ValueError(f"{what}: {len(matches)} places match {text!r}")
+    return matches[0]
+
+
+def _replace_text(node, attribute, start, end, new):
+    value = getattr(node, attribute)
+    new.tail = value[end:]
+    setattr(node, attribute, value[:start])
+    if attribute == "text":
+        node.insert(0, new)
+    else:
+        node.addnext(new)
+
+
+def _annotation(root, target, lang, scan, siglum=None, text=""):
+    note = element(notes_standoff(root), "note", type="annotation", target="#" + target)
+    note.set(XML + "lang", lang)
+    note.set("facs", page_image_url(IDENTIFIER, scan - 1, size=""))
+    paragraph = element(note, "p")
+    if siglum:
+        choice = element(paragraph, "choice")
+        element(choice, "abbr", siglum)
+        element(choice, "expan", SIGLA[siglum])
+        choice.tail = " " + text
+    else:
+        paragraph.text = text
+
+
+def apparatus_notes(root, unit, lang, variant_annotations=()):
+    """Annotate printed variants and glosses at their place in the text.
+
+    A fragment's ``continuation_apparatus`` [printed, alternate, siglum] is
+    replaced by an anchor; its ``post_render_variants`` [printed, reading,
+    alternate, siglum] become a choice of the two; its ``glosses`` (word →
+    gloss) anchor after the word. These are numbered in one sequence. The
+    batch's ``variant_annotations`` annotate a choice the alternatives made.
+    """
+    stem, number = unit["stem"], 0
+    for segment in unit["languages"][lang]:
+        for fragment in segment["fragments"]:
+            scan = int(fragment["scan"][1:])
+            if fragment.get("continuation_apparatus"):
+                printed, alternate, siglum = fragment["continuation_apparatus"]
+                number += 1
+                identifier = f"{stem}_variant_opening"
+                if root.xpath("//*[@xml:id=$id]", id=identifier):
+                    raise ValueError(f"{stem}: one continuation apparatus per unit")
+                node, attribute, start = _text_position(root, printed + " ", stem)
+                anchor = etree.Element(f"{{{TEI}}}anchor")
+                anchor.set(XML + "id", identifier)
+                _replace_text(node, attribute, start, start + len(printed) + 1, anchor)
+                _annotation(root, identifier, lang, scan, siglum, alternate)
+            for printed, reading, alternate, siglum in fragment.get(
+                "post_render_variants", []
+            ):
+                number += 1
+                identifier = f"{stem}_variant_extra_{number}"
+                node, attribute, start = _text_position(root, printed, stem)
+                choice = etree.Element(f"{{{TEI}}}choice")
+                choice.set(XML + "id", identifier)
+                element(choice, "j:option", reading)
+                element(choice, "j:option", alternate)
+                _replace_text(node, attribute, start, start + len(printed), choice)
+                _annotation(root, identifier, lang, scan, siglum, alternate)
+            for word, gloss in fragment.get("glosses", {}).items():
+                number += 1
+                identifier = f"{stem}_gloss_{number}"
+                node, attribute, start = _text_position(root, word, stem)
+                anchor = etree.Element(f"{{{TEI}}}anchor")
+                anchor.set(XML + "id", identifier)
+                end = start + len(word)
+                _replace_text(node, attribute, end, end, anchor)
+                _annotation(root, identifier, lang, scan, text=gloss)
+    for annotation in variant_annotations:
+        if annotation["stem"] != stem or annotation["language"] != lang:
+            continue
+        if not root.xpath("//*[@xml:id=$id]", id=annotation["variant_id"]):
+            raise ValueError(f"{stem}: no variant {annotation['variant_id']}")
+        _annotation(
+            root,
+            annotation["variant_id"],
+            lang,
+            annotation["scan"],
+            annotation["siglum"],
+            annotation["alternate"],
+        )
+
+
+def inline_anchors(root, unit, lang):
+    """Anchor each ``inline_anchors`` entry right after its ``before`` text."""
+    for spec in unit.get("inline_anchors", {}).get(lang, []):
+        node, attribute, start = _text_position(root, spec["before"], unit["stem"])
+        anchor = etree.Element(f"{{{TEI}}}anchor")
+        anchor.set(XML + "id", spec["id"])
+        end = start + len(spec["before"])
+        _replace_text(node, attribute, end, end, anchor)
+
+
+def role_labels(root, unit, lang):
+    """Set each printed speaker label right after its segment's reference milestone.
+
+    A ``role_labels`` entry names the segment (``corresp``), the label's
+    ``text`` and ``language``, its ``role`` and the ``scan`` it is printed on.
+    """
+    for label in unit.get("role_labels", {}).get(lang, []):
+        milestones = [
+            milestone
+            for milestone in root.find(f"{{{TEI}}}text").iter(_MILESTONE)
+            if milestone.get("corresp") == label["corresp"]
+        ]
+        if len(milestones) != 1:
+            raise ValueError(f"{unit['stem']}: role label needs one {label['corresp']}")
+        note = etree.Element(_NOTE, type="description")
+        note.set(XML + "lang", lang)
+        note.set(
+            "facs", page_image_url(IDENTIFIER, int(label["scan"][1:]) - 1, size="")
+        )
+        note.set("ana", ROLE_PREFIX + label["role"])
+        if label["language"] == lang:
+            note.text = label["text"]
+        else:
+            foreign = element(note, "foreign", label["text"])
+            foreign.set(XML + "lang", label["language"])
+        milestone = milestones[0]
+        note.tail, milestone.tail = " " + (milestone.tail or ""), None
+        milestone.addnext(note)
+
+
+def day_labels(root, unit, lang):
+    """Set each embedded day label first in the paragraph of segment ``at``."""
+    labels = unit.get("draft_embedded_day_labels", [])
+    if not labels:
+        return
+    segments = unit["languages"][lang]
+    numbers = sorted({segment["paragraph"] for segment in segments})
+    paragraphs = root.findall(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div/{{{TEI}}}p")
+    if len(paragraphs) != len(numbers):
+        raise ValueError(f"{unit['stem']}: day labels need one paragraph per segment")
+    for label in labels:
+        paragraph = paragraphs[numbers.index(segments[label["at"]]["paragraph"])]
+        note = etree.Element(_NOTE, type="description")
+        note.text = label["text"]
+        note.tail, paragraph.text = paragraph.text, None
+        paragraph.insert(0, note)
+
+
+def apparatus_note(root, unit, lang):
+    """Annotate the unit's ``apparatus_note`` variant, in a standOff after the text.
+
+    The note is on the Hebrew witness, the only one that prints the siglum.
+    """
+    note = unit.get("apparatus_note")
+    if not note or lang != "he":
+        return
+    if not root.xpath("//*[@xml:id=$id]", id=note["id"]):
+        raise ValueError(f"{unit['stem']}: no variant {note['id']}")
+    standoff = etree.SubElement(root, f"{{{TEI}}}standOff", type="notes")
+    annotation = element(standoff, "note", type="annotation", target="#" + note["id"])
+    annotation.set(XML + "lang", lang)
+    paragraph = element(annotation, "p")
+    choice = element(paragraph, "choice")
+    element(choice, "abbr", note["siglum"])
+    element(choice, "expan", SIGLA[note["siglum"]])
+    choice.tail = " " + note["text"]
+
+
+def source_corrections(built, units, corrections):
+    """``apply_corrections`` entries for corrections that name a scan, not a file.
+
+    Each is found in the one unit and language whose fragments on that scan
+    contain the misprint.
+    """
+    specs = []
+    for number, correction in enumerate(corrections):
+        scan = f"s{correction['scan']}"
+        files = [
+            f"{PROJECTS[lang]}/{unit['stem']}.xml"
+            for unit in units
+            for lang, segments in unit["languages"].items()
+            if any(
+                fragment["scan"] == scan and correction["sic"] in fragment["text"]
+                for segment in segments
+                for fragment in segment["fragments"]
+            )
+        ]
+        if len(files) != 1 or files[0] not in built:
+            raise ValueError(f"Correction on {scan} must match one module: {files}")
+        specs.append(
+            {
+                "id": f"{scan}_{number}",
+                "file": files[0],
+                "sic": correction["sic"],
+                "corr": correction["corr"],
+            }
+        )
+    return specs
+
+
+def module_document(
+    unit,
+    lang,
+    *,
+    edition="source",
+    role_gates=False,
+    reference_first=False,
+    subverse_scope=False,
+    variant_annotations=(),
+):
+    """One language of one unit, in this volume's module conventions."""
+    unit = dict(unit, opening_page={**unit.get("opening_page", {}), lang: True})
+    if subverse_scope:
+        unit["languages"] = {
+            **unit["languages"],
+            lang: [
+                dict(segment, quotation_scope=True)
+                if segment.get("source_reference_part")
+                else segment
+                for segment in unit["languages"][lang]
+            ],
+        }
+    root = unit_document(
+        unit,
+        lang,
+        projects=PROJECTS,
+        identifier=IDENTIFIER,
+        document_factory=header_factory(edition),
+    )
+    if unit.get("instruction_only"):
+        instruction_paragraphs(root, lang)
+    printed_variant_notes(root, unit, lang)
+    apparatus_notes(root, unit, lang, variant_annotations)
+    if reference_first:
+        notes_after_reference(
+            root,
+            frozenset(
+                segment["corresp"]
+                for segment in unit["languages"][lang]
+                if segment.get("notes_before_reference")
+            ),
+        )
+    page_context_breaks(
+        root,
+        frozenset(
+            quotation["exact_verse_part"]["corresp"]
+            for segment in unit["languages"][lang]
+            for fragment in segment["fragments"]
+            for quotation in fragment.get("quotations", [])
+            if quotation.get("exact_verse_part")
+        ),
+    )
+    join_chapters(root)
+    role_labels(root, unit, lang)
+    inline_anchors(root, unit, lang)
+    day_labels(root, unit, lang)
+    apparatus_note(root, unit, lang)
+    if role_gates:
+        gate_role_notes(root, unit["stem"])
+    return root
+
+
+def recipe_units(recipe):
+    return recipe.get("units", recipe.get("assembly", []))
+
+
+def documents(source, project_directory, batches=BATCHES):
+    """(batch, path, root) for every module the recipes of ``batches`` describe."""
+    seen = set()
+    for batch in batches:
+        recipe = json.loads(
+            (source / "batches" / batch.directory / "production_recipe.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        built = {}
+        for unit in recipe_units(recipe):
+            for lang, project in PROJECTS.items():
+                if not unit.get("languages", {}).get(lang):
+                    continue
+                path = project_directory / project / (unit["stem"] + ".xml")
+                if path in seen:
+                    raise ValueError(f"Two units write {path}")
+                seen.add(path)
+                built[f"{project}/{unit['stem']}.xml"] = (
+                    path,
+                    module_document(
+                        unit,
+                        lang,
+                        edition=batch.edition,
+                        role_gates=batch.gate_role_notes,
+                        reference_first=batch.notes_after_reference,
+                        subverse_scope=batch.subverse_quotation_scope,
+                        variant_annotations=recipe.get("variant_annotations", []),
+                    ),
+                )
+        apply_corrections(
+            {key: root for key, (_, root) in built.items()},
+            recipe.get("corrections", [])
+            + source_corrections(
+                built, recipe_units(recipe), recipe.get("source_corrections", [])
+            ),
+        )
+        for path, root in built.values():
+            yield batch, path, root
+
+
+def canonical(xml):
+    """C14N of serialized XML, ignoring whitespace-only text between elements."""
+    parser = etree.XMLParser(remove_blank_text=True)
+    root = etree.fromstring(xml.encode("utf-8"), parser)
+    return etree.tostring(root, method="c14n2").decode("utf-8")
+
+
+def without_divine_names(xml):
+    """The same XML with every ``j:divineName`` unwrapped into its text.
+
+    Issue #391 adds names throughout; comparing without them separates that
+    change from every other difference. Pretty-printing replaces the space
+    between two adjacent names with a line break, so runs of whitespace that
+    contain one are compared as a single space.
+    """
+    root = etree.fromstring(xml.encode("utf-8"))
+    etree.strip_tags(root, f"{{{J}}}divineName")
+    for node in root.iter():
+        for attribute in ("text", "tail"):
+            value = getattr(node, attribute)
+            if value and "\n" in value and value.strip():
+                setattr(node, attribute, re.sub(r"\s*\n\s*", " ", value))
+    return etree.tostring(root, encoding="unicode")
+
+
+def compare(built, committed):
+    """'equal', 'divine-names' (equal once names are unwrapped) or 'differs'."""
+    if canonical(built) == canonical(committed):
+        return "equal"
+    if canonical(without_divine_names(built)) == canonical(
+        without_divine_names(committed)
+    ):
+        return "divine-names"
+    return "differs"
+
+
+def pretty_lines(xml):
+    parser = etree.XMLParser(remove_blank_text=True)
+    root = etree.fromstring(xml.encode("utf-8"), parser)
+    etree.indent(root)
+    return etree.tostring(root, encoding="unicode").splitlines(keepends=True)
+
+
+def check(source, project_directory, batches=BATCHES, *, show_diff=False):
+    """Compare every generated module with its committed file; return the counts."""
+    counts = {}
+    for batch, path, root in documents(source, project_directory, batches):
+        built = normalized_xml(root, normalize_unicode=batch.normalize_unicode)
+        if not path.exists():
+            status = "missing"
+        else:
+            committed = path.read_text(encoding="utf-8")
+            status = compare(built, committed)
+        counts.setdefault(batch.directory, {}).setdefault(status, 0)
+        counts[batch.directory][status] += 1
+        if status not in ("equal", "divine-names"):
+            print(f"{status}\t{path.relative_to(project_directory)}")
+            if show_diff and status == "differs":
+                print(
+                    "".join(
+                        difflib.unified_diff(
+                            pretty_lines(committed),
+                            pretty_lines(built),
+                            "committed",
+                            "built",
+                            n=1,
+                        )
+                    )
+                )
+    return counts
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
+    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    parser.add_argument(
+        "--batch",
+        action="append",
+        choices=[batch.directory for batch in BATCHES],
+        help="limit to these batches (repeatable); default all",
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing; report modules that differ from the committed files",
+    )
+    mode.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones",
+    )
+    parser.add_argument(
+        "--diff", action="store_true", help="with --check, print each difference"
+    )
+    args = parser.parse_args(argv)
+    if args.diff and not args.check:
+        parser.error("--diff needs --check")
+    source = args.source_root / BOOK
+    batches = [
+        batch for batch in BATCHES if not args.batch or batch.directory in args.batch
+    ]
+    if args.check:
+        counts = check(source, args.project_directory, batches, show_diff=args.diff)
+        for directory, statuses in counts.items():
+            print(directory, statuses)
+        return (
+            0
+            if all(
+                set(statuses) <= {"equal", "divine-names"}
+                for statuses in counts.values()
+            )
+            else 1
+        )
+    targets, normalized = [], set()
+    for batch, path, root in documents(source, args.project_directory, batches):
+        targets.append((path, root))
+        if batch.normalize_unicode:
+            normalized.add(path)
+    try:
+        written = write_documents(
+            targets,
+            validator=validate,
+            overwrite=args.overwrite,
+            normalize_unicode=normalized.__contains__,
+        )
+    except WouldChangeExisting as refusal:
+        print(f"Nothing written: {refusal}", file=sys.stderr)
+        return 1
+    for path in written:
+        print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
