@@ -214,6 +214,37 @@ or division closing tag is not a milestone terminator. Preserve the former
 wrapper's scope when converting existing encodings, and verify resolved URN
 ranges as well as parallel rendering.
 
+#### A unit that is a whole paragraph or stanza
+
+When the scope of a unit of the book's own structure (a stanza, prayer part, petition…) is
+exactly one block — all of a `tei:p`, `tei:ab`, `tei:lg` or `tei:l` and nothing more, by the
+scope rules above — put its milestones *outside* the block: the start milestone before the
+opening tag, the terminator after the closing tag (or nothing, when the milestone that ends the
+scope comes right after the block). A page break that opens the block goes before the
+milestone. A unit whose scope is ended inside the block — by another milestone of its unit, of
+a unit that contains it, or (for units outside the containment table) of a URN no deeper than
+its own — is not the whole block, and stays inside it.
+
+```xml
+<tei:pb n="709"/>
+<tei:milestone unit="stanza" corresp="urn:x-opensiddur:text:poem:maoz_tzur/1"/>
+<tei:lg><tei:l>מָעוֹז צוּר יְשׁוּעָתִי</tei:l>…</tei:lg>
+<tei:milestone unit="stanza"/>
+```
+
+A transclusion copies the range between the milestones. With the milestones inside the block,
+the range has the block's words but not the block itself, so a transcluded stanza arrives as
+loose lines and a transcluded paragraph as loose text, run into whatever precedes and follows
+them. With the milestones outside, the block is in the range and is set as a stanza or a
+paragraph wherever it is transcluded.
+
+This is a convention for whole-block units, not a restriction: a milestone inside a block is
+valid, and a unit that starts or ends partway through a block keeps its milestones where it
+starts and ends. A text's reference systems — verses and chapters, mishnayot, reading
+divisions — are independent of its paragraphing and may cross blocks, so their milestones stay
+where they are even when one unit happens to fill a paragraph. Importers apply the convention
+when they write a file (`opensiddur/importer/util/block_milestones.py`).
+
 A `tei:seg` remains appropriate for a bounded quotation carrying `source`, a
 language change, or other inline semantics. If that passage also needs a
 correspondence, normally place its milestone before the semantic span. A short quotation
