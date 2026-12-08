@@ -169,38 +169,7 @@ class TestPesuqeiWriteGuards(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Unsafe"):
                 project_path(Path("/tmp/projects"), path)
 
-    def test_existing_targets_must_be_unchanged_baselines_or_identical_outputs(self):
-        import hashlib
-        import tempfile
-        from pathlib import Path
-
-        from opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei import (
-            verify_existing_outputs,
-        )
-        from opensiddur.importer.scan.authoring import normalized_xml
-
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            path = base / "example/text.xml"
-            path.parent.mkdir()
-            root = etree.fromstring(
-                f'<tei:div xmlns:tei="{NS["tei"]}">New words</tei:div>'
-            )
-            docs = [("example/text.xml", root)]
-            path.write_text("Accepted old template", encoding="utf-8")
-            template = {
-                "path": "example/text.xml",
-                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            }
-            verify_existing_outputs(base, docs, [template])
-            path.write_text(normalized_xml(root), encoding="utf-8")
-            verify_existing_outputs(base, docs, [template])
-            path.write_text("A subsequent accepted edit", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "unreviewed changes"):
-                verify_existing_outputs(base, docs, [template])
-
-    def test_only_reviewed_edition_parallel_profiles_can_supply_english(self):
-        import hashlib
+    def test_only_edition_parallel_profiles_can_supply_english(self):
         import tempfile
         from pathlib import Path
 
@@ -213,7 +182,6 @@ class TestPesuqeiWriteGuards(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            hashes = {}
             for relative in (
                 PROJECTS["he"] + "/documentary_parallel.yaml",
                 EXPANDED + "/second_day_morning.yaml",
@@ -224,19 +192,15 @@ class TestPesuqeiWriteGuards(unittest.TestCase):
                     yaml.safe_dump({"parallel": {"projects": [PROJECTS["en"]]}}),
                     encoding="utf-8",
                 )
-                hashes[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
-            require_edition_parallel_profiles(base, hashes)
+            require_edition_parallel_profiles(base)
             path.write_text(
                 yaml.safe_dump(
                     {"parallel": {"projects": [PROJECTS["en"], "unprinted_english"]}}
                 ),
                 encoding="utf-8",
             )
-            with self.assertRaisesRegex(ValueError, "profile changed"):
-                require_edition_parallel_profiles(base, hashes)
-            hashes[relative] = hashlib.sha256(path.read_bytes()).hexdigest()
             with self.assertRaisesRegex(ValueError, "missing translations"):
-                require_edition_parallel_profiles(base, hashes)
+                require_edition_parallel_profiles(base)
 
 
 class TestRepeatedVerseCompilation(unittest.TestCase):
@@ -308,8 +272,6 @@ class TestRepeatedVerseCompilation(unittest.TestCase):
 
 class TestPesuqeiRecipeAssembly(unittest.TestCase):
     def fixture(self):
-        import hashlib
-
         from opensiddur.importer.marmorstein_rosh_hashanah_2 import EXPANDED
 
         unit = {
@@ -383,8 +345,6 @@ class TestPesuqeiRecipeAssembly(unittest.TestCase):
                 {
                     "path": path,
                     "xml": xml,
-                    "sha256": hashlib.sha256(xml.encode("utf-8")).hexdigest(),
-                    "baseline_commit": "a" * 40,
                 }
             )
         return recipe, {u["stem"]: u for u in (unit, repeat)}
@@ -418,54 +378,22 @@ class TestPesuqeiRecipeAssembly(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "guardable English"):
             build_documents(recipe, units)
 
-    def test_duplicate_order_stale_templates_and_protected_targets_are_rejected(self):
+    def test_duplicate_order_and_protected_targets_are_rejected(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei import (
             build_documents,
         )
 
-        for failure in ("order", "template", "protected"):
+        for failure in ("order", "protected"):
             with self.subTest(failure=failure):
                 recipe, units = self.fixture()
                 if failure == "order":
                     recipe["order"].append(dict(recipe["order"][0]))
-                elif failure == "template":
-                    recipe["spine_templates"][0]["xml"] += " "
                 else:
                     recipe["protected_files"][PROJECTS["he"] + "/example_words.xml"] = (
                         "protected"
                     )
                 with self.assertRaises(ValueError):
                     build_documents(recipe, units)
-
-    def test_unreviewed_structure_cannot_reach_project_writes(self):
-        import json
-        import tempfile
-        from pathlib import Path
-        from unittest.mock import patch
-
-        from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK
-        from opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei import BATCH, main
-
-        with tempfile.TemporaryDirectory() as tmp:
-            batch = Path(tmp) / BOOK / "batches" / BATCH
-            batch.mkdir(parents=True)
-            (batch / "pesuqei_units.json").write_text("{}", encoding="utf-8")
-            (batch / "recipe_approval.json").write_text(
-                json.dumps({"status": "pending"}), encoding="utf-8"
-            )
-            with patch(
-                "opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei.write_documents"
-            ) as write:
-                with self.assertRaisesRegex(ValueError, "independent review"):
-                    main(
-                        [
-                            "--source-root",
-                            tmp,
-                            "--project-directory",
-                            str(Path(tmp) / "projects"),
-                        ]
-                    )
-                write.assert_not_called()
 
     def test_generated_documentary_and_expanded_nested_scopes_compile(self):
         import tempfile
@@ -644,8 +572,6 @@ class TestPesuqeiRecipeAssembly(unittest.TestCase):
                 reject_existing_repeat_providers(base, [], recipe["order"])
 
     def test_containing_scope_and_wrong_language_template_fail_closed(self):
-        import hashlib
-
         from opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei import (
             build_documents,
         )
@@ -658,7 +584,6 @@ class TestPesuqeiRecipeAssembly(unittest.TestCase):
         recipe, units = self.fixture()
         template = recipe["spine_templates"][0]
         template["xml"] = template["xml"].replace('xml:lang="he"', 'xml:lang="en"')
-        template["sha256"] = hashlib.sha256(template["xml"].encode()).hexdigest()
         with self.assertRaisesRegex(ValueError, "language/publication"):
             build_documents(recipe, units)
 

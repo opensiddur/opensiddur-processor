@@ -20,16 +20,13 @@ from opensiddur.exporter.refdb import find_end_of_mapping
 from opensiddur.importer.marmorstein_rosh_hashanah_1 import EXPANDED, PROJECTS, profile
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
     build,
-    unit_review_text,
     words,
 )
 from opensiddur.importer.marmorstein_rosh_hashanah_1.download import (
     download,
     regenerate,
 )
-from opensiddur.importer.marmorstein_rosh_hashanah_1.verify import report
 from opensiddur.importer.scan.authoring import printed_text
-from opensiddur.importer.scan.review import reading_hash, review
 from opensiddur.importer.util.internet_archive import write_if_changed
 
 T = "{http://www.tei-c.org/ns/1.0}"
@@ -168,7 +165,7 @@ class EditionWiringTest(unittest.TestCase):
                     {"unit": "first"},
                 ]
                 self.save("readings", self.readings)
-                self.generate(draft=True)
+                self.generate()
                 tree = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
                 notice = next(
                     n
@@ -182,10 +179,6 @@ class EditionWiringTest(unittest.TestCase):
                 self.assertEqual(marker.get("facs"), notice.get("facs"))
 
     def test_continuing_rubric_retains_one_note_and_both_scan_boundaries(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            instruction_review_text,
-        )
-
         instruction = {
             "scan": "s12",
             "printed_page": "a",
@@ -201,7 +194,7 @@ class EditionWiringTest(unittest.TestCase):
         self.readings["documentary_instructions"] = {"notice": instruction}
         self.readings["source_order"] = [{"instruction": "notice"}, {"unit": "first"}]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         tree = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         note = next(
             n
@@ -213,81 +206,10 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIsNotNone(marker)
         self.assertIsNone(marker.get("n"))
         self.assertTrue(marker.get("facs").endswith("/page/n12.jpg"))
-        before = instruction_review_text(instruction)
-        instruction["source_pages"][1]["printed_page"] = "changed"
-        self.assertNotEqual(before, instruction_review_text(instruction))
         instruction["source_pages"][1]["text"] = "different words"
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "exactly preserve"):
-            self.generate(draft=True)
-
-    def test_continuing_instruction_requires_review_on_both_source_pages(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            instruction_review_text,
-        )
-
-        instruction = {
-            "scan": "s12",
-            "printed_page": "a",
-            "page_start": True,
-            "language": "he",
-            "witnesses": ["he"],
-            "text": "Example crosses the page",
-            "source_pages": [
-                {"scan": "s12", "printed_page": "a", "text": "Example crosses"},
-                {"scan": "s13", "printed_page": None, "text": "the page"},
-            ],
-        }
-        self.readings["documentary_instructions"] = {"notice": instruction}
-        self.save("readings", self.readings)
-        self.save(
-            "pages",
-            {"pages": [{"scan_page": n, "evidence": "image"} for n in (12, 13)]},
-        )
-        (self.source / "independent").mkdir()
-        (self.source / "independent" / "reading.json").write_text(
-            json.dumps(
-                {"reviewer": "second", "pages": [{"scan": "s12"}, {"scan": "s13"}]}
-            )
-        )
-        self.save(
-            "page_completion",
-            {
-                "s" + str(n): {
-                    "status": "complete",
-                    "evidence": "image",
-                    "independent_model": "second",
-                    "reading_keys": ["instruction/notice"],
-                }
-                for n in (12, 13)
-            },
-        )
-        self.save("reviews", {})
-        self.assertEqual(
-            report(self.source)["leaves_fully_transcribed_and_reviewed"], 0
-        )
-        self.save(
-            "reviews",
-            {
-                "instruction/notice": {
-                    "complete": True,
-                    "primary_model": "first",
-                    "independent_model": "second",
-                    "primary_sha256": "primary",
-                    "independent_sha256": "secondary",
-                    "evidence": "reading.json",
-                    "final_sha256": reading_hash(instruction_review_text(instruction)),
-                }
-            },
-        )
-        self.assertEqual(
-            report(self.source)["leaves_fully_transcribed_and_reviewed"], 2
-        )
-        instruction["source_pages"][1]["printed_page"] = "different"
-        self.save("readings", self.readings)
-        self.assertEqual(
-            report(self.source)["leaves_fully_transcribed_and_reviewed"], 0
-        )
+            self.generate()
 
     def test_paginated_instruction_rejects_untracked_or_inconsistent_pages(self):
         from copy import deepcopy
@@ -326,7 +248,7 @@ class EditionWiringTest(unittest.TestCase):
         stale = self.projects / PROJECTS["en"] / "second.xml"
         stale.parent.mkdir(parents=True)
         stale.write_text("An obsolete translation must not survive regeneration.")
-        self.generate(draft=True)
+        self.generate()
         self.assertFalse((self.projects / PROJECTS["en"] / "second.xml").exists())
         primary = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         pages = primary.findall(".//" + T + "pb")
@@ -361,7 +283,7 @@ class EditionWiringTest(unittest.TestCase):
             {"unit": "first"},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / EXPANDED / "index.xml"))
         notes = root.findall(".//" + T + "body//" + T + 'note[@type="instruction"]')
         self.assertEqual(len(notes), 1)
@@ -387,7 +309,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / EXPANDED / "index.xml"))
         note = root.find(".//" + T + "body//" + T + "note")
         self.assertEqual(note.get("type"), "instruction")
@@ -397,7 +319,7 @@ class EditionWiringTest(unittest.TestCase):
     def test_mid_page_direction_keeps_its_link_without_an_extra_page_break(self):
         self.readings["navigation"]["return"]["page_start"] = False
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         index = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         self.assertFalse(index.findall(".//" + T + "body//" + T + "pb"))
         link = index.find(".//" + T + 'ref[@type="page"]')
@@ -454,61 +376,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertTrue(page.get("facs").endswith("/page/n12.jpg"))
         self.assertFalse("".join(english.itertext()))
 
-    def test_unreviewed_or_stale_text_cannot_replace_a_reviewed_build(self):
-        with self.assertRaisesRegex(ValueError, "review pending"):
-            self.generate()
-        speaker = {"abbr": "קו״ח", "expan": "קהל וחזן"}
-        self.readings["units"][0]["languages"]["he"][0]["speaker"] = speaker
-        self.save("readings", self.readings)
-        reviews = {}
-
-        def accepted(text):
-            entry = review(
-                text,
-                text,
-                primary_model="first-reader",
-                independent_model="second-reader",
-                evidence="scan",
-            )
-            entry["final_sha256"] = reading_hash(text)
-            return entry
-
-        for unit in self.readings["units"]:
-            for lang in unit["languages"]:
-                reviews[unit["stem"] + "/" + lang] = accepted(
-                    unit_review_text(unit, lang)
-                )
-        for lang in ("he", "en"):
-            reviews["navigation/return/" + lang] = accepted("Read page 7.")
-        self.save("reviews", reviews)
-        self.generate()
-        path = self.projects / PROJECTS["he"] / "first.xml"
-        before = path.read_bytes()
-        note = etree.parse(str(path)).find(".//" + T + 'note[@type="description"]')
-        self.assertEqual(
-            note.get("corresp"),
-            "urn:x-opensiddur:instruction:role/reader_and_congregation",
-        )
-        self.readings["units"][0]["languages"]["he"][0]["fragments"][0]["text"] = (
-            "changed"
-        )
-        self.save("readings", self.readings)
-        with self.assertRaisesRegex(ValueError, "stale"):
-            self.generate()
-        self.assertEqual(path.read_bytes(), before)
-        self.readings["units"][0]["languages"]["he"][0]["fragments"][0]["text"] = (
-            "אב יי"
-        )
-        for field, changed in [("abbr", "קו׳"), ("expan", "קהל")]:
-            with self.subTest(field=field):
-                original = speaker[field]
-                speaker[field] = changed
-                self.save("readings", self.readings)
-                with self.assertRaisesRegex(ValueError, "stale"):
-                    self.generate()
-                self.assertEqual(path.read_bytes(), before)
-                speaker[field] = original
-
     def test_unknown_speaker_expansion_fails_even_in_draft(self):
         self.readings["units"][0]["languages"]["he"][0]["speaker"] = {
             "abbr": "x",
@@ -516,23 +383,20 @@ class EditionWiringTest(unittest.TestCase):
         }
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "Unknown speaker expansion: unknown"):
-            self.generate(draft=True)
+            self.generate()
 
-    def test_a_literal_speaker_label_keeps_its_language_and_reviewed_role(self):
+    def test_a_literal_speaker_label_keeps_its_language_and_role(self):
         unit = self.readings["units"][0]
         speaker = {"label": "פֿאָרבעטער:", "language": "yi", "role": "reader"}
         unit["languages"]["he"][0]["speaker"] = speaker
-        original = unit_review_text(unit, "he")
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         note = root.find(".//" + T + 'note[@type="description"]')
         self.assertEqual(note.get("{http://www.w3.org/XML/1998/namespace}lang"), "yi")
         self.assertEqual(note.text, speaker["label"])
         self.assertTrue(note.get("corresp").endswith("/reader"))
         self.assertIsNone(note.find(T + "choice"))
-        speaker["role"] = "congregation"
-        self.assertNotEqual(unit_review_text(unit, "he"), original)
 
     def test_quoted_scripture_keeps_both_scopes_across_a_page_boundary(self):
         verse = "urn:x-opensiddur:text:bible:exodus/15/11"
@@ -553,7 +417,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         ns = {"t": T[1:-1], "tei": T[1:-1]}
         self.assertEqual(
@@ -597,7 +461,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         ns = {"t": T[1:-1]}
         self.assertEqual(
@@ -636,7 +500,7 @@ class EditionWiringTest(unittest.TestCase):
             ]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         note = root.find(".//" + T + "standOff/" + T + "note")
         self.assertEqual(note.get("target"), BASE + "invented")
@@ -644,7 +508,7 @@ class EditionWiringTest(unittest.TestCase):
         unit["citations"]["he"][0]["scan"] = "s4"
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "Citation scan is outside the passage"):
-            self.generate(draft=True)
+            self.generate()
 
     def test_passage_speaker_stays_outside_both_adjacent_reusable_parts(self):
         unit = self.readings["units"][0]
@@ -661,7 +525,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         p = root.find(".//" + T + "body//" + T + "p")
         note = p.find(T + "note")
@@ -691,7 +555,7 @@ class EditionWiringTest(unittest.TestCase):
             ]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertFalse(
             root.findall(".//" + T + 'milestone[@unit="chapter"][@corresp]')
@@ -716,7 +580,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual([e.text for e in root.findall(".//" + T + "c")], ["ע", "ד"])
         self.assertEqual(printed_text(root.find(".//" + T + "body")).strip(), text)
@@ -743,7 +607,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         he = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         condition = he.find(".//" + J + "conditional")
         self.assertEqual(condition[0].tag, T + "note")
@@ -753,7 +617,6 @@ class EditionWiringTest(unittest.TestCase):
         )
         en = etree.parse(str(self.projects / PROJECTS["en"] / "first.xml"))
         self.assertFalse(en.findall(".//" + T + "body//" + T + "note"))
-        self.assertNotIn("בלחש", unit_review_text(unit, "en"))
 
     def test_language_specific_headings_keep_their_own_scan_boundary(self):
         self.readings["documentary_instructions"] = {
@@ -780,7 +643,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         for lang, scan, heading in [
             ("he", "n0", "מעריב"),
             ("en", "n1", "Evening prayer"),
@@ -811,7 +674,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         heading = root.find(".//" + T + "body//" + T + "head")
         boundary = heading.getprevious()
@@ -824,7 +687,7 @@ class EditionWiringTest(unittest.TestCase):
             "Daily psalm placement remains unassembled."
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / EXPANDED / "index.xml"))
         notes = root.findall(".//" + T + "sourceDesc/" + T + "bibl/" + T + "note")
         note = next(
@@ -859,7 +722,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         index = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         condition = index.find(".//" + J + "conditional")
         self.assertEqual(condition[0].text, "(On Sabbath)")
@@ -892,7 +755,7 @@ class EditionWiringTest(unittest.TestCase):
             {"fragments": [{"scan": "s2", "text": "After"}]},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraphs = root.findall(".//" + T + "body//" + T + "p")
         self.assertEqual(len(paragraphs), 1)
@@ -914,9 +777,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIn("Sabbath", condition.tail)
         self.assertIn("continuation", paragraph[paragraph.index(end) - 1].tail)
         self.assertIn("After", end.tail)
-        original = unit_review_text(unit, "he")
-        unit["languages"]["he"][1]["condition_instruction"] = "A different instruction"
-        self.assertNotEqual(unit_review_text(unit, "he"), original)
 
     def test_marked_inline_condition_keeps_source_brackets_out_of_prayer_words(self):
         unit = self.readings["units"][0]
@@ -935,7 +795,7 @@ class EditionWiringTest(unittest.TestCase):
             {"fragments": [{"scan": "s1", "text": "after"}]},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual(root.find(".//" + J + "conditional").get("type"), "marked")
         self.assertEqual(
@@ -950,7 +810,7 @@ class EditionWiringTest(unittest.TestCase):
         unit["languages"]["he"][1].pop("conditions")
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "Marked source condition"):
-            self.generate(draft=True)
+            self.generate()
 
     def test_continuation_rubric_covers_later_stanzas_and_keeps_nested_scope(self):
         unit = self.readings["units"][0]
@@ -984,7 +844,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraph = root.find(".//" + T + "body//" + T + "p")
         starts = paragraph.findall(J + "conditional")
@@ -1009,9 +869,6 @@ class EditionWiringTest(unittest.TestCase):
             [BASE + "invented/" + str(i) for i in range(1, 6)],
         )
         self.assertIn("Ending", (last_stanza.tail or ""))
-        original = unit_review_text(unit, "he")
-        unit["languages"]["he"][1]["condition_end_corresp"] = BASE + "invented/3"
-        self.assertNotEqual(original, unit_review_text(unit, "he"))
 
     def test_condition_endpoints_reject_missing_backward_and_crossing_scopes(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
@@ -1056,7 +913,7 @@ class EditionWiringTest(unittest.TestCase):
                 with self.assertRaisesRegex(
                     ValueError, "Condition endpoint|scopes cannot cross"
                 ):
-                    unit_document(unit, "he", True)
+                    unit_document(unit, "he")
 
     def test_recipient_instruction_is_not_part_of_the_reusable_words(self):
         unit = self.readings["units"][0]
@@ -1067,18 +924,15 @@ class EditionWiringTest(unittest.TestCase):
                 "fragments": [{"scan": "s1", "text": "Words"}],
             }
         ]
-        before = unit_review_text(unit, "he")
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         note = root.find(".//" + T + "body//" + T + "note")
         self.assertEqual(note.get("type"), "instruction")
         self.assertIsNone(note.get("rend"))
         self.assertEqual(note.getnext().get("corresp"), BASE + "invented/1")
-        unit["languages"]["he"][0]["instructions"][0]["text"] = "Another recipient"
-        self.assertNotEqual(before, unit_review_text(unit, "he"))
 
-    def test_abbreviation_interpretations_in_prayer_words_are_hash_bound(self):
+    def test_abbreviation_interpretations_in_prayer_words_are_encoded(self):
         unit = self.readings["units"][0]
         fragment = {
             "scan": "s1",
@@ -1086,21 +940,13 @@ class EditionWiringTest(unittest.TestCase):
             "abbreviations": [{"abbr": "A.", "expan": "Expanded"}],
         }
         unit["languages"]["he"] = [{"fragments": [fragment]}]
-        original = unit_review_text(unit, "he")
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual(
             root.find(".//" + T + "body//" + T + "choice/" + T + "expan").text,
             "Expanded",
         )
-        fragment["abbreviations"][0]["expan"] = "Changed"
-        self.assertNotEqual(original, unit_review_text(unit, "he"))
-        fragment.clear()
-        fragment.update(scan="s1", text="A.", expansion="Expanded")
-        original = unit_review_text(unit, "he")
-        fragment["expansion"] = "Changed"
-        self.assertNotEqual(original, unit_review_text(unit, "he"))
 
     def test_midverse_performance_direction_retains_its_source_anchor(self):
         unit = self.readings["units"][0]
@@ -1123,9 +969,8 @@ class EditionWiringTest(unittest.TestCase):
                 "fragments": fragments,
             }
         ]
-        before = unit_review_text(unit, "he")
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         p = root.find(".//" + T + "body//" + T + "p")
         notes = p.findall(T + "note")
@@ -1135,8 +980,6 @@ class EditionWiringTest(unittest.TestCase):
         )
         self.assertEqual([n.getnext().text for n in notes], [None, "Last words"])
         self.assertEqual(len(p.findall(T + "milestone[@corresp]")), 1)
-        fragments[1]["instructions"][0]["text"] = "In another manner"
-        self.assertNotEqual(before, unit_review_text(unit, "he"))
 
     def test_shared_speaker_abbreviations_preserve_both_source_word_orders(self):
         unit = self.readings["units"][0]
@@ -1147,7 +990,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         n = root.find(".//" + T + "body//" + T + "note")
         self.assertEqual(
@@ -1172,7 +1015,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         label = root.find(".//" + T + "body//" + T + "label")
         self.assertEqual(label.text, "ב")
@@ -1194,7 +1037,7 @@ class EditionWiringTest(unittest.TestCase):
             for i, label, word in [(1, "א", "First"), (2, "ב", "Second")]
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         for i, label in enumerate(root.findall(".//" + T + "body//" + T + "label"), 1):
             self.assertEqual(
@@ -1218,7 +1061,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         he = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         en = etree.parse(str(self.projects / PROJECTS["en"] / "index.xml"))
         self.assertEqual(len(he.findall(".//" + J + "conditional")), 1)
@@ -1242,7 +1085,7 @@ class EditionWiringTest(unittest.TestCase):
         stale = self.projects / PROJECTS["en"] / "offerings.xml"
         stale.parent.mkdir(parents=True, exist_ok=True)
         stale.write_text("An obsolete English service must not survive.")
-        self.generate(draft=True)
+        self.generate()
         self.assertTrue((self.projects / PROJECTS["he"] / "offerings.xml").exists())
         self.assertFalse(stale.exists())
         he = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
@@ -1255,7 +1098,6 @@ class EditionWiringTest(unittest.TestCase):
 
     def test_uncertain_character_keeps_exact_words_and_the_language_span(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            instruction_review_text,
             rubric_words,
         )
 
@@ -1275,16 +1117,9 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual(len(marked), 1)
         self.assertEqual(marked[0].text, "ז")
         self.assertEqual(marked[0].get("cert"), "low")
-        plain = dict(rubric)
-        plain.pop("uncertain_characters")
-        self.assertNotEqual(
-            reading_hash(instruction_review_text(rubric)),
-            reading_hash(instruction_review_text(plain)),
-        )
 
-    def test_source_actor_rubric_correspondence_is_encoded_and_reviewed(self):
+    def test_source_actor_rubric_correspondence_is_encoded(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            instruction_review_text,
             rubric_words,
         )
 
@@ -1296,9 +1131,6 @@ class EditionWiringTest(unittest.TestCase):
         note = etree.Element(T + "note")
         rubric_words(note, rubric, "he")
         self.assertEqual(note.get("corresp"), rubric["corresp"])
-        original = instruction_review_text(rubric)
-        rubric["corresp"] = "urn:x-opensiddur:instruction:role/reader"
-        self.assertNotEqual(original, instruction_review_text(rubric))
 
     def test_documentary_ranges_preserve_a_missing_translation_between_neighbors(self):
         self.readings["source_order"] = [
@@ -1312,7 +1144,7 @@ class EditionWiringTest(unittest.TestCase):
             {"reference": {"target": BASE + "invented/4"}},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         for lang, project in PROJECTS.items():
             root = etree.parse(str(self.projects / project / "index.xml"))
             transclusions = root.findall(".//" + J + "transclude")
@@ -1351,7 +1183,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         lines = root.findall(".//" + T + "l")
         marker = lines[0].find(T + 'milestone[@unit="verse"]')
         response = lines[1].find(T + 'seg[@type="refrain"]')
@@ -1360,9 +1192,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIs(root.xpath(end, namespaces={"tei": T[1:-1]})[0], response)
         self.assertTrue(include_tail)
         self.assertEqual(lines[1].find(T + "milestone").get("unit"), "verse")
-        reviewed = reading_hash(unit_review_text(unit, "en"))
-        unit["languages"]["en"][1]["fragments"][0].pop("text_type")
-        self.assertNotEqual(reviewed, reading_hash(unit_review_text(unit, "en")))
 
     def test_verses_can_cross_and_share_printed_poetry_lines(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
@@ -1392,7 +1221,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         lines = root.findall(".//" + T + "l")
         self.assertEqual(
             [" ".join("".join(n.itertext()).split()) for n in lines],
@@ -1422,7 +1251,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         marker = root.find(".//" + T + 'milestone[@corresp="' + verse + '"]')
         terminator = marker.getnext()
         self.assertEqual(terminator.get("unit"), "verse")
@@ -1458,7 +1287,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         marker = root.find(".//" + T + 'milestone[@unit="half-verse"]')
         self.assertEqual(marker.get("corresp"), BASE + "quote/10/b")
         self.assertEqual(marker.getnext().tag, T + "seg")
@@ -1467,9 +1296,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIsNone(end.get("corresp"))
         self.assertEqual(end.getnext().get("unit"), "verse")
         self.assertEqual(end.getnext().getnext().get("unit"), "chapter")
-        reviewed = unit_review_text(unit, "en")
-        fragment["source_reference_part"]["corresp"] = BASE + "other/10/b"
-        self.assertNotEqual(reviewed, unit_review_text(unit, "en"))
 
     def test_partial_quote_inside_marked_condition_keeps_one_scope_and_unquoted_suffix(
         self,
@@ -1500,7 +1326,7 @@ class EditionWiringTest(unittest.TestCase):
             "title": {"en": "Example"},
             "languages": {"en": [segment]},
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         body = root.find(".//" + T + "body")
         self.assertEqual(len(body.findall(".//" + J + "conditional")), 1)
         self.assertEqual(body.find(".//" + J + "conditional").get("type"), "marked")
@@ -1517,9 +1343,6 @@ class EditionWiringTest(unittest.TestCase):
             " ".join("".join(body.itertext()).split()),
             "Introduction. Quoted clause. Unrelated prayer.",
         )
-        before = unit_review_text(unit, "en")
-        quote["source_reference_corresp"] = context + "/11"
-        self.assertNotEqual(before, unit_review_text(unit, "en"))
 
     def test_inline_scope_keeps_quotation_milestones_within_its_bounded_span(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
@@ -1611,7 +1434,7 @@ class EditionWiringTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must not map the whole"):
             quotation_words(etree.Element(T + "p"), "Quoted clause", [quote], "en")
 
-    def test_variant_quote_only_maps_its_biblical_option_and_is_reviewed(self):
+    def test_variant_quote_only_maps_its_biblical_option(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         verse = "urn:x-opensiddur:text:bible:deuteronomy/33/5"
@@ -1643,16 +1466,13 @@ class EditionWiringTest(unittest.TestCase):
             "title": {"en": "Example"},
             "languages": {"en": [{"fragments": [fragment]}]},
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         options = root.findall(".//" + J + "option")
         self.assertEqual(
             options[0].find(T + 'milestone[@unit="half-verse"]').get("corresp"),
             verse + "/a",
         )
         self.assertIsNone(options[1].find(T + "milestone"))
-        baseline = unit_review_text(unit, "en")
-        quote["source_reference_part"]["n"] = "b"
-        self.assertNotEqual(baseline, unit_review_text(unit, "en"))
 
     def test_page_start_inside_optional_clause_can_be_deferred_once(self):
         from copy import deepcopy
@@ -1699,7 +1519,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         pages = root.findall(".//" + T + "pb")
         self.assertEqual([p.get("n") for p in pages], ["1", "2"])
         self.assertTrue(pages[-1].get("facs").endswith("/page/n1.jpg"))
@@ -1708,10 +1528,6 @@ class EditionWiringTest(unittest.TestCase):
             next(i for i, v in enumerate(siblings) if v.tag == J + "endConditional"),
             siblings.index(pages[-1]),
         )
-        reviewed = unit_review_text(unit, "en")
-        no_flag = deepcopy(unit)
-        no_flag["languages"]["en"][2].pop("deferred_page_boundary")
-        self.assertNotEqual(reviewed, unit_review_text(no_flag, "en"))
         for mutation in [
             "mid_page",
             "intervening_unconditional",
@@ -1747,33 +1563,23 @@ class EditionWiringTest(unittest.TestCase):
                 else:
                     segments[2]["deferred_page_boundary"] = "yes"
                 with self.assertRaisesRegex(ValueError, "Deferred page boundary"):
-                    unit_document(broken, "en", draft=True)
+                    unit_document(broken, "en")
         broken = deepcopy(unit)
         broken["languages"]["en"][1]["fragments"][1]["page_start"] = True
         with self.assertRaisesRegex(ValueError, "duplicate"):
-            unit_document(broken, "en", draft=True)
+            unit_document(broken, "en")
         broken = deepcopy(unit)
         broken["languages"]["en"][2]["conditions"] = broken["languages"]["en"][1][
             "conditions"
         ]
         with self.assertRaisesRegex(ValueError, "unconditional"):
-            unit_document(broken, "en", draft=True)
+            unit_document(broken, "en")
         broken = deepcopy(unit)
         broken["languages"]["en"].append(deepcopy(broken["languages"]["en"][2]))
         with self.assertRaisesRegex(ValueError, "duplicate"):
-            unit_document(broken, "en", draft=True)
+            unit_document(broken, "en")
 
-    def test_build_requires_a_contained_baseline_for_canonical_integration(self):
-        self.readings["units"][0]["canonical_parts"] = True
-        self.save("readings", self.readings)
-        with self.assertRaisesRegex(ValueError, "accepted literal baseline"):
-            self.generate(draft=True)
-        self.readings["accepted_literal_baseline"] = "../outside.json"
-        self.save("readings", self.readings)
-        with self.assertRaisesRegex(ValueError, "inside the source book"):
-            self.generate(draft=True)
-
-    def test_uncertain_combining_point_stays_bound_to_the_reviewed_prayer_reading(self):
+    def test_uncertain_combining_point_stays_in_the_prayer_reading(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         word = "הָֽלְכוּ"
@@ -1788,22 +1594,15 @@ class EditionWiringTest(unittest.TestCase):
             "title": {"he": "Example"},
             "languages": {"he": [{"fragments": [fragment]}]},
         }
-        root = unit_document(unit, "he", draft=True)
+        root = unit_document(unit, "he")
         point = root.find(".//" + T + "body//" + T + "c")
         self.assertEqual(point.text, "ֽ")
         self.assertEqual(point.get("cert"), "low")
         self.assertEqual(
             "".join(root.find(".//" + T + "body").itertext()).strip(), word
         )
-        reviewed = reading_hash(unit_review_text(unit, "he"))
-        fragment.pop("uncertain_characters")
-        self.assertNotEqual(reviewed, reading_hash(unit_review_text(unit, "he")))
 
     def test_prayer_title_keeps_its_language_inside_a_hebrew_script_german_rubric(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            instruction_review_text,
-        )
-
         rubric = {
             "text": "Before תפילה after",
             "language": "de-Hebr",
@@ -1826,17 +1625,14 @@ class EditionWiringTest(unittest.TestCase):
                 "order": [{"unit": "first"}],
             }
         ]
-        before = instruction_review_text(rubric)
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         for project in [PROJECTS["he"], EXPANDED]:
             root = etree.parse(str(self.projects / project / "index.xml"))
             foreign = root.find(
                 ".//" + T + 'foreign[@{http://www.w3.org/XML/1998/namespace}lang="he"]'
             )
             self.assertEqual(foreign.text, "תפילה")
-        rubric["language_spans"][0]["language"] = "arc"
-        self.assertNotEqual(before, instruction_review_text(rubric))
 
     def test_service_file_keeps_bilingual_heading_after_untranslated_material(self):
         self.readings["documentary_instructions"] = {
@@ -1861,7 +1657,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         for project in PROJECTS.values():
             index = etree.parse(str(self.projects / project / "index.xml"))
             self.assertFalse(index.findall(".//" + T + "body//" + T + "head"))
@@ -1880,7 +1676,7 @@ class EditionWiringTest(unittest.TestCase):
         unit = self.readings["units"][0]
         unit["publication_context"] = BASE + "context"
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         doc = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         context = doc.find(".//" + T + "body/" + T + "div")
         self.assertEqual(context.get("corresp"), BASE + "context")
@@ -1900,7 +1696,7 @@ class EditionWiringTest(unittest.TestCase):
         unit["publication_context"] = BASE + "context"
         unit["reuse"] = {"he": BASE + "invented"}
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         doc = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertFalse(doc.findall('.//*[@corresp="' + BASE + 'invented"]'))
         self.assertEqual(
@@ -1924,7 +1720,7 @@ class EditionWiringTest(unittest.TestCase):
             for n, text in [(1, "First couplet"), (2, "Second couplet")]
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         he = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual(len(he.findall(".//" + T + "body//" + T + "lg")), 1)
         self.assertEqual(len(he.findall(".//" + T + "body//" + T + "l")), 2)
@@ -1935,7 +1731,7 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual(len(en.findall(".//" + T + "body//" + T + "p")), 1)
 
     def test_regeneration_keeps_documentary_previews_independent_of_device_day(self):
-        self.generate(draft=True)
+        self.generate()
         for variant in ("documentary", "with_translation"):
             path = (
                 self.projects.parent / "settings" / PROJECTS["he"] / (variant + ".yaml")
@@ -1943,7 +1739,7 @@ class EditionWiringTest(unittest.TestCase):
             settings = yaml.safe_load(path.read_text())
             self.assertEqual(settings["electronic"]["day"], "none")
 
-    def test_rubric_abbreviation_and_expansion_are_both_reviewed(self):
+    def test_rubric_abbreviation_and_expansion_are_both_encoded(self):
         unit = self.readings["units"][0]
         unit["instructions"] = [
             {
@@ -1952,9 +1748,8 @@ class EditionWiringTest(unittest.TestCase):
                 "abbreviations": [{"abbr": "הש״ץ", "expan": "השליח ציבור"}],
             }
         ]
-        original = unit_review_text(unit, "he")
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual(
             root.find(".//" + T + "note/" + T + "choice/" + T + "abbr").text, "הש״ץ"
@@ -1963,15 +1758,13 @@ class EditionWiringTest(unittest.TestCase):
             root.find(".//" + T + "note/" + T + "choice/" + T + "expan").text,
             "השליח ציבור",
         )
-        unit["instructions"][0]["abbreviations"][0]["expan"] = "אחר"
-        self.assertNotEqual(unit_review_text(unit, "he"), original)
 
     def test_page_turn_after_maqaf_does_not_add_a_word_break(self):
         self.readings["units"][0]["languages"]["he"] = [
             {"fragments": [{"scan": "s1", "text": "אב־"}, {"scan": "s2", "text": "גד"}]}
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         self.assertEqual(printed_text(paragraph).strip(), "אב־גד")
@@ -1984,7 +1777,7 @@ class EditionWiringTest(unittest.TestCase):
         ]
         self.readings["units"][0]["languages"]["en"] = [{"fragments": fragments}]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["en"] / "first.xml"))
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         self.assertEqual(printed_text(paragraph).strip(), "forever")
@@ -1995,7 +1788,7 @@ class EditionWiringTest(unittest.TestCase):
 
         fragments[0].pop("join_next")
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["en"] / "first.xml"))
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         self.assertEqual(printed_text(paragraph).strip(), "fore ver")
@@ -2033,7 +1826,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         }
-        root = unit_document(unit, "en", draft=True)
+        root = unit_document(unit, "en")
         spans = root.findall(".//" + T + 'seg[@source="' + verse + '"]')
         self.assertEqual(len(spans), 1)
         self.assertEqual(printed_text(spans[0]).strip(), "First half second half.")
@@ -2061,7 +1854,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         self.assertEqual(
@@ -2075,7 +1868,6 @@ class EditionWiringTest(unittest.TestCase):
         cue = paragraph.find(T + 'note[@type="instruction"]/' + T + "ref")
         self.assertEqual(cue.text, "לכה")
         self.assertEqual(cue.get("target"), BASE + "invented/1@" + PROJECTS["he"])
-        self.assertIn("לכה [" + BASE + "invented/1]", unit_review_text(unit, "he"))
 
     def test_expanded_combined_role_is_not_reduced_to_congregation(self):
         self.readings["expanded_order"] = [
@@ -2086,7 +1878,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / EXPANDED / "index.xml"))
         note = root.find(
             ".//"
@@ -2100,7 +1892,7 @@ class EditionWiringTest(unittest.TestCase):
             {"section": "called_up", "role": "oleh", "order": [{"unit": "first"}]}
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / EXPANDED / "index.xml"))
         note = root.find(
             ".//" + T + 'note[@corresp="urn:x-opensiddur:instruction:role/oleh"]'
@@ -2137,7 +1929,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / EXPANDED / "index.xml"))
         preliminary = root.find(
             ".//"
@@ -2176,7 +1968,7 @@ class EditionWiringTest(unittest.TestCase):
         ]
         unit["instructions"] = [{"language": "he", "text": "בחזרת התפלה"}]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         div = root.find(".//" + T + "body/" + T + "div")
         condition = parse_condition_element(div[0])
@@ -2210,7 +2002,7 @@ class EditionWiringTest(unittest.TestCase):
             {"language": "en", "placement": "condition", "text": "Women say:"}
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         scope = root.find(".//" + J + "conditional")
         self.assertEqual(scope.find(".//" + T + "symbol").get("value"), "female")
@@ -2243,7 +2035,7 @@ class EditionWiringTest(unittest.TestCase):
             {"repeat": bible + "5/8", "fragments": [{"scan": "s1", "text": "first"}]},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         chapters = root.findall(".//" + T + 'milestone[@unit="chapter"][@corresp]')
         self.assertEqual(
@@ -2282,7 +2074,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual(
             root.find(".//" + T + 'milestone[@unit="chapter"][@n]').get("corresp"),
@@ -2312,7 +2104,7 @@ class EditionWiringTest(unittest.TestCase):
                     }
                 ]
                 self.save("readings", self.readings)
-                self.generate(draft=True)
+                self.generate()
                 root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
                 self.assertEqual(
                     root.find(".//" + T + 'milestone[@unit="chapter"][@n]').get("n"),
@@ -2346,7 +2138,7 @@ class EditionWiringTest(unittest.TestCase):
             {"fragments": [{"scan": "s1", "text": "unrelated"}]},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         prayer = root.find(".//" + T + 'milestone[@corresp="' + BASE + 'another"]')
         quote = root.find(".//" + T + 'milestone[@corresp="' + verse + '"]')
@@ -2383,7 +2175,7 @@ class EditionWiringTest(unittest.TestCase):
         with self.assertRaisesRegex(
             ValueError, "deeper than its enclosing prayer-part"
         ):
-            self.generate(draft=True)
+            self.generate()
 
     def test_resume_cue_is_addressable_outside_the_prayer_scope(self):
         cue = BASE + "source_cue"
@@ -2401,7 +2193,7 @@ class EditionWiringTest(unittest.TestCase):
             {"fragments": [{"scan": "s1", "text": "unrelated words"}]},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         prayer = root.find(".//" + T + 'milestone[@corresp="' + BASE + 'another"]')
         marker = root.find(".//" + T + 'milestone[@corresp="' + cue + '"]')
@@ -2439,7 +2231,7 @@ class EditionWiringTest(unittest.TestCase):
             {"fragments": [{"scan": "s1", "text": "suffix"}]},
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         anchor = root.find(".//" + T + "anchor")
         self.assertEqual(
@@ -2468,7 +2260,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         chapter = root.find(".//" + T + 'milestone[@unit="chapter"][@corresp]')
         self.assertEqual(chapter.get("corresp"), bible + "117")
@@ -2483,7 +2275,7 @@ class EditionWiringTest(unittest.TestCase):
             corresp=BASE + "invented", source=BASE + "another", source_type="adaptation"
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         marker = root.find(".//" + T + "milestone")
         self.assertEqual(marker.get("unit"), "prayer-part")
@@ -2493,7 +2285,7 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual([s.get("type") for s in spans], ["adaptation"] * 2)
         self.assertEqual(spans[1].getprevious().tag, T + "pb")
 
-    def test_correction_layer_preserves_the_reviewed_printed_reading_and_rejects_stale_context(
+    def test_correction_layer_preserves_the_printed_reading_and_rejects_stale_context(
         self,
     ):
         fragment = self.readings["units"][0]["languages"]["en"][0]["fragments"][0]
@@ -2514,7 +2306,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         )
-        self.generate(draft=True)
+        self.generate()
         path = self.projects / PROJECTS["en"] / "first.xml"
         root = etree.parse(str(path))
         body = root.find(".//" + T + "body")
@@ -2526,13 +2318,13 @@ class EditionWiringTest(unittest.TestCase):
         fragment["text"] = "Changed context wrdos after."
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "0 places match"):
-            self.generate(draft=True)
+            self.generate()
         self.assertEqual(path.read_bytes(), before)
 
     def test_all_schema_checks_finish_before_any_output_is_written(self):
         self.validator.side_effect = [(True, []), (False, ["synthetic schema failure"])]
         with self.assertRaisesRegex(ValueError, "synthetic schema failure"):
-            self.generate(draft=True)
+            self.generate()
         self.assertFalse(self.projects.exists())
 
     def test_front_matter_retains_its_language_and_scan_links(self):
@@ -2569,7 +2361,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         )
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         front = root.find(".//" + T + "front")
         self.assertEqual(len(front.findall(".//" + T + "pb")), 3)
@@ -2590,7 +2382,7 @@ class EditionWiringTest(unittest.TestCase):
             "en": [{"scan": "s3", "printed_page": "7", "text": "(Invented source.)"}]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["en"] / "first.xml"))
         body = root.find(".//" + T + "body")
         citation = root.find(".//" + T + "standOff/" + T + 'note[@type="citation"]')
@@ -2611,7 +2403,7 @@ class EditionWiringTest(unittest.TestCase):
             ]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraph = root.find(".//" + T + "standOff/" + T + "note/" + T + "p")
         self.assertEqual("".join(paragraph.itertext()), "Before א״ז״וו after.")
@@ -2637,7 +2429,7 @@ class EditionWiringTest(unittest.TestCase):
             ]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         note = root.find(".//" + T + "standOff/" + T + "note")
         self.assertEqual(note[0].tag, J + "condition")
@@ -2661,7 +2453,7 @@ class EditionWiringTest(unittest.TestCase):
             "he": [{"scan": "s1", "text": "(Psalm number)", "target": BASE + "another"}]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         note = root.find(".//" + T + "standOff/" + T + 'note[@type="citation"]')
         self.assertEqual(note.get("target"), BASE + "another")
@@ -2680,7 +2472,7 @@ class EditionWiringTest(unittest.TestCase):
             ]
         }
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         note = root.find(".//" + T + "standOff/" + T + 'note[@type="commentary"]')
         self.assertEqual(
@@ -2696,7 +2488,7 @@ class EditionWiringTest(unittest.TestCase):
             instructions=[{"language": "en", "text": "Enter here."}],
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         div = root.find(".//" + T + "body/" + T + "div")
         self.assertIsNone(div.get("corresp"))
@@ -2705,7 +2497,6 @@ class EditionWiringTest(unittest.TestCase):
         )
         self.assertEqual(div.find(T + "head").text, "תפלה")
         self.assertEqual(div.find(T + "note").text, "Enter here.")
-        self.assertIn("תפלה Enter here.", unit_review_text(unit, "he"))
         index = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         self.assertEqual(
             index.find(".//" + J + "transclude").get("target"),
@@ -2756,7 +2547,7 @@ class EditionWiringTest(unittest.TestCase):
                 ]
             },
         )
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         front = root.find(".//" + T + "front")
         signature = front.find(T + "div").findall(T + "p")[1]
@@ -2806,23 +2597,20 @@ class EditionWiringTest(unittest.TestCase):
             self.assertEqual(before, {p: p.stat().st_mtime_ns for p in before})
         self.assertEqual(regenerate(self.book), result)
 
-    def test_reconstructed_span_keeps_wording_and_enters_review_payload(self):
+    def test_reconstructed_span_keeps_wording_and_subtype(self):
         unit = self.readings["units"][0]
         fragment = unit["languages"]["he"][0]["fragments"][0]
         fragment.update(
             text="reconstructed", text_type="supplied", text_subtype="scholars"
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         supplied = root.find(".//" + T + 'seg[@type="supplied"]')
         self.assertEqual(supplied.get("subtype"), "scholars")
         self.assertEqual("".join(supplied.itertext()), "reconstructed")
-        baseline = unit_review_text(unit, "he")
-        fragment["text_subtype"] = "author"
-        self.assertNotEqual(baseline, unit_review_text(unit, "he"))
 
-    def test_alternatives_preserve_each_wording_and_enter_review_payload(self):
+    def test_alternatives_preserve_each_wording(self):
         unit = self.readings["units"][0]
         fragment = unit["languages"]["he"][0]["fragments"][0]
         fragment.update(
@@ -2830,25 +2618,21 @@ class EditionWiringTest(unittest.TestCase):
             alternatives=[{"printed": "משה (נ״א מנשה)", "readings": ["משה", "מנשה"]}],
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         choice = root.find(".//" + T + "choice")
         self.assertEqual(
             [node.text for node in choice.findall(J + "option")], ["משה", "מנשה"]
         )
-        self.assertIn("משה | מנשה", unit_review_text(unit, "he"))
-        baseline = unit_review_text(unit, "he")
-        fragment["alternatives"][0]["readings"].reverse()
-        self.assertNotEqual(baseline, unit_review_text(unit, "he"))
         fragment["alternatives"][0]["readings"] = ["משה"]
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "at least two readings"):
-            self.generate(draft=True)
+            self.generate()
         fragment["alternatives"][0]["readings"] = ["משה", "מנשה"]
         fragment["qere_ketiv"] = [{"written": "משה", "read": "מנשה"}]
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "cannot be combined"):
-            self.generate(draft=True)
+            self.generate()
 
     def test_page_start_precedes_rubric_and_head_without_duplicate_pb(self):
         unit = self.readings["units"][0]
@@ -2858,14 +2642,13 @@ class EditionWiringTest(unittest.TestCase):
             {"text": "הוראה", "language": "he", "witnesses": ["he"]}
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         div = root.find(".//" + T + "body/" + T + "div")
         self.assertEqual(
             [node.tag for node in list(div)[:3]], [T + "pb", T + "head", T + "note"]
         )
         self.assertEqual(len(div.findall(".//" + T + "pb")), 2)  # one per actual scan
-        self.assertIn("source page starts", unit_review_text(unit, "he"))
 
     def test_variant_retains_printed_abbreviation_and_exact_note_anchor(self):
         unit = self.readings["units"][0]
@@ -2889,7 +2672,7 @@ class EditionWiringTest(unittest.TestCase):
             ],
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         choice = root.xpath('//*[@xml:id="address_variant"]')[0]
         option = choice.findall(J + "option")[1]
@@ -2897,28 +2680,23 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual(
             option.find(T + "choice/" + T + "expan").text, "מלך מלכי המלכים"
         )
-        baseline = unit_review_text(unit, "he")
-        fragment["alternatives"][0]["readings"][1]["abbreviations"][0]["expan"] = "מלך"
-        self.assertNotEqual(baseline, unit_review_text(unit, "he"))
 
     def test_parenthesized_whole_unit_preserves_conditional_delimiters(self):
         unit = self.readings["units"][0]
         unit["conditions"] = [
             {"type": "opensiddur:holiday-aggregate", "features": {"shabbat": True}}
         ]
-        baseline = unit_review_text(unit, "he")
         unit["marked"] = True
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertEqual(root.find(".//" + J + "conditional").get("type"), "marked")
-        self.assertNotEqual(baseline, unit_review_text(unit, "he"))
         unit.pop("conditions")
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "requires a condition"):
-            self.generate(draft=True)
+            self.generate()
 
-    def test_qere_ketiv_preserves_printed_form_and_invalidates_review(self):
+    def test_qere_ketiv_preserves_printed_form(self):
         unit = self.readings["units"][0]
         unit["languages"]["he"] = unit["languages"]["he"][:1]
         unit["languages"]["he"][0]["fragments"] = unit["languages"]["he"][0][
@@ -2926,10 +2704,9 @@ class EditionWiringTest(unittest.TestCase):
         ][:1]
         fragment = unit["languages"]["he"][0]["fragments"][0]
         fragment["text"] = "ראש וְלֹא סוף"
-        baseline = unit_review_text(unit, "he")
         fragment["qere_ketiv"] = [{"written": "וְלֹא", "read": "וְלוֹ"}]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         choice = root.find(".//" + T + "choice")
         self.assertEqual(choice.find(J + "read").text, "וְלוֹ")
@@ -2937,27 +2714,24 @@ class EditionWiringTest(unittest.TestCase):
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         choice.remove(choice.find(J + "read"))
         self.assertEqual("".join(paragraph.itertext()).strip(), fragment["text"])
-        self.assertNotEqual(baseline, unit_review_text(unit, "he"))
-        fragment["qere_ketiv"][0]["read"] = "ולו"
-        self.assertIn("[written וְלֹא; read ולו]", unit_review_text(unit, "he"))
         fragment["text"] = "וְלֹא וְלֹא"
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "one printed span"):
-            self.generate(draft=True)
+            self.generate()
 
     def test_qere_ketiv_rejects_partial_words_and_combined_readings(self):
         fragment = self.readings["units"][0]["languages"]["he"][0]["fragments"][0]
         fragment.update(text="וְלֹא", qere_ketiv=[{"written": "לֹא", "read": "לוֹ"}])
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "one printed span"):
-            self.generate(draft=True)
+            self.generate()
         for joiner in ["", "\u034f", "\u200c", "\u200d"]:
             with self.subTest(joiner=joiner):
                 fragment["text"] = "וְלֹ" + joiner + "א"
                 fragment["qere_ketiv"][0]["written"] = "וְלֹ"
                 self.save("readings", self.readings)
                 with self.assertRaisesRegex(ValueError, "one printed span"):
-                    self.generate(draft=True)
+                    self.generate()
         fragment["text"] = "וְלֹא"
         fragment["qere_ketiv"][0]["written"] = "וְלֹא"
         for key, value in [
@@ -2970,7 +2744,7 @@ class EditionWiringTest(unittest.TestCase):
                 fragment[key] = value
                 self.save("readings", self.readings)
                 with self.assertRaisesRegex(ValueError, "cannot be combined"):
-                    self.generate(draft=True)
+                    self.generate()
                 fragment.pop(key)
 
     def test_multiple_qere_ketiv_preserves_order_and_source_words(self):
@@ -2988,7 +2762,7 @@ class EditionWiringTest(unittest.TestCase):
             ],
         )
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         choices = paragraph.findall(T + "choice")
@@ -3016,7 +2790,7 @@ class EditionWiringTest(unittest.TestCase):
             },
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         paragraph = root.find(".//" + T + "body/" + T + "div/" + T + "p")
         rubric = paragraph.find(T + "note")
@@ -3037,11 +2811,11 @@ class EditionWiringTest(unittest.TestCase):
         segment.pop("corresp")
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "requires a verse correspondence"):
-            self.generate(draft=True)
+            self.generate()
         segment.pop("instructions")
         self.save("readings", self.readings)
         with self.assertRaisesRegex(ValueError, "requires an instruction"):
-            self.generate(draft=True)
+            self.generate()
 
     def test_documentary_progress_note_stays_at_its_local_index_anchor(self):
         self.readings["documentary_instructions"] = {}
@@ -3058,7 +2832,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         anchor = root.find(".//" + T + "anchor")
         self.assertEqual(
@@ -3089,7 +2863,7 @@ class EditionWiringTest(unittest.TestCase):
             }
         ]
         self.save("readings", self.readings)
-        self.generate(draft=True)
+        self.generate()
         root = etree.parse(str(self.projects / PROJECTS["he"] / "index.xml"))
         note = root.find(".//" + T + "standOff/" + T + "note")
         self.assertEqual(note.get("type"), "description")
@@ -3099,135 +2873,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIsNone(note.find(T + "p"))
         unit = etree.parse(str(self.projects / PROJECTS["he"] / "first.xml"))
         self.assertIsNone(unit.find(".//" + T + 'note[@target="#draft_gap"]'))
-
-    def test_excerpt_coverage_cannot_certify_a_full_leaf(self):
-        self.save(
-            "pages",
-            {"pages": [{"scan_page": n, "evidence": "image"} for n in range(1, 5)]},
-        )
-        self.save(
-            "page_completion",
-            {
-                "s1": {
-                    "status": "complete",
-                    "evidence": "image",
-                    "independent_model": "second",
-                }
-            },
-        )
-        result = report(self.source)
-        self.assertFalse(result["complete"])
-        self.assertEqual(result["leaves_fully_transcribed_and_reviewed"], 0)
-        self.assertEqual(result["leaves_with_transcribed_excerpts"], 4)
-
-    def test_nested_blind_reports_count_once_without_accepting_draft(self):
-        self.save("pages", {"pages": [{"scan_page": 1}, {"scan_page": 2}]})
-        independent = self.source / "independent" / "batch"
-        independent.mkdir(parents=True)
-        payload = {"reviewer": {"model": "second"}, "pages": [{"scan": "s1"}]}
-        for name in ["first.json", "duplicate.json"]:
-            (independent / name).write_text(json.dumps(payload))
-        result = report(self.source)
-        self.assertEqual(result["leaves_independently_read"], 1)
-        self.assertEqual(result["leaves_fully_transcribed_and_reviewed"], 0)
-
-    def test_crop_names_and_out_of_inventory_reads_do_not_inflate_leaf_count(self):
-        self.save("pages", {"pages": [{"scan_page": n} for n in range(1, 5)]})
-        independent = self.source / "independent"
-        independent.mkdir()
-        (independent / "reader.json").write_text(
-            json.dumps(
-                {
-                    "reviewer": {"model": "second"},
-                    "pages": [
-                        {"scan": s}
-                        for s in ["s1.jpg", "s1", "s2", "s1-detail.png", "s5"]
-                    ],
-                }
-            )
-        )
-        result = report(self.source)
-        self.assertEqual(result["leaves_independently_read"], 2)
-
-    def test_editorial_instruction_needs_review_but_adds_no_source_leaf(self):
-        self.save("pages", {"pages": [{"scan_page": n} for n in range(1, 5)]})
-        self.readings["documentary_instructions"] = {
-            "editorial": {
-                "text": "The cantor repeats aloud.",
-                "language": "en",
-                "witnesses": [],
-            }
-        }
-        self.save("readings", self.readings)
-        result = report(self.source)
-        self.assertEqual(result["leaves_with_transcribed_excerpts"], 4)
-        self.assertIn("instruction/editorial", result["pending_unit_reviews"])
-        self.readings["documentary_instructions"]["editorial"]["witnesses"] = ["he"]
-        self.save("readings", self.readings)
-        with self.assertRaisesRegex(ValueError, "source instruction requires a scan"):
-            report(self.source)
-
-    def test_numeric_blind_scan_designations_do_not_duplicate_or_invent_leaves(self):
-        self.save("pages", {"pages": [{"scan_page": n} for n in range(1, 5)]})
-        independent = self.source / "independent"
-        independent.mkdir()
-        (independent / "reader.json").write_text(
-            json.dumps(
-                {
-                    "reviewer": {"model": "second"},
-                    "pages": [
-                        {"scan": s}
-                        for s in [1, "s1", 2, "s2.jpg", 0, 5, "s3-detail.png", None]
-                    ],
-                }
-            )
-        )
-        result = report(self.source)
-        self.assertEqual(result["leaves_independently_read"], 2)
-        self.assertEqual(result["leaves_fully_transcribed_and_reviewed"], 0)
-
-    def test_progress_uses_current_corrections_in_realization_receipts(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
-            review_payloads,
-        )
-        from opensiddur.importer.scan.review import reading_hash
-
-        self.save("pages", {"pages": [{"scan_page": n} for n in range(1, 5)]})
-        self.readings["units"][0]["review_encoding"] = True
-        self.save("readings", self.readings)
-        correction = {
-            "id": "source_typo",
-            "file": PROJECTS["en"] + "/first.xml",
-            "sic": "Invented",
-            "corr": "Recorded",
-        }
-        self.save("corrections", {"corrections": [correction]})
-        self.save(
-            "reviews",
-            {
-                key: {
-                    "complete": True,
-                    "primary_model": "first",
-                    "independent_model": "second",
-                    "primary_sha256": "primary",
-                    "independent_sha256": "secondary",
-                    "evidence": "review.json",
-                    "final_sha256": reading_hash(payload),
-                }
-                for key, payload, _ in review_payloads(self.readings, [correction])
-            },
-        )
-        result = report(self.source)
-        self.assertFalse(
-            any(
-                key.startswith("realization/") for key in result["pending_unit_reviews"]
-            )
-        )
-        correction["corr"] = "Different"
-        self.save("corrections", {"corrections": [correction]})
-        result = report(self.source)
-        self.assertIn("realization/first/en", result["pending_unit_reviews"])
-        self.assertNotIn("realization/first/he", result["pending_unit_reviews"])
 
 
 class ExpandedEditionPinTest(unittest.TestCase):
@@ -3298,3 +2943,35 @@ class ExpandedEditionPinTest(unittest.TestCase):
             for e in parent.iter("{http://jewishliturgy.org/ns/jlptei/2}transclude")
         ]
         self.assertEqual(targets, ["urn:x-opensiddur:text:prayer:hamotzi"])
+
+
+class DocumentaryTransclusionTest(unittest.TestCase):
+    @staticmethod
+    def readings(words):
+        def unit(urn, segment):
+            return {"urn": urn, "languages": {"he": [segment]}}
+
+        return {
+            "units": [
+                unit("urn:x:witness", {"fragments": [{"text": "א ב ג"}]}),
+                unit(
+                    "urn:x:documentary",
+                    {"transclude": "urn:x:witness", "fragments": [{"text": words}]},
+                ),
+            ]
+        }
+
+    def test_a_transclusion_repeating_its_witness_passes(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            validate_documentary_transclusions,
+        )
+
+        validate_documentary_transclusions(self.readings("א  ב\nג"))
+
+    def test_a_transclusion_differing_from_its_witness_is_rejected(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            validate_documentary_transclusions,
+        )
+
+        with self.assertRaisesRegex(ValueError, "differs from its witness"):
+            validate_documentary_transclusions(self.readings("א ב ד"))

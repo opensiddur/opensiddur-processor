@@ -32,6 +32,6 @@ Days=true, with the existing secondary-source default. Omit fulfilled instructio
 Commit immutable scan-first captures, complete pre-OCR snapshots, working readings,
 English Archive OCR comparison and image adjudication. Independent Hebrew
 proofreading remains pending. Keep scans and all rendering artifacts untracked.
-Verify every XML document, reverse readings, hashes, URNs, compiled expansions,
+Verify every XML document, reverse readings, URNs, compiled expansions,
 PDF stanza starts, seven English notes, directions, seasonal Kaddishes and the
 closing boundary. Require deliberately broken rendering controls to fail.

@@ -1,13 +1,10 @@
-"""Continue existing Pesuqei deZimrah with source-approved closing witnesses.
+"""Continue existing Pesuqei deZimrah with its closing witnesses.
 
 The source recipe distinguishes documentary printings from recitation calls.
-No source or export acceptance is inferred by this renderer.
 """
 
 import argparse
-import hashlib
 import json
-import re
 from copy import deepcopy
 from pathlib import Path
 
@@ -26,7 +23,7 @@ from opensiddur.importer.scan.authoring import (
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, PROJECTS
-from .morning_shared import approved_readings, declaration, safe_stem
+from .morning_shared import batch_readings, declaration, safe_stem
 from .morning_witnesses import witness_document
 from .pesuqei import (
     SERVICE_URN,
@@ -37,7 +34,6 @@ from .pesuqei import (
     repeat_features,
     require_edition_parallel_profiles,
     translation_feature,
-    verify_existing_outputs,
 )
 
 T = "{" + TEI + "}"
@@ -45,7 +41,7 @@ BATCH = "pesuqei_close_s64_s81"
 
 
 def append_sequence(template, units, order, *, lang, expanded=False):
-    """Append within the accepted section, retaining all preceding service words."""
+    """Append within the existing section, retaining all preceding service words."""
     root = deepcopy(template)
     edition = root.find(".//" + T + "editionStmt/" + T + "edition")
     if edition is not None:
@@ -222,10 +218,6 @@ def build_documents(recipe, units):
         raise ValueError("Recipe must extend exactly the three existing Pesuqei spines")
     for item in templates:
         raw = item["xml"].encode("utf-8")
-        if hashlib.sha256(raw).hexdigest() != item["sha256"] or not re.fullmatch(
-            "[0-9a-f]{40}", item.get("baseline_commit", "")
-        ):
-            raise ValueError("Changed accepted service template")
         template = etree.fromstring(raw)
         lang, expanded = spines[item["path"]]
         idno = template.find(".//" + T + "publicationStmt/" + T + 'idno[@type="urn"]')
@@ -245,7 +237,7 @@ def build_documents(recipe, units):
         )
     paths = [p for p, _ in documents]
     if len(set(paths)) != len(paths) or set(paths) & set(recipe["protected_files"]):
-        raise ValueError("Repeated output or protected accepted witness")
+        raise ValueError("Repeated output or protected witness")
     for item in order:
         allowed = {
             "key",
@@ -362,7 +354,7 @@ def check_existing_providers(directory, documents, recipe):
                 )
             if current & existing:
                 raise ValueError(
-                    "New witness duplicates an accepted provider: " + str(path)
+                    "New witness duplicates an existing provider: " + str(path)
                 )
         if language == "en" and current & (
             old_by_language["he"] - old_by_language["en"]
@@ -380,25 +372,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
+    )
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / "batches" / BATCH
-    recipe_path = batch / "pesuqei_units.json"
-    recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
-    review = json.loads((batch / "recipe_approval.json").read_text(encoding="utf-8"))
-    if (
-        review.get("status") != "approved_source_and_structure_only"
-        or review.get("batch") != BATCH
-        or not review.get("reviewer")
-        or review.get("recipe_sha256")
-        != hashlib.sha256(recipe_path.read_bytes()).hexdigest()
-    ):
-        raise ValueError("Current independent source and structure approval required")
+    recipe = json.loads((batch / "pesuqei_units.json").read_text(encoding="utf-8"))
     earlier_path = batch.parent / "pesuqei_s46_s63" / "pesuqei_units.json"
-    if (
-        hashlib.sha256(earlier_path.read_bytes()).hexdigest()
-        != recipe["earlier_recipe_sha256"]
-    ):
-        raise ValueError("Earlier accepted translation-gap recipe changed")
     earlier_recipe = json.loads(earlier_path.read_text(encoding="utf-8"))
     gaps = {
         item["expanded_target"]
@@ -413,42 +396,24 @@ def main(argv=None):
     )
     if gaps != set(recipe["earlier_untranslated_targets"]):
         raise ValueError("Earlier translation-gap inventory is incomplete")
-    require_edition_parallel_profiles(
-        args.project_directory.parent / "settings", recipe["settings_sha256"]
-    )
-    readings = approved_readings(batch, recipe)
+    require_edition_parallel_profiles(args.project_directory.parent / "settings")
+    readings = batch_readings(batch)
     units = {u["stem"]: u for u in readings["units"]}
-    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
-    if (
-        len(units) != len(readings["units"])
-        or approval.get("batch") != BATCH
-        or approval.get("scan_pages") != list(range(64, 82))
-        or set(approval.get("unit_stems", [])) != set(units)
-    ):
-        raise ValueError("Source approval does not cover all batch pages and units")
-    for relative, expected in recipe["protected_files"].items():
-        if (
-            hashlib.sha256(
-                project_path(args.project_directory, relative).read_bytes()
-            ).hexdigest()
-            != expected
-        ):
-            raise ValueError("Accepted witness changed before extension: " + relative)
+    if len(units) != len(readings["units"]):
+        raise ValueError("Batch units must have unique stems")
     for item in recipe["spine_templates"]:
         if not project_path(args.project_directory, item["path"]).is_file():
-            raise ValueError("Accepted continuation spine is missing")
+            raise ValueError("The continued Pesuqei spine is missing")
     documents = build_documents(recipe, units)
     check_existing_providers(args.project_directory, documents, recipe)
     reject_existing_repeat_providers(args.project_directory, documents, recipe["order"])
-    verify_existing_outputs(
-        args.project_directory, documents, recipe["spine_templates"]
-    )
     for path in write_documents(
         [
             (project_path(args.project_directory, name), root)
             for name, root in documents
         ],
         validator=validate,
+        overwrite=args.overwrite,
     ):
         print(path)
     return 0

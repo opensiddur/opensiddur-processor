@@ -5,7 +5,6 @@ retain their own literal layout; expanded calls select the same canonical homes.
 """
 
 import argparse
-import hashlib
 import json
 import re
 from copy import deepcopy
@@ -186,20 +185,9 @@ def contextual_document(unit, lang):
     return root
 
 
-def approved_readings(batch, recipe):
-    raw = (batch / "working/readings.json").read_bytes()
-    approval = (batch / "source_approval.json").read_bytes()
-    if hashlib.sha256(raw).hexdigest() != recipe.get(
-        "readings_sha256"
-    ) or hashlib.sha256(approval).hexdigest() != recipe.get("source_approval_sha256"):
-        raise ValueError("Stale approved morning source binding")
-    record = json.loads(approval)
-    if (
-        record["status"] != "approved_source_only"
-        or record["working_readings_sha256"] != recipe["readings_sha256"]
-    ):
-        raise ValueError("Morning source approval is not current")
-    return json.loads(raw)
+def batch_readings(batch):
+    """The batch's transcribed readings."""
+    return json.loads((batch / "working/readings.json").read_text(encoding="utf-8"))
 
 
 def safe_stem(value):
@@ -214,17 +202,12 @@ def shared_documents(recipe, units):
         unit = units[item["unit"]]
         for lang in unit["languages"]:
             baseline = item["templates"].get(lang) or item["templates"]["he"]
-            if (
-                hashlib.sha256(baseline["xml"].encode()).hexdigest()
-                != baseline["sha256"]
-            ):
-                raise ValueError("Changed accepted printing template")
             root = etree.fromstring(baseline["xml"].encode())
             original_div = root.find(".//" + T + "body/" + T + "div")
             div = deepcopy(original_div)
             if lang not in item["templates"] or baseline.get("donor"):
                 root, body = witness_header(
-                    lang, PROJECTS[lang], unit["title"][lang], item["urn"], draft=True
+                    lang, PROJECTS[lang], unit["title"][lang], item["urn"]
                 )
                 body.append(div)
             body = root.find(T + "text/" + T + "body")
@@ -442,16 +425,23 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
+    )
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
     batch = source / "batches/morning_s25_s45"
     recipe = json.loads((batch / "shared_printings.json").read_text(encoding="utf-8"))
-    readings = approved_readings(batch, recipe)
+    readings = batch_readings(batch)
     units = {u["stem"]: u for u in readings["units"]}
     documents, features = shared_documents(recipe, units)
     write_documents(
         [(args.project_directory / path, root) for path, root in documents],
         validator=validate,
+        overwrite=args.overwrite,
     )
     print(json.dumps({"documents": len(documents), "features": features}, indent=2))
     return 0

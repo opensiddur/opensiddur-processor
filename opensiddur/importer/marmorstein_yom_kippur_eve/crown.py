@@ -2,7 +2,6 @@
 
 import json
 import re
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 
@@ -19,18 +18,10 @@ POEM = "poem:keter_malkhut_gabirol"
 KADDISH = ENDING + "/appendix_kaddish"
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     path = source / BATCH / "resolved.json"
-    if not path.is_file():
-        return None
-    raw = path.read_bytes()
-    gates = json.loads(path.with_name("checklist.json").read_bytes())["gates"]
-    if sha256(raw).hexdigest() != gates["adjudication"]["resolved_sha256"]:
-        raise ValueError("Stale Royal Crown adjudication")
-    data = json.loads(raw)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Royal Crown source adjudication incomplete")
-    return data
+    return json.loads(path.read_bytes()) if path.is_file() else None
 
 
 def _validate(data):

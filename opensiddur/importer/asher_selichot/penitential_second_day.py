@@ -1,7 +1,6 @@
 """The complete image-read second penitential day service, printed 104–115 (n209–n232)."""
 
 import copy
-import hashlib
 import json
 import re
 import unicodedata
@@ -127,11 +126,7 @@ def readings(source):
         json.loads((source / name).read_text(encoding="utf-8"))
         for name in manifest["readings"]
     ]
-    if (
-        not manifest["complete"]
-        or units[0]["id"] != "opening_instruction"
-        or units[-1]["id"] != "conclusion"
-    ):
+    if units[0]["id"] != "opening_instruction" or units[-1]["id"] != "conclusion":
         raise ValueError("second penitential day reading boundaries are incomplete")
     for lang, start in [("he", 210), ("en", 211)]:
         pages = [
@@ -335,31 +330,11 @@ def documents(source):
         yield project, "penitential_second_day.xml", root
 
 
-def verify_evidence(source, units):
-    records = json.loads(
-        (source.parent / "penitential-second-day-proofreading.json").read_text(
-            encoding="utf-8"
-        )
-    )["readings"]
-    if [r["id"] for r in records] != [u["id"] for u in units]:
-        raise ValueError("Stale second penitential day proofreading scope")
-    for r in records:
-        for key, prefix in [
-            ("initial_sha256", "initial/"),
-            ("assembled_sha256", "assembled-first-pass/"),
-            ("working_sha256", ""),
-        ]:
-            path = source / "penitential-second-day" / (prefix + r["id"] + ".json")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != r[key]:
-                raise ValueError("Stale second penitential day evidence: " + r["id"])
-
-
 def verify_readings(source, project_directory):
     from opensiddur.importer.scan.reverse import check, streams
 
     normalize = lambda s: " ".join(unicodedata.normalize("NFKD", s).split())
     manifest, units = readings(source)
-    verify_evidence(source, units)
     for lang in ["he", "en"]:
         project = project_directory / project_name(lang)
         service = etree.parse(str(project / "penitential_second_day.xml")).find(

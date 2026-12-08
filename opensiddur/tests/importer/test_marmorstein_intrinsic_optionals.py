@@ -240,7 +240,7 @@ class IntrinsicOptionalTest(unittest.TestCase):
                 ]
             },
         )
-        root = b.unit_document(unit, "en", True)
+        root = b.unit_document(unit, "en")
         self.assertEqual(
             len(root.xpath('//j:conditional[@type="marked"]', namespaces=NS)), 2
         )

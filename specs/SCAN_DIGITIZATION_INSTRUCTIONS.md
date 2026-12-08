@@ -251,6 +251,12 @@ witnesses they describe.
   artifact hashes they cover. Changed text invalidates its previous approval.
   A mechanically proven unchanged payload may retain its approval only with an
   explicit, reviewed record of what changed and what remained equivalent.
+  These bindings belong in the review records in sourcetexts, which are the
+  evidence of what was reviewed. The importer does not enforce them: it builds
+  from the transcriptions alone, and never checks a review record, an approval
+  status, or a hash of its inputs, its recipes, the settings or the projects.
+  Checks like that stop the importer as soon as a later correction, rename or
+  convention change touches a file, long after transcription has finished.
 - Work in substantial batches when requested, but finish each batch's reading,
   encoding, order and presentation review before calling it accepted. Preserve
   unresolved uncertainty explicitly; do not turn low confidence into certainty

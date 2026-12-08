@@ -1,6 +1,5 @@
 """Synthetic checks for extending a service without replacing its earlier text."""
 
-import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -215,8 +214,6 @@ class TestClosingBuildGates(unittest.TestCase):
                         else "/pesuqei_service.xml"
                     ),
                     "xml": raw,
-                    "sha256": hashlib.sha256(raw.encode()).hexdigest(),
-                    "baseline_commit": "a" * 40,
                 }
             )
         units = {
@@ -236,7 +233,7 @@ class TestClosingBuildGates(unittest.TestCase):
     def render(self, unit, language):
         return etree.fromstring(f'<tei:div xmlns:tei="{TEI}" corresp="{unit["urn"]}"/>')
 
-    def test_changed_baseline_and_protected_output_prevent_build(self):
+    def test_protected_output_prevents_build(self):
         recipe, units = self.inputs()
         with patch(
             "opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei_close.witness_document",
@@ -245,10 +242,6 @@ class TestClosingBuildGates(unittest.TestCase):
             self.assertEqual(len(build_documents(recipe, units)), 5)
             recipe["protected_files"] = {PROJECTS["he"] + "/sample.xml": "a" * 64}
             with self.assertRaisesRegex(ValueError, "protected"):
-                build_documents(recipe, units)
-            recipe["protected_files"] = {}
-            recipe["spine_templates"][0]["sha256"] = "b" * 64
-            with self.assertRaisesRegex(ValueError, "template"):
                 build_documents(recipe, units)
 
     def test_missing_english_endpoint_cannot_use_an_unrelated_provider(self):

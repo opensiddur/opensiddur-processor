@@ -2,9 +2,7 @@ import unittest
 
 from opensiddur.importer.scan.review import (
     adjudicate_fragments,
-    reading_hash,
     review,
-    review_is_current,
 )
 
 
@@ -88,11 +86,3 @@ class ReviewTest(unittest.TestCase):
         report = self.settled("first second", "third fourth")
         with self.assertRaisesRegex(ValueError, "crosses"):
             adjudicate_fragments(["first", "second"], report)
-
-    def test_final_review_expires_when_text_or_uncertainty_changes(self):
-        entry = self.check("agreed text", "agreed text")
-        entry["final_sha256"] = reading_hash("agreed text")
-        self.assertTrue(review_is_current(entry, "agreed text"))
-        self.assertFalse(review_is_current(entry, "changed text"))
-        entry["pending_ambiguities"] = ["Both readers could not identify one mark"]
-        self.assertFalse(review_is_current(entry, "agreed text"))

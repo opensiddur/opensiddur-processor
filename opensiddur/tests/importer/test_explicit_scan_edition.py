@@ -28,7 +28,7 @@ class ExplicitScanEditionTests(unittest.TestCase):
             },
         }
 
-    def header(self, lang, project, title, urn, *, draft):
+    def header(self, lang, project, title, urn):
         root = etree.Element("{" + TEI + "}TEI", attrib={XML + "lang": lang})
         desc = element(element(root, "teiHeader"), "fileDesc")
         element(element(desc, "titleStmt"), "title", title)
@@ -38,11 +38,10 @@ class ExplicitScanEditionTests(unittest.TestCase):
 
     def test_other_edition_retains_unique_scans_without_mutating_defaults(self):
         unit = self.unit()
-        before = etree.tostring(build.unit_document(unit, "en", True))
+        before = etree.tostring(build.unit_document(unit, "en"))
         root = build.unit_document(
             copy.deepcopy(unit),
             "en",
-            True,
             projects={"en": "another-edition-2000-en"},
             identifier="another-archive-item",
             document_factory=self.header,
@@ -59,7 +58,7 @@ class ExplicitScanEditionTests(unittest.TestCase):
         self.assertTrue(
             root.find(".//{" + TEI + "}idno").text.endswith("@another-edition-2000-en")
         )
-        self.assertEqual(before, etree.tostring(build.unit_document(unit, "en", True)))
+        self.assertEqual(before, etree.tostring(build.unit_document(unit, "en")))
 
     def test_reused_text_targets_the_selected_edition(self):
         unit = self.unit()
@@ -67,7 +66,6 @@ class ExplicitScanEditionTests(unittest.TestCase):
         root = build.unit_document(
             unit,
             "en",
-            True,
             projects={"en": "another-edition-2000-en"},
             identifier="another-archive-item",
             document_factory=self.header,
@@ -129,7 +127,6 @@ class ExplicitScanEditionTests(unittest.TestCase):
                 root = build.unit_document(
                     unit,
                     "en",
-                    True,
                     projects={"en": "another-edition-2000-en"},
                     identifier="another-archive-item",
                     document_factory=self.header,
@@ -170,7 +167,6 @@ class ExplicitScanEditionTests(unittest.TestCase):
         root = build.unit_document(
             unit,
             "en",
-            True,
             projects={"en": "another-edition-2000-en"},
             identifier="another-archive-item",
             document_factory=self.header,

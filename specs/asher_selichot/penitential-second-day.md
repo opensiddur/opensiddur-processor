@@ -24,7 +24,7 @@ and six English cues: the surety/supplication unit contains a Hebrew-only intern
 cue. Each expansion repeats the verified complete opening, retaining cue positions.
 Shaarei shamayim marks its terminal petition clauses as refrains.
 
-Verification covers XML schemas, source-order reverse comparison, evidence hashes,
+Verification covers XML schemas, source-order reverse comparison,
 URN resolution, compiled paired expansions and Kaddish context, and PDF geometry,
 notes, direction and reference boundaries with broken controls. Independent Hebrew
 proofreading remains pending; OCR is comparison evidence for English only.

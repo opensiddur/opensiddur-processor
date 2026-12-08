@@ -1,7 +1,6 @@
 """The complete image-read Gedaliah service, printed 91–103 (n183–n208)."""
 
 import copy
-import hashlib
 import json
 import re
 import unicodedata
@@ -113,11 +112,7 @@ def readings(source):
         json.loads((source / name).read_text(encoding="utf-8"))
         for name in manifest["readings"]
     ]
-    if (
-        not manifest["complete"]
-        or units[0]["id"] != "opening_instruction"
-        or units[-1]["id"] != "conclusion"
-    ):
+    if units[0]["id"] != "opening_instruction" or units[-1]["id"] != "conclusion":
         raise ValueError("Gedaliah reading boundaries are incomplete")
     for lang, start in [("he", 184), ("en", 185)]:
         pages = [
@@ -315,29 +310,11 @@ def documents(source):
         yield project, "tzom_gedaliah.xml", root
 
 
-def verify_evidence(source, units):
-    records = json.loads(
-        (source.parent / "tzom-gedaliah-proofreading.json").read_text(encoding="utf-8")
-    )["readings"]
-    if [r["id"] for r in records] != [u["id"] for u in units]:
-        raise ValueError("Stale Gedaliah proofreading scope")
-    for r in records:
-        for key, prefix in [
-            ("initial_sha256", "initial/"),
-            ("assembled_sha256", "assembled-first-pass/"),
-            ("working_sha256", ""),
-        ]:
-            path = source / "tzom-gedaliah" / (prefix + r["id"] + ".json")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != r[key]:
-                raise ValueError("Stale Gedaliah evidence: " + r["id"])
-
-
 def verify_readings(source, project_directory):
     from opensiddur.importer.scan.reverse import check, streams
 
     normalize = lambda s: " ".join(unicodedata.normalize("NFKD", s).split())
     manifest, units = readings(source)
-    verify_evidence(source, units)
     for lang in ["he", "en"]:
         project = project_directory / project_name(lang)
         service = etree.parse(str(project / "tzom_gedaliah.xml")).find(

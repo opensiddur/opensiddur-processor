@@ -1,7 +1,5 @@
-"""Reviewed canonical realizations without replacing the literal image evidence."""
+"""Canonical realizations without replacing the literal image evidence."""
 
-import hashlib
-import json
 from copy import deepcopy
 
 PLAIN_FRAGMENT_KEYS = {"scan", "printed_page", "text", "page_start", "join_next"}
@@ -96,97 +94,6 @@ def validate_occurrence_controls(segment):
         not speaker or type(segment["speaker_before_reference"]) is not bool
     ):
         raise ValueError("Speaker position requires a speaker and boolean flag")
-
-
-def attesting_controls(readings, owner, lang, identities):
-    """Bind controls at every call site sharing the selected canonical identities.
-
-    These are dependency bindings, not assertions that each caller has the same
-    wording. Literal/resolved hashes in a realization describe that realization's
-    own settings only; another caller may select a different attested printing.
-    ``owner`` is the canonical host, which is excluded from its own caller list.
-    An original source occurrence redirected into a separate word library is a
-    caller too, even when its stem matches the realization being reviewed.
-    Include effective enclosing scopes so changing any caller's controls makes
-    dependent reviews stale without conflating its words with another printing.
-    """
-    result = []
-    scope_keys = (
-        "conditions",
-        "marked",
-        "condition_instruction",
-        "condition_instruction_language",
-        "condition_end_corresp",
-    )
-    for unit in readings["units"]:
-        if unit is owner or unit.get("reuse", {}).get(lang):
-            continue
-        effective, _ = prepare_documents(unit, readings)
-        segments = effective["languages"].get(lang, [])
-        scopes = []
-        for index, part in enumerate(segments):
-            scopes = [(end, payload) for end, payload in scopes if end >= index]
-            if part.get("conditions") and not part.get("transclude"):
-                end = index
-                if endpoint := part.get("condition_end_corresp"):
-                    ends = [
-                        i
-                        for i, s in enumerate(segments)
-                        if s.get("corresp") == endpoint and not s.get("transclude")
-                    ]
-                    if len(ends) != 1 or ends[0] < index:
-                        raise ValueError(
-                            "Condition endpoint must identify one current or later segment"
-                        )
-                    end = ends[0]
-                scopes.append(
-                    (
-                        end,
-                        dict(
-                            segment_index=index,
-                            end_index=end,
-                            **{k: deepcopy(part[k]) for k in scope_keys if k in part},
-                        ),
-                    )
-                )
-            target = part.get("canonical")
-            covered = (
-                {target}
-                | {
-                    segment_identity(s)
-                    for s in _range_segments(
-                        readings, lang, target, part.get("canonical_end")
-                    )[1]
-                }
-                if target
-                else set()
-            )
-            if target and (identities - {None}).intersection(covered):
-                result.append(
-                    dict(
-                        stem=unit["stem"],
-                        lang=lang,
-                        segment_index=index,
-                        unit={
-                            k: deepcopy(unit[k])
-                            for k in (
-                                "conditions",
-                                "marked",
-                                "instructions",
-                                "head",
-                                "opening_page",
-                            )
-                            if k in unit
-                        },
-                        segment={
-                            k: deepcopy(part[k])
-                            for k in OCCURRENCE_CONTROL_KEYS
-                            if k in part
-                        },
-                        enclosing_scopes=[deepcopy(payload) for _, payload in scopes],
-                    )
-                )
-    return sorted(result, key=lambda v: (v["stem"], v["lang"], v["segment_index"]))
 
 
 def join_source_fragments(fragments):
@@ -558,7 +465,7 @@ def canonical_text(readings, lang, target, settings, target_end=None):
 
 
 def validate_occurrences(readings):
-    """Every transclusion must reproduce its own image reading, even in draft."""
+    """Every transclusion must reproduce its own image reading."""
     from .canonical_printings import bindings as printing_bindings
 
     printing_bindings(readings)
@@ -763,150 +670,6 @@ def validate_occurrences(readings):
 
     for key in ("source_order", "expanded_order"):
         check_order(readings.get(key, []))
-
-
-def review_payloads(readings, corrections=None):
-    """Bind every output-affecting unit field, separately from literal reading review."""
-    from .canonical_corrections import bind_corrections, corrected_text
-
-    bindings = bind_corrections(readings, corrections or [])
-    for unit in readings["units"]:
-        if not (
-            overlays(readings, unit["stem"])
-            or unit.get("wording_selection")
-            or unit.get("review_encoding")
-            or unit.get("canonical_parts")
-            or unit.get("canonical_whole")
-            or unit.get("text_corresp")
-            or unit.get("canonical_home")
-            or any(s.get("canonical") for ss in unit["languages"].values() for s in ss)
-        ):
-            continue
-        for lang, segments in unit["languages"].items():
-            witness = deepcopy(unit)
-            witness["languages"] = {lang: segments}
-            witness["citations"] = {lang: unit.get("citations", {}).get(lang, [])}
-            witness["instructions"] = [
-                i
-                for i in unit.get("instructions", [])
-                if lang in i.get("witnesses", [lang])
-            ]
-            effective, _ = prepare_documents(unit, readings)
-            settings = {
-                key: value
-                for fs in effective.get("wording_selection", [])
-                if fs["type"] == "opensiddur:variant"
-                for key, value in fs["features"].items()
-            }
-            fidelity = []
-            for segment in effective["languages"][lang]:
-                if not segment.get("canonical"):
-                    continue
-                target, endpoint = segment["canonical"], segment.get("canonical_end")
-                actual = canonical_text(readings, lang, target, settings, endpoint)
-                literal = source_text([segment])
-                owner, selected = _range_segments(readings, lang, target, endpoint)
-                selected_ids = {target} | {segment_identity(v) for v in selected}
-                range_corrections = [
-                    b
-                    for b in bindings
-                    if b["host"] == owner["stem"]
-                    and b["language"] == lang
-                    and b["item"]["identity"] in selected_ids
-                    and (
-                        not b["item"].get("wording")
-                        or settings.get(b["item"]["wording"]) is True
-                    )
-                ]
-                corrected = corrected_text(actual, range_corrections)
-                normal = lambda text: " ".join(text.split())
-                fidelity.append(
-                    dict(
-                        target=target,
-                        target_end=endpoint,
-                        settings=settings,
-                        corrections=[b["item"] for b in range_corrections],
-                        attesting_controls=attesting_controls(
-                            readings, owner, lang, selected_ids
-                        ),
-                        corrected_sha256=hashlib.sha256(
-                            normal(corrected).encode()
-                        ).hexdigest(),
-                        resolved_sha256=hashlib.sha256(
-                            normal(actual).encode()
-                        ).hexdigest(),
-                        literal_sha256=hashlib.sha256(
-                            normal(literal).encode()
-                        ).hexdigest(),
-                    )
-                )
-                if segment.get("marked"):
-                    fidelity[-1]["marked_delimiters"] = True
-                    fidelity[-1]["literal_content_sha256"] = hashlib.sha256(
-                        normal(occurrence_content(segment)).encode()
-                    ).hexdigest()
-            relevant_corrections = [
-                b["item"]
-                for b in bindings
-                if b["language"] == lang
-                and (
-                    b["host"] == unit["stem"]
-                    or any(stem == unit["stem"] for stem, _ in b["attesters"])
-                )
-            ]
-            from . import PROJECTS
-
-            own_file = PROJECTS[lang] + "/" + unit["stem"] + ".xml"
-            relevant_corrections += [
-                deepcopy(c)
-                for c in corrections or []
-                if c["file"] == own_file and c not in relevant_corrections
-            ]
-            payload = dict(
-                unit=witness,
-                source_fidelity=fidelity,
-                corrections=relevant_corrections,
-                variants=overlays(readings, unit["stem"]),
-                expanded_order_sha256=hashlib.sha256(
-                    json.dumps(
-                        readings.get("expanded_order", []),
-                        ensure_ascii=False,
-                        sort_keys=True,
-                    ).encode()
-                ).hexdigest(),
-            )
-            from .canonical_printings import bindings as printing_bindings
-
-            printings = [
-                v
-                for v in printing_bindings(readings)
-                if v["lang"] == lang and unit["stem"] in (v["host"], v["caller"])
-            ]
-            if printings:
-                payload["canonical_printings"] = deepcopy(printings)
-            for key in ("source_order", "documentary_instructions", "navigation"):
-                payload[key + "_sha256"] = hashlib.sha256(
-                    json.dumps(
-                        readings.get(key, {}), ensure_ascii=False, sort_keys=True
-                    ).encode()
-                ).hexdigest()
-            scans = sorted(
-                {f["scan"] for s in segments for f in s["fragments"]}
-                | {
-                    p["scan"]
-                    for v in overlays(readings, unit["stem"], lang)
-                    for p in v.get("printings", [])
-                }
-                | {
-                    p["scan"]
-                    for p in unit.get("additional_printings", {}).get(lang, [])
-                }
-            )
-            yield (
-                "realization/" + unit["stem"] + "/" + lang,
-                json.dumps(payload, ensure_ascii=False, sort_keys=True),
-                scans,
-            )
 
 
 def prepare_documents(unit, readings):

@@ -1,7 +1,6 @@
-"""Draft excerpt invariants with invented text and source inputs."""
+"""Excerpt invariants with invented text and source inputs."""
 
 import copy
-import hashlib
 import json
 import tempfile
 import unittest
@@ -24,13 +23,7 @@ class ExcerptTests(unittest.TestCase):
         self.source = self.base / "sources" / BOOK
         self.recipe_path = self.source / "batches/maariv_s5_s24/draft_units.json"
         self.recipe_path.parent.mkdir(parents=True)
-        (self.source / "reading.txt").write_text("Invented reading", encoding="utf-8")
         self.recipe = {
-            "input_sha256": {
-                "reading.txt": hashlib.sha256(
-                    (self.source / "reading.txt").read_bytes()
-                ).hexdigest()
-            },
             "units": [
                 {
                     "file": "invented_prayer",
@@ -58,15 +51,15 @@ class ExcerptTests(unittest.TestCase):
             path.mkdir(parents=True)
             (path / "index.xml").write_text("Keep accepted index", encoding="utf-8")
 
-    def run_builder(self):
+    def run_builder(self, *extra):
         self.recipe_path.write_text(json.dumps(self.recipe), encoding="utf-8")
         return main(
             [
-                "--draft",
                 "--source-root",
                 str(self.base / "sources"),
                 "--project-directory",
                 str(self.base / "projects"),
+                *extra,
             ]
         )
 
@@ -497,7 +490,7 @@ class ExcerptTests(unittest.TestCase):
             "opensiddur.importer.marmorstein_rosh_hashanah_2.draft_prayers.validate",
             return_value=(True, []),
         ):
-            self.run_builder()
+            self.run_builder("--overwrite")
         self.assertFalse(stale.exists())
         root = etree.parse(
             str(self.base / "projects" / PROJECTS["he"] / "invented_prayer.xml")
@@ -533,19 +526,6 @@ class ExcerptTests(unittest.TestCase):
                 "Keep accepted index",
             )
 
-    def test_stale_reading_cannot_write_or_remove_any_witness(self):
-        path = self.base / "projects" / PROJECTS["en"] / "invented_prayer.xml"
-        path.write_text("Retain until inputs current", encoding="utf-8")
-        (self.source / "reading.txt").write_text("Changed", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "Stale excerpt input"):
-            self.run_builder()
-        self.assertEqual(
-            path.read_text(encoding="utf-8"), "Retain until inputs current"
-        )
-        self.assertFalse(
-            (self.base / "projects" / PROJECTS["he"] / "invented_prayer.xml").exists()
-        )
-
     def test_paired_witnesses_share_scope_with_independent_words_and_scan_links(self):
         self.recipe["units"][0]["en"] = {
             "scan_page": 24,
@@ -557,7 +537,7 @@ class ExcerptTests(unittest.TestCase):
             "opensiddur.importer.marmorstein_rosh_hashanah_2.draft_prayers.validate",
             return_value=(True, []),
         ):
-            self.run_builder()
+            self.run_builder("--overwrite")
         documents = [
             etree.parse(
                 str(self.base / "projects" / PROJECTS[lang] / "invented_prayer.xml")
@@ -582,11 +562,6 @@ class ExcerptTests(unittest.TestCase):
         self.assertEqual(
             documents[1].xpath("string(//t:note//t:ref)", namespaces=NS), "Psalms 7:2"
         )
-
-    def test_empty_provenance_cannot_bypass_guard(self):
-        self.recipe["input_sha256"] = {}
-        with self.assertRaisesRegex(ValueError, "at least one source input"):
-            self.run_builder()
 
     def test_range_keeps_language_page_boundaries_inside_their_own_verses(self):
         unit = self.recipe["units"][0]
@@ -642,7 +617,6 @@ class ExcerptTests(unittest.TestCase):
         ):
             main(
                 [
-                    "--draft",
                     "--source-root",
                     str(self.base / "sources"),
                     "--project-directory",
