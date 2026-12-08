@@ -215,6 +215,28 @@ class TestHoistBlockMilestones(unittest.TestCase):
             + "\n<!-- end -->\n",
         )
 
+    def test_document_type_declaration_with_internal_subset_is_kept(self):
+        prolog = '<!DOCTYPE TEI [\n  <!ENTITY note "a > b">\n]>\n'
+        source = prolog + body(f"<tei:p>{start('a')}Words.{end()}</tei:p>")
+        self.assertEqual(
+            hoist_block_milestones_in_text(source),
+            prolog + body(f"{start('a')}<tei:p>Words.</tei:p>{end()}"),
+        )
+
+    def test_scanning_around_the_root_is_linear(self):
+        import time
+
+        from opensiddur.importer.util.block_milestones import (
+            _epilog_start,
+            _prolog_end,
+        )
+
+        for repeated in ["<?" + "?><?" * 20000, "<!--" + "--><!--" * 20000]:
+            began = time.monotonic()
+            _prolog_end(repeated)
+            _epilog_start(repeated)
+            self.assertLess(time.monotonic() - began, 1)
+
     def test_text_rewritten_when_a_unit_moves(self):
         source = body(f"<tei:p>{start('a')}Words.{end()}</tei:p>") + "\n"
         self.assertEqual(

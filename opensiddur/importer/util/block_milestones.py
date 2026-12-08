@@ -23,8 +23,6 @@ paragraph or stanza".
 
 from __future__ import annotations
 
-import re
-
 from lxml import etree
 
 from opensiddur.exporter.refdb import milestone_terminates
@@ -169,14 +167,45 @@ def hoist_block_milestones(root) -> int:
     return moved
 
 
-#: What may stand before the root element, and after it, in a document.
-_PROLOG = re.compile(
-    r"(?:\s*(?:<\?(?:(?!\?>).)*\?>|<!--(?:(?!-->).)*-->|<!DOCTYPE[^>\[]*(?:\[.*?\])?\s*>))*\s*",
-    re.DOTALL,
-)
-_EPILOG = re.compile(
-    r"(?:\s*(?:<\?(?:(?!\?>).)*\?>|<!--(?:(?!-->).)*-->))*\s*\Z", re.DOTALL
-)
+def _prolog_end(xml: str) -> int:
+    """Where the root element starts: after the XML declaration, comments, processing
+    instructions and document type declaration that may precede it."""
+    i = 0
+    while True:
+        while i < len(xml) and xml[i].isspace():
+            i += 1
+        if xml.startswith("<?", i):
+            close, length = xml.find("?>", i + 2), 2
+        elif xml.startswith("<!--", i):
+            close, length = xml.find("-->", i + 4), 3
+        elif xml.startswith("<!DOCTYPE", i):
+            bracket, close, length = xml.find("[", i), xml.find(">", i), 1
+            if 0 <= bracket < close:  # an internal subset, which may contain ">"
+                end_subset = xml.find("]", bracket)
+                close = xml.find(">", end_subset) if end_subset >= 0 else -1
+        else:
+            return i
+        if close < 0:
+            return i
+        i = close + length
+
+
+def _epilog_start(xml: str) -> int:
+    """Where what follows the root element (comments, processing instructions) starts."""
+    i = len(xml)
+    while True:
+        j = i
+        while j > 0 and xml[j - 1].isspace():
+            j -= 1
+        if xml.endswith("?>", 0, j):
+            opening = xml.rfind("<?", 0, j - 2)
+        elif xml.endswith("-->", 0, j):
+            opening = xml.rfind("<!--", 0, j - 3)  # "--" cannot occur inside a comment
+        else:
+            return j
+        if opening < 0:
+            return j
+        i = opening
 
 
 def hoist_block_milestones_in_text(xml: str) -> str:
@@ -195,6 +224,6 @@ def hoist_block_milestones_in_text(xml: str) -> str:
         return xml
     if not hoist_block_milestones(root):
         return xml
-    prolog = _PROLOG.match(xml).group(0)
-    epilog = _EPILOG.search(xml, len(prolog)).group(0)
+    prolog = xml[: _prolog_end(xml)]
+    epilog = xml[max(_epilog_start(xml), len(prolog)) :]
     return prolog + etree.tostring(root, encoding="unicode") + epilog
