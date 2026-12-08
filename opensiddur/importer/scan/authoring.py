@@ -6,8 +6,11 @@ These operations accept synthetic text/data and are covered independently of boo
 
 import re
 import unicodedata
+from copy import deepcopy
 
 from lxml import etree
+
+from opensiddur.importer.util.block_milestones import hoist_block_milestones
 
 TEI = "http://www.tei-c.org/ns/1.0"
 J = "http://jewishliturgy.org/ns/jlptei/2"
@@ -52,7 +55,14 @@ def italicize(parent, phrases):
 
 
 def normalized_xml(root):
-    """Normalize source glyphs while preserving binding spaces before phrase dots."""
+    """Normalize source glyphs while preserving binding spaces before phrase dots.
+
+    A unit that is a whole paragraph or stanza has its milestones put outside the block
+    (see `hoist_block_milestones`), so a transclusion of it keeps the block. `root` itself
+    is not changed.
+    """
+    root = deepcopy(root)
+    hoist_block_milestones(root)
     xml = etree.tostring(root, encoding="unicode", pretty_print=True)
     xml = "\u00a0".join(
         unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")

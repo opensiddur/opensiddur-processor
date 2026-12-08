@@ -11,6 +11,7 @@ import tempfile
 from collections.abc import Collection
 from pathlib import Path
 
+from opensiddur.importer.util.block_milestones import hoist_block_milestones_in_text
 from opensiddur.importer.util.prettify import prettify_xml
 from opensiddur.importer.util.validation import (
     relaxng_validate_files,
@@ -56,8 +57,10 @@ def xml_id_ref(project_id: str, file_stem: str, fragment: str) -> str:
 def _pretty(
     tei_content: str, *, keep_blank_text: bool, keep_blank_text_in: Collection[str]
 ) -> str:
+    # A unit that is a whole paragraph or stanza keeps its block when transcluded only when
+    # its milestones are outside it (see block_milestones).
     return prettify_xml(
-        tei_content,
+        hoist_block_milestones_in_text(tei_content),
         remove_xml_declaration=True,
         keep_blank_text=keep_blank_text,
         keep_blank_text_in=keep_blank_text_in,

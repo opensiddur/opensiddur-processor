@@ -99,6 +99,14 @@ witnesses they describe.
   correspondence milestones, independently of paragraphs, line breaks and page
   breaks. End a scope before unrelated text using a same-unit milestone without
   `corresp`. Preserve quotation semantics and exact transclusion endpoints.
+- When a unit is exactly one printed paragraph or stanza, put its milestones
+  outside the `tei:p`/`tei:lg` (a leading page break before the start milestone),
+  so that a transclusion of the unit keeps the paragraph or stanza instead of
+  running its words into the text around it. Units that start or end partway
+  through a block keep their milestones inside it, and biblical verses and
+  chapters are never moved for this. See `schema/JLPTEI-3.md`,
+  "A unit that is a whole paragraph or stanza"; `scan/authoring.normalized_xml`
+  applies it to generated documents.
 - An excerpt is not a whole-chapter witness. Match its actual verses or
   subverses. Bounded quotations inside a stanza must not consume adjacent words
   or unnecessarily split a coherent bilingual stanza into many display rows.

@@ -307,7 +307,10 @@ correspondences are appropriate for whole prayers and sections. Use `tei:seg`
 for bounded quotations or other inline semantics, not merely to wrap each
 repeating unit. When replacing a wrapper, preserve its exact reference scope:
 terminate the milestone before unrelated text, rubrics, or a different unit
-sequence using a same-unit milestone with no `corresp`. Retain `source` and
+sequence using a same-unit milestone with no `corresp`. A liturgical unit (not a
+verse or chapter) whose scope is exactly one `tei:p`/`tei:ab`/`tei:lg`/`tei:l`
+gets its milestones outside the block, so its transclusion keeps the paragraph
+or stanza (`importer/util/block_milestones.py`). Retain `source` and
 other semantic markup on the quoted span, and verify both transclusion ranges
 and Hebrew/English alignment after regeneration.
 

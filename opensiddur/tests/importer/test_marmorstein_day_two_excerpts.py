@@ -117,8 +117,12 @@ class ExcerptTests(unittest.TestCase):
         self.assertIsNone(quote.getnext().get("corresp"))
         self.assertEqual(quote.getnext().getnext().get("unit"), "chapter")
         self.assertEqual(quote.getnext().getnext().tail, " following.")
-        self.assertEqual(paragraphs[-1][-1].get("unit"), "prayer-part")
-        self.assertIsNone(paragraphs[-1][-1].get("corresp"))
+        # The seal is the whole second paragraph, so its milestones stand outside it.
+        seal = paragraphs[-1]
+        self.assertEqual(seal.getprevious().get("corresp"), unit["urn"] + "/seal")
+        self.assertEqual(seal.getnext().get("unit"), "prayer-part")
+        self.assertIsNone(seal.getnext().get("corresp"))
+        self.assertEqual("".join(seal.itertext()), "Seal.")
 
     def test_recorded_misprint_preserves_source_and_fails_if_locator_is_stale(self):
         from opensiddur.importer.scan.authoring import printed_text
