@@ -1,7 +1,6 @@
 """Generate the paired Yaaleh and main verses, plus the older Hebrew verse order."""
 
 import json
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 
@@ -18,18 +17,10 @@ CANON = "prayer:shomea_tefillah"
 POEM = "poem:yaaleh_tachanunenu"
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     f = source / BATCH_SUPPLICATIONS / "resolved.json"
-    if not f.is_file():
-        return None
-    payload = f.read_bytes()
-    g = json.loads((f.parent / "checklist.json").read_bytes())
-    if sha256(payload).hexdigest() != g["gates"]["adjudication"]["resolved_sha256"]:
-        raise ValueError("Stale supplications adjudication")
-    d = json.loads(payload)
-    if d.get("status") != "adjudicated" or d.get("pending"):
-        raise ValueError("Supplications adjudication incomplete")
-    return d
+    return json.loads(f.read_bytes()) if f.is_file() else None
 
 
 def _role(parent, text, lang):

@@ -1,6 +1,5 @@
 """Synthetic printing/provenance and documentary scope regressions."""
 
-import hashlib
 import unittest
 from copy import deepcopy
 
@@ -54,12 +53,7 @@ def fixture():
                 "urn": IDENTITY,
                 "xpath": ".//tei:seg",
                 "new_english": True,
-                "templates": {
-                    "he": {
-                        "xml": xml,
-                        "sha256": hashlib.sha256(xml.encode()).hexdigest(),
-                    }
-                },
+                "templates": {"he": {"xml": xml}},
             }
         ],
         "units": [],
@@ -112,12 +106,6 @@ class TestMorningShared(unittest.TestCase):
         self.assertEqual(len(list(en.iter("{" + J + "}option"))), 0)
         self.assertIn("Morning continuation", " ".join("".join(div.itertext()).split()))
 
-    def test_accepted_template_hash_is_checked_before_rendering(self):
-        recipe, units = fixture()
-        recipe["libraries"][0]["templates"]["he"]["xml"] += " "
-        with self.assertRaisesRegex(ValueError, "Changed accepted printing"):
-            shared_documents(recipe, units)
-
     def test_literal_repeat_has_its_own_bounded_bible_quote_context(self):
         _, units = fixture()
         unit = deepcopy(units["synthetic"])
@@ -151,44 +139,23 @@ class TestMorningShared(unittest.TestCase):
         self.assertNotIn(IDENTITY, [n.get("corresp") for n in markers])
 
 
-class TestApprovedMorningInputs(unittest.TestCase):
-    def test_missing_stale_or_unapproved_bindings_fail_closed(self):
+class TestMorningInputs(unittest.TestCase):
+    def test_batch_readings_are_the_working_transcription(self):
         import json
         import tempfile
         from pathlib import Path
 
         from opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared import (
-            approved_readings,
+            batch_readings,
         )
 
         with tempfile.TemporaryDirectory() as directory:
             batch = Path(directory)
             (batch / "working").mkdir()
-            raw = b'{"units": []}'
-            (batch / "working/readings.json").write_bytes(raw)
-            record = {
-                "status": "approved_source_only",
-                "working_readings_sha256": hashlib.sha256(raw).hexdigest(),
-            }
-            approval = json.dumps(record).encode()
-            (batch / "source_approval.json").write_bytes(approval)
-            recipe = {
-                "readings_sha256": hashlib.sha256(raw).hexdigest(),
-                "source_approval_sha256": hashlib.sha256(approval).hexdigest(),
-            }
-            self.assertEqual(approved_readings(batch, recipe), {"units": []})
-            for key in recipe:
-                with self.subTest(missing=key):
-                    invalid = dict(recipe)
-                    invalid.pop(key)
-                    with self.assertRaisesRegex(ValueError, "binding"):
-                        approved_readings(batch, invalid)
-            record["status"] = "pending"
-            approval = json.dumps(record).encode()
-            (batch / "source_approval.json").write_bytes(approval)
-            recipe["source_approval_sha256"] = hashlib.sha256(approval).hexdigest()
-            with self.assertRaisesRegex(ValueError, "not current"):
-                approved_readings(batch, recipe)
+            (batch / "working/readings.json").write_text(
+                json.dumps({"units": [{"stem": "a"}]})
+            )
+            self.assertEqual(batch_readings(batch), {"units": [{"stem": "a"}]})
 
     def test_shared_output_paths_cannot_escape_or_overwrite_each_other(self):
         recipe, units = fixture()

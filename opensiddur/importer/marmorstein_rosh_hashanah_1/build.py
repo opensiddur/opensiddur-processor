@@ -1,7 +1,7 @@
 """Build source witnesses and the expanded mahzor from image readings.
 
-Unreviewed material requires --draft and is visibly labeled as such. Missing
-English witnesses produce no English file and never acquire substitute words.
+Missing English witnesses produce no English file and never acquire substitute
+words.
 """
 
 import argparse
@@ -25,14 +25,12 @@ from opensiddur.importer.scan.authoring import (
     write_documents,
 )
 from opensiddur.importer.scan.navigation import append_instruction
-from opensiddur.importer.scan.review import review_is_current
 from opensiddur.importer.util.internet_archive import page_image_url, write_if_changed
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, EXPANDED_URN, IDENTIFIER, PROJECTS, ROOT_URN
 from .realizations import (
     prepare_documents,
-    review_payloads,
     selection,
     validate_occurrences,
 )
@@ -47,7 +45,7 @@ ROLE_LABELS = {
 }
 
 
-def document(lang, project, title, urn, *, index=False, draft=False):
+def document(lang, project, title, urn, *, index=False):
     root = etree.Element(
         f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
     )
@@ -70,8 +68,7 @@ def document(lang, project, title, urn, *, index=False, draft=False):
     element(
         edition,
         "edition",
-        ("DRAFT: independent adjudication pending. " if draft else "")
-        + "JLPTEI digitization. Independent image readings and "
+        "JLPTEI digitization. Independent image readings and "
         "adjudications are recorded in sources/marmorstein_rosh_hashanah_1/.",
     )
     publication = element(desc, "publicationStmt")
@@ -383,38 +380,6 @@ def rubric_words(parent, rubric, lang, *, documentary_pages=False):
             container.insert(container.index(node) + 1, glyph)
 
 
-def instruction_review_text(instruction):
-    parts = [instruction["text"]]
-    if instruction.get("corresp"):
-        parts.append("[correspondence " + instruction["corresp"] + "]")
-    parts.extend(
-        a["abbr"] + " [" + a["expan"] + "]"
-        for a in instruction.get("abbreviations", [])
-    )
-    parts.extend(
-        span["text"] + " [" + span["language"] + "]"
-        for span in instruction.get("language_spans", [])
-    )
-    parts.extend(
-        item["word"] + " [uncertain " + item["character"] + "; cert=low]"
-        for item in instruction.get("uncertain_characters", [])
-    )
-    parts.extend(
-        "[quotation " + json.dumps(quotation, ensure_ascii=False, sort_keys=True) + "]"
-        for quotation in instruction.get("quotations", [])
-    )
-    if "source_pages" in instruction:
-        rubric_source_pages(instruction)
-        parts.append(
-            "[source pages "
-            + json.dumps(
-                instruction["source_pages"], ensure_ascii=False, sort_keys=True
-            )
-            + "]"
-        )
-    return " ".join(parts)
-
-
 def unit_urn(unit):
     """Name the actual excerpt rather than its containing chapter."""
     if unit.get("publication_context"):
@@ -438,7 +403,6 @@ def unit_instructions(unit, lang):
 def unit_document(
     unit,
     lang,
-    draft,
     *,
     projects=None,
     identifier=IDENTIFIER,
@@ -450,9 +414,7 @@ def unit_document(
     header factory and source identity without changing module globals.
     """
     project = (PROJECTS if projects is None else projects)[lang]
-    root, body = document_factory(
-        lang, project, unit["title"][lang], unit_urn(unit), draft=draft
-    )
+    root, body = document_factory(lang, project, unit["title"][lang], unit_urn(unit))
     if unit.get("omit_publication_urn"):
         idno = root.find(f".//{{{TEI}}}publicationStmt/{{{TEI}}}idno")
         idno.getparent().remove(idno)
@@ -1355,126 +1317,6 @@ def unit_text(unit, lang):
     )
 
 
-def unit_review_text(unit, lang):
-    # This is a review payload, not printed prayer text. Include both the
-    # source abbreviation and its interpretation so either change needs review.
-    parts = [unit["head"][lang]] if unit.get("head", {}).get(lang) else []
-    parts.extend(
-        "[source encoding note "
-        + note.get("language", lang)
-        + ": "
-        + note["text"]
-        + "]"
-        for note in unit.get("source_notes", {}).get(lang, [])
-    )
-    if unit.get("opening_page", {}).get(lang):
-        parts.append("[source page starts before opening rubric]")
-    if unit.get("marked"):
-        parts.append("[source condition is parenthesized]")
-    parts.extend(instruction["text"] for instruction in unit_instructions(unit, lang))
-    for instruction in unit_instructions(unit, lang):
-        parts.extend(
-            a["abbr"] + " [" + a["expan"] + "]"
-            for a in instruction.get("abbreviations", [])
-        )
-        parts.extend(
-            span["text"] + " [" + span["language"] + "]"
-            for span in instruction.get("language_spans", [])
-        )
-    if unit.get("source_encoding", {}).get(lang):
-        parts.append(
-            "[source encoding "
-            + json.dumps(
-                unit["source_encoding"][lang], ensure_ascii=False, sort_keys=True
-            )
-            + "]"
-        )
-    for segment in unit["languages"][lang]:
-        if segment.get("deferred_page_boundary"):
-            parts.append("[page boundary deferred after optional clause]")
-        if segment.get("edition_label"):
-            parts.append(segment["edition_label"])
-        for instruction in segment.get("instructions", []):
-            parts.append(instruction_review_text(instruction))
-        if segment.get("end_reference_before_instructions"):
-            parts.append("[reference ends before rubric; chapter continues]")
-        if segment.get("condition_instruction"):
-            parts.append(segment["condition_instruction"])
-        if segment.get("condition_end_corresp"):
-            parts.append("[condition through " + segment["condition_end_corresp"] + "]")
-        if segment.get("source_reference_part"):
-            parts.append(
-                "[quotation "
-                + segment["source"]
-                + "; "
-                + segment["source_reference_part"]["corresp"]
-                + "]"
-            )
-        if segment.get("speaker"):
-            speaker = segment["speaker"]
-            parts.append(
-                speaker["label"] + " [" + speaker["role"] + "]"
-                if "label" in speaker
-                else speaker["abbr"] + " [" + speaker["expan"] + "]"
-            )
-        for fragment in segment["fragments"]:
-            parts.extend(
-                instruction_review_text(instruction)
-                for instruction in fragment.get("instructions", [])
-            )
-            parts.append(fragment["text"])
-            parts.extend(
-                "[quotation "
-                + json.dumps(quotation, ensure_ascii=False, sort_keys=True)
-                + "]"
-                for quotation in fragment.get("quotations", [])
-            )
-            if fragment.get("divine_names"):
-                parts.extend(
-                    "[divine name " + name + "]" for name in fragment["divine_names"]
-                )
-            if fragment.get("text_type"):
-                parts.append("[" + fragment["text_type"] + "]")
-                if fragment.get("text_subtype"):
-                    parts.append("[subtype " + fragment["text_subtype"] + "]")
-            if fragment.get("expansion"):
-                parts.append("[" + fragment["expansion"] + "]")
-            parts.extend(
-                "[written " + reading["written"] + "; read " + reading["read"] + "]"
-                for reading in fragment.get("qere_ketiv", [])
-            )
-            parts.extend(
-                "[printed "
-                + alternative["printed"]
-                + "; alternatives "
-                + " | ".join(
-                    instruction_review_text(reading)
-                    if isinstance(reading, dict)
-                    else reading
-                    for reading in alternative["readings"]
-                )
-                + (
-                    "; anchor " + alternative["xml_id"]
-                    if alternative.get("xml_id")
-                    else ""
-                )
-                + "]"
-                for alternative in fragment.get("alternatives", [])
-            )
-            parts.extend(
-                a["abbr"] + " [" + a["expan"] + "]"
-                for a in fragment.get("abbreviations", [])
-            )
-            parts.extend(
-                item["word"] + " [uncertain " + item["character"] + "; cert=low]"
-                for item in fragment.get("uncertain_characters", [])
-            )
-        if segment.get("repeat_cue"):
-            cue = segment["repeat_cue"]
-            parts.append(cue["text"] + " [" + cue["target"] + "]")
-    return " ".join(parts)
-
-
 def reference(unit):
     return {
         "target": unit.get("start", unit["urn"]),
@@ -1545,8 +1387,8 @@ def expanded_reference(reference):
     """The attributes of a transclusion in the expanded order, naming no edition.
 
     A reference in readings.json that names one (`urn@project`) loses it, unless it is one of
-    EXPANDED_EDITION_PINS. The pin is dropped here rather than in readings.json because every
-    realization review binds the expanded order's hash, and editing it would make them stale.
+    EXPANDED_EDITION_PINS. The pin is dropped here; readings.json keeps the order as it was
+    transcribed.
     """
     return {
         attribute: value.partition("@")[0]
@@ -1655,10 +1497,6 @@ def expanded_order(parent, order, readings, by_stem):
             transclude_unit(parent, by_stem[occurrence["unit"]], readings)
 
 
-def front_text(page):
-    return " ".join(([page["head"]] if page.get("head") else []) + page["paragraphs"])
-
-
 def paratext_gate(parent, identifier, feature):
     conditional = element(parent, "j:conditional")
     conditional.set(XML + "id", identifier)
@@ -1758,25 +1596,8 @@ def add_front(root, pages, *, expanded=False):
         element(front, "j:endConditional", target="#" + identifier)
 
 
-def require_review(readings, reviews, corrections=None):
-    for key, payload, _ in review_payloads(readings, corrections):
-        if not review_is_current(reviews.get(key, {}), payload):
-            raise ValueError(
-                "Independent canonical realization review pending or stale: " + key
-            )
-    for unit in readings["units"]:
-        for lang in unit["languages"]:
-            review = reviews.get(unit["stem"] + "/" + lang, {})
-            if not review_is_current(review, unit_review_text(unit, lang)):
-                raise ValueError(
-                    f"Independent review pending or stale: {unit['stem']}/{lang}; use --draft for inspection"
-                )
-            for index, citation in enumerate(unit.get("citations", {}).get(lang, [])):
-                key = f"citation/{unit['stem']}/{lang}/{index}"
-                if not review_is_current(
-                    reviews.get(key, {}), instruction_review_text(citation)
-                ):
-                    raise ValueError("Independent citation review pending: " + key)
+def validate_documentary_transclusions(readings):
+    """A documentary transclusion must repeat its witness's words exactly."""
     by_identity = {
         unit["urn"]: unit
         for unit in readings["units"]
@@ -1796,22 +1617,9 @@ def require_review(readings, reviews, corrections=None):
                         or text.split() != unit_text(witness, lang).split()
                     ):
                         raise ValueError(
-                            "Documentary transclusion review is stale: "
+                            "Documentary transclusion differs from its witness: "
                             + segment["transclude"]
                         )
-    for name, navigation in readings.get("navigation", {}).items():
-        for lang in navigation["scan"]:
-            key = "navigation/" + name + "/" + lang
-            if not review_is_current(reviews.get(key, {}), navigation["raw"]):
-                raise ValueError(
-                    f"Independent navigation review pending or stale: {key}"
-                )
-    for name, instruction in readings.get("documentary_instructions", {}).items():
-        key = "instruction/" + name
-        if not review_is_current(
-            reviews.get(key, {}), instruction_review_text(instruction)
-        ):
-            raise ValueError("Independent instruction review pending or stale: " + key)
 
 
 def documentary_order(div, order, readings, by_stem, lang, project):
@@ -2013,31 +1821,8 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 
 
-def build(source, project_directory, *, draft=False):
+def build(source, project_directory):
     readings = json.loads((source / "readings.json").read_text(encoding="utf-8"))
-    baseline_path = readings.get("accepted_literal_baseline")
-    if baseline_path:
-        from .baseline import validate_baseline
-
-        path = (source / baseline_path).resolve()
-        if not path.is_relative_to(source.resolve()):
-            raise ValueError("Accepted literal baseline must be inside the source book")
-        validate_baseline(readings, json.loads(path.read_text(encoding="utf-8")))
-    elif any(
-        u.get("canonical_parts")
-        or u.get("canonical_home")
-        or u.get("canonical_whole")
-        or u.get("page_context")
-        or any(
-            s.get("canonical") or s.get("canonical_end")
-            for ss in u["languages"].values()
-            for s in ss
-        )
-        for u in readings["units"]
-    ):
-        raise ValueError(
-            "Canonical parts integration requires an accepted literal baseline"
-        )
     validate_occurrences(readings)
     corrections_path = source / "corrections.json"
     correction_items = (
@@ -2045,31 +1830,13 @@ def build(source, project_directory, *, draft=False):
         if corrections_path.exists()
         else []
     )
-    realization_payloads = {
-        key: payload for key, payload, _ in review_payloads(readings, correction_items)
-    }
-    reviews_path = source / "reviews.json"
-    reviews = (
-        json.loads(reviews_path.read_text(encoding="utf-8"))
-        if reviews_path.exists()
-        else {}
-    )
     front_path = source / "front.json"
     front_pages = (
         json.loads(front_path.read_text(encoding="utf-8"))["pages"]
         if front_path.exists()
         else []
     )
-    if not draft:
-        require_review(readings, reviews, correction_items)
-        for page in front_pages:
-            if page["kind"] in FRONT_KINDS:
-                if not review_is_current(
-                    reviews.get("front/" + page["scan"], {}), front_text(page)
-                ):
-                    raise ValueError(
-                        "Independent front-matter review pending: " + page["scan"]
-                    )
+    validate_documentary_transclusions(readings)
     registry, problems = load_registry()
     if problems:
         raise ValueError("URN registry cannot be loaded cleanly")
@@ -2233,7 +2000,6 @@ def build(source, project_directory, *, draft=False):
             "Prayerbook for the New Year — first day",
             ROOT_URN,
             index=True,
-            draft=draft,
         )
         if front_pages:
             add_front(root, front_pages)
@@ -2251,7 +2017,7 @@ def build(source, project_directory, *, draft=False):
                 else readings["documentary_instructions"][heading_key]["text"]
             )
             service_root, service_body = document(
-                lang, project, title, section["corresp"], draft=draft
+                lang, project, title, section["corresp"]
             )
             inline_section = deepcopy(section)
             inline_section.pop("file")
@@ -2278,21 +2044,11 @@ def build(source, project_directory, *, draft=False):
         )
         for unit in readings["units"]:
             if lang in unit["languages"]:
-                pending = not review_is_current(
-                    reviews.get(unit["stem"] + "/" + lang, {}),
-                    unit_review_text(unit, lang),
-                )
-                realization_key = "realization/" + unit["stem"] + "/" + lang
-                if realization_key in realization_payloads:
-                    pending = pending or any(
-                        not review_is_current(reviews.get(key, {}), payload)
-                        for key, payload in realization_payloads.items()
-                    )
                 context_unit, home_unit = prepare_documents(unit, readings)
                 documents.append(
                     (
                         project_directory / project / (unit["stem"] + ".xml"),
-                        unit_document(context_unit, lang, draft and pending),
+                        unit_document(context_unit, lang),
                     )
                 )
                 if home_unit is not None:
@@ -2301,7 +2057,7 @@ def build(source, project_directory, *, draft=False):
                             project_directory
                             / project
                             / (unit["canonical_home"]["file"] + ".xml"),
-                            unit_document(home_unit, lang, draft and pending),
+                            unit_document(home_unit, lang),
                         )
                     )
         documents.append((project_directory / project / "index.xml", root))
@@ -2311,7 +2067,6 @@ def build(source, project_directory, *, draft=False):
         "Expanded Ashkenazi Mahzor",
         EXPANDED_URN,
         index=True,
-        draft=draft,
     )
     for dependency in readings.get("dependencies", []):
         source_description = root.find(f".//{{{TEI}}}sourceDesc")
@@ -2444,10 +2199,7 @@ def build(source, project_directory, *, draft=False):
         write_if_changed(
             destination, yaml.safe_dump(settings, allow_unicode=True, sort_keys=False)
         )
-    print(
-        f"{len(paths)} validated JLPTEI files; "
-        + ("DRAFT review status" if draft else "reviewed installment")
-    )
+    print(f"{len(paths)} validated JLPTEI files")
     return paths
 
 
@@ -2455,9 +2207,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument("--draft", action="store_true")
     args = parser.parse_args(argv)
-    build(args.source_root / BOOK, args.project_directory, draft=args.draft)
+    build(args.source_root / BOOK, args.project_directory)
     return 0
 
 

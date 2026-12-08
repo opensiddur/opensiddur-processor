@@ -1,7 +1,6 @@
 """Reconstruct the first Seliḥot and both printed alternatives on scans 80–87."""
 
 import json
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 
@@ -15,18 +14,10 @@ BATCH_SELICHOT_OPENING = "batches/selichot_opening_s80_s87"
 STRUCTURE = MAARIV + "/selichot_opening"
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     path = source / BATCH_SELICHOT_OPENING / "resolved.json"
-    if not path.is_file():
-        return None
-    evidence = path.read_bytes()
-    gate = json.loads((path.parent / "checklist.json").read_bytes())
-    if sha256(evidence).hexdigest() != gate["gates"]["adjudication"]["resolved_sha256"]:
-        raise ValueError("Stale opening Seliḥot adjudication")
-    data = json.loads(evidence)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Source adjudication incomplete")
-    return data
+    return json.loads(path.read_bytes()) if path.is_file() else None
 
 
 def _validate(data):

@@ -168,8 +168,9 @@ Ten Days substitution into this documentary witness.
 Compare primary and independent readings using `scan.compare`; record pointing
 separately from words. Settlements require the exact reading hashes and image
 evidence for every disputed reading. Changes invalidate old adjudications.
-Unresolved ambiguity stays pending human review. On 2026-11-08 the user confirmed the three pilot marks already encoded by the first reader: the dagesh in הבריות, no extra mark in ליראיו, and the mappiq in לשמה. Those confirmations clear the pilot uncertainties; they do not certify other pages. `--draft` is required to build
-unreviewed text. Structural success is not source-fidelity approval.
+Unresolved ambiguity stays pending human review. On 2026-11-08 the user confirmed the three pilot marks already encoded by the first reader: the dagesh in הבריות, no extra mark in ליראיו, and the mappiq in לשמה. Those confirmations clear the pilot uncertainties; they do not certify other pages.
+Structural success is not source-fidelity approval. The review records are evidence in
+sourcetexts; the builder does not check them (see the scan digitization instructions).
 
 The pilot includes Torah blessings, Barukh She-amar, I Chronicles 16:8–36 from
 Hodu, a Hebrew-only Psalm 24, and the page-direction example. The English title page, copyright page, translator’s preface and following blank leaf are also independently read. The cover emblem and Hebrew title-page signature are now human-adjudicated as
@@ -327,9 +328,7 @@ Pass `--source-root` to the standalone source worktree's `sources/`, and
 ```bash
 python -m opensiddur.importer.marmorstein_rosh_hashanah_1.download --contact-email ADDRESS --agent-model MODEL --pages s60 s61
 python -m opensiddur.importer.marmorstein_rosh_hashanah_1.download --regenerate
-python -m opensiddur.importer.marmorstein_rosh_hashanah_1.build --draft
-python -m opensiddur.importer.marmorstein_rosh_hashanah_1.verify --write-report
-python -m opensiddur.importer.marmorstein_rosh_hashanah_1.verify --check
+python -m opensiddur.importer.marmorstein_rosh_hashanah_1.build
 ```
 
 Run RelaxNG and Schematron validation before any generated XML write. Check names,
@@ -340,7 +339,8 @@ destinations, alignment after omissions and missing-English behavior.
 
 Test shared algorithms with synthetic inputs: independent navigation clauses,
 required canonical expansions, preservation of ritual actions, pointing disputes,
-stale adjudications and mandatory independent models. Edition wording is reviewed
+stale adjudications and mandatory independent models (the review tools in
+`scan/review.py`; the builder does not check review records). Edition wording is reviewed
 against images, not snapshotted as a unit-test expectation.
 
 Deliver linked repository PRs referencing issue 214, marked draft until the

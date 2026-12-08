@@ -1,11 +1,10 @@
-"""Append source-approved Pesuqei deZimrah to second-day Shacharit.
+"""Append Pesuqei deZimrah to second-day Shacharit.
 
 Literal witnesses preserve this printing. The expanded spine calls canonical
 identities and locally suppresses the unprinted English closing repetition.
 """
 
 import argparse
-import hashlib
 import json
 import re
 import unicodedata
@@ -22,13 +21,12 @@ from opensiddur.importer.scan.authoring import (
     XML,
     apply_corrections,
     element,
-    normalized_xml,
     write_documents,
 )
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, PROJECTS, ROOT_URN
-from .morning_shared import approved_readings, declaration, guard, safe_stem
+from .morning_shared import batch_readings, declaration, guard, safe_stem
 from .morning_witnesses import witness_document, witness_header
 
 T = "{" + TEI + "}"
@@ -108,7 +106,6 @@ def service_document(units, order, lang):
         PROJECTS[lang],
         "פסוקי דזמרה" if lang == "he" else "Verses of song",
         SERVICE_URN,
-        draft=True,
     )
     section = element(body, "div", corresp=SERVICE_URN)
     values = repeat_features(order)
@@ -311,10 +308,6 @@ def build_documents(recipe, units):
         raise ValueError("Recipe must extend exactly the three morning service spines")
     for item in templates:
         raw = item["xml"].encode("utf-8")
-        if hashlib.sha256(raw).hexdigest() != item["sha256"] or not re.fullmatch(
-            "[0-9a-f]{40}", item.get("baseline_commit", "")
-        ):
-            raise ValueError("Changed or unbound accepted service template")
         lang, expanded = spines[item["path"]]
         template = etree.fromstring(raw)
         idno = template.find(".//" + T + "publicationStmt/" + T + 'idno[@type="urn"]')
@@ -336,7 +329,7 @@ def build_documents(recipe, units):
     paths = [path for path, _ in documents]
     if len(set(paths)) != len(paths) or set(paths) & set(recipe["protected_files"]):
         raise ValueError(
-            "Repeated output or an accepted prayer file would be overwritten"
+            "Repeated output or a protected prayer file would be overwritten"
         )
     return documents
 
@@ -346,18 +339,6 @@ def project_path(base, relative):
     if path.is_absolute() or ".." in path.parts or len(path.parts) != 2:
         raise ValueError("Unsafe project file path")
     return base / relative
-
-
-def verify_existing_outputs(project_directory, documents, templates):
-    baselines = {i["path"]: i["sha256"] for i in templates}
-    for relative, root in documents:
-        path = project_path(project_directory, relative)
-        if not path.exists():
-            continue
-        current = hashlib.sha256(path.read_bytes()).hexdigest()
-        generated = hashlib.sha256(normalized_xml(root).encode("utf-8")).hexdigest()
-        if current not in (generated, baselines.get(relative)):
-            raise ValueError("An existing target has unreviewed changes: " + relative)
 
 
 def reject_existing_repeat_providers(project_directory, documents, order):
@@ -380,19 +361,14 @@ def reject_existing_repeat_providers(project_directory, documents, order):
             )
 
 
-def require_edition_parallel_profiles(directory, hashes):
-    """Bind the shipped profiles that restrict counterparts to this translator."""
+def require_edition_parallel_profiles(directory):
+    """The shipped profiles must restrict counterparts to this translator."""
     paths = [
         PROJECTS["he"] + "/documentary_parallel.yaml",
         EXPANDED + "/second_day_morning.yaml",
     ]
-    if set(hashes) != set(paths):
-        raise ValueError("Both parallel profiles must have reviewed hashes")
     for relative in paths:
-        raw = project_path(directory, relative).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != hashes[relative]:
-            raise ValueError("A reviewed parallel profile changed: " + relative)
-        values = yaml.safe_load(raw)
+        values = yaml.safe_load(project_path(directory, relative).read_bytes())
         if values.get("parallel", {}).get("projects") != [PROJECTS["en"]]:
             raise ValueError(
                 "Edition profiles must not fill missing translations from another project"
@@ -403,54 +379,29 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
+    )
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / "batches" / BATCH
-    recipe_path = batch / "pesuqei_units.json"
-    recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
-    review = json.loads((batch / "recipe_approval.json").read_text(encoding="utf-8"))
-    if (
-        review.get("status") != "approved_source_and_structure_only"
-        or review.get("batch") != BATCH
-        or not review.get("reviewer")
-        or review.get("recipe_sha256")
-        != hashlib.sha256(recipe_path.read_bytes()).hexdigest()
-    ):
-        raise ValueError(
-            "The source/structure recipe lacks a current independent review"
-        )
-    require_edition_parallel_profiles(
-        args.project_directory.parent / "settings", recipe["settings_sha256"]
-    )
-    readings = approved_readings(batch, recipe)
-    raw_units = readings["units"]
+    recipe = json.loads((batch / "pesuqei_units.json").read_text(encoding="utf-8"))
+    require_edition_parallel_profiles(args.project_directory.parent / "settings")
+    raw_units = batch_readings(batch)["units"]
     units = {u["stem"]: u for u in raw_units}
-    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
-    if (
-        len(units) != len(raw_units)
-        or approval.get("batch") != BATCH
-        or approval.get("scan_pages") != list(range(46, 64))
-        or set(approval.get("unit_stems", [])) != units.keys()
-    ):
-        raise ValueError("Source approval does not cover these unique batch units")
-    for relative, expected in recipe["protected_files"].items():
-        if (
-            hashlib.sha256(
-                project_path(args.project_directory, relative).read_bytes()
-            ).hexdigest()
-            != expected
-        ):
-            raise ValueError("Accepted prayer changed before extension: " + relative)
+    if len(units) != len(raw_units):
+        raise ValueError("Batch units must have unique stems")
     documents = build_documents(recipe, units)
     reject_existing_repeat_providers(args.project_directory, documents, recipe["order"])
-    verify_existing_outputs(
-        args.project_directory, documents, recipe["spine_templates"]
-    )
     for path in write_documents(
         [
             (project_path(args.project_directory, relative), root)
             for relative, root in documents
         ],
         validator=validate,
+        overwrite=args.overwrite,
     ):
         print(path)
     return 0

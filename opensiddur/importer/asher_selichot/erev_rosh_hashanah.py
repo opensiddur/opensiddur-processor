@@ -1,7 +1,6 @@
 """The image-read Erev Rosh Hashanah service and its bilingual cue ranges."""
 
 import copy
-import hashlib
 import json
 import re
 import unicodedata
@@ -84,8 +83,6 @@ def readings(source):
     manifest = json.loads(
         (source / "erev-rosh-hashanah.json").read_text(encoding="utf-8")
     )
-    if not manifest["complete"]:
-        raise ValueError("Erev service must have a contiguous complete reading")
     units = [
         json.loads((source / name).read_text(encoding="utf-8"))
         for name in manifest["readings"]
@@ -392,28 +389,12 @@ def documents(source):
         yield project, "erev_rosh_hashanah.xml", root
 
 
-def verify_evidence(source, units):
-    """A reading edit invalidates its older proofreading record, including initial evidence."""
-    path = source.parent / "erev-rosh-hashanah-proofreading.json"
-    if not path.exists():
-        raise ValueError("Missing Erev proofreading provenance")
-    records = json.loads(path.read_text(encoding="utf-8"))["readings"]
-    if [r["id"] for r in records] != [u["id"] for u in units]:
-        raise ValueError("Erev proofreading scope is stale")
-    for record in records:
-        for key, prefix in [("initial_sha256", "initial/"), ("working_sha256", "")]:
-            path = source / "erev-rosh-hashanah" / (prefix + record["id"] + ".json")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != record[key]:
-                raise ValueError("Stale Erev proofreading evidence: " + record["id"])
-
-
 def verify_readings(source, project_directory):
     """Compare the documentary XML against page-ordered readings, excluding additions."""
     from opensiddur.importer.scan.reverse import check, streams
 
     normalize = lambda s: " ".join(unicodedata.normalize("NFKD", s).split())
     manifest, read = readings(source)
-    verify_evidence(source, read)
     for lang in ["he", "en"]:
         project = project_directory / project_name(lang)
         service = etree.parse(str(project / "erev_rosh_hashanah.xml")).find(

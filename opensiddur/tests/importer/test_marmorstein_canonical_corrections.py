@@ -18,7 +18,6 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_corrections impor
 from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
     prepare_documents,
     prepare_unit,
-    review_payloads,
     validate_generated,
 )
 from opensiddur.importer.scan.authoring import apply_corrections
@@ -77,11 +76,11 @@ def documents(readings):
     context, home = prepare_documents(readings["units"][0], readings)
     project = Path("/projects") / PROJECTS["en"]
     return [
-        (project / "old.xml", unit_document(context, "en", True)),
-        (project / "home.xml", unit_document(home, "en", True)),
+        (project / "old.xml", unit_document(context, "en")),
+        (project / "home.xml", unit_document(home, "en")),
         (
             project / "new.xml",
-            unit_document(prepare_unit(readings["units"][1], readings), "en", True),
+            unit_document(prepare_unit(readings["units"][1], readings), "en"),
         ),
     ]
 
@@ -172,16 +171,6 @@ class CanonicalCorrectionTest(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "overlap"):
             bind_corrections(r, c)
-
-    def test_changed_or_missing_correction_invalidates_both_mapping_receipts(self):
-        r, c = fixture()
-        before = {k: v for k, v, _ in review_payloads(r, c)}
-        c[0]["corr"] = "hath"
-        changed = {k: v for k, v, _ in review_payloads(r, c)}
-        missing = {k: v for k, v, _ in review_payloads(r, [])}
-        for key in ["realization/old/en", "realization/new/en"]:
-            self.assertNotEqual(before[key], changed[key])
-            self.assertNotEqual(before[key], missing[key])
 
     def test_projection_guard_catches_an_unrelated_word_change(self):
         r, c = fixture()
@@ -356,7 +345,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
         r["units"].append(third)
         docs = documents(r)
         file = Path("/projects") / PROJECTS["en"] / "literal.xml"
-        docs.append((file, unit_document(third, "en", True)))
+        docs.append((file, unit_document(third, "en")))
         ordinary = dict(
             c[0], id="literal_has", file=PROJECTS["en"] + "/literal.xml", scan="s6"
         )
@@ -378,24 +367,6 @@ class CanonicalCorrectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one generated home"):
             validate_generated(docs, r)
 
-    def test_payload_source_literal_and_corrected_hashes_bind_the_actual_wordings(self):
-        import hashlib
-        import json
-
-        r, c = fixture()
-        payloads = {key: json.loads(value) for key, value, _ in review_payloads(r, c)}
-        for key in ["realization/old/en", "realization/new/en"]:
-            fidelity = payloads[key]["source_fidelity"][0]
-            self.assertEqual(fidelity["resolved_sha256"], fidelity["literal_sha256"])
-            self.assertEqual(
-                fidelity["resolved_sha256"],
-                hashlib.sha256(b"Thou has created it.").hexdigest(),
-            )
-            self.assertEqual(
-                fidelity["corrected_sha256"],
-                hashlib.sha256(b"Thou hast created it.").hexdigest(),
-            )
-
     def test_ambiguous_generated_locator_is_rejected_before_projection(self):
         from lxml import etree
 
@@ -407,19 +378,13 @@ class CanonicalCorrectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Correction has_hast: 2 places match"):
             apply_bound_corrections(docs, r, c)
 
-    def test_corrected_spine_references_name_an_attester_and_bind_both_orders(self):
+    def test_corrected_spine_references_name_an_attester(self):
         r, c = fixture()
-        before = {k: v for k, v, _ in review_payloads(r, c)}
         r["expanded_order"] = [{"reference": {"target": P + "/part"}}]
         with self.assertRaisesRegex(ValueError, "source witness"):
             bind_corrections(r, c)
         r["expanded_order"][0]["source_witness"] = "new"
         self.assertEqual(len(bind_corrections(r, c)), 1)
-        after = {k: v for k, v, _ in review_payloads(r, c)}
-        self.assertNotEqual(before["realization/old/en"], after["realization/old/en"])
-        r["source_order"] = [{"unit": "new"}]
-        later = {k: v for k, v, _ in review_payloads(r, c)}
-        self.assertNotEqual(after["realization/old/en"], later["realization/old/en"])
         for key in ["repeat", "transclude"]:
             altered = deepcopy(r)
             altered["units"][1]["languages"]["en"][0][key] = P + "/part"

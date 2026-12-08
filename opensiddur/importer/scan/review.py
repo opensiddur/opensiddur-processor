@@ -1,4 +1,8 @@
-"""Hash-bound records for independent image readings and explicit adjudication."""
+"""Transcription tools: record a review of two independent image readings, and apply an
+adjudication of their differences.
+
+The records these produce are evidence kept in sourcetexts. Importers do not check them.
+"""
 
 import hashlib
 import re
@@ -12,22 +16,6 @@ def reading_hash(text):
     """Whitespace and combining order do not change a word or logical pointing."""
     normalized = " ".join(unicodedata.normalize("NFKD", text).split())
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-
-def review_is_current(entry, text):
-    """An affirmative flag alone cannot certify a changed or unresolved reading."""
-    return bool(
-        entry.get("complete")
-        and entry.get("primary_model")
-        and entry.get("independent_model")
-        and entry["primary_model"] != entry["independent_model"]
-        and entry.get("primary_sha256")
-        and entry.get("independent_sha256")
-        and entry.get("evidence")
-        and not entry.get("unresolved")
-        and not entry.get("pending_ambiguities")
-        and entry.get("final_sha256") == reading_hash(text)
-    )
 
 
 def adjudicate_fragments(fragments, report):

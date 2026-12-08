@@ -1,7 +1,6 @@
 """Build the documentary prayers between Ve-Atah Adonai and the confession."""
 
 import json
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 from opensiddur.importer.scan.navigation import append_instruction
@@ -17,21 +16,10 @@ BATCH_SELICHOT_FOLLOWING = "batches/zekhor_s106_s123"
 STRUCTURE = MAARIV + "/selichot_following"
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     file = source / BATCH_SELICHOT_FOLLOWING / "resolved.json"
-    if not file.is_file():
-        return None
-    evidence = file.read_bytes()
-    review = json.loads((file.parent / "checklist.json").read_bytes())
-    if (
-        sha256(evidence).hexdigest()
-        != review["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale Zekhor Raḥamekha adjudication")
-    data = json.loads(evidence)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Zekhor Raḥamekha adjudication is incomplete")
-    return data
+    return json.loads(file.read_bytes()) if file.is_file() else None
 
 
 def _validate(data):

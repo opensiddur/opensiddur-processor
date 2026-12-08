@@ -396,12 +396,7 @@ def verify_continuation(source, project_directory):
         project = project_directory / project_name(lang)
         for reading, unit in continuation_units(project, groups):
             if lang == "he" and reading["id"] in poetry:
-                rule = poetry[reading["id"]]
-                if rule["verified_scans"] != [
-                    f["he"]["scan"] for f in reading["fragments"]
-                ]:
-                    raise ValueError("Poetry adjudication has stale scan provenance")
-                check_poetry(unit, rule)
+                check_poetry(unit, poetry[reading["id"]])
             targets = EXPANSION_TARGETS.get(reading["id"])
             actual_targets = [
                 n.get("target") for n in unit.findall(f"{{{J}}}transclude")

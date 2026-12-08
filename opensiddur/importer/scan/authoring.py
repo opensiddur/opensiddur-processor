@@ -366,8 +366,61 @@ def apply_editorial_notes(documents, notes):
         mixed_words(editorial, note["text"])
 
 
-def write_documents(documents, *, validator, obsolete_paths=()):
-    """Validate the complete generated set before writing or removing any files."""
+class WouldChangeExisting(ValueError):
+    """Writing would change or remove files that already exist."""
+
+
+def _canonical(text):
+    """XML in canonical form, ignoring the declaration, attribute order and whitespace-only
+    text between elements; None if `text` is not XML."""
+    try:
+        parser = etree.XMLParser(remove_blank_text=True)
+        root = etree.fromstring(text.encode("utf-8"), parser)
+    except etree.XMLSyntaxError:
+        return None
+    return etree.tostring(root, method="c14n2")
+
+
+def _same(existing, text):
+    if existing == text:
+        return True
+    canonical = _canonical(existing)
+    return canonical is not None and canonical == _canonical(text)
+
+
+def refuse_changes(prepared, obsolete_paths=()):
+    """The `prepared` ((path, text) pairs) that would change nothing on disk; raise
+    WouldChangeExisting instead if writing them or removing `obsolete_paths` would change an
+    existing file.
+
+    For importers whose committed output holds more than they can regenerate, so that a run
+    reproduces what it owns and cannot silently discard the rest. An existing XML file that
+    differs only in serialization (declaration, attribute order, indentation) is equivalent.
+    Comparing with what is on disk now, not with a recorded hash, means a legitimate later
+    edit never makes the importer refuse to run; it only keeps the edit from being
+    overwritten unawares.
+    """
+    unchanged, changed = [], []
+    for path, text in prepared:
+        if path.exists():
+            same = _same(path.read_text(encoding="utf-8"), text)
+            (unchanged if same else changed).append(path)
+    changed += [path for path in obsolete_paths if path.exists()]
+    if changed:
+        raise WouldChangeExisting(
+            "Refusing to change existing files (pass --overwrite to replace them, then "
+            "keep only the changes you want):\n" + "\n".join(map(str, sorted(changed)))
+        )
+    return unchanged
+
+
+def write_documents(documents, *, validator, obsolete_paths=(), overwrite=True):
+    """Validate the complete generated set before writing or removing any files.
+
+    With ``overwrite=False``, refuse (writing nothing) when the set would change or remove
+    an existing file, and leave files that are already equivalent as they are: see
+    :func:`refuse_changes`.
+    """
     prepared = []
     for path, root in documents:
         xml = normalized_xml(root)
@@ -375,6 +428,14 @@ def write_documents(documents, *, validator, obsolete_paths=()):
         if not valid:
             raise ValueError(f"{path}: " + "\n".join(errors))
         prepared.append((path, xml))
+    if not overwrite:
+        unchanged = set(refuse_changes(prepared, obsolete_paths))
+        written = [path for path, _ in prepared]
+        for path, xml in prepared:
+            if path not in unchanged:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(xml, encoding="utf-8")
+        return written
     for path, xml in prepared:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(xml, encoding="utf-8")

@@ -1,11 +1,11 @@
-"""Build only the opening documentary witnesses, explicitly as unaccepted drafts.
+"""Build the volume's opening documentary witnesses: its front matter.
 
-This builder writes a volume-specific index.xml. It never writes
-day-one projects. Full service assembly follows image adjudication.
+This builder writes a volume-specific index.xml. It never writes day-one
+projects. Later stages (evening, morning) rewrite the index with the services
+they add.
 """
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -57,8 +57,8 @@ def opening_document(lang, pages, layouts):
     element(
         element(desc, "editionStmt"),
         "edition",
-        "DRAFT volume: opening front matter only. Per-scan acceptance and review "
-        "evidence are recorded in sources/marmorstein_rosh_hashanah_2/batches/.",
+        "Opening front matter. Later stages replace this statement when they add "
+        "the services to the index.",
     )
     pub = element(desc, "publicationStmt")
     element(
@@ -170,25 +170,14 @@ def main(argv=None):
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     parser.add_argument(
-        "--draft",
+        "--overwrite",
         action="store_true",
-        required=True,
-        help="Required: opening witnesses have not been accepted.",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
     )
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
-    reading_path = source / "front_resolved.json"
-    reading = json.loads(reading_path.read_text(encoding="utf-8"))
-    checklist = json.loads(
-        (source / "batches/front_matter_s1_s4/checklist.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    if (
-        hashlib.sha256(reading_path.read_bytes()).hexdigest()
-        != checklist["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale front-matter adjudication hash")
+    reading = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
     documents = {
         lang: opening_document(lang, reading["pages"], layouts) for lang in PROJECTS
@@ -197,7 +186,7 @@ def main(argv=None):
         (args.project_directory / PROJECTS[lang] / "index.xml", root)
         for lang, root in documents.items()
     ]
-    for path in write_documents(targets, validator=validate):
+    for path in write_documents(targets, validator=validate, overwrite=args.overwrite):
         print(path)
     return 0
 

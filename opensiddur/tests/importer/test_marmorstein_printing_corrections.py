@@ -1,6 +1,5 @@
 """A source typo in one printing must not alter the default shared wording."""
 
-import json
 import unittest
 from copy import deepcopy
 
@@ -89,19 +88,6 @@ class PrintingCorrectionTest(unittest.TestCase):
                     data["units"].append(extra)
                 with self.assertRaises(ValueError):
                     bind_corrections(data, items)
-
-    def test_source_hashes_remain_printed_and_corrected_hash_changes_only_in_new_printing(
-        self,
-    ):
-        data, items = fixture()
-        payloads = {
-            key: json.loads(value) for key, value, _ in r.review_payloads(data, items)
-        }
-        earlier = payloads["realization/host/en"]["source_fidelity"][0]
-        appendix = payloads["realization/caller/en"]["source_fidelity"][0]
-        self.assertEqual(earlier["resolved_sha256"], earlier["corrected_sha256"])
-        self.assertEqual(appendix["resolved_sha256"], appendix["literal_sha256"])
-        self.assertNotEqual(appendix["resolved_sha256"], appendix["corrected_sha256"])
 
     def test_spine_requires_known_source_and_allows_unaffected_default_witness(self):
         data, items = fixture()

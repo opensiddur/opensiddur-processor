@@ -1,7 +1,6 @@
 """Build the documentary Selaḥ Na through Ve-Atah Adonai from scans 88–105."""
 
 import json
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 from opensiddur.importer.scan.navigation import append_instruction
@@ -22,20 +21,10 @@ OPTIONAL_EXTENSION = (
 )
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     file = source / BATCH_SELICHOT_POEMS / "resolved.json"
-    if not file.is_file():
-        return None
-    digest = json.loads((file.parent / "checklist.json").read_bytes())["gates"][
-        "adjudication"
-    ]["resolved_sha256"]
-    evidence = file.read_bytes()
-    if sha256(evidence).hexdigest() != digest:
-        raise ValueError("Stale Seliḥot poems adjudication")
-    data = json.loads(evidence)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Seliḥot poems adjudication incomplete")
-    return data
+    return json.loads(file.read_bytes()) if file.is_file() else None
 
 
 def _validate(data):

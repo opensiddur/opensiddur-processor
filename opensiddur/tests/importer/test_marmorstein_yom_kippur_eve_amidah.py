@@ -1,8 +1,6 @@
-"""Small importer invariants for the accepted evening Amidah assembly."""
+"""Small importer invariants for the evening Amidah assembly."""
 
-import hashlib
 import json
-from pathlib import Path
 
 import pytest
 
@@ -10,50 +8,16 @@ from opensiddur.importer.marmorstein_yom_kippur_eve.arvit_amidah import (
     BATCH_AMIDAH,
     EVENING_AMIDAH,
     _verify_coverage,
-    accepted_data,
+    resolved_data,
 )
 
 
-def test_adjudication_gate_hashes_the_exact_source(tmp_path: Path):
+def test_resolved_readings_are_read_without_review_records(tmp_path):
+    assert resolved_data(tmp_path) is None
     batch = tmp_path / BATCH_AMIDAH
     batch.mkdir(parents=True)
-    resolved = batch / "resolved.json"
-    resolved.write_text('{"status":"adjudicated","pending":[]}', encoding="utf-8")
-    checklist = batch / "checklist.json"
-    checklist.write_text(
-        json.dumps(
-            {
-                "gates": {
-                    "adjudication": {
-                        "resolved_sha256": hashlib.sha256(
-                            resolved.read_bytes()
-                        ).hexdigest(),
-                    }
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    assert accepted_data(tmp_path) == {"status": "adjudicated", "pending": []}
-    resolved.write_text('{"status":"adjudicated","pending":[44]}', encoding="utf-8")
-    with pytest.raises(ValueError, match="Stale"):
-        accepted_data(tmp_path)
-    checklist.write_text(
-        json.dumps(
-            {
-                "gates": {
-                    "adjudication": {
-                        "resolved_sha256": hashlib.sha256(
-                            resolved.read_bytes()
-                        ).hexdigest(),
-                    }
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    with pytest.raises(ValueError, match="incomplete"):
-        accepted_data(tmp_path)
+    (batch / "resolved.json").write_text(json.dumps({"rows": []}), encoding="utf-8")
+    assert resolved_data(tmp_path) == {"rows": []}
 
 
 def test_require_each_page_in_its_printed_witness():

@@ -1,8 +1,7 @@
-"""Apply reviewed source interpretations after ordinary TEI authoring.
+"""Apply source interpretations after ordinary TEI authoring.
 
-Every directive is part of the unit's review payload. Approved source words
-remain in the input fragments; punctuation, annotations and pagination are
-interpreted only in the generated tree.
+The transcribed source words remain in the input fragments; punctuation,
+annotations and pagination are interpreted only in the generated tree.
 """
 
 from lxml import etree

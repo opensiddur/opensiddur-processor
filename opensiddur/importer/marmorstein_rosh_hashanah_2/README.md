@@ -3,11 +3,29 @@
 Read `specs/SCAN_DIGITIZATION_INSTRUCTIONS.md` and
 `specs/MARMORSTEIN_ROSH_HASHANAH_2.md` before continuing.
 
-The importer inventories all 385 scans and keeps images outside Git. Current
-acceptance is recorded in the source `progress.json` and per-batch checklists;
-historical startup reports are not the current status. Scans 25–45 add the
-opening morning service, with canonical shared printings and documentary and
-expanded order. Generation alone does not accept a batch.
+The importer inventories all 385 scans and keeps images outside Git. The
+transcription is finished: the stages below build the TEI from the transcribed
+readings and recipes in sourcetexts alone. The review, approval and adjudication
+records kept beside them are history of how the transcription was made; no stage
+checks them, and the hashes recorded in recipes and review records are not
+compared with anything. Scans 25–45 add the opening morning service, with
+canonical shared printings and documentary and expanded order.
+
+**These stages cover scans 1–81 only.** The rest of the book (scans 82–385) was
+written into opensiddur-projects directly, with staging scripts kept beside its
+batches in sourcetexts, so the committed projects are the only complete form of
+the volume. `morning`, `pesuqei` and `pesuqei_close` rebuild the service spines
+and index from their recipes, which end at scan 81: run against the finished
+projects, they drop everything later (the Torah reading, Shabbat Shuvah, the
+closing Yishtabbach and more). Later stages also extend modules that earlier
+ones wrote (`morning_shared` adds the morning printing to night excerpts).
+
+So every stage refuses, writing nothing, when it would change or remove an
+existing file. Files that are already equivalent XML (differing only in the
+declaration, attribute order or indentation) are left exactly as they are. On the
+committed projects, the stages reproduce the modules they own and refuse at the
+spines and indexes. Pass `--overwrite` to replace files anyway, then keep only the
+changes you want.
 
 Use explicit roots for the coordinated standalone source/project worktrees:
 
@@ -18,7 +36,7 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.download \
   --pages s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12
 
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.build \
-  --draft --source-root /path/to/sourcetexts/sources \
+  --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
 ```
 
@@ -27,33 +45,31 @@ The downloader requires the configured reachable contact address and agent model
 It reuses the existing book-profile-based downloader and shared scan/client
 operations. OCR and machine labels never become accepted readings automatically.
 
-The builder requires current hash-bound adjudication and explicit title layouts.
+The builder reads the resolved front matter and explicit title layouts.
 It validates both documents before writing `index.xml` in the separate `prayerbook_for_the_new_year_second_day` Hebrew
 and English projects. Each entry point contains the volume-two bibliography. It never writes
-first-day projects or supplies absent English from the first volume.
-The four accepted source readings remain unchanged; project separation requires
-an independently reviewed equivalence record and refreshed presentation evidence.
+first-day projects or supplies absent English from the first volume. The
+evening and morning stages rewrite the index with the services they add.
 
-Confirmed excerpts can be generated separately while the larger batch remains in
-adjudication:
+Prayer excerpts are generated per recipe:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.draft_prayers \
-  --draft --source-root /path/to/sourcetexts/sources \
+  --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
 ```
 
-The versioned `batches/maariv_s5_s24/draft_units.json` recipe binds its source
-inputs by hash. This command writes only named excerpt modules, never index.xml;
-it removes a previously generated counterpart if its recipe now records an absent
-translation, after all current documents validate. These draft modules do not
-accept a complete scan or add words to the documentary/expanded service.
+The default recipe is `batches/maariv_s5_s24/draft_units.json` (the module and
+recipe keep their historical "draft" names). This command writes only named
+excerpt modules, never index.xml; it removes a previously generated counterpart
+if its recipe now records an absent translation, after all current documents
+validate. Excerpt modules do not add words to the documentary/expanded service.
 
-Complete ranges within a biblical chapter use a separate hash-bound recipe:
+Complete ranges within a biblical chapter use a separate recipe:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.draft_prayers \
-  --draft --source-root /path/to/sourcetexts/sources \
+  --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project \
   --recipe batches/maariv_s5_s24/scripture_ranges.json
 ```
@@ -85,16 +101,16 @@ variant root as reusable ranges. The service spine must use that root or the
 whole prayer; this witness does not supply the deeper `/text` identity.
 Kaddish uses `text_language: arc` on its witness, which annotates only its
 paragraphs and preserves the Hebrew publication language. Contextual role,
-calendar and quorum selection remain separate service-review gates.
+calendar and quorum selection belong to the service spine.
 
 The complete evening recipe is `batches/maariv_s5_s24/evening_sequence.json`.
-Its `prayer_recipes` list is the ownership manifest for all47 modules. Generate
+Its `prayer_recipes` list is the ownership manifest for all 47 modules. Generate
 each listed recipe with `draft_prayers`, then assemble the documentary indexes
 and shared expanded entry:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.evening \
-  --draft --source-root /path/to/sourcetexts/sources \
+  --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
 ```
 
@@ -107,10 +123,11 @@ Recipe-level `corrections` reuse the shared exact-locator sic/corr helper.
 The service recipe owns roles, condition labels, directives and local settings.
 Missing counterparts produce neither empty prayer files nor empty scopes. The
 expanded entry supplies the unprinted Hebrew Kaddish/Yigdal dependencies and
-records their first-day bibliography. A hash-bound, exact Titqabbal source span
-is exposed in the expanded project without editing the accepted first-day file.
-The three settings files select documentary Hebrew, documentary parallel and
-expanded second-night output. Generation alone does not accept the batch.
+records their first-day bibliography. An exact Titqabbal source span is exposed
+in the expanded project without editing the first-day file. The stage also adds
+a dependency marker to the first-day files the sequence recipe names (Kaddish,
+Yigdal). The three settings files select documentary Hebrew, documentary parallel
+and expanded second-night output.
 The expanded first-day index/profile remain unchanged; the second-night profile
 selects its own entry in that project. Documentary `maariv_service.xml` is a shared
 structural boundary after the untranslated entrance, keeping facing headings and
@@ -120,7 +137,7 @@ Generate the morning installment after the evening generation stages above:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_witnesses \
-  --draft --source-root /path/to/sourcetexts/sources \
+  --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared \
   --source-root /path/to/sourcetexts/sources \
@@ -130,20 +147,17 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning \
   --project-directory /path/to/opensiddur-projects/project
 ```
 
-The first stage writes literal units; the second selects hash-bound shared
+The first stage writes literal units; the second selects shared
 printings without replacing canonical identities or filling earlier translation
 gaps; the final stage restores the complete documentary indexes and release
 profiles after evening regeneration, and builds the expanded morning entry.
 The five-unit Torah-study block moves with the German-rite setting, and the
 Shabbat offering remains conditional. The source preserves both printed page
 directions; the expanded entry inserts the prayers in recitation order.
-Recipes bind approved raw readings and source-approval hashes. Correct earlier
-unsupported normalizations through the recorded source amendment before taking
-a new template snapshot.
+The morning stages read the batch's `working/readings.json`.
 
 
-The scans46–63 continuation has its own source-bound recipe and independent
-source/structure approval. After those gates close, append it below Shacharit:
+The scans 46–63 continuation has its own recipe. Append it below Shacharit:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei \
@@ -153,9 +167,22 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei \
 
 This stage follows `morning`; rerun it after regenerating the earlier service.
 It preserves earlier canonical providers and literal repeated quotations, and
-keeps the Hebrew-only Psalm91 ending separate from its first bilingual recitation.
+keeps the Hebrew-only Psalm 91 ending separate from its first bilingual recitation.
 The repeated canonical call has a dedicated translation-availability setting.
-Reviewed parallel profiles select only this volume's translator, preserving the
-missing English Psalm136:25 and earlier translation gaps. Frozen service templates
-and existing-output checks prevent silently replacing later edits. Generation
-requires matching source, recipe and settings hashes; it does not accept scans.
+The parallel profiles must select only this volume's translator, preserving the
+missing English Psalm 136:25 and earlier translation gaps.
+
+The service spines it extends (`morning_prayers_service.xml` in each project and
+the expanded `second_day_morning.xml`) are not read from the project: the recipe
+carries them as `spine_templates`, and the stage writes each template with the
+new sequence appended. A change made to a spine by an earlier stage, or by hand,
+is replaced. The project files listed in `protected_files` are never written.
+
+The scans 64–81 closing continuation follows in the same way, extending the
+`pesuqei_service.xml` spines and the expanded entry from its own templates:
+
+```bash
+uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei_close \
+  --source-root /path/to/sourcetexts/sources \
+  --project-directory /path/to/opensiddur-projects/project
+```

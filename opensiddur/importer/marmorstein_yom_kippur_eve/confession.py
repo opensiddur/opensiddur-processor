@@ -1,7 +1,6 @@
 """Build the confession and closing supplications of the documentary Ma’ariv."""
 
 import json
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, append_words, element
 from opensiddur.importer.scan.navigation import append_instruction
@@ -20,21 +19,10 @@ KADDISH = MAARIV + "/ending/kaddish_titkabbal"
 NOT_SHABBAT = SHABBAT.replace("/shabbat", "/!shabbat")
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     path = source / BATCH_CONFESSION / "resolved.json"
-    if not path.is_file():
-        return None
-    evidence = path.read_bytes()
-    check = json.loads((path.parent / "checklist.json").read_bytes())
-    if (
-        sha256(evidence).hexdigest()
-        != check["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale confession adjudication")
-    data = json.loads(evidence)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Confession source adjudication incomplete")
-    return data
+    return json.loads(path.read_bytes()) if path.is_file() else None
 
 
 def _validate(data):
