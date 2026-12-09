@@ -33,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of `ײ`, `װ`, `ױ`: NFKD leaves them alone, and a ligature hides a name (`לַײָ`). The
   divine-name check reports them. Yiddish and Ladino keep them (#391).
 
+### Fixed
+- **URN reference check: an unbound range from another project.** The check now starts such a
+  range in a project where its end also resolves. Before, it started in whichever candidate the
+  reference database returned first, and that depends on the order projects were indexed. So a
+  pull request that re-indexed Birnbaum and day two failed on `machzor_expanded`'s
+  `shetargilenu`–`gomel_chasadim` transclusion, which main passed (#391).
+
 ## [0.9.0] - 2026-12-07
 
 **Highlights.** Two more Heidenheim–Marmorstein maḥzorim are digitized from their scans: Rosh

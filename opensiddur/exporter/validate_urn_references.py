@@ -173,6 +173,27 @@ def validate_project_urn_references(
                                 )
                             )
                         elif start_candidates:
+                            if (
+                                target_end
+                                and target_end.startswith("urn:x-opensiddur:")
+                                and project not in {c.project for c in start_candidates}
+                            ):
+                                # A range from another project starts in a project where
+                                # it also ends. Without this, the first candidate decides,
+                                # and the database returns candidates in the order their
+                                # projects were (re)indexed.
+                                try:
+                                    end_projects = {
+                                        r.project
+                                        for r in resolver.resolve_range(target_end)
+                                    }
+                                except ValueError:
+                                    end_projects = set()
+                                start_candidates = [
+                                    c
+                                    for c in start_candidates
+                                    if c.project in end_projects
+                                ] or start_candidates
                             # Prefer resolving within the current project when possible, since
                             # that's the common compilation expectation.
                             start = (
