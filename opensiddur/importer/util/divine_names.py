@@ -458,6 +458,11 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "עשה *אל*",
     "יפתח *אל*",
     "*אל* פארן",
+    # Aleinu: "and pray to a god that cannot save".
+    "*אל* לא יושיע",
+    # Psalm 82:1, 6: human judges, "godlike beings", not God.
+    "בקרב *אלהים* ישפט",
+    "אמרתי *אלהים* אתם",
     "כל *אלהים*",
     "כל *האלהים*",
     "אלהי *האלהים*",

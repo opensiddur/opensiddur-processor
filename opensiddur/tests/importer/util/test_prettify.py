@@ -212,3 +212,16 @@ class TestKeepBlankTextIn(unittest.TestCase):
         self.assertIn("<tei:hi>one</tei:hi>\n<tei:hi>two</tei:hi>\nbare three", kept)
         # the division is still indented: its blanks were ignorable
         self.assertIn("<tei:div>\n    <tei:p>", kept)
+
+    def test_space_between_divine_names_is_kept(self):
+        """Two names alone in an inline element keep the space between them."""
+        xml = (
+            '<tei:p xmlns:tei="http://www.tei-c.org/ns/1.0" '
+            'xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
+            "<tei:hi><j:divineName>Adonoy</j:divineName> "
+            "<j:divineName>God</j:divineName></tei:hi></tei:p>"
+        )
+        self.assertIn(
+            "<j:divineName>Adonoy</j:divineName> <j:divineName>God</j:divineName>",
+            prettify_xml(xml, keep_blank_text_in=("p",)),
+        )

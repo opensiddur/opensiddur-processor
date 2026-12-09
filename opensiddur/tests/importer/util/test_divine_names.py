@@ -121,6 +121,14 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("ד׳ כּוֹסוֹת"), [])
         self.assertEqual(names("כדי להשלים ד' פרשיות בכל יום"), [])
 
+    def test_other_gods_and_judges(self):
+        self.assertEqual(names("וּמִתְפַּלְּלִים אֶל אֵל לֹא יוֹשִׁיעַ"), [])
+        self.assertEqual(
+            names("אֱלֹהִים נִצָּב בַּעֲדַת אֵל בְּקֶרֶב אֱלֹהִים יִשְׁפֹּט"),
+            [("אֱלֹהִים", None), ("אֵל", None)],
+        )
+        self.assertEqual(names("אֲנִי אָמַרְתִּי אֱלֹהִים אַתֶּם"), [])
+
     def test_a_letter_named_in_a_note_is_not_a_name(self):
         self.assertEqual(names("ה׳ רבתי, והוא מלה לעצמה"), [])
         self.assertEqual(names("ד׳ רבתי"), [])

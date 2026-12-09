@@ -34,7 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   divine-name check reports them. Yiddish and Ladino keep them (#391).
 - **The Sefaria importer marks every name of God.** The Metsudah projects are written through the
   shared marker, in Hebrew and English. The marker now knows Metsudah's Ashkenazi spellings,
-  "Adonoy" and "Shadai", and reads `ד׳` before `פרשיות` as the number four (#391).
+  "Adonoy" and "Shadai", and reads `ד׳` before `פרשיות` as the number four. Aleinu's
+  `אֵל לֹא יוֹשִׁיעַ` and the judges of Psalm 82:1, 6 are no longer marked, and a formatted file
+  keeps the space between two names that are alone in an inline element (#391).
 
 ### Fixed
 - **URN reference check: an unbound range from another project.** The check now starts such a
