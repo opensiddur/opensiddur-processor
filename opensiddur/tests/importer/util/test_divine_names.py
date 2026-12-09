@@ -139,6 +139,60 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("הַמָּקוֹם הַזֶּה"), [])
 
 
+class TestLookalikes(unittest.TestCase):
+    """Words whose letters fit a prefix and a short name, but whose pointing does not."""
+
+    def test_prefix_letters_must_be_pointed_as_prefixes(self):
+        for word in (
+            "שֹׁקֵל",  # weigher
+            "מַקֵּל",  # staff
+            "מֵקֵל",
+            "יִדּוֹד",  # will flee
+            "וְכִידוֹד",  # sparks
+            "דַּיָּהּ",  # enough for her
+            "שִׁבְיָהּ",
+            "שְׂמֹאלָהּ",  # her left
+            "שֹׁאֵל",  # asks
+            "שְׁאֵל",
+            "וּשְׁבֻאֵל",
+            "לְשַׁדִּי",  # my sap
+            "שֶׁדַּי",  # that suffices
+        ):
+            with self.subTest(word=word):
+                self.assertEqual(names(word), [])
+
+    def test_prefixes_still_work(self):
+        self.assertEqual(names("מִשֶּׁיְיָ"), [("יְיָ", None)])
+        self.assertEqual(names("דַּיְיָ"), [("יְיָ", None)])
+        self.assertEqual(names("כְּשֶׁיְיָ"), [("יְיָ", None)])
+        self.assertEqual(names("קֵל"), [("קֵל", "circumlocution")])
+        self.assertEqual(names("האֵל"), [("אֵל", None)])
+        self.assertEqual(names("דְּיקוק"), [("יקוק", "circumlocution")])
+
+    def test_their_god_who(self):
+        self.assertEqual(
+            names("אֲנִי יְהוָה אֱלֹהֵיהֶם אֲשֶׁר הוֹצֵאתִי"),
+            [("יְהוָה", None), ("אֱלֹהֵיהֶם", None)],
+        )
+
+    def test_god_of_gods(self):
+        self.assertEqual(names("הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים"), [("אלֹהֵי", None)])
+
+    def test_year_is_not_an_abbreviation(self):
+        self.assertEqual(names("באלול ה׳תשס״ט"), [])
+        self.assertEqual(names("ה׳ חומשי תורה"), [])
+
+    def test_place_names(self):
+        self.assertEqual(names("בֵּית־אֵל"), [])
+        self.assertEqual(names("וּבֵית־אֵל"), [])
+
+    def test_tzevaot_after_paseq(self):
+        self.assertEqual(
+            names("יְהוָֽה־אֱלֹהִים ׀ צְבָאוֹת"),
+            [("יְהוָֽה", None), ("אֱלֹהִים", None), ("צְבָאוֹת", None)],
+        )
+
+
 class TestEnglishNames(unittest.TestCase):
     def test_names(self):
         self.assertEqual(english("the Lord our God"), [("Lord", None), ("God", None)])
@@ -188,6 +242,43 @@ class TestMarkDivineNames(unittest.TestCase):
             "<tei:p>לַ<j:divineName>יְיָ</j:divineName> "
             "<j:divineName>צְבָאוֹת</j:divineName></tei:p>",
         )
+
+    def test_tzevaot_across_elements(self):
+        for body in (
+            "<tei:p>יְיָ <tei:lb/>צְבָאוֹת</tei:p>",
+            "<tei:p>יְיָ<tei:milestone unit='verse'/> צְבָאוֹת</tei:p>",
+            "<tei:p><tei:hi><j:divineName>יְיָ</j:divineName></tei:hi> צְבָאוֹת</tei:p>",
+        ):
+            with self.subTest(body=body):
+                root = document(body)
+                mark_divine_names(root)
+                self.assertIn("<j:divineName>צְבָאוֹת</j:divineName>", body_xml(root))
+        root = document("<tei:p>יְיָ <tei:seg>א</tei:seg> צְבָאוֹת</tei:p>")
+        mark_divine_names(root)
+        self.assertNotIn("<j:divineName>צְבָאוֹת", body_xml(root))
+
+    def test_word_split_by_an_element_is_not_marked(self):
+        for body in (
+            "<tei:p>הָאֵ֔לֶ<tei:anchor xml:id='a'/>ה</tei:p>",
+            "<tei:p>אַ<!--c-->יְיָ</tei:p>",
+            "<tei:p>יְיָ<tei:pb n='2'/>ה</tei:p>",
+        ):
+            with self.subTest(body=body):
+                root = document(body)
+                self.assertEqual(mark_divine_names(root), 0)
+        root = document("<tei:p>יְיָ<tei:lb/>אֱלֹהִים</tei:p>")
+        self.assertEqual(mark_divine_names(root), 2)
+
+    def test_standoff_notes_are_marked_but_not_conditions(self):
+        root = etree.fromstring(
+            f'<tei:TEI xmlns:tei="{TEI}" xmlns:j="{J}" xml:lang="en">'
+            "<tei:text><tei:body><tei:p>x</tei:p></tei:body></tei:text>"
+            "<tei:standOff type='notes'><tei:note><j:condition><tei:fs type='God'>"
+            "<tei:f name='God'><tei:string>God</tei:string></tei:f></tei:fs></j:condition>"
+            "<tei:p>Praise God</tei:p></tei:note></tei:standOff></tei:TEI>"
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertEqual(len(root.findall(f".//{{{J}}}divineName")), 1)
 
     def test_idempotent(self):
         root = document("<tei:p>יְיָ אֱלֹהֵי צְבָאוֹת</tei:p>")

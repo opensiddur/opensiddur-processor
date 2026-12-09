@@ -67,12 +67,14 @@ HYPHEN = "-\u2011"
 #: A Hebrew word: letters with their marks, possibly one hyphen inside (``אֱ-לֹהֵינוּ``), and
 #: possibly a closing geresh (``ה׳``).
 _HEBREW_WORD = re.compile(
-    rf"[{LETTER}][{LETTER}{MARK}]*(?:[{HYPHEN}][{LETTER}][{LETTER}{MARK}]*)?[{GERESH}]?"
+    rf"[{LETTER}][{LETTER}{MARK}]*(?:[{HYPHEN}][{LETTER}][{LETTER}{MARK}]*)?"
+    rf"(?:[{GERESH}](?![{LETTER}]))?"
 )
 _LETTER = re.compile(rf"[{LETTER}]")
 
 SHEVA, HATAF_SEGOL, HATAF_PATAH, HATAF_QAMATS = "\u05b0", "\u05b1", "\u05b2", "\u05b3"
 HIRIQ, TSERE, SEGOL, PATAH, QAMATS = "\u05b4", "\u05b5", "\u05b6", "\u05b7", "\u05b8"
+QAMATS_QATAN = "\u05c7"
 DAGESH, SHIN_DOT, SIN_DOT = "\u05bc", "\u05c1", "\u05c2"
 VOWELS = frozenset(
     "\u05b0\u05b1\u05b2\u05b3\u05b4\u05b5\u05b6\u05b7\u05b8\u05b9\u05ba\u05bb\u05c7"
@@ -81,8 +83,40 @@ VOWELS = frozenset(
 #: Prefix letters before a name: conjunction, relative (שֶׁ, כְּשֶׁ, Aramaic דְּ), preposition,
 #: and for the names that take it, the article (``הָאֵל``, ``לָאֵל`` keeps its ה in no
 #: letter, but ``הָאֱלֹהִים`` does).
-_PREFIX = re.compile(r"ו?(?:כ?ש|ד)?[בכלמ]?")
-_PREFIX_WITH_ARTICLE = re.compile(r"ו?(?:כ?ש|ד)?[בכלמ]?ה?")
+_PREFIX = re.compile(r"ו?(?:[כמ]?ש|ד)?[בכלמ]?")
+_PREFIX_WITH_ARTICLE = re.compile(r"ו?(?:[כמ]?ש|ד)?[בכלמ]?ה?")
+
+#: The vowels a prefix letter takes in pointed text (וּ is a vav with dagesh and no vowel,
+#: so ו is not checked). A word whose would-be prefix is pointed otherwise is another word:
+#: שֹׁאֵל "asks", מַקֵּל "staff", שְׂמֹאלָהּ "her left".
+_PREFIX_VOWELS = {
+    "ש": frozenset({SEGOL, PATAH}),
+    # Some sources print qamats as qamats qatan (דׇּ, הׇ).
+    "ד": frozenset({SHEVA, PATAH, HIRIQ, QAMATS, QAMATS_QATAN, TSERE}),
+    "ב": frozenset({SHEVA, PATAH, QAMATS, QAMATS_QATAN, HIRIQ, TSERE, SEGOL}),
+    "כ": frozenset({SHEVA, PATAH, QAMATS, QAMATS_QATAN, HIRIQ, TSERE, SEGOL}),
+    "ל": frozenset({SHEVA, PATAH, QAMATS, QAMATS_QATAN, HIRIQ, TSERE, SEGOL}),
+    "מ": frozenset({HIRIQ, TSERE}),
+    "ה": frozenset({PATAH, QAMATS, QAMATS_QATAN, SEGOL}),
+}
+
+
+def _prefix_pointed(word: Word, p: int) -> bool:
+    """Whether the first ``p`` letters of a pointed word are pointed as prefix letters."""
+    if not word.pointed:
+        return True
+    for i, letter in enumerate(word.skeleton[:p]):
+        allowed = _PREFIX_VOWELS.get(letter)
+        if allowed is None:
+            continue
+        marks = set(word.marks(i))
+        if letter == "ש" and SIN_DOT in marks:
+            return False
+        if marks & VOWELS and not allowed & marks:
+            # A letter left unpointed (האֵל) may still be a prefix.
+            return False
+    return True
+
 
 _ELOHIM_SUFFIXES = ("ים", "ינו", "יך", "יכם", "יכן", "יהם", "יהן", "יו", "יה", "י")
 _ELOHIM_STEMS = ("אלה", "אלוה")
@@ -134,7 +168,25 @@ _NUMBER_CONTEXT_BEFORE = frozenset(
 )
 #: Words after ``ה׳``/``ד׳`` that make it a number (four verses, four cups).
 _NUMBER_CONTEXT_AFTER = frozenset(
-    {"פסוקים", "כוסות", "פעמים", "ימים", "פרקים", "בנים", "מינים", "אמות", "ראשים"}
+    {
+        "פסוקים",
+        "כוסות",
+        "פעמים",
+        "ימים",
+        "פרקים",
+        "בנים",
+        "מינים",
+        "אמות",
+        "ראשים",
+        "חומשי",
+        "אוירים",
+        "עינויים",
+        "דברים",
+        "אותיות",
+        "שורות",
+        "ברכות",
+        "מזמורים",
+    }
 )
 
 
@@ -210,6 +262,8 @@ def _name_in_word(word: Word, previous_is_name: bool) -> tuple[int, str | None] 
         found = _stem_type(word, prefix, stem, p, previous_is_name)
         if found is None:
             continue
+        if not prefix.endswith("הללו") and not _prefix_pointed(word, p):
+            continue
         kind, typ = found
         if hyphen_letter is not None:
             if hyphen_letter != p + 1:
@@ -233,7 +287,13 @@ def _stem_type(word: Word, prefix: str, stem: str, p: int, previous_is_name: boo
     if plain and stem in ("יהוה", "יי", "ייי"):
         return "name", None
     if plain and stem in ("יקוק", "ידוד"):
-        return "name", CIRCUMLOCUTION
+        # Pointed like the name (יְדֹוָד), not יִדּוֹד "will flee" or כִּידוֹד "sparks".
+        if not set(word.text[word.letter_offsets()[p] :]) & VOWELS or (
+            set(word.marks(p)) & {SHEVA, HATAF_PATAH, HATAF_SEGOL}
+            and DAGESH not in word.marks(p + 1)
+        ):
+            return "name", CIRCUMLOCUTION
+        return None
     if article and stem in _ELOHIM:
         return "name", None
     if article and stem in _ELOHIM_SUBSTITUTES:
@@ -248,8 +308,10 @@ def _stem_type(word: Word, prefix: str, stem: str, p: int, previous_is_name: boo
         if stem == "אלי" and HIRIQ not in word.marks(p + 1):
             return None
         return "name", None
-    if plain and stem == "קל" and (TSERE in word.marks(p) or word.hyphenated):
-        return "name", CIRCUMLOCUTION
+    if stem == "קל" and (word.hyphenated or (not prefix and TSERE in word.marks(p))):
+        # קֵל or ק-ל; with a prefix, קֵל is another word (שֹׁקֵל, מֵקֵל).
+        if plain:
+            return "name", CIRCUMLOCUTION
     if plain and stem in ("אדני", "אדוני") and QAMATS in word.marks(-2):
         # Adonai has qamats under the nun; אֲדֹנִי "my master", אֲדֹנַי "my lords".
         return "name", None
@@ -258,15 +320,19 @@ def _stem_type(word: Word, prefix: str, stem: str, p: int, previous_is_name: boo
         if (
             SIN_DOT not in shin
             and (SHIN_DOT in shin or word.hyphenated)
-            and (DAGESH in dalet or word.hyphenated)
+            and (PATAH in shin or QAMATS in shin or word.hyphenated)
+            and ((DAGESH in dalet and HIRIQ not in dalet) or word.hyphenated)
         ):
             return "name", None
     if plain and stem == "שקי" and word.hyphenated:
         return "name", CIRCUMLOCUTION
     if stem == "יה" and (plain or prefix in ("הללו", "והללו")):
         # Yah: qamats and mappiq tell it from Aramaic לֵיהּ "to him"; הללויה needs neither.
+        # With a prefix, the yod has no dagesh (דַּיָּהּ "enough for her").
         if prefix.endswith("הללו") or (
-            QAMATS in word.marks(-2) and DAGESH in word.marks(-1)
+            QAMATS in word.marks(-2)
+            and DAGESH in word.marks(-1)
+            and not (prefix and DAGESH in word.marks(-2))
         ):
             return "name", None
         return None
@@ -345,7 +411,6 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "*אלהי* מסכה",
     "*אלהי* כסף",
     "*אלהי* זהב",
-    "*אלהיהם* אשר",
     "*אל* זר",
     "*אל* נכר",
     "*אל* אחר",
@@ -355,6 +420,7 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "*אל* פארן",
     "כל *אלהים*",
     "כל *האלהים*",
+    "אלהי *האלהים*",
 )
 
 #: Hebrew epithets. HaMakom only in the phrases where it is God, never "the place".
@@ -440,8 +506,8 @@ def hebrew_spans(
 
 
 def _only_separators(between: str) -> bool:
-    """Whether only space, maqaf or a hyphen separates two words (not a comma or a stop)."""
-    return re.fullmatch(r"[\s\u05be\u05bd\u2011-]*", between) is not None
+    """Whether only space, maqaf, paseq or a hyphen separates two words (not a comma)."""
+    return re.fullmatch(r"[\s\u05be\u05bd\u05c0\u2011-]*", between) is not None
 
 
 def _is_number(words: list[Word], i: int) -> bool:
@@ -457,8 +523,8 @@ def _is_number(words: list[Word], i: int) -> bool:
 _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"Holy One,? [Bb]lessed (?:be|is) He", None),
     (r"(?<=\b[Tt]he )Holy One\b", None),
-    (r"Master of the [Uu]niverse", None),
-    (r"Master of the [Ww]orld", None),
+    (r"Master of the [Uu]niverse\b", None),
+    (r"Master of the [Ww]orlds?\b", None),
     (r"Ribbono [Ss]hel [Oo]lam", None),
     (r"[Hh]a-?[Kk]adosh,? [Bb]aru(?:ch|kh) [Hh]u", None),
     (r"(?<=\b[Tt]he )Omnipresent\b", None),
@@ -520,39 +586,180 @@ def _skipped(element) -> bool:
 
 @dataclass
 class Slot:
-    """A text or tail string of an element, with what the marker needs to know about it."""
+    """A text or tail string of an element, with the language it is in."""
 
     element: object
     attribute: str  # "text" or "tail"
     lang: str
-    previous_is_name: bool
+
+
+#: Where names are looked for: the text, and the notes and instructions in the standOff.
+SCANNED_ELEMENTS = (f"{{{TEI_NS}}}text", f"{{{TEI_NS}}}standOff")
+#: Inside a scanned element, never looked at: condition and setting declarations.
+DECLARATION_ELEMENTS = frozenset(
+    {
+        f"{{{TEI_NS}}}fs",
+        f"{{{TEI_NS}}}fLib",
+        f"{{{TEI_NS}}}fvLib",
+        f"{{{J_NS}}}condition",
+        f"{{{J_NS}}}declare",
+    }
+)
 
 
 def _slots(root) -> Iterator[Slot]:
-    """Every text and tail string in ``tei:text`` (or in ``root`` itself if it has no
-    ``tei:text``) that the marker may look at."""
-    text_tag = f"{{{TEI_NS}}}text"
-    texts = [
+    """Every text and tail string in the outermost ``tei:text`` and ``tei:standOff``
+    elements (or in ``root`` itself if it has neither) that the marker may look at."""
+    scopes = [
         t
-        for t in root.iter(text_tag)
-        if not any(a.tag == text_tag for a in t.iterancestors())
+        for t in root.iter(*SCANNED_ELEMENTS)
+        if not any(a.tag in SCANNED_ELEMENTS for a in t.iterancestors())
     ] or [root]
-    for text in texts:
-        for element in text.iter():
+
+    def skipped(element) -> bool:
+        return _skipped(element) or any(
+            e.tag in DECLARATION_ELEMENTS for e in [element, *element.iterancestors()]
+        )
+
+    for scope in scopes:
+        for element in scope.iter():
+            parent = element.getparent()
             if not isinstance(element.tag, str):
                 # Comments and processing instructions: only their tail is text.
-                parent = element.getparent()
-                if element.tail and parent is not None and not _skipped(parent):
-                    yield Slot(element, "tail", _language(parent), False)
+                if element.tail and parent is not None and not skipped(parent):
+                    yield Slot(element, "tail", _language(parent))
                 continue
-            if element.text and not _skipped(element):
-                yield Slot(element, "text", _language(element), False)
-            if element is not text and element.tail:
-                parent = element.getparent()
-                if parent is not None and not _skipped(parent):
-                    yield Slot(
-                        element, "tail", _language(parent), element.tag == DIVINE_NAME
-                    )
+            if element.text and not skipped(element):
+                yield Slot(element, "text", _language(element))
+            if element is not scope and element.tail:
+                if parent is not None and not skipped(parent):
+                    yield Slot(element, "tail", _language(parent))
+
+
+# ── What is next to a string ─────────────────────────────────────────────────
+
+_TRANSPARENT = frozenset(
+    {
+        f"{{{TEI_NS}}}pb",
+        f"{{{TEI_NS}}}cb",
+        f"{{{TEI_NS}}}anchor",
+        f"{{{TEI_NS}}}milestone",
+    }
+)
+#: Inline elements a word can continue into: ``לַ<hi>ייָ</hi>``.
+_CONTINUING = frozenset(
+    {DIVINE_NAME, f"{{{TEI_NS}}}hi", f"{{{TEI_NS}}}c", f"{{{TEI_NS}}}g"}
+)
+_HEBREW_CHARACTER = re.compile(rf"[{LETTER}{MARK}]")
+
+
+def _transparent(node) -> bool:
+    """Elements and nodes that a word runs across: a page break, an anchor, a comment."""
+    if not isinstance(node.tag, str):
+        return True
+    if node.tag == f"{{{TEI_NS}}}lb":
+        return node.get("break") == "no"
+    return node.tag in _TRANSPARENT
+
+
+def _text_before(node) -> str:
+    """The text just before ``node`` in its parent: the preceding sibling's tail, or the
+    parent's text, looking past transparent siblings with no tail and into continuing
+    ones."""
+    previous = node.getprevious()
+    while previous is not None:
+        if previous.tail:
+            return previous.tail
+        if _transparent(previous):
+            previous = previous.getprevious()
+            continue
+        if isinstance(previous.tag, str) and previous.tag in _CONTINUING:
+            return "".join(previous.itertext())
+        return ""
+    parent = node.getparent()
+    return (parent.text or "") if parent is not None else ""
+
+
+def _text_after_start(element) -> str:
+    """The text at the start of an element's content, before or inside its first child."""
+    for child in element:
+        if _transparent(child):
+            if child.tail:
+                return child.tail
+            continue
+        if isinstance(child.tag, str) and child.tag in _CONTINUING:
+            return "".join(child.itertext())
+        return ""
+    return ""
+
+
+def _text_after(node) -> str:
+    """The text just after ``node`` (after its tail) in its parent."""
+    following = node.getnext()
+    while following is not None:
+        if _transparent(following):
+            if following.tail:
+                return following.tail
+            following = following.getnext()
+            continue
+        if isinstance(following.tag, str) and following.tag in _CONTINUING:
+            return "".join(following.itertext())
+        return ""
+    parent = node.getparent()
+    if parent is not None and parent.tag in _CONTINUING:
+        return parent.tail or ""
+    return ""
+
+
+def _left(slot: Slot) -> str:
+    """The text that a string continues, if a word can run across from it."""
+    element = slot.element
+    if slot.attribute == "text":
+        return _text_before(element) if element.tag in _CONTINUING else ""
+    if _transparent(element):
+        return _text_before(element)
+    if element.tag in _CONTINUING:
+        return "".join(element.itertext())
+    return ""
+
+
+def _right(slot: Slot) -> str:
+    """The text that continues a string, if a word can run across into it."""
+    element = slot.element
+    if slot.attribute == "text":
+        if len(element):
+            return _text_after_start(element)
+        return (element.tail or "") if element.tag in _CONTINUING else ""
+    return _text_after(element)
+
+
+def _ends_with_name(node) -> bool:
+    """Whether an element's content ends with a ``j:divineName``."""
+    if not isinstance(node.tag, str):
+        return False
+    if node.tag == DIVINE_NAME:
+        return True
+    children = list(node)
+    if not children or (children[-1].tail or "").strip():
+        return False
+    return _ends_with_name(children[-1])
+
+
+def _previous_is_name(slot: Slot) -> bool:
+    """Whether the name nearest before a string is a ``j:divineName``, with only spaces
+    between (for Tzevaot after a name: ``יְיָ <lb/>צְבָאוֹת``)."""
+    if slot.attribute == "text":
+        return False
+    node = slot.element
+    while node is not None:
+        if _ends_with_name(node):
+            return True
+        if not _transparent(node) and node.tag != f"{{{TEI_NS}}}lb":
+            return False
+        node = node.getprevious()
+        if node is not None and not _only_separators(node.tail or ""):
+            return False
+    return False
 
 
 def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
@@ -560,8 +767,33 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
     lang = slot.lang.lower()
     if not lang.startswith(NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT):
         spans += hebrew_spans(
-            string, previous_is_name=slot.previous_is_name, exceptions=exceptions
+            string,
+            previous_is_name=_previous_is_name(slot),
+            exceptions=exceptions,
         )
+        # A word that runs into the next or the previous element is not marked.
+        left, right = _left(slot), _right(slot)
+        joined_left = bool(
+            left
+            and _HEBREW_CHARACTER.match(left[-1])
+            and _HEBREW_CHARACTER.match(string[:1])
+        )
+        joined_right = bool(
+            right
+            and _HEBREW_CHARACTER.match(right[0])
+            and _HEBREW_CHARACTER.match(string[-1:])
+        )
+        words = hebrew_words(string)
+        if words:
+            first, last = words[0], words[-1]
+            spans = [
+                span
+                for span in spans
+                if not (joined_left and first.start == 0 and span.start < first.end)
+                and not (
+                    joined_right and last.end == len(string) and span.end > last.start
+                )
+            ]
     if lang.startswith("en"):
         spans += english_spans(string)
     spans.sort(key=lambda s: s.start)
@@ -598,7 +830,7 @@ def _wrap(slot: Slot, spans: list[Span]) -> None:
 
 
 def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
-    """Wrap every unmarked name in ``root``'s ``tei:text`` in ``j:divineName``.
+    """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
     Names already marked are left as they are, and a word split across elements is not
     marked. Returns the number of marks added."""
@@ -607,8 +839,6 @@ def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
     for slot in list(_slots(root)):
         string = getattr(slot.element, slot.attribute)
-        if slot.attribute == "tail" and slot.element.tag == DIVINE_NAME:
-            slot.previous_is_name = True
         spans = spans_for(slot, string, exceptions)
         if spans:
             _wrap(slot, spans)
