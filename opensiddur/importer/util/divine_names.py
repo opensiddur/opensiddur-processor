@@ -53,6 +53,13 @@ SKIPPED_ELEMENTS = frozenset(
         f"{{{TEI_NS}}}bibl",
         f"{{{TEI_NS}}}ref",
         f"{{{TEI_NS}}}idno",
+        # A number, and elements that cannot hold a j:divineName (a character, a glyph,
+        # punctuation, code).
+        f"{{{TEI_NS}}}num",
+        f"{{{TEI_NS}}}c",
+        f"{{{TEI_NS}}}g",
+        f"{{{TEI_NS}}}pc",
+        f"{{{TEI_NS}}}code",
         DIVINE_NAME,
     }
 )
@@ -189,6 +196,10 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "שורות",
         "ברכות",
         "מזמורים",
+        "חרוזים",
+        "בתים",
+        "טורים",
+        "סימנים",
     }
 )
 
@@ -386,7 +397,13 @@ def _matches_at(pattern: Pattern, words: list[Word], i: int) -> bool:
         if k == 0 and actual.endswith(expected):
             if _PREFIX_WITH_ARTICLE.fullmatch(actual[: -len(expected)]):
                 continue
-        if k == pattern.first and _stem_of(words[i + k]) == _stem_of_text(expected):
+        # The target may carry a prefix the pattern leaves out (``לֵאלֹהִים אֲחֵרִים``),
+        # but a pattern that spells a prefix (``*באלהיהם*``) needs it.
+        if (
+            k == pattern.first
+            and _stem_of_text(expected) == expected
+            and _stem_of(words[i + k]) == expected
+        ):
             continue
         return False
     return True
@@ -424,6 +441,10 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "כל *אלהים*",
     "כל *האלהים*",
     "אלהי *האלהים*",
+    "*באלהיהם*",
+    "*ובאלהיהם*",
+    "השמש *אלהיהם*",
+    "בידו *ד׳*",
 )
 
 #: Hebrew epithets. HaMakom only in the phrases where it is God, never "the place".
@@ -452,17 +473,18 @@ def hebrew_spans(
     previous_is_name: bool = False,
     exceptions: Iterable[str | Pattern] = (),
     epithets: Iterable[str | Pattern] = HEBREW_EPITHETS,
+    before: str = "",
+    after: str = "",
 ) -> list[Span]:
-    """The names in a Hebrew string, as spans without their prefixes."""
-    words = []
-    for word in hebrew_words(text):
-        # A hyphen that is not inside a name joins two words, like a maqaf.
-        if word.hyphenated and _name_in_word(word, True) is None:
-            cut = next(i for i, c in enumerate(word.text) if c in HYPHEN)
-            words.append(Word(word.start, word.start + cut, word.text[:cut]))
-            words.append(Word(word.start + cut + 1, word.end, word.text[cut + 1 :]))
-        else:
-            words.append(word)
+    """The names in a Hebrew string, as spans without their prefixes.
+
+    ``before`` and ``after`` are the text on either side of the string (in the elements
+    next to it, such as a name already marked): their words are context for exceptions
+    and numbers, never marked."""
+    words = _hyphens_split(hebrew_words(text))
+    before_words = _hyphens_split(hebrew_words(before))[-4:]
+    context = before_words + words + _hyphens_split(hebrew_words(after))[:4]
+    offset = len(before_words)
     exception_patterns = _compile(DEFAULT_EXCEPTIONS) + _compile(exceptions)
     spans: list[Span] = []
     taken: set[int] = set()
@@ -494,10 +516,12 @@ def hebrew_spans(
             name_at[i] = False
             continue
         prefix_letters, typ = found
-        if word.geresh and _is_number(words, i):
+        if word.geresh and _is_number(context, i + offset):
             name_at[i] = False
             continue
-        if any(_matches_at(e, words, i - e.first) for e in exception_patterns):
+        if any(
+            _matches_at(e, context, i + offset - e.first) for e in exception_patterns
+        ):
             name_at[i] = False
             continue
         start = word.start + (
@@ -506,6 +530,19 @@ def hebrew_spans(
         spans.append(Span(start, word.end, typ))
         name_at[i] = True
     return sorted(spans, key=lambda s: s.start)
+
+
+def _hyphens_split(words: list[Word]) -> list[Word]:
+    """A hyphen that is not inside a name joins two words, like a maqaf."""
+    out = []
+    for word in words:
+        if word.hyphenated and _name_in_word(word, True) is None:
+            cut = next(i for i, c in enumerate(word.text) if c in HYPHEN)
+            out.append(Word(word.start, word.start + cut, word.text[:cut]))
+            out.append(Word(word.start + cut + 1, word.end, word.text[cut + 1 :]))
+        else:
+            out.append(word)
+    return out
 
 
 def _only_separators(between: str) -> bool:
@@ -765,14 +802,66 @@ def _previous_is_name(slot: Slot) -> bool:
     return False
 
 
+def _element_text(node) -> str:
+    return "".join(node.itertext()) if isinstance(node.tag, str) else ""
+
+
+def _inline(node) -> bool:
+    return _transparent(node) or node.tag in _CONTINUING
+
+
+def _context_before(slot: Slot) -> str:
+    """The text before a string in the inline nodes next to it, a name already marked
+    included: context for exceptions (``לֵ<j:divineName>אלֹהֵי</j:divineName> הָאֱלֹהִים``).
+    Never across a block (a paragraph or a line)."""
+    element = slot.element
+    if slot.attribute == "text":
+        return _text_before(element) if _inline(element) else ""
+    if not _inline(element):
+        return ""
+    return _text_before(element) + " " + _element_text(element)
+
+
+def _context_after(slot: Slot) -> str:
+    """The text after a string in the inline nodes next to it."""
+    if slot.attribute == "text":
+        following = slot.element[0] if len(slot.element) else None
+    else:
+        following = slot.element.getnext()
+    if following is None or not _inline(following):
+        return ""
+    return _element_text(following) + " " + (following.tail or "")
+
+
+def _abbreviation_of_other_word(slot: Slot) -> bool:
+    """Whether a string is in a ``tei:abbr`` whose ``tei:expan`` is not a name:
+    ``<choice><abbr>ד׳</abbr><expan>ארבעה</expan></choice>`` is the number four."""
+    abbr = f"{{{TEI_NS}}}abbr"
+    node = slot.element if slot.attribute == "text" else slot.element.getparent()
+    for element in [node, *node.iterancestors()]:
+        if element.tag != abbr:
+            continue
+        choice = element.getparent()
+        expansions = [] if choice is None else choice.findall(f"{{{TEI_NS}}}expan")
+        if not expansions:
+            return False
+        text = " ".join(_element_text(e) for e in expansions)
+        return not (hebrew_spans(text) or english_spans(text))
+    return False
+
+
 def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
     spans: list[Span] = []
     lang = slot.lang.lower()
     if not lang.startswith(NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT):
+        if _abbreviation_of_other_word(slot):
+            return []
         spans += hebrew_spans(
             string,
             previous_is_name=_previous_is_name(slot),
             exceptions=exceptions,
+            before=_context_before(slot),
+            after=_context_after(slot),
         )
         # A word that runs into the next or the previous element is not marked.
         left, right = _left(slot), _right(slot)

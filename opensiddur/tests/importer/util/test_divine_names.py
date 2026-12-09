@@ -176,6 +176,11 @@ class TestLookalikes(unittest.TestCase):
             [("יְהוָה", None), ("אֱלֹהֵיהֶם", None)],
         )
 
+    def test_their_gods(self):
+        self.assertEqual(names("וּבֵאלֹהֵיהֶם עָשָׂה"), [])
+        self.assertEqual(names("כִּי הַשֶּׁמֶשׁ אֱלֹהֵיהֶם"), [])
+        self.assertEqual(names("מד׳ חרוזים"), [])
+
     def test_god_of_gods(self):
         self.assertEqual(names("הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים"), [("אלֹהֵי", None)])
 
@@ -280,6 +285,37 @@ class TestMarkDivineNames(unittest.TestCase):
         )
         self.assertEqual(mark_divine_names(root), 1)
         self.assertEqual(len(root.findall(f".//{{{J}}}divineName")), 1)
+
+    def test_exceptions_see_a_name_already_marked(self):
+        root = document("<tei:p>הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים כִּי לְעוֹלָם חַסְדּוֹ</tei:p>")
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertEqual(mark_divine_names(root), 0)
+        self.assertEqual(check(root), [])
+
+    def test_exceptions_do_not_cross_blocks(self):
+        root = document("<tei:p>אֱלֹהִים</tei:p><tei:p>אֲחֵרִים</tei:p>")
+        self.assertEqual(mark_divine_names(root), 1)
+
+    def test_abbreviation_of_a_number(self):
+        root = document(
+            "<tei:p>לומר <tei:choice><tei:abbr>ד׳</tei:abbr><tei:expan>ארבעה</tei:expan>"
+            "</tei:choice> פסוקים</tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 0)
+        root = document(
+            "<tei:p>בָּרוּךְ <tei:choice><tei:abbr>ה׳</tei:abbr><tei:expan>יְיָ</tei:expan>"
+            "</tei:choice></tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 2)
+
+    def test_elements_that_cannot_hold_a_mark(self):
+        for body in (
+            "<tei:p><tei:g ref='#x'>יְיָ</tei:g></tei:p>",
+            "<tei:p><tei:num value='5'>ה׳</tei:num></tei:p>",
+            "<tei:p><tei:pc>יְיָ</tei:pc></tei:p>",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(mark_divine_names(document(body)), 0)
 
     def test_idempotent(self):
         root = document("<tei:p>יְיָ אֱלֹהֵי צְבָאוֹת</tei:p>")
