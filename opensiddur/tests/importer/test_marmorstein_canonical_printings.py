@@ -13,6 +13,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_printings import 
     apply,
     bindings,
 )
+from opensiddur.importer.util.divine_names import mark_divine_names
 
 P = "urn:x-opensiddur:text:prayer:example/part"
 A = "urn:x-opensiddur:condition:prayer:example/old"
@@ -423,6 +424,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
         docs = self.generated(data)
         r.validate_generated(docs, data)
         home = next(root for path, root in docs if path.stem == "words")
+        mark_divine_names(home)  # as the documents are written
         self.assertEqual(len(home.xpath("//j:divineName", namespaces=NS)), 2)
         self.assertEqual(home.xpath("//t:pb", namespaces=NS)[0].tail, "נִסֶּֽיךָ")
 

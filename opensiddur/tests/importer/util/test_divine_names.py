@@ -14,6 +14,7 @@ from opensiddur.importer.util.divine_names import (
     hebrew_spans,
     main,
     mark_divine_names,
+    normalize_marks,
     unwrap_pronouns,
 )
 
@@ -56,6 +57,9 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("שֶׁיְיָ"), [("יְיָ", None)])
         self.assertEqual(names("וֵאלֹהֵי"), [("אלֹהֵי", None)])
         self.assertEqual(names("לַאדֹנָי"), [("אדֹנָי", None)])
+        self.assertEqual(names("ליי"), [("יי", None)])
+        self.assertEqual(names("ביי"), [("יי", None)])
+        self.assertEqual(names("בַּייָ"), [("ייָ", None)])
 
     def test_elohim_forms(self):
         for word in ("אֱלֹהִים", "אֱלֹהֵינוּ", "אֱלֹהָיו", "אֱלֹהַי", "אֱלָהָא", "הָאֱלֹהִים"):
@@ -116,6 +120,13 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("יוֹם ה׳"), [])
         self.assertEqual(names("ד׳ כּוֹסוֹת"), [])
 
+    def test_a_letter_named_in_a_note_is_not_a_name(self):
+        self.assertEqual(names("ה׳ רבתי, והוא מלה לעצמה"), [])
+        self.assertEqual(names("ד׳ רבתי"), [])
+        self.assertEqual(
+            names("ה׳ אלהינו"), [("ה׳", "circumlocution"), ("אלהינו", None)]
+        )
+
     def test_hyphen_between_words_is_a_separator(self):
         self.assertEqual(names("הַלְלוּ-יָהּ"), [("יָהּ", None)])
         self.assertEqual(names("ק-מ"), [])
@@ -137,6 +148,30 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("וְהַקָּדוֹשׁ בָּרוּךְ הוּא"), [("הַקָּדוֹשׁ בָּרוּךְ הוּא", None)])
         self.assertEqual(names("בָּרוּךְ הַמָּקוֹם"), [("הַמָּקוֹם", None)])
         self.assertEqual(names("הַמָּקוֹם הַזֶּה"), [])
+
+
+class TestAcronyms(unittest.TestCase):
+    def test_a_letter_of_an_acronym_is_not_a_name(self):
+        self.assertEqual(names("בָּא״י אֱלֹהֵינוּ"), [("אֱלֹהֵינוּ", None)])
+        self.assertEqual(names("בָּ״אַ״יְ"), [])
+        self.assertEqual(names('בא"י'), [])
+        self.assertEqual(names("ב״ה יי"), [("יי", None)])
+
+    def test_an_acronym_that_is_a_whole_epithet(self):
+        self.assertEqual(names("הקב״ה"), [("הקב״ה", None)])
+        self.assertEqual(names('הקב"ה'), [('הקב"ה', None)])
+        self.assertEqual(names("רבש״ע"), [("רבש״ע", None)])
+        self.assertEqual(names("שֶׁהקב״ה"), [("הקב״ה", None)])
+        self.assertEqual(names("וְרבש״ע יי"), [("רבש״ע", None), ("יי", None)])
+
+    def test_a_quotation_mark_is_not_an_acronym(self):
+        self.assertEqual(names('אמר "יְיָ"'), [("יְיָ", None)])
+        self.assertEqual(names('אָמַר"יְיָ" הוּא'), [("יְיָ", None)])
+        self.assertEqual(names('שֶׁנֶּאֱמַר"אֵל" הוּא'), [("אֵל", None)])
+        self.assertEqual(names('אמר "יְיָ"הוּא'), [("יְיָ", None)])
+
+    def test_a_geresh_closing_an_acronym_is_part_of_it(self):
+        self.assertEqual(names("ב״ה׳ אמר"), [])
 
 
 class TestLookalikes(unittest.TestCase):
@@ -174,6 +209,11 @@ class TestLookalikes(unittest.TestCase):
             names("אֲנִי יְהוָה אֱלֹהֵיהֶם אֲשֶׁר הוֹצֵאתִי"),
             [("יְהוָה", None), ("אֱלֹהֵיהֶם", None)],
         )
+
+    def test_their_gods(self):
+        self.assertEqual(names("וּבֵאלֹהֵיהֶם עָשָׂה"), [])
+        self.assertEqual(names("כִּי הַשֶּׁמֶשׁ אֱלֹהֵיהֶם"), [])
+        self.assertEqual(names("מד׳ חרוזים"), [])
 
     def test_god_of_gods(self):
         self.assertEqual(names("הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים"), [("אלֹהֵי", None)])
@@ -280,6 +320,67 @@ class TestMarkDivineNames(unittest.TestCase):
         self.assertEqual(mark_divine_names(root), 1)
         self.assertEqual(len(root.findall(f".//{{{J}}}divineName")), 1)
 
+    def test_exceptions_see_a_name_already_marked(self):
+        root = document("<tei:p>הוֹדוּ לֵאלֹהֵי הָאֱלֹהִים כִּי לְעוֹלָם חַסְדּוֹ</tei:p>")
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertEqual(mark_divine_names(root), 0)
+        self.assertEqual(check(root), [])
+
+    def test_exceptions_do_not_cross_blocks(self):
+        root = document("<tei:p>אֱלֹהִים</tei:p><tei:p>אֲחֵרִים</tei:p>")
+        self.assertEqual(mark_divine_names(root), 1)
+
+    def test_abbreviation_of_a_number(self):
+        root = document(
+            "<tei:p>לומר <tei:choice><tei:abbr>ד׳</tei:abbr><tei:expan>ארבעה</tei:expan>"
+            "</tei:choice> פסוקים</tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 0)
+        root = document(
+            "<tei:p>בָּרוּךְ <tei:choice><tei:abbr>ה׳</tei:abbr><tei:expan>יְיָ</tei:expan>"
+            "</tei:choice></tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 2)
+
+    def test_abbreviation_marks_its_expansion_only(self):
+        root = document(
+            "<tei:p><tei:choice><tei:abbr>בָּא״י</tei:abbr>"
+            "<tei:expan>בָּרוּךְ אַתָּה יְיָ</tei:expan></tei:choice></tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertIn("<tei:abbr>בָּא״י</tei:abbr>", body_xml(root))
+
+    def test_abbreviation_that_is_a_whole_epithet(self):
+        root = document(
+            "<tei:p><tei:choice><tei:abbr>הקב״ה</tei:abbr>"
+            "<tei:expan>הַקָּדוֹשׁ בָּרוּךְ הוּא</tei:expan></tei:choice></tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 2)
+        self.assertIn(
+            "<tei:abbr><j:divineName>הקב״ה</j:divineName></tei:abbr>", body_xml(root)
+        )
+
+    def test_whole_words_in_an_abbreviated_passage_are_marked(self):
+        root = document(
+            "<tei:p><tei:choice><tei:abbr>(O Lord, &amp;c.)</tei:abbr>"
+            "<tei:expan>O Lord, be thou our helper!</tei:expan></tei:choice></tei:p>",
+            lang="en",
+        )
+        self.assertEqual(mark_divine_names(root), 2)
+
+    def test_acronym_letter_in_the_next_element_is_not_marked(self):
+        root = document("<tei:p>בָּא״<tei:hi>יי</tei:hi></tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
+    def test_elements_that_cannot_hold_a_mark(self):
+        for body in (
+            "<tei:p><tei:g ref='#x'>יְיָ</tei:g></tei:p>",
+            "<tei:p><tei:num value='5'>ה׳</tei:num></tei:p>",
+            "<tei:p><tei:pc>יְיָ</tei:pc></tei:p>",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(mark_divine_names(document(body)), 0)
+
     def test_idempotent(self):
         root = document("<tei:p>יְיָ אֱלֹהֵי צְבָאוֹת</tei:p>")
         self.assertEqual(mark_divine_names(root), 3)
@@ -313,6 +414,79 @@ class TestMarkDivineNames(unittest.TestCase):
         )
 
 
+class TestNormalizeMarks(unittest.TestCase):
+    def test_prefix_moves_out_and_circumlocution_is_typed(self):
+        root = document(
+            "<tei:p>א <j:divineName>וֵאלֹהֵי</j:divineName> "
+            "<j:divineName>לַה׳</j:divineName> <j:divineName>ייָ</j:divineName></tei:p>"
+        )
+        self.assertEqual(normalize_marks(root), 2)
+        self.assertEqual(
+            body_xml(root),
+            "<tei:p>א וֵ<j:divineName>אלֹהֵי</j:divineName> "
+            'לַ<j:divineName type="circumlocution">ה׳</j:divineName> '
+            "<j:divineName>ייָ</j:divineName></tei:p>",
+        )
+
+    def test_first_child_prefix_goes_to_parent_text(self):
+        root = document("<tei:p><j:divineName>לַייָ</j:divineName></tei:p>")
+        normalize_marks(root)
+        self.assertEqual(
+            body_xml(root), "<tei:p>לַ<j:divineName>ייָ</j:divineName></tei:p>"
+        )
+
+    def test_english_circumlocution_is_typed(self):
+        root = document("<tei:p><j:divineName>G-d</j:divineName></tei:p>", lang="en")
+        normalize_marks(root)
+        self.assertIn('type="circumlocution"', body_xml(root))
+
+    def test_mark_on_part_of_a_word_is_unwrapped(self):
+        for body, expected in (
+            (
+                "<tei:p>וְ<j:divineName>יַי</j:divineName>ִן לְקִדּוּשׁ</tei:p>",
+                "<tei:p>וְיַיִן לְקִדּוּשׁ</tei:p>",
+            ),
+            (
+                "<tei:p><tei:abbr>בָּא״<j:divineName>י</j:divineName></tei:abbr></tei:p>",
+                "<tei:p><tei:abbr>בָּא״י</tei:abbr></tei:p>",
+            ),
+        ):
+            with self.subTest(body=body):
+                root = document(body)
+                self.assertEqual(normalize_marks(root), 1)
+                self.assertEqual(body_xml(root), expected)
+                self.assertEqual(mark_divine_names(root), 0)
+
+    def test_marks_against_an_element_are_whole(self):
+        for body in (
+            "<tei:p><j:divineName>יְיָ</j:divineName><j:divineName>צְבָאוֹת</j:divineName></tei:p>",
+            '<tei:p><j:divineName>יְיָ</j:divineName><tei:pb n="2"/>אֱלֹהֵינוּ</tei:p>',
+            '<tei:p>אמר"<j:divineName>יְיָ</j:divineName>" הוּא</tei:p>',
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(normalize_marks(document(body)), 0)
+
+    def test_marks_followed_by_punctuation_are_whole(self):
+        root = document(
+            "<tei:p>לַ<j:divineName>יְיָ</j:divineName>׃ "
+            "<j:divineName>אֵל</j:divineName>־נְקָמוֹת "
+            "<j:divineName>יְיָ</j:divineName></tei:p>"
+        )
+        self.assertEqual(normalize_marks(root), 0)
+
+    def test_marks_the_marker_does_not_parse_are_kept(self):
+        body = "<tei:p><j:divineName>אֲדוֹן עוֹלָם</j:divineName> <j:divineName>He</j:divineName></tei:p>"
+        root = document(body)
+        self.assertEqual(normalize_marks(root), 0)
+
+    def test_check_reports_them(self):
+        root = document("<tei:p><j:divineName>וֵאלֹקֵי</j:divineName></tei:p>")
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)],
+            [("prefix-inside", "וֵאלֹקֵי"), ("untyped", "וֵאלֹקֵי")],
+        )
+
+
 class TestCheck(unittest.TestCase):
     def test_lists_unmarked_and_pronoun_marks(self):
         root = document(
@@ -325,6 +499,27 @@ class TestCheck(unittest.TestCase):
             [("unmarked", "יְיָ"), ("pronoun", "His")],
         )
 
+    def test_marker_and_check_agree_on_acronyms(self):
+        root = document("<tei:p>ב״ה׳ אמר</tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+        self.assertEqual(check(root), [])
+
+    def test_reports_marks_on_part_of_a_word(self):
+        root = document("<tei:p>וְ<j:divineName>יַי</j:divineName>ִן</tei:p>")
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)], [("part-of-word", "יַי")]
+        )
+
+    def test_reports_ligatures_in_hebrew_and_aramaic_only(self):
+        root = document(
+            "<tei:p>לַײָ</tei:p><tei:p xml:lang='arc'>ײ</tei:p>"
+            "<tei:p xml:lang='yi'>צװײ</tei:p>"
+        )
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)],
+            [("ligature", "ײ"), ("ligature", "ײ")],
+        )
+
     def test_unwrap_pronouns(self):
         root = document(
             "<tei:p xml:lang='en'><j:divineName>He</j:divineName> and "
@@ -335,6 +530,27 @@ class TestCheck(unittest.TestCase):
             body_xml(root),
             '<tei:p xml:lang="en">He and <j:divineName>God</j:divineName></tei:p>',
         )
+
+    def test_cli_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marked = Path(tmp) / "a.xml"
+            source = (
+                f'<?xml version="1.0" encoding="UTF-8"?>\n<tei:TEI xmlns:tei="{TEI}" '
+                f'xmlns:j="{J}" xml:lang="he">\n  <tei:text>\n    <tei:body>\n'
+                "      <tei:p>בָּרוּךְ יְיָ</tei:p>\n    </tei:body>\n  </tei:text>\n"
+                "</tei:TEI>\n"
+            )
+            marked.write_text(source, encoding="utf-8")
+            untouched = Path(tmp) / "b.xml"
+            plain = source.replace("בָּרוּךְ יְיָ", "שָׁלוֹם")
+            untouched.write_text(plain, encoding="utf-8")
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--write", tmp]), 0)
+            self.assertEqual(
+                marked.read_text(encoding="utf-8"),
+                source.replace("בָּרוּךְ יְיָ", "בָּרוּךְ <j:divineName>יְיָ</j:divineName>"),
+            )
+            self.assertEqual(untouched.read_text(encoding="utf-8"), plain)
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as tmp:

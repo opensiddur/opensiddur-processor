@@ -16,6 +16,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the importers to use in place of their own rules, and
   `python -m opensiddur.importer.util.divine_names PROJECT` lists a project's unmarked names and
   marked pronouns (#391).
+- **The scan builders mark every name of God.** Heidenheim–Marmorstein (Rosh ha-Shanah I and II,
+  Eve of Yom Kippur), Asher's *Selichoth* and Birnbaum run the shared marker on every document
+  they write. It also puts an existing mark's prefix outside it and types a substitute spelling
+  that was marked without `type="circumlocution"`. `python -m opensiddur.importer.util.divine_names
+  --write` marks files in place, for the parts of a project no importer regenerates (#391).
+- **One rule for the Tetragrammaton in every scan builder.** Heidenheim–Marmorstein day one, day
+  two and the Eve of Yom Kippur no longer mark names with rules of their own; the shared marker
+  does it when a document is written. Day one's source-encoding step runs the shared marker before
+  its interpretations, and a configured `divine_names` decision now asserts that the shared marker
+  marked the name instead of marking it (#391).
+- **Acronyms and the divine name.** A letter of an acronym (the `י` of `בא״י`) is never marked;
+  the expansion beside it is. An acronym that is a whole epithet (`הקב״ה`, `רבש״ע`) is marked
+  whole. The marker unwraps a mark that holds part of a word, and the check reports one (#391).
+- **No Yiddish ligatures in Hebrew or Aramaic text.** The guide now asks for `יי`, `וו`, `וי`
+  instead of `ײ`, `װ`, `ױ`: NFKD leaves them alone, and a ligature hides a name (`לַײָ`). The
+  divine-name check reports them. Yiddish and Ladino keep them (#391).
+
+### Fixed
+- **URN reference check: an unbound range from another project.** The check now starts such a
+  range in a project where its end also resolves. Before, it started in whichever candidate the
+  reference database returned first, and that depends on the order projects were indexed. So a
+  pull request that re-indexed Birnbaum and day two failed on `machzor_expanded`'s
+  `shetargilenu`–`gomel_chasadim` transclusion, which main passed (#391).
 
 ## [0.9.0] - 2026-12-07
 

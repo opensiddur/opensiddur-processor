@@ -126,28 +126,8 @@ def words(parent, text, lang):
     if lang == "en":
         mixed_words(parent, text)
     else:
-        # Preserve the source spelling/pointing, including its abbreviated Name.
-        end = 0
-        # Maqaf and sof pasuq are boundaries, despite sharing the Hebrew block.
-        points = r"[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]"
-        letters_and_points = (
-            r"[\u05d0-\u05ea\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]"
-        )
-        name = rf"([ובלמכש]?{points}*)(י{points}*(?:י{points}*|ה{points}*ו{points}*ה{points}*))"
-        for match in re.finditer(
-            r"(?<!"
-            + letters_and_points
-            + ")"
-            + name
-            + "(?!"
-            + letters_and_points
-            + ")",
-            text,
-        ):
-            append_words(parent, text[end : match.start()] + match[1])
-            element(parent, "j:divineName", match[2])
-            end = match.end()
-        append_words(parent, text[end:])
+        # Names are marked when the document is written, by the shared marker (#391).
+        append_words(parent, text)
 
 
 def optional_words(parent, text, spans, lang, identifier, *, strict=False):
@@ -1233,13 +1213,10 @@ def unit_document(
                 words(content, text, text_language)
             elif fragment.get("expansion"):
                 choice = element(content, "choice")
-                abbreviation = element(choice, "abbr")
-                if fragment.get("divine_name_tail"):
-                    start = fragment["text"].rindex("י")
-                    append_words(abbreviation, fragment["text"][:start])
-                    element(abbreviation, "j:divineName", fragment["text"][start:])
-                else:
-                    words(abbreviation, fragment["text"], lang)
+                # A letter of an acronym is never marked, even where the source
+                # readings flag one as the Name (``divine_name_tail``): the expansion
+                # beside it carries the mark (#391).
+                words(element(choice, "abbr"), fragment["text"], lang)
                 words(element(choice, "expan"), fragment["expansion"], lang)
             elif fragment.get("abbreviations") or fragment.get("uncertain_characters"):
                 rubric_words(content, fragment, text_language)
@@ -1263,19 +1240,6 @@ def unit_document(
                 quotation_words(
                     content, fragment["text"], fragment["quotations"], text_language
                 )
-            elif fragment.get("divine_names"):
-                # Explicit source decisions for names whose spelling alone
-                # does not distinguish a sacred use from an ordinary one.
-                text = fragment["text"]
-                for name in fragment["divine_names"]:
-                    if text_language != "he" or not name or text.count(name) != 1:
-                        raise ValueError(
-                            "Divine name must identify one Hebrew source span"
-                        )
-                    before, _, text = text.partition(name)
-                    words(content, before, text_language)
-                    element(content, "j:divineName", name)
-                words(content, text, text_language)
             else:
                 words(content, fragment["text"], text_language)
             if source_reference and index == len(segment["fragments"]) - 1:

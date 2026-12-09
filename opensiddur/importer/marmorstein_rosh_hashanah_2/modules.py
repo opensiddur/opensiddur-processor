@@ -8,10 +8,9 @@ expanded entry or a settings file.
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ. A module that differs
-only in its ``j:divineName`` markup is reported as matching: the builder marks
-names with the first-day rule (the Tetragrammaton) until the shared marker of
-issue #391 replaces it, and the committed files from scan 138 on mark more.
-Writing therefore removes those names; do not write before #391 is in place.
+only in its ``j:divineName`` markup is reported as matching, so that a change to
+the shared marker (issue #391), which every written module goes through, is not
+reported as a change of text.
 """
 
 import argparse

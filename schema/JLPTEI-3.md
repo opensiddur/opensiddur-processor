@@ -658,6 +658,12 @@ implement it once in the importer rather than repeating it.
 All texts are in the `tei:text` section, as a sibling of the header. 
 Text should be stored as Unicode, UTF-8 encoded, with NFKD decomposition.
 
+Hebrew and Aramaic text spells out the Yiddish ligatures as their letters: `יי`, not `ײ` (U+05F2); `וו`, not
+`װ` (U+05F0); `וי`, not `ױ` (U+05F1). NFKD does not do this for you, because Unicode gives these characters
+no decomposition. Left in place, a ligature hides a word: `לַײָ` is not recognized as the name `לַייָ`. Yiddish
+and Ladino text may keep them, since they are letters of standard Yiddish spelling. The divine-name check
+(below) reports a ligature in Hebrew or Aramaic text.
+
 #### Hierarchy
 The following hierarchical structures are recognized in the text:
 * Named divisions, represented by `tei:div`. `tei:head` may be used to give the section name. Most files will have at
@@ -807,7 +813,8 @@ erase). It is used for:
   and Yah (`יָהּ`, including the `יָהּ` of `הַלְלוּיָהּ`);
 * abbreviations and substitute spellings of these (see below);
 * epithets that stand for God: `הַמָּקוֹם` ("the Omnipresent"), `הַקָּדוֹשׁ בָּרוּךְ הוּא`, `רִבּוֹנוֹ שֶׁל עוֹלָם`,
-  "the Holy One, blessed be He", "the Cause" and the like;
+  "the Holy One, blessed be He", "the Cause" and the like, and the acronyms that stand for a whole epithet
+  (`הקב״ה`, `רבש״ע`);
 * the same names in English and other languages: God, Lord, LORD, the Eternal, the Almighty, Adonai,
   Hashem, G-d.
 
@@ -817,12 +824,24 @@ It is **not** used for:
 * other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges;
 * words that only look like names: the preposition `אֶל`, `אֲדֹנִי` ("my master", as against `אֲדֹנָי`),
   `צְבָאוֹת` meaning hosts or armies, `הַמָּקוֹם` meaning "the place";
-* names in document titles (`tei:title`).
+* names in document titles (`tei:title`);
+* a letter of an acronym, such as the `י` of `בא״י` (`בָּרוּךְ אַתָּה יְיָ`). When the acronym is encoded as a
+  `tei:choice`, the name is marked in its `tei:expan`. A name written out in full inside an abbreviated passage
+  (`<tei:abbr>(O Lord, &c.)</tei:abbr>`) is still marked;
+* part of a word: never `וְ<j:divineName>יַי</j:divineName>ִן` ("and wine").
 
-A prefix letter stays **outside** the element, and the element holds the name with its suffixes:
+A prefix letter stays **outside** the element, and the element holds the name with its suffixes. Prefixes are
+the same whether or not the text is pointed: `ליי`, `ביי`, `לַייָ`.
 
 ```xml
 לַ<j:divineName>יְיָ</j:divineName> וֵ<j:divineName>אלֹהֵינוּ</j:divineName> הַלְלוּ<j:divineName>יָהּ</j:divineName>
+```
+
+An acronym that stands for a whole epithet is marked whole, also inside `tei:abbr`, with its prefix outside:
+
+```xml
+שֶׁ<j:divineName>הקב״ה</j:divineName>
+<tei:choice><tei:abbr><j:divineName>הקב״ה</j:divineName></tei:abbr><tei:expan><j:divineName>הַקָּדוֹשׁ בָּרוּךְ הוּא</j:divineName></tei:expan></tei:choice>
 ```
 
 A spelling that changes the name to avoid writing it — kuf for heh (`אֱלֹקִים`, `אֱלֹקֵינוּ`), a hyphen inside
@@ -834,8 +853,19 @@ printed form of the Tetragrammaton and takes no `@type`.
 <j:divineName type="circumlocution">אֱלֹקֵינוּ</j:divineName>
 ```
 
+`ה׳` and `ד׳` are also the numbers 5 and 4. The letters cannot tell them apart, so whoever writes the text
+decides: an importer or encoder that writes a number with letters encodes it as a number, and a bare `ה׳`
+or `ד׳` is the name. The marker never marks inside `tei:num`. Its lists of words that come before or after
+a number (`ד׳ כוסות`, `ה׳ חומשי תורה`) are only a fallback for text that has not been decided yet.
+
+```xml
+<tei:num value="4">ד׳</tei:num> כּוֹסוֹת
+בָּרוּךְ <j:divineName type="circumlocution">ה׳</j:divineName>
+```
+
 Importers mark names with the shared marker in `opensiddur/importer/util/divine_names.py` rather than rules of
-their own. Its check lists a project's unmarked candidates and marked pronouns:
+their own. Its check lists a project's unmarked candidates, marked pronouns, marks on part of a word, and
+ligatures in Hebrew or Aramaic text:
 
 ```bash
 uv run python -m opensiddur.importer.util.divine_names opensiddur-projects/project/<project>

@@ -428,6 +428,36 @@ class TestValidateUrnReferences(unittest.TestCase):
             self.assertEqual(len(failures), 1)
             self.assertEqual(failures[0].attribute_name, "targetEnd")
 
+    def test_range_from_another_project_starts_where_it_ends(self):
+        # proj2 has only the start and is indexed first; proj3 has both ends.
+        for order in (("proj2", "proj3"), ("proj3", "proj2")):
+            with self.subTest(order=order), TemporaryDirectory() as td:
+                base = Path(td)
+                xml = etree.Element(f"{{{TEI_NS}}}TEI", nsmap=NSMAP)
+                body = etree.SubElement(
+                    etree.SubElement(xml, f"{{{TEI_NS}}}text"), f"{{{TEI_NS}}}body"
+                )
+                etree.SubElement(
+                    body,
+                    f"{{{JLPTEI_NS}}}transclude",
+                    target="urn:x-opensiddur:test:doc1/1",
+                    targetEnd="urn:x-opensiddur:test:doc1/2",
+                )
+                _write_project_xml(base, "proj1", "a.xml", xml)
+                db_path = base / "ref.db"
+                for other in order:
+                    _add_urn_mapping(
+                        db_path, other, "b.xml", "urn:x-opensiddur:test:doc1/1"
+                    )
+                    if other == "proj3":
+                        _add_urn_mapping(
+                            db_path, other, "b.xml", "urn:x-opensiddur:test:doc1/2"
+                        )
+                failures = validate_project_urn_references(
+                    "proj1", project_directory=base, reference_db_path=db_path
+                )
+                self.assertEqual(failures, [])
+
     def test_validates_resolvable_ranged_transclude_target(self):
         """A @target that is itself a ranged URN (e.g. a haftarah-style reading) must resolve
         without crashing when both ends of the range are indexed (issue #100)."""

@@ -8,10 +8,8 @@ from opensiddur.importer.marmorstein_yom_kippur_eve import (
     ROOT_URN,
 )
 from opensiddur.importer.marmorstein_yom_kippur_eve.build import opening_document
-from opensiddur.importer.marmorstein_yom_kippur_eve.preparation import (
-    flatten,
-    text_with_divine_names,
-)
+from opensiddur.importer.marmorstein_yom_kippur_eve.preparation import flatten
+from opensiddur.importer.scan.authoring import append_words, normalized_xml
 
 TEI = "http://www.tei-c.org/ns/1.0"
 J = "http://jewishliturgy.org/ns/jlptei/2"
@@ -83,12 +81,16 @@ class TestPreparationEncoding(unittest.TestCase):
         block = {"lines": ["אָב־", "בֵּן", "גַּן"]}
         self.assertEqual("אָב־בֵּן גַּן", flatten(block))
 
-    def test_only_entire_divine_name_tokens_are_marked(self):
+    def test_names_are_marked_by_the_shared_marker_when_written(self):
         node = etree.Element(f"{{{TEI}}}p", nsmap=NS)
-        words = "מִיּיָ אֶל־יְיָ לַייָ חַיִּים"
-        text_with_divine_names(node, words)
-        self.assertEqual(words, "".join(node.itertext()))
-        self.assertEqual(["יְיָ", "ייָ"], node.xpath("j:divineName/text()", namespaces=NS))
+        node.set("{http://www.w3.org/XML/1998/namespace}lang", "he")
+        words = "אֶל־יְיָ לַייָ חַיִּים"
+        append_words(node, words)
+        written = etree.fromstring(normalized_xml(node, normalize_unicode=False))
+        self.assertEqual(words, "".join(written.itertext()))
+        self.assertEqual(
+            ["יְיָ", "ייָ"], written.xpath("j:divineName/text()", namespaces=NS)
+        )
 
 
 def test_normalize_document_names_preserves_text_and_standardizes_references():

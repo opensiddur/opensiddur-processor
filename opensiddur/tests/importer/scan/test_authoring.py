@@ -69,6 +69,16 @@ class AuthoringTests(unittest.TestCase):
             + "\u00a0· סוף׃",
         )
 
+    def test_normalization_marks_every_name_of_god(self):
+        """The shared marker (#391) runs on every document a scan builder writes; the
+        tree passed in is not changed."""
+        p = self.parent()
+        p.text = "וֵאלֹהֵי אֲבוֹתֵינוּ"
+        result = etree.fromstring(a.normalized_xml(p).encode())
+        self.assertEqual(result.text, unicodedata.normalize("NFKD", "וֵ"))
+        self.assertEqual(result[0].tag, "{" + a.J + "}divineName")
+        self.assertEqual(len(p), 0)
+
     def test_mixed_languages_preserve_punctuation_and_words(self):
         p = self.parent()
         words = "Before אֶחָד · שְׁנַיִם, after."

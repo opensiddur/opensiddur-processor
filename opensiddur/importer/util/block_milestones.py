@@ -209,20 +209,27 @@ def _epilog_start(xml: str) -> int:
 
 
 def hoist_block_milestones_in_text(xml: str) -> str:
-    """:func:`hoist_block_milestones` for a serialized document.
+    """:func:`hoist_block_milestones` for a serialized document (see
+    :func:`transform_text`)."""
+    return transform_text(xml, hoist_block_milestones)
 
-    The text is returned unchanged, byte for byte, when nothing moves (or when it is not
+
+def transform_text(xml: str, transform) -> str:
+    """Apply ``transform`` (a function of the root element that changes it in place and
+    returns whether it changed anything) to a serialized document.
+
+    The text is returned unchanged, byte for byte, when nothing changes (or when it is not
     well-formed XML), so importers that write strings do not reformat files this has no
-    business with. When something moves, whatever stands outside the root element (the XML
-    declaration, comments, processing instructions, a document type declaration) is kept
-    exactly as it was written.
+    business with. When something changes, whatever stands outside the root element (the
+    XML declaration, comments, processing instructions, a document type declaration) is
+    kept exactly as it was written.
     """
     try:
         root = etree.fromstring(xml.encode("utf-8"))
     except etree.XMLSyntaxError:
         # Not this function's to report: the writer's validation says what is wrong.
         return xml
-    if not hoist_block_milestones(root):
+    if not transform(root):
         return xml
     prolog = xml[: _prolog_end(xml)]
     epilog = xml[max(_epilog_start(xml), len(prolog)) :]
