@@ -14,6 +14,7 @@ from opensiddur.importer.util.divine_names import (
     hebrew_spans,
     main,
     mark_divine_names,
+    normalize_marks,
     unwrap_pronouns,
 )
 
@@ -313,6 +314,45 @@ class TestMarkDivineNames(unittest.TestCase):
         )
 
 
+class TestNormalizeMarks(unittest.TestCase):
+    def test_prefix_moves_out_and_circumlocution_is_typed(self):
+        root = document(
+            "<tei:p>א <j:divineName>וֵאלֹהֵי</j:divineName> "
+            "<j:divineName>לַה׳</j:divineName> <j:divineName>ייָ</j:divineName></tei:p>"
+        )
+        self.assertEqual(normalize_marks(root), 2)
+        self.assertEqual(
+            body_xml(root),
+            "<tei:p>א וֵ<j:divineName>אלֹהֵי</j:divineName> "
+            'לַ<j:divineName type="circumlocution">ה׳</j:divineName> '
+            "<j:divineName>ייָ</j:divineName></tei:p>",
+        )
+
+    def test_first_child_prefix_goes_to_parent_text(self):
+        root = document("<tei:p><j:divineName>לַייָ</j:divineName></tei:p>")
+        normalize_marks(root)
+        self.assertEqual(
+            body_xml(root), "<tei:p>לַ<j:divineName>ייָ</j:divineName></tei:p>"
+        )
+
+    def test_english_circumlocution_is_typed(self):
+        root = document("<tei:p><j:divineName>G-d</j:divineName></tei:p>", lang="en")
+        normalize_marks(root)
+        self.assertIn('type="circumlocution"', body_xml(root))
+
+    def test_marks_the_marker_does_not_parse_are_kept(self):
+        body = "<tei:p><j:divineName>אֲדוֹן עוֹלָם</j:divineName> <j:divineName>He</j:divineName></tei:p>"
+        root = document(body)
+        self.assertEqual(normalize_marks(root), 0)
+
+    def test_check_reports_them(self):
+        root = document("<tei:p><j:divineName>וֵאלֹקֵי</j:divineName></tei:p>")
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)],
+            [("prefix-inside", "וֵאלֹקֵי"), ("untyped", "וֵאלֹקֵי")],
+        )
+
+
 class TestCheck(unittest.TestCase):
     def test_lists_unmarked_and_pronoun_marks(self):
         root = document(
@@ -335,6 +375,27 @@ class TestCheck(unittest.TestCase):
             body_xml(root),
             '<tei:p xml:lang="en">He and <j:divineName>God</j:divineName></tei:p>',
         )
+
+    def test_cli_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            marked = Path(tmp) / "a.xml"
+            source = (
+                f'<?xml version="1.0" encoding="UTF-8"?>\n<tei:TEI xmlns:tei="{TEI}" '
+                f'xmlns:j="{J}" xml:lang="he">\n  <tei:text>\n    <tei:body>\n'
+                "      <tei:p>בָּרוּךְ יְיָ</tei:p>\n    </tei:body>\n  </tei:text>\n"
+                "</tei:TEI>\n"
+            )
+            marked.write_text(source, encoding="utf-8")
+            untouched = Path(tmp) / "b.xml"
+            plain = source.replace("בָּרוּךְ יְיָ", "שָׁלוֹם")
+            untouched.write_text(plain, encoding="utf-8")
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(main(["--write", tmp]), 0)
+            self.assertEqual(
+                marked.read_text(encoding="utf-8"),
+                source.replace("בָּרוּךְ יְיָ", "בָּרוּךְ <j:divineName>יְיָ</j:divineName>"),
+            )
+            self.assertEqual(untouched.read_text(encoding="utf-8"), plain)
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -11,6 +11,7 @@ from copy import deepcopy
 from lxml import etree
 
 from opensiddur.importer.util.block_milestones import hoist_block_milestones
+from opensiddur.importer.util.divine_names import mark_divine_names
 
 TEI = "http://www.tei-c.org/ns/1.0"
 J = "http://jewishliturgy.org/ns/jlptei/2"
@@ -60,10 +61,12 @@ def normalized_xml(root, *, normalize_unicode=True):
     A unit that is a whole paragraph or stanza has its milestones put outside the block
     (see `hoist_block_milestones`), so a transclusion of it keeps the block. `root` itself
     is not changed. With ``normalize_unicode=False`` the text keeps the code points it
-    was built from.
+    was built from. Every name of God is marked with the shared marker
+    (`opensiddur.importer.util.divine_names`).
     """
     root = deepcopy(root)
     hoist_block_milestones(root)
+    mark_divine_names(root)
     xml = etree.tostring(root, encoding="unicode", pretty_print=True)
     if normalize_unicode:
         xml = "\u00a0".join(

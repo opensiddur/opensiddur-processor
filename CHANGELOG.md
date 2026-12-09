@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for the importers to use in place of their own rules, and
   `python -m opensiddur.importer.util.divine_names PROJECT` lists a project's unmarked names and
   marked pronouns (#391).
+- **The scan builders mark every name of God.** Heidenheim–Marmorstein (Rosh ha-Shanah I and II,
+  Eve of Yom Kippur), Asher's *Selichoth* and Birnbaum run the shared marker on every document
+  they write. It also puts an existing mark's prefix outside it and types a substitute spelling
+  that was marked without `type="circumlocution"`. `python -m opensiddur.importer.util.divine_names
+  --write` marks files in place, for the parts of a project no importer regenerates (#391).
 
 ## [0.9.0] - 2026-12-07
 

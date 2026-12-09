@@ -21,7 +21,9 @@ Words that look like names in a context that makes them something else are liste
 reviewed list (a verse where ``אֱלֹהִים`` are judges) through ``exceptions``.
 
 ``python -m opensiddur.importer.util.divine_names <project directory|file>...`` lists the
-unmarked candidates and the marked pronouns of a project, without changing anything.
+unmarked candidates, the marked pronouns and the marks to normalize, without changing
+anything. With ``--write`` it marks the names in place instead, for files that no importer
+can regenerate.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -829,12 +832,62 @@ def _wrap(slot: Slot, spans: list[Span]) -> None:
         previous = mark
 
 
+def _mark_corrections(mark) -> tuple[int, str | None]:
+    """What a mark that exists needs: how many characters of prefix to move out of it
+    (``<j:divineName>וֵאלֹהֵי</j:divineName>``), and the @type it lacks (a ``ד׳`` marked
+    without ``type="circumlocution"``). Only a mark that holds one word, and nothing but
+    text, is looked at."""
+    if len(mark) or not mark.text or mark.text != mark.text.strip():
+        return 0, None
+    if _language(mark).lower().startswith(NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT):
+        return 0, None
+    text = mark.text
+    words = hebrew_words(text)
+    typ = None
+    prefix_end = 0
+    if len(words) == 1 and (words[0].start, words[0].end) == (0, len(text)):
+        found = _name_in_word(words[0], True)
+        if found is None:
+            return 0, None
+        letters, typ = found
+        if letters:
+            prefix_end = words[0].letter_offsets()[letters]
+    elif not words:
+        spans = english_spans(text)
+        if len(spans) == 1 and (spans[0].start, spans[0].end) == (0, len(text)):
+            typ = spans[0].type
+    if mark.get("type"):
+        typ = None
+    return prefix_end, typ
+
+
+def normalize_marks(root) -> int:
+    """Bring existing marks to the guide's form: a prefix letter outside the mark, and a
+    substitute spelling typed ``circumlocution``. Returns the number of marks changed."""
+    changed = 0
+    for mark in list(root.iter(DIVINE_NAME)):
+        prefix_end, typ = _mark_corrections(mark)
+        if prefix_end:
+            prefix, mark.text = mark.text[:prefix_end], mark.text[prefix_end:]
+            previous = mark.getprevious()
+            if previous is not None:
+                previous.tail = (previous.tail or "") + prefix
+            else:
+                parent = mark.getparent()
+                parent.text = (parent.text or "") + prefix
+        if typ:
+            mark.set("type", typ)
+        changed += bool(prefix_end or typ)
+    return changed
+
+
 def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
     """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
-    Names already marked are left as they are, and a word split across elements is not
-    marked. Returns the number of marks added."""
+    Existing marks are kept, brought to the guide's form first (:func:`normalize_marks`).
+    A word split across elements is not marked. Returns the number of marks added."""
     exceptions = _compile(exceptions)
+    normalize_marks(root)
     added = 0
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
     for slot in list(_slots(root)):
@@ -846,9 +899,21 @@ def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
     return added
 
 
+def mark_divine_names_in_text(xml: str, **kwargs) -> str:
+    """:func:`mark_divine_names` for a serialized document; unchanged, byte for byte,
+    when it has nothing to mark."""
+    from opensiddur.importer.util.block_milestones import transform_text
+
+    def transform(root) -> bool:
+        changed = normalize_marks(root)
+        return bool(mark_divine_names(root, **kwargs) or changed)
+
+    return transform_text(xml, transform)
+
+
 @dataclass(frozen=True)
 class Finding:
-    kind: str  # "unmarked" or "pronoun"
+    kind: str  # "unmarked", "pronoun", "prefix-inside" or "untyped"
     text: str
     context: str
     line: int | None
@@ -856,7 +921,8 @@ class Finding:
 
 
 def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
-    """The names :func:`mark_divine_names` would mark, and marks that hold a pronoun."""
+    """The names :func:`mark_divine_names` would mark, marks that hold a pronoun, and
+    marks :func:`normalize_marks` would change."""
     exceptions = _compile(exceptions)
     findings = []
     for slot in _slots(root):
@@ -876,6 +942,12 @@ def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
         text = "".join(mark.itertext()).strip()
         if text.lower() in PRONOUNS:
             findings.append(Finding("pronoun", text, text, mark.sourceline))
+            continue
+        prefix_end, typ = _mark_corrections(mark)
+        if prefix_end:
+            findings.append(Finding("prefix-inside", text, text, mark.sourceline))
+        if typ:
+            findings.append(Finding("untyped", text, text, mark.sourceline, typ))
     return findings
 
 
@@ -908,7 +980,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--summary", action="store_true", help="only count findings per file"
     )
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="mark the names in place instead of listing them, for files no importer "
+        "can regenerate (a file with nothing to change is left byte for byte)",
+    )
     args = parser.parse_args(argv)
+    if args.write:
+        changed = 0
+        for path in _files(args.paths):
+            text = path.read_text(encoding="utf-8")
+            marked = mark_divine_names_in_text(text)
+            if marked != text:
+                path.write_text(marked, encoding="utf-8")
+                changed += 1
+        print(f"{changed} files changed", file=sys.stderr)
+        return 0
     total = 0
     for path in _files(args.paths):
         findings = check(etree.parse(str(path)).getroot())
@@ -916,9 +1004,9 @@ def main(argv: list[str] | None = None) -> int:
         if not findings:
             continue
         if args.summary:
-            unmarked = sum(f.kind == "unmarked" for f in findings)
+            counts = Counter(f.kind for f in findings)
             print(
-                f"{path}: {unmarked} unmarked, {len(findings) - unmarked} pronoun marks"
+                f"{path}: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items()))
             )
             continue
         for f in findings:
