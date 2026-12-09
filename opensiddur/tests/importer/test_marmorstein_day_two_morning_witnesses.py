@@ -16,6 +16,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_2.morning_witnesses import (
     witness_document,
 )
 from opensiddur.importer.scan.authoring import TEI
+from opensiddur.importer.util.divine_names import mark_divine_names
 
 T = "{" + TEI + "}"
 NS = {"t": TEI}
@@ -127,6 +128,7 @@ class MorningWitnessTests(unittest.TestCase):
             ]
         }
         root = witness_document(unit, "he")
+        mark_divine_names(root)  # as the documents are written
         self.assertEqual(root.xpath('//*[local-name()="divineName"]/text()'), [name])
         self.assertEqual("".join(root.find(T + "text").itertext()).strip(), text)
 

@@ -46,12 +46,8 @@ def _condition(node, identifier, feature):
     return opener
 
 
-# Preserve the full Divine Name and its printed points and biblical accents.
-# The shared Minchah writer already handles abbreviated names.
+# Points and accents on a letter (for the large letters).
 NAME_POINTS = "[\u0591-\u05bd\u05bf\u05c1-\u05c7]*"
-TETRAGRAM = re.compile(
-    "י" + NAME_POINTS + "ה" + NAME_POINTS + "ו" + NAME_POINTS + "ה" + NAME_POINTS
-)
 
 
 def _evening_words(dst, words, lang, *, large_letters=False):
@@ -71,12 +67,8 @@ def _evening_words(dst, words, lang, *, large_letters=False):
             else:
                 _words(dst, item, lang)
 
-    end = 0
-    for match in TETRAGRAM.finditer(words):
-        plain(words[end : match.start()])
-        element(dst, "j:divineName", match[0])
-        end = match.end()
-    plain(words[end:])
+    # Names are marked when the document is written, by the shared marker (#391).
+    plain(words)
 
 
 def _render_row(root, div, stream, lang, row, paragraph=None):

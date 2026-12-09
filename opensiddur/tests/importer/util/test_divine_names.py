@@ -57,6 +57,9 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("שֶׁיְיָ"), [("יְיָ", None)])
         self.assertEqual(names("וֵאלֹהֵי"), [("אלֹהֵי", None)])
         self.assertEqual(names("לַאדֹנָי"), [("אדֹנָי", None)])
+        self.assertEqual(names("ליי"), [("יי", None)])
+        self.assertEqual(names("ביי"), [("יי", None)])
+        self.assertEqual(names("בַּייָ"), [("ייָ", None)])
 
     def test_elohim_forms(self):
         for word in ("אֱלֹהִים", "אֱלֹהֵינוּ", "אֱלֹהָיו", "אֱלֹהַי", "אֱלָהָא", "הָאֱלֹהִים"):
@@ -117,6 +120,13 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("יוֹם ה׳"), [])
         self.assertEqual(names("ד׳ כּוֹסוֹת"), [])
 
+    def test_a_letter_named_in_a_note_is_not_a_name(self):
+        self.assertEqual(names("ה׳ רבתי, והוא מלה לעצמה"), [])
+        self.assertEqual(names("ד׳ רבתי"), [])
+        self.assertEqual(
+            names("ה׳ אלהינו"), [("ה׳", "circumlocution"), ("אלהינו", None)]
+        )
+
     def test_hyphen_between_words_is_a_separator(self):
         self.assertEqual(names("הַלְלוּ-יָהּ"), [("יָהּ", None)])
         self.assertEqual(names("ק-מ"), [])
@@ -138,6 +148,24 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("וְהַקָּדוֹשׁ בָּרוּךְ הוּא"), [("הַקָּדוֹשׁ בָּרוּךְ הוּא", None)])
         self.assertEqual(names("בָּרוּךְ הַמָּקוֹם"), [("הַמָּקוֹם", None)])
         self.assertEqual(names("הַמָּקוֹם הַזֶּה"), [])
+
+
+class TestAcronyms(unittest.TestCase):
+    def test_a_letter_of_an_acronym_is_not_a_name(self):
+        self.assertEqual(names("בָּא״י אֱלֹהֵינוּ"), [("אֱלֹהֵינוּ", None)])
+        self.assertEqual(names("בָּ״אַ״יְ"), [])
+        self.assertEqual(names('בא"י'), [])
+        self.assertEqual(names("ב״ה יי"), [("יי", None)])
+
+    def test_an_acronym_that_is_a_whole_epithet(self):
+        self.assertEqual(names("הקב״ה"), [("הקב״ה", None)])
+        self.assertEqual(names('הקב"ה'), [('הקב"ה', None)])
+        self.assertEqual(names("רבש״ע"), [("רבש״ע", None)])
+        self.assertEqual(names("שֶׁהקב״ה"), [("הקב״ה", None)])
+        self.assertEqual(names("וְרבש״ע יי"), [("רבש״ע", None), ("יי", None)])
+
+    def test_a_quotation_mark_is_not_an_acronym(self):
+        self.assertEqual(names('אמר "יְיָ"'), [("יְיָ", None)])
 
 
 class TestLookalikes(unittest.TestCase):
@@ -308,6 +336,36 @@ class TestMarkDivineNames(unittest.TestCase):
         )
         self.assertEqual(mark_divine_names(root), 2)
 
+    def test_abbreviation_marks_its_expansion_only(self):
+        root = document(
+            "<tei:p><tei:choice><tei:abbr>בָּא״י</tei:abbr>"
+            "<tei:expan>בָּרוּךְ אַתָּה יְיָ</tei:expan></tei:choice></tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertIn("<tei:abbr>בָּא״י</tei:abbr>", body_xml(root))
+
+    def test_abbreviation_that_is_a_whole_epithet(self):
+        root = document(
+            "<tei:p><tei:choice><tei:abbr>הקב״ה</tei:abbr>"
+            "<tei:expan>הַקָּדוֹשׁ בָּרוּךְ הוּא</tei:expan></tei:choice></tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root), 2)
+        self.assertIn(
+            "<tei:abbr><j:divineName>הקב״ה</j:divineName></tei:abbr>", body_xml(root)
+        )
+
+    def test_whole_words_in_an_abbreviated_passage_are_marked(self):
+        root = document(
+            "<tei:p><tei:choice><tei:abbr>(O Lord, &amp;c.)</tei:abbr>"
+            "<tei:expan>O Lord, be thou our helper!</tei:expan></tei:choice></tei:p>",
+            lang="en",
+        )
+        self.assertEqual(mark_divine_names(root), 2)
+
+    def test_acronym_letter_in_the_next_element_is_not_marked(self):
+        root = document("<tei:p>בָּא״<tei:hi>יי</tei:hi></tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
     def test_elements_that_cannot_hold_a_mark(self):
         for body in (
             "<tei:p><tei:g ref='#x'>יְיָ</tei:g></tei:p>",
@@ -376,6 +434,31 @@ class TestNormalizeMarks(unittest.TestCase):
         normalize_marks(root)
         self.assertIn('type="circumlocution"', body_xml(root))
 
+    def test_mark_on_part_of_a_word_is_unwrapped(self):
+        for body, expected in (
+            (
+                "<tei:p>וְ<j:divineName>יַי</j:divineName>ִן לְקִדּוּשׁ</tei:p>",
+                "<tei:p>וְיַיִן לְקִדּוּשׁ</tei:p>",
+            ),
+            (
+                "<tei:p><tei:abbr>בָּא״<j:divineName>י</j:divineName></tei:abbr></tei:p>",
+                "<tei:p><tei:abbr>בָּא״י</tei:abbr></tei:p>",
+            ),
+        ):
+            with self.subTest(body=body):
+                root = document(body)
+                self.assertEqual(normalize_marks(root), 1)
+                self.assertEqual(body_xml(root), expected)
+                self.assertEqual(mark_divine_names(root), 0)
+
+    def test_marks_followed_by_punctuation_are_whole(self):
+        root = document(
+            "<tei:p>לַ<j:divineName>יְיָ</j:divineName>׃ "
+            "<j:divineName>אֵל</j:divineName>־נְקָמוֹת "
+            "<j:divineName>יְיָ</j:divineName></tei:p>"
+        )
+        self.assertEqual(normalize_marks(root), 0)
+
     def test_marks_the_marker_does_not_parse_are_kept(self):
         body = "<tei:p><j:divineName>אֲדוֹן עוֹלָם</j:divineName> <j:divineName>He</j:divineName></tei:p>"
         root = document(body)
@@ -399,6 +482,22 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(
             [(f.kind, f.text) for f in findings],
             [("unmarked", "יְיָ"), ("pronoun", "His")],
+        )
+
+    def test_reports_marks_on_part_of_a_word(self):
+        root = document("<tei:p>וְ<j:divineName>יַי</j:divineName>ִן</tei:p>")
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)], [("part-of-word", "יַי")]
+        )
+
+    def test_reports_ligatures_in_hebrew_and_aramaic_only(self):
+        root = document(
+            "<tei:p>לַײָ</tei:p><tei:p xml:lang='arc'>ײ</tei:p>"
+            "<tei:p xml:lang='yi'>צװײ</tei:p>"
+        )
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)],
+            [("ligature", "ײ"), ("ligature", "ײ")],
         )
 
     def test_unwrap_pronouns(self):

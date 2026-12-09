@@ -6,6 +6,8 @@ annotations and pagination are interpreted only in the generated tree.
 
 from lxml import etree
 
+from opensiddur.importer.util.divine_names import mark_divine_names
+
 T = "http://www.tei-c.org/ns/1.0"
 J = "http://jewishliturgy.org/ns/jlptei/2"
 XML = "{http://www.w3.org/XML/1998/namespace}"
@@ -139,24 +141,21 @@ def _interpretations(root, unit, rules):
             raise ValueError("Optional source scope closes before it opens")
         if rule.get("inner_condition"):
             start, stop = parent.index(condition), parent.index(endpoint)
+            # The name in parentheses of its own; other names in the scope stay as
+            # they are.
             divine_name = _one(
                 [
                     node
                     for node in list(parent)[start + 1 : stop]
                     if node.tag == "{" + J + "}divineName"
+                    and (node.getprevious().tail or "").endswith("(")
+                    and (node.tail or "").startswith(")")
                 ],
-                "Nested optional Divine Name inside its outer scope",
+                "Nested optional Divine Name, in its source delimiters, inside its "
+                "outer scope",
             )
             index = parent.index(divine_name)
-            if index <= 0 or not (start < index < stop):
-                raise ValueError("Nested Divine Name must lie inside its outer scope")
             preceding = parent[index - 1]
-            if not (preceding.tail or "").endswith("(") or not (
-                divine_name.tail or ""
-            ).startswith(")"):
-                raise ValueError(
-                    "Nested optional Divine Name lacks its source delimiters"
-                )
             preceding.tail = preceding.tail[:-1]
             tail = divine_name.tail[1:]
             divine_name.tail = None
@@ -228,6 +227,9 @@ def apply_source_encoding(root, unit, lang, *, identifier=None):
             "divine_names",
         },
     )
+    # Names are marked by the shared marker (#391), before the interpretations that wrap
+    # a marked name in a condition of its own.
+    mark_divine_names(root)
     _interpretations(root, unit, config.get("interpretations", []))
     names = config.get("divine_names", [])
     if not isinstance(names, list):
@@ -247,34 +249,17 @@ def apply_source_encoding(root, unit, lang, *, identifier=None):
             raise ValueError("Configured Divine Names must be nonempty source strings")
         if type(expected) is not int or expected < 1:
             raise ValueError("Configured Divine Name count must be a positive integer")
-        matches = [
-            (node, slot)
-            for node in body.iter()
-            for slot in ("text", "tail")
-            if name in (getattr(node, slot) or "")
-            and not any(
-                ancestor.tag == "{" + J + "}divineName"
-                for ancestor in ([node] if slot == "text" else [])
-                + list(node.iterancestors())
-            )
-        ]
-        found = sum(getattr(node, slot).count(name) for node, slot in matches)
-        if found != expected:
+        # A source decision that this spelling is the Name: the shared marker must agree.
+        marked = sum(
+            1
+            for mark in body.iter("{" + J + "}divineName")
+            if "".join(mark.itertext()) == name
+        )
+        if marked != expected:
             raise ValueError(
-                f"Configured Divine Name is ambiguous: expected {expected} source occurrences, found {found}"
+                f"Configured Divine Name {name!r}: expected {expected} marked by the "
+                f"shared marker, found {marked}"
             )
-        for node, slot in matches:
-            parts = getattr(node, slot).split(name)
-            setattr(node, slot, parts[0])
-            previous = node
-            for index, tail in enumerate(parts[1:]):
-                marked = etree.Element("{" + J + "}divineName")
-                marked.text, marked.tail = name, tail
-                if slot == "text":
-                    node.insert(index, marked)
-                else:
-                    previous.addnext(marked)
-                    previous = marked
     if "reference_terminators_outside_container" in config:
         if type(config["reference_terminators_outside_container"]) is not bool:
             raise ValueError("Reference terminator flag must be a boolean")

@@ -126,7 +126,9 @@ class SourceEncodingTests(unittest.TestCase):
         self.assertEqual([node.text for node in names], ["ה׳"])
         self.assertEqual(self.words(document), "ברוך ה׳ אחד")
         unit["languages"]["he"][0]["fragments"][0]["text"] += " ה׳"
-        with self.assertRaisesRegex(ValueError, "ambiguous"):
+        with self.assertRaisesRegex(
+            ValueError, "expected 1 marked by the shared marker"
+        ):
             b.unit_document(unit, "he")
         unit["source_encoding"]["he"]["divine_names"] = [""]
         with self.assertRaisesRegex(ValueError, "nonempty"):

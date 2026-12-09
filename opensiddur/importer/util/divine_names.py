@@ -6,8 +6,10 @@ Every importer marks names with :func:`mark_divine_names` instead of a rule of i
 * every name of the God of Israel, with its suffixes; a prefix letter stays outside;
 * substitute spellings (kuf for heh, a hyphen inside the name, ``ה׳``/``ד׳``, G-d, Hashem)
   get ``type="circumlocution"``; ``יְיָ`` is the name as printed and is untyped;
-* curated epithets (HaMakom, the Holy One, blessed be He…);
-* never pronouns, other gods, or text inside ``tei:title``.
+* curated epithets (HaMakom, the Holy One, blessed be He…), and the acronyms that are a
+  whole epithet (``הקב״ה``, ``רבש״ע``);
+* never part of an acronym (the ``י`` of ``בא״י``: the ``tei:expan`` beside it is marked) or
+  of a word; never pronouns, other gods, or text inside ``tei:title``.
 
 Hebrew words are matched by consonant skeleton, with the pointing deciding the words whose
 consonants are shared with other words: El (``אֵל``, tsere) against the preposition ``אֶל``,
@@ -21,8 +23,8 @@ Words that look like names in a context that makes them something else are liste
 reviewed list (a verse where ``אֱלֹהִים`` are judges) through ``exceptions``.
 
 ``python -m opensiddur.importer.util.divine_names <project directory|file>...`` lists the
-unmarked candidates, the marked pronouns and the marks to normalize, without changing
-anything. With ``--write`` it marks the names in place instead, for files that no importer
+unmarked candidates, the marked pronouns, the marks to normalize and the Yiddish ligatures
+in Hebrew and Aramaic text (which hide a name: ``לַײָ``), without changing anything. With ``--write`` it marks the names in place instead, for files that no importer
 can regenerate.
 """
 
@@ -73,6 +75,14 @@ LETTER = "\u05d0-\u05ea"
 #: Points and accents (not maqaf U+05BE, paseq U+05C0, sof pasuq U+05C3, nun hafukha U+05C6).
 MARK = "\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7"
 GERESH = "\u05f3'"
+#: Gershayim between letters marks an acronym (``\u05d1\u05d0\u05f4\u05d9``, ``\u05d4\u05e7\u05d1\u05f4\u05d4``); a straight double quote
+#: stands in for it in some sources.
+GERSHAYIM = '\u05f4"'
+#: The Yiddish ligatures (and ``\u05f2\u05b7``). Hebrew and Aramaic text spells them as two letters; no
+#: Unicode normalization does that, since only U+FB1F decomposes, and only to U+05F2.
+LIGATURES = "\u05f0\u05f1\u05f2\ufb1f"
+#: Languages whose text must not use :data:`LIGATURES`.
+LIGATURE_FREE_LANGUAGES = ("he", "arc", "jpa", "tmr")
 HYPHEN = "-\u2011"
 #: A Hebrew word: letters with their marks, possibly one hyphen inside (``אֱ-לֹהֵינוּ``), and
 #: possibly a closing geresh (``ה׳``).
@@ -81,6 +91,10 @@ _HEBREW_WORD = re.compile(
     rf"(?:[{GERESH}](?![{LETTER}]))?"
 )
 _LETTER = re.compile(rf"[{LETTER}]")
+#: An acronym: letters with gershayim between them, once or more (``בָּ״אַ״יְ``).
+_ACRONYM = re.compile(
+    rf"[{LETTER}][{LETTER}{MARK}]*(?:[{GERSHAYIM}][{LETTER}][{LETTER}{MARK}]*)+"
+)
 
 SHEVA, HATAF_SEGOL, HATAF_PATAH, HATAF_QAMATS = "\u05b0", "\u05b1", "\u05b2", "\u05b3"
 HIRIQ, TSERE, SEGOL, PATAH, QAMATS = "\u05b4", "\u05b5", "\u05b6", "\u05b7", "\u05b8"
@@ -445,6 +459,12 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "*ובאלהיהם*",
     "השמש *אלהיהם*",
     "בידו *ד׳*",
+    # The letter named, in a note on a large or small letter (``ה׳ רבתי``, the ה of
+    # ``הַלַיְיָ תִּגְמְלוּ``; the ד of ``אֶחָד``).
+    "*ה׳* רבתי",
+    "*ד׳* רבתי",
+    "*ה׳* זעירא",
+    "*ד׳* זעירא",
 )
 
 #: Hebrew epithets. HaMakom only in the phrases where it is God, never "the place".
@@ -461,6 +481,28 @@ HEBREW_EPITHETS: tuple[str, ...] = (
     "לפני *המקום*",
     "רצון *המקום*",
 )
+
+
+#: Acronyms that are a whole epithet, as consonant skeletons: HaKadosh Barukh Hu and
+#: Ribbono shel Olam. A prefix letter stays outside (``שֶׁהקב״ה``).
+HEBREW_EPITHET_ACRONYMS: tuple[str, ...] = ("הקבה", "רבשע")
+
+
+def _acronyms(text: str) -> list[Word]:
+    return [Word(m.start(), m.end(), m.group()) for m in _ACRONYM.finditer(text)]
+
+
+def _acronym_epithet(acronym: Word) -> Span | None:
+    """The span of an acronym that is a whole epithet, without its prefix letters."""
+    s = acronym.skeleton
+    for epithet in HEBREW_EPITHET_ACRONYMS:
+        prefix = s[: len(s) - len(epithet)]
+        if s.endswith(epithet) and _PREFIX.fullmatch(prefix):
+            if not _prefix_pointed(acronym, len(prefix)):
+                return None
+            offset = acronym.letter_offsets()[len(prefix)] if prefix else 0
+            return Span(acronym.start + offset, acronym.end)
+    return None
 
 
 def _compile(patterns: Iterable[str | Pattern]) -> list[Pattern]:
@@ -487,10 +529,19 @@ def hebrew_spans(
     offset = len(before_words)
     exception_patterns = _compile(DEFAULT_EXCEPTIONS) + _compile(exceptions)
     spans: list[Span] = []
+    # A word inside an acronym is never a name on its own (the י of בא״י); an acronym that
+    # is a whole epithet is marked whole.
+    acronyms = _acronyms(text)
+    in_acronym = {
+        i
+        for i, word in enumerate(words)
+        if any(a.start <= word.start and word.end <= a.end for a in acronyms)
+    }
+    spans += filter(None, map(_acronym_epithet, acronyms))
     taken: set[int] = set()
     for pattern in _compile(epithets):
         for i in range(len(words)):
-            if _matches_at(pattern, words, i) and not taken & set(
+            if _matches_at(pattern, words, i) and not (taken | in_acronym) & set(
                 range(i + pattern.first, i + pattern.last + 1)
             ):
                 first, last = words[i + pattern.first], words[i + pattern.last]
@@ -504,6 +555,9 @@ def hebrew_spans(
                 taken |= set(range(i + pattern.first, i + pattern.last + 1))
     name_at: dict[int, bool] = {}
     for i, word in enumerate(words):
+        if i in in_acronym:
+            name_at[i] = False
+            continue
         if i in taken:
             name_at[i] = True
             continue
@@ -833,6 +887,46 @@ def _context_after(slot: Slot) -> str:
     return _element_text(following) + " " + (following.tail or "")
 
 
+def _joins(left: str, right: str) -> bool:
+    """Whether a Hebrew word runs from the end of ``left`` into the start of ``right``:
+    letters and points on both sides, or an acronym's gershayim between letters
+    (``בא״`` + ``י``)."""
+    if not left or not right:
+        return False
+    if _HEBREW_CHARACTER.match(left[-1]) and _HEBREW_CHARACTER.match(right[0]):
+        return True
+    if left[-1] in GERSHAYIM:
+        return bool(
+            len(left) > 1
+            and _HEBREW_CHARACTER.match(left[-2])
+            and _LETTER.match(right[0])
+        )
+    if right[0] in GERSHAYIM:
+        return bool(
+            len(right) > 1
+            and _LETTER.match(right[1])
+            and _HEBREW_CHARACTER.match(left[-1])
+        )
+    return False
+
+
+def _part_of_word(mark) -> bool:
+    """Whether a mark holds only part of a Hebrew word: a letter of an acronym
+    (``בא״<j:divineName>י</j:divineName>``), or letters that the word goes on after
+    (``וְ<j:divineName>יַי</j:divineName>ִן``, "and wine"). A prefix letter before a mark is
+    the guide's form, not part of the name's word."""
+    text = "".join(mark.itertext())
+    before = _text_before(mark)
+    after = mark.tail or _text_after(mark)
+    return bool(
+        text
+        and (
+            (before and before[-1] in GERSHAYIM and _joins(before, text))
+            or _joins(text, after)
+        )
+    )
+
+
 def _abbreviation_of_other_word(slot: Slot) -> bool:
     """Whether a string is in a ``tei:abbr`` whose ``tei:expan`` is not a name:
     ``<choice><abbr>ד׳</abbr><expan>ארבעה</expan></choice>`` is the number four."""
@@ -864,17 +958,8 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
             after=_context_after(slot),
         )
         # A word that runs into the next or the previous element is not marked.
-        left, right = _left(slot), _right(slot)
-        joined_left = bool(
-            left
-            and _HEBREW_CHARACTER.match(left[-1])
-            and _HEBREW_CHARACTER.match(string[:1])
-        )
-        joined_right = bool(
-            right
-            and _HEBREW_CHARACTER.match(right[0])
-            and _HEBREW_CHARACTER.match(string[-1:])
-        )
+        joined_left = _joins(_left(slot), string)
+        joined_right = _joins(string, _right(slot))
         words = hebrew_words(string)
         if words:
             first, last = words[0], words[-1]
@@ -951,9 +1036,15 @@ def _mark_corrections(mark) -> tuple[int, str | None]:
 
 
 def normalize_marks(root) -> int:
-    """Bring existing marks to the guide's form: a prefix letter outside the mark, and a
-    substitute spelling typed ``circumlocution``. Returns the number of marks changed."""
-    changed = 0
+    """Bring existing marks to the guide's form: a prefix letter outside the mark, a
+    substitute spelling typed ``circumlocution``, and no mark on part of a word (it is
+    unwrapped). Returns the number of marks changed."""
+    partial = [m for m in root.iter(DIVINE_NAME) if _part_of_word(m)]
+    for mark in partial:
+        mark.tag = "_unwrap_"
+    if partial:
+        etree.strip_tags(root, "_unwrap_")
+    changed = len(partial)
     for mark in list(root.iter(DIVINE_NAME)):
         prefix_end, typ = _mark_corrections(mark)
         if prefix_end:
@@ -1002,7 +1093,9 @@ def mark_divine_names_in_text(xml: str, **kwargs) -> str:
 
 @dataclass(frozen=True)
 class Finding:
-    kind: str  # "unmarked", "pronoun", "prefix-inside" or "untyped"
+    #: "unmarked", "pronoun", "prefix-inside", "untyped", "part-of-word" (a mark to
+    #: unwrap) or "ligature" (a Yiddish ligature in Hebrew or Aramaic text)
+    kind: str
     text: str
     context: str
     line: int | None
@@ -1010,12 +1103,24 @@ class Finding:
 
 
 def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
-    """The names :func:`mark_divine_names` would mark, marks that hold a pronoun, and
-    marks :func:`normalize_marks` would change."""
+    """The names :func:`mark_divine_names` would mark, marks that hold a pronoun, marks
+    :func:`normalize_marks` would change, and Yiddish ligatures in Hebrew and Aramaic
+    text."""
     exceptions = _compile(exceptions)
     findings = []
     for slot in _slots(root):
         string = getattr(slot.element, slot.attribute)
+        if slot.lang.lower().split("-")[0] in LIGATURE_FREE_LANGUAGES:
+            for m in re.finditer(f"[{LIGATURES}]", string):
+                context = string[max(0, m.start() - 30) : m.end() + 30].strip()
+                findings.append(
+                    Finding(
+                        "ligature",
+                        m.group(),
+                        " ".join(context.split()),
+                        slot.element.sourceline,
+                    )
+                )
         for span in spans_for(slot, string, exceptions):
             context = string[max(0, span.start - 30) : span.end + 30].strip()
             findings.append(
@@ -1031,6 +1136,14 @@ def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
         text = "".join(mark.itertext()).strip()
         if text.lower() in PRONOUNS:
             findings.append(Finding("pronoun", text, text, mark.sourceline))
+            continue
+        if _part_of_word(mark):
+            context = _text_before(mark)[-30:] + text + (mark.tail or "")[:30]
+            findings.append(
+                Finding(
+                    "part-of-word", text, " ".join(context.split()), mark.sourceline
+                )
+            )
             continue
         prefix_end, typ = _mark_corrections(mark)
         if prefix_end:

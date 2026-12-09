@@ -33,7 +33,9 @@ def append_content(parent, content):
         if isinstance(part, str):
             append_words(parent, part)
         elif set(part) == {"divine_name"}:
-            element(parent, "j:divineName", part["divine_name"])
+            # The recipe's decision that this is the Name; the shared marker marks it
+            # when the document is written (#391).
+            append_words(parent, part["divine_name"])
         elif set(part) == {"large_letter"}:
             element(parent, "c", part["large_letter"], rend="large")
         elif set(part) == {"page_break"}:

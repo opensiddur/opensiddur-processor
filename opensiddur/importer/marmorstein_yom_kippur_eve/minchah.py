@@ -35,11 +35,6 @@ CONDITIONS = {
     "expanded": ("paratext", "performance-rubrics", False),
 }
 VERSE = re.compile(r"^bible:([^/]+)/(\d+)/(\d+)$")
-NAME = re.compile(
-    r"(?<![\u05b0-\u05bd\u05bf\u05c1-\u05c2\u05c7\u05d0-\u05ea])"
-    r"((?:[בלכשמו][\u05b0-\u05bd\u05bf\u05bc]*)?)(יְיָ|ייָ|יְּיָ|אֲדֹנָי)"
-    r"(?![\u05b0-\u05bd\u05bf\u05c1-\u05c2\u05c7\u05d0-\u05ea])"
-)
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
 T = f"{{{TEI}}}"
 HINENI = "prayer:hineni_the_prayer_of_the_shaliach_tsibur"
@@ -145,12 +140,8 @@ def _quote(
 
 
 def _hebrew(node, words):
-    end = 0
-    for m in NAME.finditer(words):
-        append_words(node, words[end : m.start()] + m[1])
-        element(node, "j:divineName", m[2])
-        end = m.end()
-    append_words(node, words[end:])
+    # Names are marked when the document is written, by the shared marker (#391).
+    append_words(node, words)
 
 
 def _words(node, words, lang):

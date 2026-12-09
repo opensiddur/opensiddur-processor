@@ -27,6 +27,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.download import (
     regenerate,
 )
 from opensiddur.importer.scan.authoring import printed_text
+from opensiddur.importer.util.divine_names import mark_divine_names
 from opensiddur.importer.util.internet_archive import write_if_changed
 
 T = "{http://www.tei-c.org/ns/1.0}"
@@ -39,6 +40,8 @@ class EditionWiringTest(unittest.TestCase):
         parent = etree.Element(T + "p")
         text = "וְיְהוָה לַייָ יְהוָה"
         words(parent, text, "he")
+        self.assertEqual(parent.findall(J + "divineName"), [])
+        mark_divine_names(parent)  # as the documents are written
         self.assertEqual("".join(parent.itertext()), text)
         self.assertEqual(
             [e.text for e in parent.findall(J + "divineName")], ["יְהוָה", "ייָ", "יְהוָה"]
@@ -49,6 +52,7 @@ class EditionWiringTest(unittest.TestCase):
         parent = etree.Element(T + "p")
         text = "טוֹב־יְיָ לַייָ־לַייָ׃ חַיֵּינוּ"
         words(parent, text, "he")
+        mark_divine_names(parent)  # as the documents are written
         self.assertEqual("".join(parent.itertext()), text)
         self.assertEqual(
             [e.text for e in parent.findall(J + "divineName")], ["יְיָ", "ייָ", "ייָ"]
