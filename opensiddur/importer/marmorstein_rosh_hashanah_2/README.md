@@ -11,17 +11,42 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**These stages cover scans 1–81 only.** The rest of the book (scans 82–385) was
-written into opensiddur-projects directly, with staging scripts kept beside its
-batches in sourcetexts, so the committed projects are the only complete form of
-the volume. `morning`, `pesuqei` and `pesuqei_close` rebuild the service spines
+**These stages cover scans 1–81, and the modules of scans 104–312.** The rest of
+the book was written into opensiddur-projects directly, with staging scripts kept
+beside its batches in sourcetexts, so the committed projects are the only complete
+form of the volume: the yotzer (scans 82–103), Minchah and Shabbat Shuvah (313–356)
+and the appendices (357–385), and every service spine, index and expanded entry
+after scan 81. Issue #390 tracks rebuilding them.
+
+The `modules` stage builds the ~500 modules of scans 104–312 from each batch's
+`production_recipe.json`, which uses the first-day readings schema. It renders
+each unit with the first-day `unit_document`, then applies this volume's page
+conventions (a page break opening every module and repeated after every reference
+milestone) and the conventions of the batch, listed in `modules.BATCHES`. It writes
+modules only, never a spine, index, expanded entry or settings file.
+
+```bash
+uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
+  --source-root /path/to/sourcetexts/sources \
+  --project-directory /path/to/opensiddur-projects/project \
+  --check [--diff] [--batch qedushta_s120_s137]
+```
+
+`--check` writes nothing: it compares every generated module with the committed
+file after canonicalization, prints those that differ, and exits non-zero if any
+does. A module that differs only in its `j:divineName` markup counts as matching.
+The builder marks names with the first-day rule (the Tetragrammaton), and the
+committed files from scan 138 on mark every name; issue #391 will give all projects
+one shared marker. Until then, writing (without `--check`) removes those names, so
+the stage refuses unless `--overwrite` is given, and that should not be used. `morning`, `pesuqei` and `pesuqei_close` rebuild the service spines
 and index from their recipes, which end at scan 81: run against the finished
 projects, they drop everything later (the Torah reading, Shabbat Shuvah, the
 closing Yishtabbach and more). Later stages also extend modules that earlier
 ones wrote (`morning_shared` adds the morning printing to night excerpts).
 
 So every stage refuses, writing nothing, when it would change or remove an
-existing file. Files that are already equivalent XML (differing only in the
+existing file. (The `modules` stage owns its files alone, but refuses for the
+divine-name reason above.) Files that are already equivalent XML (differing only in the
 declaration, attribute order or indentation) are left exactly as they are. On the
 committed projects, the stages reproduce the modules they own and refuse at the
 spines and indexes. Pass `--overwrite` to replace files anyway, then keep only the
