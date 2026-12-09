@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Every name of God is in scope for `j:divineName`.** The guide now says what is marked (every
+  name of the God of Israel, its abbreviations and substitutes, epithets such as HaMakom; never
+  pronouns, other gods or titles) and that a prefix letter stays outside the mark. A substitute
+  spelling (`אֱלֹקִים`, `ה׳`, G-d, Hashem) is marked `type="circumlocution"`, a new attribute; the
+  double-yod `יְיָ` is untyped. One shared marker, `opensiddur/importer/util/divine_names.py`, is
+  for the importers to use in place of their own rules, and
+  `python -m opensiddur.importer.util.divine_names PROJECT` lists a project's unmarked names and
+  marked pronouns (#391).
+
 ## [0.9.0] - 2026-12-07
 
 **Highlights.** Two more Heidenheim–Marmorstein maḥzorim are digitized from their scans: Rosh
