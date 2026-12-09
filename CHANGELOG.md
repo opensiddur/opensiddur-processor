@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **No Yiddish ligatures in Hebrew or Aramaic text.** The guide now asks for `יי`, `וו`, `וי`
   instead of `ײ`, `װ`, `ױ`: NFKD leaves them alone, and a ligature hides a name (`לַײָ`). The
   divine-name check reports them. Yiddish and Ladino keep them (#391).
+- **The Sefaria importer marks every name of God.** The Metsudah projects are written through the
+  shared marker, in Hebrew and English. The marker now knows Metsudah's Ashkenazi spellings,
+  "Adonoy" and "Shadai", and reads `ד׳` before `פרשיות` as the number four (#391).
 
 ### Fixed
 - **URN reference check: an unbound range from another project.** The check now starts such a

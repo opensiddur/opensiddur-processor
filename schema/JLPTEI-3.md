@@ -815,8 +815,8 @@ erase). It is used for:
 * epithets that stand for God: `הַמָּקוֹם` ("the Omnipresent"), `הַקָּדוֹשׁ בָּרוּךְ הוּא`, `רִבּוֹנוֹ שֶׁל עוֹלָם`,
   "the Holy One, blessed be He", "the Cause" and the like, and the acronyms that stand for a whole epithet
   (`הקב״ה`, `רבש״ע`);
-* the same names in English and other languages: God, Lord, LORD, the Eternal, the Almighty, Adonai,
-  Hashem, G-d.
+* the same names in English and other languages: God, Lord, LORD, the Eternal, the Almighty, Adonai
+  (and its Ashkenazi spelling, Adonoy), Shaddai (Shadai), Hashem, G-d.
 
 It is **not** used for:
 

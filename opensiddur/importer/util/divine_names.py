@@ -219,6 +219,7 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "בתים",
         "טורים",
         "סימנים",
+        "פרשיות",
     }
 )
 
@@ -637,9 +638,9 @@ _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"\bLord\b", None),
     (r"\bAlmighty\b", None),
     (r"(?:(?<=\b[Tt]he )|(?<=\bO ))Eternal\b|\bEternal(?= One\b)", None),
-    (r"\bAdonai\b", None),
+    (r"\bAdon(?:ai|oy)\b", None),
     (r"\bElohim\b", None),
-    (r"\b(?:El )?Shaddai\b", None),
+    (r"\b(?:El )?Shadd?ai\b", None),
     (r"\bYH[VW]H\b", None),
 )
 _ENGLISH = re.compile(
