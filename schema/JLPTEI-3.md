@@ -797,12 +797,48 @@ file, with each file including the text of the haftarah via CTS reference.
 
 ##### Special inline tags
 
-The `j:divineName` tag indicates that the inline text has a name of God, such as the Tetragrammaton or another
-epithet. It is not used when the god referenced is not the God of Israel. 
+The `j:divineName` tag marks **every name of the God of Israel**, so that downstream processors can treat
+names alike (an exporter may set them in a distinct style, or a reader may want to know which words not to
+erase). It is used for:
 
-Example:
+* the Tetragrammaton, however it is printed: `יהוה`, the double or triple yod `יְיָ`/`ייָ`/`ייי`;
+* Elohim and its forms (`אֱלֹהִים`, `אֱלֹהֵינוּ`, `אֱלֹהֵי`, `אֱלֹהֶיךָ`, Aramaic `אֱלָהָא`…), El (`אֵל`, `אֵלִי`),
+  Eloah (`אֱלוֹהַּ`), Adonai (`אֲדֹנָי`), Shaddai (`שַׁדַּי`), Tzevaot (`צְבָאוֹת`, as a name: after another name),
+  and Yah (`יָהּ`, including the `יָהּ` of `הַלְלוּיָהּ`);
+* abbreviations and substitute spellings of these (see below);
+* epithets that stand for God: `הַמָּקוֹם` ("the Omnipresent"), `הַקָּדוֹשׁ בָּרוּךְ הוּא`, `רִבּוֹנוֹ שֶׁל עוֹלָם`,
+  "the Holy One, blessed be He", "the Cause" and the like;
+* the same names in English and other languages: God, Lord, LORD, the Eternal, the Almighty, Adonai,
+  Hashem, G-d.
+
+It is **not** used for:
+
+* pronouns referring to God ("He", "His", "Thou", "They"), even when the source capitalizes them;
+* other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges;
+* words that only look like names: the preposition `אֶל`, `אֲדֹנִי` ("my master", as against `אֲדֹנָי`),
+  `צְבָאוֹת` meaning hosts or armies, `הַמָּקוֹם` meaning "the place";
+* names in document titles (`tei:title`).
+
+A prefix letter stays **outside** the element, and the element holds the name with its suffixes:
+
 ```xml
-<j:divineName>אֶלוֹהִים</j:divineName>
+לַ<j:divineName>יְיָ</j:divineName> וֵ<j:divineName>אלֹהֵינוּ</j:divineName> הַלְלוּ<j:divineName>יָהּ</j:divineName>
+```
+
+A spelling that changes the name to avoid writing it — kuf for heh (`אֱלֹקִים`, `אֱלֹקֵינוּ`), a hyphen inside
+the name (`אֱ-לֹהֵינוּ`, `שַׁ-דַּי`), `ה׳` or `ד׳`, "G-d", Hashem — is a **circumlocution**, marked with
+`type="circumlocution"`. A mark with no `@type` is the name as written; the double-yod `יְיָ` is the standard
+printed form of the Tetragrammaton and takes no `@type`.
+
+```xml
+<j:divineName type="circumlocution">אֱלֹקֵינוּ</j:divineName>
+```
+
+Importers mark names with the shared marker in `opensiddur/importer/util/divine_names.py` rather than rules of
+their own. Its check lists a project's unmarked candidates and marked pronouns:
+
+```bash
+uv run python -m opensiddur.importer.util.divine_names opensiddur-projects/project/<project>
 ```
 
 Some Biblical texts also have special rendering of characters, such as the large `ע` in `שמע` or the small `א` in 
