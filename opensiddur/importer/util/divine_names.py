@@ -91,9 +91,14 @@ _HEBREW_WORD = re.compile(
     rf"(?:[{GERESH}](?![{LETTER}]))?"
 )
 _LETTER = re.compile(rf"[{LETTER}]")
-#: An acronym: letters with gershayim between them, once or more (``בָּ״אַ״יְ``).
+#: An acronym: letters with gershayim between them, once or more (``בָּ״אַ״יְ``), and a
+#: geresh that may close it (``ב״ה׳``). A straight double quote counts only before the
+#: last letter (``הקב"ה``, ``בא"י``): before more letters it is a quotation mark that
+#: lacks its space (``אמר"יְיָ"``).
 _ACRONYM = re.compile(
-    rf"[{LETTER}][{LETTER}{MARK}]*(?:[{GERSHAYIM}][{LETTER}][{LETTER}{MARK}]*)+"
+    rf"[{LETTER}][{LETTER}{MARK}]*"
+    rf"(?:\u05f4[{LETTER}][{LETTER}{MARK}]*|\"[{LETTER}][{MARK}]*(?![{LETTER}{MARK}]))+"
+    rf"(?:[{GERESH}](?![{LETTER}]))?"
 )
 
 SHEVA, HATAF_SEGOL, HATAF_PATAH, HATAF_QAMATS = "\u05b0", "\u05b1", "\u05b2", "\u05b3"
@@ -899,15 +904,23 @@ def _joins(left: str, right: str) -> bool:
         return bool(
             len(left) > 1
             and _HEBREW_CHARACTER.match(left[-2])
-            and _LETTER.match(right[0])
+            and _acronym_continues(left[-1], right)
         )
     if right[0] in GERSHAYIM:
         return bool(
             len(right) > 1
-            and _LETTER.match(right[1])
             and _HEBREW_CHARACTER.match(left[-1])
+            and _acronym_continues(right[0], right[1:])
         )
     return False
+
+
+def _acronym_continues(gershayim: str, after: str) -> bool:
+    """Whether ``after`` continues an acronym past ``gershayim``: a letter, and for a
+    straight double quote only one letter (see :data:`_ACRONYM`)."""
+    if gershayim == "\u05f4":
+        return bool(_LETTER.match(after))
+    return re.match(rf"[{LETTER}][{MARK}]*(?![{LETTER}{MARK}])", after) is not None
 
 
 def _part_of_word(mark) -> bool:
@@ -916,8 +929,15 @@ def _part_of_word(mark) -> bool:
     (``וְ<j:divineName>יַי</j:divineName>ִן``, "and wine"). A prefix letter before a mark is
     the guide's form, not part of the name's word."""
     text = "".join(mark.itertext())
-    before = _text_before(mark)
-    after = mark.tail or _text_after(mark)
+    # Only the text right against the mark: across an element (a page break, another
+    # mark) a missing space is a slip of the source, not one word.
+    previous = mark.getprevious()
+    parent = mark.getparent()
+    if previous is not None:
+        before = previous.tail or ""
+    else:
+        before = (parent.text or "") if parent is not None else ""
+    after = mark.tail or ""
     return bool(
         text
         and (

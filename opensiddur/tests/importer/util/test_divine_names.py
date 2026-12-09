@@ -166,6 +166,12 @@ class TestAcronyms(unittest.TestCase):
 
     def test_a_quotation_mark_is_not_an_acronym(self):
         self.assertEqual(names('אמר "יְיָ"'), [("יְיָ", None)])
+        self.assertEqual(names('אָמַר"יְיָ" הוּא'), [("יְיָ", None)])
+        self.assertEqual(names('שֶׁנֶּאֱמַר"אֵל" הוּא'), [("אֵל", None)])
+        self.assertEqual(names('אמר "יְיָ"הוּא'), [("יְיָ", None)])
+
+    def test_a_geresh_closing_an_acronym_is_part_of_it(self):
+        self.assertEqual(names("ב״ה׳ אמר"), [])
 
 
 class TestLookalikes(unittest.TestCase):
@@ -451,6 +457,15 @@ class TestNormalizeMarks(unittest.TestCase):
                 self.assertEqual(body_xml(root), expected)
                 self.assertEqual(mark_divine_names(root), 0)
 
+    def test_marks_against_an_element_are_whole(self):
+        for body in (
+            "<tei:p><j:divineName>יְיָ</j:divineName><j:divineName>צְבָאוֹת</j:divineName></tei:p>",
+            '<tei:p><j:divineName>יְיָ</j:divineName><tei:pb n="2"/>אֱלֹהֵינוּ</tei:p>',
+            '<tei:p>אמר"<j:divineName>יְיָ</j:divineName>" הוּא</tei:p>',
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(normalize_marks(document(body)), 0)
+
     def test_marks_followed_by_punctuation_are_whole(self):
         root = document(
             "<tei:p>לַ<j:divineName>יְיָ</j:divineName>׃ "
@@ -483,6 +498,11 @@ class TestCheck(unittest.TestCase):
             [(f.kind, f.text) for f in findings],
             [("unmarked", "יְיָ"), ("pronoun", "His")],
         )
+
+    def test_marker_and_check_agree_on_acronyms(self):
+        root = document("<tei:p>ב״ה׳ אמר</tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+        self.assertEqual(check(root), [])
 
     def test_reports_marks_on_part_of_a_word(self):
         root = document("<tei:p>וְ<j:divineName>יַי</j:divineName>ִן</tei:p>")
