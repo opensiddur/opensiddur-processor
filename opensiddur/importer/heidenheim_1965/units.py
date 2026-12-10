@@ -19,6 +19,7 @@ from opensiddur.importer.scan.authoring import (
     element,
     feature_structures,
     mixed_words,
+    numbered_words,
     page_break,
     rubric_note,
 )
@@ -181,7 +182,7 @@ def rubric_source_pages(rubric):
         or len(pages) < 2
         or any(
             rubric.get(key)
-            for key in ("language_spans", "abbreviations", "uncertain_characters")
+            for key in ("language_spans", "abbreviations", "uncertain_characters", "numbers")
         )
     ):
         raise ValueError(
@@ -242,6 +243,19 @@ def rubric_words(parent, rubric, lang, *, page_identifier=None):
                 source_page_break(parent, page, page_identifier)
                 append_words(parent, " ")
             words(parent, page["text"], lang)
+        return
+    if rubric.get("numbers"):
+        if any(
+            rubric.get(k)
+            for k in ("language_spans", "abbreviations", "uncertain_characters")
+        ):
+            raise ValueError("Source numbers cannot overlap other rubric interpretations")
+        numbered_words(
+            parent,
+            text,
+            rubric["numbers"],
+            word_writer=lambda node, chunk: words(node, chunk, lang),
+        )
         return
     if rubric.get("language_spans") and rubric.get("abbreviations"):
         raise ValueError(

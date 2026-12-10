@@ -18,7 +18,11 @@ from .continuation import (
     service_document,
 )
 from .continuation import main as build_continuation
-from .printed_reprises import amend_documents, verified_initial_paths
+from .printed_reprises import (
+    amend_documents,
+    normalized_snapshot,
+    verified_initial_paths,
+)
 from .repetition import SERVICE_URN as PREVIOUS_SERVICE
 from .repetition import source_witness
 
@@ -80,7 +84,8 @@ def verify_regenerated_originals(source, project_directory, entries):
                 if (
                     hashlib.sha256(snapshot).hexdigest() != original["sha256"]
                     or root is None
-                    or normalized_xml(root).encode("utf-8") != snapshot
+                    or normalized_xml(root).encode("utf-8")
+                    != normalized_snapshot(snapshot)
                 ):
                     raise ValueError(
                         "Regenerated original printing differs from its reviewed snapshot"
@@ -109,10 +114,9 @@ def verify_regenerated_callers(source, project_directory, recipe):
             path = project_directory / PROJECTS[lang] / "nishmat_service.xml"
             root = continuation.service_document(earlier, lang)
             [(_, regenerated)] = normalize_document_names([(path, root)])
-            if (
-                hashlib.sha256(raw).hexdigest() != snapshot["sha256"]
-                or normalized_xml(regenerated).encode("utf-8") != raw
-            ):
+            if hashlib.sha256(raw).hexdigest() != snapshot["sha256"] or normalized_xml(
+                regenerated
+            ).encode("utf-8") != normalized_snapshot(raw):
                 raise ValueError(
                     "Regenerated earlier caller differs from its reviewed snapshot"
                 )

@@ -17,6 +17,22 @@ from opensiddur.importer.marmorstein_yom_kippur_day.shacharit_close import (
 
 
 class TestStructuredFragments(unittest.TestCase):
+    def test_whole_divine_name_encloses_acrostic_grapheme(self):
+        text = "אֱלֹהִים אַחֵרִים אֱלֹהֵינוּ"
+        parent = etree.Element(T + "p")
+        start = text.index("אֱלֹהֵינוּ")
+        structured_fragment(
+            parent,
+            text,
+            [{"kind": "acrostic", "printed": "אֱ", "text_chars": [start, start + 2]}],
+            "he",
+            "names",
+        )
+        self.assertEqual(text, "".join(parent.itertext()))
+        names = parent.xpath(".//j:divineName", namespaces=NS)
+        self.assertEqual(["אֱלֹהֵינוּ"], ["".join(n.itertext()) for n in names])
+        self.assertEqual("אֱ", names[0].find(T + "seg").text)
+
     def test_scripture_keeps_intrinsic_shabbat_and_acrostic(self):
         text = "אב (שבת) גד"
         parent = etree.Element(T + "p")

@@ -12,12 +12,12 @@ from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
     normalize_document_names,
 )
 from opensiddur.importer.scan.authoring import (
-    _insert_at,
     apply_corrections,
     element,
     normalized_xml,
     write_documents,
 )
+from opensiddur.importer.util.divine_names import mark_divine_names
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
@@ -43,7 +43,7 @@ SERVICE_STEM = "musaf_continuation_service"
 
 
 def source_witness(unit, lang):
-    """Mark explicitly reviewed epithets inside their exact quotation scope."""
+    """Use the shared marker and verify earlier occurrence-specific name decisions."""
     entries = unit.get("additional_divine_names", {})
     if set(entries) - set(unit["languages"]):
         raise ValueError("Explicit Divine Name configured for an absent language")
@@ -62,6 +62,7 @@ def source_witness(unit, lang):
                 "Unmarked optional counterpart requires one exact condition"
             )
         markers[0].attrib.pop("type")
+    mark_divine_names(root)
     for entry in unit.get("additional_divine_names", {}).get(lang, []):
         if not {"source_reference", "printed"} <= set(entry) or set(entry) - {
             "source_reference",
@@ -79,42 +80,15 @@ def source_witness(unit, lang):
         printed = unicodedata.normalize("NFKD", entry["printed"])
         if not printed:
             raise ValueError("Explicit Divine Name cannot be empty")
-        matches = []
-        for value in scopes[0].xpath(".//text()"):
-            owner = value.getparent()
-            semantic_owner = owner.getparent() if value.is_tail else owner
-            if any(
-                n.tag
-                in {
-                    "{" + NS["j"] + "}divineName",
-                    T + "note",
-                    T + "expan",
-                    T + "corr",
-                    T + "sic",
-                    "{" + NS["j"] + "}read",
-                    "{" + NS["j"] + "}written",
-                }
-                for n in [semantic_owner, *semantic_owner.iterancestors()]
-            ):
-                continue
-            text = str(value)
-            start = 0
-            while (offset := text.find(printed, start)) >= 0:
-                end = offset + len(printed)
-                neighbors = (
-                    text[offset - 1 : offset] + text[end : end + 1]
-                    if offset
-                    else text[end : end + 1]
-                )
-                if not any(unicodedata.category(c)[0] in "LM" for c in neighbors):
-                    matches.append((owner, "tail" if value.is_tail else "text", offset))
-                start = end
+        matches = [
+            mark
+            for mark in scopes[0].iter("{" + NS["j"] + "}divineName")
+            if unicodedata.normalize("NFKD", "".join(mark.itertext())) == printed
+        ]
         if len(matches) != 1:
-            raise ValueError("Explicit Divine Name needs one exact printed word")
-        owner, field, offset = matches[0]
-        name = etree.Element("{" + NS["j"] + "}divineName")
-        name.text = printed
-        _insert_at(owner, field, offset, offset + len(printed), name)
+            raise ValueError(
+                "Explicit Divine Name needs one exact occurrence marked by the shared marker"
+            )
     return root
 
 

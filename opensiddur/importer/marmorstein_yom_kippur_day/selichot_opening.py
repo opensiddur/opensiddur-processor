@@ -738,7 +738,12 @@ def mark_source_acrostics(documents, recipe, project_directory):
     from unicodedata import normalize
 
     t = "{http://www.tei-c.org/ns/1.0}"
+    from opensiddur.importer.util.divine_names import mark_divine_names
+
     roots = {str(path.relative_to(project_directory)): root for path, root in documents}
+    # Preserve full-word name boundaries before inserting grapheme spans.
+    for relative in {spec["file"] for spec in recipe.get("source_acrostics", [])}:
+        mark_divine_names(roots[relative])
     for spec in recipe.get("source_acrostics", []):
         matches = roots[spec["file"]].xpath(spec["xpath"], namespaces={"tei": t[1:-1]})
         if len(matches) != 1:

@@ -281,7 +281,8 @@ class TestReviewedAnnotations(unittest.TestCase):
             result = module.source_witness(unit, "he")
         self.assertEqual(before, "".join(result.itertext()))
         self.assertEqual(
-            ["יי", "אֲדֹנָי"], result.xpath("//j:divineName/text()", namespaces=NS)
+            ["יי", "אֲדֹנָי", "אֱלֹהִים", "אֲדֹנָי"],
+            result.xpath("//j:divineName/text()", namespaces=NS),
         )
         self.assertEqual(
             1,

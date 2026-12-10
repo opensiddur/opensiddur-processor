@@ -130,7 +130,7 @@
         <moduleRef key="header" include="teiHeader fileDesc titleStmt publicationStmt sourceDesc licence availability distributor edition editionStmt idno"/>
         
         <!-- required core elements (p and title for use in titleStmt) -->
-        <moduleRef key="core" include="p title cb choice corr sic date divGen foreign gb head lb milestone note pb ptr ref reg abbr expan author bibl biblScope editor email emph hi item l label lg list name publisher pubPlace resp respStmt series"/>
+        <moduleRef key="core" include="num p title cb choice corr sic date divGen foreign gb head lb milestone note pb ptr ref reg abbr expan author bibl biblScope editor email emph hi item l label lg list name publisher pubPlace resp respStmt series"/>
         
         <!-- required textstructure elements (TEI, text, and body), plus the title page
              elements used in front matter -->

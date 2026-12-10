@@ -89,7 +89,6 @@ def literal_witness(unit, lang):
     root = unit_document(
         unit,
         lang,
-        False,
         projects=PROJECTS,
         identifier=IDENTIFIER,
         document_factory=witness_header,

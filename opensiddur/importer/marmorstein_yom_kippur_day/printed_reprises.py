@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import unicodedata
 from copy import deepcopy
 from pathlib import Path
 
@@ -16,6 +17,25 @@ from .morning import T
 
 NS = {"tei": T[1:-1]}
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
+
+
+def normalized_snapshot(raw):
+    """Apply current markup conventions to a separately hash-verified snapshot."""
+    return normalized_xml(etree.fromstring(raw)).encode("utf-8")
+
+
+def trusted_printing_bytes(root):
+    """Exact historical/current renderings of a trusted tree, never arbitrary disk XML.
+
+    The legacy rendering predates shared Divine Name marking and whole-block
+    milestone hoisting. Keeping these two exact forms permits convention updates
+    while still rejecting changed source words, extra trailing bytes or callers.
+    """
+    xml = etree.tostring(root, encoding="unicode", pretty_print=True)
+    legacy = "\u00a0".join(
+        unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
+    ).replace(" ·", "\u00a0·")
+    return {legacy.encode("utf-8"), normalized_xml(root).encode("utf-8")}
 
 
 def _division(root, identity):
@@ -91,10 +111,10 @@ def verified_initial_paths(recipe, project_directory, sources):
             if hashlib.sha256(raw).hexdigest() != snapshot["sha256"]:
                 raise ValueError("Original printing XML hash is stale")
             [(_, normalized)] = normalize_document_names([(path, deepcopy(prior))])
-            if normalized_xml(normalized).encode("utf-8") != raw:
+            if normalized_xml(normalized).encode("utf-8") != normalized_snapshot(raw):
                 continue
             initial = _initial_printing(etree.fromstring(raw), entry, project)
-            if path.read_bytes() == normalized_xml(initial).encode("utf-8"):
+            if path.read_bytes() in trusted_printing_bytes(initial):
                 paths.add(path)
     return paths
 
@@ -279,13 +299,17 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
                     existing.add(tuple(sorted(scope.attrib.items())))
             provider_path = base / (current_stem + ".xml")
             expected = normalized_xml(wrapper).encode("utf-8")
-            if provider_path.read_bytes() not in {raw, expected}:
+            if provider_path.read_bytes() not in (
+                {raw, normalized_snapshot(raw), expected}
+                | trusted_printing_bytes(wrapper)
+            ):
                 raise ValueError(
                     "Canonical source changed after its printing was reviewed"
                 )
-            if initial_path.exists() and initial_path.read_bytes() != normalized_xml(
-                initial
-            ).encode("utf-8"):
+            if (
+                initial_path.exists()
+                and initial_path.read_bytes() not in trusted_printing_bytes(initial)
+            ):
                 raise ValueError(
                     "Initial printing file already contains different evidence"
                 )
@@ -338,7 +362,10 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
         if not caller["calls"]:
             raise ValueError("Earlier caller snapshot has no affected canonical call")
         expected = normalized_xml(caller["root"]).encode("utf-8")
-        if path.exists() and path.read_bytes() not in {caller["raw"], expected}:
+        if path.exists() and path.read_bytes() not in (
+            {caller["raw"], normalized_snapshot(caller["raw"]), expected}
+            | trusted_printing_bytes(caller["root"])
+        ):
             raise ValueError("Earlier caller changed after its printing was reviewed")
         roots[path] = caller["root"]
     for project in PROJECTS.values():
