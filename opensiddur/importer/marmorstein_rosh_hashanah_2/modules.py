@@ -7,10 +7,12 @@ conventions. The stage writes modules only: never a spine, an index, an
 expanded entry or a settings file.
 
 ``--check`` writes nothing. It compares each generated module with the
-committed project file and reports the ones that differ. A module that differs
-only in its ``j:divineName`` markup is reported as matching, so that a change to
-the shared marker (issue #391), which every written module goes through, is not
-reported as a change of text.
+committed project file and reports the ones that differ. Every written module
+goes through the shared divine-name marker (issue #391), so the comparison is
+exact: a module that differs only in its ``j:divineName`` markup is reported
+apart (``divine-names``), but it still differs. Such a difference means that the
+committed file or the marker is wrong. Fix the marker's rules rather than
+change the recipes.
 """
 
 import argparse
@@ -690,8 +692,8 @@ def canonical(xml):
 def without_divine_names(xml):
     """The same XML with every ``j:divineName`` unwrapped into its text.
 
-    Issue #391 adds names throughout; comparing without them separates that
-    change from every other difference. Pretty-printing replaces the space
+    Comparing without them separates a difference in the marking of names
+    (issue #391) from a difference in the text. Pretty-printing replaces the space
     between two adjacent names with a line break, so runs of whitespace that
     contain one are compared as a single space.
     """
@@ -735,7 +737,7 @@ def check(source, project_directory, batches=BATCHES, *, show_diff=False):
             status = compare(built, committed)
         counts.setdefault(batch.directory, {}).setdefault(status, 0)
         counts[batch.directory][status] += 1
-        if status not in ("equal", "divine-names"):
+        if status != "equal":
             print(f"{status}\t{path.relative_to(project_directory)}")
             if show_diff and status == "differs":
                 print(
@@ -788,12 +790,7 @@ def main(argv=None):
         for directory, statuses in counts.items():
             print(directory, statuses)
         return (
-            0
-            if all(
-                set(statuses) <= {"equal", "divine-names"}
-                for statuses in counts.values()
-            )
-            else 1
+            0 if all(set(statuses) == {"equal"} for statuses in counts.values()) else 1
         )
     targets, normalized = [], set()
     for batch, path, root in documents(source, args.project_directory, batches):

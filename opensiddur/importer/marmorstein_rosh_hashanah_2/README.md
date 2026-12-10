@@ -34,19 +34,22 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
 
 `--check` writes nothing: it compares every generated module with the committed
 file after canonicalization, prints those that differ, and exits non-zero if any
-does. A module that differs only in its `j:divineName` markup counts as matching.
-The builder marks names with the first-day rule (the Tetragrammaton), and the
-committed files from scan 138 on mark every name; issue #391 will give all projects
-one shared marker. Until then, writing (without `--check`) removes those names, so
-the stage refuses unless `--overwrite` is given, and that should not be used. `morning`, `pesuqei` and `pesuqei_close` rebuild the service spines
+does. Every module is written through the shared divine-name marker
+(`opensiddur.importer.util.divine_names`, issue #391), and the comparison includes
+its marks. A module that differs only in them is listed as `divine-names` and fails
+the check: either the committed file or the marker is wrong. Correct the marker's
+rules or exceptions, not the recipes, and regenerate.
+
+`morning`, `pesuqei` and `pesuqei_close` rebuild the service spines
 and index from their recipes, which end at scan 81: run against the finished
 projects, they drop everything later (the Torah reading, Shabbat Shuvah, the
 closing Yishtabbach and more). Later stages also extend modules that earlier
 ones wrote (`morning_shared` adds the morning printing to night excerpts).
 
 So every stage refuses, writing nothing, when it would change or remove an
-existing file. (The `modules` stage owns its files alone, but refuses for the
-divine-name reason above.) Files that are already equivalent XML (differing only in the
+existing file. (The `modules` stage owns its files alone and refuses in the same
+way, so that a change to the committed modules is always a deliberate
+`--overwrite`.) Files that are already equivalent XML (differing only in the
 declaration, attribute order or indentation) are left exactly as they are. On the
 committed projects, the stages reproduce the modules they own and refuse at the
 spines and indexes. Pass `--overwrite` to replace files anyway, then keep only the
