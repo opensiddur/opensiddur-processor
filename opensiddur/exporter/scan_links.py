@@ -284,8 +284,12 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     for brk in reversed(candidates):
         if brk.element.get(SCAN_LINK):
             _attach(brk.element, columns, rubric_ids)
-    for brk in candidates:
-        _unmark_if_empty_page(brk.element)
+    # Attachment can reorder breaks when their shared first word is inside an
+    # inline wrapper. Collapse the moved chain in its current document order;
+    # the original candidate order can unmark its middle before its predecessor
+    # is visited, leaving two links to the same scan beside one word.
+    for pb in root.iter(_PB):
+        _unmark_if_empty_page(pb)
     _suppress_repeated_pages(root)
 
 
@@ -668,7 +672,16 @@ def _move(pb: etree.ElementBase, element: etree.ElementBase, where: str) -> None
         # Moved up to a break moved there before it: the earlier page goes first.
         element.addprevious(pb)
     elif outermost_inline is not None:
-        outermost_inline.addprevious(pb)
+        # Breaks are attached in reverse source order. Prepend this earlier one
+        # before the chain already attached to the same inline first word;
+        # appending would reverse the chain and let an unqualified ancestor
+        # break override the authored edition used by the following line.
+        first = outermost_inline
+        while (previous := first.getprevious()) is not None:
+            if previous.tag != _PB or (previous.tail or "").strip():
+                break
+            first = previous
+        first.addprevious(pb)
     elif where == "text":
         pb.tail, element.text = (element.text or "").lstrip(), None
         element.insert(0, pb)

@@ -3476,8 +3476,45 @@ end
                                      | .//tei:graphic | .//tei:ref[@type = 'page']
                                      | .//j:conditional[@type = 'marked'] | .//j:endConditional)
                            or f:sets-text(.))">
-            <!-- Hard line break inside the current pstart -->
-            <xsl:element name="tei:lb" namespace="http://www.tei-c.org/ns/1.0"/>
+            <xsl:choose>
+                <!-- A documentary row owns its speaker cue and attachments. A
+                     whole-line milestone range now returns l directly, without
+                     the source lg that previously closed this row's paragraph. -->
+                <xsl:when test="parent::tei:lg and count(p:transclude) = 1
+                                and p:transclude[@type = 'external'][count(tei:l) = 1]
+                                    [not(tei:l/@p:part)]
+                                    [empty(text()[normalize-space(.)])]
+                                    [empty(*[not(self::tei:l or self::tei:pb
+                                                  or self::tei:milestone or self::tei:anchor)])]
+                                and empty(text()[normalize-space(.)])
+                                and empty(*[not(self::p:transclude or self::tei:note
+                                                or self::tei:pb or self::tei:milestone)])">
+                    <xsl:element name="f:para-break" namespace="urn:opensiddur:reledmac"/>
+                </xsl:when>
+
+                <!-- A speaker segment encloses a complete source group. Keep
+                     its former source lg boundary inside that segment, before
+                     the enclosing row's own boundary and following quotation. -->
+                <xsl:when test="parent::p:transclude/parent::tei:seg/parent::tei:l[parent::tei:lg and count(tei:seg) = 1
+                                and count(tei:seg/p:transclude) = 1
+                                and starts-with(tei:seg/@ana, 'urn:x-opensiddur:instruction:role/')
+                                and empty(tei:seg/text()[normalize-space(.)])
+                                and empty(tei:seg/*[not(self::p:transclude)])
+                                and tei:seg/p:transclude[@type = 'external'][count(tei:l) = 1]
+                                    [not(tei:l/@p:part)]
+                                    [empty(text()[normalize-space(.)])]
+                                    [empty(*[not(self::tei:l or self::tei:pb
+                                                  or self::tei:milestone or self::tei:anchor)])]
+                                and empty(text()[normalize-space(.)])
+                                and empty(*[not(self::tei:seg or self::tei:note
+                                                or self::tei:pb or self::tei:milestone)])]">
+                    <xsl:element name="f:para-break" namespace="urn:opensiddur:reledmac"/>
+                </xsl:when>
+                <xsl:otherwise>
+                    <!-- Hard line break inside the current pstart -->
+                    <xsl:element name="tei:lb" namespace="http://www.tei-c.org/ns/1.0"/>
+                </xsl:otherwise>
+            </xsl:choose>
         </xsl:if>
     </xsl:template>
 

@@ -82,6 +82,56 @@ def append_words(parent, words):
         parent.text = (parent.text or "") + words
 
 
+def numbered_words(parent, text, decisions, *, word_writer=append_words):
+    """Write explicitly identified source numbers, preserving their literal spelling.
+
+    Each decision supplies text, a positive integer value, and an exact occurrence
+    count (one by default). No word is guessed to be a number from its letters.
+    """
+    if not isinstance(decisions, list):
+        raise ValueError("Source number decisions must be a list")
+    spans = []
+    for decision in decisions:
+        if not isinstance(decision, dict) or set(decision) - {"text", "value", "count"}:
+            raise ValueError("Unexpected source number fields")
+        literal, value, count = (
+            decision.get("text"),
+            decision.get("value"),
+            decision.get("count", 1),
+        )
+        if (
+            not isinstance(literal, str)
+            or not literal
+            or type(value) is not int
+            or value < 1
+            or type(count) is not int
+            or count < 1
+        ):
+            raise ValueError(
+                "Source numbers require literal text, value and exact count"
+            )
+        matches = list(
+            re.finditer(
+                r"(?<![\w\u0591-\u05f4])"
+                + re.escape(literal)
+                + r"(?![\w\u0591-\u05f4])",
+                text,
+            )
+        )
+        if len(matches) != count:
+            raise ValueError("Source number occurrence is absent or ambiguous")
+        spans.extend((m.start(), m.end(), value) for m in matches)
+    spans.sort()
+    if any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+        raise ValueError("Source number decisions overlap")
+    offset = 0
+    for start, end, value in spans:
+        word_writer(parent, text[offset:start])
+        element(parent, "num", text[start:end], value=str(value))
+        offset = end
+    word_writer(parent, text[offset:])
+
+
 def mixed_words(parent, words):
     """Wrap Hebrew spans explicitly inside English text."""
     for part in re.split(

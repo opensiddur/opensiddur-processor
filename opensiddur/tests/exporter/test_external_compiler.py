@@ -2005,6 +2005,50 @@ class TestExternalCompilerProcessor(unittest.TestCase):
         self.assertIn("Chapter 2 verse 1", result_str)
         self.assertNotIn("Chapter 1 verse 10", result_str)
 
+    def test_hoisted_stanza_before_empty_line_entry_keeps_its_destination(self):
+        for case, (preceding, entry, expected) in enumerate(
+            [
+                ("", "", True),
+                ("", "<!-- note -->", True),
+                ("earlier words", "", False),
+                ("", "earlier words", False),
+                ("", '<tei:milestone unit="verse" n="8"/>', False),
+                ("", "<!-- note -->earlier words", False),
+            ]
+        ):
+            with self.subTest(preceding=preceding, entry=entry):
+                xml = f'<tei:TEI xmlns:tei="{TEI_NS}"><tei:text><tei:body><tei:div><tei:lg>'
+                xml += (
+                    '<tei:milestone unit="stanza" corresp="urn:test:stanza"/>'
+                    + preceding
+                )
+                xml += (
+                    "<tei:l>"
+                    + entry
+                    + '<tei:seg><tei:milestone unit="prayer-part" corresp="urn:test:part1"/>Selected words.</tei:seg></tei:l>'
+                )
+                xml += '<tei:l><tei:milestone unit="prayer-part" corresp="urn:test:part2"/>Following words.</tei:l>'
+                xml += "</tei:lg></tei:div></tei:body></tei:text></tei:TEI>"
+                raw = xml.encode()
+                project, filename = self._create_test_file(
+                    f"hoisted_boundary_{case}.xml", raw
+                )
+                root = etree.fromstring(raw)
+                start = root.xpath('//*[@corresp="urn:test:part1"]')[0]
+                end, tail = find_end_of_mapping(start)
+                result = ExternalCompilerProcessor(
+                    project,
+                    filename,
+                    root.getroottree().getpath(start),
+                    end,
+                    include_tail_after_end=tail,
+                ).process()
+                output = "".join(etree.tostring(n, encoding="unicode") for n in result)
+                self.assertEqual('corresp="urn:test:stanza"' in output, expected)
+                self.assertIn("Selected words.", output)
+                self.assertNotIn("Following words.", output)
+                self.assertNotIn("earlier words", output)
+
     def test_a_verse_milestone_before_the_range_start_is_still_excluded(self):
         """The chapter-boundary exception must not reopen #51: an ordinary preceding verse
         milestone (not a container of the start's unit) still gets no empty shell."""

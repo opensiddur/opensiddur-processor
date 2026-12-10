@@ -22,6 +22,7 @@ from opensiddur.importer.scan.authoring import (
     append_words,
     element,
     mixed_words,
+    numbered_words,
     write_documents,
 )
 from opensiddur.importer.scan.navigation import append_instruction
@@ -258,7 +259,12 @@ def rubric_source_pages(rubric):
         or len(pages) < 2
         or any(
             rubric.get(key)
-            for key in ("language_spans", "abbreviations", "uncertain_characters")
+            for key in (
+                "language_spans",
+                "abbreviations",
+                "uncertain_characters",
+                "numbers",
+            )
         )
     ):
         raise ValueError(
@@ -306,6 +312,10 @@ def rubric_words(parent, rubric, lang, *, documentary_pages=False):
         parent.set("corresp", rubric["corresp"])
     text = rubric["text"]
     if "source_pages" in rubric:
+        if rubric.get("numbers"):
+            raise ValueError(
+                "Source numbers cannot overlap source-page interpretations"
+            )
         if not documentary_pages:
             raise ValueError(
                 "Source-page pagination is supported only for documentary-order instructions"
@@ -323,6 +333,21 @@ def rubric_words(parent, rubric, lang, *, documentary_pages=False):
                 element(parent, "pb", **attributes)
                 append_words(parent, " ")
             words(parent, page["text"], lang)
+        return
+    if rubric.get("numbers"):
+        if any(
+            rubric.get(k)
+            for k in ("language_spans", "abbreviations", "uncertain_characters")
+        ):
+            raise ValueError(
+                "Source numbers cannot overlap other rubric interpretations"
+            )
+        numbered_words(
+            parent,
+            text,
+            rubric["numbers"],
+            word_writer=lambda node, chunk: words(node, chunk, lang),
+        )
         return
     if rubric.get("language_spans") and rubric.get("abbreviations"):
         raise ValueError(

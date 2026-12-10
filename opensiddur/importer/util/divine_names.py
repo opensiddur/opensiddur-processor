@@ -51,6 +51,7 @@ TEI_NS = "http://www.tei-c.org/ns/1.0"
 J_NS = "http://jewishliturgy.org/ns/jlptei/2"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+PROCESSING_NS = "http://jewishliturgy.org/ns/processing"
 DIVINE_NAME = f"{{{J_NS}}}divineName"
 CIRCUMLOCUTION = "circumlocution"
 #: A word that is a name on one reading of its verse (``קֹלֹת אֱלֹהִים``, "mighty thunderings").
@@ -231,6 +232,8 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "ברכות",
         "מזמורים",
         "חרוזים",
+        "תנועות",
+        "אבנים",
         "בתים",
         "טורים",
         "סימנים",
@@ -492,6 +495,7 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "כל *אלהים*",
     "כל *האלהים*",
     "אלהי *האלהים*",
+    "אלהי *אלהים*",
     "*באלהיהם*",
     "*ובאלהיהם*",
     "השמש *אלהיהם*",
@@ -519,6 +523,9 @@ HEBREW_EPITHETS: tuple[str, ...] = (
     "*הקדוש ברוך הוא*",
     "*רבונו של עולם*",
     "*רבון העולמים*",
+    "*רבון העולם*",
+    "*רבון כל המעשים*",
+    "*אדון כל הנשמות*",
     "*רבון כל העולמים*",
     "ברוך *המקום*",
     "*המקום* ברוך הוא",
@@ -696,11 +703,12 @@ def _is_number(words: list[Word], i: int) -> bool:
 #: English names, case-sensitive (lowercase "god" and "lord" are not the name). The article
 #: of "the Almighty", "the Eternal" and "the Holy One" stays outside.
 _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
-    (r"Holy One,? [Bb]lessed (?:be|is) He", None),
-    (r"(?<=\b[Tt]he )[Bb]lessed Holy One\b", None),
-    (r"(?<=\b[Tt]he )Holy One\b", None),
-    (r"Master of the [Uu]niverse\b", None),
-    (r"Master of the [Ww]orlds?\b", None),
+    (r"Holy\s+One,?\s+[Bb]lessed\s+(?:be|is)\s+He", None),
+    (r"(?<=\b[Tt]he )[Bb]lessed\s+Holy\s+One\b", None),
+    (r"\bHoly\s+One\b", None),
+    (r"Master\s+of\s+the\s+[Uu]niverse\b", None),
+    (r"Master\s+of\s+(?:the\s+)?[Ww]orlds?\b", None),
+    (r"Master\s+of\s+(?:all\s+souls|might|wonders)\b", None),
     (r"Ribbono [Ss]hel [Oo]lam", None),
     (r"[Hh]a-?[Kk]adosh,? [Bb]aru(?:ch|kh) [Hh]u", None),
     (r"(?<=\b[Tt]he )Omnipresent\b", None),
@@ -717,6 +725,29 @@ _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"\bAdon(?:ai|oy)\b", None),
     (r"\bElohim\b", None),
     (r"\b(?:El )?Shadd?ai\b", None),
+    (r"(?:(?<=\bthe )|(?<=\bThe ))Cause\b", None),
+    ("(?:(?<=\\bour )|(?<=\\bOur )|(?<=\\bmy )|(?<=\\bMy )|(?<=\\bO ))Rock\\b", None),
+    (
+        "\\bRock(?=\\s+of\\s+(?:(?:my|our)\\s+(?:salvation|life|fortress)|the\\s+worlds|Jacob|Israel|Ages|eternit(?:y|ies)|all\\s+eternity)\\b)",
+        None,
+    ),
+    ("\\bRock(?=\\s+(?:who\\s+is\\s+perfect|whose\\s+work\\s+is\\s+perfect)\\b)", None),
+    ("\\bRock(?=\\s+is\\s+righteous\\s+and\\s+abundant\\s+in\\s+deeds\\b)", None),
+    ("\\bRock(?=\\s+knows\\s+those\\s+who\\s+trust\\s+in\\s+Him\\b)", None),
+    ("\\bRock(?=\\s+has\\s+clothed\\s+the\\s+creatures\\b)", None),
+    ("(?<=\\bwill of the )Rock\\b", None),
+    ("(?<=\\bserve their )Rock(?=,\\s+call\\s+their\\s+Creator\\b)", None),
+    ("(?<=\\bconfess his sins and those of his tribe before the )Rock\\b", None),
+    ("(?<=\\bkindnesses of the eternal )Rock\\b", None),
+    (
+        r"(?:(?<=\btheir )|(?<=\bour )|(?<=\bOur )|(?<=\bhis )|(?<=\bmy )|(?<=\bMy )|(?<=\bthe )|(?<=\bThe ))Creator\b",
+        None,
+    ),
+    (
+        r"\bCreator(?=\s+of\s+(?:dawn|the\s+beginning|the\s+great\s+lights|all|holy\s+beings)\b)",
+        None,
+    ),
+    (r"(?:(?<=\bhis )|(?<=\bmy )|(?<=\bMy )|(?<=\bits ))Maker\b", None),
     (r"\bYH[VW]H\b", None),
     (r"\bYah\b", None),
 )
@@ -751,11 +782,24 @@ def _english_excepted(text: str, span: Span, exceptions) -> bool:
     return False
 
 
-def english_spans(text: str) -> list[Span]:
+def english_spans(text: str, *, before: str = "", after: str = "") -> list[Span]:
     spans = []
-    for m in _ENGLISH.finditer(text):
+    context = before + text + after
+    # A source line wrap is whitespace, including in a lookbehind such as "our Rock".
+    # Keep an exact map so the marked span retains every original character.
+    letters, offsets = [], []
+    for index, character in enumerate(context):
+        normalized = " " if character.isspace() else character
+        if normalized == " " and letters and letters[-1] == " ":
+            continue
+        letters.append(normalized)
+        offsets.append(index)
+    for m in _ENGLISH.finditer("".join(letters)):
+        start, end = offsets[m.start()], offsets[m.end() - 1] + 1
+        if start < len(before) or end > len(before) + len(text):
+            continue
         typ = _ENGLISH_NAMES[int(m.lastgroup[1:])][1]
-        spans.append(Span(m.start(), m.end(), typ))
+        spans.append(Span(start - len(before), end - len(before), typ))
     return spans
 
 
@@ -1088,7 +1132,9 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
     if lang.startswith("en"):
         spans += [
             span
-            for span in english_spans(string)
+            for span in english_spans(
+                string, before=_context_before(slot), after=_context_after(slot)
+            )
             if not _english_excepted(
                 string, span, _default_exceptions() + _compile(exceptions)
             )
@@ -1181,6 +1227,14 @@ def normalize_marks(root) -> int:
     return changed
 
 
+def _context_skipped(element) -> bool:
+    return any(
+        isinstance(e.tag, str)
+        and e.tag in (SKIPPED_ELEMENTS | DECLARATION_ELEMENTS) - {DIVINE_NAME}
+        for e in [element, *element.iterancestors()]
+    )
+
+
 #: Exceptions that hold in one verse of Scripture, by the verse's path in the ``bible:``
 #: namespace (``exodus/21/6``).
 VERSE_EXCEPTIONS_PATH = Path(__file__).with_name("divine_names_verses.yaml")
@@ -1234,16 +1288,66 @@ def _verses(root) -> dict[tuple[object, str], str]:
     return found
 
 
+EDITION_EXCEPTIONS_PATH = Path(__file__).with_name("divine_names_editions.yaml")
+
+
+@cache
+def edition_exceptions(
+    path: Path = EDITION_EXCEPTIONS_PATH,
+) -> dict[str, list[Pattern]]:
+    """Reviewed readings of translated editions, separate from Scripture decisions."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {
+        project: [
+            Pattern.parse(entry["pattern"], entry.get("type")) for entry in entries
+        ]
+        for project, entries in data.items()
+    }
+
+
+def _document_project(root) -> str | None:
+    document = root.getroottree().getroot()
+    if project := document.get(f"{{{PROCESSING_NS}}}project"):
+        return project
+    publication = document.find(
+        f"{{{TEI_NS}}}teiHeader/{{{TEI_NS}}}fileDesc/{{{TEI_NS}}}publicationStmt"
+    )
+    if publication is not None:
+        for identity in publication.findall(f"{{{TEI_NS}}}idno[@type='urn']"):
+            value = "".join(identity.itertext()).strip()
+            if "@" in value:
+                return value.rsplit("@", 1)[1]
+    return None
+
+
 def _scoped(
-    root, exceptions, by_verse: Mapping[str, list[Pattern]] | None
+    root,
+    exceptions,
+    by_verse: Mapping[str, list[Pattern]] | None,
+    project: str | None = None,
 ) -> Iterator[tuple[Slot, list[Pattern]]]:
     """Every slot of ``root`` with the exceptions that hold in it: ``exceptions`` and
     those of its verse."""
     by_verse = by_verse or {}
     verses = _verses(root) if by_verse else {}
+    by_edition = edition_exceptions()
+    default_project = project if project is not None else _document_project(root)
     for slot in list(_slots(root)):
+        owner = slot.element if slot.attribute == "text" else slot.element.getparent()
+        nearest = (
+            next(
+                (
+                    node.get(f"{{{PROCESSING_NS}}}project")
+                    for node in [owner, *owner.iterancestors()]
+                    if node.get(f"{{{PROCESSING_NS}}}project")
+                ),
+                default_project,
+            )
+            if project is None
+            else project
+        )
         verse = verses.get((slot.element, slot.attribute), "")
-        yield slot, exceptions + by_verse.get(verse, [])
+        yield slot, exceptions + by_edition.get(nearest, []) + by_verse.get(verse, [])
 
 
 def mark_divine_names(
@@ -1251,23 +1355,30 @@ def mark_divine_names(
     *,
     exceptions: Iterable[str | Pattern] = (),
     verse_exceptions: Mapping[str, list[Pattern]] | None = None,
+    project: str | None = None,
 ) -> int:
     """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
     Existing marks are kept, brought to the guide's form first (:func:`normalize_marks`).
     A word split across elements is not marked. ``verse_exceptions`` holds the exceptions
     of single verses, by ``bible:`` URN: an edition of Scripture passes the reviewed list,
-    :func:`verse_exceptions`. Returns the number of marks added."""
+    :func:`verse_exceptions`. Translated-edition readings follow publication metadata
+    or an explicit ``project`` for detached fragments. Returns the number of marks added."""
     exceptions = _compile(exceptions)
     normalize_marks(root)
+    from .divine_name_contexts import mark_context_names
+
     added = 0
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
-    for slot, scoped in list(_scoped(root, exceptions, verse_exceptions)):
+    for slot, scoped in list(_scoped(root, exceptions, verse_exceptions, project)):
         string = getattr(slot.element, slot.attribute)
         spans = spans_for(slot, string, scoped)
         if spans:
             _wrap(slot, spans)
             added += len(spans)
+    # General whole-name vocabulary wins over a shorter reviewed contextual core.
+    # Contexts can enlarge a whole mark but may never narrow it.
+    added += mark_context_names(root, skipped=_context_skipped, language=_language)
     return added
 
 
@@ -1309,13 +1420,29 @@ def check(
     *,
     exceptions: Iterable[str | Pattern] = (),
     verse_exceptions: Mapping[str, list[Pattern]] | None = None,
+    project: str | None = None,
 ) -> list[Finding]:
     """The names :func:`mark_divine_names` would mark, marks that hold a pronoun, marks
     :func:`normalize_marks` would change, and Yiddish ligatures in Hebrew and Aramaic
     text."""
     exceptions = _compile(exceptions)
+    from .divine_name_contexts import context_matches
+
     findings = []
-    for slot, scoped in _scoped(root, exceptions, verse_exceptions):
+    for block, a, b, typ in context_matches(
+        root, skipped=_context_skipped, language=_language
+    ):
+        text = "".join(block.itertext())
+        findings.append(
+            Finding(
+                "unmarked",
+                text[a:b],
+                text[max(0, a - 30) : b + 30],
+                block.sourceline,
+                typ,
+            )
+        )
+    for slot, scoped in _scoped(root, exceptions, verse_exceptions, project):
         string = getattr(slot.element, slot.attribute)
         if slot.lang.lower().split("-")[0] in LIGATURE_FREE_LANGUAGES:
             for m in re.finditer(f"[{LIGATURES}]", string):
