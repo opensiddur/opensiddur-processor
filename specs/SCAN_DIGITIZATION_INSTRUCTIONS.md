@@ -617,6 +617,19 @@ name into unmarked fragments: identify the whole name with the shared marker
 before inserting the acrostic markup. Verify both the name and the acrostic
 survive regeneration and transclusion. Run the shared name checker, then review
 semantic exceptions; zero automatic findings alone is not semantic acceptance.
+Audit nominal epithets in **both** languages, not only the literal names already
+known to the checker. Compare Creator/Maker, Rock, Redeemer, Father, King and
+functional titles against their Hebrew counterparts. Distinguish God from a
+human office, Messiah, another god, ordinary metaphor, attribute or finite verb;
+pointing can distinguish a noun from a verb with identical consonants. Keep a
+reviewed positive inventory and explicit exclusions. Add ambiguous cases to the
+shared bounded-context catalog only after independent semantic review; retain
+word boundaries and exact source vowels. Never infer every occurrence of a bare
+“King”, “Father” or “Redeemer” from its spelling. Recheck copied fragments and
+transclusions as well as the complete source modules. Preserve existing inline
+attributes when wrapping names; reject a crossing or conflicting annotation
+rather than silently discarding markup.
+
 When upstream normalization changes accepted files, retain the earlier receipts
 and add a hash-bound convention amendment proving source words, points, page
 provenance, identities and conditions are preserved.

@@ -1133,6 +1133,14 @@ def normalize_marks(root) -> int:
     return changed
 
 
+def _context_skipped(element) -> bool:
+    return any(
+        isinstance(e.tag, str)
+        and e.tag in (SKIPPED_ELEMENTS | DECLARATION_ELEMENTS) - {DIVINE_NAME}
+        for e in [element, *element.iterancestors()]
+    )
+
+
 def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
     """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
@@ -1140,6 +1148,8 @@ def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
     A word split across elements is not marked. Returns the number of marks added."""
     exceptions = _compile(exceptions)
     normalize_marks(root)
+    from .divine_name_contexts import mark_context_names
+
     added = 0
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
     for slot in list(_slots(root)):
@@ -1148,6 +1158,9 @@ def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
         if spans:
             _wrap(slot, spans)
             added += len(spans)
+    # General whole-name vocabulary wins over a shorter reviewed contextual core.
+    # Contexts can enlarge a whole mark but may never narrow it.
+    added += mark_context_names(root, skipped=_context_skipped, language=_language)
     return added
 
 
@@ -1179,7 +1192,22 @@ def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
     :func:`normalize_marks` would change, and Yiddish ligatures in Hebrew and Aramaic
     text."""
     exceptions = _compile(exceptions)
+    from .divine_name_contexts import context_matches
+
     findings = []
+    for block, a, b, typ in context_matches(
+        root, skipped=_context_skipped, language=_language
+    ):
+        text = "".join(block.itertext())
+        findings.append(
+            Finding(
+                "unmarked",
+                text[a:b],
+                text[max(0, a - 30) : b + 30],
+                block.sourceline,
+                typ,
+            )
+        )
     for slot in _slots(root):
         string = getattr(slot.element, slot.attribute)
         if slot.lang.lower().split("-")[0] in LIGATURE_FREE_LANGUAGES:
