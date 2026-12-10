@@ -636,6 +636,11 @@ before an inline first word must preserve which source edition wins, including
 on the following line. Compound epithets must wrap at ordinary word boundaries;
 check each visible name against its own mobile column, not only the viewport.
 
+After milestone hoisting, compare introductory rubrics in verse and prose
+witnesses. A free-standing heading before a whole-stanza paragraph stays in the
+paired preamble; an explicit conditional introduction stays with its stanza.
+Correct the compiler's row association while retaining source correspondences.
+
 When upstream normalization changes accepted files, retain the earlier receipts
 and add a hash-bound convention amendment proving source words, points, page
 provenance, identities and conditions are preserved.
