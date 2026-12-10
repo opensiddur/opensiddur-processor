@@ -1,0 +1,10 @@
+# A translated liturgical edition decides by its own translation, not by the
+# Scripture-only verse table. Add another edition only after reviewing its text.
+prayerbook_for_the_day_of_atonement-heidenheim-1965-he: &marmorstein_daytime
+  - pattern: "אין כמוך *באלהים*"
+    reason: >-
+      Marmorstein renders Psalm 86:8 as "among the mighty ones" in
+      torah_ein_kamokha and "among the powers" in uvekhen_ein_kamokha.
+      These are not names of God in this edition. Birnbaum's distinct reading,
+      "There is no God like thee", must not inherit this exclusion.
+prayerbook_for_the_day_of_atonement-marmorstein-1965-en: *marmorstein_daytime

@@ -249,3 +249,26 @@ def test_pointed_word_join_and_extra_point_are_excluded(contexts):
             language=lambda n: "en",
         )
     )
+
+
+def test_translated_edition_decides_instead_of_a_global_verse_rule():
+    project = "prayerbook_for_the_day_of_atonement-heidenheim-1965-he"
+    original = "אין כמוך בֵאלֹהִים"
+    root = paragraph(original, "he")
+    assert mark_divine_names(root, project=project) == 0
+    assert not check(root, project=project)
+    assert "".join(root.itertext()) == original
+    other = paragraph(original, "he")
+    assert mark_divine_names(other, project="siddur-birnbaum-1949-he") == 1
+
+
+def test_publication_and_parallel_owner_select_their_own_edition():
+    project = "prayerbook_for_the_day_of_atonement-heidenheim-1965-he"
+    root = etree.fromstring(
+        f'<TEI xmlns="{T}" xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="he"><teiHeader><fileDesc><publicationStmt><idno type="urn">urn:test@{project}</idno></publicationStmt></fileDesc></teiHeader><text><body><p>אין כמוך בֵאלֹהִים</p><p:parallelItem p:project="siddur-birnbaum-1949-he"><p>אין כמוך בֵאלֹהִים</p></p:parallelItem></body></text></TEI>'
+    )
+    assert mark_divine_names(root) == 1
+    paragraphs = list(root.iter("{" + T + "}p"))
+    assert not list(paragraphs[0].iter(DIVINE_NAME))
+    assert len(list(paragraphs[1].iter(DIVINE_NAME))) == 1
+    assert not check(root)

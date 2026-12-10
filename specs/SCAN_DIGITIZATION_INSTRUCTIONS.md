@@ -608,7 +608,12 @@ Use the current “Special inline tags” instructions in `schema/JLPTEI-3.md` a
 `opensiddur/importer/util/divine_names.py` for every batch, including regenerated
 older material. Mark all names of the God of Israel in each language; keep
 attached prefixes outside, suffixes inside, and use `type="circumlocution"` for
-substitute spellings. Leave pronouns, other gods, human judges, document titles,
+substitute spellings. For translated liturgy, decide ambiguous names from that
+edition’s own translation. Keep edition-specific exceptions scoped to its project;
+do not apply Scripture verse decisions globally to quoted liturgy. Reserve
+`type="interpretation"` for the Scripture ambiguity described in the current
+guidelines; do not use it to override an edition’s clear translation.
+Leave pronouns, other gods, human judges, document titles,
 and numerical abbreviations unmarked. Encode decided letter-numbers as
 `tei:num/@value`; do not rely on the marker’s fallback vocabulary.
 

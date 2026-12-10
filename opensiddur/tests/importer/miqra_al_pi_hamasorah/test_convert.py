@@ -146,7 +146,7 @@ class TestMiqraConvert(unittest.TestCase):
         twelve = [book39("ספר תרי עשר", {"1": {"1": verse(["דְּבַר יְהוָה"])}}, "הושע")]
         xml = self._run({"CA-The-12-Minor-Prophets.json": twelve}, "hosea")
         self.assertIn("urn:x-opensiddur:text:bible:hosea/1/1", xml)
-        self.assertIn("דְּבַר יְהוָה", xml)
+        self.assertIn("דְּבַר <j:divineName>יְהוָה</j:divineName>", xml)
 
     @patch("opensiddur.importer.miqra_al_pi_hamasorah.convert.validate")
     def test_megillah_writes_ruth(self, mock_validate):

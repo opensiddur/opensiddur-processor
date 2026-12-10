@@ -10,7 +10,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
     feature_structures,
     words,
 )
-from opensiddur.importer.marmorstein_yom_kippur_day import IDENTIFIER
+from opensiddur.importer.marmorstein_yom_kippur_day import IDENTIFIER, PROJECTS
 from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
     condition_runs,
     conditional_scope_prefix,
@@ -65,7 +65,7 @@ def structured_fragment(parent, text, events, lang, prefix):
             T + "p", attrib={"{http://www.w3.org/XML/1998/namespace}lang": lang}
         )
         scratch.text = text
-        mark_divine_names(scratch)
+        mark_divine_names(scratch, project=PROJECTS[lang])
         offset = len(scratch.text or "")
         for name in scratch:
             printed = "".join(name.itertext())

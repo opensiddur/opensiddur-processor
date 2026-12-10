@@ -9,6 +9,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.importer.util.divine_names import (
+    Pattern,
     check,
     english_spans,
     hebrew_spans,
@@ -121,6 +122,19 @@ class TestHebrewNames(unittest.TestCase):
         self.assertEqual(names("ד׳ כּוֹסוֹת"), [])
         self.assertEqual(names("כדי להשלים ד' פרשיות בכל יום"), [])
 
+    def test_ranges_and_masorah_counts_are_numbers(self):
+        self.assertEqual(names("נבואת יונה כולה (א'-ד'), ומיכה (א'-ה')"), [])
+        self.assertEqual(names("וראו לעיל פסוקים ה', ט\"ו"), [])
+        self.assertEqual(names("מ\"ק-א=<ה' מל> מ\"ק-ש1 <ד' דג'> [ה' רב']"), [])
+        self.assertEqual(
+            names("ה' ה' אֵל רַחוּם"), [("ה'", "circumlocution")] * 2 + [("אֵל", None)]
+        )
+
+    def test_a_letter_named_in_a_note_on_pointing(self):
+        self.assertEqual(names("געיה בה' החלומה"), [])
+        self.assertEqual(names("ונמסר על ה'>"), [])
+        self.assertEqual(names("אשר יבחר ה' (בלי"), [("ה'", "circumlocution")])
+
     def test_other_gods_and_judges(self):
         self.assertEqual(names("וּמִתְפַּלְּלִים אֶל אֵל לֹא יוֹשִׁיעַ"), [])
         self.assertEqual(
@@ -160,6 +174,14 @@ class TestHebrewNames(unittest.TestCase):
 
 
 class TestAcronyms(unittest.TestCase):
+    def test_hyphen_after_an_acronym_is_not_a_name(self):
+        # מ"ק-ל: the Masorah of manuscript ל, not the substitute ק-ל.
+        self.assertEqual(names('וכן הוא במ"ק-ל (!)'), [])
+        self.assertEqual(
+            names("אֱ-לֹהֵינוּ ק-ל"),
+            [("אֱ-לֹהֵינוּ", "circumlocution"), ("ק-ל", "circumlocution")],
+        )
+
     def test_a_letter_of_an_acronym_is_not_a_name(self):
         self.assertEqual(names("בָּא״י אֱלֹהֵינוּ"), [("אֱלֹהֵינוּ", None)])
         self.assertEqual(names("בָּ״אַ״יְ"), [])
@@ -266,6 +288,17 @@ class TestEnglishNames(unittest.TestCase):
             [("Holy One, blessed be He", None)],
         )
         self.assertEqual(english("the Holy One"), [("Holy One", None)])
+
+    def test_ashkenazi_and_exceptions_in_english(self):
+        root = document(
+            "<tei:p>the sons of Hashem the Gizonite; Hashem is One</tei:p>", "en"
+        )
+        mark_divine_names(root, verse_exceptions={})
+        self.assertEqual(
+            body_xml(root),
+            "<tei:p>the sons of Hashem the Gizonite; "
+            '<j:divineName type="circumlocution">Hashem</j:divineName> is One</tei:p>',
+        )
 
     def test_pronouns_are_not_names(self):
         self.assertEqual(english("He and His name, Thou"), [])
@@ -582,21 +615,122 @@ class TestCheck(unittest.TestCase):
                 self.assertEqual(main([tmp]), 0)
 
 
+VERSE = "urn:x-opensiddur:text:bible:book/1/"
+
+
+class TestVerseExceptions(unittest.TestCase):
+    """Exceptions that hold only in one verse, by its milestone."""
+
+    def verses(self):
+        return {
+            VERSE + "2": [Pattern.parse("*אלהים*")],
+            VERSE + "3": [Pattern.parse("קלת *אלהים*", "interpretation")],
+        }
+
+    def test_exceptions_hold_only_in_their_verse(self):
+        root = document(
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}1"/>אֱלֹהִים '
+            f'<tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים '
+            "<tei:hi>אֱלֹהִים</tei:hi> אֱלֹהִים "
+            f'<tei:milestone unit="verse" corresp="{VERSE}3"/>קֹלֹת אֱלֹהִים וֵאלֹהִים</tei:p>'
+        )
+        self.assertEqual(mark_divine_names(root, verse_exceptions=self.verses()), 3)
+        self.assertEqual(
+            body_xml(root),
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}1"/>'
+            "<j:divineName>אֱלֹהִים</j:divineName> "
+            f'<tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים '
+            "<tei:hi>אֱלֹהִים</tei:hi> אֱלֹהִים "
+            f'<tei:milestone unit="verse" corresp="{VERSE}3"/>קֹלֹת '
+            '<j:divineName type="interpretation">אֱלֹהִים</j:divineName> '
+            "וֵ<j:divineName>אלֹהִים</j:divineName></tei:p>",
+        )
+
+    def test_liturgy_gets_no_verse_exceptions_by_default(self):
+        # A translated edition decides by its translation, not by the Tanakh's list.
+        root = document(
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים</tei:p>'
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+
+    def test_check_knows_the_verse_exceptions(self):
+        root = document(
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים</tei:p>'
+        )
+        self.assertEqual(check(root, verse_exceptions=self.verses()), [])
+        self.assertEqual(len(check(root, verse_exceptions={})), 1)
+
+    def test_the_reviewed_list_parses(self):
+        from opensiddur.importer.util.divine_names import verse_exceptions
+
+        for verse, patterns in verse_exceptions().items():
+            self.assertTrue(verse.startswith("urn:x-opensiddur:text:bible:"), verse)
+            for p in patterns:
+                self.assertIn(p.type, (None, "interpretation"))
+
+    def test_a_note_takes_the_verse_of_its_anchor(self):
+        root = document(
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>'
+            '<tei:anchor xml:id="a2"/>אֱלֹהִים '
+            f'<tei:milestone unit="verse" corresp="{VERSE}4"/><tei:anchor xml:id="a4"/>'
+            "שָׁלוֹם</tei:p></tei:body></tei:text>"
+            '<tei:standOff type="notes"><tei:note target="#a2">אֱלֹהִים</tei:note>'
+            '<tei:note target="#a4">אֱלֹהִים</tei:note></tei:standOff><tei:text><tei:body>'
+        )
+        mark_divine_names(root, verse_exceptions=self.verses())
+        notes = root.findall(f".//{{{TEI}}}note")
+        self.assertEqual([len(n.findall(f"{{{J}}}divineName")) for n in notes], [0, 1])
+
+    def test_text_after_a_comment_keeps_its_verse(self):
+        root = document(
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>'
+            "<!-- note -->אֱלֹהִים</tei:p>"
+        )
+        self.assertEqual(mark_divine_names(root, verse_exceptions=self.verses()), 0)
+
+
+class TestCharactersInsideWords(unittest.TestCase):
+    def test_joiners_and_varika(self):
+        self.assertEqual(names("אֱ\u200dֽלֹהִים"), [("אֱ\u200dֽלֹהִים", None)])
+        self.assertEqual(names("יְהוֽ\u034fָה"), [("יְהוֽ\u034fָה", None)])
+        self.assertEqual(names("אֵלְ\ufb1eכָה נָּא"), [])
+
+    def test_hataf_segol_relative_prefix(self):
+        self.assertEqual(names("שֱׁיְהֹוָה"), [("יְהֹוָה", None)])
+
+    def test_mighty_mountains_and_the_gods_of_the_peoples(self):
+        self.assertEqual(names("צִדְקָתְךָ כְּהַרְרֵי־אֵל"), [])
+        self.assertEqual(names("רַבּוּ מֵהַרְרֵי אֵל"), [])
+        self.assertEqual(
+            names("יֵלְכוּ אִישׁ בְּשֵׁם אֱלֹהָיו וַאֲנַחְנוּ נֵלֵךְ בְּשֵׁם יְיָ אֱלֹהֵינוּ"),
+            [("יְיָ", None), ("אֱלֹהֵינוּ", None)],
+        )
+
+    def test_zurishaddai_is_a_man(self):
+        self.assertEqual(names("בֶּן צוּרִי־שַׁדָּי"), [])
+        self.assertEqual(names("אֵל שַׁדַּי"), [("אֵל", None), ("שַׁדַּי", None)])
+
+
 if __name__ == "__main__":
     unittest.main()
 
 
 class TestReviewedLiturgicalContexts(unittest.TestCase):
-    def marked(self, text, lang):
+    def marked(self, text, lang, **kwargs):
         root = document(f"<tei:p>{text}</tei:p>", lang)
         before = "".join(root.itertext())
-        mark_divine_names(root)
+        mark_divine_names(root, **kwargs)
         self.assertEqual("".join(root.itertext()), before)
         return ["".join(n.itertext()) for n in root.iter(f"{{{J}}}divineName")]
 
     def test_god_of_gods_and_none_among_gods(self):
         self.assertEqual(
-            self.marked("אֱלֹהֵי אֱלֹהִים וְאֵין כָּמוֹךָ בָּאֱלֹהִים יְיָ", "he"), ["אֱלֹהֵי", "יְיָ"]
+            self.marked(
+                "אֱלֹהֵי אֱלֹהִים וְאֵין כָּמוֹךָ בָּאֱלֹהִים יְיָ",
+                "he",
+                project="prayerbook_for_the_day_of_atonement-heidenheim-1965-he",
+            ),
+            ["אֱלֹהֵי", "יְיָ"],
         )
         self.assertEqual(self.marked("יְיָ הוּא הָאֱלֹהִים", "he"), ["יְיָ", "אֱלֹהִים"])
 
