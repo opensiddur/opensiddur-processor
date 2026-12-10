@@ -630,6 +630,12 @@ transclusions as well as the complete source modules. Preserve existing inline
 attributes when wrapping names; reject a crossing or conflicting annotation
 rather than silently discarding markup.
 
+After adding name wrappers, compare the complete exported source-link URL sequence,
+not only the number of links near the changed word. Moving several page markers
+before an inline first word must preserve which source edition wins, including
+on the following line. Compound epithets must wrap at ordinary word boundaries;
+check each visible name against its own mobile column, not only the viewport.
+
 When upstream normalization changes accepted files, retain the earlier receipts
 and add a hash-bound convention amendment proving source words, points, page
 provenance, identities and conditions are preserved.
