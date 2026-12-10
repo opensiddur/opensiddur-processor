@@ -13,6 +13,7 @@ from opensiddur.common.xslt import xslt_transform_string
 from opensiddur.importer.jps1917.canonical_verses import annotate_canonical_verses
 from opensiddur.importer.jps1917.mediawiki_processor import create_processor
 from opensiddur.importer.jps1917.wikisource import BOOK_NAME
+from opensiddur.importer.util.divine_names import mark_divine_names_in_text
 from opensiddur.importer.util.pages import (
     default_sourcetexts_root,
     get_credits,
@@ -652,7 +653,9 @@ def validate_and_write_tei_file(
     )
     out_path = directory / f"{file_name}.xml"
     logger.info("Writing %s", out_path)
-    pretty_xml = prettify_xml(tei_content, remove_xml_declaration=True)
+    pretty_xml = mark_divine_names_in_text(
+        prettify_xml(tei_content, remove_xml_declaration=True)
+    )
     is_valid, errors = validate(pretty_xml)
     if not is_valid:
         raise Exception(f"Errors in {file_name}: {errors}")

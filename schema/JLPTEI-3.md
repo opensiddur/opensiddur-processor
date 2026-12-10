@@ -821,7 +821,10 @@ erase). It is used for:
 It is **not** used for:
 
 * pronouns referring to God ("He", "His", "Thou", "They"), even when the source capitalizes them;
-* other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges;
+* other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges,
+  angels, or a human (Moses "as God" to Pharaoh, Exodus 7:1);
+* `אֵל` meaning power (`לְאֵל יָדִי`), the demonstrative "these" (`הֶעָרִים הָאֵל`), or a superlative where no
+  reading takes it as God (`הַרְרֵי־אֵל`, "mighty mountains");
 * words that only look like names: the preposition `אֶל`, `אֲדֹנִי` ("my master", as against `אֲדֹנָי`),
   `צְבָאוֹת` meaning hosts or armies, `הַמָּקוֹם` meaning "the place";
 * names in document titles (`tei:title`);
@@ -851,6 +854,18 @@ printed form of the Tetragrammaton and takes no `@type`.
 
 ```xml
 <j:divineName type="circumlocution">אֱלֹקֵינוּ</j:divineName>
+```
+
+A word that is a name on one traditional reading of its verse and not on another is marked with
+`type="interpretation"`: `קֹלֹת אֱלֹהִים` (Exodus 9:28) is thunder from before God for Onkelos and "mighty
+thunderings" for JPS; `אֱלֹהִים לֹא תְקַלֵּל` (Exodus 22:27) is judges for Onkelos and Rashi, and God for the
+Talmud. Where every reading agrees on what a word in Scripture means, the marker follows it. The decisions for
+single verses are listed, with their reasons, in `opensiddur/importer/util/divine_names_verses.yaml`. The marker
+applies them to any text inside that verse's `bible:` verse milestone, and to a note on it; it does not remove a
+mark that is already there.
+
+```xml
+קֹלֹת <j:divineName type="interpretation">אֱלֹהִים</j:divineName>
 ```
 
 `ה׳` and `ד׳` are also the numbers 5 and 4. The letters cannot tell them apart, so whoever writes the text

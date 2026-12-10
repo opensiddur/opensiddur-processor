@@ -37,6 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "Adonoy" and "Shadai", and reads `ד׳` before `פרשיות` as the number four. Aleinu's
   `אֵל לֹא יוֹשִׁיעַ` and the judges of Psalm 82:1, 6 are no longer marked, and a formatted file
   keeps the space between two names that are alone in an inline element (#391).
+- **The Tanakh importers mark every name of God.** WLC, Miqra al pi ha-Masorah and JPS 1917 run the
+  shared marker on every book they write. Verses where `אֱלֹהִים` or `אֵל` is not God (other gods, judges,
+  angels, Moses "as God", `לְאֵל יָדִי`, the demonstrative `הָאֵל`) are listed with their reasons in
+  `opensiddur/importer/util/divine_names_verses.yaml`. The marker applies them wherever the verse's `bible:`
+  milestone is (in liturgy too, when it is next marked) and to the notes on the verse. A word that is a name on one traditional reading and not another (`קֹלֹת אֱלֹהִים`,
+  Exodus 9:28; `אֱלֹהִים לֹא תְקַלֵּל`, 22:27) is marked `type="interpretation"`, a new value. The marker
+  also reads letter ranges (`א׳-ה׳`) and the Masorah's counts (`<ה׳ מל>`) in notes as numbers, never marks a
+  word that begins inside an acronym (`מ"ק-ל`), takes exceptions in English ("Hashem the Gizonite"), and
+  reads a word through a zero-width joiner, a combining grapheme joiner or a varika (`אֵלְﬞכָה` is not El)
+  (#391).
 
 ### Fixed
 - **URN reference check: an unbound range from another project.** The check now starts such a

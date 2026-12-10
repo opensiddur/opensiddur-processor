@@ -20,7 +20,10 @@ only after another name (``יְיָ צְבָאוֹת``, ``אֱלֹהֵי צְב�
 Words that look like names in a context that makes them something else are listed as
 *exceptions*: phrases in which the word the pattern stars (``*אלהים* אחרים``) is not a name.
 :data:`DEFAULT_EXCEPTIONS` covers other gods in liturgical phrasing; a project adds its own
-reviewed list (a verse where ``אֱלֹהִים`` are judges) through ``exceptions``.
+reviewed list through ``exceptions``. Exceptions that belong to one verse of Scripture (a
+verse where ``אֱלֹהִים`` are judges) are listed by verse in ``divine_names_verses.yaml``, and
+apply to the text inside that verse's milestone and to the notes on it, in the Tanakh
+projects and in any liturgy that quotes the verse with its milestones.
 
 ``python -m opensiddur.importer.util.divine_names <project directory|file>...`` lists the
 unmarked candidates, the marked pronouns, the marks to normalize and the Yiddish ligatures
@@ -34,17 +37,22 @@ import argparse
 import re
 import sys
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
+import yaml
 from lxml import etree
 
 TEI_NS = "http://www.tei-c.org/ns/1.0"
 J_NS = "http://jewishliturgy.org/ns/jlptei/2"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 DIVINE_NAME = f"{{{J_NS}}}divineName"
 CIRCUMLOCUTION = "circumlocution"
+#: A word that is a name on one reading of its verse (``קֹלֹת אֱלֹהִים``, "mighty thunderings").
+INTERPRETATION = "interpretation"
 
 #: Text inside these elements is never marked: titles are out of scope, the header is
 #: metadata, and bibliographic citations and link labels are not the text.
@@ -73,7 +81,9 @@ NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT = ("yi", "lad")
 
 LETTER = "\u05d0-\u05ea"
 #: Points and accents (not maqaf U+05BE, paseq U+05C0, sof pasuq U+05C3, nun hafukha U+05C6).
-MARK = "\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7"
+#: Points and accents, and the characters some editions put between them inside a word: the
+#: combining grapheme joiner and zero-width joiner (``יְהוֽ͏ָה``) and the varika (``אֵלְﬞכָה``).
+MARK = "\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u034f\u200d\ufb1e"
 GERESH = "\u05f3'"
 #: Gershayim between letters marks an acronym (``\u05d1\u05d0\u05f4\u05d9``, ``\u05d4\u05e7\u05d1\u05f4\u05d4``); a straight double quote
 #: stands in for it in some sources.
@@ -119,7 +129,7 @@ _PREFIX_WITH_ARTICLE = re.compile(r"ו?(?:[כמ]?ש|ד)?[בכלמ]?ה?")
 #: so ו is not checked). A word whose would-be prefix is pointed otherwise is another word:
 #: שֹׁאֵל "asks", מַקֵּל "staff", שְׂמֹאלָהּ "her left".
 _PREFIX_VOWELS = {
-    "ש": frozenset({SEGOL, PATAH}),
+    "ש": frozenset({SEGOL, PATAH, HATAF_SEGOL}),
     # Some sources print qamats as qamats qatan (דׇּ, הׇ).
     "ד": frozenset({SHEVA, PATAH, HIRIQ, QAMATS, QAMATS_QATAN, TSERE}),
     "ב": frozenset({SHEVA, PATAH, QAMATS, QAMATS_QATAN, HIRIQ, TSERE, SEGOL}),
@@ -171,6 +181,9 @@ _NUMBER_CONTEXT_BEFORE = frozenset(
         "פסוק",
         "בפסוק",
         "סימן",
+        "פסוקים",
+        "פרקים",
+        "שנה",
         "סעיף",
         "דף",
         "עמוד",
@@ -220,6 +233,12 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "טורים",
         "סימנים",
         "פרשיות",
+        # The Masorah's counts and letter names (``<ה׳ מל>``, ``ה׳ רב׳``, ``ד׳ דג׳``).
+        "מל",
+        "חס",
+        "חד",
+        "דג",
+        "רב",
     }
 )
 
@@ -476,6 +495,13 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "*ד׳* רבתי",
     "*ה׳* זעירא",
     "*ד׳* זעירא",
+    # The letter named in a note on pointing or the Masorah (``געיה בה׳ החלומה``).
+    "*ה׳* החלומה",
+    "נמסר על *ה׳*",
+    # A man of David's guard (1 Chronicles 11:34).
+    "*Hashem* the Gizonite",
+    # Zurishaddai, a man's name (Numbers 1:6).
+    "צורי *שדי*",
 )
 
 #: Hebrew epithets. HaMakom only in the phrases where it is God, never "the place".
@@ -516,6 +542,11 @@ def _acronym_epithet(acronym: Word) -> Span | None:
     return None
 
 
+@cache
+def _default_exceptions() -> list[Pattern]:
+    return _compile(DEFAULT_EXCEPTIONS)
+
+
 def _compile(patterns: Iterable[str | Pattern]) -> list[Pattern]:
     return [p if isinstance(p, Pattern) else Pattern.parse(p) for p in patterns]
 
@@ -538,7 +569,10 @@ def hebrew_spans(
     before_words = _hyphens_split(hebrew_words(before))[-4:]
     context = before_words + words + _hyphens_split(hebrew_words(after))[:4]
     offset = len(before_words)
-    exception_patterns = _compile(DEFAULT_EXCEPTIONS) + _compile(exceptions)
+    # An exception with a type marks its word with that type instead of leaving it out.
+    given = _compile(exceptions)
+    exception_patterns = _default_exceptions() + [e for e in given if not e.type]
+    typings = [e for e in given if e.type]
     spans: list[Span] = []
     # A word inside an acronym is never a name on its own (the י of בא״י); an acronym that
     # is a whole epithet is marked whole.
@@ -546,7 +580,7 @@ def hebrew_spans(
     in_acronym = {
         i
         for i, word in enumerate(words)
-        if any(a.start <= word.start and word.end <= a.end for a in acronyms)
+        if any(a.start <= word.start < a.end for a in acronyms)
     }
     spans += filter(None, map(_acronym_epithet, acronyms))
     taken: set[int] = set()
@@ -581,7 +615,9 @@ def hebrew_spans(
             name_at[i] = False
             continue
         prefix_letters, typ = found
-        if word.geresh and _is_number(context, i + offset):
+        if word.geresh and (
+            _is_number(context, i + offset) or _in_letter_range(text, words, i)
+        ):
             name_at[i] = False
             continue
         if any(
@@ -589,6 +625,9 @@ def hebrew_spans(
         ):
             name_at[i] = False
             continue
+        for t in typings:
+            if _matches_at(t, context, i + offset - t.first):
+                typ = t.type
         start = word.start + (
             word.letter_offsets()[prefix_letters] if prefix_letters else 0
         )
@@ -613,6 +652,17 @@ def _hyphens_split(words: list[Word]) -> list[Word]:
 def _only_separators(between: str) -> bool:
     """Whether only space, maqaf, paseq or a hyphen separates two words (not a comma)."""
     return re.fullmatch(r"[\s\u05be\u05bd\u05c0\u2011-]*", between) is not None
+
+
+def _in_letter_range(text: str, words: list[Word], i: int) -> bool:
+    """Whether a letter with a geresh is an end of a range of numbers (``א׳-ה׳``)."""
+    for left, right in ((i - 1, i), (i, i + 1)):
+        other = left if left != i else right
+        if 0 <= other < len(words) and words[other].geresh:
+            between = text[words[left].end : words[right].start]
+            if between and all(c in HYPHEN for c in between):
+                return True
+    return False
 
 
 def _is_number(words: list[Word], i: int) -> bool:
@@ -661,6 +711,22 @@ PRONOUNS = frozenset(
         "She Her Hers Herself"
     ).split()
 )
+
+
+def _english_excepted(text: str, span: Span, exceptions) -> bool:
+    """Whether an exception in Latin script (``*Hashem* the Gizonite``) covers ``span``."""
+    for pattern in _compile(exceptions):
+        if any(re.search(f"[{LETTER}]", w) for w in pattern.words):
+            continue
+        parts = [re.escape(w) for w in pattern.words]
+        inside = r"\s+".join(parts[pattern.first : pattern.last + 1])
+        regex = r"\s+".join(
+            [*parts[: pattern.first], f"({inside})", *parts[pattern.last + 1 :]]
+        )
+        for m in re.finditer(rf"\b{regex}\b", text):
+            if m.span(1) == (span.start, span.end):
+                return True
+    return False
 
 
 def english_spans(text: str) -> list[Span]:
@@ -998,7 +1064,13 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
                 )
             ]
     if lang.startswith("en"):
-        spans += english_spans(string)
+        spans += [
+            span
+            for span in english_spans(string)
+            if not _english_excepted(
+                string, span, _default_exceptions() + _compile(exceptions)
+            )
+        ]
     spans.sort(key=lambda s: s.start)
     kept: list[Span] = []
     for span in spans:
@@ -1087,18 +1159,90 @@ def normalize_marks(root) -> int:
     return changed
 
 
-def mark_divine_names(root, *, exceptions: Iterable[str | Pattern] = ()) -> int:
+#: Exceptions that hold in one verse of Scripture, by the verse's path in the ``bible:``
+#: namespace (``exodus/21/6``).
+VERSE_EXCEPTIONS_PATH = Path(__file__).with_name("divine_names_verses.yaml")
+BIBLE_PREFIX = "urn:x-opensiddur:text:bible:"
+MILESTONE = f"{{{TEI_NS}}}milestone"
+
+
+@cache
+def verse_exceptions(path: Path = VERSE_EXCEPTIONS_PATH) -> dict[str, list[Pattern]]:
+    """The reviewed exceptions of each verse, by its ``bible:`` URN.
+
+    The file maps a verse path to a list of entries, each a ``pattern`` and the ``reason``.
+    The starred word is not a name there, unless the entry has a ``type``
+    (``interpretation``): then it is marked with that type."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {
+        BIBLE_PREFIX + str(verse): [
+            Pattern.parse(entry["pattern"], entry.get("type")) for entry in entries
+        ]
+        for verse, entries in data.items()
+    }
+
+
+def _verses(root) -> dict[tuple[object, str], str]:
+    """The verse each text and tail string of ``root`` is in: in the text, the ``corresp`` of
+    the last ``tei:milestone[@unit="verse"]`` before it; in a note of the standOff, the verse
+    of the anchor its ``@target`` names (none, for a note that names no anchor)."""
+    found: dict[tuple[object, str], str] = {}
+    at_anchor: dict[str, str] = {}
+    current = ""
+
+    def walk(element) -> None:
+        nonlocal current
+        if element.tag == MILESTONE and element.get("unit") == "verse":
+            current = element.get("corresp") or ""
+        if isinstance(element.tag, str) and element.get(XML_ID):
+            at_anchor[element.get(XML_ID)] = current
+        found[(element, "text")] = current
+        for child in element:  # comments and processing instructions too
+            walk(child)
+        found[(element, "tail")] = current
+
+    texts = [t for t in root.iter(f"{{{TEI_NS}}}text")] or [root]
+    for text in texts[:1]:
+        walk(text)
+    for stand_off in root.iter(f"{{{TEI_NS}}}standOff"):
+        for note in stand_off:
+            target = (note.get("target") or "").split()
+            current = at_anchor.get(target[0].lstrip("#"), "") if target else ""
+            walk(note)
+    return found
+
+
+def _scoped(
+    root, exceptions, by_verse: Mapping[str, list[Pattern]] | None
+) -> Iterator[tuple[Slot, list[Pattern]]]:
+    """Every slot of ``root`` with the exceptions that hold in it: ``exceptions`` and
+    those of its verse."""
+    by_verse = verse_exceptions() if by_verse is None else by_verse
+    verses = _verses(root) if by_verse else {}
+    for slot in list(_slots(root)):
+        verse = verses.get((slot.element, slot.attribute), "")
+        yield slot, exceptions + by_verse.get(verse, [])
+
+
+def mark_divine_names(
+    root,
+    *,
+    exceptions: Iterable[str | Pattern] = (),
+    verse_exceptions: Mapping[str, list[Pattern]] | None = None,
+) -> int:
     """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
     Existing marks are kept, brought to the guide's form first (:func:`normalize_marks`).
-    A word split across elements is not marked. Returns the number of marks added."""
+    A word split across elements is not marked. ``verse_exceptions`` (by default the
+    reviewed list, :func:`verse_exceptions`) holds the exceptions of single verses, by
+    ``bible:`` URN. Returns the number of marks added."""
     exceptions = _compile(exceptions)
     normalize_marks(root)
     added = 0
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
-    for slot in list(_slots(root)):
+    for slot, scoped in list(_scoped(root, exceptions, verse_exceptions)):
         string = getattr(slot.element, slot.attribute)
-        spans = spans_for(slot, string, exceptions)
+        spans = spans_for(slot, string, scoped)
         if spans:
             _wrap(slot, spans)
             added += len(spans)
@@ -1117,6 +1261,16 @@ def mark_divine_names_in_text(xml: str, **kwargs) -> str:
     return transform_text(xml, transform)
 
 
+def mark_divine_names_in_file(path: Path, **kwargs) -> bool:
+    """:func:`mark_divine_names_in_text` on a file, in place; whether it changed."""
+    text = path.read_text(encoding="utf-8")
+    marked = mark_divine_names_in_text(text, **kwargs)
+    if marked == text:
+        return False
+    path.write_text(marked, encoding="utf-8")
+    return True
+
+
 @dataclass(frozen=True)
 class Finding:
     #: "unmarked", "pronoun", "prefix-inside", "untyped", "part-of-word" (a mark to
@@ -1128,13 +1282,18 @@ class Finding:
     type: str | None = None
 
 
-def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
+def check(
+    root,
+    *,
+    exceptions: Iterable[str | Pattern] = (),
+    verse_exceptions: Mapping[str, list[Pattern]] | None = None,
+) -> list[Finding]:
     """The names :func:`mark_divine_names` would mark, marks that hold a pronoun, marks
     :func:`normalize_marks` would change, and Yiddish ligatures in Hebrew and Aramaic
     text."""
     exceptions = _compile(exceptions)
     findings = []
-    for slot in _slots(root):
+    for slot, scoped in _scoped(root, exceptions, verse_exceptions):
         string = getattr(slot.element, slot.attribute)
         if slot.lang.lower().split("-")[0] in LIGATURE_FREE_LANGUAGES:
             for m in re.finditer(f"[{LIGATURES}]", string):
@@ -1147,7 +1306,7 @@ def check(root, *, exceptions: Iterable[str | Pattern] = ()) -> list[Finding]:
                         slot.element.sourceline,
                     )
                 )
-        for span in spans_for(slot, string, exceptions):
+        for span in spans_for(slot, string, scoped):
             context = string[max(0, span.start - 30) : span.end + 30].strip()
             findings.append(
                 Finding(
@@ -1218,11 +1377,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.write:
         changed = 0
         for path in _files(args.paths):
-            text = path.read_text(encoding="utf-8")
-            marked = mark_divine_names_in_text(text)
-            if marked != text:
-                path.write_text(marked, encoding="utf-8")
-                changed += 1
+            changed += mark_divine_names_in_file(path)
         print(f"{changed} files changed", file=sys.stderr)
         return 0
     total = 0

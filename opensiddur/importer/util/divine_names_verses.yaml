@@ -1,0 +1,584 @@
+# Names of God in single verses of Scripture: the decisions the shared marker
+# (divine_names.py) cannot make from the words alone (issue #391).
+#
+# Each verse, by its path in the bible: namespace, lists patterns in the marker's syntax
+# (consonants only; the starred word is the one decided). Without a type, the starred
+# word is not a name in that verse: other gods, judges, angels, a human, power, the
+# demonstrative "these". With type: interpretation it is marked, typed, because it is a
+# name on one traditional reading and not on another.
+#
+# The entries hold wherever the verse's milestone is, in the Tanakh projects and in
+# liturgy that quotes the verse. Candidates were found by comparing the Hebrew with JPS
+# 1917 and decided by Onkelos/Targum and Rashi, then the plain sense.
+
+genesis/3/5:
+  - pattern: "*אלהים* ידעי"
+    reason: "beings: \"ye shall be as God/gods\"; Rashi כמלאכים, Onkelos כרברבין"
+genesis/6/2:
+  - pattern: "*אלהים*"
+    reason: "judges: בני האלהים = sons of princes/judges (Onkelos בני רברביא, Rashi)"
+genesis/6/4:
+  - pattern: "*אלהים*"
+    reason: "judges: בני האלהים = sons of princes/judges (Onkelos בני רברביא, Rashi)"
+genesis/19/8:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = 'these' (demonstrative), not a name"
+genesis/19/25:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = 'these' (demonstrative), not a name"
+genesis/23/6:
+  - pattern: "*אלהים*"
+    type: interpretation
+    reason: "JPS 'mighty prince' (superlative); Onkelos 'a prince before the LORD'"
+genesis/26/3:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = 'these' (demonstrative), not a name"
+genesis/26/4:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = 'these' (demonstrative), not a name"
+genesis/30/8:
+  - pattern: "*אלהים*"
+    type: interpretation
+    reason: "JPS 'mighty wrestlings' (superlative); Onkelos: Rachel's prayer to God"
+genesis/31/29:
+  - pattern: "*אל*"
+    reason: "power: לְאֵל יָדִי = in the power of my hand"
+genesis/31/30:
+  - pattern: "*אלהי*"
+    reason: "gods: Laban's teraphim"
+genesis/31/32:
+  - pattern: "*אלהיך*"
+    reason: "gods: Laban's teraphim"
+genesis/31/53:
+  - pattern: "*אלהי* נחור"
+    reason: "gods: אֱלֹהֵי נָחוֹר is another god (Rashi)"
+  - pattern: "*אלהי* אביהם"
+    reason: "gods: אֱלֹהֵי אֲבִיהֶם is another god (Rashi)"
+genesis/33/10:
+  - pattern: "*אלהים*"
+    reason: "beings: \"as one sees the face of elohim\": Rashi = the (angelic) prince of Esau / a judge; Onkelos כמחזי אפי רברביא"
+exodus/4/16:
+  - pattern: "*אלהים*"
+    reason: "human: Moses as \"elohim\" to Aaron; Onkelos לרב"
+exodus/7/1:
+  - pattern: "*אלהים*"
+    reason: "human: Moses \"elohim\" to Pharaoh; Onkelos רב"
+exodus/9/28:
+  - pattern: "*אלהים*"
+    type: interpretation
+    reason: "JPS 'mighty thunderings' (superlative); Onkelos: thunder from before the LORD"
+exodus/21/6:
+  - pattern: "*אלהים*"
+    reason: "judges: bring him to the judges; Onkelos לקדם דיניא, Rashi לבית דין"
+exodus/22/7:
+  - pattern: "*אלהים*"
+    reason: "judges: come near unto the judges; Onkelos/Rashi דיינים"
+exodus/22/8:
+  - pattern: "*אלהים* יבא"
+    reason: "judges: the cause shall come before the judges; Onkelos/Rashi"
+  - pattern: "*אלהים* ישלם"
+    reason: "judges: he whom the judges condemn (plural verb ירשיען); Onkelos/Rashi"
+exodus/22/19:
+  - pattern: "*אלהים*"
+    reason: "gods: לָאֱלֹהִים = to idols (Onkelos לטעות עממיא); 'save unto the Lord only'"
+exodus/22/27:
+  - pattern: "*אלהים*"
+    type: interpretation
+    reason: "Onkelos (דיינא) and Rashi: judges; Sanhedrin 66a, Mekhilta: also the prohibition of cursing God"
+exodus/23/24:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+exodus/23/32:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+exodus/23/33:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+exodus/32/1:
+  - pattern: "*אלהים*"
+    reason: "gods: 'make us a god' - the calf"
+exodus/32/4:
+  - pattern: "*אלהיך*"
+    reason: "gods: the golden calf; JPS 'thy god'"
+exodus/32/8:
+  - pattern: "*אלהיך*"
+    reason: "gods: the golden calf; JPS 'thy god'"
+exodus/32/23:
+  - pattern: "*אלהים*"
+    reason: "gods: 'make us a god' - the calf"
+exodus/34/14:
+  - pattern: "תשתחוה *אל*"
+    reason: "gods: another god (MAM's large ר splits אחר, so the default exception does not see it)"
+exodus/34/15:
+  - pattern: "*אלהיהם* וזבחו"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+  - pattern: "*אלהיהם* וקרא"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+exodus/34/16:
+  - pattern: "*אלהיהן* והזנו"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+  - pattern: "בניך אחרי *אלהיהן*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+leviticus/18/27:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = \"these\" (demonstrative), not a name"
+numbers/3/24:
+  - pattern: "*אל*"
+    reason: "other: part of personal name Lael (לָאֵל)"
+numbers/25/2:
+  - pattern: "*אלהיהן* ויאכל"
+    reason: "gods: sacrifices of their (Moabite) gods"
+  - pattern: "וישתחוו *אלהיהן*"
+    reason: "gods: bowed down to their gods"
+deuteronomy/3/24:
+  - pattern: "*אל*"
+    reason: "gods: \"what god (מי אל) is there in heaven or on earth\" — any other deity, contrasted with God"
+deuteronomy/4/28:
+  - pattern: "*אלהים*"
+    reason: "gods: gods, work of men's hands"
+deuteronomy/4/42:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = demonstrative \"these (cities)\""
+deuteronomy/7/16:
+  - pattern: "*אלהיהם*"
+    reason: "gods: their (the nations') gods"
+deuteronomy/7/25:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+deuteronomy/12/2:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+deuteronomy/12/3:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+deuteronomy/12/30:
+  - pattern: "*אלהיהם* לאמר"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+  - pattern: "*אלהיהם* ואעשה"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+deuteronomy/12/31:
+  - pattern: "*אלהיהם* כי"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+  - pattern: "באש *אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+deuteronomy/13/8:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the peoples"
+deuteronomy/19/11:
+  - pattern: "*אל*"
+    reason: "other: הָאֵל = 'these' (demonstrative), not a name"
+deuteronomy/20/18:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign gods ('their gods'); JPS 'gods'"
+deuteronomy/28/32:
+  - pattern: "*אל*"
+    reason: "power: לְאֵל יָדֶךָ = power of thy hand"
+deuteronomy/29/25:
+  - pattern: "*אלהים*"
+    reason: "gods: 'gods that they knew not' (other gods)"
+deuteronomy/32/17:
+  - pattern: "*אלהים*"
+    reason: "gods: 'gods that they knew not'"
+  - pattern: "לא *אלה*"
+    reason: "gods: 'no-god' (לֹא אֱלֹהַּ), beside the demons"
+deuteronomy/32/21:
+  - pattern: "*אל*"
+    reason: "gods: בְלֹא אֵל = 'no-god', idol"
+deuteronomy/32/39:
+  - pattern: "*אלהים*"
+    reason: "gods: 'there is no god with Me' - generic/other gods; JPS lowercase"
+joshua/19/38:
+  - pattern: "*אל*"
+    reason: "other: part of place name Migdal-el"
+joshua/23/7:
+  - pattern: "*אלהיהם*"
+    reason: "gods: the nations' gods"
+joshua/24/14:
+  - pattern: "*אלהים*"
+    reason: "gods: gods the fathers served beyond the River"
+joshua/24/15:
+  - pattern: "*אלהים*"
+    reason: "gods: gods the fathers served"
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the Amorites"
+judges/2/3:
+  - pattern: "*אלהיהם*"
+    reason: "gods: the nations' gods"
+judges/3/6:
+  - pattern: "*אלהיהם*"
+    reason: "gods: the nations' gods"
+judges/5/8:
+  - pattern: "*אלהים*"
+    reason: "gods: \"they chose new gods\"; Rashi/Targum: Israel chose new idols"
+judges/6/10:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the Amorites"
+judges/6/31:
+  - pattern: "*אלהים*"
+    reason: "gods: Baal: \"if he be a god\""
+judges/8/33:
+  - pattern: "*אלהים*"
+    reason: "gods: Baal-berith as their god"
+judges/9/27:
+  - pattern: "בית *אלהיהם*"
+    reason: "gods: the house of their god (Baal-berith, 9:4); JPS 'their god'"
+judges/10/6:
+  - pattern: "*אלהי* ארם"
+    reason: "gods: gods of Aram"
+  - pattern: "*אלהי* צידון"
+    reason: "gods: gods of Zidon"
+  - pattern: "*אלהי* מואב"
+    reason: "gods: gods of Moab"
+  - pattern: "*אלהי* בני"
+    reason: "gods: gods of Ammon"
+  - pattern: "*אלהי* פלשתים"
+    reason: "gods: gods of the Philistines"
+judges/10/14:
+  - pattern: "*אלהים*"
+    reason: "gods: gods ye have chosen"
+judges/11/24:
+  - pattern: "*אלהיך*"
+    reason: "gods: Chemosh thy god"
+judges/16/23:
+  - pattern: "*אלהיהם*"
+    reason: "gods: Dagon"
+  - pattern: "*אלהינו*"
+    reason: "gods: Dagon, \"our god\" per Philistines"
+judges/16/24:
+  - pattern: "*אלהיהם*"
+    reason: "gods: Dagon"
+  - pattern: "*אלהינו*"
+    reason: "gods: Dagon"
+judges/18/24:
+  - pattern: "*אלהי*"
+    reason: "gods: Micah's idol"
+samuel_1/2/25:
+  - pattern: "*אלהים*"
+    reason: "judges: וּפִלְלוֹ אֱלֹהִים: the judge (Rashi, Targum דיינא)"
+samuel_1/5/7:
+  - pattern: "*אלהינו*"
+    reason: "gods: Dagon our god"
+samuel_1/6/5:
+  - pattern: "*אלהיכם*"
+    reason: "gods: the Philistines' gods"
+samuel_1/17/43:
+  - pattern: "*אלהיו*"
+    reason: "gods: the Philistine cursed David by his god(s)"
+samuel_1/28/13:
+  - pattern: "*אלהים*"
+    reason: "beings: apparition seen by the necromancer (JPS \"godlike being\"); Rashi: Samuel and an angel/\"great ones\""
+samuel_2/7/23:
+  - pattern: "*אלהיו*"
+    reason: "gods: \"a nation and its gods\" (Egypt's gods)"
+kings_1/11/2:
+  - pattern: "*אלהיהם*"
+    reason: "gods: foreign nations' gods"
+kings_1/11/5:
+  - pattern: "*אלהי*"
+    reason: "gods: Ashtoreth goddess of the Zidonians"
+kings_1/11/8:
+  - pattern: "*אלהיהן*"
+    reason: "gods: foreign wives' gods"
+kings_1/11/33:
+  - pattern: "*אלהי* צדנין"
+    reason: "gods: Ashtoreth"
+  - pattern: "*אלהי* מואב"
+    reason: "gods: Chemosh"
+  - pattern: "*אלהי* בני"
+    reason: "gods: Milcom"
+kings_1/12/28:
+  - pattern: "*אלהיך*"
+    reason: "gods: golden calves"
+kings_1/18/24:
+  - pattern: "*אלהיכם*"
+    reason: "gods: Baal, \"your god\""
+kings_1/18/25:
+  - pattern: "*אלהיכם*"
+    reason: "gods: Baal"
+kings_1/18/27:
+  - pattern: "*אלהים*"
+    reason: "gods: Baal mocked: \"he is a god\""
+kings_1/19/2:
+  - pattern: "*אלהים*"
+    reason: "gods: Jezebel's oath with plural verb יעשון: gods"
+kings_1/20/10:
+  - pattern: "*אלהים*"
+    reason: "gods: Ben-hadad's oath with plural verb יעשון: gods"
+kings_2/1/2:
+  - pattern: "*אלהי*"
+    reason: "gods: Baal-zebub god of Ekron"
+kings_2/1/3:
+  - pattern: "*אלהי*"
+    reason: "gods: Baal-zebub god of Ekron"
+kings_2/1/6:
+  - pattern: "*אלהי*"
+    reason: "gods: Baal-zebub god of Ekron"
+kings_2/1/16:
+  - pattern: "*אלהי*"
+    reason: "gods: Baal-zebub god of Ekron"
+kings_2/17/29:
+  - pattern: "*אלהיו*"
+    reason: "gods: each nation's gods"
+kings_2/17/31:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of Sepharvaim"
+kings_2/17/33:
+  - pattern: "*אלהיהם*"
+    reason: "gods: their own gods"
+kings_2/18/34:
+  - pattern: "*אלהי* חמת"
+    reason: "gods: gods of Hamath/Arpad"
+  - pattern: "*אלהי* ספרוים"
+    reason: "gods: gods of Sepharvaim"
+kings_2/18/35:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the countries"
+kings_2/19/18:
+  - pattern: "*אלהיהם*"
+    reason: "gods: nations' gods"
+  - pattern: "*אלהים*"
+    reason: "gods: \"they were no gods\""
+kings_2/19/37:
+  - pattern: "*אלהיו*"
+    reason: "gods: Nisroch his god"
+isaiah/21/9:
+  - pattern: "*אלהיה*"
+    reason: "gods: Babylon's gods"
+isaiah/36/19:
+  - pattern: "*אלהי* חמת"
+    reason: "gods: gods of Hamath/Arpad"
+  - pattern: "*אלהי* ספרוים"
+    reason: "gods: gods of Sepharvaim"
+isaiah/36/20:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of these countries"
+isaiah/37/19:
+  - pattern: "*אלהיהם*"
+    reason: "gods: the nations' gods"
+  - pattern: "*אלהים*"
+    reason: "gods: 'they were no gods'"
+isaiah/37/38:
+  - pattern: "*אלהיו*"
+    reason: "gods: Nisroch his god"
+isaiah/41/23:
+  - pattern: "*אלהים*"
+    reason: "gods: idols challenged to prove they are gods; JPS lowercase"
+isaiah/42/17:
+  - pattern: "*אלהינו*"
+    reason: "gods: said to molten images"
+isaiah/44/10:
+  - pattern: "*אל*"
+    reason: "gods: a fashioned idol"
+isaiah/44/15:
+  - pattern: "*אל*"
+    reason: "gods: idol made from wood"
+isaiah/44/17:
+  - pattern: "*אל*"
+    reason: "gods: idol made from wood"
+  - pattern: "*אלי*"
+    reason: "gods: \"thou art my god\" addressed to the idol"
+isaiah/46/6:
+  - pattern: "*אל*"
+    reason: "gods: goldsmith makes it a god"
+jeremiah/2/11:
+  - pattern: "*אלהים* והמה"
+    reason: "gods: nations' gods"
+  - pattern: "*אלהים* ועמי"
+    reason: "gods: \"which are no gods\""
+jeremiah/2/28:
+  - pattern: "*אלהיך* אשר"
+    reason: "gods: gods Judah made"
+  - pattern: "*אלהיך* יהודה"
+    reason: "gods: gods Judah made"
+jeremiah/5/7:
+  - pattern: "*אלהים*"
+    reason: "gods: \"sworn by no-gods\" (בלא אלהים)"
+jeremiah/11/12:
+  - pattern: "*אלהים*"
+    reason: "gods: gods to whom they offer"
+jeremiah/11/13:
+  - pattern: "*אלהיך*"
+    reason: "gods: Judah's idols"
+jeremiah/16/20:
+  - pattern: "*אלהים* והמה"
+    reason: "gods: man-made gods"
+  - pattern: "לא *אלהים*"
+    reason: "gods: \"they are no gods\""
+jeremiah/46/25:
+  - pattern: "*אלהיה*"
+    reason: "gods: Egypt's gods"
+jeremiah/48/35:
+  - pattern: "*אלהיו*"
+    reason: "gods: Moab's gods"
+ezekiel/28/2:
+  - pattern: "*אל* אני"
+    reason: "gods: prince of Tyre's boast 'I am a god'; JPS lowercase"
+ezekiel/40/48:
+  - pattern: "*אל*"
+    reason: "other: אֵל = post/pilaster of the porch (architectural term)"
+hosea/12/4:
+  - pattern: "*אלהים*"
+    reason: "beings: strove with the angel (Hos 12:5 וַיָּשַׂר אֶל מַלְאָךְ; Rashi); JPS 'godlike being'"
+hosea/14/4:
+  - pattern: "*אלהינו*"
+    reason: "gods: 'call the work of our hands our gods' - idols"
+amos/5/26:
+  - pattern: "*אלהיכם*"
+    reason: "gods: JPS \"the star of your god\": idol"
+jonah/1/5:
+  - pattern: "*אלהיו*"
+    reason: "gods: each mariner's own god"
+jonah/3/3:
+  - pattern: "*אלהים*"
+    type: interpretation
+    reason: "JPS 'exceeding great city' (superlative, Ibn Ezra, Radak); Targum 'before the LORD'"
+micah/2/1:
+  - pattern: "*אל*"
+    reason: "power: לְאֵל יָדָם, \"in the power of their hand\""
+micah/4/5:
+  - pattern: "*אלהיו*"
+    reason: "gods: each people in the name of its god"
+nahum/1/14:
+  - pattern: "*אלהיך*"
+    reason: "gods: house of thy (Assyrian) god, idols"
+zephaniah/2/11:
+  - pattern: "*אלהי*"
+    reason: "gods: all the gods of the earth"
+zechariah/12/8:
+  - pattern: "*אלהים*"
+    reason: "beings: \"as a godlike being\"; Targum כרברבין (like princes)"
+psalms/8/6:
+  - pattern: "*אלהים*"
+    reason: "beings: \"little lower than the angels\"; Rashi: ממלאכים"
+psalms/36/7:
+  - pattern: "*אל*"
+    reason: "superlative: הַרְרֵי אֵל, \"mighty mountains\""
+psalms/77/14:
+  - pattern: "*אל*"
+    reason: "gods: \"who is a great god like unto God?\" generic god (JPS lowercase); the God of Israel is the following כֵּאלֹהִים"
+psalms/80/11:
+  - pattern: "*אל*"
+    reason: "superlative: אַרְזֵי אֵל, \"mighty cedars\""
+psalms/86/8:
+  - pattern: "*אלהים*"
+    reason: "gods: \"none like Thee among the gods\""
+psalms/138/1:
+  - pattern: "*אלהים*"
+    reason: "judges: \"before the mighty\"; Targum קבל דייניא, Rashi: before the Sanhedrin/judges"
+proverbs/3/27:
+  - pattern: "*אל*"
+    reason: "power: לְאֵל יָדְךָ, \"in the power of thy hand\""
+ruth/1/15:
+  - pattern: "*אלהיה*"
+    reason: "gods: Orpah returned to her (Moabite) god"
+daniel/1/2:
+  - pattern: "*אלהיו* ואת"
+    reason: "gods: house of Nebuchadnezzar's god"
+  - pattern: "אוצר *אלהיו*"
+    reason: "gods: treasure-house of his god"
+daniel/3/14:
+  - pattern: "*אלהי*"
+    reason: "gods: Nebuchadnezzar's gods"
+daniel/3/15:
+  - pattern: "*אלה*"
+    reason: "gods: \"who is the god (מן הוא אלה)\" — generic deity, not naming God of Israel"
+daniel/3/28:
+  - pattern: "*אלה*"
+    reason: "gods: \"any god except their own God\" — other gods"
+daniel/3/29:
+  - pattern: "*אלה*"
+    reason: "gods: \"no other god\" (אלה אחרן)"
+daniel/4/5:
+  - pattern: "*אלהי*"
+    reason: "gods: \"according to the name of my god\" — Bel"
+daniel/5/4:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of gold, silver, etc."
+daniel/5/23:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of silver and gold"
+daniel/6/8:
+  - pattern: "*אלה*"
+    reason: "gods: \"any god or man\" — generic"
+daniel/6/13:
+  - pattern: "*אלה*"
+    reason: "gods: \"any god or man\" — generic"
+daniel/11/8:
+  - pattern: "*אלהיהם* עם"
+    reason: "gods: their gods, with their molten images; JPS 'their gods'"
+daniel/11/36:
+  - pattern: "*אל* ועל"
+    reason: "gods: \"above every god\" (כל אל)"
+daniel/11/37:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of his fathers (JPS lowercase)"
+  - pattern: "*אלוה*"
+    reason: "gods: \"any god\" (כל אלוה)"
+daniel/11/38:
+  - pattern: "*אלה*"
+    reason: "gods: god of strongholds"
+  - pattern: "*אלוה*"
+    reason: "gods: a god whom his fathers knew not"
+daniel/11/39:
+  - pattern: "*אלוה*"
+    reason: "gods: foreign god (אלוה נכר)"
+ezra/1/7:
+  - pattern: "*אלהיו*"
+    reason: "gods: Nebuchadnezzar's gods"
+nehemiah/5/5:
+  - pattern: "*אל*"
+    reason: "power: אֵין לְאֵל יָדֵנוּ, \"not in our power\""
+nehemiah/9/18:
+  - pattern: "*אלהיך*"
+    reason: "gods: the molten calf \"this is thy god\""
+chronicles_1/5/25:
+  - pattern: "*אלהי* עמי"
+    reason: "gods: gods of the peoples of the land"
+chronicles_1/10/10:
+  - pattern: "*אלהיהם*"
+    reason: "gods: house of their (Philistine) gods"
+chronicles_1/14/12:
+  - pattern: "*אלהיהם*"
+    reason: "gods: Philistine idols, burned"
+chronicles_1/20/8:
+  - pattern: "*אל*"
+    reason: "other: archaic demonstrative \"these\" (= אלה), not a name"
+chronicles_2/13/8:
+  - pattern: "*אלהים*"
+    reason: "gods: golden calves made \"for gods\""
+chronicles_2/13/9:
+  - pattern: "*אלהים*"
+    reason: "gods: \"לא אלהים\" — no-gods, idols"
+chronicles_2/25/14:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the children of Seir"
+  - pattern: "*אלהים*"
+    reason: "gods: set them up to be his gods"
+chronicles_2/25/15:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the people"
+chronicles_2/25/20:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of Edom"
+chronicles_2/28/23:
+  - pattern: "*אלהי* דרמשק"
+    reason: "gods: gods of Damascus"
+  - pattern: "*אלהי* מלכי"
+    reason: "gods: gods of the kings of Aram"
+chronicles_2/32/13:
+  - pattern: "*אלהי*"
+    reason: "gods: gods of the nations"
+chronicles_2/32/15:
+  - pattern: "*אלוה*"
+    reason: "gods: \"no god of any nation\" (כל אלוה כל גוי)"
+chronicles_2/32/17:
+  - pattern: "*אלהי* גוי"
+    reason: "gods: gods of the nations of the lands"
+  - pattern: "*אלהי* גויי"
+    reason: "gods: gods of the nations of the lands (spelled גויי in MAM)"
+chronicles_2/32/19:
+  - pattern: "*אלהי* עמי"
+    reason: "gods: gods of the peoples, work of men's hands"
+chronicles_2/32/21:
+  - pattern: "*אלהיו*"
+    reason: "gods: house of Sennacherib's god"
