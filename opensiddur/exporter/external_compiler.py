@@ -309,10 +309,25 @@ class ExternalCompilerProcessor(CompilerProcessor):
             return False
         start_unit = self.start_element.get("unit")
         containers = UNIT_CONTAINED_BY.get(start_unit, frozenset())
+        if element.get("unit") not in containers or (element.tail or "").strip():
+            return False
         following = element.getnext()
-        while following is not None and not isinstance(following.tag, str):
-            following = following.getnext()  # a comment between the two hides nothing
-        return element.get("unit") in containers and following is self.start_element
+        while following is not None:
+            if not isinstance(following.tag, str):
+                if (following.tail or "").strip():
+                    return False
+                following = following.getnext()
+                continue
+            if following is self.start_element:
+                return True
+            # Hoisting can leave the containing stanza marker just before the
+            # first line, with the range opener at that line's first position.
+            # Follow only the start's own empty ancestor entry chain; never
+            # step over earlier words, verse markers or unrelated elements.
+            if following not in self.start_ancestors or (following.text or "").strip():
+                return False
+            following = next(iter(following), None)
+        return False
 
     # ── Marker-mode helpers ─────────────────────────────────────────────────
 

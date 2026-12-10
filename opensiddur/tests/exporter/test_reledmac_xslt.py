@@ -5749,6 +5749,26 @@ class TestInlineRoles(unittest.TestCase):
             outputs.append(body)
         self.assertEqual(outputs[0], outputs[1])
 
+    def test_speaker_wrapped_source_group_keeps_its_boundary_before_quote(self):
+        bodies = []
+        for source_group in (True, False):
+            source = "<tei:l>Response words.</tei:l>"
+            if source_group:
+                source = "<tei:lg>" + source + "</tei:lg>"
+            else:
+                source = '<tei:milestone unit="prayer-part"/>' + source
+            body = self._body(
+                '<tei:lg><tei:l><tei:note type="description">Congregation:</tei:note>'
+                '<tei:seg ana="urn:x-opensiddur:instruction:role/congregation">'
+                '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+                + source
+                + "</p:transclude></tei:seg></tei:l>"
+                '<tei:l><tei:note type="description">Reader:</tei:note>Quote words.</tei:l></tei:lg>'
+            )
+            self.assertEqual(body.count(r"\pstart"), 2)
+            bodies.append(body)
+        self.assertEqual(bodies[0], bodies[1])
+
     def test_partial_or_mixed_source_lines_do_not_gain_row_paragraphs(self):
         start = '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
         cases = [
