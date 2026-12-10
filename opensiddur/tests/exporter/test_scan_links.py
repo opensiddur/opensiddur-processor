@@ -1030,3 +1030,34 @@ class TestFixedPageSequence(unittest.TestCase):
         self.assertEqual(lanes[0], lanes[2])
         self.assertNotEqual(lanes[0], lanes[1])
         self.assertNotEqual(lanes[0], lanes[3])
+
+
+class TestInlineFirstWordDeduplication(unittest.TestCase):
+    def test_nested_opening_breaks_keep_authored_order_and_following_edition(self):
+        j = "http://jewishliturgy.org/ns/jlptei/2"
+        for first_word in (
+            "אדון",
+            f'<j:divineName xmlns:j="{j}">אדון</j:divineName>',
+            '<tei:hi rend="bold">אדון</tei:hi>',
+        ):
+            with self.subTest(first_word=first_word):
+                page = ' facs="https://scan.example/leaf9" n="4"'
+                body = (
+                    '<p:transclude type="external" p:project="he"><tei:div>'
+                    f"<tei:pb{page}/><tei:head>Shacharit</tei:head>"
+                    '<p:transclude type="external" p:project="he"><tei:div>'
+                    f'<tei:pb ed="1965"{page}/><tei:lg><tei:l>'
+                    f'<tei:milestone unit="stanza"/><tei:pb ed="1965"{page}/>'
+                    f'{first_word} עולם</tei:l><tei:l><tei:pb ed="1965"{page}/>לְעֵת נַעֲשָׂה</tei:l></tei:lg>'
+                    "</tei:div></p:transclude></tei:div></p:transclude>"
+                )
+                root = _tree(body)
+                mark_scan_links(root)
+                self.assertEqual(_linked(root), ["4"])
+                self.assertEqual(len(list(root.iter(TEI + "pb"))), 4)
+                first_line = next(root.iter(TEI + "l"))
+                editions = [n.get("ed") for n in first_line if n.tag == TEI + "pb"]
+                self.assertEqual(editions[-1], "1965")
+                if first_word != "אדון":
+                    self.assertEqual(editions, [None, "1965", "1965"])
+                self.assertEqual("".join(root.itertext()), "Shacharitאדון עולםלְעֵת נַעֲשָׂה")
