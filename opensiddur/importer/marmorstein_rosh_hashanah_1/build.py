@@ -259,7 +259,12 @@ def rubric_source_pages(rubric):
         or len(pages) < 2
         or any(
             rubric.get(key)
-            for key in ("language_spans", "abbreviations", "uncertain_characters", "numbers")
+            for key in (
+                "language_spans",
+                "abbreviations",
+                "uncertain_characters",
+                "numbers",
+            )
         )
     ):
         raise ValueError(
@@ -308,7 +313,9 @@ def rubric_words(parent, rubric, lang, *, documentary_pages=False):
     text = rubric["text"]
     if "source_pages" in rubric:
         if rubric.get("numbers"):
-            raise ValueError("Source numbers cannot overlap source-page interpretations")
+            raise ValueError(
+                "Source numbers cannot overlap source-page interpretations"
+            )
         if not documentary_pages:
             raise ValueError(
                 "Source-page pagination is supported only for documentary-order instructions"
