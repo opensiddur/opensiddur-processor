@@ -216,6 +216,8 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "ברכות",
         "מזמורים",
         "חרוזים",
+        "תנועות",
+        "אבנים",
         "בתים",
         "טורים",
         "סימנים",
@@ -466,6 +468,8 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "כל *אלהים*",
     "כל *האלהים*",
     "אלהי *האלהים*",
+    "אלהי *אלהים*",
+    "אין כמוך *באלהים*",
     "*באלהיהם*",
     "*ובאלהיהם*",
     "השמש *אלהיהם*",
@@ -483,6 +487,9 @@ HEBREW_EPITHETS: tuple[str, ...] = (
     "*הקדוש ברוך הוא*",
     "*רבונו של עולם*",
     "*רבון העולמים*",
+    "*רבון העולם*",
+    "*רבון כל המעשים*",
+    "*אדון כל הנשמות*",
     "*רבון כל העולמים*",
     "ברוך *המקום*",
     "*המקום* ברוך הוא",
@@ -626,10 +633,11 @@ def _is_number(words: list[Word], i: int) -> bool:
 #: English names, case-sensitive (lowercase "god" and "lord" are not the name). The article
 #: of "the Almighty", "the Eternal" and "the Holy One" stays outside.
 _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
-    (r"Holy One,? [Bb]lessed (?:be|is) He", None),
-    (r"(?<=\b[Tt]he )Holy One\b", None),
-    (r"Master of the [Uu]niverse\b", None),
-    (r"Master of the [Ww]orlds?\b", None),
+    (r"Holy\s+One,?\s+[Bb]lessed\s+(?:be|is)\s+He", None),
+    (r"\bHoly\s+One\b", None),
+    (r"Master\s+of\s+the\s+[Uu]niverse\b", None),
+    (r"Master\s+of\s+(?:the\s+)?[Ww]orlds?\b", None),
+    (r"Master\s+of\s+(?:all\s+souls|might|wonders)\b", None),
     (r"Ribbono [Ss]hel [Oo]lam", None),
     (r"[Hh]a-?[Kk]adosh,? [Bb]aru(?:ch|kh) [Hh]u", None),
     (r"(?<=\b[Tt]he )Omnipresent\b", None),
@@ -646,6 +654,29 @@ _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"\bAdon(?:ai|oy)\b", None),
     (r"\bElohim\b", None),
     (r"\b(?:El )?Shadd?ai\b", None),
+    (r"(?:(?<=\bthe )|(?<=\bThe ))Cause\b", None),
+    ("(?:(?<=\\bour )|(?<=\\bOur )|(?<=\\bmy )|(?<=\\bMy )|(?<=\\bO ))Rock\\b", None),
+    (
+        "\\bRock(?=\\s+of\\s+(?:(?:my|our)\\s+(?:salvation|life|fortress)|the\\s+worlds|Jacob|Israel|Ages|eternit(?:y|ies)|all\\s+eternity)\\b)",
+        None,
+    ),
+    ("\\bRock(?=\\s+(?:who\\s+is\\s+perfect|whose\\s+work\\s+is\\s+perfect)\\b)", None),
+    ("\\bRock(?=\\s+is\\s+righteous\\s+and\\s+abundant\\s+in\\s+deeds\\b)", None),
+    ("\\bRock(?=\\s+knows\\s+those\\s+who\\s+trust\\s+in\\s+Him\\b)", None),
+    ("\\bRock(?=\\s+has\\s+clothed\\s+the\\s+creatures\\b)", None),
+    ("(?<=\\bwill of the )Rock\\b", None),
+    ("(?<=\\bserve their )Rock(?=,\\s+call\\s+their\\s+Creator\\b)", None),
+    ("(?<=\\bconfess his sins and those of his tribe before the )Rock\\b", None),
+    ("(?<=\\bkindnesses of the eternal )Rock\\b", None),
+    (
+        r"(?:(?<=\btheir )|(?<=\bour )|(?<=\bOur )|(?<=\bhis )|(?<=\bmy )|(?<=\bMy )|(?<=\bthe )|(?<=\bThe ))Creator\b",
+        None,
+    ),
+    (
+        r"\bCreator(?=\s+of\s+(?:dawn|the\s+beginning|the\s+great\s+lights|all|holy\s+beings)\b)",
+        None,
+    ),
+    (r"(?:(?<=\bhis )|(?<=\bmy )|(?<=\bMy )|(?<=\bits ))Maker\b", None),
     (r"\bYH[VW]H\b", None),
 )
 _ENGLISH = re.compile(
@@ -663,11 +694,24 @@ PRONOUNS = frozenset(
 )
 
 
-def english_spans(text: str) -> list[Span]:
+def english_spans(text: str, *, before: str = "", after: str = "") -> list[Span]:
     spans = []
-    for m in _ENGLISH.finditer(text):
+    context = before + text + after
+    # A source line wrap is whitespace, including in a lookbehind such as "our Rock".
+    # Keep an exact map so the marked span retains every original character.
+    letters, offsets = [], []
+    for index, character in enumerate(context):
+        normalized = " " if character.isspace() else character
+        if normalized == " " and letters and letters[-1] == " ":
+            continue
+        letters.append(normalized)
+        offsets.append(index)
+    for m in _ENGLISH.finditer("".join(letters)):
+        start, end = offsets[m.start()], offsets[m.end() - 1] + 1
+        if start < len(before) or end > len(before) + len(text):
+            continue
         typ = _ENGLISH_NAMES[int(m.lastgroup[1:])][1]
-        spans.append(Span(m.start(), m.end(), typ))
+        spans.append(Span(start - len(before), end - len(before), typ))
     return spans
 
 
@@ -998,7 +1042,9 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
                 )
             ]
     if lang.startswith("en"):
-        spans += english_spans(string)
+        spans += english_spans(
+            string, before=_context_before(slot), after=_context_after(slot)
+        )
     spans.sort(key=lambda s: s.start)
     kept: list[Span] = []
     for span in spans:

@@ -604,6 +604,23 @@ visible letters. Identify actual Divine Name tokens, inspect surrounding words
 and legitimate attached prefixes, and review every generated `j:divineName`.
 Exact-text comparison alone cannot catch this error.
 
+Use the current “Special inline tags” instructions in `schema/JLPTEI-3.md` and
+`opensiddur/importer/util/divine_names.py` for every batch, including regenerated
+older material. Mark all names of the God of Israel in each language; keep
+attached prefixes outside, suffixes inside, and use `type="circumlocution"` for
+substitute spellings. Leave pronouns, other gods, human judges, document titles,
+and numerical abbreviations unmarked. Encode decided letter-numbers as
+`tei:num/@value`; do not rely on the marker’s fallback vocabulary.
+
+Review contextual epithets independently. Acrostic graphemes must not divide a
+name into unmarked fragments: identify the whole name with the shared marker
+before inserting the acrostic markup. Verify both the name and the acrostic
+survive regeneration and transclusion. Run the shared name checker, then review
+semantic exceptions; zero automatic findings alone is not semantic acceptance.
+When upstream normalization changes accepted files, retain the earlier receipts
+and add a hash-bound convention amendment proving source words, points, page
+provenance, identities and conditions are preserved.
+
 ### Small Rashi-script glyphs
 
 Inspect the complete letterform and surrounding type before treating a detached

@@ -5721,6 +5721,55 @@ class TestInlineRoles(unittest.TestCase):
         </tei:TEI>""")
         return out.split("\\begin{document}")[1]
 
+    def test_complete_transcluded_line_rows_keep_cues_and_note_attachments(self):
+        outputs = []
+        for source_group in (True, False):
+            rows = []
+            for role, text in [
+                ("Congregation:", "First line."),
+                ("Reader:", "Second line."),
+            ]:
+                source = f"<tei:l>{text}<tei:note>Attached note.</tei:note></tei:l>"
+                if source_group:
+                    source = "<tei:lg>" + source + "</tei:lg>"
+                else:
+                    source = '<tei:milestone unit="stanza"/>' + source
+                rows.append(
+                    f'<tei:l><tei:note type="description">{role}</tei:note>'
+                    '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+                    + source
+                    + "</p:transclude></tei:l>"
+                )
+            body = self._body("<tei:lg>" + "".join(rows) + "</tei:lg>")
+            self.assertEqual(body.count(r"\pstart"), 2)
+            self.assertEqual(body.count(r"\pend"), 2)
+            self.assertNotIn(r"\leavevmode\\{}", body)
+            self.assertEqual(body.count("Attached note."), 2)
+            self.assertLess(body.index("First line."), body.index("Second line."))
+            outputs.append(body)
+        self.assertEqual(outputs[0], outputs[1])
+
+    def test_partial_or_mixed_source_lines_do_not_gain_row_paragraphs(self):
+        start = '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+        cases = [
+            start
+            + '<tei:l>Words.</tei:l></p:transclude><p:transclude xmlns:p="http://jewishliturgy.org/ns/processing">More.</p:transclude>',
+            start + "<tei:l>Words.</tei:l><tei:l>More.</tei:l></p:transclude>",
+            start + "Prefix <tei:l>Words.</tei:l></p:transclude>",
+            start + "<tei:l>Words.</tei:l><tei:seg>Suffix.</tei:seg></p:transclude>",
+            start
+            + '<tei:l p:part="first" xmlns:p="http://jewishliturgy.org/ns/processing">Words.</tei:l></p:transclude>',
+            start.replace('type="external"', 'type="inline"')
+            + "<tei:l>Words.</tei:l></p:transclude>",
+        ]
+        for source in cases:
+            with self.subTest(source=source):
+                body = self._body(
+                    "<tei:lg><tei:l>" + source + "</tei:l><tei:l>Next.</tei:l></tei:lg>"
+                )
+                self.assertEqual(body.count(r"\pstart"), 1)
+                self.assertEqual(body.count(r"\pend"), 1)
+
     def test_a_poetry_line_is_set_in_its_role(self):
         body = self._body(
             "<tei:lg><tei:l>first line</tei:l><tei:l>second</tei:l></tei:lg>"

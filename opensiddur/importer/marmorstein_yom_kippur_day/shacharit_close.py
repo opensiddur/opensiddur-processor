@@ -23,6 +23,7 @@ from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
     source_witness as base_source,
 )
 from opensiddur.importer.scan.authoring import _insert_at, element
+from opensiddur.importer.util.divine_names import mark_divine_names
 from opensiddur.importer.util.internet_archive import page_image_url
 
 T = "{http://www.tei-c.org/ns/1.0}"
@@ -56,6 +57,35 @@ def structured_fragment(parent, text, events, lang, prefix):
             )
         items.append((start, end, index, e))
 
+    # Identify whole names before acrostic markup divides their graphemes.
+    # The shared marker decides names; these events only preserve its result
+    # while rendering the independently reviewed source interpretations.
+    if any(e["kind"] == "acrostic" for e in events):
+        scratch = etree.Element(
+            T + "p", attrib={"{http://www.w3.org/XML/1998/namespace}lang": lang}
+        )
+        scratch.text = text
+        mark_divine_names(scratch)
+        offset = len(scratch.text or "")
+        for name in scratch:
+            printed = "".join(name.itertext())
+            end = offset + len(printed)
+            crosses = any(
+                (lo < offset < hi < end) or (offset < lo < end < hi)
+                for lo, hi, _, event in items
+                if event["kind"] != "acrostic"
+            )
+            if not crosses:
+                items.append(
+                    (
+                        offset,
+                        end,
+                        len(items),
+                        {"kind": "divine-name", "type": name.get("type")},
+                    )
+                )
+            offset = end + len(name.tail or "")
+
     def render(destination, a, z, active):
         children = []
         for v in sorted(active, key=lambda v: (v[0], -v[1])):
@@ -70,6 +100,11 @@ def structured_fragment(parent, text, events, lang, prefix):
             nested = [v for v in active if lo <= v[0] and v[1] <= hi and v[2] != index]
             if e["kind"] == "acrostic":
                 mark = element(destination, "seg", type="acrostic")
+                render(mark, lo, hi, nested)
+            elif e["kind"] == "divine-name":
+                mark = element(destination, "j:divineName")
+                if e.get("type"):
+                    mark.set("type", e["type"])
                 render(mark, lo, hi, nested)
             elif e["kind"] == "quote":
                 target = e["source_reference"]

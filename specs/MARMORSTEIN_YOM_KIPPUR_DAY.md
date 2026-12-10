@@ -315,3 +315,22 @@ There are268 source blocks,87 reusable units,968 source parts and528 documentary
 Frankfurt alternatives remain complete chains, Ki Anu responses follow horizontal call/response order, and the two penalty orders rejoin one full refrain. Six optional-word settings reuse existing identities; Shabbat and regional controls are checked in true, false and undecided states. The abbreviated short-Selichot notice is preserved without guessing an unprinted omission extent.
 
 All189 importer tests and210 subtests pass, with302 runtime assertions,48 standalone canonical/projection probes and320 actual HTML conditional checks. Final174-page Hebrew and400-page parallel PDFs and desktop/mobile HTML are independently approved; the prior150/353 PDF pages remain pixel-identical. A late signed-variant separator before a colon was removed without changing source words or points and the affected output was freshly reviewed. Acceptance records bind exact inputs, artifacts and review hashes.
+
+
+## Divine Name conventions after the upstream merge
+
+The current instructions in `schema/JLPTEI-3.md` govern every later batch and
+regeneration. All 1,724 documentary files through physical scan 485 are rebuilt
+with the shared Divine Name marker: 4,944 marked names, with prefixes outside and
+substitute spellings typed as circumlocutions. Three numerical abbreviations
+are explicit `tei:num` values, and the four reviewed other-god references remain
+unmarked. Independent semantic review verifies all 145 reviewed epithets and all
+3,532 acrostic segments. No source words, points, source-page links, canonical
+identities or conditional structures change. Upstream whole-block milestone
+hoisting is retained, with documentary source-line rows preserving their cues
+and attachments in PDF and their nested-line indentation in HTML.
+
+Earlier acceptance receipts remain historical evidence. The hash-bound current
+convention amendment is
+`sources/marmorstein_yom_kippur_day/conventions/divine_names_2026_12_09/amendment.json`.
+This normalization does not advance coverage: 485/703 accepted, next 486.
