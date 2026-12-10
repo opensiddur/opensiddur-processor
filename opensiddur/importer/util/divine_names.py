@@ -21,9 +21,11 @@ Words that look like names in a context that makes them something else are liste
 *exceptions*: phrases in which the word the pattern stars (``*אלהים* אחרים``) is not a name.
 :data:`DEFAULT_EXCEPTIONS` covers other gods in liturgical phrasing; a project adds its own
 reviewed list through ``exceptions``. Exceptions that belong to one verse of Scripture (a
-verse where ``אֱלֹהִים`` are judges) are listed by verse in ``divine_names_verses.yaml``, and
-apply to the text inside that verse's milestone and to the notes on it, in the Tanakh
-projects and in any liturgy that quotes the verse with its milestones.
+verse where ``אֱלֹהִים`` are judges) are listed by verse in ``divine_names_verses.yaml``. They
+are for editions of Scripture, which have no reading of their own: the Tanakh importers pass
+them in (``verse_exceptions=verse_exceptions()``), and they then apply to the text inside the
+verse's milestone and to the notes on it. A translated liturgical edition is decided by its
+own translation instead: a word its translator renders as God is a name there.
 
 ``python -m opensiddur.importer.util.divine_names <project directory|file>...`` lists the
 unmarked candidates, the marked pronouns, the marks to normalize and the Yiddish ligatures
@@ -477,6 +479,11 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "עשה *אל*",
     "יפתח *אל*",
     "*אל* פארן",
+    # "Mighty mountains" (Psalms 36:7) in every translated edition: Birnbaum, Marmorstein,
+    # Metsudah, Asher.
+    "הררי *אל*",
+    # Micah 4:5: "all the peoples walk each in the name of its god".
+    "איש בשם *אלהיו*",
     # Aleinu: "and pray to a god that cannot save".
     "*אל* לא יושיע",
     # Psalm 82:1, 6: human judges, "godlike beings", not God.
@@ -1217,7 +1224,7 @@ def _scoped(
 ) -> Iterator[tuple[Slot, list[Pattern]]]:
     """Every slot of ``root`` with the exceptions that hold in it: ``exceptions`` and
     those of its verse."""
-    by_verse = verse_exceptions() if by_verse is None else by_verse
+    by_verse = by_verse or {}
     verses = _verses(root) if by_verse else {}
     for slot in list(_slots(root)):
         verse = verses.get((slot.element, slot.attribute), "")
@@ -1233,9 +1240,9 @@ def mark_divine_names(
     """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
     Existing marks are kept, brought to the guide's form first (:func:`normalize_marks`).
-    A word split across elements is not marked. ``verse_exceptions`` (by default the
-    reviewed list, :func:`verse_exceptions`) holds the exceptions of single verses, by
-    ``bible:`` URN. Returns the number of marks added."""
+    A word split across elements is not marked. ``verse_exceptions`` holds the exceptions
+    of single verses, by ``bible:`` URN: an edition of Scripture passes the reviewed list,
+    :func:`verse_exceptions`. Returns the number of marks added."""
     exceptions = _compile(exceptions)
     normalize_marks(root)
     added = 0
@@ -1368,21 +1375,28 @@ def main(argv: list[str] | None = None) -> int:
         "--summary", action="store_true", help="only count findings per file"
     )
     parser.add_argument(
+        "--scripture",
+        action="store_true",
+        help="apply the reviewed decisions for single verses (divine_names_verses.yaml), "
+        "as the Tanakh importers do",
+    )
+    parser.add_argument(
         "--write",
         action="store_true",
         help="mark the names in place instead of listing them, for files no importer "
         "can regenerate (a file with nothing to change is left byte for byte)",
     )
     args = parser.parse_args(argv)
+    by_verse = verse_exceptions() if args.scripture else None
     if args.write:
         changed = 0
         for path in _files(args.paths):
-            changed += mark_divine_names_in_file(path)
+            changed += mark_divine_names_in_file(path, verse_exceptions=by_verse)
         print(f"{changed} files changed", file=sys.stderr)
         return 0
     total = 0
     for path in _files(args.paths):
-        findings = check(etree.parse(str(path)).getroot())
+        findings = check(etree.parse(str(path)).getroot(), verse_exceptions=by_verse)
         total += len(findings)
         if not findings:
             continue

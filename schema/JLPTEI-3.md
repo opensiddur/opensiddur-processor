@@ -856,13 +856,15 @@ printed form of the Tetragrammaton and takes no `@type`.
 <j:divineName type="circumlocution">אֱלֹקֵינוּ</j:divineName>
 ```
 
-A word that is a name on one traditional reading of its verse and not on another is marked with
-`type="interpretation"`: `קֹלֹת אֱלֹהִים` (Exodus 9:28) is thunder from before God for Onkelos and "mighty
+Whether such a word is a name is decided by the edition. A translated edition decides by its own translation:
+where Birnbaum renders `אֵין כָּמוֹךָ בָאֱלֹהִים` (Psalms 86:8) "There is no God like thee", the word is a name in
+Birnbaum, and where every translated edition renders `הַרְרֵי אֵל` "mighty mountains", it is not. An edition of
+Scripture has no reading of its own, so a word that is a name on one traditional reading of its verse and not on
+another is marked there with `type="interpretation"`: `קֹלֹת אֱלֹהִים` (Exodus 9:28) is thunder from before God for Onkelos and "mighty
 thunderings" for JPS; `אֱלֹהִים לֹא תְקַלֵּל` (Exodus 22:27) is judges for Onkelos and Rashi, and God for the
-Talmud. Where every reading agrees on what a word in Scripture means, the marker follows it. The decisions for
-single verses are listed, with their reasons, in `opensiddur/importer/util/divine_names_verses.yaml`. The marker
-applies them to any text inside that verse's `bible:` verse milestone, and to a note on it; it does not remove a
-mark that is already there.
+Talmud. The decisions for single verses of the Tanakh are listed, with their reasons, in
+`opensiddur/importer/util/divine_names_verses.yaml`. The Tanakh importers apply them to the text inside each verse's
+`bible:` milestone and to the notes on it; liturgy that quotes a verse follows its own translation instead.
 
 ```xml
 קֹלֹת <j:divineName type="interpretation">אֱלֹהִים</j:divineName>

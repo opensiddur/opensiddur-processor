@@ -646,6 +646,13 @@ class TestVerseExceptions(unittest.TestCase):
             "וֵ<j:divineName>אלֹהִים</j:divineName></tei:p>",
         )
 
+    def test_liturgy_gets_no_verse_exceptions_by_default(self):
+        # A translated edition decides by its translation, not by the Tanakh's list.
+        root = document(
+            f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים</tei:p>'
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+
     def test_check_knows_the_verse_exceptions(self):
         root = document(
             f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים</tei:p>'
@@ -690,6 +697,14 @@ class TestCharactersInsideWords(unittest.TestCase):
 
     def test_hataf_segol_relative_prefix(self):
         self.assertEqual(names("שֱׁיְהֹוָה"), [("יְהֹוָה", None)])
+
+    def test_mighty_mountains_and_the_gods_of_the_peoples(self):
+        self.assertEqual(names("צִדְקָתְךָ כְּהַרְרֵי־אֵל"), [])
+        self.assertEqual(names("רַבּוּ מֵהַרְרֵי אֵל"), [])
+        self.assertEqual(
+            names("יֵלְכוּ אִישׁ בְּשֵׁם אֱלֹהָיו וַאֲנַחְנוּ נֵלֵךְ בְּשֵׁם יְיָ אֱלֹהֵינוּ"),
+            [("יְיָ", None), ("אֱלֹהֵינוּ", None)],
+        )
 
     def test_zurishaddai_is_a_man(self):
         self.assertEqual(names("בֶּן צוּרִי־שַׁדָּי"), [])
