@@ -12,6 +12,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from opensiddur.importer.util.block_milestones import hoist_block_milestones_in_text
+from opensiddur.importer.util.divine_names import mark_divine_names_in_text
 from opensiddur.importer.util.prettify import prettify_xml
 from opensiddur.importer.util.validation import (
     relaxng_validate_files,
@@ -74,15 +75,20 @@ def validate_and_write(
     *,
     keep_blank_text: bool = False,
     keep_blank_text_in: Collection[str] = (),
+    divine_names: bool = False,
 ) -> Path:
     """Validate, then write. See :func:`prettify_xml` for ``keep_blank_text`` and
-    ``keep_blank_text_in``. The file written is exactly the text validated."""
+    ``keep_blank_text_in``. With ``divine_names``, every name of God is marked by the shared
+    marker, after formatting: formatting drops whitespace-only text, which would join two
+    names that are all an element holds. The file written is exactly the text validated."""
     out_path = project_dir / f"{file_name}.xml"
     pretty_xml = _pretty(
         tei_content,
         keep_blank_text=keep_blank_text,
         keep_blank_text_in=keep_blank_text_in,
     )
+    if divine_names:
+        pretty_xml = mark_divine_names_in_text(pretty_xml)
     is_valid, errors = validate(pretty_xml)
     if not is_valid:
         raise RuntimeError(f"JLPTEI validation failed for {file_name}: {errors}")
