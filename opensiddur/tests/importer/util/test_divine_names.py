@@ -297,6 +297,32 @@ class TestEnglishNames(unittest.TestCase):
             "<tei:p>Sing Yah Ribbon: <j:divineName>Yah</j:divineName> is His Name</tei:p>",
         )
 
+    def test_adjective_almighty_and_compounds(self):
+        self.assertEqual(english("Thy Almighty care"), [])
+        self.assertEqual(english("the Almighty"), [("Almighty", None)])
+        self.assertEqual(english("God-fearing and God-like"), [])
+        self.assertEqual(
+            english("Hallelu-Yah, Adonai-nissi, Lord-God"),
+            [("Yah", None), ("Adonai", None), ("Lord", None), ("God", None)],
+        )
+        self.assertEqual(english("G-d"), [("G-d", "circumlocution")])
+
+    def test_men_called_lord_and_an_idol(self):
+        for text in (
+            "our Lord the Emperor",
+            "our Lord the King",
+            "Alfred, Lord Tennyson",
+            "the Lord Protector",
+            "pray to a God who cannot save",
+        ):
+            root = document(f"<tei:p>{text}</tei:p>", "en")
+            self.assertEqual(mark_divine_names(root), 0, text)
+
+    def test_a_marked_compound_is_part_of_a_word(self):
+        root = document("<tei:p><j:divineName>God</j:divineName>-fearing</tei:p>", "en")
+        normalize_marks(root)
+        self.assertEqual(body_xml(root), "<tei:p>God-fearing</tei:p>")
+
     def test_ashkenazi_and_exceptions_in_english(self):
         root = document(
             "<tei:p>the sons of Hashem the Gizonite; Hashem is One</tei:p>", "en"
@@ -713,6 +739,14 @@ class TestCharactersInsideWords(unittest.TestCase):
             names("יֵלְכוּ אִישׁ בְּשֵׁם אֱלֹהָיו וַאֲנַחְנוּ נֵלֵךְ בְּשֵׁם יְיָ אֱלֹהֵינוּ"),
             [("יְיָ", None), ("אֱלֹהֵינוּ", None)],
         )
+
+    def test_dates_are_numbers(self):
+        self.assertEqual(names("ד׳ אייר"), [])
+        self.assertEqual(names("ה׳ סיון"), [])
+
+    def test_hebrew_script_of_other_languages(self):
+        root = document('<tei:p xml:lang="gug-Hebr">װֵייִ</tei:p>')
+        self.assertEqual(mark_divine_names(root), 0)
 
     def test_haggadah_epithets(self):
         self.assertEqual(names("טוֹבוֹת לַמָּקוֹם עָלֵינוּ"), [("מָּקוֹם", None)])

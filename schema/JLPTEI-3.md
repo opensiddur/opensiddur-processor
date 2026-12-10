@@ -831,7 +831,7 @@ It is **not** used for:
 * a letter of an acronym, such as the `י` of `בא״י` (`בָּרוּךְ אַתָּה יְיָ`). When the acronym is encoded as a
   `tei:choice`, the name is marked in its `tei:expan`. A name written out in full inside an abbreviated passage
   (`<tei:abbr>(O Lord, &c.)</tei:abbr>`) is still marked;
-* part of a word: never `וְ<j:divineName>יַי</j:divineName>ִן` ("and wine").
+* part of a word: never `וְ<j:divineName>יַי</j:divineName>ִן` ("and wine"), nor the "God" of "God-fearing".
 
 A prefix letter stays **outside** the element, and the element holds the name with its suffixes. Prefixes are
 the same whether or not the text is pointed: `ליי`, `ביי`, `לַייָ`.

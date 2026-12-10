@@ -8,7 +8,7 @@ file.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 from opensiddur.importer.util.block_milestones import hoist_block_milestones_in_text
@@ -102,10 +102,14 @@ def validate_and_write_all(
     keep_blank_text: bool = False,
     keep_blank_text_in: Collection[str] = (),
     make_directories: bool = False,
+    after_formatting: Callable[[str], str] | None = None,
 ) -> list[Path]:
     """:func:`validate_and_write` for several ``(project_dir, file_name, tei_content)`` at once,
     with one RelaxNG run for all of them. Nothing is written unless every document is valid;
-    ``make_directories`` then creates the project directories that do not exist yet."""
+    ``make_directories`` then creates the project directories that do not exist yet.
+    ``after_formatting`` changes each formatted document before it is validated: marking names
+    of God there, not before, keeps the formatter from indenting a mark that is all an element
+    holds (``<tei:l><j:divineName>ה׳</j:divineName></tei:l>``) onto a line of its own."""
     pretty = [
         (
             project_dir,
@@ -118,6 +122,8 @@ def validate_and_write_all(
         )
         for project_dir, file_name, content in documents
     ]
+    if after_formatting is not None:
+        pretty = [(d, name, after_formatting(text)) for d, name, text in pretty]
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as scratch:
         paths = []

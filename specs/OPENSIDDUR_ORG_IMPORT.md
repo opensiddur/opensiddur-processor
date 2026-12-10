@@ -60,6 +60,16 @@ How the export changes:
     romanization of Yiddish.
   - So they are imported as written, not regenerated.
 - **`span.divine-referent` becomes `j:divineName` in every language**, not only Hebrew.
+  The author's marks are kept: an epithet the author marks ("the Cause", "the Presence",
+  "Your name") is the author's decision, as a translator's would be. A mark that holds only a
+  pronoun is removed (pronouns are never `j:divineName`), and a mark that runs past the name
+  into the words around it, or holds an adjective ("Thou art holy"), is corrected per post in
+  `post_decisions.yaml` (`divine_name_marks`). The shared marker then adds every name the author
+  left unmarked, in Hebrew and English alike, and types Hashem and G-d `circumlocution`. A Yiddish
+  ligature that hides a name in Hebrew or Aramaic text (`לַײָ`) is spelled as two letters; others are
+  left as written, because posts label Yiddish passages `he` (`opensiddur_org/divine_names.py`, #391).
+  A correction may name the text before or after its mark (`before: "is "`), to tell the "One" of
+  "is One" from the "One" of "One is".
 - **Acrostics are semantic, not typographic.** `span.acrostic` becomes
   `<tei:seg type="acrostic">`, alongside `seg type="refrain"` (`schema/JLPTEI-3.md`).
 - **Existing URNs come first.** A post that is a version of a text already in the

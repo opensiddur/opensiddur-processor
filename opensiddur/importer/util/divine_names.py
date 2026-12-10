@@ -77,7 +77,7 @@ SKIPPED_ELEMENTS = frozenset(
 )
 #: Languages written in Hebrew letters that are not Hebrew or Aramaic: their words are not
 #: matched against Hebrew names.
-NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT = ("yi", "lad")
+NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT = ("yi", "lad", "gug", "qya")
 
 # ── Hebrew words ─────────────────────────────────────────────────────────────
 
@@ -235,6 +235,23 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "טורים",
         "סימנים",
         "פרשיות",
+        # Dates: ד׳ אייר, ה׳ סיון.
+        "ניסן",
+        "אייר",
+        "סיון",
+        "סיוון",
+        "תמוז",
+        "אב",
+        "באב",
+        "אלול",
+        "תשרי",
+        "חשון",
+        "חשוון",
+        "כסלו",
+        "כסליו",
+        "טבת",
+        "שבט",
+        "אדר",
         # The Masorah's counts and letter names (``<ה׳ מל>``, ``ה׳ רב׳``, ``ד׳ דג׳``).
         "מל",
         "חס",
@@ -505,6 +522,13 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     # The letter named in a note on pointing or the Masorah (``געיה בה׳ החלומה``).
     "*ה׳* החלומה",
     "נמסר על *ה׳*",
+    # Men called Lord: an emperor, a king, a peer, the Lord Protector.
+    "our *Lord* the Emperor",
+    "our *Lord* the King",
+    "*Lord* Tennyson",
+    "*Lord* Protector",
+    # An idol: "pray to a god who cannot save" (Aleinu).
+    "a *God* who cannot save",
     # A man of David's guard (1 Chronicles 11:34).
     "*Hashem* the Gizonite",
     # The name of a hymn, cited like a title.
@@ -712,7 +736,12 @@ _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"\bGod\b", None),
     (r"\bLORD\b", None),
     (r"\bLord\b", None),
-    (r"\bAlmighty\b", None),
+    # Not the adjective of "Thy Almighty power".
+    (
+        r"(?<!\bThy )(?<!\bthy )(?<!\bThine )(?<!\bthine )(?<!\bYour )(?<!\byour )"
+        r"(?<!\bHis )(?<!\bhis )\bAlmighty\b",
+        None,
+    ),
     (r"(?:(?<=\b[Tt]he )|(?<=\bO ))Eternal\b|\bEternal(?= One\b)", None),
     (r"\bAdon(?:ai|oy)\b", None),
     (r"\bElohim\b", None),
@@ -751,9 +780,21 @@ def _english_excepted(text: str, span: Span, exceptions) -> bool:
     return False
 
 
+#: "God" joined by a hyphen to a common word ("God-fearing", "God-given") is part of that word.
+#: A name joined to another name or a proper noun is still a name: "Hallelu-Yah",
+#: "Adonai-nissi", "Lord-God".
+_ENGLISH_COMPOUND_AFTER = re.compile(rf"^[{HYPHEN}][a-z]")
+
+
+def _english_compound(name: str, after: str) -> bool:
+    return name in ("God", "GOD") and bool(_ENGLISH_COMPOUND_AFTER.match(after))
+
+
 def english_spans(text: str) -> list[Span]:
     spans = []
     for m in _ENGLISH.finditer(text):
+        if _english_compound(m.group(), text[m.end() :]):
+            continue
         typ = _ENGLISH_NAMES[int(m.lastgroup[1:])][1]
         spans.append(Span(m.start(), m.end(), typ))
     return spans
@@ -1032,6 +1073,9 @@ def _part_of_word(mark) -> bool:
     else:
         before = (parent.text or "") if parent is not None else ""
     after = mark.tail or ""
+    if text and not _HEBREW_CHARACTER.search(text):
+        # An English name in a compound ("God-fearing").
+        return _english_compound(text, after)
     return bool(
         text
         and (

@@ -46,6 +46,11 @@ from opensiddur.importer.opensiddur_org.contributors import (
     undecided_credits,
     unregistered,
 )
+from opensiddur.importer.opensiddur_org.divine_names import (
+    MarkFixError,
+    mark_post_document,
+    unused_fixes,
+)
 from opensiddur.importer.opensiddur_org.download import MANIFEST_NAME, load_manifest
 from opensiddur.importer.opensiddur_org.licences import (
     LicenceDecision,
@@ -369,16 +374,31 @@ def _write_post(
         )
         built.append(files)
 
+    # Names of God: the author's marks, corrected where a person decided so, and every name
+    # the author left unmarked (opensiddur_org/divine_names.py).
+    fixes = context.post_decisions.divine_name_marks.get(post.post_id, ())
+    documents = [
+        (project_directory / files.project_id, stem, _compact(document))
+        for files in built
+        for stem, document in files.files.items()
+    ]
+    stale = [
+        fix.marked
+        for fix in fixes
+        if all(fix in unused_fixes(document, fixes) for *_, document in documents)
+    ]
+    if stale:
+        raise MarkFixError(
+            f"post {post.post_id}: divine_name_marks names marks the post does not have: "
+            + "; ".join(stale)
+        )
     # Every file of the post is validated in one RelaxNG run before any is written: starting
     # the validator costs more than validating a post's files.
     validate_and_write_all(
-        [
-            (project_directory / files.project_id, stem, _compact(document))
-            for files in built
-            for stem, document in files.files.items()
-        ],
+        documents,
         keep_blank_text=True,
         make_directories=True,
+        after_formatting=lambda document: mark_post_document(document, fixes),
     )
     for files in built:
         prune_stale_files(project_directory / files.project_id, set(files.files))
