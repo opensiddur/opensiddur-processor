@@ -220,3 +220,121 @@ source_books:
     date: "1852/1853"
     url: https://archive.org/details/TehilimEnLaLinguaSefaradit
     publisher_profile: estampado-por-g-griffit
+
+# Marks of a name of God (span.divine-referent) that run past the name into the words around it,
+# or that hold an adjective rather than a name ("Thou art holy", "the Name is one"): the names
+# each is narrowed to, or none to remove it. The author's other marks, epithets included, stand.
+divine_name_marks:
+  29962:
+    - marked: "one"
+  45143:
+    - marked: "One"
+      before: "is "
+  53326:
+    - marked: "Holy"
+      after: " are You"
+  54786:
+    - marked: "ONE"
+      before: "are "
+  57463:
+    - marked: "CAUSE of Forces, Deity, God of Israel"
+      names: ["CAUSE of Forces", "Deity", "God of Israel"]
+  57526:
+    - marked: "the name of the Sovereign, Sovereign of Sovereigns"
+      names: ["the Sovereign", "Sovereign of Sovereigns"]
+  59015:
+    - marked: "Living YAH YHV YHV holy and fearsome"
+      names: ["YAH", "YHV", "YHV"]
+  60305:
+    - marked: "holy"
+  61676:
+    - marked: "the Cause of Forces is Their name,"
+      names: ["the Cause of Forces", "name"]
+    - marked: "the Holy One of Israel. (Isaiah 47:4)"
+      names: ["the Holy One of Israel"]
+  62119:
+    - marked: "One"
+      before: "is "
+  62816:
+    - marked: "One"
+      before: "is] "
+  63402:
+    - marked: "one"
+    - marked: "Name is one."
+      names: ["Name"]
+  63983:
+    - marked: "one"
+  64595:
+    - marked: "One"
+      before: "is "
+  65121:
+    - marked: "One"
+      before: "absolutely "
+  65237:
+    - marked: "One"
+      before: "acknowledged "
+  65268:
+    - marked: "holy"
+  65279:
+    - marked: "holy"
+  65289:
+    - marked: "holy"
+  65292:
+    - marked: "holy"
+  65295:
+    - marked: "holy"
+  65299:
+    - marked: "holy"
+  65314:
+    - marked: "holy"
+  65501:
+    - marked: "One"
+      before: "is "
+  65711:
+    - marked: "awesome"
+    - marked: "great"
+    - marked: "powerful"
+  66375:
+    - marked: "one"
+  66492:
+    - marked: "one"
+  66498:
+    - marked: "one"
+  66615:
+    - marked: "One"
+      before: "is "
+    - marked: "Good"
+      before: "is "
+  66701:
+    - marked: "one"
+  66797:
+    - marked: "awesome"
+    - marked: "holy"
+    - marked: "Living"
+    - marked: "exalted"
+    - marked: "Holy"
+  67649:
+    - marked: "good"
+      before: "is "
+  68587:
+    - marked: "holy"
+  68751:
+    - marked: "the Praised in the mouth of all breath"
+      names: ["the Praised"]
+  68988:
+    - marked: "the Omnipresent֑֭דפשמ֖ have mercy on them and lead them from distress to relief,"
+      names: ["the Omnipresent"]
+    - marked: "from darkness to light and from bondage to redemption,"
+  69243:
+    - marked: "the Good One>s[am? brings in to apply peace:"
+      names: ["the Good One"]
+    - marked: "“Lambs, return to your Parent to unify and praise Them!”"
+      names: ["Parent"]
+    - marked: "Thus the Cause gave Their voice before Their force. (Joel 2:11)"
+      names: ["the Cause"]
+  69282:
+    - marked: "Mother of Mercy, prayers of forgiveness, praise and lament"
+      names: ["Mother of Mercy"]
+  69847:
+    - marked: "holy"
+    - marked: "holy, holy, holy"

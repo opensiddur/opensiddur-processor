@@ -111,6 +111,32 @@ class TestValidateAndWriteAll(unittest.TestCase):
             validate_and_write_all(self.documents(), make_directories=True)
         self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_after_formatting_sees_the_formatted_text(self):
+        # A mark that is all a line holds stays on the line: marking after formatting.
+        def mark(text):
+            return text.replace(">ה׳<", "><j:divineName>ה׳</j:divineName><")
+
+        doc = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+            'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he">'
+            "<tei:text><tei:body><tei:lg><tei:l>ה׳</tei:l></tei:lg></tei:body></tei:text>"
+            "</tei:TEI>"
+        )
+        with (
+            mock.patch(f"{MODULE}.relaxng_validate_files", side_effect=all_valid),
+            mock.patch(f"{MODULE}.schematron_validate", return_value=(True, [])),
+        ):
+            (written,) = validate_and_write_all(
+                [(self.root / "p", "a", doc)],
+                keep_blank_text=True,
+                make_directories=True,
+                after_formatting=mark,
+            )
+        self.assertIn(
+            "<tei:l><j:divineName>ה׳</j:divineName></tei:l>",
+            written.read_text(encoding="utf-8"),
+        )
+
     def test_schematron_failures_count(self):
         with (
             mock.patch(f"{MODULE}.relaxng_validate_files", side_effect=all_valid),

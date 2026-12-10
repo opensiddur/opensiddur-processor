@@ -56,6 +56,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   missing: English "Yah" and "the blessed Holy One"; HaMakom in `לַמָּקוֹם עָלֵינוּ` and `קֵרְבָנוּ הַמָּקוֹם`; the
   epithets `קְדוֹשׁ יַעֲקֹב`, `קְדוֹשׁ יִשְׂרָאֵל`, `אֲדֹנֵי הָאֲדֹנִים` and `מִלִּפְנֵי אָדוֹן` (Psalms 114:7); and Yah in
   `יְהַלְלוּיָהּ`. The projects already marked are marked again for these (#391).
+- **The opensiddur.org importer marks every name of God.** The authors' own marks
+  (`span.divine-referent`) are kept, epithets included ("the Cause", "the Presence"), except marks
+  of a pronoun, which are removed; marks that run past the name, or hold an adjective, are corrected
+  per post (`divine_name_marks` in `post_decisions.yaml`). The shared marker adds the names the
+  authors left unmarked, Hebrew and English. A Yiddish ligature that hides a name in Hebrew text
+  (`לַײָ`) is spelled as two letters; other ligatures are left as written, since posts label Yiddish
+  passages `he`. `validate_and_write_all(after_formatting=...)` marks after formatting, so a name
+  that is all a line holds stays on its line. The hand-written example projects and `siddur_expanded`
+  are marked too. The shared marker learns, for every importer: men called Lord ("our Lord the
+  King", "Lord Tennyson"), "a God who cannot save", and "Thy Almighty power" are not names; "God" in a
+  compound with a common word ("God-fearing") is part of that word and is not marked, while a name
+  joined to a name stays one ("Hallelu-Yah", "Adonai-nissi"); `ד׳`/`ה׳` before
+  a month is a date; Guaraní and Quenya in Hebrew script are not Hebrew (#391).
 
 ### Fixed
 - **URN reference check: an unbound range from another project.** The check now starts such a
