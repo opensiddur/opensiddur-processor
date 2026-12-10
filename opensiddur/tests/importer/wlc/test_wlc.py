@@ -74,6 +74,7 @@ class TestWLCPathFunctions(unittest.TestCase):
 class TestWLCMain(unittest.TestCase):
     """Test the main function that orchestrates the WLC transformation"""
 
+    @patch("opensiddur.importer.wlc.wlc.mark_divine_names_in_file")
     @patch("opensiddur.importer.wlc.wlc.add_subverse_milestones_to_file")
     @patch("opensiddur.importer.wlc.wlc.validate")
     @patch("opensiddur.importer.wlc.wlc.os.listdir")
@@ -88,6 +89,7 @@ class TestWLCMain(unittest.TestCase):
         mock_listdir,
         mock_validate,
         mock_add_subverse,
+        mock_mark_divine_names,
     ):
         """Test that main transforms index and books, then validates all output files"""
 
@@ -170,6 +172,8 @@ class TestWLCMain(unittest.TestCase):
 
         # Verify total number of xslt_transform calls (1 index + 3 books)
         self.assertEqual(mock_xslt_transform.call_count, 4)
+        # Every book, not the index, is marked after its subverse pass (#391).
+        self.assertEqual(mock_mark_divine_names.call_count, 3)
 
         # Verify validate was called for every .xml file in project directory
         expected_validate_calls = [
@@ -194,6 +198,7 @@ class TestWLCMain(unittest.TestCase):
             ],
         )
 
+    @patch("opensiddur.importer.wlc.wlc.mark_divine_names_in_file")
     @patch("opensiddur.importer.wlc.wlc.add_subverse_milestones_to_file")
     @patch("opensiddur.importer.wlc.wlc.validate")
     @patch("opensiddur.importer.wlc.wlc.os.listdir")
@@ -208,6 +213,7 @@ class TestWLCMain(unittest.TestCase):
         mock_listdir,
         mock_validate,
         mock_add_subverse,
+        mock_mark_divine_names,
     ):
         """Test that main handles validation errors gracefully"""
 

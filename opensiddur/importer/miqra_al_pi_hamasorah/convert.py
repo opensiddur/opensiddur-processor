@@ -32,6 +32,10 @@ from opensiddur.importer.miqra_al_pi_hamasorah.miqra_plus import (
     _xml_escape,
     check_plus_file,
 )
+from opensiddur.importer.util.divine_names import (
+    mark_divine_names_in_text,
+    verse_exceptions,
+)
 from opensiddur.importer.util.pages import (
     default_sourcetexts_root,
     miqra_al_pi_hamasorah_data_directory,
@@ -262,6 +266,10 @@ def validate_and_write_tei_file(
         pretty_xml = add_subverse_milestones(
             pretty_xml, language="he", project=MIQRA_PROJECT
         )
+    # Last, on the text as written: names are marked by the shared marker (#391).
+    pretty_xml = mark_divine_names_in_text(
+        pretty_xml, verse_exceptions=verse_exceptions()
+    )
     is_valid, errors = validate(pretty_xml)
     if not is_valid:
         raise Exception(f"Errors in {file_name}: {errors}")

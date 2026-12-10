@@ -8,6 +8,10 @@ from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.subverse import add_subverse_milestones_to_file
 from opensiddur.common.versification import WLC_PROJECT
 from opensiddur.common.xslt import xslt_transform
+from opensiddur.importer.util.divine_names import (
+    mark_divine_names_in_file,
+    verse_exceptions,
+)
 from opensiddur.importer.util.validation import validate
 
 logger = logging.getLogger(__name__)
@@ -95,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             add_subverse_milestones_to_file(
                 project_directory / book.lower(), language="he", project=WLC_PROJECT
+            )
+            mark_divine_names_in_file(
+                project_directory / book.lower(), verse_exceptions=verse_exceptions()
             )
 
     for book in os.listdir(project_directory):

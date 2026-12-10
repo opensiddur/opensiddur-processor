@@ -821,7 +821,10 @@ erase). It is used for:
 It is **not** used for:
 
 * pronouns referring to God ("He", "His", "Thou", "They"), even when the source capitalizes them;
-* other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges;
+* other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges,
+  angels, or a human (Moses "as God" to Pharaoh, Exodus 7:1);
+* `אֵל` meaning power (`לְאֵל יָדִי`), the demonstrative "these" (`הֶעָרִים הָאֵל`), or a superlative where no
+  reading takes it as God (`הַרְרֵי־אֵל`, "mighty mountains");
 * words that only look like names: the preposition `אֶל`, `אֲדֹנִי` ("my master", as against `אֲדֹנָי`),
   `צְבָאוֹת` meaning hosts or armies, `הַמָּקוֹם` meaning "the place";
 * names in document titles (`tei:title`);
@@ -851,6 +854,20 @@ printed form of the Tetragrammaton and takes no `@type`.
 
 ```xml
 <j:divineName type="circumlocution">אֱלֹקֵינוּ</j:divineName>
+```
+
+Whether such a word is a name is decided by the edition. A translated edition decides by its own translation:
+where Birnbaum renders `אֵין כָּמוֹךָ בָאֱלֹהִים` (Psalms 86:8) "There is no God like thee", the word is a name in
+Birnbaum, and where every translated edition renders `הַרְרֵי אֵל` "mighty mountains", it is not. An edition of
+Scripture has no reading of its own, so a word that is a name on one traditional reading of its verse and not on
+another is marked there with `type="interpretation"`: `קֹלֹת אֱלֹהִים` (Exodus 9:28) is thunder from before God for Onkelos and "mighty
+thunderings" for JPS; `אֱלֹהִים לֹא תְקַלֵּל` (Exodus 22:27) is judges for Onkelos and Rashi, and God for the
+Talmud. The decisions for single verses of the Tanakh are listed, with their reasons, in
+`opensiddur/importer/util/divine_names_verses.yaml`. The Tanakh importers apply them to the text inside each verse's
+`bible:` milestone and to the notes on it; liturgy that quotes a verse follows its own translation instead.
+
+```xml
+קֹלֹת <j:divineName type="interpretation">אֱלֹהִים</j:divineName>
 ```
 
 `ה׳` and `ד׳` are also the numbers 5 and 4. The letters cannot tell them apart, so whoever writes the text
