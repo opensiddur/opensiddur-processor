@@ -100,7 +100,23 @@ def _alignment_boundaries(elements: list[ElementBase]) -> list[AlignmentKey | No
         # Annotations before the first opener or rubric belong to the text they follow.
         while beginning < index and _is_annotation(elements[beginning]):
             beginning += 1
-        if beginning != index:
+        # A whole-stanza milestone can be hoisted before its paragraph or
+        # line. A freestanding heading preceding that block is preamble, not
+        # part of stanza 1. Pulling it over this cut makes prose translations
+        # absorb their heading while verse witnesses keep theirs separate.
+        # Explicit conditional introductions still travel with their new scope.
+        hoisted_stanza = (
+            elements[index].tag == f"{{{TEI_NS}}}milestone"
+            and elements[index].get("unit") == "stanza"
+            and index + 1 < len(elements)
+            and elements[index + 1].tag in STRUCTURAL_BLOCKS
+            and elements[index + 1].get(f"{{{PROCESSING_NAMESPACE}}}start")
+        )
+        conditional_introduction = any(
+            node.tag == f"{{{JLPTEI_NAMESPACE}}}conditional"
+            for node in elements[beginning:index]
+        )
+        if beginning != index and not (hoisted_stanza and not conditional_introduction):
             boundaries[beginning], boundaries[index] = key, None
     return boundaries
 
