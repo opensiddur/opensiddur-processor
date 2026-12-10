@@ -9,6 +9,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.importer.util.divine_names import (
+    DIVINE_NAME,
     Pattern,
     check,
     english_spans,
@@ -590,6 +591,48 @@ class TestCheck(unittest.TestCase):
         root = document("<tei:p>וְ<j:divineName>יַי</j:divineName>ִן</tei:p>")
         self.assertEqual(
             [(f.kind, f.text) for f in check(root)], [("part-of-word", "יַי")]
+        )
+
+    def test_an_exception_reaches_across_the_lines_of_a_stanza(self):
+        root = document(
+            "<tei:lg><tei:l>אֱלֹהִים נִצָּב</tei:l>"
+            "<tei:l>בְּקֶרֶב אֱלֹהִים</tei:l><tei:milestone unit='verse'/>"
+            "<tei:l>יִשְׁפֹּט</tei:l>"
+            "<tei:l>אֲנִי אָמַרְתִּי</tei:l><tei:l>אֱלֹהִים אַתֶּם</tei:l></tei:lg>"
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertEqual(check(root), [])
+
+    def test_a_citation_ending_the_line_before_is_no_context(self):
+        root = document(
+            "<tei:lg><tei:l>נְתִיבָה, <tei:bibl>(ישעיה מג:טז)</tei:bibl></tei:l>"
+            "<tei:l>ה׳ צְבָאוֹת</tei:l></tei:lg>"
+        )
+        mark_divine_names(root)
+        self.assertEqual([m.text for m in root.iter(DIVINE_NAME)], ["ה׳", "צְבָאוֹת"])
+
+    def test_a_line_that_does_not_end_does_not_reach_the_next(self):
+        root = document(
+            "<tei:lg><tei:l>בְּקֶרֶב אֱלֹהִים שָׁלוֹם</tei:l><tei:l>יִשְׁפֹּט</tei:l></tei:lg>"
+        )
+        self.assertEqual(mark_divine_names(root), 1)
+
+    def test_reports_marks_an_exception_excludes_across_lines(self):
+        root = document(
+            "<tei:lg><tei:l><j:divineName>אֱלֹהִים</j:divineName> נִצָּב</tei:l>"
+            "<tei:l>בְּקֶרֶב <j:divineName>אֱלֹהִים</j:divineName></tei:l>"
+            "<tei:l>יִשְׁפֹּט</tei:l></tei:lg>"
+        )
+        findings = [(f.kind, f.line) for f in check(root) if f.kind == "excepted"]
+        self.assertEqual(len(findings), 1)
+
+    def test_reports_english_marks_an_exception_excludes(self):
+        root = document(
+            "<tei:p xml:lang='en'>to <j:divineName>a God</j:divineName> who cannot save"
+            " and <j:divineName>Lord</j:divineName> Tennyson</tei:p>"
+        )
+        self.assertEqual(
+            [f.text for f in check(root) if f.kind == "excepted"], ["Lord"]
         )
 
     def test_reports_ligatures_in_hebrew_and_aramaic_only(self):

@@ -39,6 +39,8 @@ layouts:
 column_languages:
   62205:
     Source (Aramaic): arc  # marked txb-Hebr; the text is the Aramaic Ḥad Gadya
+  55052:
+    Hebraization (Judeo-Old Norse): non-Hebr  # marked non, as if in Latin letters
   64855:
     Translation (English): en  # marked Marathi
 
@@ -207,7 +209,13 @@ column_authors:
 # The language of each part of a post's title, in order, where the script does not tell:
 # post -> [lang, ...] (see tei_builder.titles_by_language).
 title_languages:
+  20604: [en, he, yi]  # "… | דער נײער קאָלאסוס — a paean to the Shekhinah …"
   29942: [de, en]  # "[Gebet] Vor der Entbindung | [Prayer] Before the Childbirth"
+  32202: [en]  # "Prayer on the Anniversary of the Death of a Parent (יאָרצײַט), by …"
+  32411: [en]  # "[Prayer] on the Anniversary of a Parent's Death (יאָרצײַט), by …"
+  41337: [en]  # "Exercise for the Anniversary of a Parent's Decease (יאָרצײַט), …"
+  41354: [de, en]  # "Gebet an der Jahrzeit des Vaters, … | Prayer on one's Father's Yahrẓeit (יאָרצײַט) …"
+  45885: [he, en]  # "חַד גַּדְיָא | Mēre Hobritsos (מֵײרֶע הוֹבְּרִיטְסוֹס) — a Judeo-Valyrian translation …"
 
 # The printed book a post's text was digitised from, where the export gives it only as a link
 # or in the introduction: the work its projects cite (see tei_builder.source_desc). A press
@@ -338,3 +346,131 @@ divine_name_marks:
   69847:
     - marked: "holy"
     - marked: "holy, holy, holy"
+
+# Text with a Yiddish ligature (װ ױ ײ ײַ) where the post's language does not spell with them
+# (opensiddur_org/ligatures.py): text in another language (lang: Yiddish the post left marked
+# Hebrew, most often by WordPress's default; with scope, the nearest element of that name
+# around it), or Hebrew spelling a foreign name the Yiddish way (spell: two letters each).
+# The converter refuses a post with a ligature not decided here.
+ligatures:
+  3502:  # "the vice-president", a loanword in the Hebrew prayer
+    - {text: "הַװַײס-פְּרֶזִידֶנְט", spell: true}
+  13386:  # the Tsene-rene on Deut 20:19, quoted in Yiddish
+    - {text: "דִי תוֺרָה זָאגְט", lang: yi, scope: l}
+    - {text: "אוּנ דְרוּם גְלַײכְט", lang: yi, scope: l}
+    - {text: "דִי חֲכָמִים זָאגִין", lang: yi, scope: l}
+  13957:
+    - {text: "אײן אנשפראכע געגען עין הרע", lang: yi}
+  14013:
+    - {text: "דיא װײבּער װאס האבּין אײן שׁװערין מזל צו קינדר זאלין דיא תחנה זאגין", lang: yi}
+  14019:
+    - {text: "תחנה אײדער אפרויא גײט אין טבילת מצוה", lang: yi}
+  14062:
+    - {text: "א תחנה פאר א מוטער װאס פירט איהר קינד דעם ערשׁטען מאל אין חדר", lang: yi}
+  14065:
+    - {text: "תחנה פאר אמוטער װאס פירט אקינד אין חדר", lang: yi}
+  18257:
+    - {text: "זאָג ניט קײן מאָל", lang: yi}
+  18504:  # George Washington, in the Hebrew prayer and its introduction
+    - {text: "װאַשינגטאָן", spell: true}
+  20363:  # a Hebrew name with a Yiddish one in it, in the English introduction
+    - {text: "אַהֲרֹן נִיסָן בֶּן אײדרען וְדַוִד", lang: he, spell: true}
+  24998:
+    - {text: "הױכע קדושה", lang: yi}
+  26937:
+    - {text: "תְּחִנָה זאָגט מען װען מען בּײַסט אָפּ דעם פִּטוּם פוּן דעם אֶתְרוֹג", lang: yi}
+  29901:
+    - {text: "תחנה פון אײן שװאנגער אשה זאל ניט מפיל זיין", lang: yi}
+  29910:
+    - {text: "א תחנה פאר א אשה מעוברת אז זיא גײט צו קינד", lang: yi}
+  29932:
+    - {text: "תחנה אױף קינדער האבין (פאר א אִשָׁה װאָס האָט ניט קײַן קינדער)", lang: yi}
+    - {text: "תחנה אױף קינדער האבין: אײן תחנה פאר א אִשָׁה װאָס האָט ניט קײַן קינדער", lang: yi}
+  29939:
+    - {text: "תחנה פאר אײן אִשָׁה װאָס דארף האָבּין אײַן קינד", lang: yi}
+  30188:
+    - {text: "אָ, קאפּיטאן! מײַן קאפּיטאן!", lang: yi}
+  30201:
+    - {text: "אָ, קאפּיטאן! מײַן קאפּיטאן!", lang: yi}
+  30843:
+    - {text: "די שטערן־שטרײפיקע פאָן", lang: yi}
+  30885:
+    - {text: "תְּחִינָה װען עס ברעכט אױס אַ מַגֵפָה", lang: yi}
+    - {text: "דײַן לאָגל", lang: yi}
+  31758:
+    - {text: "מײן לאנד, מײן ליבע דו", lang: yi}
+  32202:
+    - {text: "יאָרצײַט", lang: yi}
+  32411:
+    - {text: "יאָרצײַט", lang: yi}
+  36267:
+    - {text: "בּױגעזאנג", lang: yi}
+  37331:
+    - {text: "אַ בְּרָכָה פֿאַרן קײסער", lang: yi}
+    - {text: "פידלער אױפן דאך", lang: yi}
+  40338:  # the Tsar's family, in the Hebrew prayer
+    - {text: "אלכסנדראװיטש", spell: true}
+    - {text: "פעאדראװנא", spell: true}
+  40747:
+    - {text: "הַװַײס-פְּרֶזִידֶנְט", spell: true}
+  41033:
+    - {text: "חנוכּה אױ חנוכּה", lang: yi}
+  41337:
+    - {text: "יאָרצײַט", lang: yi}
+  41354:
+    - {text: "יאָרצײַט", lang: yi}
+  42063:
+    - {text: "ווײַבערטײַטש", lang: yi}
+  43774:
+    - {text: "אַלװעלטלעכע דעקלאַראַציע פֿון מענטשנרעכט", lang: yi}
+    - {text: "גוטגעהײסן און פּראָקלאַמירט װי רעזאָלוציע 217 A (3) פֿון דער אַלגעמײנער פֿאַרזאַמלונג פֿון די פֿאַראײניקטע פֿעלקער, 10 דעצעמבער, 1948", lang: yi}
+  44035:
+    - {text: "פּאָגראָמען אין אוקראַיִנע : די צײַט פֿון דער פֿרײַװיליקער אַרמײ", lang: yi}
+  44987:  # "the vice-president" in the prayer; Broadway in the imprint
+    - {text: "והװײס", spell: true}
+    - {text: "בראדװײ", spell: true}
+  45885:
+    - {text: "מֵײרֶע הוֹבְּרִיטְסוֹס", lang: art-Hebr}
+  49133:  # Wolfsberg and Auschwitz in the Hebrew essay; the title of a Yiddish article
+    - {text: "װלפסברג", spell: true}
+    - {text: "באושװיץ", spell: true}
+    - {text: "פרוואס האט דער אויבערשטער געברענגט די צװײטע װעלט מלחמה?", lang: yi}
+  49980:  # Aramaic
+    - {text: "לְפָרוֹשֵׁײַ", spell: true}
+  51960:  # misprints in the Hebrew: יצוו, שויו
+    - {text: "יצװ", spell: true}
+    - {text: "שױו", spell: true}
+  52335:
+    - {text: "מײן אַמעריקא (אונזער נײע הימנע)", lang: yi}
+  52970:
+    - {text: "שטײנזלץ", spell: true}
+  55551:
+    - {text: "נאַכטװערטער", lang: yi}
+  57306:
+    - {text: "בװאשינגטון", spell: true}
+  60204:
+    - {text: "אַ תּפֿילה צום לייענען די נײַעס", lang: yi}
+  61865:
+    - {text: "רַבּוֹתַי מִיר װֶעלְן בֶּענְטְשׁן!", lang: yi}
+  63897:  # the Prince and Princess of Wales
+    - {text: "װעליס", spell: true}
+  65501:  # stanzas of the Yiddish song left marked Hebrew
+    - {text: "1920, 11טען מעי,", lang: yi, scope: lg}
+    - {text: "אידעלע, אידעלע!......", lang: yi, scope: lg}
+    - {text: "שטעה אױף פון דײן שלאָף", lang: yi, scope: lg}
+    - {text: "יעצט איז פיר דיר אידעלע", lang: yi, scope: lg}
+    - {text: "שְׁמַע יִשְׂרָאֵל ה׳ אֱלֹהֵינוּ ה׳ אֶחָד,", lang: he}  # the Shema, in Hebrew
+  65853:
+    - {text: "ארכין ער נײגט גאט דען הימל אױף בּערג סיני", lang: yi}
+  66553:
+    - {text: "בּױגעזאנג", lang: yi}
+  67124:
+    - {text: "װאשינגטאן", spell: true}
+    - {text: "נתקנה ע״י כ״ק אדמו״ר שליט״א מליובאװיטש", lang: he, spell: true}
+  69817:  # the Tsar's family, in the Hebrew prayer
+    - {text: "אַלֶּכְּסַנְדְּרׇאװִיטְשׁ", spell: true}
+    - {text: "פֶעאָדָארָװְנַא", spell: true}
+    - {text: "פֶעאָדָארָאװְנַא", spell: true}
+    - {text: "נִיקָאלַאיֶעװִיטְשׁ", spell: true}
+  70025:  # the first stanza, which is the title too, left marked Hebrew
+    - {text: "לאָמיר פֿאַרלױבן", lang: yi, scope: lg}

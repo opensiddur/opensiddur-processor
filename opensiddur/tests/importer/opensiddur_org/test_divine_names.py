@@ -9,6 +9,7 @@ from opensiddur.importer.opensiddur_org.divine_names import (
     mark_post_document,
     unused_fixes,
 )
+from opensiddur.importer.opensiddur_org.ligatures import LigatureError
 from opensiddur.importer.opensiddur_org.post_decisions import load_post_decisions
 
 DOC = (
@@ -155,15 +156,19 @@ class TestMarkPostDocument(unittest.TestCase):
         self.assertIn("ײ", body(mark_post_document(doc)))
 
     def test_only_a_ligature_that_hides_a_name_is_spelled(self):
-        # Yiddish labelled Hebrew keeps its spelling; \u05dc\u05b7\u05f2\u05b8 is the name.
+        # \u05dc\u05b7\u05f2\u05b8 is the name; Yiddish labelled Hebrew is not respelled but
+        # refused, until a decision says what it is (ligatures.py).
+        doc = DOC.format(lang="he", body="\u05dc\u05b7\u05f2\u05b8")
+        self.assertEqual(
+            body(mark_post_document(doc)),
+            "\u05dc\u05b7<j:divineName>\u05d9\u05d9\u05b8</j:divineName>",
+        )
         doc = DOC.format(
             lang="he",
             body="\u05d2\u05e2\u05f0\u05d0\u05b8\u05e8\u05e2\u05df \u05dc\u05b7\u05f2\u05b8",
         )
-        self.assertEqual(
-            body(mark_post_document(doc)),
-            "\u05d2\u05e2\u05f0\u05d0\u05b8\u05e8\u05e2\u05df \u05dc\u05b7<j:divineName>\u05d9\u05d9\u05b8</j:divineName>",
-        )
+        with self.assertRaises(LigatureError):
+            mark_post_document(doc)
 
     def test_circumlocutions_are_typed(self):
         doc = DOC.format(lang="en", body="<j:divineName>Hashem</j:divineName>")

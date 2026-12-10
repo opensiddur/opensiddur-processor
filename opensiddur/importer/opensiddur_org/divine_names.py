@@ -22,6 +22,12 @@ import html
 import re
 from dataclasses import dataclass
 
+from opensiddur.importer.opensiddur_org.ligatures import (
+    LigatureDecision,
+    LigatureError,
+    apply_decisions,
+)
+from opensiddur.importer.opensiddur_org.ligatures import check as check_ligatures
 from opensiddur.importer.util.block_milestones import transform_text
 from opensiddur.importer.util.divine_names import (
     LETTER,
@@ -181,14 +187,29 @@ def _spell_ligatures(root) -> None:
                     setattr(node, attribute, _spell_hidden_names(value))
 
 
-def mark_post_document(document: str, fixes: tuple[MarkFix, ...] = ()) -> str:
-    """A post's document with its names in the guide's form (see the module's docstring)."""
+def mark_post_document(
+    document: str,
+    fixes: tuple[MarkFix, ...] = (),
+    ligature_decisions: tuple[LigatureDecision, ...] = (),
+) -> str:
+    """A post's document with its names in the guide's form (see the module's docstring),
+    and the languages of its ligatures as decided (:mod:`.ligatures`).
+
+    Raises :class:`LigatureError` when a ligature is left in text that does not spell with
+    them: a decision is missing."""
     document = fix_marks(document, fixes)
 
     def transform(root) -> bool:
+        apply_decisions(root, ligature_decisions)
         unwrap_pronouns(root)
         _spell_ligatures(root)
         mark_divine_names(root)
+        undecided = check_ligatures(root)
+        if undecided:
+            raise LigatureError(
+                "Yiddish ligatures in text not in Yiddish (decide them in ligatures in "
+                "post_decisions.yaml): " + " | ".join(undecided)
+            )
         return True
 
     return transform_text(document, transform)

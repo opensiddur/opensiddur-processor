@@ -69,6 +69,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   compound with a common word ("God-fearing") is part of that word and is not marked, while a name
   joined to a name stays one ("Hallelu-Yah", "Adonai-nissi"); `ד׳`/`ה׳` before
   a month is a date; Guaraní and Quenya in Hebrew script are not Hebrew (#391).
+- **The opensiddur.org importer checks Yiddish ligatures.** A ligature in text labelled Hebrew,
+  Aramaic or a Latin-script language fails the post's conversion unless `post_decisions.yaml`
+  decides it (`ligatures`): the text's language (Yiddish titles and stanzas left marked Hebrew,
+  Yiddish quoted in English or Hebrew) or Hebrew spelled with two letters (foreign names such as
+  `װאשינגטון`). English titles that name a Yiddish word are decided English (`title_languages`),
+  and a cell marked in the language its column is a Jewish variety of takes the column's
+  (Judeo-Italian lines marked `it`). A column whose language `post_decisions.yaml` decides carries that language
+  to its cells too, which kept the markup's own (`txb-Hebr`, `mr`). The Judeo-Old Norse Ḥad Gadya
+  is `non-Hebr` (#391).
+- **The shared marker's exceptions reach across the lines of a stanza.** A verse set in short lines
+  (`בְּקֶרֶב אֱלֹהִים` / `יִשְׁפֹּט`, Psalm 82:1) is one run of words for an exception, so the judges
+  are no longer marked where the verse breaks after them. The check reports a mark that an
+  exception excludes (`excepted`): marks left from before the exception, as on Psalm 82:1 and 82:6
+  in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Fixed
 - **URN reference check: an unbound range from another project.** The check now starts such a

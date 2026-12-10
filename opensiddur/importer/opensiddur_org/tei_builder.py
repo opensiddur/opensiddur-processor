@@ -27,7 +27,11 @@ from opensiddur.importer.opensiddur_org.contributors import (
     Credit,
     Credits,
 )
-from opensiddur.importer.opensiddur_org.languages import DEFAULT_SCRIPT, ISO639_1
+from opensiddur.importer.opensiddur_org.languages import (
+    DEFAULT_SCRIPT,
+    ISO639_1,
+    JEWISH_VARIETY_OF,
+)
 from opensiddur.importer.opensiddur_org.licences import LicenceDecision
 from opensiddur.importer.opensiddur_org.parse_post import (
     Block,
@@ -247,6 +251,16 @@ def _footnote_refs(nodes: tuple[Node, ...]) -> list[FootnoteRef]:
 
 
 def _lang_attr(cell_lang: str | None, document_lang: str) -> str:
+    """A cell's own ``xml:lang``, where it is in another language than its column. A cell
+    marked in the language its column's is a Jewish variety of (``ita`` in a Judeo-Italian
+    column, ``deu`` in a romanized Yiddish one) is in the column's language: the header that
+    named the variety outweighs the markup, as it does for the column (``resolve_disagreement``)."""
+    if (
+        cell_lang
+        and JEWISH_VARIETY_OF.get(document_lang.split("-")[0])
+        == cell_lang.split("-")[0]
+    ):
+        return ""
     if cell_lang and cell_lang != document_lang and cell_lang.split("-")[0] != "und":
         return f' xml:lang="{attr(cell_lang)}"'
     return ""
