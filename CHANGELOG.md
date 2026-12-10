@@ -7,6 +7,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Every name of God is in scope for `j:divineName`.** The guide now says what is marked (every
+  name of the God of Israel, its abbreviations and substitutes, epithets such as HaMakom; never
+  pronouns, other gods or titles) and that a prefix letter stays outside the mark. A substitute
+  spelling (`אֱלֹקִים`, `ה׳`, G-d, Hashem) is marked `type="circumlocution"`, a new attribute; the
+  double-yod `יְיָ` is untyped. One shared marker, `opensiddur/importer/util/divine_names.py`, is
+  for the importers to use in place of their own rules, and
+  `python -m opensiddur.importer.util.divine_names PROJECT` lists a project's unmarked names and
+  marked pronouns (#391).
+- **The scan builders mark every name of God.** Heidenheim–Marmorstein (Rosh ha-Shanah I and II,
+  Eve of Yom Kippur), Asher's *Selichoth* and Birnbaum run the shared marker on every document
+  they write. It also puts an existing mark's prefix outside it and types a substitute spelling
+  that was marked without `type="circumlocution"`. `python -m opensiddur.importer.util.divine_names
+  --write` marks files in place, for the parts of a project no importer regenerates (#391).
+- **One rule for the Tetragrammaton in every scan builder.** Heidenheim–Marmorstein day one, day
+  two and the Eve of Yom Kippur no longer mark names with rules of their own; the shared marker
+  does it when a document is written. Day one's source-encoding step runs the shared marker before
+  its interpretations, and a configured `divine_names` decision now asserts that the shared marker
+  marked the name instead of marking it (#391).
+- **Acronyms and the divine name.** A letter of an acronym (the `י` of `בא״י`) is never marked;
+  the expansion beside it is. An acronym that is a whole epithet (`הקב״ה`, `רבש״ע`) is marked
+  whole. The marker unwraps a mark that holds part of a word, and the check reports one (#391).
+- **No Yiddish ligatures in Hebrew or Aramaic text.** The guide now asks for `יי`, `וו`, `וי`
+  instead of `ײ`, `װ`, `ױ`: NFKD leaves them alone, and a ligature hides a name (`לַײָ`). The
+  divine-name check reports them. Yiddish and Ladino keep them (#391).
+- **The Sefaria importer marks every name of God.** The Metsudah projects are written through the
+  shared marker, in Hebrew and English. The marker now knows Metsudah's Ashkenazi spellings,
+  "Adonoy" and "Shadai", and reads `ד׳` before `פרשיות` as the number four. Aleinu's
+  `אֵל לֹא יוֹשִׁיעַ` and the judges of Psalm 82:1, 6 are no longer marked, and a formatted file
+  keeps the space between two names that are alone in an inline element (#391).
+- **The Tanakh importers mark every name of God.** WLC, Miqra al pi ha-Masorah and JPS 1917 run the
+  shared marker on every book they write. Verses where `אֱלֹהִים` or `אֵל` is not God (other gods, judges,
+  angels, Moses "as God", `לְאֵל יָדִי`, the demonstrative `הָאֵל`) are listed with their reasons in
+  `opensiddur/importer/util/divine_names_verses.yaml`, which the Tanakh importers apply inside each verse's
+  `bible:` milestone and to the notes on it. Liturgy is decided by its own translation instead: Birnbaum's
+  "There is no God like thee" (Psalms 86:8) keeps its mark. `הַרְרֵי אֵל`, "mighty mountains" in every
+  translated edition, and Micah 4:5's "each in the name of its god" are no longer marked anywhere. A word that is a name on one traditional reading and not another (`קֹלֹת אֱלֹהִים`,
+  Exodus 9:28; `אֱלֹהִים לֹא תְקַלֵּל`, 22:27) is marked `type="interpretation"`, a new value. The marker
+  also reads letter ranges (`א׳-ה׳`) and the Masorah's counts (`<ה׳ מל>`) in notes as numbers, never marks a
+  word that begins inside an acronym (`מ"ק-ל`), takes exceptions in English ("Hashem the Gizonite"), and
+  reads a word through a zero-width joiner, a combining grapheme joiner or a varika (`אֵלְﬞכָה` is not El)
+  (#391).
+- **The Feinstein/Heidenheim Haggadah marks every name of God.** Both projects are written through the
+  shared marker (`validate_and_write(..., divine_names=True)`, which marks after formatting so that two
+  names alone in an element keep the space between them). Where a word could be read otherwise, Feinstein's
+  translation decides: `יָשַׂר לָאֵל` is "fought with God". The marker learns what the Haggadah showed it
+  missing: English "Yah" and "the blessed Holy One"; HaMakom in `לַמָּקוֹם עָלֵינוּ` and `קֵרְבָנוּ הַמָּקוֹם`; the
+  epithets `קְדוֹשׁ יַעֲקֹב`, `קְדוֹשׁ יִשְׂרָאֵל`, `אֲדֹנֵי הָאֲדֹנִים` and `מִלִּפְנֵי אָדוֹן` (Psalms 114:7); and Yah in
+  `יְהַלְלוּיָהּ`. The projects already marked are marked again for these (#391).
+- **The opensiddur.org importer marks every name of God.** The authors' own marks
+  (`span.divine-referent`) are kept, epithets included ("the Cause", "the Presence"), except marks
+  of a pronoun, which are removed; marks that run past the name, or hold an adjective, are corrected
+  per post (`divine_name_marks` in `post_decisions.yaml`). The shared marker adds the names the
+  authors left unmarked, Hebrew and English. A Yiddish ligature that hides a name in Hebrew text
+  (`לַײָ`) is spelled as two letters; other ligatures are left as written, since posts label Yiddish
+  passages `he`. `validate_and_write_all(after_formatting=...)` marks after formatting, so a name
+  that is all a line holds stays on its line. The hand-written example projects and `siddur_expanded`
+  are marked too. The shared marker learns, for every importer: men called Lord ("our Lord the
+  King", "Lord Tennyson"), "a God who cannot save", and "Thy Almighty power" are not names; "God" in a
+  compound with a common word ("God-fearing") is part of that word and is not marked, while a name
+  joined to a name stays one ("Hallelu-Yah", "Adonai-nissi"); `ד׳`/`ה׳` before
+  a month is a date; Guaraní and Quenya in Hebrew script are not Hebrew (#391).
+
+### Fixed
+- **URN reference check: an unbound range from another project.** The check now starts such a
+  range in a project where its end also resolves. Before, it started in whichever candidate the
+  reference database returned first, and that depends on the order projects were indexed. So a
+  pull request that re-indexed Birnbaum and day two failed on `machzor_expanded`'s
+  `shetargilenu`–`gomel_chasadim` transclusion, which main passed (#391).
+
 ## [0.9.0] - 2026-12-07
 
 **Highlights.** Two more Heidenheim–Marmorstein maḥzorim are digitized from their scans: Rosh

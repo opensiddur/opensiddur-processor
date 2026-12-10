@@ -121,6 +121,7 @@ from opensiddur.importer.sefaria.tei_builder import (
     variant_urn,
 )
 from opensiddur.importer.sefaria.works import LANGUAGES, Work, load_works, select_works
+from opensiddur.importer.util.divine_names import mark_divine_names_in_text
 from opensiddur.importer.util.incipit import (
     TEXT_PREFIX,
     IncipitIndex,
@@ -1380,9 +1381,15 @@ MIXED_CONTENT = ("p", "head", "note", "label")
 
 
 def write_project(files: ProjectFiles, project_dir: Path) -> list[Path]:
+    """Write a project's files, with every name of God marked by the shared marker."""
     project_dir.mkdir(parents=True, exist_ok=True)
     for stem, xml in files.files.items():
-        validate_and_write(xml, stem, project_dir, keep_blank_text_in=MIXED_CONTENT)
+        validate_and_write(
+            mark_divine_names_in_text(xml),
+            stem,
+            project_dir,
+            keep_blank_text_in=MIXED_CONTENT,
+        )
     return prune_stale_files(project_dir, set(files.files))
 
 

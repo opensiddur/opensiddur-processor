@@ -73,6 +73,16 @@ class TestJlpteiOddConstraints(unittest.TestCase):
             member, "Expected j:divineName to be member of model.nameLike.agent"
         )
 
+    def test_divine_name_type_is_a_closed_list(self):
+        """A substitute spelling, or a name on one reading only, is typed; a name as written
+        has no @type (#391)."""
+        values = self.tree.xpath(
+            "//tei:elementSpec[@ident='divineName']//tei:attDef[@ident='type']"
+            "/tei:valList[@type='closed']/tei:valItem/@ident",
+            namespaces=self.ns,
+        )
+        self.assertEqual(values, ["circumlocution", "interpretation"])
+
     def test_corresp_is_unique_within_a_document(self):
         """A repeated URN breaks alignment and resolution silently, so the schema rejects it."""
         reports = self.tree.xpath(

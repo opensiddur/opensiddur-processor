@@ -239,6 +239,19 @@ class TestWrite(unittest.TestCase):
         self.assertEqual(path, directory / "a_project" / "a_file.xml")
         self.assertEqual(path.read_text(encoding="utf-8"), "<tei:TEI/>")
 
+    def test_marks_every_name_of_god(self):
+        common.set_project_directory(self.temp_dir.name)
+        text = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he"><tei:text>'
+            "<tei:body><tei:p>בָּרוּךְ אֱלֹהֵינוּ</tei:p></tei:body></tei:text></tei:TEI>"
+        )
+        written = common.write("a_project", "a_file", text).read_text(encoding="utf-8")
+        self.assertIn(
+            '<j:divineName xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
+            "אֱלֹהֵינוּ</j:divineName>",
+            written,
+        )
+
 
 class TestUnitAssembly(unittest.TestCase):
     """The unit file holds document order and declares the service it is said at."""

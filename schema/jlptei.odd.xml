@@ -244,7 +244,9 @@
 
       <elementSpec ident="divineName" module="jlptei" ns="http://jewishliturgy.org/ns/jlptei/2" mode="add">
         <desc>
-          Indicates that the enclosed text is a divine name (e.g., the Tetragrammaton or other epithet) for special handling by downstream processors.
+          Indicates that the enclosed text is a name of the God of Israel (any name, its abbreviations and
+          substitutes, or an epithet such as HaMakom; never a pronoun or another god) for special handling by
+          downstream processors.
         </desc>
         <classes>
           <memberOf key="model.phrase"/>
@@ -254,6 +256,24 @@
         <content>
           <macroRef key="macro.paraContent"/>
         </content>
+        <attList>
+          <attDef ident="type" usage="opt">
+            <desc>How the name is written, or that it is a name only on one reading. Without it, the
+              name is written as itself (including the double-yod <mentioned>יְיָ</mentioned>).</desc>
+            <datatype><dataRef key="teidata.enumerated"/></datatype>
+            <valList type="closed">
+              <valItem ident="circumlocution">
+                <desc>a spelling that changes the name to avoid writing it, such as
+                  <mentioned>אֱלֹקִים</mentioned>, <mentioned>ה׳</mentioned> or <mentioned>G-d</mentioned></desc>
+              </valItem>
+              <valItem ident="interpretation">
+                <desc>a word that is a name of God on one traditional reading of its verse and not on
+                  another, such as <mentioned>קֹלֹת אֱלֹהִים</mentioned> (Exodus 9:28: thunder from before
+                  God, or "mighty thunderings")</desc>
+              </valItem>
+            </valList>
+          </attDef>
+        </attList>
       </elementSpec>
       
       <elementSpec ident="title" module="core" mode="change">

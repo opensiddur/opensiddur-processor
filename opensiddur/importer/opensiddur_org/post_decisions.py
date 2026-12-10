@@ -13,6 +13,8 @@ from pathlib import Path
 
 import yaml
 
+from opensiddur.importer.opensiddur_org.divine_names import MarkFix
+
 DECISIONS_PATH = Path(__file__).parent / "post_decisions.yaml"
 
 
@@ -90,6 +92,9 @@ class PostDecisions:
     title_languages: dict[int, tuple[str, ...]] = field(default_factory=dict)
     #: Post ID -> the book its text was digitised from (:class:`SourceBook`).
     source_books: dict[int, SourceBook] = field(default_factory=dict)
+    #: Post ID -> marks of a name of God that run past the name into the words around it, and
+    #: the names in each that are marked instead (none: the mark holds no name).
+    divine_name_marks: dict[int, tuple[MarkFix, ...]] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -146,6 +151,18 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
         },
         source_books={
             int(k): _source_book(v) for k, v in (data.get("source_books") or {}).items()
+        },
+        divine_name_marks={
+            int(post_id): tuple(
+                MarkFix(
+                    marked=" ".join(str(fix["marked"]).split()),
+                    names=tuple(str(n) for n in fix.get("names") or ()),
+                    before=str(fix.get("before") or ""),
+                    after=str(fix.get("after") or ""),
+                )
+                for fix in fixes
+            )
+            for post_id, fixes in (data.get("divine_name_marks") or {}).items()
         },
     )
 

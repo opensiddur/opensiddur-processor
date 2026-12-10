@@ -70,18 +70,6 @@ def scope(parent, unit, urn=None):
     element(parent, "milestone", unit=unit, **attributes)
 
 
-def text_with_divine_names(parent, words):
-    # Matches only complete printed Divine Name forms, with the attached
-    # vocalized preposition left outside the semantic Divine Name element.
-    pattern = r"(?<![\u05b0-\u05bd\u05bf\u05c1-\u05c2\u05c7\u05d0-\u05ea])(?:(לַ)?(יְיָ|ייָ)(?![\u05b0-\u05bd\u05bf\u05c1-\u05c2\u05c7\u05d0-\u05ea]))"
-    start = 0
-    for match in re.finditer(pattern, words):
-        append_words(parent, words[start : match.start()] + (match[1] or ""))
-        element(parent, "j:divineName", match[2])
-        start = match.end()
-    append_words(parent, words[start:])
-
-
 def verses(parent, words, composite):
     intro = composite["intro"]
     if not words.startswith(intro + " "):
@@ -109,7 +97,7 @@ def verses(parent, words, composite):
         append_words(paragraph, " ")
         scope(paragraph, "verse", VERSE_SERIES + "/" + ref)
         seg = element(paragraph, "seg", source=PREFIX + "bible:" + ref)
-        text_with_divine_names(seg, quote.strip())
+        append_words(seg, quote.strip())
         scope(paragraph, "verse")
     scope(paragraph, "chapter")
     scope(paragraph, "prayer-part")
