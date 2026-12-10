@@ -152,7 +152,8 @@ class TestConvertProducesValidJlptei(unittest.TestCase):
         # Psalm 126 is not in the print and keeps the compilation's text and its WLC citation.
         psalm_126 = (project_dir / "psalm_126.xml").read_text(encoding="utf-8")
         self.assertIn(f"text:bible:psalms@{WLC_PROJECT}", psalm_126)
-        self.assertNotIn("<j:divineName>", psalm_126)
+        # Every name is marked by the shared marker (#391).
+        self.assertIn("<j:divineName>", psalm_126)
 
 
 PROJECT_HEADER = """<tei:teiHeader xmlns:tei="http://www.tei-c.org/ns/1.0">

@@ -38,6 +38,27 @@ class TestValidateAndWrite(unittest.TestCase):
             validate_and_write(DOC.format("a"), "a", self.dir)
         self.assertFalse((self.dir / "a.xml").exists())
 
+    def test_divine_names_are_marked_after_formatting(self):
+        # Two names that are all an element holds keep the space between them: marking
+        # before formatting would leave it whitespace-only text, which formatting drops.
+        doc = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+            'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he"><tei:text>'
+            "<tei:body><tei:p><tei:hi>יְיָ אֱלֹהֵינוּ</tei:hi></tei:p></tei:body>"
+            "</tei:text></tei:TEI>"
+        )
+        with mock.patch(f"{MODULE}.validate", return_value=(True, [])):
+            path = validate_and_write(doc, "a", self.dir, divine_names=True)
+        self.assertIn(
+            "<j:divineName>יְיָ</j:divineName> <j:divineName>אֱלֹהֵינוּ</j:divineName>",
+            path.read_text(encoding="utf-8"),
+        )
+
+    def test_divine_names_are_not_marked_unless_asked(self):
+        with mock.patch(f"{MODULE}.validate", return_value=(True, [])):
+            path = validate_and_write(DOC.format("God"), "a", self.dir)
+        self.assertNotIn("divineName", path.read_text(encoding="utf-8"))
+
 
 class TestValidateAndWriteAll(unittest.TestCase):
     def setUp(self):

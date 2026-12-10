@@ -381,7 +381,7 @@ def _stem_type(word: Word, prefix: str, stem: str, p: int, previous_is_name: boo
             return "name", None
     if plain and stem == "שקי" and word.hyphenated:
         return "name", CIRCUMLOCUTION
-    if stem == "יה" and (plain or prefix in ("הללו", "והללו")):
+    if stem == "יה" and (plain or prefix in ("הללו", "והללו", "יהללו")):
         # Yah: qamats and mappiq tell it from Aramaic לֵיהּ "to him"; הללויה needs neither.
         # With a prefix, the yod has no dagesh (דַּיָּהּ "enough for her").
         if prefix.endswith("הללו") or (
@@ -507,6 +507,9 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "נמסר על *ה׳*",
     # A man of David's guard (1 Chronicles 11:34).
     "*Hashem* the Gizonite",
+    # The name of a hymn, cited like a title.
+    "*Yah* Ribon",
+    "*Yah* Ribbon",
     # Zurishaddai, a man's name (Numbers 1:6).
     "צורי *שדי*",
 )
@@ -524,6 +527,16 @@ HEBREW_EPITHETS: tuple[str, ...] = (
     "*המקום* יברך",
     "לפני *המקום*",
     "רצון *המקום*",
+    # The Haggadah's "what favours the Omnipresent has shown us" (Feinstein).
+    "*מקום* עלינו",
+    "קרבנו *המקום*",
+    # Epithets every translation renders as God: the Holy One of Jacob and of Israel, the
+    # Lord of lords (Deuteronomy 10:17, Psalms 136:3), the Lord before whom the earth
+    # trembles (Psalms 114:7).
+    "*קדוש יעקב*",
+    "*קדוש ישראל*",
+    "*אדני* האדנים",
+    "מלפני *אדון*",
 )
 
 
@@ -684,6 +697,7 @@ def _is_number(words: list[Word], i: int) -> bool:
 #: of "the Almighty", "the Eternal" and "the Holy One" stays outside.
 _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"Holy One,? [Bb]lessed (?:be|is) He", None),
+    (r"(?<=\b[Tt]he )[Bb]lessed Holy One\b", None),
     (r"(?<=\b[Tt]he )Holy One\b", None),
     (r"Master of the [Uu]niverse\b", None),
     (r"Master of the [Ww]orlds?\b", None),
@@ -704,6 +718,7 @@ _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"\bElohim\b", None),
     (r"\b(?:El )?Shadd?ai\b", None),
     (r"\bYH[VW]H\b", None),
+    (r"\bYah\b", None),
 )
 _ENGLISH = re.compile(
     "|".join(f"(?P<n{i}>{p})" for i, (p, _) in enumerate(_ENGLISH_NAMES))

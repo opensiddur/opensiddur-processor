@@ -49,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   word that begins inside an acronym (`מ"ק-ל`), takes exceptions in English ("Hashem the Gizonite"), and
   reads a word through a zero-width joiner, a combining grapheme joiner or a varika (`אֵלְﬞכָה` is not El)
   (#391).
+- **The Feinstein/Heidenheim Haggadah marks every name of God.** Both projects are written through the
+  shared marker (`validate_and_write(..., divine_names=True)`, which marks after formatting so that two
+  names alone in an element keep the space between them). Where a word could be read otherwise, Feinstein's
+  translation decides: `יָשַׂר לָאֵל` is "fought with God". The marker learns what the Haggadah showed it
+  missing: English "Yah" and "the blessed Holy One"; HaMakom in `לַמָּקוֹם עָלֵינוּ` and `קֵרְבָנוּ הַמָּקוֹם`; the
+  epithets `קְדוֹשׁ יַעֲקֹב`, `קְדוֹשׁ יִשְׂרָאֵל`, `אֲדֹנֵי הָאֲדֹנִים` and `מִלִּפְנֵי אָדוֹן` (Psalms 114:7); and Yah in
+  `יְהַלְלוּיָהּ`. The projects already marked are marked again for these (#391).
 
 ### Fixed
 - **URN reference check: an unbound range from another project.** The check now starts such a
