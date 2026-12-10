@@ -85,7 +85,8 @@ p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty
 .rend-sup, .rend-superscript, .rend-suspended, .rend-raised { vertical-align: super; --os-rend-scale: 0.75; }
 .rend-centered, .rend-centred, .rend-center { --os-role-align: center; }
 .rend-align-right { display: block; --os-role-align: right; }
-.divineName { white-space: nowrap; }
+/* A Divine Name may be a full epithet. Inherit ordinary word wrapping so a
+   compound name fits its column; individual words retain normal word boundaries. */
 
 .v {
   vertical-align: super;
