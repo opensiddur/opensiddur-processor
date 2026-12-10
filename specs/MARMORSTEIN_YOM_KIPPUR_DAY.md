@@ -321,10 +321,11 @@ All189 importer tests and210 subtests pass, with302 runtime assertions,48 standa
 
 The current instructions in `schema/JLPTEI-3.md` govern every later batch and
 regeneration. All 1,724 documentary files through physical scan 485 are rebuilt
-with the shared Divine Name marker: 4,944 marked names, with prefixes outside and
+with the shared Divine Name marker: 6,570 names, with prefixes outside and
 substitute spellings typed as circumlocutions. Three numerical abbreviations
 are explicit `tei:num` values, and the four reviewed other-god references remain
-unmarked. Independent semantic review verifies all 145 reviewed epithets and all
+unmarked. Independent semantic review covers nominal epithets in both languages, explicit
+non-God exclusions, and all
 3,532 acrostic segments. No source words, points, source-page links, canonical
 identities or conditional structures change. Upstream whole-block milestone
 hoisting is retained, with documentary source-line rows preserving their cues
