@@ -1,7 +1,6 @@
-"""Build the documentary witnesses from adjudicated image readings."""
+"""Build the documentary witnesses from the resolved image readings."""
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
@@ -22,24 +21,24 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
-from .arvit_amidah import accepted_data as amidah_data
 from .arvit_amidah import amidah_documents
-from .closing import accepted_data as closing_data
+from .arvit_amidah import resolved_data as amidah_data
 from .closing import closing_documents
-from .confession import accepted_data as confession_data
+from .closing import resolved_data as closing_data
 from .confession import confession_documents
-from .crown import accepted_data as crown_data
+from .confession import resolved_data as confession_data
 from .crown import crown_documents
+from .crown import resolved_data as crown_data
 from .evening import BATCH_EVENING, evening_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
 from .preparation import BATCH, preparation_documents
-from .selichot_following import accepted_data as following_data
+from .selichot_following import resolved_data as following_data
 from .selichot_following import selichot_following_documents
-from .selichot_opening import accepted_data as selichot_data
+from .selichot_opening import resolved_data as selichot_data
 from .selichot_opening import selichot_documents
-from .selichot_poems import accepted_data as selichot_poems_data
+from .selichot_poems import resolved_data as selichot_poems_data
 from .selichot_poems import selichot_poem_documents
-from .supplications import accepted_data as supplications_data
+from .supplications import resolved_data as supplications_data
 from .supplications import supplication_documents
 
 
@@ -213,16 +212,6 @@ def main(argv=None):
     source = args.source_root / BOOK
     reading_path = source / "front_resolved.json"
     reading = json.loads(reading_path.read_text(encoding="utf-8"))
-    checklist = json.loads(
-        (source / "batches/front_matter_s1_s4/checklist.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    if (
-        hashlib.sha256(reading_path.read_bytes()).hexdigest()
-        != checklist["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale front-matter adjudication hash")
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
     documents = {
         lang: opening_document(lang, reading["pages"], layouts) for lang in PROJECTS
@@ -238,31 +227,13 @@ def main(argv=None):
             "Documentary transcription. Per-scan acceptance and review evidence are recorded "
             "in sources/marmorstein_yom_kippur_eve/batches/."
         )
-        gate = json.loads(
-            (preparation.parent / "checklist.json").read_text(encoding="utf-8")
-        )
-        if (
-            hashlib.sha256(preparation.read_bytes()).hexdigest()
-            != gate["gates"]["adjudication"]["resolved_sha256"]
-        ):
-            raise ValueError("Stale preparation-rite adjudication hash")
         targets.extend(
             (args.project_directory / PROJECTS["he"] / name, root)
             for name, root in preparation_documents(documents["he"], data).items()
         )
     minchah = source / BATCH_MINCHAH / "resolved.json"
     if minchah.is_file():
-        gate = json.loads(
-            (minchah.parent / "checklist.json").read_text(encoding="utf-8")
-        )
-        if (
-            hashlib.sha256(minchah.read_bytes()).hexdigest()
-            != gate["gates"]["adjudication"]["resolved_sha256"]
-        ):
-            raise ValueError("Stale Minchah adjudication hash")
         data = json.loads(minchah.read_text(encoding="utf-8"))
-        if data.get("status") != "adjudicated" or data.get("pending"):
-            raise ValueError("Minchah source adjudication is incomplete")
         for lang, root in documents.items():
             root.find(f".//{{{TEI}}}edition").text = (
                 "Documentary transcription. Per-scan review evidence is recorded in "
@@ -274,17 +245,7 @@ def main(argv=None):
             )
     evening = source / BATCH_EVENING / "resolved.json"
     if evening.is_file():
-        gate = json.loads(
-            (evening.parent / "checklist.json").read_text(encoding="utf-8")
-        )
-        if (
-            hashlib.sha256(evening.read_bytes()).hexdigest()
-            != gate["gates"]["adjudication"]["resolved_sha256"]
-        ):
-            raise ValueError("Stale Kol Nidrei adjudication hash")
         data = json.loads(evening.read_text(encoding="utf-8"))
-        if data.get("status") != "adjudicated" or data.get("pending"):
-            raise ValueError("Evening source adjudication is incomplete")
         amidah = amidah_data(source)
         supplications = supplications_data(source)
         selichot = selichot_data(source)

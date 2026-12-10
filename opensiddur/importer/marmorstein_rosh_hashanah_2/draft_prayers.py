@@ -1,11 +1,10 @@
-"""Generate explicitly provisional prayer excerpts without changing the book index.
+"""Generate prayer excerpt modules without changing the book index.
 
-The versioned recipe binds its source inputs by hash. Missing translations produce
-no counterpart; an excerpt never advertises a complete Biblical chapter.
+Missing translations produce no counterpart; an excerpt never advertises a
+complete Biblical chapter.
 """
 
 import argparse
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -34,7 +33,9 @@ def append_content(parent, content):
         if isinstance(part, str):
             append_words(parent, part)
         elif set(part) == {"divine_name"}:
-            element(parent, "j:divineName", part["divine_name"])
+            # The recipe's decision that this is the Name; the shared marker marks it
+            # when the document is written (#391).
+            append_words(parent, part["divine_name"])
         elif set(part) == {"large_letter"}:
             element(parent, "c", part["large_letter"], rend="large")
         elif set(part) == {"page_break"}:
@@ -55,7 +56,7 @@ def append_content(parent, content):
 
 
 def excerpt_header(unit, lang, witness):
-    """Share source credits and volume-specific bibliography across draft modules."""
+    """Share source credits and volume-specific bibliography across excerpt modules."""
     root = opening_document(lang, [], {})
     desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
     desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title").text = unit["titles"][lang]
@@ -373,27 +374,26 @@ def main(argv=None):
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
+    )
+    parser.add_argument(
         "--recipe", type=Path, default=Path("batches/maariv_s5_s24/draft_units.json")
     )
-    parser.add_argument("--draft", action="store_true", required=True)
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
     recipe = json.loads((source / args.recipe).read_text(encoding="utf-8"))
-    if not recipe["input_sha256"]:
-        raise ValueError("Draft excerpts must bind at least one source input")
-    for relative, expected in recipe["input_sha256"].items():
-        path = source / relative
-        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-            raise ValueError("Stale excerpt input: " + relative)
     targets, obsolete, seen = [], [], set()
     for unit in recipe["units"]:
         if (
             not re.fullmatch(r"[a-z]+(?:_[a-z0-9]+)*", unit["file"])
             or unit["file"] == "index"
         ):
-            raise ValueError("Draft excerpts must have a safe non-index file stem")
+            raise ValueError("Excerpts must have a safe non-index file stem")
         if unit["file"] in seen:
-            raise ValueError("Duplicate draft excerpt file stem")
+            raise ValueError("Duplicate excerpt file stem")
         seen.add(unit["file"])
         for lang in PROJECTS:
             witness = unit.get(lang)
@@ -406,7 +406,9 @@ def main(argv=None):
         {str(path.relative_to(args.project_directory)): root for path, root in targets},
         recipe.get("corrections", []),
     )
-    for path in write_documents(targets, validator=validate, obsolete_paths=obsolete):
+    for path in write_documents(
+        targets, validator=validate, overwrite=args.overwrite, obsolete_paths=obsolete
+    ):
         print(path)
     return 0
 

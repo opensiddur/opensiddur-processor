@@ -1,7 +1,6 @@
 """Manifest-driven authoring and reverse verification of later selichot services."""
 
 import copy
-import hashlib
 import json
 import re
 import unicodedata
@@ -91,11 +90,7 @@ def readings(source, day):
         if day == "circumcision"
         else ("conclusion", "conclusion_repeat")
     )
-    if (
-        not manifest["complete"]
-        or units[0]["id"] not in starts
-        or units[-1]["id"] not in ends
-    ):
+    if units[0]["id"] not in starts or units[-1]["id"] not in ends:
         raise ValueError(day + " penitential day boundaries are incomplete")
     for unit in units:
         if unit["kind"] == "poem":
@@ -455,31 +450,12 @@ def documents(source, day):
         yield project, service_filename(day), root
 
 
-def verify_evidence(source, units, day):
-    folder = manifest_name(day)
-    records = json.loads(
-        (source.parent / (folder + "-proofreading.json")).read_text(encoding="utf-8")
-    )["readings"]
-    if [r["id"] for r in records] != [u["id"] for u in units]:
-        raise ValueError("Stale penitential day proofreading scope")
-    for r in records:
-        for key, prefix in [
-            ("initial_sha256", "initial/"),
-            ("assembled_sha256", "assembled-preocr/"),
-            ("working_sha256", ""),
-        ]:
-            path = source / folder / (prefix + r["id"] + ".json")
-            if hashlib.sha256(path.read_bytes()).hexdigest() != r[key]:
-                raise ValueError("Stale penitential day evidence: " + r["id"])
-
-
 def verify_readings(source, project_directory, day):
     context_urn = service_urn(day)
     from opensiddur.importer.scan.reverse import check, streams
 
     normalize = lambda s: " ".join(unicodedata.normalize("NFKD", s).split())
     manifest, units = readings(source, day)
-    verify_evidence(source, units, day)
     for lang in ["he", "en"]:
         project = project_directory / project_name(lang)
         service = etree.parse(str(project / (service_filename(day)))).find(

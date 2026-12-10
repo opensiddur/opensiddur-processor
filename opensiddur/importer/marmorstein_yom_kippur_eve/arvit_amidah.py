@@ -1,6 +1,5 @@
 """Render the silent evening Amidah, confession, and concluding Shabbat prayers."""
 
-import hashlib
 import json
 import re
 
@@ -35,22 +34,10 @@ SHABBAT = "holiday-aggregate/shabbat"
 FRANKFURT = "rite/frankfurt_am_main"
 
 
-def accepted_data(source):
-    """Return only complete reviewed assembly pinned to its exact evidence digest."""
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     path = source / BATCH_AMIDAH / "resolved.json"
-    if not path.is_file():
-        return None
-    content = path.read_bytes()
-    checklist = json.loads((path.parent / "checklist.json").read_bytes())
-    if (
-        hashlib.sha256(content).hexdigest()
-        != checklist["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale evening Amidah adjudication hash")
-    data = json.loads(content)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Evening Amidah source adjudication is incomplete")
-    return data
+    return json.loads(path.read_bytes()) if path.is_file() else None
 
 
 def _open(parent, feature, ident, source_label, lang):

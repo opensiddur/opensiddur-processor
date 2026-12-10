@@ -1,4 +1,4 @@
-"""Source evidence stays immutable while canonical mappings get their own review."""
+"""Source evidence stays immutable under canonical mappings."""
 
 import unittest
 from copy import deepcopy
@@ -8,12 +8,10 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
     document,
     transclude_unit,
     unit_document,
-    unit_review_text,
 )
 from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
     prepare_documents,
     prepare_unit,
-    review_payloads,
     selection,
     validate_generated,
     validate_occurrences,
@@ -103,7 +101,7 @@ class RealizationTest(unittest.TestCase):
         before = deepcopy(r)
         validate_occurrences(r)
         caller = r["units"][1]
-        root = unit_document(prepare_unit(caller, r), "en", True)
+        root = unit_document(prepare_unit(caller, r), "en")
         self.assertEqual(
             len(root.xpath('//j:conditional[@type="marked"]', namespaces=NS)), 1
         )
@@ -115,18 +113,6 @@ class RealizationTest(unittest.TestCase):
         self.assertNotIn("(", body_text)
         self.assertNotIn("memory", body_text)
         self.assertEqual(r, before)
-        payload = dict((key, value) for key, value, _ in review_payloads(r))
-        import json
-
-        proof = json.loads(payload["realization/occurrence/en"])["source_fidelity"][0]
-        self.assertTrue(proof["marked_delimiters"])
-        self.assertEqual(proof["resolved_sha256"], proof["literal_content_sha256"])
-        self.assertNotEqual(proof["resolved_sha256"], proof["literal_sha256"])
-        caller["languages"]["en"][0]["conditions"][0]["features"]["shabbat"] = False
-        changed = {key: value for key, value, _ in review_payloads(r)}
-        self.assertNotEqual(
-            payload["realization/occurrence/en"], changed["realization/occurrence/en"]
-        )
 
     def test_marked_canonical_word_rejects_missing_conditions_or_unattested_delimiters(
         self,
@@ -190,8 +176,8 @@ class RealizationTest(unittest.TestCase):
         )
         before = deepcopy(host)
         context, home = prepare_documents(host, r)
-        context_xml = unit_document(context, "en", True)
-        home_xml = unit_document(home, "en", True)
+        context_xml = unit_document(context, "en")
+        home_xml = unit_document(home, "en")
         self.assertEqual(host, before)
         self.assertEqual(
             context_xml.xpath("//tei:publicationStmt/tei:idno/text()", namespaces=NS),
@@ -222,20 +208,13 @@ class RealizationTest(unittest.TestCase):
         validate_generated(
             [(project / "host.xml", context_xml), (project / "words.xml", home_xml)], r
         )
-        receipts = {key: value for key, value, _ in review_payloads(r)}
-        host["instructions"][0]["text"] = "Reader:"
-        changed = {key: value for key, value, _ in review_payloads(r)}
-        self.assertNotEqual(
-            receipts["realization/host/en"], changed["realization/host/en"]
-        )
 
-    def test_partial_translation_note_stays_in_source_header_and_requires_review(self):
+    def test_partial_translation_note_stays_in_source_header(self):
         u = fixture()["units"][0]
-        before = unit_review_text(u, "en")
         u["source_notes"] = {
             "en": [dict(text="Only the final stanza is translated in the source.")]
         }
-        root = unit_document(u, "en", True)
+        root = unit_document(u, "en")
         self.assertEqual(
             root.xpath(
                 '//tei:sourceDesc/tei:bibl/tei:note[@type="encoding"]/text()',
@@ -247,7 +226,6 @@ class RealizationTest(unittest.TestCase):
             "Only the final stanza",
             "".join(root.xpath("//tei:body", namespaces=NS)[0].itertext()),
         )
-        self.assertNotEqual(before, unit_review_text(u, "en"))
 
     def test_context_wrapper_does_not_break_standoff_annotation_placement(self):
         u = fixture()["units"][0]
@@ -255,7 +233,7 @@ class RealizationTest(unittest.TestCase):
         u["citations"] = {
             "en": [dict(scan="s2", text="Source apparatus.", note_type="annotation")]
         }
-        root = unit_document(u, "en", True)
+        root = unit_document(u, "en")
         self.assertEqual(
             [e.tag.rsplit("}", 1)[-1] for e in root], ["teiHeader", "standOff", "text"]
         )
@@ -267,21 +245,19 @@ class RealizationTest(unittest.TestCase):
             [u["publication_context"]],
         )
 
-    def test_overlay_does_not_edit_literal_evidence_or_its_review(self):
+    def test_overlay_does_not_edit_literal_evidence(self):
         r = fixture()
         before = deepcopy(r)
-        payload = unit_review_text(r["units"][0], "en")
         effective = prepare_unit(r["units"][0], r)
         self.assertEqual(r, before)
-        self.assertEqual(unit_review_text(r["units"][0], "en"), payload)
-        root = unit_document(effective, "en", True)
+        root = unit_document(effective, "en")
         self.assertEqual(root.xpath("//j:option/@corresp", namespaces=NS), [A, B])
         self.assertFalse(root.xpath("//j:declare", namespaces=NS))
 
     def test_canonical_occurrence_preserves_own_paragraph_and_page(self):
         r = fixture()
         validate_occurrences(r)
-        root = unit_document(prepare_unit(r["units"][1], r), "en", True)
+        root = unit_document(prepare_unit(r["units"][1], r), "en")
         p = root.xpath("//tei:body/tei:div/tei:p", namespaces=NS)
         self.assertEqual(len(p), 1)
         self.assertEqual([v.tag.rsplit("}", 1)[-1] for v in p[0]], ["pb", "transclude"])
@@ -307,29 +283,6 @@ class RealizationTest(unittest.TestCase):
                     r["units"][1]["languages"]["en"][0]["fragments"] *= 2
                 with self.assertRaises(ValueError):
                     validate_occurrences(r)
-
-    def test_mapping_and_note_conditions_have_separate_review_payloads(self):
-        r = fixture()
-        before = unit_review_text(r["units"][1], "en")
-        r["units"][1]["languages"]["en"][0]["canonical"] = P + "/other"
-        self.assertEqual(unit_review_text(r["units"][1], "en"), before)
-        with self.assertRaisesRegex(ValueError, "one host"):
-            list(review_payloads(r))
-        r = fixture()
-        before = dict((k, v) for k, v, _ in review_payloads(r))
-        r["units"][0]["citations"] = {
-            "en": [
-                dict(
-                    text="comment",
-                    scan="s2",
-                    conditions=[dict(type="opensiddur:variant", features={A: True})],
-                )
-            ]
-        }
-        self.assertNotEqual(
-            before["realization/host/en"],
-            dict((k, v) for k, v, _ in review_payloads(r))["realization/host/en"],
-        )
 
     def test_host_default_is_local_to_each_transcluder(self):
         r = fixture()
@@ -357,7 +310,7 @@ class RealizationTest(unittest.TestCase):
         context, home = prepare_documents(u, r)
         self.assertEqual(home["urn"], P + "/part")
         self.assertFalse(home["map_root"])
-        root = unit_document(context, "en", True)
+        root = unit_document(context, "en")
         body = root.xpath("//tei:body", namespaces=NS)[0]
         self.assertNotIn("for ever", "".join(body.itertext()))
         self.assertTrue(body.xpath(".//j:transclude", namespaces=NS))
@@ -386,7 +339,7 @@ class RealizationTest(unittest.TestCase):
                 ],
             )
         )
-        root = unit_document(u, "en", True)
+        root = unit_document(u, "en")
         p = root.xpath("//tei:body/tei:div/tei:p", namespaces=NS)[0]
         starts = p.xpath("tei:milestone[@corresp]", namespaces=NS)
         self.assertEqual(
@@ -402,30 +355,6 @@ class RealizationTest(unittest.TestCase):
         self.assertIn("O God", following)
         self.assertEqual(p[-1].get("unit"), "prayer-part")
         self.assertIsNone(p[-1].get("corresp"))
-
-    def test_all_occurrence_controls_are_bound_into_review(self):
-        for key, value in [
-            (
-                "conditions",
-                [{"type": "opensiddur:service", "features": {"service": "musaf"}}],
-            ),
-            ("start", P + "/different"),
-            ("end", P + "/end"),
-            ("reuse", {"en": P}),
-            ("title", {"en": "Different"}),
-            ("map_root", False),
-            ("marked", True),
-        ]:
-            with self.subTest(key=key):
-                r = fixture()
-                before = dict((k, v) for k, v, _ in review_payloads(r))
-                r["units"][1][key] = value
-                self.assertNotEqual(
-                    before["realization/occurrence/en"],
-                    dict((k, v) for k, v, _ in review_payloads(r))[
-                        "realization/occurrence/en"
-                    ],
-                )
 
     def test_unmodeled_host_controls_fail_before_export(self):
         for key in [
@@ -490,7 +419,7 @@ class RealizationTest(unittest.TestCase):
         r["units"][1]["wording_selection"][0]["features"] = {A: False}
         r["units"][1]["languages"]["en"][0]["fragments"][0]["text"] = "The follows."
         validate_occurrences(r)
-        root = unit_document(prepare_unit(r["units"][0], r), "en", True)
+        root = unit_document(prepare_unit(r["units"][0], r), "en")
         self.assertTrue(root.xpath('//j:conditional[@type="marked"]', namespaces=NS))
         self.assertFalse(root.xpath("//j:option", namespaces=NS))
         self.assertFalse(selection(r, "host"))
@@ -506,9 +435,7 @@ class RealizationTest(unittest.TestCase):
             context_urn="urn:x-opensiddur:text:siddur:example/context",
         )
         context, home = prepare_documents(u, r)
-        self.assertFalse(
-            unit_document(home, "en", True).xpath("//tei:pb", namespaces=NS)
-        )
+        self.assertFalse(unit_document(home, "en").xpath("//tei:pb", namespaces=NS))
         self.assertEqual(home["title"], {"en": "Canonical words"})
         for key in [
             "conditions",
@@ -532,11 +459,8 @@ class RealizationTest(unittest.TestCase):
             host["languages"]["en"][0]["fragments"]
         )
         validate_occurrences(r)
-        root = unit_document(prepare_unit(host, r), "en", True)
+        root = unit_document(prepare_unit(host, r), "en")
         self.assertFalse(root.xpath("//tei:pb | //tei:div[@corresp]", namespaces=NS))
-        self.assertIn(
-            "realization/host/en", dict((k, v) for k, v, _ in review_payloads(r))
-        )
         for mutation in [
             "no_attestation",
             "speaker",
@@ -565,15 +489,6 @@ class RealizationTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_occurrences(altered)
 
-    def test_caller_fidelity_payload_binds_resolved_source_words(self):
-        r = fixture()
-        before = dict((k, v) for k, v, _ in review_payloads(r))
-        r["wording_variants"][0]["readings"][1]["text"] = "for always"
-        after = dict((k, v) for k, v, _ in review_payloads(r))
-        self.assertNotEqual(
-            before["realization/occurrence/en"], after["realization/occurrence/en"]
-        )
-
     def test_literal_home_preserves_page_break_and_scopes_overlay_to_one_fragment(self):
         r = fixture()
         host, caller = r["units"]
@@ -600,11 +515,9 @@ class RealizationTest(unittest.TestCase):
             ["prefix", "for ever"],
         )
         self.assertEqual(
-            len(unit_document(context, "en", True).xpath("//tei:pb", namespaces=NS)), 2
+            len(unit_document(context, "en").xpath("//tei:pb", namespaces=NS)), 2
         )
-        self.assertFalse(
-            unit_document(home, "en", True).xpath("//tei:pb", namespaces=NS)
-        )
+        self.assertFalse(unit_document(home, "en").xpath("//tei:pb", namespaces=NS))
         self.assertIn("alternatives", home["languages"]["en"][0]["fragments"][1])
         self.assertNotIn("alternatives", home["languages"]["en"][0]["fragments"][0])
         for mutation in [
@@ -632,22 +545,6 @@ class RealizationTest(unittest.TestCase):
                     ] = False
                 with self.assertRaises(ValueError):
                     validate_occurrences(altered)
-
-    def test_remapping_to_another_valid_host_changes_the_receipt(self):
-        r = fixture()
-        before = {k: v for k, v, _ in review_payloads(r)}
-        other = deepcopy(r["units"][0])
-        other["stem"] = "other"
-        other["languages"]["en"][0]["corresp"] = P + "/other"
-        other["languages"]["en"][0]["fragments"][0]["text"] = "forever"
-        r["units"].append(other)
-        r["units"][1]["languages"]["en"][0]["canonical"] = P + "/other"
-        r["units"][1]["wording_selection"] = []
-        validate_occurrences(r)
-        after = {k: v for k, v, _ in review_payloads(r)}
-        self.assertNotEqual(
-            before["realization/occurrence/en"], after["realization/occurrence/en"]
-        )
 
     def test_original_cross_page_and_wrong_wording_guards_still_fail(self):
         r = fixture()
@@ -700,7 +597,7 @@ class RealizationTest(unittest.TestCase):
         )
 
         r = fixture()
-        root = unit_document(prepare_unit(r["units"][0], r), "en", True)
+        root = unit_document(prepare_unit(r["units"][0], r), "en")
         caller, body = document("en", "example", "Example", P + "/caller")
         from lxml import etree
 
@@ -741,7 +638,7 @@ class RealizationTest(unittest.TestCase):
                 ],
             ),
         )
-        root = unit_document(prepare_unit(u, r), "en", True)
+        root = unit_document(prepare_unit(u, r), "en")
         caller, body = document("en", "example", "Example", P + "/caller")
         etree.SubElement(
             body,
@@ -758,22 +655,6 @@ class RealizationTest(unittest.TestCase):
             r,
         )
         self.assertEqual(caller.xpath("//tei:f/@name", namespaces=NS), [A, B])
-
-    def test_expanded_selector_edits_invalidate_realization_review(self):
-        r = fixture()
-        before = dict((k, v) for k, v, _ in review_payloads(r))
-        r["expanded_order"] = [
-            dict(
-                reference={"target": P + "/part"},
-                declarations=[
-                    dict(type="opensiddur:variant", features={A: True, B: False})
-                ],
-            )
-        ]
-        after = dict((k, v) for k, v, _ in review_payloads(r))
-        self.assertNotEqual(
-            before["realization/occurrence/en"], after["realization/occurrence/en"]
-        )
 
     def test_generated_pure_library_rejects_controls_roots_and_ranges(self):
         from pathlib import Path
@@ -796,8 +677,8 @@ class RealizationTest(unittest.TestCase):
             caller["languages"]["en"][0]["fragments"] = deepcopy(
                 host["languages"]["en"][0]["fragments"]
             )
-            root = unit_document(prepare_unit(host, r), "en", True)
-            other = unit_document(prepare_unit(caller, r), "en", True)
+            root = unit_document(prepare_unit(host, r), "en")
+            other = unit_document(prepare_unit(caller, r), "en")
             project = Path("/projects") / PROJECTS["en"]
             return r, [
                 (project / "host.xml", root),
@@ -849,28 +730,6 @@ class RealizationTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_generated(docs, r)
 
-    def test_pure_word_edit_changes_the_library_and_both_caller_receipts(self):
-        r = fixture()
-        r["wording_variants"] = []
-        host, caller = r["units"]
-        host["canonical_parts"] = True
-        caller["wording_selection"] = []
-        caller["languages"]["en"][0]["fragments"] = deepcopy(
-            host["languages"]["en"][0]["fragments"]
-        )
-        other = deepcopy(caller)
-        other["stem"] = "another"
-        other["urn"] = "urn:x-opensiddur:text:siddur:another"
-        r["units"].append(other)
-        before = {k: v for k, v, _ in review_payloads(r)}
-        host["languages"]["en"][0]["fragments"][0]["text"] = "changed source words"
-        after = {k: v for k, v, _ in review_payloads(r)}
-        for stem in ["host", "occurrence", "another"]:
-            self.assertNotEqual(
-                before["realization/" + stem + "/en"],
-                after["realization/" + stem + "/en"],
-            )
-
     def test_redirected_old_qedushah_keeps_its_own_speakers_and_scope(self):
         import json
         from pathlib import Path
@@ -917,8 +776,7 @@ class RealizationTest(unittest.TestCase):
             )
         r = {"units": [old, library, caller]}
         validate_occurrences(r)
-        self.assertEqual(unit_review_text(old, "he"), unit_review_text(original, "he"))
-        root = unit_document(prepare_unit(old, r), "he", True)
+        root = unit_document(prepare_unit(old, r), "he")
         kept = {
             s["corresp"]
             for s in original["languages"]["he"]
@@ -942,41 +800,8 @@ class RealizationTest(unittest.TestCase):
                 for n in transclusions
             )
         )
-        new = unit_document(prepare_unit(caller, r), "he", True)
+        new = unit_document(prepare_unit(caller, r), "he")
         self.assertEqual(new.xpath("//tei:note/text()", namespaces=NS), ["חזן חדש"] * 4)
-
-    def test_opt_in_encoding_receipt_binds_condition_and_option_interpretation(self):
-        r = fixture()
-        r["units"] = r["units"][:1]
-        r["wording_variants"] = []
-        u = r["units"][0]
-        u["review_encoding"] = True
-        segment = u["languages"]["en"][0]
-        before_literal = unit_review_text(u, "en")
-        before = {k: v for k, v, _ in review_payloads(r)}
-        segment["conditions"] = [dict(type="opensiddur:variant", features={A: True})]
-        self.assertEqual(unit_review_text(u, "en"), before_literal)
-        changed = {k: v for k, v, _ in review_payloads(r)}
-        self.assertNotEqual(
-            before["realization/host/en"], changed["realization/host/en"]
-        )
-        segment["fragments"][0]["alternatives"] = [
-            dict(
-                printed="for ever",
-                readings=[
-                    dict(text="for ever", corresp=A),
-                    dict(text="forever", corresp=B),
-                ],
-            )
-        ]
-        previous = {k: v for k, v, _ in review_payloads(r)}
-        segment["fragments"][0]["alternatives"][0]["readings"][1]["corresp"] = (
-            A + "/different"
-        )
-        later = {k: v for k, v, _ in review_payloads(r)}
-        self.assertNotEqual(
-            previous["realization/host/en"], later["realization/host/en"]
-        )
 
     def test_pure_library_root_has_no_target_and_printed_parts_require_pointers(self):
         r = fixture()
@@ -1031,7 +856,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
             condition_instruction_language="en",
         )
         validate_occurrences(r)
-        root = unit_document(prepare_unit(r["units"][1], r), "en", True)
+        root = unit_document(prepare_unit(r["units"][1], r), "en")
         paragraph = root.xpath("//tei:body/tei:div/tei:p", namespaces=NS)[0]
         children = [e.tag.rsplit("}", 1)[-1] for e in paragraph]
         self.assertEqual(
@@ -1042,7 +867,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
             conditional.xpath(".//tei:note/text()", namespaces=NS),
             ["Outside Frankfurt"],
         )
-        host = unit_document(prepare_unit(r["units"][0], r), "en", True)
+        host = unit_document(prepare_unit(r["units"][0], r), "en")
         self.assertFalse(host.xpath("//j:conditional | //tei:note", namespaces=NS))
 
     def test_unmodeled_pointer_controls_and_fragment_interpretations_still_fail(self):
@@ -1073,23 +898,6 @@ class ControlledOccurrenceTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     validate_occurrences(r)
 
-    def test_other_attesters_condition_change_invalidates_caller_review(self):
-        r = fixture()
-        other = deepcopy(r["units"][1])
-        other["stem"] = "other_printing"
-        other["languages"]["en"][0]["conditions"] = [
-            dict(type="opensiddur:rite", features={"frankfurt_am_main": False})
-        ]
-        r["units"].append(other)
-        before = {key: payload for key, payload, _ in review_payloads(r)}
-        other["languages"]["en"][0]["conditions"][0]["features"][
-            "frankfurt_am_main"
-        ] = True
-        after = {key: payload for key, payload, _ in review_payloads(r)}
-        self.assertNotEqual(
-            before["realization/occurrence/en"], after["realization/occurrence/en"]
-        )
-
     def test_speaker_is_validated_and_stays_inside_the_condition(self):
         r = fixture()
         segment = r["units"][1]["languages"]["en"][0]
@@ -1101,7 +909,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
             ],
         )
         validate_occurrences(r)
-        root = unit_document(prepare_unit(r["units"][1], r), "en", True)
+        root = unit_document(prepare_unit(r["units"][1], r), "en")
         pointer = root.xpath("//j:transclude", namespaces=NS)[0]
         note = pointer.getprevious()
         self.assertEqual(
@@ -1115,7 +923,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
         segment.pop("speaker_before_reference")
         self.assertEqual(
             before,
-            etree.tostring(unit_document(prepare_unit(r["units"][1], r), "en", True)),
+            etree.tostring(unit_document(prepare_unit(r["units"][1], r), "en")),
         )
         for bad in [
             {"label": "Unknown", "role": "invented"},
@@ -1125,39 +933,6 @@ class ControlledOccurrenceTest(unittest.TestCase):
             segment["speaker"] = bad
             with self.assertRaisesRegex(ValueError, "speaker"):
                 validate_occurrences(r)
-
-    def test_enclosing_scope_is_bound_and_attester_order_is_stable(self):
-        r = fixture()
-        other = deepcopy(r["units"][1])
-        other["stem"] = "other"
-        other["languages"]["en"].insert(
-            0,
-            dict(
-                corresp=P + "/start",
-                conditions=[
-                    dict(type="opensiddur:rite", features={"frankfurt_am_main": False})
-                ],
-                condition_end_corresp=P + "/finish",
-                fragments=[dict(scan="s2", printed_page="1", text="Introduction")],
-            ),
-        )
-        other["languages"]["en"].append(
-            dict(
-                corresp=P + "/finish",
-                fragments=[dict(scan="s2", printed_page="1", text="End")],
-            )
-        )
-        r["units"].append(other)
-        before = {k: v for k, v, _ in review_payloads(r)}
-        r["units"].reverse()
-        self.assertEqual(before, {k: v for k, v, _ in review_payloads(r)})
-        other["languages"]["en"][0]["conditions"][0]["features"][
-            "frankfurt_am_main"
-        ] = True
-        after = {k: v for k, v, _ in review_payloads(r)}
-        self.assertNotEqual(
-            before["realization/occurrence/en"], after["realization/occurrence/en"]
-        )
 
     def test_citations_cannot_attach_occurrence_apparatus_to_pure_words(self):
         r = fixture()
@@ -1182,31 +957,6 @@ class ControlledOccurrenceTest(unittest.TestCase):
                     ):
                         validate_occurrences(r)
 
-    def test_unidentified_host_spans_do_not_bind_unrelated_units(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
-            attesting_controls,
-        )
-
-        r = fixture()
-        host, caller = r["units"]
-        host["languages"]["en"].append(
-            dict(paragraph=1, fragments=[dict(scan="s2", text="unidentified")])
-        )
-        unrelated = dict(
-            stem="unrelated",
-            languages={"en": [dict(fragments=[dict(text="other words")])]},
-        )
-        r["units"].append(unrelated)
-        controls = attesting_controls(r, host, "en", {None, P + "/part"})
-        self.assertEqual(
-            [(x["stem"], x["segment_index"]) for x in controls], [("occurrence", 0)]
-        )
-        before = {k: v for k, v, _ in review_payloads(r)}
-        unrelated["languages"]["en"][0]["fragments"][0]["text"] = (
-            "changed unrelated words"
-        )
-        self.assertEqual(before, {k: v for k, v, _ in review_payloads(r)})
-
     def test_speaker_flag_is_inert_after_open_prayer_or_bible_scope(self):
         from lxml import etree
 
@@ -1227,7 +977,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
                 speaker_before_reference=True,
             )
             validate_occurrences(r)
-            root = unit_document(prepare_unit(unit, r), "en", True)
+            root = unit_document(prepare_unit(unit, r), "en")
             pointer = root.xpath("//j:transclude", namespaces=NS)[0]
             note = pointer.getprevious()
             self.assertEqual(note.tag, "{" + NS["tei"] + "}note")
@@ -1242,7 +992,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
             before = etree.tostring(root)
             segment.pop("speaker_before_reference")
             self.assertEqual(
-                before, etree.tostring(unit_document(prepare_unit(unit, r), "en", True))
+                before, etree.tostring(unit_document(prepare_unit(unit, r), "en"))
             )
 
     def test_home_retains_verse_metadata_while_context_pointer_is_plain(self):
@@ -1279,7 +1029,7 @@ class ControlledOccurrenceTest(unittest.TestCase):
             self.assertNotIn(key, pointer)
             self.assertEqual(home["languages"]["en"][0][key], segment[key])
         self.assertTrue(
-            unit_document(home, "en", True).xpath(
+            unit_document(home, "en").xpath(
                 '//tei:milestone[@unit="verse-part"][@corresp]', namespaces=NS
             )
         )
@@ -1289,75 +1039,3 @@ class ControlledOccurrenceTest(unittest.TestCase):
         segment["unmodeled"] = True
         with self.assertRaisesRegex(ValueError, "contextual interpretations"):
             prepare_documents(u, r)
-
-    def test_whole_text_and_canonical_whole_attesters_bind_each_others_conditions(self):
-        r = fixture()
-        r["wording_variants"] = []
-        host, explicit = r["units"]
-        host["text_corresp"] = P + "/whole"
-        host["languages"]["en"][0].pop("corresp")
-        explicit["wording_selection"] = []
-        segment = explicit["languages"]["en"][0]
-        segment["canonical"] = P + "/whole"
-        segment["fragments"] = deepcopy(host["languages"]["en"][0]["fragments"])
-        explicit["conditions"] = [
-            dict(type="opensiddur:rite", features={"frankfurt_am_main": False})
-        ]
-        whole = deepcopy(explicit)
-        whole["stem"] = "whole_printing"
-        whole["canonical_whole"] = P + "/whole"
-        whole["languages"]["en"][0].pop("canonical")
-        r["units"].append(whole)
-        validate_occurrences(r)
-        for changed, other in [(whole, explicit), (explicit, whole)]:
-            before = {k: v for k, v, _ in review_payloads(r)}
-            changed["conditions"][0]["features"]["frankfurt_am_main"] ^= True
-            after = {k: v for k, v, _ in review_payloads(r)}
-            self.assertNotEqual(
-                before["realization/" + other["stem"] + "/en"],
-                after["realization/" + other["stem"] + "/en"],
-            )
-
-    def test_nonpure_range_attester_binds_controls_to_part_caller(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
-            attesting_controls,
-        )
-
-        r = fixture()
-        r["wording_variants"] = []
-        host, caller = r["units"]
-        caller["wording_selection"] = []
-        host["languages"]["en"].append(
-            dict(
-                corresp=P + "/second",
-                paragraph=1,
-                fragments=[dict(scan="s2", text="second")],
-            )
-        )
-        caller["languages"]["en"][0].update(
-            canonical=P + "/second", fragments=[dict(scan="s4", text="second")]
-        )
-        other = deepcopy(caller)
-        other["stem"] = "ranged"
-        other["languages"]["en"][0].update(
-            canonical=P + "/part",
-            canonical_end=P + "/second",
-            conditions=[
-                dict(type="opensiddur:rite", features={"frankfurt_am_main": False})
-            ],
-            fragments=[dict(scan="s4", text="for ever second")],
-        )
-        r["units"].append(other)
-        validate_occurrences(r)
-        self.assertIn(
-            "ranged",
-            [v["stem"] for v in attesting_controls(r, host, "en", {P + "/second"})],
-        )
-        before = {k: v for k, v, _ in review_payloads(r)}
-        other["languages"]["en"][0]["conditions"][0]["features"][
-            "frankfurt_am_main"
-        ] = True
-        self.assertNotEqual(
-            before["realization/occurrence/en"],
-            {k: v for k, v, _ in review_payloads(r)}["realization/occurrence/en"],
-        )

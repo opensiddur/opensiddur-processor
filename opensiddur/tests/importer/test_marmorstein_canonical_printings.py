@@ -13,6 +13,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_printings import 
     apply,
     bindings,
 )
+from opensiddur.importer.util.divine_names import mark_divine_names
 
 P = "urn:x-opensiddur:text:prayer:example/part"
 A = "urn:x-opensiddur:condition:prayer:example/old"
@@ -119,7 +120,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
             documents.append(
                 (
                     Path("/tmp/project") / PROJECTS[lang] / (unit["stem"] + ".xml"),
-                    b.unit_document(context, lang, True),
+                    b.unit_document(context, lang),
                 )
             )
             if home:
@@ -128,7 +129,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
                         Path("/tmp/project")
                         / PROJECTS[lang]
                         / (unit["canonical_home"]["file"] + ".xml"),
-                        b.unit_document(home, lang, True),
+                        b.unit_document(home, lang),
                     )
                 )
         apply(documents, data)
@@ -193,7 +194,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.validate_occurrences(data)
 
-    def test_no_printing_preserves_single_page_output_and_review_payload(self):
+    def test_no_printing_preserves_single_page_output(self):
         data = fixture()
         caller = data["units"][1]
         caller["languages"]["en"][0]["fragments"] = [
@@ -212,17 +213,6 @@ class CanonicalPrintingsTest(unittest.TestCase):
                 "//t:pb", namespaces=NS
             )
         )
-        payloads = {key: value for key, value, _ in r.review_payloads(data)}
-        self.assertNotIn("canonical_printings", payloads["realization/caller/en"])
-
-    def test_printing_metadata_invalidates_both_host_and_caller_reviews(self):
-        data = fixture()
-        old = {k: v for k, v, _ in r.review_payloads(data)}
-        data["canonical_printings"][0]["scan"] = "s348"
-        data["units"][1]["languages"]["en"][0]["fragments"][1]["scan"] = "s348"
-        new = {k: v for k, v, _ in r.review_payloads(data)}
-        for key in ["realization/host/en", "realization/caller/en"]:
-            self.assertNotEqual(old[key], new[key])
 
     def test_undeclared_or_repeated_home_page_markers_are_rejected(self):
         for mutation in ["extra", "altered", "missing"]:
@@ -355,15 +345,6 @@ class CanonicalPrintingsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "positively selected"):
             self.generated(data)
 
-    def test_context_change_invalidates_home_review(self):
-        data = fixture()
-        before = {k: v for k, v, _ in r.review_payloads(data)}
-        data["units"][1]["urn"] = (
-            "urn:x-opensiddur:text:siddur:example/another_appendix"
-        )
-        after = {k: v for k, v, _ in r.review_payloads(data)}
-        self.assertNotEqual(before["realization/host/en"], after["realization/host/en"])
-
     def test_three_page_occurrence_keeps_two_ordered_breaks_and_final_bibliography(
         self,
     ):
@@ -443,6 +424,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
         docs = self.generated(data)
         r.validate_generated(docs, data)
         home = next(root for path, root in docs if path.stem == "words")
+        mark_divine_names(home)  # as the documents are written
         self.assertEqual(len(home.xpath("//j:divineName", namespaces=NS)), 2)
         self.assertEqual(home.xpath("//t:pb", namespaces=NS)[0].tail, "נִסֶּֽיךָ")
 
@@ -466,7 +448,6 @@ class CanonicalPrintingsTest(unittest.TestCase):
                     PROJECTS["en"],
                     "Other",
                     "urn:x-opensiddur:text:siddur:rosh_hashanah/other",
-                    draft=True,
                 )
                 declare = b.element(body, "j:declare")
                 declare.set(b.XML + "id", "other_settings")

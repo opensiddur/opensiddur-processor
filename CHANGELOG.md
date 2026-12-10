@@ -8,12 +8,123 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Every name of God is in scope for `j:divineName`.** The guide now says what is marked (every
+  name of the God of Israel, its abbreviations and substitutes, epithets such as HaMakom; never
+  pronouns, other gods or titles) and that a prefix letter stays outside the mark. A substitute
+  spelling (`אֱלֹקִים`, `ה׳`, G-d, Hashem) is marked `type="circumlocution"`, a new attribute; the
+  double-yod `יְיָ` is untyped. One shared marker, `opensiddur/importer/util/divine_names.py`, is
+  for the importers to use in place of their own rules, and
+  `python -m opensiddur.importer.util.divine_names PROJECT` lists a project's unmarked names and
+  marked pronouns (#391).
+- **The scan builders mark every name of God.** Heidenheim–Marmorstein (Rosh ha-Shanah I and II,
+  Eve of Yom Kippur), Asher's *Selichoth* and Birnbaum run the shared marker on every document
+  they write. It also puts an existing mark's prefix outside it and types a substitute spelling
+  that was marked without `type="circumlocution"`. `python -m opensiddur.importer.util.divine_names
+  --write` marks files in place, for the parts of a project no importer regenerates (#391).
+- **One rule for the Tetragrammaton in every scan builder.** Heidenheim–Marmorstein day one, day
+  two and the Eve of Yom Kippur no longer mark names with rules of their own; the shared marker
+  does it when a document is written. Day one's source-encoding step runs the shared marker before
+  its interpretations, and a configured `divine_names` decision now asserts that the shared marker
+  marked the name instead of marking it (#391).
+- **Acronyms and the divine name.** A letter of an acronym (the `י` of `בא״י`) is never marked;
+  the expansion beside it is. An acronym that is a whole epithet (`הקב״ה`, `רבש״ע`) is marked
+  whole. The marker unwraps a mark that holds part of a word, and the check reports one (#391).
+- **No Yiddish ligatures in Hebrew or Aramaic text.** The guide now asks for `יי`, `וו`, `וי`
+  instead of `ײ`, `װ`, `ױ`: NFKD leaves them alone, and a ligature hides a name (`לַײָ`). The
+  divine-name check reports them. Yiddish and Ladino keep them (#391).
+- **The Sefaria importer marks every name of God.** The Metsudah projects are written through the
+  shared marker, in Hebrew and English. The marker now knows Metsudah's Ashkenazi spellings,
+  "Adonoy" and "Shadai", and reads `ד׳` before `פרשיות` as the number four. Aleinu's
+  `אֵל לֹא יוֹשִׁיעַ` and the judges of Psalm 82:1, 6 are no longer marked, and a formatted file
+  keeps the space between two names that are alone in an inline element (#391).
+
+### Fixed
+- **URN reference check: an unbound range from another project.** The check now starts such a
+  range in a project where its end also resolves. Before, it started in whichever candidate the
+  reference database returned first, and that depends on the order projects were indexed. So a
+  pull request that re-indexed Birnbaum and day two failed on `machzor_expanded`'s
+  `shetargilenu`–`gomel_chasadim` transclusion, which main passed (#391).
+
+## [0.9.0] - 2026-12-07
+
+**Highlights.** Two more Heidenheim–Marmorstein maḥzorim are digitized from their scans: Rosh
+ha-Shanah, volume II, and the Eve of Yom Kippur, with an expanded Minḥah (#331, #357). The Metsudah
+Siddur Ashkenaz is imported from Sefaria, and most of the Bible verses that the Sefaria importer
+left unmarked in the Metsudah volumes now have their milestones (#326, #367). A monthly workflow
+updates the opensiddur.org and Tanakh sources (#358, #363). December's opensiddur.org import
+credits each contributor with the work they did (#380, #385). The electronic book can skip past an
+undecided passage, and it hides the heading of a section it leaves out. `check_book` reports every
+transclusion a compile would fail on before compiling. Scan links, page references and parallel
+rows get many fixes in the printed and electronic books.
+
+About 180 opensiddur.org projects and one URN are renamed, with no aliases (see *Changed*).
+Settings and texts that name them must be updated.
+
+### Added
 - **A settings check before compiling.** `python -m opensiddur.exporter.check_book SETTINGS.yaml`
   reports every transclusion the compile would fail on, without compiling. It reports the project
   that carries a missing text, to add to `priority.transclusion`, and the paratext feature that
-  leaves it out. A machine-readable copy is written with `--json`. The
-  builder runs it before each build, so that a build fails with a readable reason, not a
-  traceback.
+  leaves it out. A machine-readable copy is written with `--json`. The builder runs it before
+  each build, so that a build fails with a readable reason, not a traceback (#376).
+- **A link past an undecided passage** (#386). `typography.markers.skip_link` sets a link (`↓`
+  by default) at the end of the rubric that announces an undecided passage, such as "On Hanukkah
+  add:" before Al haNissim. The link jumps past the passage. It is on by default in the
+  electronic book, where it is hidden once the passage is decided, and off in the PDF.
+- **Heidenheim–Marmorstein's Rosh ha-Shanah, volume II**, the second day, digitized from all 385
+  of its scans, as volume I was in 0.8.0 (#331).
+- **Heidenheim–Marmorstein's Eve of Yom Kippur**, digitized from all 216 of its scans, in Hebrew
+  and English documentary projects and an expanded Minḥah (#357, #359). It holds the
+  preparatory rites, Minḥah, Kol Nidrei and Ma‘ariv, the Seliḥot, the closing hymns and Keter
+  Malkhut. Al Yisrael in the final Kaddish is under a condition, as it now is in both Rosh
+  ha-Shanah volumes.
+- **The Metsudah Siddur Ashkenaz, from Sefaria** (#326), as
+  `metsudah_siddur_ashkenaz-davis-1981-he` and `-en`. Sefaria has only part of the book: the
+  weekday services, Friday night, Birkat haMazon and Hallel (Hebrew only). What it has is imported.
+  The importer reads whole-paragraph segments, condition labels, replaced blessing endings and
+  inline alternatives. Some of these fixes also correct the weekday and Shabbat volumes: "On
+  Shabbos and Yom Tov say:" in Grace now ends at מגדול ישועות מלכו, not at the end of the text.
+- **Monthly source updates** (#358, #363). An *Update sources* workflow runs on the 5th of each
+  month. It imports the opensiddur.org export, refreshes Miqra al pi ha-Masorah and the JPS 1917,
+  and regenerates the projects they change. After validating them, it opens companion pull
+  requests in sourcetexts and opensiddur-projects. An update that needs a decision opens as a
+  draft. Book releases move to the 15th. The opensiddur.org conversion is nearly seven times faster
+  (#377), and the job streams its progress to the log (#362) and keeps its pull request
+  descriptions within GitHub's limit (#379).
+- **The 2026-12 opensiddur.org import** (#385): 17 new posts, with every post reconverted.
+
+### Changed
+- **opensiddur.org credits follow the work** (#380, #385). An `opensiddur.org` contributor URN
+  means only that the person has a profile on opensiddur.org, and every credited coauthor with
+  a profile gets one. Authors and translators are credited in the source `tei:bibl`, digitizers
+  (transcription, naqdanut, imaging) in a header `tei:respStmt`, and editors as each post is
+  decided. Each translation column credits its own translator, and the work and the post are
+  cited in separate bibls. Biblical texts are credited to their book, not to an attributed
+  author such as David or Asaph. The exporter reads a `tei:respStmt` in `tei:sourceDesc` as a
+  source credit. It no longer lists it in the colophon as a digitizer, and the bibliography
+  names translators and editors as such.
+- **Renamed projects and a URN** (#385). Before 1.0 a renamed project or URN replaces the old one
+  outright, with no alias. About 180 opensiddur.org projects are renamed; opensiddur-projects#130
+  lists them all. The kinds of change are:
+  - Biblical texts no longer name an attributed author. This renames about 65 Psalm and Ashrei
+    projects and about 15 others, such as Shirat haYam, the Shema and Eshet Ḥayil:
+    `psalms_100-mesorah-1000bce-he` is `psalms_100-1000bce-he`.
+  - An original no longer carries its translator's name: `qaddish-brenner-2009-arc` is
+    `qaddish-2009-arc`, and `die_zehn_gebote-miro-1829-de` is `die_zehn_gebote-1829-de`.
+  - A project names the person who did the work: `licht_und_wahrheit-adler-1826-de` is
+    `licht_und_wahrheit-kley-1826-de`. A translation that named no translator now names one:
+    `adon_olam-de` is `adon_olam-einhorn-de`.
+  - A translation column is named for its own translator. Some existing names now belong to a
+    different column of the same post: `qinat_beeri-weingarten-en` was Goldman's column and is
+    now Weingarten's; Goldman's is `qinat_beeri-goldman-en`. A column no longer gets a variant
+    suffix when its translator's name already tells it apart from the post's other columns.
+  - Some posts have new titles: `shabbat_and_chanukkah_met_and_fought-*` is
+    `mi_khamokha_shabbat_vachanukah-*`, and `a_prayer_for_the_kaiser-*` is
+    `a_prayer_for_the_kaiser_and_our_homeland-*`. The English column of the latter is not made
+    until its translator is known.
+  - Sharvit haZahav's two posts are one poem: `poem:shabbat_and_chanukah_met_and_fought_shelomoh`
+    is `poem:mi_khamokha_shabbat_vachanukah_shelomoh`.
+- The code is formatted with `ruff format`, and CI checks the formatting. The formatting commit
+  is listed in `.git-blame-ignore-revs` (#364).
 
 ### Fixed
 - **An electronic book compiles wherever print does.** The electronic compile leaves the
@@ -22,26 +133,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   volume with `opensiddur:paratext/include: false` and no English project). Such a passage is
   now left out, and pinned to the values print used: the reader's device leaves it out too, and
   the settings panel does not offer a setting that would bring back nothing. A passage print
-  would keep still fails, as it does in print.
+  would keep still fails, as it does in print (#375).
+- **…including a book compiled beside its translation.** The primary text of a parallel
+  compilation was treated as a parallel column, which leaves the reader's settings undecided,
+  so Birnbaum's Hebrew volume with its English column still failed. Now only the column does
+  (#378).
 - **A heading goes with its section in the electronic book.** When the reader's settings leave
   out all of a section's text, its heading is hidden as well, along with a row of parallel text
   that holds only that heading. Before, the heading stayed on the page and the section was
   dropped only from the contents. On a day without Taḥanun, for example, Hallel now follows the
   Amidah directly, with no Taḥanun heading between them. A heading printed once in each language
-  goes with the section of the last one.
+  goes with the section of the last one (#383).
 - **Birnbaum's parenthesised Amidah additions are marked, not bracketed in the text.** Zokhrenu,
   Mashiv haRuaḥ, Mi khamokha, the Ten Days seals, ‘Anenu, Ya‘aleh veYavo, Modim deRabbanan,
   Al haNissim, Ukhtov and Besefer Ḥayyim no longer carry the printed parentheses as text, which
   were shown even once the passage was known to be said. Their conditionals, including those of
   every service that reprints them, are `type="marked"` instead. An undecided passage is still
-  set off, and a decided one is shown plainly.
-- **…including a book compiled beside its translation.** The primary text of a parallel
-  compilation was treated as a parallel column, which settles nothing, so Birnbaum's Hebrew
-  volume with its English column still failed. Only the column now settles nothing.
+  set off, and a decided one is shown plainly (#383).
+- **Scan links appear only where the visible scan page changes** (#374). The electronic book
+  recomputes them from the passages the reader's settings show. The PDF chooses them after
+  instructions are selected. They are no longer repeated after optional or full-width passages
+  or across conditional scopes (#349, #350). They stay in the margin on narrow screens when the
+  book puts them there (#353). They stay visible and clickable in passages whose writing
+  direction differs from the book's, poetry included, and an English conditional rubric in a
+  Hebrew column takes its own paragraph direction (#365).
+- PDF page references link to the page they print, not to the start of the previous section
+  (#352). Their digits read left to right inside Hebrew rubrics (#354).
+- A PDF font takes a glyph its first face lacks from the next face in its configured chain, for
+  example U+2058 in Frank Ruehl CLM from FreeSerif (#371).
+- **Parallel texts.** A translation whose conditions leave out its text counts as missing, so the
+  next configured translation is chosen and the primary keeps its annotations (#347). PDF
+  parallel rows no longer have blank lines, HTML no longer shows blank rows, and adjacent labels
+  in two languages are spaced apart (#348). Decided rows that hold only captions or rules collapse,
+  and a contents link to a heading in two languages shows both (#373). Transcluded responses stay
+  beside their speaker labels in HTML (#370).
+- In the electronic book, a trailing space in an undecided inline insertion is outside its
+  brackets: `[the Sabbath and] Israel` (#368).
+- A prayer-part or stanza transclusion no longer stops at the first biblical chapter or verse
+  quoted in it (#369).
+- Standoff notes that target an edition-qualified URN (`…@edition`) are no longer dropped (#372).
+- **The Sefaria importer marks whole Bible verses it left without milestones** (#367): the
+  verses of chapter texts, verses printed after a word such as וְנֶאֱמַר, verses that look like
+  others, and verses that open inside a phrase. The Metsudah Shabbat volume's verse milestones
+  nearly double.
+- **Birnbaum's divine name after a patah prefix is לַייָ**, with no sheva under the first yod,
+  as printed. 78 such forms are corrected, and two after מֵ that the page prints without the
+  sheva. The importer warns about any others after a patah (#382).
 
-### Changed
-- The code is formatted with `ruff format`, and CI checks the formatting. The formatting commit
-  is listed in `.git-blame-ignore-revs` (#345).
+### Pinned sources
+
+- `opensiddur-projects`: a3b51640e94b95f1f1adb75ff224f8592f96b969
+- `sourcetexts`: 9934136aa622cb4a46f843a48e545046f4063bef
 
 ## [0.8.0] - 2026-11-26
 

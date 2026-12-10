@@ -1694,6 +1694,65 @@ class TestExternalCompilerProcessor(unittest.TestCase):
             "Higher level", result_str, "Should not include anything in higher levels"
         )
 
+    def _transclude_unit(self, external_xml_content, urn):
+        """The elements an external transclusion of `urn` copies from the given text."""
+        ext_project, ext_file = self._create_test_file(
+            "external.xml", external_xml_content.encode("utf-8")
+        )
+        ext_root = etree.fromstring(external_xml_content.encode("utf-8"))
+        milestone_elem = ext_root.xpath(f"//*[@corresp='{urn}']")[0]
+        end_element_path, include_tail = find_end_of_mapping(milestone_elem)
+        return ExternalCompilerProcessor(
+            ext_project,
+            ext_file,
+            ext_root.getroottree().getpath(milestone_elem),
+            end_element_path,
+            include_tail_after_end=include_tail,
+        ).process()
+
+    def test_a_unit_whose_milestones_stand_outside_its_block_keeps_the_block(self):
+        """A stanza or paragraph that is a whole unit, encoded with its milestones outside the
+        block (schema/JLPTEI-3.md, "A unit that is a whole paragraph or stanza"), is transcluded
+        with its tei:lg or tei:p, so it is set as a stanza or a paragraph."""
+        tei = 'xmlns:tei="http://www.tei-c.org/ns/1.0"'
+        stanza = "urn:x-opensiddur:text:poem:invented/1"
+        paragraph = "urn:x-opensiddur:text:prayer:invented/part"
+        external = f"""<tei:text {tei} xml:lang="he"><tei:div>
+<tei:milestone unit="stanza" corresp="{stanza}"/><tei:lg><tei:l>Line one</tei:l><tei:l>Line two</tei:l></tei:lg><tei:milestone unit="stanza"/>
+<tei:milestone unit="stanza" corresp="urn:x-opensiddur:text:poem:invented/2"/><tei:lg><tei:l>Next stanza</tei:l></tei:lg><tei:milestone unit="stanza"/>
+<tei:milestone unit="prayer-part" corresp="{paragraph}"/><tei:p>Paragraph words.</tei:p><tei:milestone unit="prayer-part"/>
+<tei:p>After.</tei:p>
+</tei:div></tei:text>"""
+        T = "{http://www.tei-c.org/ns/1.0}"
+
+        result = self._transclude_unit(external, stanza)
+        groups = [e for e in result if e.tag == T + "lg"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(
+            [line.text for line in groups[0].findall(T + "l")],
+            ["Line one", "Line two"],
+        )
+        self.assertNotIn("Next stanza", "".join("".join(e.itertext()) for e in result))
+
+        result = self._transclude_unit(external, paragraph)
+        paragraphs = [e for e in result if e.tag == T + "p"]
+        self.assertEqual(
+            ["".join(p.itertext()) for p in paragraphs], ["Paragraph words."]
+        )
+
+    def test_a_unit_whose_milestones_stand_inside_its_block_loses_the_block(self):
+        """Why importers put a whole-block unit's milestones outside the block: inside it, a
+        transclusion copies only the lines, and the stanza is gone."""
+        tei = 'xmlns:tei="http://www.tei-c.org/ns/1.0"'
+        stanza = "urn:x-opensiddur:text:poem:invented/1"
+        external = f"""<tei:text {tei} xml:lang="he"><tei:div>
+<tei:lg><tei:milestone unit="stanza" corresp="{stanza}"/><tei:l>Line one</tei:l><tei:l>Line two</tei:l><tei:milestone unit="stanza"/></tei:lg>
+</tei:div></tei:text>"""
+        T = "{http://www.tei-c.org/ns/1.0}"
+        result = self._transclude_unit(external, stanza)
+        self.assertEqual([e for e in result if e.tag == T + "lg"], [])
+        self.assertEqual(len([e for e in result if e.tag == T + "l"]), 2)
+
     def test_milestone_transclusion_works_when_the_end_is_the_next_unit(self):
         """Test transclusion using milestone elements includes start milestone but not end milestone."""
         # Main file that transcludes verse 3 from external file

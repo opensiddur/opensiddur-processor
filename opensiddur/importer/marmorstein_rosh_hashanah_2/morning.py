@@ -11,14 +11,20 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import words
-from opensiddur.importer.scan.authoring import TEI, XML, element, write_documents
+from opensiddur.importer.scan.authoring import (
+    TEI,
+    XML,
+    element,
+    refuse_changes,
+    write_documents,
+)
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
 from .morning_shared import (
     BARUKH_TRANSLATION,
-    approved_readings,
+    batch_readings,
     declaration,
     expressions,
     feature,
@@ -129,7 +135,10 @@ def sequence_document(
     else:
         title = "תְּפִלַּת שַׁחֲרִית" if lang == "he" else "Morning Prayer"
         root, body = witness_header(
-            lang, PROJECTS[lang], title, MORNING_URN, draft=True
+            lang,
+            PROJECTS[lang],
+            title,
+            MORNING_URN,
         )
         div = element(body, "div", corresp=MORNING_URN)
     declaration(div, "morning_printings", expressions(features, "morning"))
@@ -334,7 +343,10 @@ def documentary_documents(root, lang):
     """Flush the unpaired tallit ending before the paired Prayers heading."""
     urn = MORNING_URN + "/prayers"
     service, body = witness_header(
-        lang, PROJECTS[lang], "תפלות" if lang == "he" else "Prayers", urn, draft=True
+        lang,
+        PROJECTS[lang],
+        "תפלות" if lang == "he" else "Prayers",
+        urn,
     )
     target = element(body, "div", corresp=urn)
     entry = root.find(".//" + T + "body/" + T + "div")
@@ -355,8 +367,11 @@ def documentary_documents(root, lang):
     return root, service
 
 
-def write_profiles(settings_directory):
-    """Keep book profiles reproducible after the earlier evening build stage."""
+def profiles(settings_directory):
+    """The book profiles, kept reproducible after the earlier evening build stage, as
+    (path, text) pairs."""
+    dump = lambda values: yaml.safe_dump(values, sort_keys=False, allow_unicode=True)
+    result = []
     he = settings_directory / PROJECTS["he"]
     for variant in ["documentary_hebrew", "documentary_parallel"]:
         path = he / (variant + ".yaml")
@@ -366,16 +381,11 @@ def write_profiles(settings_directory):
         values["description"] = (
             "Second-day volume. Current per-scan acceptance is recorded in the source batch ledger."
         )
-        path.write_text(
-            yaml.safe_dump(values, sort_keys=False, allow_unicode=True),
-            encoding="utf-8",
-        )
+        result.append((path, dump(values)))
     path = settings_directory / EXPANDED / "second_day_evening.yaml"
     values = yaml.safe_load(path.read_text(encoding="utf-8"))
     values["requires_processor"] = ">=0.9.0.dev0"
-    path.write_text(
-        yaml.safe_dump(values, sort_keys=False, allow_unicode=True), encoding="utf-8"
-    )
+    result.append((path, dump(values)))
     values = deepcopy(values)
     values["book"]["file_name"] = "second_day_morning.xml"
     values["book"]["title"] = "Prayerbook for the New Year — second-day morning prayers"
@@ -384,19 +394,24 @@ def write_profiles(settings_directory):
     )
     values["declarations"]["opensiddur:service-time"]["maariv"] = False
     values["declarations"]["opensiddur:service-time"]["shaharit"] = True
-    (path.parent / "second_day_morning.yaml").write_text(
-        yaml.safe_dump(values, sort_keys=False, allow_unicode=True), encoding="utf-8"
-    )
+    result.append((path.parent / "second_day_morning.yaml", dump(values)))
+    return result
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
+    )
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / "batches/morning_s25_s45"
     plan = json.loads((batch / "morning_order.json").read_text(encoding="utf-8"))
-    units = {u["stem"]: u for u in approved_readings(batch, plan)["units"]}
+    units = {u["stem"]: u for u in batch_readings(batch)["units"]}
     shared = json.loads((batch / "shared_printings.json").read_text(encoding="utf-8"))
     features = json.loads((batch / "shared_features.json").read_text(encoding="utf-8"))
     index = etree.parse(str(args.project_directory / EXPANDED / "index.xml")).getroot()
@@ -436,9 +451,15 @@ def main(argv=None):
         if not any(node.get("target") == target for node in div):
             transclude(div, MORNING_URN, project=project)
         documents.append((path, root))
-    for path in write_documents(documents, validator=validate):
+    settings = profiles(args.project_directory.parent / "settings")
+    unchanged = set() if args.overwrite else set(refuse_changes(settings))
+    for path in write_documents(
+        documents, validator=validate, overwrite=args.overwrite
+    ):
         print(path)
-    write_profiles(args.project_directory.parent / "settings")
+    for path, text in settings:
+        if path not in unchanged:
+            path.write_text(text, encoding="utf-8")
     return 0
 
 

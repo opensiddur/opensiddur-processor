@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 
 from opensiddur.importer.birnbaum_scan import SCAN_PAGE_PREFIX
+from opensiddur.importer.util.block_milestones import hoist_block_milestones_in_text
+from opensiddur.importer.util.divine_names import mark_divine_names_in_text
 
 PROJECT_HE = "hasiddur_hashalem-birnbaum-1949-he"
 PROJECT_EN = "hasiddur_hashalem-birnbaum-1949-en"
@@ -208,7 +210,12 @@ def write(project: str, name: str, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     from .page_references import dynamic_instructions
 
-    path.write_text(dynamic_instructions(text, project), encoding="utf-8")
+    # A unit that is a whole paragraph or stanza keeps its block when transcluded only when
+    # its milestones are outside it. Every name of God is marked by the shared marker.
+    text = mark_divine_names_in_text(
+        hoist_block_milestones_in_text(dynamic_instructions(text, project))
+    )
+    path.write_text(text, encoding="utf-8")
     return path
 
 

@@ -1,6 +1,5 @@
 """Regression coverage for independently optional source additions."""
 
-import copy
 import tempfile
 import unittest
 from pathlib import Path
@@ -85,7 +84,7 @@ class SourceEncodingTests(unittest.TestCase):
             database = ReferenceDatabase(directory / "references.db")
             self.addCleanup(database.close)
             database.sync_project(project, directory)
-            root, body = b.document("he", project, "QA", ROOT, draft=True)
+            root, body = b.document("he", project, "QA", ROOT)
             idno = root.find(".//{" + b.TEI + "}publicationStmt/{" + b.TEI + "}idno")
             idno.getparent().remove(idno)
             declaration = b.element(body, "j:declare")
@@ -109,7 +108,7 @@ class SourceEncodingTests(unittest.TestCase):
     def words(self, root):
         return " ".join("".join(root.find(".//{" + b.TEI + "}body").itertext()).split())
 
-    def test_explicit_divine_name_marks_only_the_reviewed_source_span(self):
+    def test_explicit_divine_name_marks_only_the_named_source_span(self):
         unit = self.unit()
         unit["languages"]["he"] = [
             {
@@ -120,18 +119,20 @@ class SourceEncodingTests(unittest.TestCase):
             }
         ]
         unit["source_encoding"]["he"] = {"divine_names": ["ה׳"]}
-        document = b.unit_document(unit, "he", True)
+        document = b.unit_document(unit, "he")
         names = document.xpath(
             "//j:divineName", namespaces={"j": "http://jewishliturgy.org/ns/jlptei/2"}
         )
         self.assertEqual([node.text for node in names], ["ה׳"])
         self.assertEqual(self.words(document), "ברוך ה׳ אחד")
         unit["languages"]["he"][0]["fragments"][0]["text"] += " ה׳"
-        with self.assertRaisesRegex(ValueError, "ambiguous"):
-            b.unit_document(unit, "he", True)
+        with self.assertRaisesRegex(
+            ValueError, "expected 1 marked by the shared marker"
+        ):
+            b.unit_document(unit, "he")
         unit["source_encoding"]["he"]["divine_names"] = [""]
         with self.assertRaisesRegex(ValueError, "nonempty"):
-            b.unit_document(unit, "he", True)
+            b.unit_document(unit, "he")
 
     def test_counted_divine_names_preserve_repeated_text_and_mixed_slots(self):
         for text in ("ברוך ה׳ אחד ה׳ סוף", "ברוך ה׳ ויי ה׳ סוף"):
@@ -148,7 +149,7 @@ class SourceEncodingTests(unittest.TestCase):
                 unit["source_encoding"]["he"] = {
                     "divine_names": [{"text": "ה׳", "count": 2}]
                 }
-                document = b.unit_document(unit, "he", True)
+                document = b.unit_document(unit, "he")
                 names = document.xpath("//j:divineName", namespaces={"j": b.J})
                 self.assertEqual(sum(node.text == "ה׳" for node in names), 2)
                 self.assertEqual(self.words(document), text)
@@ -169,22 +170,22 @@ class SourceEncodingTests(unittest.TestCase):
                     "divine_names": [{"text": "ה׳", "count": count}]
                 }
                 with self.assertRaises(ValueError):
-                    b.unit_document(unit, "he", True)
+                    b.unit_document(unit, "he")
 
     def test_outer_omission_does_not_swallow_next_stanza(self):
-        document = b.unit_document(self.unit(), "he", True)
+        document = b.unit_document(self.unit(), "he")
         result = self.compile(document, {OUTER: False, INNER: True})
         self.assertEqual(self.words(result), "סוֹף")
 
     def test_inner_divine_name_is_independently_optional(self):
-        document = b.unit_document(self.unit(), "he", True)
+        document = b.unit_document(self.unit(), "he")
         result = self.compile(document, {OUTER: True, INNER: False})
         self.assertEqual(self.words(result), "אָב גַּד סוֹף")
         result = self.compile(document, {OUTER: True, INNER: True})
         self.assertEqual(self.words(result), "אָב יְיָ גַּד סוֹף")
 
     def test_false_part_still_resolves_without_neighbor(self):
-        document = b.unit_document(self.unit(), "he", True)
+        document = b.unit_document(self.unit(), "he")
         result = self.compile(document, {OUTER: False, INNER: True}, target=ROOT + "/1")
         self.assertEqual(self.words(result), "")
         terminators = document.xpath(
@@ -198,21 +199,11 @@ class SourceEncodingTests(unittest.TestCase):
             )
         )
 
-    def test_interpretation_change_invalidates_review_payload(self):
-        unit = self.unit()
-        before = b.unit_review_text(unit, "he")
-        changed = copy.deepcopy(unit)
-        changed["source_encoding"]["he"]["interpretations"][0]["inner_condition"] += (
-            "_changed"
-        )
-        self.assertNotEqual(before, b.unit_review_text(changed, "he"))
-        self.assertEqual(unit["languages"], changed["languages"])
-
     def test_unknown_encoding_directive_is_rejected(self):
         unit = self.unit()
         unit["source_encoding"]["he"]["misspelled_directive"] = True
         with self.assertRaisesRegex(ValueError, "source interpretation"):
-            b.unit_document(unit, "he", True)
+            b.unit_document(unit, "he")
 
     def test_malformed_interpretations_fail_closed(self):
         for change in [
@@ -224,7 +215,7 @@ class SourceEncodingTests(unittest.TestCase):
                 unit = self.unit()
                 unit["source_encoding"]["he"]["interpretations"][0].update(change)
                 with self.assertRaises(ValueError):
-                    b.unit_document(unit, "he", True)
+                    b.unit_document(unit, "he")
 
     def test_nested_name_must_be_inside_its_outer_scope(self):
         unit = self.unit()
@@ -232,7 +223,7 @@ class SourceEncodingTests(unittest.TestCase):
         fragment.update(text="יְיָ (אָב)")
         fragment["optional_spans"][0].update(printed="(אָב)", text="אָב")
         with self.assertRaisesRegex(ValueError, "inside its outer scope"):
-            b.unit_document(unit, "he", True)
+            b.unit_document(unit, "he")
 
     def test_nested_scope_rejects_two_divine_names(self):
         unit = self.unit()
@@ -242,7 +233,7 @@ class SourceEncodingTests(unittest.TestCase):
             printed=fragment["text"], text=fragment["text"][1:-1]
         )
         with self.assertRaisesRegex(ValueError, "inside its outer scope"):
-            b.unit_document(unit, "he", True)
+            b.unit_document(unit, "he")
 
     def test_footnote_removal_cannot_change_a_word(self):
         unit = self.unit()
@@ -251,7 +242,7 @@ class SourceEncodingTests(unittest.TestCase):
             "text": "גַּד",
         }
         with self.assertRaisesRegex(ValueError, "Only the printed footnote"):
-            b.unit_document(unit, "he", True)
+            b.unit_document(unit, "he")
 
     def test_missing_opener_note_keeps_and_drops_with_its_words(self):
         unit = self.unit()
@@ -261,7 +252,7 @@ class SourceEncodingTests(unittest.TestCase):
         rule = unit["source_encoding"]["he"]["interpretations"][0]
         rule.pop("inner_condition")
         rule.update(missing_opener=True, whole_line=True, text=fragment["text"])
-        document = b.unit_document(unit, "he", True)
+        document = b.unit_document(unit, "he")
         self.assertEqual(
             len(document.xpath("//t:choice[t:sic and t:corr]", namespaces=NS)), 1
         )
@@ -301,7 +292,7 @@ class SourceEncodingTests(unittest.TestCase):
                 "colon_after_choice": True,
             }
         ]
-        document = b.unit_document(unit, "he", True)
+        document = b.unit_document(unit, "he")
         choice = document.xpath("//t:choice[j:option]", namespaces=NS)[0]
         self.assertTrue(choice.tail.startswith(":"))
         self.assertEqual(
@@ -319,7 +310,7 @@ class SourceEncodingTests(unittest.TestCase):
 
         for problem in ("chapter", "span", "prefix"):
             with self.subTest(problem=problem):
-                root, body = b.document("he", PROJECTS["he"], "QA", ROOT, draft=True)
+                root, body = b.document("he", PROJECTS["he"], "QA", ROOT)
                 paragraph = b.element(body, "p")
                 if problem == "prefix":
                     paragraph.text = "outside words"

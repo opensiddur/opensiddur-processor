@@ -214,6 +214,37 @@ or division closing tag is not a milestone terminator. Preserve the former
 wrapper's scope when converting existing encodings, and verify resolved URN
 ranges as well as parallel rendering.
 
+#### A unit that is a whole paragraph or stanza
+
+When the scope of a unit of the book's own structure (a stanza, prayer part, petition…) is
+exactly one block — all of a `tei:p`, `tei:ab`, `tei:lg` or `tei:l` and nothing more, by the
+scope rules above — put its milestones *outside* the block: the start milestone before the
+opening tag, the terminator after the closing tag (or nothing, when the milestone that ends the
+scope comes right after the block). A page break that opens the block goes before the
+milestone. A unit whose scope is ended inside the block — by another milestone of its unit, of
+a unit that contains it, or (for units outside the containment table) of a URN no deeper than
+its own — is not the whole block, and stays inside it.
+
+```xml
+<tei:pb n="709"/>
+<tei:milestone unit="stanza" corresp="urn:x-opensiddur:text:poem:maoz_tzur/1"/>
+<tei:lg><tei:l>מָעוֹז צוּר יְשׁוּעָתִי</tei:l>…</tei:lg>
+<tei:milestone unit="stanza"/>
+```
+
+A transclusion copies the range between the milestones. With the milestones inside the block,
+the range has the block's words but not the block itself, so a transcluded stanza arrives as
+loose lines and a transcluded paragraph as loose text, run into whatever precedes and follows
+them. With the milestones outside, the block is in the range and is set as a stanza or a
+paragraph wherever it is transcluded.
+
+This is a convention for whole-block units, not a restriction: a milestone inside a block is
+valid, and a unit that starts or ends partway through a block keeps its milestones where it
+starts and ends. A text's reference systems — verses and chapters, mishnayot, reading
+divisions — are independent of its paragraphing and may cross blocks, so their milestones stay
+where they are even when one unit happens to fill a paragraph. Importers apply the convention
+when they write a file (`opensiddur/importer/util/block_milestones.py`).
+
 A `tei:seg` remains appropriate for a bounded quotation carrying `source`, a
 language change, or other inline semantics. If that passage also needs a
 correspondence, normally place its milestone before the semantic span. A short quotation
@@ -627,6 +658,12 @@ implement it once in the importer rather than repeating it.
 All texts are in the `tei:text` section, as a sibling of the header. 
 Text should be stored as Unicode, UTF-8 encoded, with NFKD decomposition.
 
+Hebrew and Aramaic text spells out the Yiddish ligatures as their letters: `יי`, not `ײ` (U+05F2); `וו`, not
+`װ` (U+05F0); `וי`, not `ױ` (U+05F1). NFKD does not do this for you, because Unicode gives these characters
+no decomposition. Left in place, a ligature hides a word: `לַײָ` is not recognized as the name `לַייָ`. Yiddish
+and Ladino text may keep them, since they are letters of standard Yiddish spelling. The divine-name check
+(below) reports a ligature in Hebrew or Aramaic text.
+
 #### Hierarchy
 The following hierarchical structures are recognized in the text:
 * Named divisions, represented by `tei:div`. `tei:head` may be used to give the section name. Most files will have at
@@ -766,12 +803,72 @@ file, with each file including the text of the haftarah via CTS reference.
 
 ##### Special inline tags
 
-The `j:divineName` tag indicates that the inline text has a name of God, such as the Tetragrammaton or another
-epithet. It is not used when the god referenced is not the God of Israel. 
+The `j:divineName` tag marks **every name of the God of Israel**, so that downstream processors can treat
+names alike (an exporter may set them in a distinct style, or a reader may want to know which words not to
+erase). It is used for:
 
-Example:
+* the Tetragrammaton, however it is printed: `יהוה`, the double or triple yod `יְיָ`/`ייָ`/`ייי`;
+* Elohim and its forms (`אֱלֹהִים`, `אֱלֹהֵינוּ`, `אֱלֹהֵי`, `אֱלֹהֶיךָ`, Aramaic `אֱלָהָא`…), El (`אֵל`, `אֵלִי`),
+  Eloah (`אֱלוֹהַּ`), Adonai (`אֲדֹנָי`), Shaddai (`שַׁדַּי`), Tzevaot (`צְבָאוֹת`, as a name: after another name),
+  and Yah (`יָהּ`, including the `יָהּ` of `הַלְלוּיָהּ`);
+* abbreviations and substitute spellings of these (see below);
+* epithets that stand for God: `הַמָּקוֹם` ("the Omnipresent"), `הַקָּדוֹשׁ בָּרוּךְ הוּא`, `רִבּוֹנוֹ שֶׁל עוֹלָם`,
+  "the Holy One, blessed be He", "the Cause" and the like, and the acronyms that stand for a whole epithet
+  (`הקב״ה`, `רבש״ע`);
+* the same names in English and other languages: God, Lord, LORD, the Eternal, the Almighty, Adonai
+  (and its Ashkenazi spelling, Adonoy), Shaddai (Shadai), Hashem, G-d.
+
+It is **not** used for:
+
+* pronouns referring to God ("He", "His", "Thou", "They"), even when the source capitalizes them;
+* other gods (`אֱלֹהִים אֲחֵרִים`, `אֱלֹהֵי הָעַמִּים`, `אֵל זָר`, "gods"), or `אֱלֹהִים` meaning human judges;
+* words that only look like names: the preposition `אֶל`, `אֲדֹנִי` ("my master", as against `אֲדֹנָי`),
+  `צְבָאוֹת` meaning hosts or armies, `הַמָּקוֹם` meaning "the place";
+* names in document titles (`tei:title`);
+* a letter of an acronym, such as the `י` of `בא״י` (`בָּרוּךְ אַתָּה יְיָ`). When the acronym is encoded as a
+  `tei:choice`, the name is marked in its `tei:expan`. A name written out in full inside an abbreviated passage
+  (`<tei:abbr>(O Lord, &c.)</tei:abbr>`) is still marked;
+* part of a word: never `וְ<j:divineName>יַי</j:divineName>ִן` ("and wine").
+
+A prefix letter stays **outside** the element, and the element holds the name with its suffixes. Prefixes are
+the same whether or not the text is pointed: `ליי`, `ביי`, `לַייָ`.
+
 ```xml
-<j:divineName>אֶלוֹהִים</j:divineName>
+לַ<j:divineName>יְיָ</j:divineName> וֵ<j:divineName>אלֹהֵינוּ</j:divineName> הַלְלוּ<j:divineName>יָהּ</j:divineName>
+```
+
+An acronym that stands for a whole epithet is marked whole, also inside `tei:abbr`, with its prefix outside:
+
+```xml
+שֶׁ<j:divineName>הקב״ה</j:divineName>
+<tei:choice><tei:abbr><j:divineName>הקב״ה</j:divineName></tei:abbr><tei:expan><j:divineName>הַקָּדוֹשׁ בָּרוּךְ הוּא</j:divineName></tei:expan></tei:choice>
+```
+
+A spelling that changes the name to avoid writing it — kuf for heh (`אֱלֹקִים`, `אֱלֹקֵינוּ`), a hyphen inside
+the name (`אֱ-לֹהֵינוּ`, `שַׁ-דַּי`), `ה׳` or `ד׳`, "G-d", Hashem — is a **circumlocution**, marked with
+`type="circumlocution"`. A mark with no `@type` is the name as written; the double-yod `יְיָ` is the standard
+printed form of the Tetragrammaton and takes no `@type`.
+
+```xml
+<j:divineName type="circumlocution">אֱלֹקֵינוּ</j:divineName>
+```
+
+`ה׳` and `ד׳` are also the numbers 5 and 4. The letters cannot tell them apart, so whoever writes the text
+decides: an importer or encoder that writes a number with letters encodes it as a number, and a bare `ה׳`
+or `ד׳` is the name. The marker never marks inside `tei:num`. Its lists of words that come before or after
+a number (`ד׳ כוסות`, `ה׳ חומשי תורה`) are only a fallback for text that has not been decided yet.
+
+```xml
+<tei:num value="4">ד׳</tei:num> כּוֹסוֹת
+בָּרוּךְ <j:divineName type="circumlocution">ה׳</j:divineName>
+```
+
+Importers mark names with the shared marker in `opensiddur/importer/util/divine_names.py` rather than rules of
+their own. Its check lists a project's unmarked candidates, marked pronouns, marks on part of a word, and
+ligatures in Hebrew or Aramaic text:
+
+```bash
+uv run python -m opensiddur.importer.util.divine_names opensiddur-projects/project/<project>
 ```
 
 Some Biblical texts also have special rendering of characters, such as the large `ע` in `שמע` or the small `א` in 

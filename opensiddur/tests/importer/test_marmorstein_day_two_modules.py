@@ -1,0 +1,688 @@
+"""Module builder for scans 104–312, with invented units and recipes."""
+
+import io
+import json
+import tempfile
+import unicodedata
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from lxml import etree
+
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS, modules
+from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import (
+    Batch,
+    check,
+    compare,
+    documents,
+    module_document,
+    source_corrections,
+)
+from opensiddur.importer.scan.authoring import normalized_xml, write_documents
+
+NS = {
+    "t": "http://www.tei-c.org/ns/1.0",
+    "j": "http://jewishliturgy.org/ns/jlptei/2",
+    "xml": "http://www.w3.org/XML/1998/namespace",
+}
+URN = "urn:x-opensiddur:text:prayer:invented"
+
+
+def segment(paragraph, text, scan="s10", page="5", **fields):
+    return {
+        "paragraph": paragraph,
+        "fragments": [{"scan": scan, "printed_page": page, "text": text}],
+        **fields,
+    }
+
+
+def unit(*segments, lang="he", **fields):
+    return {
+        "stem": "invented",
+        "urn": URN,
+        "title": {"he": "בדיקה", "en": "Test"},
+        "languages": {lang: list(segments)},
+        **fields,
+    }
+
+
+def part(paragraph, name, text, **fields):
+    return segment(
+        paragraph,
+        text,
+        corresp=f"{URN}/{name}",
+        reference_unit="prayer-part",
+        end_reference=True,
+        **fields,
+    )
+
+
+def quotation(paragraph, verse, text, *, chapter_corresp=URN + "/q/chapter", **fields):
+    reference = "urn:x-opensiddur:text:bible:psalms/7/" + verse
+    return segment(
+        paragraph,
+        text,
+        **{
+            "source": reference,
+            "source_reference": reference,
+            "chapter_corresp": chapter_corresp,
+            "source_reference_corresp": chapter_corresp + "/" + verse,
+            **fields,
+        },
+    )
+
+
+def body(root):
+    return root.find("t:text/t:body", NS)
+
+
+def tags(parent):
+    """Local names (and milestone units) of the element children of ``parent``."""
+    names = []
+    for child in parent:
+        name = etree.QName(child).localname
+        names.append(f"{name}:{child.get('unit')}" if child.get("unit") else name)
+    return names
+
+
+def hoisted(root):
+    """The document as written: block milestones outside their blocks."""
+    return etree.fromstring(normalized_xml(root).encode("utf-8"))
+
+
+class PageConventionTests(unittest.TestCase):
+    def test_every_unit_opens_with_its_page_and_repeats_it_after_each_reference(self):
+        root = module_document(unit(part(1, "a", "אב"), part(2, "b", "גד")), "he")
+        div = body(hoisted(root)).find("t:div", NS)
+        # The opening page, then each whole-paragraph part outside its paragraph
+        # with its page repeated first inside it.
+        self.assertEqual(
+            tags(div),
+            [
+                "pb",
+                "milestone:prayer-part",
+                "p",
+                "milestone:prayer-part",
+                "milestone:prayer-part",
+                "p",
+                "milestone:prayer-part",
+            ],
+        )
+        for paragraph in div.findall("t:p", NS):
+            self.assertEqual(tags(paragraph), ["pb"])
+            self.assertEqual(paragraph[0].get("n"), "5")
+            self.assertIn("/page/n9", paragraph[0].get("facs"))
+
+    def test_repeated_page_is_not_inside_a_word(self):
+        first = part(1, "a", "אב")
+        first["fragments"][0]["join_next"] = True
+        first["fragments"].append({"scan": "s11", "printed_page": "6", "text": "גד"})
+        second = part(1, "b", "הו", scan="s11", page="6")
+        root = module_document(unit(first, second), "he")
+        pages = body(root).findall(".//t:pb", NS)
+        self.assertEqual(
+            [(page.get("n"), page.get("break")) for page in pages],
+            [("5", None), ("5", None), ("6", "no"), ("6", None)],
+        )
+
+    def test_whole_chapter_leaves_its_page_to_its_first_verse(self):
+        verse = segment(1, "אב", corresp="urn:x-opensiddur:text:bible:psalms/7/1")
+        root = module_document(
+            unit(verse, urn="urn:x-opensiddur:text:bible:psalms/7"), "he"
+        )
+        paragraph = body(root).find(".//t:p", NS)
+        self.assertEqual(
+            tags(paragraph)[:3], ["milestone:chapter", "milestone:verse", "pb"]
+        )
+
+    def test_consecutive_quotations_of_one_chapter_share_its_milestone(self):
+        root = module_document(
+            unit(quotation(1, "2", "אב"), quotation(2, "3", "גד")), "he"
+        )
+        chapters = body(root).xpath(".//t:milestone[@unit='chapter']", namespaces=NS)
+        self.assertEqual(
+            [chapter.get("corresp") for chapter in chapters], [URN + "/q/chapter", None]
+        )
+        # The page repeated after the removed opening stays, before the verse.
+        second = body(root).findall(".//t:p", NS)[1]
+        self.assertEqual(tags(second)[:3], ["pb", "milestone:verse", "pb"])
+
+    def test_quotations_of_different_chapters_keep_their_own_milestones(self):
+        root = module_document(
+            unit(
+                quotation(1, "2", "אב"),
+                quotation(2, "3", "גד", chapter_corresp=URN + "/other/chapter"),
+            ),
+            "he",
+        )
+        chapters = body(root).xpath(".//t:milestone[@unit='chapter']", namespaces=NS)
+        self.assertEqual(len(chapters), 4)
+
+
+class SegmentConventionTests(unittest.TestCase):
+    def role(self, text="ח׳"):
+        return {
+            "type": "description",
+            "text": text,
+            "corresp": "urn:x-opensiddur:instruction:role/reader",
+        }
+
+    def stanza(self, paragraph, name, **fields):
+        result = segment(
+            paragraph, "אב", corresp=f"{URN}/{name}", reference_unit="stanza", **fields
+        )
+        result["fragments"][0]["instructions"] = [self.role()]
+        return result
+
+    def test_notes_follow_the_reference_unless_the_segment_keeps_them_first(self):
+        root = module_document(
+            unit(self.stanza(1, "a"), self.stanza(2, "b", notes_before_reference=True)),
+            "he",
+            reference_first=True,
+        )
+        first, second = body(root).findall(".//t:p", NS)
+        self.assertEqual(tags(first), ["milestone:stanza", "pb", "note"])
+        self.assertEqual(
+            tags(second), ["note", "milestone:stanza", "pb", "milestone:stanza"]
+        )
+
+    def test_role_notes_can_be_gated_on_performance_rubrics(self):
+        root = module_document(
+            unit(self.stanza(1, "a"), self.stanza(2, "b")), "he", role_gates=True
+        )
+        gates = body(root).findall(".//j:conditional", NS)
+        self.assertEqual(
+            [gate.get(f"{{{NS['xml']}}}id") for gate in gates],
+            ["invented_source_role_1", "invented_source_role_2"],
+        )
+        self.assertEqual(
+            gates[0].find("t:fs/t:f", NS).get("name"), "performance-rubrics"
+        )
+        note = gates[0].getnext()
+        self.assertEqual(etree.QName(note).localname, "note")
+        self.assertEqual(note.getnext().get("target"), "#invented_source_role_1")
+
+    def test_instruction_only_unit_makes_each_paragraph_an_instruction(self):
+        root = module_document(
+            unit(segment(1, "תקיעה"), segment(2, "תרועה"), instruction_only=True), "he"
+        )
+        notes = body(root).xpath(".//t:p/t:note", namespaces=NS)
+        self.assertEqual([note.get("type") for note in notes], ["instruction"] * 2)
+        self.assertEqual([note.text for note in notes], ["תקיעה ", "תרועה "])
+
+    def test_subverse_quotation_scope_wraps_its_milestones_and_words(self):
+        quote = quotation(
+            1,
+            "2",
+            "אב",
+            source="urn:x-opensiddur:text:bible:psalms/7/2/a",
+            source_reference_part={
+                "unit": "half-verse",
+                "n": "a",
+                "corresp": URN + "/q/chapter/2/a",
+            },
+        )
+        root = module_document(unit(quote), "he", subverse_scope=True)
+        scope = body(root).find(".//t:seg[@type='quotation']", NS)
+        self.assertEqual(
+            scope.get("source"), "urn:x-opensiddur:text:bible:psalms/7/2/a"
+        )
+        self.assertEqual(
+            [m.get("unit") for m in scope.findall("t:milestone", NS)],
+            ["chapter", "verse", "half-verse", "half-verse", "verse", "chapter"],
+        )
+        self.assertEqual(scope.find("t:seg", NS).text, "אב")
+        unscoped = module_document(unit(quote), "he")
+        self.assertIsNone(body(unscoped).find(".//t:seg[@type='quotation']", NS))
+
+    def test_exact_verse_part_names_the_part_and_takes_the_page(self):
+        fragment = {
+            "scan": "s10",
+            "printed_page": "5",
+            "text": "לפני אב גד אחרי",
+            "quotations": [
+                {
+                    "text": "אב גד",
+                    "inline_scope": True,
+                    "source_reference": "urn:x-opensiddur:text:bible:psalms/7/2",
+                    "chapter_corresp": URN + "/q",
+                    "source_reference_corresp": URN + "/q/2",
+                    "exact_verse_part": {
+                        "unit": "verse-part",
+                        "n": "named",
+                        "corresp": URN + "/q/2/named",
+                    },
+                }
+            ],
+        }
+        root = module_document(unit({"paragraph": 1, "fragments": [fragment]}), "he")
+        scope = body(root).find(".//t:seg[@type='quotation']", NS)
+        self.assertEqual(
+            scope.get("source"), "urn:x-opensiddur:text:bible:psalms/7/2/named"
+        )
+        self.assertEqual(
+            tags(scope),
+            [
+                "milestone:chapter",
+                "pb",
+                "milestone:verse",
+                "milestone:verse-part",
+                "pb",
+                "milestone:verse-part",
+                "milestone:verse",
+                "milestone:chapter",
+            ],
+        )
+
+
+class NoteTests(unittest.TestCase):
+    def test_printed_variant_is_anchored_and_annotated(self):
+        fragment = {
+            "scan": "s10",
+            "printed_page": "5",
+            "text": "לפני משה (נ״א מנשה) אחרי",
+            "alternatives": [
+                {"printed": "משה (נ״א מנשה)", "readings": ["משה", "מנשה"]}
+            ],
+            "variant_note": {"siglum": "נ״א", "alternative": "מנשה"},
+        }
+        root = module_document(unit({"paragraph": 1, "fragments": [fragment]}), "he")
+        choice = body(root).find(".//t:choice", NS)
+        anchor = choice.getprevious()
+        self.assertEqual(anchor.get(f"{{{NS['xml']}}}id"), "invented_printed_variant")
+        note = root.find("t:standOff/t:note", NS)
+        self.assertEqual(note.get("type"), "commentary")
+        self.assertEqual(note.get("target"), "#invented_printed_variant")
+        self.assertEqual(note.find("t:p/t:choice/t:expan", NS).text, "נוסח אחר")
+        self.assertEqual(note.find("t:p/t:choice", NS).tail, " מנשה")
+
+    def test_apparatus_glosses_and_variant_annotations(self):
+        fragment = {
+            "scan": "s10",
+            "printed_page": "5",
+            "text": "אב (נ״א הו) גד זה (נ״א חט.) יכ תשובה לם",
+            "alternatives": [
+                {"printed": "יכ", "readings": ["יכ", "כי"], "xml_id": "invented_v10"}
+            ],
+            "continuation_apparatus": ["(נ״א הו)", "הו", "נ״א"],
+            "post_render_variants": [["זה (נ״א חט.)", "זה", "חט", "נ״א"]],
+            "glosses": {"תשובה": "צום"},
+        }
+        annotations = [
+            {
+                "stem": "invented",
+                "variant_id": "invented_v10",
+                "language": "he",
+                "siglum": "כ״א",
+                "alternate": "כי",
+                "scan": 10,
+            }
+        ]
+        root = module_document(
+            unit({"paragraph": 1, "fragments": [fragment]}),
+            "he",
+            variant_annotations=annotations,
+        )
+        paragraph = body(root).find(".//t:p", NS)
+        self.assertEqual(
+            "".join(paragraph.itertext()).replace("זהחט", "זה|חט"),
+            "אב גד זה|חט יככי תשובה לם ",
+        )
+        notes = root.findall("t:standOff/t:note", NS)
+        self.assertEqual(
+            [note.get("target") for note in notes],
+            [
+                "#invented_variant_opening",
+                "#invented_variant_extra_2",
+                "#invented_gloss_3",
+                "#invented_v10",
+            ],
+        )
+        self.assertEqual({note.get("type") for note in notes}, {"annotation"})
+        self.assertEqual(notes[2].find("t:p", NS).text, "צום")
+        self.assertEqual(notes[3].find("t:p/t:choice/t:expan", NS).text, "כתיב אחר")
+        self.assertIn("/page/n9", notes[0].get("facs"))
+        extra = body(root).find(".//t:choice[@xml:id='invented_variant_extra_2']", NS)
+        self.assertEqual([option.text for option in extra], ["זה", "חט"])
+
+    def test_variant_annotation_needs_its_variant(self):
+        annotations = [
+            {
+                "stem": "invented",
+                "variant_id": "absent",
+                "language": "he",
+                "siglum": "נ״א",
+                "alternate": "x",
+                "scan": 10,
+            }
+        ]
+        with self.assertRaisesRegex(ValueError, "no variant absent"):
+            module_document(
+                unit(segment(1, "אב")), "he", variant_annotations=annotations
+            )
+
+    def test_role_labels_follow_their_reference_milestone(self):
+        labels = {
+            "he": [
+                {
+                    "corresp": URN + "/a",
+                    "text": "Reader:",
+                    "language": "en",
+                    "role": "reader",
+                    "scan": "s10",
+                }
+            ]
+        }
+        root = hoisted(
+            module_document(unit(part(1, "a", "אב"), role_labels=labels), "he")
+        )
+        paragraph = body(root).find(".//t:p", NS)
+        note = paragraph[0]
+        self.assertEqual(note.get("ana"), "urn:x-opensiddur:instruction:role/reader")
+        self.assertEqual(note.get(f"{{{NS['xml']}}}lang"), "he")
+        self.assertEqual(note.find("t:foreign", NS).text, "Reader:")
+        self.assertEqual(note.tail, " ")
+        self.assertEqual(etree.QName(note.getnext()).localname, "pb")
+
+    def test_inline_anchor_and_day_labels(self):
+        root = module_document(
+            unit(
+                segment(1, "אב גד הו"),
+                segment(2, "זח"),
+                inline_anchors={"he": [{"id": "invented_anchor", "before": "אב גד"}]},
+                draft_embedded_day_labels=[{"at": 1, "scan": 10, "text": "בשני"}],
+            ),
+            "he",
+        )
+        anchor = body(root).find(".//t:anchor", NS)
+        self.assertEqual(anchor.get(f"{{{NS['xml']}}}id"), "invented_anchor")
+        self.assertEqual(anchor.tail, " הו ")
+        second = body(root).findall(".//t:p", NS)[1]
+        self.assertEqual(second[0].get("type"), "description")
+        self.assertEqual(second[0].text, "בשני")
+        self.assertIsNone(second[0].get(f"{{{NS['xml']}}}lang"))
+
+    def test_apparatus_note_follows_the_text(self):
+        fragment = {
+            "scan": "s10",
+            "printed_page": "5",
+            "text": "אב גד",
+            "alternatives": [
+                {"printed": "גד", "readings": ["גד", "דג"], "xml_id": "invented_v"}
+            ],
+        }
+        root = module_document(
+            unit(
+                {"paragraph": 1, "fragments": [fragment]},
+                apparatus_note={
+                    "siglum": "נ״א",
+                    "text": "דג",
+                    "scan": 10,
+                    "id": "invented_v",
+                },
+            ),
+            "he",
+        )
+        self.assertEqual(etree.QName(root[-1]).localname, "standOff")
+        self.assertEqual(root[-1].find("t:note", NS).get("target"), "#invented_v")
+
+    def test_citation_can_carry_its_scan_and_language_spans(self):
+        citation = {
+            "scan": "s10",
+            "text": "זאגט אב גד",
+            "note_type": "commentary",
+            "language": "de-Hebr",
+            "facs": True,
+            "target": URN + "/a",
+            "language_spans": [{"text": "אב גד", "language": "he"}],
+        }
+        root = module_document(
+            unit(part(1, "a", "אב"), citations={"he": [citation]}), "he"
+        )
+        note = root.find("t:standOff/t:note", NS)
+        self.assertIn("/page/n9", note.get("facs"))
+        self.assertEqual(note.find("t:p/t:foreign", NS).text, "אב גד")
+
+
+class CorrectionTests(unittest.TestCase):
+    def test_scan_correction_names_the_one_module_that_prints_it(self):
+        units = [unit(segment(1, "a misprit here", lang="en"), lang="en")]
+        built = {f"{PROJECTS['en']}/invented.xml": None}
+        [spec] = source_corrections(
+            built, units, [{"scan": 10, "sic": "misprit", "corr": "misprint"}]
+        )
+        self.assertEqual(spec["file"], f"{PROJECTS['en']}/invented.xml")
+        with self.assertRaisesRegex(ValueError, "must match one module"):
+            source_corrections(
+                built, units, [{"scan": 11, "sic": "misprit", "corr": "x"}]
+            )
+
+
+class UnicodeTests(unittest.TestCase):
+    def test_normalization_can_be_kept_off_per_document(self):
+        unnormalized = "בְּ"  # dagesh before sheva
+        self.assertNotEqual(unicodedata.normalize("NFKD", unnormalized), unnormalized)
+        root = module_document(unit(segment(1, unnormalized)), "he")
+        self.assertIn(unnormalized, normalized_xml(root, normalize_unicode=False))
+        self.assertNotIn(unnormalized, normalized_xml(root))
+        with tempfile.TemporaryDirectory() as directory:
+            kept, normalized = Path(directory, "kept.xml"), Path(directory, "nfkd.xml")
+            write_documents(
+                [(kept, root), (normalized, root)],
+                validator=lambda xml: (True, []),
+                normalize_unicode=lambda path: path == normalized,
+            )
+            self.assertIn(unnormalized, kept.read_text(encoding="utf-8"))
+            self.assertNotIn(unnormalized, normalized.read_text(encoding="utf-8"))
+
+
+class CheckTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        self.source = base / "sources" / BOOK
+        self.projects = base / "projects"
+        self.batch = Batch("invented_s10_s11")
+        recipe_path = (
+            self.source / "batches" / self.batch.directory / "production_recipe.json"
+        )
+        recipe_path.parent.mkdir(parents=True)
+        recipe = {"units": [unit(part(1, "a", "אב יְיָ גד"))]}
+        recipe_path.write_text(json.dumps(recipe), encoding="utf-8")
+        [(_, self.path, root)] = documents(self.source, self.projects, [self.batch])
+        self.path.parent.mkdir(parents=True)
+        self.built = normalized_xml(root, normalize_unicode=False)
+        self.path.write_text(self.built, encoding="utf-8")
+
+    def run_check(self):
+        with redirect_stdout(io.StringIO()):
+            return check(self.source, self.projects, [self.batch])
+
+    def test_check_reports_equal_divine_name_only_differing_and_missing(self):
+        self.assertEqual(self.run_check(), {self.batch.directory: {"equal": 1}})
+        self.path.write_text(
+            self.built.replace("גד", "<j:divineName>גד</j:divineName>"),
+            encoding="utf-8",
+        )
+        self.assertEqual(self.run_check(), {self.batch.directory: {"divine-names": 1}})
+        self.path.write_text(self.built.replace("גד", "דג"), encoding="utf-8")
+        self.assertEqual(self.run_check(), {self.batch.directory: {"differs": 1}})
+        self.path.unlink()
+        self.assertEqual(self.run_check(), {self.batch.directory: {"missing": 1}})
+
+    def test_compare_treats_a_pretty_printed_space_between_names_as_a_space(self):
+        committed = self.built.replace(
+            "<j:divineName>יְיָ</j:divineName> גד",
+            "<j:divineName>יְיָ</j:divineName>\n   <j:divineName>גד</j:divineName>",
+        )
+        self.assertNotEqual(committed, self.built)
+        self.assertEqual(compare(self.built, committed), "divine-names")
+
+    def test_main_check_exit_status(self):
+        with (
+            patch.object(modules, "BATCHES", (self.batch,)),
+            redirect_stdout(io.StringIO()),
+        ):
+            arguments = [
+                "--source-root",
+                str(self.source.parent),
+                "--project-directory",
+                str(self.projects),
+                "--check",
+            ]
+            self.assertEqual(modules.main(arguments), 0)
+            self.path.write_text(self.built.replace("גד", "דג"), encoding="utf-8")
+            self.assertEqual(modules.main(arguments), 1)
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "marmorstein_day_one_unit"
+
+
+class FirstDayUnchangedTests(unittest.TestCase):
+    def test_first_day_output_is_unchanged_by_the_opt_in_keys(self):
+        """A unit without the new keys builds exactly as day one built it before them.
+
+        The expected serialization was made with day one's builder from before the
+        keys were added, from the same invented unit.
+        """
+        recipe = json.loads((FIXTURE / "unit.json").read_text(encoding="utf-8"))
+        root = unit_document(recipe, "he")
+        self.assertEqual(
+            etree.tostring(root, method="c14n2").decode("utf-8"),
+            (FIXTURE / "expected.c14n.xml").read_text(encoding="utf-8").rstrip("\n"),
+        )
+
+
+class ReviewGuardTests(unittest.TestCase):
+    def scoped(self, **fields):
+        return quotation(
+            1,
+            "2",
+            "אב",
+            source="urn:x-opensiddur:text:bible:psalms/7/2/a",
+            source_reference_part={
+                "unit": "half-verse",
+                "n": "a",
+                "corresp": URN + "/q/chapter/2/a",
+            },
+            **fields,
+        )
+
+    def test_anchor_stays_before_the_words_of_a_quotation_scope(self):
+        root = module_document(
+            unit(self.scoped(anchor="x1")), "he", subverse_scope=True
+        )
+        scope = body(root).find(".//t:seg[@type='quotation']", NS)
+        anchor = scope.find("t:anchor", NS)
+        self.assertIsNotNone(anchor)
+        self.assertLess(scope.index(anchor), scope.index(scope.find("t:seg", NS)))
+
+    def test_quotation_scope_refuses_fragments_it_cannot_keep_inside(self):
+        quote = self.scoped()
+        quote["fragments"].append(
+            {
+                "scan": "s11",
+                "printed_page": "6",
+                "text": "גד",
+                "instructions": [{"text": "x"}],
+            }
+        )
+        with self.assertRaisesRegex(ValueError, "one fragment or one continuous"):
+            module_document(unit(quote), "he", subverse_scope=True)
+
+    def test_day_labels_follow_paragraph_numbers_not_positions(self):
+        root = module_document(
+            unit(
+                segment(2, "אב"),
+                segment(5, "גד"),
+                draft_embedded_day_labels=[{"at": 1, "scan": 10, "text": "בשני"}],
+            ),
+            "he",
+        )
+        first, second = body(root).findall(".//t:p", NS)
+        self.assertIsNone(first.find("t:note", NS))
+        self.assertEqual(second[0].text, "בשני")
+
+    def test_second_continuation_apparatus_is_refused(self):
+        fragments = [
+            {
+                "scan": "s10",
+                "printed_page": "5",
+                "text": f"אב (נ״א {word}) גד",
+                "continuation_apparatus": [f"(נ״א {word})", word, "נ״א"],
+            }
+            for word in ("הו", "זח")
+        ]
+        module_document(unit({"paragraph": 1, "fragments": fragments[:1]}), "he")
+        with self.assertRaisesRegex(ValueError, "one continuation apparatus"):
+            module_document(
+                unit(
+                    {"paragraph": 1, "fragments": fragments[:1]},
+                    {"paragraph": 2, "fragments": fragments[1:]},
+                ),
+                "he",
+            )
+
+    def test_text_inside_a_longer_word_does_not_match(self):
+        with self.assertRaisesRegex(ValueError, "0 places match"):
+            module_document(
+                unit(
+                    segment(1, "אבגד הו"),
+                    inline_anchors={"he": [{"id": "x", "before": "אב"}]},
+                ),
+                "he",
+            )
+
+    def test_role_labels_are_gated_with_the_other_role_notes(self):
+        labels = {
+            "he": [
+                {
+                    "corresp": URN + "/a",
+                    "text": "חזן",
+                    "language": "he",
+                    "role": "reader",
+                    "scan": "s10",
+                }
+            ]
+        }
+        root = module_document(
+            unit(part(1, "a", "אב"), role_labels=labels), "he", role_gates=True
+        )
+        note = body(root).find(".//t:note[@ana]", NS)
+        self.assertEqual(etree.QName(note.getprevious()).localname, "conditional")
+
+
+class WriteTests(CheckTests):
+    def arguments(self, *extra):
+        return [
+            "--source-root",
+            str(self.source.parent),
+            "--project-directory",
+            str(self.projects),
+            *extra,
+        ]
+
+    def test_write_refuses_to_change_a_committed_module_without_overwrite(self):
+        changed = self.built.replace("גד", "דג")
+        self.path.write_text(changed, encoding="utf-8")
+        with (
+            patch.object(modules, "BATCHES", (self.batch,)),
+            patch.object(modules, "validate", return_value=(True, [])),
+            redirect_stdout(io.StringIO()),
+            patch("sys.stderr", new_callable=io.StringIO) as error,
+        ):
+            self.assertEqual(modules.main(self.arguments()), 1)
+            self.assertIn("Nothing written", error.getvalue())
+            self.assertEqual(self.path.read_text(encoding="utf-8"), changed)
+            self.assertEqual(modules.main(self.arguments("--overwrite")), 0)
+        self.assertEqual(
+            compare(self.path.read_text(encoding="utf-8"), self.built), "equal"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

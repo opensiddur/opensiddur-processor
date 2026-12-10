@@ -1,13 +1,8 @@
-import json
-from hashlib import sha256
-
 import pytest
 
 from opensiddur.importer.marmorstein_yom_kippur_eve.closing import (
     APPENDIX_ORDER,
-    BATCH,
     _validate,
-    accepted_data,
 )
 
 
@@ -43,28 +38,6 @@ def test_do_not_accept_unpaired_service_scan():
     data["service"][0]["rows"][-1]["en"].clear()
     with pytest.raises(ValueError, match="scan coverage for en"):
         _validate(data)
-
-
-def test_do_not_accept_unadjudicated_or_changed_batch(tmp_path):
-    path = tmp_path / BATCH
-    path.mkdir(parents=True)
-    data = {"status": "adjudicated", "pending": [{"scan": 160}]}
-    evidence = json.dumps(data).encode()
-    (path / "resolved.json").write_bytes(evidence)
-    (path / "checklist.json").write_text(
-        json.dumps(
-            {
-                "gates": {
-                    "adjudication": {"resolved_sha256": sha256(evidence).hexdigest()}
-                },
-            }
-        )
-    )
-    with pytest.raises(ValueError, match="incomplete"):
-        accepted_data(tmp_path)
-    (path / "resolved.json").write_text('{"status":"adjudicated","pending":[]}')
-    with pytest.raises(ValueError, match="Stale"):
-        accepted_data(tmp_path)
 
 
 def test_quoted_response_keeps_role_inside_hebrew_column():

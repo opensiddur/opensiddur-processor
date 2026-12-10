@@ -8,6 +8,8 @@ from collections.abc import Collection
 
 from lxml import etree as lxml_etree
 
+DIVINE_NAME = "{http://jewishliturgy.org/ns/jlptei/2}divineName"
+
 
 def prettify_xml(
     xml_string: str,
@@ -71,12 +73,16 @@ def prettify_xml(
 
 def _remove_ignorable_blanks(root: lxml_etree._Element, mixed: frozenset[str]) -> None:
     """Drop whitespace-only text from every element but one that has text of its own (the
-    parser's own rule for ``remove_blank_text``) or whose local name is in ``mixed``."""
+    parser's own rule for ``remove_blank_text``), holds a ``j:divineName`` or whose local
+    name is in ``mixed``."""
     for element in root.iter():
         if not isinstance(element.tag, str):
             continue
+        # A divine name is inline, so an element holding one is mixed content even when
+        # nothing but names and the spaces between them is in it (``<hi>Adonoy God</hi>``).
         has_text = bool(element.text and element.text.strip()) or any(
-            child.tail and child.tail.strip() for child in element
+            (child.tail and child.tail.strip()) or child.tag == DIVINE_NAME
+            for child in element
         )
         if has_text or lxml_etree.QName(element).localname in mixed:
             continue

@@ -7,14 +7,20 @@ from opensiddur.importer.marmorstein_yom_kippur_eve.evening import (
     _render_row,
 )
 from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import _ScanStream
+from opensiddur.importer.util.divine_names import mark_divine_names
 
 
 def test_printed_cantillation_is_preserved_in_the_shema():
     p = etree.Element(T + "p")
     jewish = "שְׁמַ֖ע יִשְׂרָאֵ֑ל יְהֹוָ֥ה אֱלֹהֵ֖ינוּ יְהֹוָ֥ה ׀ אֶחָֽד׃"
     _evening_words(p, jewish, "he", large_letters=True)
+    mark_divine_names(p)  # as the documents are written
     assert "".join(p.itertext()) == jewish
-    assert [x.text for x in p if x.tag.endswith("divineName")] == ["יְהֹוָ֥ה", "יְהֹוָ֥ה"]
+    assert [x.text for x in p if x.tag.endswith("divineName")] == [
+        "יְהֹוָ֥ה",
+        "אֱלֹהֵ֖ינוּ",
+        "יְהֹוָ֥ה",
+    ]
     assert [x.text for x in p.findall(T + "hi")] == ["ע", "ד"]
 
 

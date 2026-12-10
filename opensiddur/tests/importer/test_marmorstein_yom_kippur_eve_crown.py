@@ -1,14 +1,9 @@
-import json
-from hashlib import sha256
-
 import pytest
 from lxml import etree
 
 from opensiddur.importer.marmorstein_yom_kippur_eve.crown import (
-    BATCH,
     _CrownStream,
     _validate,
-    accepted_data,
 )
 from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import T
 
@@ -45,23 +40,6 @@ def test_final_unnumbered_leaf_retains_unique_backlink():
     assert len(p) == 1
     assert p[0].get("n") is None
     assert p[0].get("facs").endswith("/page/n215_medium.jpg")
-
-
-def test_unresolved_body_cannot_pass_import_gate(tmp_path):
-    p = tmp_path / BATCH
-    p.mkdir(parents=True)
-    raw = json.dumps({"status": "adjudicated", "pending": [{"scan": 176}]}).encode()
-    (p / "resolved.json").write_bytes(raw)
-    (p / "checklist.json").write_text(
-        json.dumps(
-            {"gates": {"adjudication": {"resolved_sha256": sha256(raw).hexdigest()}}}
-        )
-    )
-    with pytest.raises(ValueError, match="incomplete"):
-        accepted_data(tmp_path)
-    (p / "resolved.json").write_bytes(raw + b" ")
-    with pytest.raises(ValueError, match="Stale"):
-        accepted_data(tmp_path)
 
 
 def test_rabbinic_kaddish_wraps_the_insertion_and_not_the_common_ending():

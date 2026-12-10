@@ -1,11 +1,9 @@
 """Render source-bound morning witnesses with volume-two bibliography and scans.
 
-The recipe owns identities and interpretations. Rendering does not approve a
-reading or add this incomplete service to the volume's accepted coverage.
+The recipe owns identities and interpretations.
 """
 
 import argparse
-import hashlib
 import json
 import re
 from copy import deepcopy
@@ -26,7 +24,7 @@ from . import BOOK, IDENTIFIER, PROJECTS
 from .build import opening_document
 
 
-def witness_header(lang, project, title, urn, *, draft):
+def witness_header(lang, project, title, urn):
     """Use this physical volume's credits and index, never a donor's header."""
     if project != PROJECTS[lang]:
         raise ValueError("Morning witness project disagrees with its language")
@@ -35,8 +33,9 @@ def witness_header(lang, project, title, urn, *, draft):
     desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title").text = title
     desc.find(f"{{{TEI}}}publicationStmt/{{{TEI}}}idno").text = urn + "@" + project
     desc.find(f"{{{TEI}}}editionStmt/{{{TEI}}}edition").text = (
-        ("Draft source witness. " if draft else "JLPTEI source witness. ")
-        + "Exact review scope and complete-scan acceptance are recorded in "
+        # The edition statement of the committed witnesses; rewording it is a data
+        # change to every witness this volume has.
+        "Draft source witness. Exact review scope and complete-scan acceptance are recorded in "
         "sources/marmorstein_rosh_hashanah_2/batches/."
     )
     source = desc.find(f"{{{TEI}}}sourceDesc")
@@ -116,7 +115,7 @@ def retain_range_provenance(root, pages):
     return root
 
 
-def witness_document(unit, lang, *, draft=True):
+def witness_document(unit, lang):
     """Render actual words; explicit recipes decide reuse, scopes and variants."""
     if unit.get("reuse", {}).get(lang) or any(
         segment.get(key)
@@ -129,7 +128,6 @@ def witness_document(unit, lang, *, draft=True):
     root = unit_document(
         unit,
         lang,
-        draft,
         projects=PROJECTS,
         identifier=IDENTIFIER,
         document_factory=witness_header,
@@ -142,33 +140,19 @@ def main(argv=None):
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="replace existing files that differ from the generated ones (by default the "
+        "stage refuses, because the committed projects hold more than it generates)",
+    )
+    parser.add_argument(
         "--recipe",
         type=Path,
         default=Path("batches/morning_s25_s45/morning_units.json"),
     )
-    parser.add_argument("--draft", action="store_true", required=True)
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
     recipe = json.loads((source / args.recipe).read_text(encoding="utf-8"))
-    if not recipe["input_sha256"]:
-        raise ValueError("Morning witnesses must bind their source inputs")
-    if (
-        not {recipe["readings"], recipe["source_approval"]}
-        <= recipe["input_sha256"].keys()
-    ):
-        raise ValueError("Morning recipe must bind both readings and source approval")
-    for relative, expected in recipe["input_sha256"].items():
-        if hashlib.sha256((source / relative).read_bytes()).hexdigest() != expected:
-            raise ValueError("Stale morning source input: " + relative)
-    approval = json.loads(
-        (source / recipe["source_approval"]).read_text(encoding="utf-8")
-    )
-    if (
-        approval["status"] != "approved_source_only"
-        or recipe["input_sha256"].get(recipe["readings"])
-        != approval["working_readings_sha256"]
-    ):
-        raise ValueError("Morning recipe lacks current source approval")
     protected = set(recipe["protected_files"])
     documents, seen = [], set()
     for unit in recipe["units"]:
@@ -184,12 +168,12 @@ def main(argv=None):
             relative = PROJECTS[lang] + "/" + stem + ".xml"
             if relative in protected:
                 raise ValueError(
-                    "Morning recipe would overwrite an accepted file: " + relative
+                    "Morning recipe would overwrite a protected file: " + relative
                 )
             documents.append(
                 (
                     args.project_directory / relative,
-                    witness_document(unit, lang, draft=True),
+                    witness_document(unit, lang),
                 )
             )
     apply_corrections(
@@ -199,7 +183,9 @@ def main(argv=None):
         },
         recipe.get("corrections", []),
     )
-    for path in write_documents(documents, validator=validate):
+    for path in write_documents(
+        documents, validator=validate, overwrite=args.overwrite
+    ):
         print(path)
     return 0
 

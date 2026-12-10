@@ -69,6 +69,16 @@ class AuthoringTests(unittest.TestCase):
             + "\u00a0· סוף׃",
         )
 
+    def test_normalization_marks_every_name_of_god(self):
+        """The shared marker (#391) runs on every document a scan builder writes; the
+        tree passed in is not changed."""
+        p = self.parent()
+        p.text = "וֵאלֹהֵי אֲבוֹתֵינוּ"
+        result = etree.fromstring(a.normalized_xml(p).encode())
+        self.assertEqual(result.text, unicodedata.normalize("NFKD", "וֵ"))
+        self.assertEqual(result[0].tag, "{" + a.J + "}divineName")
+        self.assertEqual(len(p), 0)
+
     def test_mixed_languages_preserve_punctuation_and_words(self):
         p = self.parent()
         words = "Before אֶחָד · שְׁנַיִם, after."
@@ -500,6 +510,79 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(existing.read_text(), "old")
             self.assertFalse((root / "new.xml").exists())
             self.assertTrue(obsolete.exists())
+
+    def test_without_overwrite_a_changed_existing_file_writes_nothing(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            existing = root / "existing.xml"
+            existing.write_text("finished by hand")
+            new = root / "new.xml"
+            validator = Mock(return_value=(True, []))
+            with self.assertRaisesRegex(a.WouldChangeExisting, "existing.xml"):
+                a.write_documents(
+                    [(new, self.parent()), (existing, self.parent())],
+                    validator=validator,
+                    overwrite=False,
+                )
+            self.assertEqual(existing.read_text(), "finished by hand")
+            self.assertFalse(new.exists())
+
+    def test_without_overwrite_an_obsolete_existing_file_writes_nothing(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            obsolete = root / "obsolete.xml"
+            obsolete.write_text("keep")
+            with self.assertRaisesRegex(a.WouldChangeExisting, "obsolete.xml"):
+                a.write_documents(
+                    [(root / "new.xml", self.parent())],
+                    validator=Mock(return_value=(True, [])),
+                    obsolete_paths=[obsolete],
+                    overwrite=False,
+                )
+            self.assertTrue(obsolete.exists())
+            self.assertFalse((root / "new.xml").exists())
+
+    def test_without_overwrite_an_equivalent_file_is_left_as_it_is(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "same.xml"
+            committed = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n<root b="2"   a="1">\n'
+                "  <child>text</child>\n</root>\n"
+            )
+            path.write_text(committed, encoding="utf-8")
+            parent = etree.fromstring('<root a="1" b="2"><child>text</child></root>')
+            a.write_documents(
+                [(path, parent)],
+                validator=Mock(return_value=(True, [])),
+                overwrite=False,
+            )
+            self.assertEqual(path.read_text(encoding="utf-8"), committed)
+
+    def test_without_overwrite_a_text_change_is_not_equivalent(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "changed.xml"
+            path.write_text("<root><child>text</child></root>", encoding="utf-8")
+            with self.assertRaises(a.WouldChangeExisting):
+                a.write_documents(
+                    [(path, etree.fromstring("<root><child>other</child></root>"))],
+                    validator=Mock(return_value=(True, [])),
+                    overwrite=False,
+                )
+
+    def test_without_overwrite_identical_and_new_files_are_written(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            same = root / "same.xml"
+            same.write_text(a.normalized_xml(self.parent()), encoding="utf-8")
+            new = root / "new.xml"
+            result = a.write_documents(
+                [(same, self.parent()), (new, self.parent())],
+                validator=Mock(return_value=(True, [])),
+                obsolete_paths=[root / "missing.xml"],
+                overwrite=False,
+            )
+            self.assertEqual(result, [same, new])
+            self.assertTrue(new.exists())
 
     def test_writes_validated_set_and_removes_only_explicit_obsolete_files(self):
         with TemporaryDirectory() as tmp:

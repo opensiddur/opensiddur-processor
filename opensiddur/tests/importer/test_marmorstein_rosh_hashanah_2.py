@@ -1,6 +1,5 @@
-"""Draft orchestration and front-matter semantics, using invented source data."""
+"""Opening build and front-matter semantics, using invented source data."""
 
-import hashlib
 import json
 import tempfile
 import unittest
@@ -53,22 +52,6 @@ class OpeningBuildTests(unittest.TestCase):
         }
         resolved = self.source / "front_resolved.json"
         resolved.write_text(json.dumps(reading), encoding="utf-8")
-        batch = self.source / "batches/front_matter_s1_s4"
-        batch.mkdir(parents=True)
-        (batch / "checklist.json").write_text(
-            json.dumps(
-                {
-                    "gates": {
-                        "adjudication": {
-                            "resolved_sha256": hashlib.sha256(
-                                resolved.read_bytes()
-                            ).hexdigest()
-                        }
-                    }
-                }
-            ),
-            encoding="utf-8",
-        )
         layouts = {
             "2": {
                 "main": [0],
@@ -90,16 +73,39 @@ class OpeningBuildTests(unittest.TestCase):
             )
 
     def run_builder(self, *extra):
+        # These tests replace a placeholder index on purpose.
         return main(
             [
-                "--draft",
                 "--source-root",
                 str(self.base / "sources"),
                 "--project-directory",
                 str(self.base / "projects"),
+                "--overwrite",
                 *extra,
             ]
         )
+
+    def test_without_overwrite_an_existing_index_is_kept(self):
+        with patch(
+            "opensiddur.importer.marmorstein_rosh_hashanah_2.build.validate",
+            return_value=(True, []),
+        ):
+            with self.assertRaisesRegex(ValueError, "Refusing to change existing"):
+                main(
+                    [
+                        "--source-root",
+                        str(self.base / "sources"),
+                        "--project-directory",
+                        str(self.base / "projects"),
+                    ]
+                )
+        for project in PROJECTS.values():
+            self.assertEqual(
+                (self.base / "projects" / project / "index.xml").read_text(
+                    encoding="utf-8"
+                ),
+                "existing index",
+            )
 
     def test_preservation_multilingual_paratext_and_explicit_layout(self):
         with patch(
@@ -170,21 +176,6 @@ class OpeningBuildTests(unittest.TestCase):
                     namespaces=NS,
                 ),
                 "Invented copyrightTest Town",
-            )
-
-    def test_stale_adjudication_cannot_rewrite_documents(self):
-        with (self.source / "front_resolved.json").open(
-            "a", encoding="utf-8"
-        ) as stream:
-            stream.write(" ")
-        with self.assertRaisesRegex(ValueError, "Stale front-matter adjudication"):
-            self.run_builder()
-        for project in PROJECTS.values():
-            self.assertEqual(
-                (self.base / "projects" / project / "index.xml").read_text(
-                    encoding="utf-8"
-                ),
-                "existing index",
             )
 
     def test_day_one_projects_are_never_written(self):

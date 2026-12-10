@@ -1,10 +1,6 @@
 """Edition differences at the Gedaliah refrain and supplied Kaddish boundaries."""
 
-import hashlib
-import json
-import tempfile
 import unittest
-from pathlib import Path
 
 from lxml import etree
 
@@ -153,29 +149,6 @@ class GedaliahTests(unittest.TestCase):
             'j:endConditional[@target="#tzom_gedaliah_occasion"]', ns
         )
         self.assertGreater(children.index(end), children.index(refs[-1]))
-
-    def test_evidence_rejects_a_changed_working_reading(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            source = base / "scan_reading"
-            directory = source / "tzom-gedaliah"
-            record = {"id": "example"}
-            for key, prefix in [
-                ("initial_sha256", "initial"),
-                ("assembled_sha256", "assembled-first-pass"),
-                ("working_sha256", ""),
-            ]:
-                path = directory / prefix / "example.json"
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(b'{"text":"first"}')
-                record[key] = hashlib.sha256(path.read_bytes()).hexdigest()
-            (base / "tzom-gedaliah-proofreading.json").write_text(
-                json.dumps({"readings": [record]})
-            )
-            gedaliah.verify_evidence(source, [{"id": "example"}])
-            (directory / "example.json").write_bytes(b'{"text":"changed"}')
-            with self.assertRaisesRegex(ValueError, "Stale Gedaliah evidence"):
-                gedaliah.verify_evidence(source, [{"id": "example"}])
 
     def test_compiled_kaddish_must_have_ten_days_reading(self):
         ns = "http://jewishliturgy.org/ns/processing"

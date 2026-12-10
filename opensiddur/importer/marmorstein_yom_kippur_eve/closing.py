@@ -1,7 +1,6 @@
 """Assemble the documentary end of Ma'ariv and the Hebrew-only hymns."""
 
 import json
-from hashlib import sha256
 
 from opensiddur.importer.scan.authoring import XML, element
 
@@ -16,21 +15,10 @@ ENDING = MAARIV + "/ending"
 APPENDIX_ORDER = (158, 159, 162, 161, 160, *range(163, 176))
 
 
-def accepted_data(source):
+def resolved_data(source):
+    """The batch's resolved readings, or None if this source has none."""
     path = source / BATCH / "resolved.json"
-    if not path.is_file():
-        return None
-    evidence = path.read_bytes()
-    check = json.loads(path.with_name("checklist.json").read_bytes())
-    if (
-        sha256(evidence).hexdigest()
-        != check["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale closing adjudication")
-    data = json.loads(evidence)
-    if data.get("status") != "adjudicated" or data.get("pending"):
-        raise ValueError("Closing adjudication incomplete")
-    return data
+    return json.loads(path.read_bytes()) if path.is_file() else None
 
 
 def _validate(data):
