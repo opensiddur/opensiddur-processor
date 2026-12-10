@@ -67,7 +67,7 @@ def ligatures_belong(lang: str) -> bool:
         return True
     if primary in LIGATURE_FREE_LANGUAGES:
         return False
-    script = next((s for s in subtags if len(s) == 4), "")
+    script = next((s.title() for s in subtags if len(s) == 4), "")
     if not script:
         script = DEFAULT_SCRIPT.get(site_lang(primary).split("-")[0], "Latn")
     return script == "Hebr"
@@ -99,8 +99,8 @@ def _local(element) -> str:
     return etree.QName(element).localname if isinstance(element.tag, str) else ""
 
 
-def _wrap(node, attribute: str, start: int, end: int, lang: str) -> None:
-    """Make ``[start, end)`` of the node's text or tail a ``tei:seg`` in ``lang``."""
+def _wrap(node, attribute: str, start: int, end: int, lang: str):
+    """Make ``[start, end)`` of the node's text or tail a ``tei:seg`` in ``lang``; the seg."""
     value = getattr(node, attribute)
     seg = etree.Element(f"{{{TEI_NS}}}seg")
     seg.set(XML_LANG, lang)
@@ -111,6 +111,7 @@ def _wrap(node, attribute: str, start: int, end: int, lang: str) -> None:
         node.insert(0, seg)
     else:
         node.addnext(seg)
+    return seg
 
 
 def _set_language(node, attribute: str, holder, text: str, decision) -> None:
@@ -130,16 +131,25 @@ def _set_language(node, attribute: str, holder, text: str, decision) -> None:
     if " ".join("".join(holder.itertext()).split()) == " ".join(text.split()):
         _set_lang(holder, decision.lang)
         return
-    if _language(holder) != decision.lang:
-        value = getattr(node, attribute)
-        start = value.find(text)
-        _wrap(node, attribute, start, start + len(text), decision.lang)
+    if _language(holder) == decision.lang:
+        return
+    # Every time the text is in this string: what follows a wrapped one is the seg's tail.
+    while text in (getattr(node, attribute) or ""):
+        start = getattr(node, attribute).find(text)
+        node = _wrap(node, attribute, start, start + len(text), decision.lang)
+        attribute = "tail"
 
 
 def apply_decisions(root, decisions: tuple[LigatureDecision, ...]) -> set[int]:
-    """Apply ``decisions`` to the document; the indexes of those that found their text."""
+    """Apply ``decisions`` to the document; the indexes of those that found their text.
+
+    A decision with a scope (a stanza) goes first, so that a narrower one inside it (a
+    Hebrew line of a Yiddish stanza) is decided against the stanza's language as decided,
+    whatever order the decisions are listed in."""
     used: set[int] = set()
-    for index, decision in enumerate(decisions):
+    order = sorted(range(len(decisions)), key=lambda i: not decisions[i].scope)
+    for index in order:
+        decision = decisions[index]
         # Collected first: wrapping changes the tree being walked.
         found = [
             (node, attribute, holder)
@@ -149,7 +159,8 @@ def apply_decisions(root, decisions: tuple[LigatureDecision, ...]) -> set[int]:
         for node, attribute, holder in found:
             used.add(index)
             text = decision.text
-            if decision.spell:
+            if decision.spell and not ligatures_belong(_language(holder)):
+                # Spelled where the text is not Yiddish: a name the post spells either way.
                 text = spell(text)
                 value = getattr(node, attribute)
                 setattr(node, attribute, value.replace(decision.text, text))

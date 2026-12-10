@@ -40,6 +40,7 @@ import re
 import sys
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -1030,6 +1031,14 @@ def _context_after(slot: Slot) -> str:
 _LINE = f"{{{TEI_NS}}}l"
 
 
+#: Elements in a line that are no part of its running text: a note, a citation.
+_NOT_RUNNING = frozenset({f"{{{TEI_NS}}}note", f"{{{TEI_NS}}}bibl"})
+
+
+def _running(node) -> bool:
+    return isinstance(node.tag, str) and node.tag not in _NOT_RUNNING
+
+
 def _line_of(slot: Slot):
     """The verse line (``tei:l``) whose running text the string is in: not a note's, or a
     citation's, in it."""
@@ -1037,19 +1046,23 @@ def _line_of(slot: Slot):
     for element in [holder, *holder.iterancestors()]:
         if element.tag == _LINE:
             return element
-        if not _inline(element):
+        if not _running(element):
             return None
     return None
 
 
-def _line_text(line) -> str:
-    """A line's running text: a citation or a note in it is no part of the verse."""
-    out = [line.text or ""]
-    for child in line:
-        if _inline(child):
-            out.append(_element_text(child))
+def _running_text(element) -> str:
+    out = [element.text or ""]
+    for child in element:
+        if _running(child):
+            out.append(_running_text(child))
         out.append(child.tail or "")
     return "".join(out)
+
+
+def _line_text(line) -> str:
+    """A line's running text: a citation or a note in it is no part of the verse."""
+    return _running_text(line)
 
 
 def _adjacent_line(line, step: str):
@@ -1094,7 +1107,7 @@ def _split_line(line, slot: Slot) -> tuple[str, str]:
         else:
             out.append(element.text or "")
         for child in element:
-            if _inline(child):
+            if _running(child):
                 walk(child)
             if child is slot.element and slot.attribute == "tail":
                 out = after
@@ -1468,7 +1481,39 @@ def _block_context(mark) -> tuple[str, str]:
 
 def _excepted(mark, exceptions: list[Pattern]) -> bool:
     """Whether an exception (the defaults or ``exceptions``) says the marked word is no
-    name, in the words around it."""
+    name: one is near it (:func:`_excepted_nearby`), and the marker, given the text with
+    the mark taken away, does not mark it."""
+    if len(mark) or not _excepted_nearby(mark, exceptions):
+        return False
+    steps = []
+    node = mark
+    while node.getparent() is not None:
+        steps.append(node.getparent().index(node))
+        node = node.getparent()
+    twin = deepcopy(node)
+    for step in reversed(steps):
+        twin = twin[step]
+    parent, previous = twin.getparent(), twin.getprevious()
+    text = twin.text or ""
+    if previous is not None:
+        element, attribute = previous, "tail"
+    else:
+        element, attribute = parent, "text"
+    start = len(getattr(element, attribute) or "")
+    setattr(
+        element,
+        attribute,
+        (getattr(element, attribute) or "") + text + (twin.tail or ""),
+    )
+    parent.remove(twin)
+    string = getattr(element, attribute)
+    spans = spans_for(Slot(element, attribute, _language(parent)), string, exceptions)
+    return not any(s.start < start + len(text) and s.end > start for s in spans)
+
+
+def _excepted_nearby(mark, exceptions: list[Pattern]) -> bool:
+    """Whether an exception matches the marked word in the words of its whole paragraph or
+    stanza: a quick test, more generous than the marker's own context."""
     text = "".join(mark.itertext())
     before, after = _block_context(mark)
     patterns = _default_exceptions() + [e for e in exceptions if not e.type]

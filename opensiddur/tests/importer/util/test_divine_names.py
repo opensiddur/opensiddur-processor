@@ -603,6 +603,26 @@ class TestCheck(unittest.TestCase):
         self.assertEqual(mark_divine_names(root), 1)
         self.assertEqual(check(root), [])
 
+    def test_a_seg_in_a_line_is_running_text(self):
+        for body in (
+            "<tei:l>בְּקֶרֶב <tei:seg>שָׁלוֹם</tei:seg></tei:l><tei:l>אֱלֹהִים יִשְׁפֹּט</tei:l>",
+            "<tei:l>בְּקֶרֶב</tei:l><tei:l><tei:foreign>שָׁלוֹם</tei:foreign> אֱלֹהִים יִשְׁפֹּט</tei:l>",
+        ):
+            root = document(f"<tei:lg>{body}</tei:lg>")
+            self.assertEqual(mark_divine_names(root), 1, body)
+
+    def test_check_agrees_with_the_marker(self):
+        for body in (
+            "<tei:lg><tei:l>בְּקֶרֶב</tei:l><tei:note>n</tei:note><tei:l>אֱלֹהִים יִשְׁפֹּט</tei:l></tei:lg>",
+            "<tei:lg><tei:head>בְּקֶרֶב</tei:head><tei:l>אֱלֹהִים יִשְׁפֹּט</tei:l></tei:lg>",
+            "<tei:p><tei:note>בְּקֶרֶב</tei:note> אֱלֹהִים יִשְׁפֹּט</tei:p>",
+            "<tei:p>בְּקֶרֶב<tei:lb/>אֱלֹהִים<tei:lb/>יִשְׁפֹּט</tei:p>",
+            "<tei:lg><tei:l>בְּקֶרֶב <tei:seg>אֱלֹהִים</tei:seg></tei:l><tei:l>יִשְׁפֹּט</tei:l></tei:lg>",
+        ):
+            root = document(body)
+            mark_divine_names(root)
+            self.assertEqual(check(root), [], body)
+
     def test_a_citation_ending_the_line_before_is_no_context(self):
         root = document(
             "<tei:lg><tei:l>נְתִיבָה, <tei:bibl>(ישעיה מג:טז)</tei:bibl></tei:l>"

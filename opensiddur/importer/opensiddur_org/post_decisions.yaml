@@ -39,6 +39,10 @@ layouts:
 column_languages:
   62205:
     Source (Aramaic): arc  # marked txb-Hebr; the text is the Aramaic Ḥad Gadya
+  29679:
+    Source (Ladino): lad-Latn  # romanized Ladino, marked spa-Latn
+  29735:
+    Source (Ladino, romanized): lad-Latn  # marked spa-Latn
   55052:
     Hebraization (Judeo-Old Norse): non-Hebr  # marked non, as if in Latin letters
   64855:

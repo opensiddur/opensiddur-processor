@@ -38,7 +38,7 @@ def body(xml: str) -> str:
 
 class TestLigaturesBelong(unittest.TestCase):
     def test_yiddish_and_other_hebrew_script_languages(self):
-        for lang in ("yi", "eo-Hebr", "itk", "lad", "art-Hebr"):
+        for lang in ("yi", "eo-Hebr", "itk", "lad", "art-Hebr", "art-hebr", "yi-US"):
             self.assertTrue(ligatures_belong(lang), lang)
 
     def test_hebrew_aramaic_and_other_scripts(self):
@@ -149,6 +149,35 @@ class TestApplyDecisions(unittest.TestCase):
         )
         self.assertIn('<tei:title xml:lang="yi">בּױגעזאנג</tei:title>', out)
 
+    def test_every_occurrence_in_a_string(self):
+        out = self.apply(
+            doc("<tei:p>(יאָרצײַט) and יאָרצײַט</tei:p>", lang="en"),
+            LigatureDecision("יאָרצײַט", lang="yi"),
+        )
+        self.assertEqual(out.count('<tei:seg xml:lang="yi">יאָרצײַט</tei:seg>'), 2)
+        self.assertEqual(check(root(out)), [])
+
+    def test_a_scope_is_decided_first_whatever_the_order(self):
+        xml = doc("<tei:lg><tei:l>שטעה אױף</tei:l><tei:l>שְׁמַע יִשְׂרָאֵל</tei:l></tei:lg>")
+        line = LigatureDecision("שְׁמַע יִשְׂרָאֵל", lang="he")
+        stanza = LigatureDecision("שטעה אױף", lang="yi", scope="lg")
+        for decisions in ((line, stanza), (stanza, line)):
+            self.assertIn(
+                '<tei:lg xml:lang="yi"><tei:l>שטעה אױף</tei:l>'
+                '<tei:l xml:lang="he">שְׁמַע יִשְׂרָאֵל</tei:l></tei:lg>',
+                self.apply(xml, *decisions),
+            )
+
+    def test_spell_leaves_yiddish_as_written(self):
+        out = self.apply(
+            doc('<tei:p>בװאשינגטון</tei:p><tei:p xml:lang="yi">בװאשינגטון</tei:p>'),
+            LigatureDecision("בװאשינגטון", spell=True),
+        )
+        self.assertEqual(
+            body(out),
+            '<tei:p>בוואשינגטון</tei:p><tei:p xml:lang="yi">בװאשינגטון</tei:p>',
+        )
+
     def test_unused_decisions_are_reported(self):
         r = root(doc("<tei:p>א</tei:p>"))
         used = apply_decisions(r, (LigatureDecision("װ", lang="yi"),))
@@ -207,6 +236,13 @@ class TestCellLanguage(unittest.TestCase):
         self.assertEqual(_lang_attr("de", "yi-Latn"), "")
         self.assertEqual(_lang_attr("he", "jpa"), ' xml:lang="he"')
         self.assertEqual(_lang_attr("he", "yi"), ' xml:lang="he"')
+
+    def test_a_cell_in_another_script_keeps_its_language(self):
+        from opensiddur.importer.opensiddur_org.tei_builder import _lang_attr
+
+        self.assertEqual(_lang_attr("de", "yi", "deu-Latn"), ' xml:lang="de"')
+        self.assertEqual(_lang_attr("de", "yi", "deu"), "")
+        self.assertEqual(_lang_attr("it", "itk-Latn", "ita-Latn"), "")
 
 
 if __name__ == "__main__":
