@@ -119,6 +119,15 @@ class TestHebrewNames(unittest.TestCase):
     def test_abbreviation_that_is_a_number(self):
         self.assertEqual(names("יוֹם ה׳"), [])
         self.assertEqual(names("ד׳ כּוֹסוֹת"), [])
+        self.assertEqual(names("כדי להשלים ד' פרשיות בכל יום"), [])
+
+    def test_other_gods_and_judges(self):
+        self.assertEqual(names("וּמִתְפַּלְּלִים אֶל אֵל לֹא יוֹשִׁיעַ"), [])
+        self.assertEqual(
+            names("אֱלֹהִים נִצָּב בַּעֲדַת אֵל בְּקֶרֶב אֱלֹהִים יִשְׁפֹּט"),
+            [("אֱלֹהִים", None), ("אֵל", None)],
+        )
+        self.assertEqual(names("אֲנִי אָמַרְתִּי אֱלֹהִים אַתֶּם"), [])
 
     def test_a_letter_named_in_a_note_is_not_a_name(self):
         self.assertEqual(names("ה׳ רבתי, והוא מלה לעצמה"), [])
@@ -240,6 +249,12 @@ class TestEnglishNames(unittest.TestCase):
         self.assertEqual(english("other gods, my lord"), [])
         self.assertEqual(english("O Eternal! eternal life"), [("Eternal", None)])
         self.assertEqual(english("the Almighty"), [("Almighty", None)])
+
+    def test_ashkenazi_transliterations(self):
+        self.assertEqual(
+            english("Blessed are You, Adonoy, Shadai"),
+            [("Adonoy", None), ("Shadai", None)],
+        )
 
     def test_circumlocutions(self):
         c = "circumlocution"

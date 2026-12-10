@@ -1000,7 +1000,7 @@ texts:
         )
         self.assertEqual(note.xpath("string(tei:p)", namespaces=NS), "Said thrice.")
         self.assertIn(
-            'None like our God<tei:anchor xml:id="note_1"/>',
+            'None like our <j:divineName>God</j:divineName><tei:anchor xml:id="note_1"/>',
             (self.projects["en"] / "half_text.xml").read_text(),
         )
         for lang in ("he", "en"):
@@ -1241,7 +1241,7 @@ class TestConditionsReachTheFiles(unittest.TestCase):
             )
             otherwise = body[body.index("<j:none>") :]
             otherwise = otherwise[: otherwise.index("<j:endConditional")]
-            self.assertIn("הָאֵל הַקָּדוֹשׁ", otherwise)
+            self.assertIn("הָ<j:divineName>אֵל</j:divineName> הַקָּדוֹשׁ", otherwise)
             self.assertNotIn("אַתָּה קָדוֹשׁ:", otherwise)
             ten_days = body[body.rindex("<j:conditional") :]
             self.assertNotIn("<j:none>", ten_days)
