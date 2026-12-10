@@ -191,7 +191,7 @@ def convert_project(
             )
         front = title_page if index_slug == "index" else ""
         xml = tei_document(header, body, lang=lang, front_xml=front)
-        validate_and_write(xml, index_slug, project_dir)
+        validate_and_write(xml, index_slug, project_dir, divine_names=True)
 
     written = set(INDEX_CHILDREN)
     for slug in leaf_slugs():
@@ -210,7 +210,7 @@ def convert_project(
                 number_paragraphs=slug not in scripture,
             )
         xml = tei_document(_header(main_header, slug), body, lang=lang)
-        validate_and_write(xml, slug, project_dir)
+        validate_and_write(xml, slug, project_dir, divine_names=True)
 
     prune_stale_files(project_dir, written)
     verify_conditionals(project_dir, lang=lang)

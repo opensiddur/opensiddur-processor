@@ -288,6 +288,14 @@ class TestEnglishNames(unittest.TestCase):
             [("Holy One, blessed be He", None)],
         )
         self.assertEqual(english("the Holy One"), [("Holy One", None)])
+        self.assertEqual(english("the blessed Holy One"), [("blessed Holy One", None)])
+        self.assertEqual(english("Yah, You crushed"), [("Yah", None)])
+        root = document("<tei:p>Sing Yah Ribbon: Yah is His Name</tei:p>", "en")
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            "<tei:p>Sing Yah Ribbon: <j:divineName>Yah</j:divineName> is His Name</tei:p>",
+        )
 
     def test_ashkenazi_and_exceptions_in_english(self):
         root = document(
@@ -705,6 +713,15 @@ class TestCharactersInsideWords(unittest.TestCase):
             names("יֵלְכוּ אִישׁ בְּשֵׁם אֱלֹהָיו וַאֲנַחְנוּ נֵלֵךְ בְּשֵׁם יְיָ אֱלֹהֵינוּ"),
             [("יְיָ", None), ("אֱלֹהֵינוּ", None)],
         )
+
+    def test_haggadah_epithets(self):
+        self.assertEqual(names("טוֹבוֹת לַמָּקוֹם עָלֵינוּ"), [("מָּקוֹם", None)])
+        self.assertEqual(names("וְעַכְשָׁיו קֵרְבָנוּ הַמָּקוֹם"), [("הַמָּקוֹם", None)])
+        self.assertEqual(names("הַמָּקוֹם הַזֶּה"), [])
+        self.assertEqual(names("קְדוֹשׁ יַעֲקֹב"), [("קְדוֹשׁ יַעֲקֹב", None)])
+        self.assertEqual(names("הוֹדוּ לַאֲדֹנֵי הָאֲדֹנִים"), [("אֲדֹנֵי", None)])
+        self.assertEqual(names("מִלִּפְנֵי אָדוֹן חוּלִי אָרֶץ"), [("אָדוֹן", None)])
+        self.assertEqual(names("לֹא הַמֵּתִים יְהַלְלוּיָהּ"), [("יָהּ", None)])
 
     def test_zurishaddai_is_a_man(self):
         self.assertEqual(names("בֶּן צוּרִי־שַׁדָּי"), [])
