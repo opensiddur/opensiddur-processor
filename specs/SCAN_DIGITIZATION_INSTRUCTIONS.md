@@ -950,3 +950,19 @@ and preserve the occurrence-specific evidence for both decisions.
   before an absent call is added, preserve an existing valid call, and test exact
   bytes, scoped content, pointing and binding spaces on both paths. Retain failed
   equivalence records; do not hide a semantic change behind a formatting exemption.
+
+
+### Hoisted units, source links and poetry rows
+
+After whole-unit milestones move outside their blocks, verify enclosing canonical
+stanza destinations still compile when a range starts at the first point of an
+empty line carrier. Carry only a containing boundary through that empty entry
+chain; never include preceding words or verse markers. Check the resulting PDF
+link action: an internal canonical reference must retain a local destination,
+not fall back to a `urn:` URI.
+
+A complete source poetry line may be transcluded directly or inside a speaker
+segment. Preserve both the source group boundary and the caller's authored row,
+including its cues and attachments. Compare actual paragraph counts and group
+spacing after upstream changes, then inspect page boundaries for stranded lines.
+Do not repair reflow with page-specific breaks or by changing source words.
