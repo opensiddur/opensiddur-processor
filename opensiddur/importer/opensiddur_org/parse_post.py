@@ -870,7 +870,10 @@ def parse_post(data: dict[str, Any], decisions: PostDecisions = NO_DECISIONS) ->
             [el for i, el in enumerate(top[:first_at]) if i != intro_top], footnotes
         )
         overrides = decisions.column_languages.get(post.post_id, {})
-        post.tables = [_parse_table(table, footnotes, overrides) for table in tables]
+        post.tables = [
+            _parse_table(table, footnotes, overrides, post.languages)
+            for table in tables
+        ]
         _roles_of_unheaded_columns(post.tables)
         _keys_across_tables(post.tables)
         post.columns, post.rows = post.tables[0].columns, post.tables[0].rows
@@ -1095,8 +1098,43 @@ def _credits(elements: list[HtmlElement]) -> tuple[list[SourceRef], list[HtmlEle
     return refs, rest
 
 
+def _language_by_words(lang: str, cells: list[Cell], declared: list[str]) -> str:
+    """The language a column in Latin letters is written in, when its header and markup
+    name a language the post does not declare (``languages_meta``) and its words are, by far,
+    those of one it does: posts 68058, 68074 and 68093 head and mark their German
+    translations "English". "" when they are not."""
+    from opensiddur.importer.opensiddur_org.language_guess import (
+        FUNCTION_WORDS,
+        candidates,
+        guess_latin,
+    )
+    from opensiddur.importer.opensiddur_org.languages import bcp47
+
+    base = lang.split("-")[0]
+    if not declared or "-" in lang or base not in FUNCTION_WORDS:
+        return ""
+    if base in {bcp47(code).split("-")[0] for code in declared if code}:
+        return ""
+    allowed = {k: v for k, v in candidates(declared).items() if k != "en"}
+    if "eng" in declared:
+        allowed["en"] = "en"
+    if not allowed:
+        return ""
+    text = " ".join(
+        node_text(line)
+        for cell in cells
+        for block in cell.blocks
+        for line in block.lines
+    )
+    guess = guess_latin(text, {**allowed, lang.split("-")[0]: lang}, minimum=5, ratio=3)
+    return guess if guess and guess != lang else ""
+
+
 def _parse_table(
-    table: HtmlElement, footnotes: _Footnotes, overrides: dict[str, str]
+    table: HtmlElement,
+    footnotes: _Footnotes,
+    overrides: dict[str, str],
+    declared: list[str] = (),
 ) -> Table:
     headers = [
         _WS_RE.sub(" ", clean_text(th.text_content()).replace(NBSP, " ")).strip()
@@ -1114,6 +1152,13 @@ def _parse_table(
         cells = [row.cells[index] for row in rows]
         override = overrides.get(header, "")
         role, lang, mismatch = _column_language(header, cells, override)
+        by_words = "" if override else _language_by_words(lang, cells, list(declared))
+        if by_words:
+            mismatch = f"labelled {lang}, but its words are {by_words}"
+            for cell in cells:
+                if cell.lang == lang:
+                    cell.lang = by_words
+            lang = by_words
         if override:
             # The decision is about the language the column's markup names: its cells
             # marked so are in the decided language too.

@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **opensiddur.org titles and front matter are labelled by their words.** A title part in
+  Latin letters was always English, and one with any Hebrew letter Hebrew. 135 German, 23
+  French and a few Spanish, Italian, Dutch, Hungarian and Ladino parts were mislabelled, and
+  so were German titles holding a Hebrew word and English ones holding a Hebrew gloss. A part
+  in Latin letters is now labelled by the post's language whose function words it uses
+  (`language_guess.py`); one in Hebrew letters is Yiddish or Ladino when the post has that
+  language and the words are spelled its way, else Hebrew. Words in the other script are a
+  `tei:seg` of their own. The part that names a project, and the title of a project none of
+  whose parts is in its language, still follow the script rule, so no project is renamed for
+  this. A column whose language is one the post does not declare, but whose words are by far
+  one it does, is that one: three German translations headed and marked "English"
+  (68058, 68074, 68093) become `-de` projects. The post's own words are labelled `en` where an
+  English introduction goes in another language's project, and its names of God are then
+  marked as English.
 - **Names of God in Yiddish text are marked.** The shared marker used to skip Yiddish entirely, so the
   Hebrew a Yiddish tkhine quotes (`רִבּוֹנוֹ שֶׁל עוֹלָם`, `ה׳`, `יְיָ`) went unmarked. It now matches Yiddish
   in Hebrew letters as Hebrew, except that unpointed `יי` after a letter is Yiddish spelling (`בּיי`),

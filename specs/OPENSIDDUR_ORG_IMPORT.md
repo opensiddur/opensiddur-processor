@@ -186,7 +186,11 @@ one of them settles is not irregular for that reason.
   3. Otherwise the markup wins. A "Source (Hebrew)" column marked `yid-Hebr`, `fra-Latn` or
      `ara-Arab` holds Yiddish, French or Arabic, and an "Arabic" column marked `jye` is
      Judeo-Yemeni Arabic.
-  4. Posts these rules get wrong are listed in `post_decisions.yaml`: the header wins in
+  4. If the language these rules give a Latin column is one the post does not declare in
+     `languages_meta`, and the column's words are by far (5 function words, 3 times the
+     label's) those of one it does, the words win: 68058, 68074 and
+     68093 head and mark their German translations "English" (`_language_by_words`).
+  5. Posts these rules get wrong are listed in `post_decisions.yaml`: the header wins in
      62205 (`arc`, not `txb-Hebr`) and 64855 (`en`, not `mr`). In 36267, rule 2 already
      reads "Romanization (Yiddish)" over `deu-Latn` as `yi-Latn`.
 - **A transliteration header that names no language**, such as "Transliteration
@@ -281,10 +285,28 @@ decision; and the URN proposals.
 
 **Header**
 
-- **Titles:** split from the `Hebrew | English` title. A part in Hebrew letters is taken as
-  Hebrew, one in Latin letters as English, and one in another script is tagged by script
-  only (`und-Arab`), unless `title_languages` (`post_decisions.yaml`) gives each part's
-  language (a German title beside an English one). The title in the project's language is `main`; the others are `alt`.
+- **Titles:** split from the `Hebrew | English` title. Each part's language, unless
+  `title_languages` (`post_decisions.yaml`) decides it (`language_guess.py`,
+  `tei_builder.title_language`):
+  - mostly Hebrew letters: Hebrew, unless the post has a Yiddish column and the words are
+    spelled the Yiddish way (a ligature, or only Yiddish pointing: `יאָרצײַט`), or a Ladino
+    column and they use the varika (`קאבﬞריטיקו`). A Hebrew or Aramaic incipit of a Ladino or
+    Yiddish text stays Hebrew (`הָא לַחְמָא עַנְיָא`);
+  - mostly another script: tagged by script only (`und-Arab`);
+  - Latin letters: the language among the post's own (`languages_meta`, its columns) whose
+    function words ("der", "und", "pour", "le") it uses most, judged on the words outside
+    brackets when there are any; else English. One such word is enough, two in a post with
+    an English column, whose titles are often transliterations ("Ein Keloheinu", "Al Chet").
+    "Am Fasttage des vierten Monats (שבעה עשר בתמוז)" is German, "Prayer for Non-Binary
+    People's Day (Gebet zum …)" and "Tkhine for Rosh Ḥodesh Adar א" English.
+
+  Words in the other script are a `tei:seg` with their own `xml:lang`: the Hebrew of a German
+  title, the English gloss of a Hebrew one. The title in the project's language is `main` and
+  its `tei:head`; where no part is in that language, the script rule decides as before (a
+  part with any Hebrew letter for a Hebrew project, one in Latin letters for a project in a
+  language written in Latin letters, none for a transliteration). The part that names a
+  project is still chosen by the script rule (`naming.latin_title`), so labelling parts by
+  their words renames no project. The others are `alt`.
 - **Licence:** from `licence_decisions.yaml`. An allowed licence that is not the post's own
   says why, as a `tei:p` in `tei:availability`.
 - **Credits:** see [Credits](#credits).
