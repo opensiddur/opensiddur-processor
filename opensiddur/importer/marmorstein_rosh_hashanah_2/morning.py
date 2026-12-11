@@ -379,8 +379,8 @@ def profiles(settings_directory):
         values = yaml.safe_load(path.read_text(encoding="utf-8"))
         values["requires_processor"] = ">=0.9.0.dev0"
         values["book"]["title"] = "Prayerbook for the New Year — second day"
-        values["description"] = (
-            "Second-day volume. Current per-scan acceptance is recorded in the source batch ledger."
+        values["description"] = "Second-day volume as printed, " + (
+            "Hebrew facing English." if values.get("parallel") else "Hebrew only."
         )
         result.append((path, dump(values)))
     path = settings_directory / EXPANDED / "second_day_evening.yaml"
