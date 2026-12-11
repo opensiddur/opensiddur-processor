@@ -573,9 +573,7 @@ def first_day_modules(source, project_directory):
     from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
     from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build_documents
 
-    first_day, _, _ = build_documents(
-        source.parent / DAY_ONE, project_directory, canonical_printings=False
-    )
+    first_day, _, _ = build_documents(source.parent / DAY_ONE, project_directory)
     return {
         path.stem: root
         for path, root in first_day
