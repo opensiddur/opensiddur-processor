@@ -381,7 +381,10 @@ class NoteTests(unittest.TestCase):
         )
         paragraph = body(root).find(".//t:p", NS)
         note = paragraph[0]
-        self.assertEqual(note.get("ana"), "urn:x-opensiddur:instruction:role/reader")
+        self.assertEqual(
+            note.get("corresp"), "urn:x-opensiddur:instruction:role/reader"
+        )
+        self.assertIsNone(note.get("ana"))
         self.assertEqual(note.get(f"{{{NS['xml']}}}lang"), "he")
         self.assertEqual(note.find("t:foreign", NS).text, "Reader:")
         self.assertEqual(note.tail, " ")
@@ -462,21 +465,16 @@ class CorrectionTests(unittest.TestCase):
 
 
 class UnicodeTests(unittest.TestCase):
-    def test_normalization_can_be_kept_off_per_document(self):
+    def test_every_module_is_written_normalized(self):
         unnormalized = "בְּ"  # dagesh before sheva
         self.assertNotEqual(unicodedata.normalize("NFKD", unnormalized), unnormalized)
         root = module_document(unit(segment(1, unnormalized)), "he")
-        self.assertIn(unnormalized, normalized_xml(root, normalize_unicode=False))
-        self.assertNotIn(unnormalized, normalized_xml(root))
         with tempfile.TemporaryDirectory() as directory:
-            kept, normalized = Path(directory, "kept.xml"), Path(directory, "nfkd.xml")
-            write_documents(
-                [(kept, root), (normalized, root)],
-                validator=lambda xml: (True, []),
-                normalize_unicode=lambda path: path == normalized,
-            )
-            self.assertIn(unnormalized, kept.read_text(encoding="utf-8"))
-            self.assertNotIn(unnormalized, normalized.read_text(encoding="utf-8"))
+            path = Path(directory, "module.xml")
+            write_documents([(path, root)], validator=lambda xml: (True, []))
+            written = path.read_text(encoding="utf-8")
+        self.assertNotIn(unnormalized, written)
+        self.assertIn(unicodedata.normalize("NFKD", unnormalized), written)
 
 
 class CheckTests(unittest.TestCase):
@@ -495,7 +493,7 @@ class CheckTests(unittest.TestCase):
         recipe_path.write_text(json.dumps(recipe), encoding="utf-8")
         [(_, self.path, root)] = documents(self.source, self.projects, [self.batch])
         self.path.parent.mkdir(parents=True)
-        self.built = normalized_xml(root, normalize_unicode=False)
+        self.built = normalized_xml(root)
         self.path.write_text(self.built, encoding="utf-8")
 
     def run_check(self):
@@ -657,7 +655,7 @@ class ReviewGuardTests(unittest.TestCase):
         root = module_document(
             unit(part(1, "a", "אב"), role_labels=labels), "he", role_gates=True
         )
-        note = body(root).find(".//t:note[@ana]", NS)
+        note = body(root).find(".//t:note[@corresp]", NS)
         self.assertEqual(etree.QName(note.getprevious()).localname, "conditional")
 
 
