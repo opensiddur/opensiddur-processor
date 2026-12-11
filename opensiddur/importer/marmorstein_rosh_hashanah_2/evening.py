@@ -360,36 +360,6 @@ def documentary_documents(recipe, units, lang):
     return root, service
 
 
-def dependency_provenance(root, *, separate_intro=False):
-    """Expose the existing donor facsimile within whole and partial text ranges."""
-    div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
-    if div is None or not div.get("facs"):
-        raise ValueError("Dependency needs an existing source facsimile")
-    attributes = {"ed": "1965", "facs": div.get("facs")}
-    scope = root.find(f'.//{{{TEI}}}biblScope[@unit="pages"]')
-    if scope is not None and scope.get("from") == scope.get("to"):
-        attributes["n"] = scope.get("from")
-    if not len(div) or div[0].tag != f"{{{TEI}}}pb":
-        div.insert(0, etree.Element(f"{{{TEI}}}pb", **attributes))
-    for milestone in div.findall(f".//{{{TEI}}}milestone"):
-        if milestone.get("corresp", "").endswith(("/yehe_shelama", "/oseh_shalom")):
-            following = milestone.getnext()
-            if following is None or following.tag != f"{{{TEI}}}pb":
-                following = etree.Element(f"{{{TEI}}}pb", **attributes)
-                milestone.addnext(following)
-            if following.get("facs") == attributes["facs"] and milestone.tail:
-                following.tail = milestone.tail + (following.tail or "")
-                milestone.tail = None
-    if separate_intro:
-        for note in list(div.findall(f"{{{TEI}}}note")):
-            position = div.index(note)
-            div.remove(note)
-            paragraph = etree.Element(f"{{{TEI}}}p")
-            paragraph.append(note)
-            div.insert(position, paragraph)
-    return root
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
@@ -453,19 +423,9 @@ def main(argv=None):
             titqabbal_document(args.project_directory),
         )
     )
-    # The recipe names the first-day files that take a dependency marker; the hashes
-    # it records beside them are history from the transcription, not checked here.
-    for filename in recipe.get("dependency_provenance_sha256", {}):
-        donor = args.project_directory / FIRST_DAY / filename
-        targets.append(
-            (
-                donor,
-                dependency_provenance(
-                    etree.parse(str(donor)).getroot(),
-                    separate_intro=filename == "yigdal.xml",
-                ),
-            )
-        )
+    # The first-day texts the night uses without printing them (Yigdal, the
+    # Kaddish) carry their own page markers; the first-day importer writes them
+    # (recipe keys `opening_page`, `division.opening_page`, `page_marker`).
     targets = without_owned(targets, args.source_root / BOOK, args.project_directory)
     for target in write_documents(
         targets, validator=validate, overwrite=args.overwrite

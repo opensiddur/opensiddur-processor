@@ -329,7 +329,14 @@ Pass `--source-root` to the standalone source worktree's `sources/`, and
 python -m opensiddur.importer.marmorstein_rosh_hashanah_1.download --contact-email ADDRESS --agent-model MODEL --pages s60 s61
 python -m opensiddur.importer.marmorstein_rosh_hashanah_1.download --regenerate
 python -m opensiddur.importer.marmorstein_rosh_hashanah_1.build
+python -m opensiddur.importer.marmorstein_rosh_hashanah_1.build --check [--diff]
 ```
+
+`--check` builds everything in memory and compares it with the committed projects,
+writing nothing: every module, the indexes, the settings and the canonical-homes
+manifest must be exactly what the recipe makes, and no file the build removes may
+remain. A correction made only in the projects shows up here, instead of being
+lost at the next build; make it in `readings.json`. It exits 1 if anything differs.
 
 Run RelaxNG and Schematron validation before any generated XML write. Check names,
 registered features, registry integrity and reference-database resolution. Compile
@@ -1188,6 +1195,13 @@ before the separate daily-psalm appendix.
 Emit source page breaks only at real boundaries. Mid-page modules retain their
 own facsimile provenance without creating false page starts. `opening_page` can
 place a real boundary before a source rubric; a heading must not duplicate it.
+The one exception is a part that another text transcludes on its own, which must
+carry its page: the second night uses the first day's Yigdal and Kaddish without
+printing them. `opening_page` then repeats the module's page at its start, a
+segment's `division` (`{"corresp", "opening_page"}`) opens a subdivision that can
+carry its page as its first child, and a segment's `page_marker` repeats the page
+right after the segment's reference milestone, inside the range a transclusion of
+that part takes. The exporter does not link the same page twice in a row.
 Human-confirmed source cantillation is retained, including the likely erroneous
 zarqa over peh in פניך; do not invent its correction. Draft structural review and
 source reading acceptance remain separate; accepted leaves stay 100/355.
