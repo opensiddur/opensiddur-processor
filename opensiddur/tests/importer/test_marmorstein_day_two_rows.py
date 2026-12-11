@@ -163,6 +163,12 @@ class RowTests(unittest.TestCase):
             ],
         )
 
+    def test_a_citation_needs_a_quotation_after_it(self):
+        source = "urn:x-opensiddur:text:bible:psalms/146/10"
+        module = self.module([{"he": [{"scan": 12, "cite": "קמ״ו", "source": source}]}])
+        with self.assertRaisesRegex(ValueError, "no quotation after it"):
+            self.builder.module(module, "he")
+
 
 class LessonTests(unittest.TestCase):
     def test_lesson_with_aliyah_page_turn_and_notes(self):
@@ -307,6 +313,48 @@ class RemapTests(unittest.TestCase):
         self.assertIn(unicodedata.normalize("NFKD", "עֵֽינֵי"), seg.text)
         self.assertEqual(local(body_div(root)[0]), "pb")
 
+    def test_renaming_touches_only_the_urn_and_its_descendants(self):
+        root = donor()
+        seg = root.find(".//t:seg", NS)
+        seg.set("corresp", URN + "_other")
+        seg.set("next", "#" + URN + "/a")
+        spec = {
+            "stem": "r",
+            "donor": "x",
+            "scans": {"323": 11},
+            "urn": URN + "/reprint",
+        }
+        built = remapped(root, spec, FOLIOS)
+        seg = built.find(".//t:seg", NS)
+        self.assertEqual(seg.get("corresp"), URN + "_other")
+        self.assertEqual(seg.get("next"), "#" + URN + "/reprint/a")
+        self.assertEqual(seg.get("source"), URN + "/reprint/a")
+        self.assertTrue(
+            built.findtext(".//t:idno", namespaces=NS).startswith(URN + "/reprint@")
+        )
+
+    def test_page_breaks_moved_into_the_paragraph_keep_their_order(self):
+        root = donor()
+        div = body_div(root)
+        paragraph = div.find("t:p", NS)
+        paragraph.remove(paragraph.find("t:pb", NS))
+        paragraph.text = "פתח"
+        for leaf in (322, 323):
+            pb = etree.Element("{%s}pb" % NS["t"], ed="1965", n="x")
+            pb.set("facs", f"https://archive.org/download/x-day-one-y/page/n{leaf}.jpg")
+            div.insert(list(div).index(paragraph), pb)
+        spec = {
+            "stem": "r",
+            "donor": "x",
+            "scans": {"323": 11, "324": 12},
+            "pages_in_paragraph": True,
+        }
+        built = body_div(remapped(root, spec, FOLIOS)).find("t:p", NS)
+        breaks = built.findall("t:pb", NS)
+        self.assertEqual([pb.get("n") for pb in breaks], ["2", "3"])
+        self.assertIsNone(built.text)
+        self.assertTrue(breaks[-1].tail.startswith("פתח"))
+
     def test_a_reading_must_occur_once(self):
         spec = {
             "stem": "reprint",
@@ -332,6 +380,14 @@ class CheckTests(unittest.TestCase):
         )
         self.assertIsNone(
             serialization_only(normalized, '<a xmlns="x"><b>ג</b><c/></a>')
+        )
+        # A word space and a compatibility character are real differences.
+        spaced = '<p xmlns="x">x<s>a</s> <s>b</s></p>'
+        self.assertIsNone(
+            serialization_only(spaced, '<p xmlns="x">x<s>a</s><s>b</s></p>')
+        )
+        self.assertIsNone(
+            serialization_only('<a xmlns="x">אל</a>', '<a xmlns="x">\ufb4f</a>')
         )
 
     def test_check_builds_every_module_of_an_invented_recipe(self):
