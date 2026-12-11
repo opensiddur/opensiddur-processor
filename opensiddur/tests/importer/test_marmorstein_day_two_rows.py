@@ -355,17 +355,20 @@ class RemapTests(unittest.TestCase):
         self.assertIsNone(built.text)
         self.assertTrue(breaks[-1].tail.startswith("פתח"))
 
-    def test_a_pin_to_a_reprinted_module_points_at_the_reprint(self):
+    def test_a_pin_to_a_reprinted_urn_points_at_the_reprint(self):
         root = donor()
         paragraph = body_div(root).find("t:p", NS)
-        for target in (URN + "/b", "urn:x-opensiddur:text:bible:psalms/24"):
+        psalm = "urn:x-opensiddur:text:bible:psalms/24"
+        for target in (URN + "/b", psalm, psalm + "/5"):
             transclude = etree.SubElement(paragraph, "{%s}transclude" % NS["j"])
             transclude.set("target", f"{target}@{rows.DAY_ONE_PROJECT}")
         spec = {"stem": "r", "donor": "x", "scans": {"323": 11}, "opening_page": False}
-        built = remapped(root, spec, FOLIOS, reprinted=frozenset({URN}))
-        reprint, canonical = built.findall(".//j:transclude", NS)
+        built = remapped(root, spec, FOLIOS, reprinted=frozenset({URN + "/b", psalm}))
+        reprint, chapter, verse = built.findall(".//j:transclude", NS)
         self.assertEqual(reprint.get("target"), f"{URN}/b@{PROJECTS['he']}")
-        self.assertTrue(canonical.get("target").endswith("@" + rows.DAY_ONE_PROJECT))
+        self.assertEqual(chapter.get("target"), f"{psalm}@{PROJECTS['he']}")
+        # A verse of a reprinted chapter may have its home elsewhere.
+        self.assertTrue(verse.get("target").endswith("@" + rows.DAY_ONE_PROJECT))
 
     def test_without_an_opening_page_no_break_is_added(self):
         root = donor()

@@ -45,8 +45,12 @@ same typesetting), so `batches/appendices_s357_s385/production_recipe.json` list
 only `remapped_modules`: each appendix module is the first-day module as the
 first-day importer builds it now. A correction to a first-day appendix module
 therefore reaches this volume when the stage is run again. A transclusion pinned to
-a first-day module that this volume reprints points at the reprint; one pinned to
-a first-day canonical printing stays pinned there.
+a URN that a reprinted module defines points at the reprint; one pinned to a
+first-day canonical printing stays pinned there. Three appendix modules are not yet
+reprinted and stay as committed: `kaddish_yatom` (the first-day importer does not
+yet build the committed first-day module) and `kohanim_appendix_modim` and
+`kohanim_appendix_yehi_ratzon`, whose day-two pages would otherwise be marked only in
+first-day canonical printings.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.rows \

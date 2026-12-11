@@ -418,8 +418,8 @@ def remapped(donor, spec, folios, reprinted=frozenset()):
     and ``pages_in_paragraph`` puts the div's page breaks at the start of its
     first paragraph. ``readings`` are where this printing differs from the
     first day's: each ``first_day`` text (NFKD) is replaced by the ``printed``
-    one, and must occur once. A transclusion pinned to a first-day module that
-    this volume also reprints (``reprinted``: their URNs) points at the reprint.
+    one, and must occur once. A transclusion pinned to a URN that a module this
+    volume also reprints defines (``reprinted``) points at the reprint.
     """
     root = etree.fromstring(normalized_xml(donor).encode("utf-8"))
     project = PROJECTS["he"]
@@ -475,6 +475,14 @@ def remapped(donor, spec, folios, reprinted=frozenset()):
             if scope.get("unit") == "pages":
                 scope.set("from", spec["folio"])
                 scope.set("to", spec["folio"])
+    for node in root.iter(f"{{{J}}}transclude"):
+        for key in ("target", "targetEnd"):
+            urn, at, pinned = (node.get(key) or "").partition("@")
+            # Exactly a URN a reprint defines: a chapter's URN does not stand
+            # for its verses, whose homes may be modules this volume does not
+            # reprint.
+            if pinned == DAY_ONE_PROJECT and urn in reprinted:
+                node.set(key, urn + at + project)
     if spec.get("urn"):
         old = div.get("corresp")
 
@@ -504,13 +512,6 @@ def remapped(donor, spec, folios, reprinted=frozenset()):
             breaks[-1].tail, paragraph.text = paragraph.text, None
             for index, pb in enumerate(breaks):
                 paragraph.insert(index, pb)
-    for node in root.iter(f"{{{J}}}transclude"):
-        for key in ("target", "targetEnd"):
-            urn, at, pinned = (node.get(key) or "").partition("@")
-            if pinned == DAY_ONE_PROJECT and any(
-                urn == other or urn.startswith(other + "/") for other in reprinted
-            ):
-                node.set(key, urn + at + project)
     for reading in spec.get("readings", []):
         before, after = (
             unicodedata.normalize("NFKD", reading[key])
@@ -561,16 +562,24 @@ def folios(book):
 def documents(source, project_directory, batches=BATCHES):
     """(batch, path, root) for every module the recipes of ``batches`` describe."""
     builder = Builder(folios(source))
-    result, seen, donors = [], set(), None
+    recipes = {}
     for batch in batches:
         path = source / "batches" / batch / "production_recipe.json"
-        if not path.exists():
-            continue
-        recipe = json.loads(path.read_text(encoding="utf-8"))
-        if recipe.get("remapped_modules") and donors is None:
-            donors = first_day_modules(source, project_directory)
+        if path.exists():
+            recipes[batch] = json.loads(path.read_text(encoding="utf-8"))
+    specs = [s for r in recipes.values() for s in r.get("remapped_modules", [])]
+    donors = first_day_modules(source, project_directory) if specs else {}
+    # Every URN a reprinted module defines, on its divs or its milestones.
+    reprinted = frozenset(
+        node.get("corresp")
+        for spec in specs
+        for node in donors[spec["donor"]].find(f"{{{TEI}}}text").iter()
+        if isinstance(node.tag, str) and node.get("corresp", "").startswith("urn:")
+    )
+    result, seen = [], set()
+    for batch, recipe in recipes.items():
         for key, (target, root) in batch_documents(
-            recipe, builder, donors, project_directory
+            recipe, builder, donors, project_directory, reprinted
         ).items():
             if key in seen:
                 raise ValueError(f"Two modules write {key}")
@@ -592,7 +601,7 @@ def first_day_modules(source, project_directory):
     }
 
 
-def batch_documents(recipe, builder, donors, project_directory):
+def batch_documents(recipe, builder, donors, project_directory, reprinted=frozenset()):
     built = {}
     for module in recipe.get("row_modules", []):
         for lang, project in PROJECTS.items():
@@ -603,12 +612,6 @@ def batch_documents(recipe, builder, donors, project_directory):
             if key in built:
                 raise ValueError(f"Two row modules write {key}")
             built[key] = (project_directory / key, root)
-    reprinted = frozenset(
-        div.get("corresp")
-        for spec in recipe.get("remapped_modules", [])
-        for div in donors[spec["donor"]].iter(f"{{{TEI}}}div")
-        if div.get("corresp")
-    )
     for spec in recipe.get("remapped_modules", []):
         key = f"{PROJECTS['he']}/{spec['stem']}.xml"
         if key in built:
