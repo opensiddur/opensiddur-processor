@@ -1,0 +1,435 @@
+"""Build the row-recipe modules of scans 313–356 (Minchah and Shabbat Shuvah).
+
+These modules were first written by a staging script whose builder took, for
+each module, a list of rows: each row lists, per language, the printed items it
+holds, each with the scan it is printed on. A row whose items in both languages
+include text is an alignment paragraph, a prayer part shared by the two
+languages. This stage is that builder, reading the rows from the batch's
+``production_recipe.json`` (``row_modules``).
+
+An item is one of:
+
+- ``{"scan", "text"}``: printed words, a ``seg`` in the row's paragraph;
+- ``{"scan", "quote", "source"}``: a bounded biblical quotation, with its own
+  chapter and verse milestones (``source`` is a ``bible:`` URN of one verse);
+- ``{"scan", "stanza", "corresp"}``: a stanza of a poem;
+- ``{"scan", "note", "type", "language"}``: a printed rubric (``type`` is
+  ``instruction`` or ``description``), outside the paragraph;
+- ``{"scan", "role"}``: a printed speaker label, as printed (``ח׳``, ``קו״ח``);
+- ``{"scan", "cite", "source"}``: a printed citation, a standOff note on the
+  verse milestone of the next quotation.
+
+A row may give its paragraph a ``corresp`` per language.
+
+``--check`` compares each built module with the committed file, as the
+``modules`` stage does.
+"""
+
+import argparse
+import json
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+from lxml import etree
+
+from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.scan.authoring import (
+    TEI,
+    XML,
+    WouldChangeExisting,
+    apply_corrections,
+    element,
+    normalized_xml,
+    write_documents,
+)
+from opensiddur.importer.util.internet_archive import page_image_url
+from opensiddur.importer.util.validation import validate
+
+from . import BOOK, IDENTIFIER, PROJECTS
+from .modules import compare, header_factory, pretty_lines
+
+BIBLE = "urn:x-opensiddur:text:bible:"
+ROLE = "urn:x-opensiddur:instruction:role/"
+#: Printed speaker labels: the role and the expansion of an abbreviation.
+ROLE_FORMS = {
+    "קו״ח": ("reader_and_congregation", "קהל וחזן"),
+    "ח׳": ("reader", "חזן"),
+    "ש״ץ": ("reader", "שליח ציבור"),
+    "לחזן": ("reader", None),
+    "ק׳": ("congregation", "קהל"),
+    "חזן": ("reader", "חזן"),
+}
+_HEBREW_RUN = re.compile(
+    r"[א-תװ-ײ][֑-ׇא-תװ-״]*(?: [א-תװ-ײ][֑-ׇא-תװ-״]*)*"
+)
+
+
+def _append(parent, text):
+    """Append ``text`` after the last child of ``parent`` (or as its text)."""
+    if len(parent):
+        parent[-1].tail = (parent[-1].tail or "") + text
+    else:
+        parent.text = (parent.text or "") + text
+
+
+def mixed_english(parent, text):
+    """English words, with each run of Hebrew in a ``foreign`` of its own."""
+    index = 0
+    for run in _HEBREW_RUN.finditer(text):
+        _append(parent, text[index : run.start()])
+        element(parent, "foreign", run.group()).set(XML + "lang", "he")
+        index = run.end()
+    _append(parent, text[index:])
+
+
+class Builder:
+    def __init__(self, folios):
+        self.folios = folios
+
+    def page(self, parent, scan, *, front=False):
+        attributes = {
+            "ed": "1965",
+            "n": self.folios[scan],
+            "facs": page_image_url(IDENTIFIER, scan - 1, size=""),
+        }
+        if front:
+            pb = etree.Element(f"{{{TEI}}}pb", attributes)
+            pb.tail, parent.text = parent.text, None
+            parent.insert(0, pb)
+            return pb
+        return element(parent, "pb", **attributes)
+
+    def note(self, parent, item):
+        note = element(parent, "note", type=item["type"])
+        note.set(XML + "lang", item["language"])
+        if item["language"] == "en":
+            mixed_english(note, item["note"])
+        else:
+            note.text = item["note"]
+        self.page(note, item["scan"], front=True)
+
+    def role(self, parent, item):
+        form = item["role"]
+        kind, expansion = ROLE_FORMS[form]
+        note = element(parent, "note", type="description")
+        note.set(XML + "lang", "he")
+        self.page(note, item["scan"])
+        if kind:
+            note.set("corresp", ROLE + kind)
+        if kind and expansion and expansion != form:
+            choice = element(note, "choice")
+            element(choice, "abbr", form)
+            element(choice, "expan", expansion)
+        else:
+            note[-1].tail = form
+
+    def quotation(self, paragraph, item, discriminator):
+        book, chapter, verse = item["source"].removeprefix(BIBLE).split("/")
+        urn = f"{discriminator}/quotation/{book}/{chapter}_v{verse}"
+        scope = element(paragraph, "seg", type="quotation", source=item["source"])
+        element(scope, "milestone", unit="chapter", corresp=urn, n=chapter)
+        element(scope, "milestone", unit="verse", corresp=urn + "/" + verse, n=verse)
+        _append(scope, item["quote"])
+        element(scope, "milestone", unit="verse")
+        element(scope, "milestone", unit="chapter")
+        return urn + "/" + verse
+
+    def row(self, parent, root, part, items, citations, corresp=None):
+        paragraph = None
+        last_scan = None
+        for item in items:
+            if "note" in item:
+                self.note(parent, item)
+                continue
+            if "role" in item:
+                self.role(parent, item)
+                continue
+            if "cite" in item:
+                citations.append(item)
+                continue
+            if paragraph is None:
+                paragraph = element(parent, "p")
+                if corresp:
+                    paragraph.set("corresp", corresp)
+                if part:
+                    element(paragraph, "milestone", unit="prayer-part", corresp=part)
+            if last_scan != item["scan"]:
+                self.page(paragraph, item["scan"])
+            last_scan = item["scan"]
+            if "quote" in item:
+                verse = self.quotation(
+                    paragraph, item, (part or root) + "/s" + str(item["scan"])
+                )
+                for citation in citations:
+                    citation.setdefault("target", verse)
+                words = item["quote"]
+            elif "stanza" in item:
+                element(paragraph, "milestone", unit="stanza", corresp=item["corresp"])
+                element(paragraph, "seg", item["stanza"])
+                words = item["stanza"]
+            else:
+                element(paragraph, "seg", item["text"])
+                words = item["text"]
+            paragraph[-1].tail = "" if words.endswith("־") else " "
+        if paragraph is not None and paragraph.find(
+            f'{{{TEI}}}milestone[@unit="stanza"]'
+        ) is not None:
+            element(paragraph, "milestone", unit="stanza")
+        if paragraph is not None and part:
+            element(paragraph, "milestone", unit="prayer-part")
+
+    def module(self, module, lang):
+        """One language of a row module, or None when it prints nothing there."""
+        rows = module["rows"]
+        scans = [item["scan"] for row in rows for item in row.get(lang, [])]
+        if not scans:
+            return None
+        project = PROJECTS[lang]
+        root, body = header_factory()(
+            lang, project, module["title"][lang], module["urn"]
+        )
+        bibl = root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl")
+        element(
+            bibl,
+            "biblScope",
+            unit="pages",
+            **{"from": self.folios[min(scans)], "to": self.folios[max(scans)]},
+        )
+        div = element(body, "div", corresp=module["urn"])
+        div.set("facs", page_image_url(IDENTIFIER, min(scans) - 1, size=""))
+        if module.get("source"):
+            div.set("source", module["source"])
+        citations = []
+        for row in rows:
+            part = module["urn"] + "/" + row["part"] if row.get("part") else None
+            self.row(
+                div,
+                module["urn"],
+                part,
+                row.get(lang, []),
+                citations,
+                row.get("corresp", {}).get(lang),
+            )
+        if citations:
+            standoff = etree.Element(f"{{{TEI}}}standOff", type="notes")
+            root.insert(1, standoff)
+            for citation in citations:
+                note = element(standoff, "note", type="citation")
+                note.set("target", citation.pop("target"))
+                paragraph = element(note, "p")
+                element(paragraph, "ref", citation["cite"], target=citation["source"])
+        return root
+
+
+    def lesson(self, lesson):
+        """A continuous reading of Scripture (Torah lesson or haftarah), Hebrew only.
+
+        ``verses`` lists each verse as ``[chapter, verse, runs]``, a run being
+        ``[scan, words]``; ``aliyot`` maps a verse to the rubric printed before
+        it; ``textual_notes`` are ``[chapter, verse, text]``; an optional
+        ``citation`` is printed for the whole reading.
+        """
+        urn, book = lesson["urn"], lesson["book"]
+        scans = sorted({scan for _, _, runs in lesson["verses"] for scan, _ in runs})
+        project = PROJECTS["he"]
+        root, body = header_factory()("he", project, lesson["title"]["he"], urn)
+        element(
+            root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl"),
+            "biblScope",
+            unit="pages",
+            **{"from": self.folios[scans[0]], "to": self.folios[scans[-1]]},
+        )
+        div = element(body, "div", corresp=urn)
+        div.set("facs", page_image_url(IDENTIFIER, scans[0] - 1, size=""))
+        aliyot = {int(verse): text for verse, text in lesson.get("aliyot", {}).items()}
+        active = previous_page = paragraph = None
+        for chapter, verse, runs in lesson["verses"]:
+            chapter_urn = f"{urn}/quotation/{book}/{chapter}"
+            if paragraph is not None and aliyot.get(verse):
+                element(paragraph, "milestone", unit="verse")
+                note = element(div, "note", aliyot[verse], type="instruction")
+                note.set(XML + "lang", "he")
+                paragraph = None
+            if paragraph is None:
+                paragraph = element(div, "p")
+            if active != chapter:
+                if active is not None:
+                    element(paragraph, "milestone", unit="verse")
+                    element(paragraph, "milestone", unit="chapter")
+                element(
+                    paragraph, "milestone", unit="chapter", corresp=chapter_urn, n=str(chapter)
+                )
+                active = chapter
+            element(
+                paragraph,
+                "milestone",
+                unit="verse",
+                corresp=f"{chapter_urn}/{verse}",
+                n=str(verse),
+            )
+            seg = element(paragraph, "seg", source=f"{BIBLE}{book}/{chapter}/{verse}")
+            for scan, words in runs:
+                if scan != previous_page:
+                    self.page(seg, scan)
+                previous_page = scan
+                _append(seg, words)
+                if words and not words.endswith("־"):
+                    _append(seg, " ")
+            seg.tail = " "
+        element(paragraph, "milestone", unit="verse")
+        element(paragraph, "milestone", unit="chapter")
+        standoff = None
+        if lesson.get("citation") or lesson.get("textual_notes"):
+            standoff = etree.Element(f"{{{TEI}}}standOff", type="notes")
+            root.insert(1, standoff)
+        for chapter, verse, text in lesson.get("textual_notes", []):
+            note = element(
+                standoff,
+                "note",
+                type="textual",
+                target=f"{urn}/quotation/{book}/{chapter}/{verse}",
+            )
+            element(note, "p", text)
+        if lesson.get("citation"):
+            chapter, verse, _ = lesson["verses"][0]
+            note = element(standoff, "note", type="citation", target=urn)
+            element(
+                element(note, "p"),
+                "ref",
+                lesson["citation"],
+                target=f"{BIBLE}{book}/{chapter}/{verse}",
+            )
+        return root
+
+
+def folios(source):
+    """Printed page of each scan of the batch, from its inventory."""
+    inventory = json.loads(
+        (source / "inventory_candidate.json").read_text(encoding="utf-8")
+    )
+    return {entry["scan_page"]: entry["printed_page"] for entry in inventory}
+
+
+BATCH = "minchah_and_shabbat_teshuvah_s313_s356"
+
+
+def documents(source, project_directory):
+    """(path, root) for every row module of the batch."""
+    batch = source / "batches" / BATCH
+    recipe = json.loads((batch / "production_recipe.json").read_text(encoding="utf-8"))
+    builder = Builder(folios(batch))
+    built = {}
+    for module in recipe["row_modules"]:
+        for lang, project in PROJECTS.items():
+            root = builder.module(json.loads(json.dumps(module)), lang)
+            if root is None:
+                continue
+            key = f"{project}/{module['stem']}.xml"
+            if key in built:
+                raise ValueError(f"Two row modules write {key}")
+            built[key] = (project_directory / key, root)
+    for lesson in recipe.get("lessons", []):
+        key = f"{PROJECTS['he']}/{lesson['stem']}.xml"
+        if key in built:
+            raise ValueError(f"Two modules write {key}")
+        built[key] = (project_directory / key, builder.lesson(lesson))
+    apply_corrections(
+        {key: root for key, (_, root) in built.items()},
+        recipe.get("corrections", []),
+    )
+    return list(built.values())
+
+
+def nfkd(xml):
+    return "\u00a0".join(unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0"))
+
+
+def _without_blank_text(xml):
+    root = etree.fromstring(xml.encode("utf-8"))
+    for node in root.iter():
+        if node.text is not None and not node.text.strip() and len(node):
+            node.text = None
+        if node.tail is not None and not node.tail.strip():
+            node.tail = None
+    return etree.tostring(root, method="c14n2").decode("utf-8")
+
+
+def serialization_only(built, committed):
+    """How a committed file that differs from the build differs only in form.
+
+    'unicode' when it keeps the code points it was first built from (every
+    module is written NFKD-normalized), 'whitespace' when it also has
+    indentation inside mixed content, else None.
+    """
+    if compare(built, nfkd(committed)) == "equal":
+        return "unicode"
+    if _without_blank_text(built) == _without_blank_text(nfkd(committed)):
+        return "whitespace"
+    return None
+
+
+def check(source, project_directory, *, show_diff=False):
+    import difflib
+
+    counts = {}
+    for path, root in documents(source, project_directory):
+        built = normalized_xml(root)
+        if not path.exists():
+            status = "missing"
+        else:
+            committed = path.read_text(encoding="utf-8")
+            status = compare(built, committed)
+            if status != "equal":
+                status = serialization_only(built, committed) or status
+        counts[status] = counts.get(status, 0) + 1
+        if status != "equal":
+            print(f"{status}\t{path.relative_to(project_directory)}")
+            if show_diff and status != "missing":
+                print(
+                    "".join(
+                        difflib.unified_diff(
+                            pretty_lines(committed),
+                            pretty_lines(built),
+                            "committed",
+                            "built",
+                            n=1,
+                        )
+                    )
+                )
+    return counts
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
+    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--overwrite", action="store_true")
+    parser.add_argument("--diff", action="store_true")
+    args = parser.parse_args(argv)
+    if args.diff and not args.check:
+        parser.error("--diff needs --check")
+    source = args.source_root / BOOK
+    if args.check:
+        counts = check(source, args.project_directory, show_diff=args.diff)
+        print(BATCH, counts)
+        return 0 if set(counts) == {"equal"} else 1
+    try:
+        written = write_documents(
+            documents(source, args.project_directory),
+            validator=validate,
+            overwrite=args.overwrite,
+        )
+    except WouldChangeExisting as refusal:
+        print(f"Nothing written: {refusal}", file=sys.stderr)
+        return 1
+    for path in written:
+        print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
