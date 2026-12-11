@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Projects PRs check names of God.** The projects validation runs the shared divine-name
+  check on every changed project, and fails on a name left unmarked, a marked pronoun, a mark
+  on part of a word or a ligature in Hebrew or Aramaic text, with an annotation on the line.
+  The Tanakh projects get the reviewed verse decisions (new `--scripture-projects` option);
+  the whole corpus passes as of this change.
 - **opensiddur.org titles and front matter are labelled by their words.** A title part in
   Latin letters was always English, and one with any Hebrew letter Hebrew. 135 German, 23
   French and a few Spanish, Italian, Dutch, Hungarian and Ladino parts were mislabelled, and

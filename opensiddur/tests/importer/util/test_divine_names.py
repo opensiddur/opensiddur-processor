@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from lxml import etree
 
@@ -833,6 +834,52 @@ class TestCheck(unittest.TestCase):
             )
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 self.assertEqual(main([tmp]), 0)
+
+    def test_cli_github_annotations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project" / "p"
+            project.mkdir(parents=True)
+            (project / "a.xml").write_bytes(
+                etree.tostring(document("<tei:p>יְיָ</tei:p>"))
+            )
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                self.assertEqual(
+                    main(
+                        [str(project), "--summary", "--github-annotations"]
+                        + ["--repo-root", tmp]
+                    ),
+                    1,
+                )
+            self.assertIn("::error file=project/p/a.xml,line=", out.getvalue())
+            self.assertIn("::unmarked: יְיָ", out.getvalue())
+
+    def test_cli_scripture_projects(self):
+        # The verse decisions apply in the projects the glob names, and nowhere else.
+        verses = {VERSE + "2": [Pattern.parse("*אלהים*")]}
+        source = etree.tostring(
+            document(
+                f'<tei:p><tei:milestone unit="verse" corresp="{VERSE}2"/>אֱלֹהִים</tei:p>'
+            )
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("tanakh-x", "siddur-x"):
+                (Path(tmp) / name).mkdir()
+                (Path(tmp) / name / "a.xml").write_bytes(source)
+            out = io.StringIO()
+            with (
+                mock.patch(
+                    "opensiddur.importer.util.divine_names.verse_exceptions",
+                    return_value=verses,
+                ),
+                redirect_stdout(out),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(
+                    main([tmp, "--summary", "--scripture-projects", "tanakh-*"]), 1
+                )
+            self.assertIn("siddur-x", out.getvalue())
+            self.assertNotIn("tanakh-x", out.getvalue())
 
 
 VERSE = "urn:x-opensiddur:text:bible:book/1/"
