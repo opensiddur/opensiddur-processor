@@ -43,36 +43,27 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
 
-EDITIONS = {
-    "source": (
-        "JLPTEI source witness. Exact review scope and complete-scan acceptance "
-        "are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
-    ),
-    "draft": (
-        "Draft source witness. Exact review scope and complete-scan acceptance "
-        "are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
-    ),
-}
+EDITION = (
+    "JLPTEI source witness. Exact review scope and complete-scan acceptance "
+    "are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
+)
 
 
 @dataclass(frozen=True)
 class Batch:
     directory: str
-    edition: str = "source"
     # Put the source's speaker labels behind opensiddur:paratext/performance-rubrics.
     gate_role_notes: bool = False
     # Open a segment with its reference milestone, then its notes (day one puts the
     # notes first).
     notes_after_reference: bool = False
-    # NFKD-normalize the text when writing; otherwise keep the recipe's code points.
-    normalize_unicode: bool = False
     # Wrap each sub-verse quotation segment in seg[@type="quotation"].
     subverse_quotation_scope: bool = False
 
 
 BATCHES = (
-    Batch("amidah_repetition_s104_s119", gate_role_notes=True, normalize_unicode=True),
-    Batch("qedushta_s120_s137", edition="draft", notes_after_reference=True),
+    Batch("amidah_repetition_s104_s119", gate_role_notes=True),
+    Batch("qedushta_s120_s137", notes_after_reference=True),
     Batch("melekh_elyon_s138_s147"),
     Batch("silluq_s148_s162"),
     Batch("tzaddiqim_s163_s189"),
@@ -88,7 +79,7 @@ _BLOCKS = {f"{{{TEI}}}p", f"{{{TEI}}}l"}
 ROLE_PREFIX = "urn:x-opensiddur:instruction:role/"
 
 
-def header_factory(edition):
+def header_factory():
     """A first-day ``document_factory`` that writes this volume's module header."""
 
     def document(lang, project, title, urn, *, index=False):
@@ -112,7 +103,7 @@ def header_factory(edition):
                 "Codex",
                 ref="urn:x-opensiddur:contributor:opensiddur.org/codex",
             )
-        element(element(desc, "editionStmt"), "edition", EDITIONS[edition])
+        element(element(desc, "editionStmt"), "edition", EDITION)
         publication = element(desc, "publicationStmt")
         element(
             element(publication, "distributor"),
@@ -279,7 +270,7 @@ def gate_role_notes(root, stem):
     notes = [
         note
         for note in root.find(f"{{{TEI}}}text").iter(_NOTE)
-        if note.get("corresp", note.get("ana", "")).startswith(ROLE_PREFIX)
+        if note.get("corresp", "").startswith(ROLE_PREFIX)
     ]
     for number, note in enumerate(notes, 1):
         identifier = f"{stem}_source_role_{number}"
@@ -494,7 +485,7 @@ def role_labels(root, unit, lang):
         note.set(
             "facs", page_image_url(IDENTIFIER, int(label["scan"][1:]) - 1, size="")
         )
-        note.set("ana", ROLE_PREFIX + label["role"])
+        note.set("corresp", ROLE_PREFIX + label["role"])
         if label["language"] == lang:
             note.text = label["text"]
         else:
@@ -579,7 +570,6 @@ def module_document(
     unit,
     lang,
     *,
-    edition="source",
     role_gates=False,
     reference_first=False,
     subverse_scope=False,
@@ -602,7 +592,7 @@ def module_document(
         lang,
         projects=PROJECTS,
         identifier=IDENTIFIER,
-        document_factory=header_factory(edition),
+        document_factory=header_factory(),
     )
     if unit.get("instruction_only"):
         instruction_paragraphs(root, lang)
@@ -664,7 +654,6 @@ def documents(source, project_directory, batches=BATCHES):
                     module_document(
                         unit,
                         lang,
-                        edition=batch.edition,
                         role_gates=batch.gate_role_notes,
                         reference_first=batch.notes_after_reference,
                         subverse_scope=batch.subverse_quotation_scope,
@@ -729,7 +718,7 @@ def check(source, project_directory, batches=BATCHES, *, show_diff=False):
     """Compare every generated module with its committed file; return the counts."""
     counts = {}
     for batch, path, root in documents(source, project_directory, batches):
-        built = normalized_xml(root, normalize_unicode=batch.normalize_unicode)
+        built = normalized_xml(root)
         if not path.exists():
             status = "missing"
         else:
@@ -792,18 +781,12 @@ def main(argv=None):
         return (
             0 if all(set(statuses) == {"equal"} for statuses in counts.values()) else 1
         )
-    targets, normalized = [], set()
-    for batch, path, root in documents(source, args.project_directory, batches):
-        targets.append((path, root))
-        if batch.normalize_unicode:
-            normalized.add(path)
+    targets = [
+        (path, root)
+        for _, path, root in documents(source, args.project_directory, batches)
+    ]
     try:
-        written = write_documents(
-            targets,
-            validator=validate,
-            overwrite=args.overwrite,
-            normalize_unicode=normalized.__contains__,
-        )
+        written = write_documents(targets, validator=validate, overwrite=args.overwrite)
     except WouldChangeExisting as refusal:
         print(f"Nothing written: {refusal}", file=sys.stderr)
         return 1

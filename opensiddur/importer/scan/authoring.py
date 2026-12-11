@@ -425,24 +425,17 @@ def write_documents(
     validator,
     obsolete_paths=(),
     overwrite=True,
-    normalize_unicode=True,
 ):
     """Validate the complete generated set before writing or removing any files.
 
     With ``overwrite=False``, refuse (writing nothing) when the set would change or remove
     an existing file: see :func:`refuse_changes`. Either way, a file that is already
     equivalent (differing only in serialization) is left as it is, so that an overwrite
-    changes only the files whose content changes. ``normalize_unicode`` is passed to :func:`normalized_xml`;
-    it may also be a function of the path, for a set whose documents differ.
+    changes only the files whose content changes.
     """
     prepared = []
     for path, root in documents:
-        normalize = (
-            normalize_unicode(path)
-            if callable(normalize_unicode)
-            else normalize_unicode
-        )
-        xml = normalized_xml(root, normalize_unicode=normalize)
+        xml = normalized_xml(root)
         valid, errors = validator(xml)
         if not valid:
             raise ValueError(f"{path}: " + "\n".join(errors))
