@@ -26,6 +26,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
+from .assembly import without_owned
 from .morning_witnesses import witness_document, witness_header
 
 T = "{" + TEI + "}"
@@ -439,7 +440,11 @@ def main(argv=None):
     units = {u["stem"]: u for u in readings["units"]}
     documents, features = shared_documents(recipe, units)
     write_documents(
-        [(args.project_directory / path, root) for path, root in documents],
+        without_owned(
+            [(args.project_directory / path, root) for path, root in documents],
+            source,
+            args.project_directory,
+        ),
         validator=validate,
         overwrite=args.overwrite,
     )

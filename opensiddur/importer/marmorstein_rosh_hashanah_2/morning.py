@@ -22,6 +22,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
+from .assembly import without_owned
 from .morning_shared import (
     BARUKH_TRANSLATION,
     batch_readings,
@@ -451,7 +452,13 @@ def main(argv=None):
         if not any(node.get("target") == target for node in div):
             transclude(div, MORNING_URN, project=project)
         documents.append((path, root))
-    settings = profiles(args.project_directory.parent / "settings")
+    source = args.source_root / BOOK
+    documents = without_owned(documents, source, args.project_directory)
+    settings = without_owned(
+        profiles(args.project_directory.parent / "settings"),
+        source,
+        args.project_directory,
+    )
     unchanged = set() if args.overwrite else set(refuse_changes(settings))
     for path in write_documents(
         documents, validator=validate, overwrite=args.overwrite
