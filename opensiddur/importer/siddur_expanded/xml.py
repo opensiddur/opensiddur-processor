@@ -71,6 +71,11 @@ def head(he, en):
     return f'<tei:head xml:lang="he">{escape(he)}</tei:head><tei:head xml:lang="en">{escape(en)}</tei:head>'
 
 
+def div(he, en, body):
+    """A headed division: its heading heads body, one level above any heading inside it."""
+    return "<tei:div>" + head(he, en) + body + "</tei:div>"
+
+
 def instruction(text):
     return '<tei:note type="instruction" xml:lang="en">' + escape(text) + "</tei:note>"
 

@@ -197,7 +197,8 @@ class TestReadingSlots(unittest.TestCase):
             lookup.three = three
             stack = []
             targets = []
-            for element in root:
+            # Aliyot are nested in their occasion's division: walk in document order.
+            for element in root.iter():
                 if element.tag == "{http://jewishliturgy.org/ns/jlptei/2}conditional":
                     stack.append(
                         evaluate_condition(parse_condition_element(element), lookup)
@@ -221,6 +222,176 @@ class TestReadingSlots(unittest.TestCase):
             )
             self.assertEqual(readings, expected)
             self.assertEqual(len(targets), 4 * len(expected))
+
+
+def _spans(unit, count, book="genesis"):
+    return [
+        ReadingSpan(unit, str(i), VerseRef(book, i, 1), VerseRef(book, i, 5))
+        for i in range(1, count + 1)
+    ]
+
+
+def _heads(element):
+    """The English headings directly under element."""
+    return [h.text for h in element.xpath("tei:head[@xml:lang='en']", namespaces=NS)]
+
+
+class TestOccasionHeadings(unittest.TestCase):
+    """Every slot is headed by the parasha or festival it is read for, and the aliyot are
+    divisions under it, so that their headings are subordinate to the occasion's."""
+
+    def _entry(self, **kwargs):
+        defaults = dict(
+            key="synthetic",
+            title="Synthetic Festival",
+            predicate=SHABBAT,
+            torah=_spans(UNIT_ALIYAH, 3),
+            maftir=[
+                ReadingSpan(
+                    UNIT_MAFTIR,
+                    "M",
+                    VerseRef("numbers", 28, 9),
+                    VerseRef("numbers", 28, 10),
+                )
+            ],
+            haftarah=TEXT + "bible:haftarah/synthetic",
+            hebrew_title="חג סינתטי",
+        )
+        defaults.update(kwargs)
+        return Entry(**defaults)
+
+    def _slot(self, entry, slot, service="morning"):
+        return parse_fragment(slots([entry], Author(), Source(), service)[slot])
+
+    def test_aliyot_are_divisions_under_the_occasion(self):
+        root = self._slot(self._entry(), "torah")
+        occasions = root.xpath("tei:div", namespaces=NS)
+        self.assertEqual(len(occasions), 1)
+        self.assertEqual(_heads(occasions[0]), ["Synthetic Festival"])
+        self.assertEqual(
+            occasions[0].xpath("tei:head[@xml:lang='he']/text()", namespaces=NS),
+            ["חג סינתטי"],
+        )
+        self.assertEqual(
+            [_heads(d) for d in occasions[0].xpath("tei:div", namespaces=NS)],
+            [["Aliyah 1"], ["Aliyah 2"], ["Aliyah 3"]],
+        )
+        # No aliyah heading is a sibling of the occasion's.
+        self.assertEqual(root.xpath("tei:head", namespaces=NS), [])
+
+    def test_occasion_division_is_inside_its_condition(self):
+        root = self._slot(self._entry(), "torah")
+        children = [c.tag.split("}")[1] for c in root]
+        self.assertEqual(children, ["conditional", "div", "endConditional"])
+
+    def test_weekly_scroll_alternatives_stay_inside_the_occasion(self):
+        entry = self._entry(
+            key="weekly_synthetic",
+            title="Synthetic Parasha",
+            kind="weekly",
+            torah=_spans(UNIT_ALIYAH, 7),
+        )
+        root = self._slot(entry, "torah")
+        (occasion,) = root.xpath("tei:div", namespaces=NS)
+        self.assertEqual(_heads(occasion), ["Synthetic Parasha"])
+        self.assertTrue(occasion.xpath("j:conditional", namespaces=NS))
+        self.assertEqual(
+            [_heads(d)[0] for d in occasion.xpath("tei:div", namespaces=NS)],
+            [f"Aliyah {i}" for i in [1, 2, 3, 4, 5, 6, 7, 6]],
+        )
+
+    def test_maftir_is_headed_by_its_occasion(self):
+        root = self._slot(self._entry(), "maftir")
+        (occasion,) = root.xpath("tei:div", namespaces=NS)
+        self.assertEqual(_heads(occasion), ["Maftir — Synthetic Festival"])
+        self.assertEqual(
+            occasion.xpath("tei:head[@xml:lang='he']/text()", namespaces=NS),
+            ["מפטיר — חג סינתטי"],
+        )
+        self.assertNotIn("Aliyah", "".join(root.itertext()))
+        self.assertIn(
+            TEXT + "bible:numbers/28/9-28/10",
+            occasion.xpath(".//j:transclude/@target", namespaces=NS),
+        )
+
+    def test_haftarah_is_headed_by_its_occasion(self):
+        root = self._slot(self._entry(), "haftarah")
+        (occasion,) = root.xpath("tei:div", namespaces=NS)
+        self.assertEqual(_heads(occasion), ["Haftarah — Synthetic Festival"])
+        self.assertEqual(
+            occasion.xpath(".//j:transclude/@target", namespaces=NS),
+            [TEXT + "bible:haftarah/synthetic"],
+        )
+
+    def test_weekly_without_maftir_has_no_maftir_heading(self):
+        entry = self._entry(
+            key="weekly_synthetic",
+            title="Synthetic Parasha",
+            kind="weekly",
+            maftir=[],
+        )
+        self.assertEqual(slots([entry], Author(), Source(), "morning")["maftir"], "")
+
+    def test_a_heading_is_inside_every_condition_that_drops_its_text(self):
+        # When a compile with a date resolves the inner condition, the heading must go
+        # with the text it heads.
+        weekly = self._entry(
+            key="weekly_synthetic", title="Synthetic Parasha", kind="weekly"
+        )
+        seasonal = self._entry(
+            key="seasonal_synthetic",
+            title="Synthetic Season",
+            kind="seasonal",
+            torah=[],
+            maftir=[],
+        )
+        supplement = self._entry(
+            key="supplement_synthetic", title="Synthetic Supplement", kind="supplement"
+        )
+        result = slots([weekly, seasonal, supplement], Author(), Source(), "morning")
+        # The occasion's condition, and the inner one the weekly maftir and haftarah
+        # and the supplement's haftarah yield under, are both open at the heading.
+        expected = {
+            "Maftir — Synthetic Parasha": 2,
+            "Haftarah — Synthetic Parasha": 2,
+            "Maftir — Synthetic Supplement": 1,
+            "Haftarah — Synthetic Supplement": 2,
+            "Haftarah — Synthetic Season": 1,
+        }
+        found = {}
+        for slot in ["maftir", "haftarah"]:
+            depth = 0
+            for element in parse_fragment(result[slot]):
+                name = element.tag.split("}")[1]
+                if name == "conditional":
+                    depth += 1
+                elif name == "endConditional":
+                    depth -= 1
+                elif name == "div":
+                    found[_heads(element)[0]] = depth
+        self.assertEqual(found, expected)
+
+    def test_title_serves_when_there_is_no_hebrew_title(self):
+        root = self._slot(self._entry(hebrew_title=None), "haftarah")
+        self.assertEqual(
+            root.xpath("tei:div/tei:head[@xml:lang='he']/text()", namespaces=NS),
+            ["הפטרה — Synthetic Festival"],
+        )
+
+    def test_maftir_read_among_the_aliyot_is_labeled_maftir(self):
+        # On a fast-day afternoon, the maftir is the last aliyah.
+        maftir = ReadingSpan(
+            UNIT_MAFTIR, "maftir", VerseRef("exodus", 34, 1), VerseRef("exodus", 34, 10)
+        )
+        entry = self._entry(
+            service="afternoon", torah=_spans(UNIT_ALIYAH, 2) + [maftir], maftir=[]
+        )
+        root = self._slot(entry, "torah", "afternoon")
+        (occasion,) = root.xpath("tei:div", namespaces=NS)
+        self.assertEqual(
+            [_heads(d)[0] for d in occasion.xpath("tei:div", namespaces=NS)],
+            ["Aliyah 1", "Aliyah 2", "Maftir"],
+        )
 
 
 class TestSukkotShabbatMaftir(unittest.TestCase):

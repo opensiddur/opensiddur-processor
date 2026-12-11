@@ -489,13 +489,30 @@ def slots(entries, author, composer, service_name):
     ]
     haft_special = any_of(*([seasonal] if seasonal else []), SUPPLEMENT, *replacements)
 
+    def blessed(span):
+        return before + transclude(span.start.range_urn(span.end)) + after
+
     def aliyah(span, label):
-        return (
-            head("עלייה " + str(label), "Aliyah " + str(label))
-            + before
-            + transclude(span.start.range_urn(span.end))
-            + after
-        )
+        # Each aliyah is a division under its occasion's, so that its heading is
+        # subordinate to the parasha or festival it is read for.
+        if str(label).startswith("maftir"):
+            return div("מפטיר", "Maftir", blessed(span))
+        return div("עלייה " + str(label), "Aliyah " + str(label), blessed(span))
+
+    # The maftir and haftarah are read later in the service, apart from the
+    # aliyot: each names the occasion it is read for.
+    def maftir_div(e):
+        if not e.maftir:
+            return ""
+        he = e.hebrew_title or e.title
+        body = "".join(blessed(s) for s in e.maftir)
+        return div("מפטיר — " + he, "Maftir — " + e.title, body)
+
+    def haftarah_div(e):
+        if not e.haftarah:
+            return ""
+        he = e.hebrew_title or e.title
+        return div("הפטרה — " + he, "Haftarah — " + e.title, transclude(e.haftarah))
 
     for e in entries:
         if e.service != service_name:
@@ -529,20 +546,21 @@ def slots(entries, author, composer, service_name):
                 )
             else:
                 torah = ordinary
-            m = author.gate(
-                none_of(SUPPLEMENT),
-                "".join(aliyah(s, "מפטיר / Maftir") for s in e.maftir),
-            )
-            h = author.gate(none_of(haft_special), transclude(e.haftarah))
+            m = maftir_div(e)
+            h = haftarah_div(e)
+            # The heading stays inside the condition that drops its text, so that
+            # no heading is left with nothing under it.
+            m = author.gate(none_of(SUPPLEMENT), m) if m else ""
+            h = author.gate(none_of(haft_special), h) if h else ""
         else:
             torah = "".join(aliyah(s, s.label) for s in e.torah)
-            m = "".join(aliyah(s, "מפטיר / Maftir") for s in e.maftir)
-            h = transclude(e.haftarah) if e.haftarah else ""
+            m = maftir_div(e)
+            h = haftarah_div(e)
             if e.kind == "supplement" and h and seasonal:
                 h = author.gate(none_of(seasonal), h)
         if torah:
             result["torah"] += author.gate(
-                pred, head(e.hebrew_title or e.title, e.title) + torah, e.title
+                pred, div(e.hebrew_title or e.title, e.title, torah), e.title
             )
         if m:
             result["maftir"] += author.gate(pred, m, e.title)
