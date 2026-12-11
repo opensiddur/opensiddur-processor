@@ -317,8 +317,7 @@ All settings remain local to their recitation context. Hashkivenu follows the
 previous installment; s24–s25 now supplies the following Hashkivenu through Half Kaddish sequence.
 
 Enlarged crops supplement the immutable blind readings; crop filenames must
-never count as additional scanned leaves. Draft generation labels pending
-modules while retaining the reviewed status of previously accepted modules.
+never count as additional scanned leaves.
 
 ## Commands and acceptance
 
