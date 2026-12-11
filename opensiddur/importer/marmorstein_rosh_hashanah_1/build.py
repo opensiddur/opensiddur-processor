@@ -23,7 +23,7 @@ from opensiddur.importer.scan.authoring import (
     conditional,
     declaration,
     element,
-    feature_structures,
+    feature_structures,  # also imported from here by other importers
     mixed_words,
     page_break,
     write_documents,
@@ -38,10 +38,6 @@ from .realizations import (
     selection,
     validate_occurrences,
 )
-
-__all__ = [
-    "feature_structures"
-]  # re-exported for the importers that import it from here
 
 FRONT_KINDS = ("cover", "title", "copyright", "preface")
 ROLE_LABELS = {

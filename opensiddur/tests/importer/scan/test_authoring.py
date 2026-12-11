@@ -38,8 +38,7 @@ class AuthoringTests(unittest.TestCase):
         bare = a.page_break(p, "sample_item", 5)
         self.assertEqual(bare.tag, f"{{{a.TEI}}}pb")
         self.assertEqual(
-            dict(bare.attrib),
-            {"facs": "https://archive.org/download/sample_item/page/n4_medium.jpg"},
+            dict(bare.attrib), {"facs": a.page_image_url("sample_item", 4)}
         )
         full = a.page_break(
             p, "sample_item", 12, printed="7", ed="1900 ctx", xml_id="pg", size=""
@@ -47,12 +46,15 @@ class AuthoringTests(unittest.TestCase):
         self.assertEqual(full.get("ed"), "1900 ctx")
         self.assertEqual(full.get("n"), "7")
         self.assertEqual(full.get(a.XML + "id"), "pg")
-        self.assertTrue(full.get("facs").endswith("/page/n11.jpg"))
+        self.assertEqual(full.get("facs"), a.page_image_url("sample_item", 11, size=""))
         self.assertEqual(list(p), [bare, full])
+        # An empty printed label is still a label; only None omits it.
+        self.assertEqual(a.page_break(p, "sample_item", 1, printed="").get("n"), "")
 
-    def test_feature_values_take_the_kind_of_their_value(self):
+    def test_feature_values_take_the_kind_of_their_value_in_order(self):
         p = self.parent()
-        fs = a.features(p, "test:kind", {"flag": False, "name": "sym", "count": 2})
+        values = {"zeta": True, "flag": False, "name": "sym", "count": 2, "part": 1.5}
+        fs = a.features(p, "test:kind", values)
         self.assertEqual(fs.get("type"), "test:kind")
         self.assertEqual(
             [
@@ -60,25 +62,30 @@ class AuthoringTests(unittest.TestCase):
                 for f in fs
             ],
             [
+                ("zeta", "binary", "true"),
                 ("flag", "binary", "false"),
                 ("name", "symbol", "sym"),
                 ("count", "numeric", "2"),
+                ("part", "numeric", "1.5"),
             ],
         )
 
     def test_conditions_and_declarations_nest_operators(self):
         p = self.parent()
         leaf = {"type": "test:kind", "features": {"flag": True}}
-        scope = a.conditional(
-            p, "cond", [{"operator": "none", "conditions": [leaf]}], type="marked"
-        )
+        nested = {
+            "operator": "none",
+            "conditions": [leaf, {"operator": "any", "conditions": [leaf, leaf]}],
+        }
+        scope = a.conditional(p, "cond", [nested], type="marked")
         self.assertEqual(scope.tag, f"{{{a.J}}}conditional")
         self.assertEqual(scope.get("type"), "marked")
         self.assertEqual(scope.get(a.XML + "id"), "cond")
-        self.assertEqual(scope[0].tag, f"{{{a.J}}}none")
-        self.assertEqual(scope[0][0].get("type"), "test:kind")
-        empty = a.conditional(p, "later")
-        self.assertEqual(len(empty), 0)
+        none = scope[0]
+        self.assertEqual(none.tag, f"{{{a.J}}}none")
+        self.assertEqual([etree.QName(c).localname for c in none], ["fs", "any"])
+        self.assertEqual([c.get("type") for c in none[1]], ["test:kind"] * 2)
+        self.assertEqual(len(a.conditional(p, "later")), 0)
         declared = a.declaration(p, "decl", [leaf, leaf])
         self.assertEqual(declared.tag, f"{{{a.J}}}declare")
         self.assertEqual(declared.get(a.XML + "id"), "decl")
