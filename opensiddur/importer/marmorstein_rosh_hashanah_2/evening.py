@@ -429,9 +429,8 @@ def main(argv=None):
         index.find(
             f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc/{{{TEI}}}editionStmt/{{{TEI}}}edition"
         ).text = (
-            "Volume in progress: front matter and second-night evening service. "
-            "Per-scan acceptance and review evidence are recorded in "
-            "sources/marmorstein_rosh_hashanah_2/batches/."
+            "JLPTEI digitization. Independent image readings and adjudications are "
+            "recorded in sources/marmorstein_rosh_hashanah_2/."
         )
         div = index.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
         element(

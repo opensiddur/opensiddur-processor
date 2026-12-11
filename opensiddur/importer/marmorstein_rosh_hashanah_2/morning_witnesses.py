@@ -22,6 +22,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
 from .build import opening_document
+from .modules import EDITION
 
 
 def witness_header(lang, project, title, urn):
@@ -32,12 +33,8 @@ def witness_header(lang, project, title, urn):
     desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
     desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title").text = title
     desc.find(f"{{{TEI}}}publicationStmt/{{{TEI}}}idno").text = urn + "@" + project
-    desc.find(f"{{{TEI}}}editionStmt/{{{TEI}}}edition").text = (
-        # The edition statement of the committed witnesses; rewording it is a data
-        # change to every witness this volume has.
-        "Draft source witness. Exact review scope and complete-scan acceptance are recorded in "
-        "sources/marmorstein_rosh_hashanah_2/batches/."
-    )
+    # Every scan is accepted: the same statement as the later batches' modules.
+    desc.find(f"{{{TEI}}}editionStmt/{{{TEI}}}edition").text = EDITION
     source = desc.find(f"{{{TEI}}}sourceDesc")
     source.clear()
     element(
