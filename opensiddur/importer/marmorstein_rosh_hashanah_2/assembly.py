@@ -55,6 +55,8 @@ from .modules import compare, header_factory, pretty_lines, recipe_units
 from .rows import folios, serialization_only
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
+#: Rubric kinds the documentary spine leaves out (headings are their own modules).
+SKIPPED_KINDS = {"heading", "running_header"}
 FRAGMENT = f'<f xmlns:tei="{TEI}" xmlns:j="{J}" xmlns="{TEI}">{{}}</f>'
 
 
@@ -131,17 +133,25 @@ class Spine:
 
     def steps(self, parent, steps):
         for step in steps:
+            if isinstance(step, dict) and step.get("expanded_only"):
+                continue
             if isinstance(step, str):
                 unit = self.units[step]
                 if unit["languages"].get(self.lang):
                     self.transclude(parent, unit["urn"])
             elif "notes" in step:
-                if step.get("expanded_only"):
-                    continue
                 for key in step["notes"]:
                     for note in self.notes.get(key, []):
-                        if note["witness"] == self.lang and note["kind"] in NOTE_TYPES:
-                            self.rubric(parent, note)
+                        if (
+                            note["witness"] != self.lang
+                            or note["kind"] in SKIPPED_KINDS
+                        ):
+                            continue
+                        if note["kind"] not in NOTE_TYPES:
+                            raise ValueError(
+                                f"Rubric {key}: unknown kind {note['kind']}"
+                            )
+                        self.rubric(parent, note)
             elif "module" in step:
                 unit = self.units[step["module"]]
                 if unit["languages"].get(self.lang):
@@ -172,8 +182,6 @@ class Spine:
                 )
             elif "xml" in step:
                 fragment(parent, step["xml"])
-            elif step.get("expanded_only") or "editorial" in step or "external" in step:
-                continue
             else:
                 raise ValueError(f"Unknown service step: {step}")
 
@@ -186,7 +194,9 @@ class Spine:
         if group.get("corresp"):
             div.set("corresp", group["corresp"])
         if group.get("heading"):
-            self.transclude(div, self.headings[group["heading"]]["urn"])
+            heading = self.headings[group["heading"]]
+            if self.lang in heading["head"]:
+                self.transclude(div, heading["urn"])
         elif group.get("title") and group["title"][0 if self.lang == "he" else 1]:
             head = element(div, "head", group["title"][0 if self.lang == "he" else 1])
             head.set(XML + "lang", self.lang)
@@ -266,8 +276,9 @@ def spine_header(spec, lang):
         fragment(source, header["source_xml"])
     if header.get("pages", {}).get(lang):
         first, last = header["pages"][lang]
+        bibl = source.find(f"{{{TEI}}}bibl")
         element(
-            source.find(f"{{{TEI}}}bibl"),
+            bibl if bibl is not None else element(source, "bibl"),
             "biblScope",
             unit="pages",
             **{"from": first, "to": last},
@@ -346,11 +357,16 @@ def documents(source, project_directory):
             )
     for spec in manifest.get("spines", []):
         for lang in spec["title"]:
+            path = (
+                project_directory
+                / spec.get("project", PROJECTS[lang])
+                / (spec["file"] + ".xml")
+            )
+            if any(path == other for other, _ in built):
+                raise ValueError(f"Two manifest entries write {path}")
             built.append(
                 (
-                    project_directory
-                    / spec.get("project", PROJECTS[lang])
-                    / (spec["file"] + ".xml"),
+                    path,
                     spine_document(spec, lang, recipes, units, pages, headings, source),
                 )
             )

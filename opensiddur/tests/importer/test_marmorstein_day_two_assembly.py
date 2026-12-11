@@ -29,7 +29,13 @@ UNITS = {
     "beta": {"stem": "beta", "urn": URN + "/beta", "languages": {"he": [1]}},
 }
 FOLIOS = {10: "1", 11: "2"}
-HEADINGS = {"invented_heading": {"file": "invented_heading", "urn": URN + "/heading"}}
+HEADINGS = {
+    "invented_heading": {
+        "file": "invented_heading",
+        "urn": URN + "/heading",
+        "head": {"he": "ראש", "en": "Head"},
+    }
+}
 
 
 def local(node):
@@ -167,6 +173,37 @@ class ServiceTests(unittest.TestCase):
             render({"id": "g", "steps": [{"strange": 1}]})
 
 
+class GuardTests(unittest.TestCase):
+    def test_expanded_only_steps_unknown_kinds_and_steps(self):
+        group = {
+            "id": "g",
+            "steps": [
+                {"module": "alpha", "part": "a", "expanded_only": True},
+                {"transclude": URN, "expanded_only": True},
+            ],
+        }
+        self.assertEqual(len(render(group)), 0)
+        with self.assertRaisesRegex(ValueError, "unknown kind rubric"):
+            render(
+                {"id": "g", "steps": [{"notes": ["a"]}]},
+                notes=[note("a", 10, kind="rubric")],
+            )
+        for step in ({"external": URN}, {"editorial": ["א", "a"]}):
+            with (
+                self.subTest(step),
+                self.assertRaisesRegex(ValueError, "Unknown service step"),
+            ):
+                render({"id": "g", "steps": [step]})
+
+    def test_a_heading_without_this_language_is_left_out(self):
+        spine = Spine(
+            "en", UNITS, FOLIOS, {"h": {"urn": URN + "/heading", "head": {"he": "ראש"}}}
+        )
+        parent = etree.Element("{%s}body" % NS["t"])
+        div = spine.group(parent, {"id": "g", "heading": "h", "steps": []})
+        self.assertEqual(len(div), 0)
+
+
 class ManifestTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -288,6 +325,17 @@ class ManifestTests(unittest.TestCase):
         )
         heading = built[f"{PROJECTS['en']}/invented_heading.xml"]
         self.assertEqual(heading.findtext(".//t:body//t:head", namespaces=NS), "Head")
+
+    def test_two_entries_may_not_write_one_file(self):
+        manifest = json.loads(
+            (self.source / "assembly.json").read_text(encoding="utf-8")
+        )
+        manifest["spines"].append(dict(manifest["spines"][0]))
+        (self.source / "assembly.json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(ValueError, "Two manifest entries write"):
+            self.built()
 
     def test_a_section_needs_its_group(self):
         manifest = json.loads(

@@ -78,7 +78,10 @@ service language described in `assembly.py`) or one read back once from the
 committed spine and kept in `assembly/<name>.json`; it opens the file or is
 appended to a group an earlier section made. Settings are kept verbatim in
 `assembly/settings/`. The scans 1–81 stages still compute the spines they used to
-write (they check them), but leave every file the manifest names to this stage.
+write, but drop every file the manifest names before writing (so `build`, whose only
+files are the two indexes, writes nothing). Without `assembly.json` (a sourcetexts
+checkout older than the manifest) nothing is owned and those stages write the
+spines again, as they did before.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.assembly \
