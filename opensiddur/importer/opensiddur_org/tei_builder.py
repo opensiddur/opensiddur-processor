@@ -27,6 +27,7 @@ from opensiddur.importer.opensiddur_org.contributors import (
     Credit,
     Credits,
 )
+from opensiddur.importer.opensiddur_org.language_guess import candidates, guess_latin
 from opensiddur.importer.opensiddur_org.languages import (
     DEFAULT_SCRIPT,
     ISO639_1,
@@ -114,11 +115,106 @@ TITLE_SCRIPTS: tuple[tuple[str, str], ...] = (
 
 
 def _script_language(text: str) -> str:
-    """The language a title part is taken to be in: "he" in Hebrew letters, "en" in Latin."""
+    """The script rule for title parts: "he" for a part with any Hebrew letter, "en" for one
+    in Latin letters. It picks which part names a project (``naming.latin_title``) and, where
+    no part is in a project's language, which part is its title (:func:`title_for`). The
+    language a part is labelled with is :func:`title_language`'s."""
     for pattern, lang in TITLE_SCRIPTS:
         if re.search(pattern, text):
             return lang
     return "en"
+
+
+_HEBREW_LETTER = re.compile("[\u05d0-\u05ea\u05f0-\u05f2\ufb1d-\ufb4f]")
+_LATIN_LETTER = re.compile("[A-Za-z\u00c0-\u024f\u1e00-\u1eff]")
+
+
+def _column_languages(post: Post) -> list[str]:
+    return [c.lang for table in post.tables for c in table.columns] or [
+        c.lang for c in post.columns
+    ]
+
+
+def post_candidates(post: Post) -> dict[str, str]:
+    """The languages the post's Latin-letter text may be in (:func:`language_guess.candidates`):
+    those ``languages_meta`` lists and those of its columns."""
+    return candidates([*post.languages, *_column_languages(post)])
+
+
+def _is_hebrew_script(lang: str) -> bool:
+    primary, *subtags = lang.split("-")
+    if subtags:
+        return "Hebr" in subtags
+    iso639_3 = next((k for k, v in ISO639_1.items() if v == primary), primary)
+    return DEFAULT_SCRIPT.get(iso639_3, "Latn") == "Hebr"
+
+
+def hebrew_script_languages(post: Post) -> frozenset[str]:
+    """The post's column languages written in Hebrew letters."""
+    return frozenset(
+        lang for lang in _column_languages(post) if _is_hebrew_script(lang)
+    )
+
+
+#: The points Yiddish spelling uses: patah and qamats on alef (``אַ``, ``אָ``), hiriq on yod
+#: (``יִ``), dagesh, rafe, and the shin and sin dots. Any other vowel point is Hebrew pointing.
+_YIDDISH_POINTS = re.compile("(?<=א)[ַָ]|(?<=י)ִ|[ּֿׁׂ]")
+_VOWEL_POINT = re.compile("[ְ-ׇֻ]")
+_POINTED_ALEF = re.compile("א[ַָ]")
+
+
+def _yiddish_spelling(text: str) -> bool:
+    """Whether words in Hebrew letters are spelled the Yiddish way: with a Yiddish ligature
+    (``װ ױ ײ``), or pointed only as Yiddish is (``יאָרצײַט``, ``נאָך``), not as Hebrew."""
+    if re.search("[װ-ײ]", text):
+        return True
+    return bool(_POINTED_ALEF.search(text)) and not _VOWEL_POINT.search(
+        _YIDDISH_POINTS.sub("", text)
+    )
+
+
+def hebrew_letters_language(text: str, languages: frozenset[str]) -> str:
+    """The language of words in Hebrew letters in a post whose columns in Hebrew letters are
+    in ``languages`` (:func:`hebrew_script_languages`): Yiddish when the post has Yiddish
+    and they are spelled the Yiddish way; Ladino when it has Ladino and they use the varika
+    (``קאבﬞריטיקו``); otherwise Hebrew, the language a title in Hebrew letters is taken to be
+    in, even of an Aramaic or Ladino text (``חַד גַּדְיָא``, ``הָא לַחְמָא עַנְיָא``)."""
+    for lang in sorted(languages):
+        base = lang.split("-")[0]
+        if base == "yi" and _yiddish_spelling(text):
+            return lang
+        if base == "lad" and "ﬞ" in text:
+            return lang
+    return "he"
+
+
+_BRACKETED = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+
+
+def title_language(
+    title: str,
+    languages: dict[str, str],
+    *,
+    hebrew_script: frozenset[str] = frozenset(),
+    minimum: int = 1,
+) -> str:
+    """The language of a title part: as :func:`hebrew_letters_language` says, for the post's
+    ``hebrew_script`` languages, where most of its letters are Hebrew; another script's tag where that script has more letters than
+    Latin; otherwise the post language whose function words it uses, at least ``minimum`` of
+    them, judged on the words outside brackets if there are any (``Am Fasttage des vierten Monats (שבעה
+    עשר בתמוז)`` is German, ``Prayer for Non-Binary People's Day (Gebet zum …)`` English); else
+    English."""
+    hebrew_count = len(_HEBREW_LETTER.findall(title))
+    latin = len(_LATIN_LETTER.findall(title))
+    if hebrew_count and hebrew_count >= latin:
+        return hebrew_letters_language(title, hebrew_script)
+    for pattern, lang in TITLE_SCRIPTS[1:]:
+        if len(re.findall(pattern, title)) > latin:
+            return lang
+    outside = _BRACKETED.sub(" ", title)
+    if not _LATIN_LETTER.search(outside):
+        outside = title
+    return guess_latin(outside, languages, minimum=minimum) or "en"
 
 
 def _is_latin(lang: str) -> bool:
@@ -131,11 +227,121 @@ def _is_latin(lang: str) -> bool:
 
 def titles_by_language(post: Post) -> list[tuple[str, str]]:
     """The title's parts with the language each is written in: as decided
-    (``title_languages``), else as its script tells."""
+    (``title_languages``), else as :func:`title_language` judges it."""
     titles = post.titles
     if len(post.title_languages) == len(titles):
         return list(zip(post.title_languages, titles))
-    return [(_script_language(title), title) for title in titles]
+    languages = post_candidates(post)
+    hebrew_script = hebrew_script_languages(post)
+    # A post with an English column often titles itself in transliteration ("Ein Keloheinu",
+    # "Al Chet"), whose syllables look like function words: one is not enough there.
+    minimum = 2 if "en" in _column_languages(post) else 1
+    return [
+        (
+            title_language(
+                title, languages, hebrew_script=hebrew_script, minimum=minimum
+            ),
+            title,
+        )
+        for title in titles
+    ]
+
+
+def title_index(post: Post, lang: str) -> int | None:
+    """Which title part is the title of the project in ``lang``: the first in that language,
+    else the first in its script by the script rule (:func:`_script_language`: a part with
+    Hebrew letters for a Hebrew project, one in Latin letters for a project in a language
+    written in Latin letters, not a transliteration), so that a project keeps the title it had before parts were labelled by
+    their words."""
+    titles = titles_by_language(post)
+    for i, (title_lang, _) in enumerate(titles):
+        if title_lang == lang:
+            return i
+    # Only a language whose own script is Latin, not a transliteration (``he-Latn``).
+    script = (
+        "en" if "-" not in lang and _is_latin(lang) else "he" if lang == "he" else None
+    )
+    for i, (_, title) in enumerate(titles):
+        if _script_language(title) == script:
+            return i
+    return None
+
+
+def title_for(post: Post, lang: str) -> str:
+    """The title of the post's project in ``lang`` (:func:`title_index`), or ""."""
+    i = title_index(post, lang)
+    return post.titles[i] if i is not None else ""
+
+
+#: A run of words in one script, with the spaces and punctuation inside it.
+_SCRIPT_RUNS: tuple[tuple[str, str], ...] = (
+    ("א-תװ-ײיִ-ﭏ", "֑-ׇ"),
+    ("ء-يٱ-ۓ", "ً-ٰٟ"),
+    ("Ѐ-ӿ", ""),
+    ("Ͱ-Ͽἀ-῿", ""),
+)
+_LATIN = "A-Za-zÀ-ɏḀ-ỿ"
+#: Words in Latin letters (with the combining marks of decomposed text, and numbers after the
+#: first word: "Psalm 92").
+_LATIN_RUN = re.compile(
+    rf"[{_LATIN}][{_LATIN}\u0300-\u036f]*"
+    rf"(?:[\s'’.,-]+[{_LATIN}0-9][{_LATIN}0-9\u0300-\u036f]*)*"
+)
+
+
+def _run(letters: str, marks: str) -> re.Pattern:
+    """Words in one script; a closing geresh or gershayim stays with them (``ה׳``)."""
+    mark = f"[{marks}]*" if marks else ""
+    return re.compile(
+        rf"[{letters}]{mark}(?:[\s־׳״'\"-]*[{letters}]{mark})*[\u05f3\u05f4']?"
+    )
+
+
+_OTHER_RUNS = tuple(
+    (_run(letters, marks), lang)
+    for (letters, marks), (_, lang) in zip(_SCRIPT_RUNS, TITLE_SCRIPTS)
+)
+
+
+def title_markup(
+    title: str,
+    lang: str,
+    languages: dict[str, str],
+    *,
+    hebrew_script: frozenset[str] = frozenset(),
+) -> str:
+    """A title part as escaped text, its words in the other script, if any, in a
+    ``tei:seg`` that names their language: the Hebrew-letter words (as
+    :func:`hebrew_letters_language` says), Arabic, Cyrillic or Greek of a title in Latin
+    letters, or the Latin gloss of one in Hebrew letters."""
+    if _is_latin(lang):
+        runs = [
+            (
+                m.start(),
+                m.end(),
+                hebrew_letters_language(m.group(), hebrew_script)
+                if run_lang == "he"
+                else run_lang,
+            )
+            for pattern, run_lang in _OTHER_RUNS
+            for m in pattern.finditer(title)
+        ]
+    elif _is_hebrew_script(lang):
+        runs = [
+            (m.start(), m.end(), guess_latin(m.group(), languages) or "en")
+            for m in _LATIN_RUN.finditer(title)
+        ]
+    else:
+        return esc(title)
+    out, end = [], 0
+    for start, stop, run_lang in sorted(runs):
+        if start < end:
+            continue
+        out.append(esc(title[end:start]))
+        out.append(f'<tei:seg xml:lang="{run_lang}">{esc(title[start:stop])}</tei:seg>')
+        end = stop
+    out.append(esc(title[end:]))
+    return "".join(out)
 
 
 # --------------------------------------------------------------------------------------------
@@ -354,11 +560,10 @@ def text_body(
     numbers = row_numbers(post)
     hosted = hosted_notes(post, column_index)
     parts: list[str] = [f'<tei:div corresp="{attr(urns.urn)}">']
-    head = next(
-        (title for lang, title in titles_by_language(post) if lang == column.lang), ""
-    )
-    if head:
-        parts.append(f"<tei:head>{esc(head)}</tei:head>")
+    head_index = title_index(post, column.lang)
+    if head_index is not None:
+        head_lang, head = titles_by_language(post)[head_index]
+        parts.append(_head(post, head, head_lang, column.lang))
     in_section = False
     #: The span of the original the departing rows being set stand in for (see below).
     departure: str | None = None
@@ -440,12 +645,10 @@ def essay_body(post: Post, lang: str, urns: PostUrns) -> tuple[str, str]:
     # Passage k is row k of the table, numbered as its milestones are (headings skipped).
     numbers = row_numbers(post)
     parts = [f'<tei:div corresp="{attr(urns.urn)}">']
-    head = next(
-        (title for title_lang, title in titles_by_language(post) if title_lang == lang),
-        "",
-    )
-    if head:
-        parts.append(f"<tei:head>{esc(head)}</tei:head>")
+    head_index = title_index(post, lang)
+    if head_index is not None:
+        head_lang, head = titles_by_language(post)[head_index]
+        parts.append(_head(post, head, head_lang, lang))
     for item in post.essay:
         if isinstance(item, int):
             if item - 1 in numbers:
@@ -456,6 +659,17 @@ def essay_body(post: Post, lang: str, urns: PostUrns) -> tuple[str, str]:
             parts.append(f"<tei:p>{render_inline(item, notes)}</tei:p>")
     parts.append("</tei:div>")
     return f"<tei:body>{''.join(parts)}</tei:body>", standoff(notes, lang)
+
+
+def _head(post: Post, title: str, title_lang: str, lang: str) -> str:
+    """A title part as the ``tei:head`` of a text in ``lang``: labelled with its own language
+    when that is another."""
+    lang_attr = f' xml:lang="{title_lang}"' if title_lang != lang else ""
+    return (
+        f"<tei:head{lang_attr}>"
+        f"{title_markup(title, title_lang, post_candidates(post), hebrew_script=hebrew_script_languages(post))}"
+        "</tei:head>"
+    )
 
 
 def essay_language(post: Post, languages: list[str]) -> str | None:
@@ -483,14 +697,15 @@ def standoff(notes: _Notes, lang: str) -> str:
 
 def _titles(post: Post, lang: str) -> str:
     titles = titles_by_language(post)
-    main_index = next(
-        (i for i, (title_lang, _) in enumerate(titles) if title_lang == lang), 0
-    )
+    languages = post_candidates(post)
+    hebrew_script = hebrew_script_languages(post)
+    main_index = title_index(post, lang) or 0
     out = []
     for index, (title_lang, title) in enumerate(titles):
         kind = "main" if index == main_index else "alt"
         out.append(
-            f'<tei:title type="{kind}" xml:lang="{title_lang}">{esc(title)}</tei:title>'
+            f'<tei:title type="{kind}" xml:lang="{title_lang}">'
+            f"{title_markup(title, title_lang, languages, hebrew_script=hebrew_script)}</tei:title>"
         )
     return "".join(out)
 
@@ -566,8 +781,11 @@ POST_BIBL_ID = "opensiddur_org_post"
 
 
 def _bibl_titles(post: Post) -> str:
+    languages = post_candidates(post)
+    hebrew_script = hebrew_script_languages(post)
     return "".join(
-        f'<tei:title xml:lang="{lang}">{esc(title)}</tei:title>'
+        f'<tei:title xml:lang="{lang}">'
+        f"{title_markup(title, lang, languages, hebrew_script=hebrew_script)}</tei:title>"
         for lang, title in titles_by_language(post)
     )
 
@@ -790,15 +1008,36 @@ def front(
             for line in lines
         )
         cond_id = f"{id_prefix}_{name}"
+        written = _words_language(lines, lang, post_candidates(post))
+        lang_attr = f' xml:lang="{written}"' if written != lang else ""
         sections.append(
             f'<j:conditional xml:id="{cond_id}"><tei:fs type="opensiddur:paratext">'
             '<tei:f name="include"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>'
-            f'<tei:div type="colophon" subtype="{name}">{paragraphs}</tei:div>'
+            f'<tei:div type="colophon" subtype="{name}"{lang_attr}>{paragraphs}</tei:div>'
             f'<j:endConditional target="#{cond_id}"/>'
         )
     if not sections:
         return "", ""
     return f"<tei:front>{''.join(sections)}</tei:front>", standoff(notes, lang)
+
+
+def _words_language(lines: list[Line], lang: str, languages: dict[str, str]) -> str:
+    """The language the post's own words are written in, when their words clearly say it is
+    another than ``lang``, the project's: an English introduction in the German project of a
+    post with no English one. Else ``lang``."""
+    text = " ".join(node_text(line) for line in lines)
+    if not _is_latin(lang):
+        # Words in Latin letters in a project in another script: their language, else English.
+        if (
+            len(_LATIN_LETTER.findall(text))
+            <= 2 * len(_HEBREW_LETTER.findall(text)) + 20
+        ):
+            return lang
+        return guess_latin(text, languages, minimum=5, ratio=3) or "en"
+    guess = guess_latin(
+        text, {**languages, lang.split("-")[0]: lang}, minimum=5, ratio=3
+    )
+    return guess or lang
 
 
 def front_language(post: Post, languages: list[str]) -> str | None:

@@ -82,6 +82,7 @@ from opensiddur.importer.opensiddur_org.tei_builder import (
     essay_language,
     front_language,
     row_numbers,
+    title_for,
     titles_by_language,
 )
 from opensiddur.importer.opensiddur_org.urns import (
@@ -463,8 +464,10 @@ def register_urns(
     for plan in plans:
         urns = context.post_urns[plan.post.post_id]
         titles: dict[str, str] = {}
-        for lang, title in titles_by_language(plan.post):
-            titles.setdefault(lang, title)
+        for lang, _ in titles_by_language(plan.post):
+            titles.setdefault(lang, title_for(plan.post, lang))
+        for lang in ("en", "he"):
+            titles.setdefault(lang, title_for(plan.post, lang))
         keys = {column.key for column, _ in plan.columns}
         views = table_views(plan.post)
         lines = []
