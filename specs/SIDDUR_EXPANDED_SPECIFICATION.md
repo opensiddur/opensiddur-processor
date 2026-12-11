@@ -201,7 +201,12 @@ the reading ranges, so each aliyah and haftarah falls between its blessings.
 The default is annual Ashkenazi reading. Expose triennial alternatives through
 the existing reading-cycle settings and Humash divisions. In undated output,
 keep occasion alternatives under named headings rather than selecting an
-arbitrary weekly parsha. An unsupported reading combination is a build error,
+arbitrary weekly parsha. Each occasion's selection in each module is a headed
+`tei:div` inside its conditional: the parasha or festival name over the aliyot,
+"Maftir — <occasion>" over the maftir and "Haftarah — <occasion>" over the
+haftarah, since those are read later in the service. Each aliyah is a headed
+division under its occasion's, so the occasion heading takes the level the
+contents list and the aliyah headings sit one level below it. An unsupported reading combination is a build error,
 with the manifest entry identified; never silently substitute the weekly reading.
 
 ## Implementation and acceptance
