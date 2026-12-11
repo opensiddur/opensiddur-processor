@@ -33,7 +33,6 @@ import argparse
 import difflib
 import json
 import sys
-from copy import deepcopy
 from pathlib import Path
 
 from lxml import etree
@@ -106,7 +105,9 @@ class Spine:
         if self.page is not None and note["scan"] != self.page:
             self.page_break(parent, note["scan"])
         self.page = note["scan"]
-        element(parent, "note", note["text"], type=NOTE_TYPES[note["kind"]]).attrib.update(
+        element(
+            parent, "note", note["text"], type=NOTE_TYPES[note["kind"]]
+        ).attrib.update(
             {
                 XML + "lang": note["language"],
                 "facs": page_image_url(IDENTIFIER, note["scan"] - 1, size=""),
@@ -166,7 +167,9 @@ class Spine:
                 conditional.set(XML + "id", step["conditional"])
                 fragment(conditional, step["condition"])
             elif "end_conditional" in step:
-                element(parent, "j:endConditional", target="#" + step["end_conditional"])
+                element(
+                    parent, "j:endConditional", target="#" + step["end_conditional"]
+                )
             elif "xml" in step:
                 fragment(parent, step["xml"])
             elif step.get("expanded_only") or "editorial" in step or "external" in step:
@@ -228,7 +231,9 @@ def load(source):
         recipes[path.parent.name] = json.loads(path.read_text(encoding="utf-8"))
     units = {}
     for recipe in recipes.values():
-        for unit in recipe_units(recipe) if "units" in recipe or "assembly" in recipe else []:
+        for unit in (
+            recipe_units(recipe) if "units" in recipe or "assembly" in recipe else []
+        ):
             units.setdefault(unit["stem"], unit)
     return manifest, recipes, units
 
@@ -261,14 +266,33 @@ def spine_header(spec, lang):
         fragment(source, header["source_xml"])
     if header.get("pages", {}).get(lang):
         first, last = header["pages"][lang]
-        element(source.find(f"{{{TEI}}}bibl"), "biblScope", unit="pages", **{"from": first, "to": last})
+        element(
+            source.find(f"{{{TEI}}}bibl"),
+            "biblScope",
+            unit="pages",
+            **{"from": first, "to": last},
+        )
     return root, body
+
+
+def index_root(spec, lang, source):
+    """The volume's index: the opening front matter, then the sections' services."""
+    from .build import opening_document
+
+    front = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
+    layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
+    root = opening_document(lang, front["pages"], layouts)
+    root.find(f".//{{{TEI}}}editionStmt/{{{TEI}}}edition").text = spec["edition"]
+    return root, root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
 
 
 def spine_document(spec, lang, recipes, units, pages, headings, source=None):
     spine = Spine(lang, units, pages, headings)
-    root, body = spine_header(spec, lang)
-    if spec.get("outer", True):
+    if spec.get("index"):
+        root, body = index_root(spec, lang, source)
+    else:
+        root, body = spine_header(spec, lang)
+    if spec.get("outer", True) and not spec.get("index"):
         outer = element(body, "div", corresp=spec["urn"])
         outer.set(XML + "id", spec.get("id", spec["file"]))
     else:
@@ -288,13 +312,18 @@ def spine_document(spec, lang, recipes, units, pages, headings, source=None):
             parent = element(parent, "div")
         if isinstance(recipe, dict) and "steps" not in recipe:
             recipe = recipe.get(lang, [])
-        for group in recipe if isinstance(recipe, list) else [recipe]:
-            spine.group(parent, group)
+        for step in recipe if isinstance(recipe, list) else [recipe]:
+            if "steps" in step:
+                spine.group(parent, step)
+            else:
+                spine.steps(parent, [step])
     return root
 
 
 def heading_document(heading, lang):
-    root, body = header_factory()(lang, PROJECTS[lang], heading["head"][lang], heading["urn"])
+    root, body = header_factory()(
+        lang, PROJECTS[lang], heading["head"][lang], heading["urn"]
+    )
     div = element(body, "div", corresp=heading["urn"])
     div.set(XML + "id", heading["file"])
     element(div, "head", heading["head"][lang]).set(XML + "lang", lang)
@@ -328,8 +357,62 @@ def documents(source, project_directory):
     return built
 
 
+def settings_files(source, project_directory):
+    """(destination, text) for each settings file the manifest names.
+
+    Settings are kept verbatim (comments included) in ``assembly/settings``.
+    """
+    manifest = json.loads((source / "assembly.json").read_text(encoding="utf-8"))
+    result = []
+    for entry in manifest.get("settings", []):
+        relative = Path(entry["project"]) / (entry["variant"] + ".yaml")
+        text = (source / "assembly" / "settings" / relative).read_text(encoding="utf-8")
+        result.append((project_directory.parent / "settings" / relative, text))
+    return result
+
+
+def owned_paths(source, project_directory):
+    """Every file the assembly stage writes: other stages leave these alone."""
+    if not (source / "assembly.json").exists():
+        return frozenset()
+    manifest = json.loads((source / "assembly.json").read_text(encoding="utf-8"))
+    paths = set()
+    for heading in manifest.get("headings", []):
+        for lang in heading["head"]:
+            paths.add(project_directory / PROJECTS[lang] / (heading["file"] + ".xml"))
+    for spec in manifest.get("spines", []):
+        for lang in spec["title"]:
+            project = spec.get("project", PROJECTS[lang])
+            paths.add(project_directory / project / (spec["file"] + ".xml"))
+    for entry in manifest.get("settings", []):
+        paths.add(
+            project_directory.parent
+            / "settings"
+            / entry["project"]
+            / (entry["variant"] + ".yaml")
+        )
+    return frozenset(path.resolve() for path in paths)
+
+
+def without_owned(targets, source, project_directory):
+    """``targets`` ((path, ...) pairs) less the files the assembly stage writes."""
+    owned = owned_paths(source, project_directory)
+    return [target for target in targets if Path(target[0]).resolve() not in owned]
+
+
 def check(source, project_directory, *, show_diff=False):
     counts = {}
+    for path, text in settings_files(source, project_directory):
+        status = (
+            "missing"
+            if not path.exists()
+            else "equal"
+            if path.read_text(encoding="utf-8") == text
+            else "differs"
+        )
+        counts[status] = counts.get(status, 0) + 1
+        if status != "equal":
+            print(f"{status}\t{path.relative_to(project_directory.parent)}")
     for path, root in documents(source, project_directory):
         built = normalized_xml(root)
         if not path.exists():
@@ -369,6 +452,19 @@ def main(argv=None):
         counts = check(source, args.project_directory, show_diff=args.diff)
         print("assembly", counts)
         return 0 if set(counts) == {"equal"} else 1
+    settings = settings_files(source, args.project_directory)
+    changed = [
+        path
+        for path, text in settings
+        if path.exists() and path.read_text(encoding="utf-8") != text
+    ]
+    if changed and not args.overwrite:
+        print(
+            "Nothing written: refusing to change existing settings (pass --overwrite):\n"
+            + "\n".join(map(str, changed)),
+            file=sys.stderr,
+        )
+        return 1
     try:
         written = write_documents(
             documents(source, args.project_directory),
@@ -378,6 +474,11 @@ def main(argv=None):
     except WouldChangeExisting as refusal:
         print(f"Nothing written: {refusal}", file=sys.stderr)
         return 1
+    for path, text in settings:
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            written.append(path)
     for path in written:
         print(path)
     return 0

@@ -11,10 +11,10 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**These stages cover scans 1–81, and the modules of all later scans.** The service
-spines, indexes, expanded entries and settings after scan 81 were written into
-opensiddur-projects directly, so the committed projects are their only complete
-form. Issue #390 tracks rebuilding them.
+**The stages cover the whole volume.** The stages for scans 1–81 write their
+modules; the `modules` and `rows` stages write the modules of all later scans; the
+`assembly` stage writes every file shared between them: the service spines, both
+indexes, the heading modules, the expanded entries and the day-two settings.
 
 The `modules` stage builds the ~560 modules of scans 82–312 from each batch's
 `production_recipe.json`, which uses the first-day readings schema. The yotzer's
@@ -71,20 +71,30 @@ its marks. A module that differs only in them is listed as `divine-names` and fa
 the check: either the committed file or the marker is wrong. Correct the marker's
 rules or exceptions, not the recipes, and regenerate.
 
-`morning`, `pesuqei` and `pesuqei_close` rebuild the service spines
-and index from their recipes, which end at scan 81: run against the finished
-projects, they drop everything later (the Torah reading, Shabbat Shuvah, the
-closing Yishtabbach and more). Later stages also extend modules that earlier
-ones wrote (`morning_shared` adds the morning printing to night excerpts).
+The `assembly` stage builds the shared files from `assembly.json` beside the
+batches: for each file, its URN, title, header overrides and *sections*. A section
+is a service recipe, either a batch's own (the teqiot batch's `service`, in the
+service language described in `assembly.py`) or one read back once from the
+committed spine and kept in `assembly/<name>.json`; it opens the file or is
+appended to a group an earlier section made. Settings are kept verbatim in
+`assembly/settings/`. The scans 1–81 stages still compute the spines they used to
+write (they check them), but leave every file the manifest names to this stage.
 
-So every stage refuses, writing nothing, when it would change or remove an
-existing file. (The `modules` stage owns its files alone and refuses in the same
-way, so that a change to the committed modules is always a deliberate
-`--overwrite`.) Files that are already equivalent XML (differing only in the
-declaration, attribute order or indentation) are left exactly as they are. On the
-committed projects, the stages reproduce the modules they own and refuse at the
-spines and indexes. Pass `--overwrite` to replace files anyway, then keep only the
-changes you want.
+```bash
+uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.assembly \
+  --source-root /path/to/sourcetexts/sources \
+  --project-directory /path/to/opensiddur-projects/project \
+  --check [--diff]
+```
+
+Later stages also extend modules that earlier ones wrote (`morning_shared` adds
+the morning printing to night excerpts). Every stage refuses, writing nothing,
+when it would change or remove an existing file, so that a change to the committed
+projects is always a deliberate `--overwrite`. Files that are already equivalent
+XML (differing only in the declaration, attribute order or indentation) are left
+exactly as they are. The `evening` stage refuses at the first day's
+`kaddish_yatom.xml`, which it marks as a dependency: the first-day importer does
+not build that file as committed (issue #390).
 
 Use explicit roots for the coordinated standalone source/project worktrees:
 
@@ -231,14 +241,14 @@ The repeated canonical call has a dedicated translation-availability setting.
 The parallel profiles must select only this volume's translator, preserving the
 missing English Psalm 136:25 and earlier translation gaps.
 
-The service spines it extends (`morning_prayers_service.xml` in each project and
-the expanded `second_day_morning.xml`) are not read from the project: the recipe
-carries them as `spine_templates`, and the stage writes each template with the
-new sequence appended. A change made to a spine by an earlier stage, or by hand,
-is replaced. The project files listed in `protected_files` are never written.
+The stage also computes the spines it extends (`morning_prayers_service.xml` in
+each project and the expanded `second_day_morning.xml`) from the recipe's
+`spine_templates`, but no longer writes them: they belong to the `assembly` stage.
+The project files listed in `protected_files` are never written.
 
-The scans 64–81 closing continuation follows in the same way, extending the
-`pesuqei_service.xml` spines and the expanded entry from its own templates:
+The scans 64–81 closing continuation follows in the same way (its
+`pesuqei_service.xml` spines and expanded entry are likewise the `assembly`
+stage's):
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei_close \

@@ -16,6 +16,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
+from .assembly import without_owned
 from .build import opening_document
 from .draft_prayers import excerpt_header
 
@@ -465,6 +466,7 @@ def main(argv=None):
                 ),
             )
         )
+    targets = without_owned(targets, args.source_root / BOOK, args.project_directory)
     for target in write_documents(
         targets, validator=validate, overwrite=args.overwrite
     ):

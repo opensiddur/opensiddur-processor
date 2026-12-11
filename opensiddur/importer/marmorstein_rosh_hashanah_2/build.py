@@ -25,6 +25,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
+from .assembly import without_owned
 
 
 def source_lines(parent, lines, indices):
@@ -186,6 +187,8 @@ def main(argv=None):
         (args.project_directory / PROJECTS[lang] / "index.xml", root)
         for lang, root in documents.items()
     ]
+    # The index is the assembly stage's once its manifest names it.
+    targets = without_owned(targets, source, args.project_directory)
     for path in write_documents(targets, validator=validate, overwrite=args.overwrite):
         print(path)
     return 0

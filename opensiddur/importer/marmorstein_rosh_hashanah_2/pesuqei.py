@@ -26,6 +26,7 @@ from opensiddur.importer.scan.authoring import (
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, PROJECTS, ROOT_URN
+from .assembly import without_owned
 from .morning_shared import batch_readings, declaration, guard, safe_stem
 from .morning_witnesses import witness_document, witness_header
 
@@ -396,10 +397,14 @@ def main(argv=None):
     documents = build_documents(recipe, units)
     reject_existing_repeat_providers(args.project_directory, documents, recipe["order"])
     for path in write_documents(
-        [
-            (project_path(args.project_directory, relative), root)
-            for relative, root in documents
-        ],
+        without_owned(
+            [
+                (project_path(args.project_directory, relative), root)
+                for relative, root in documents
+            ],
+            args.source_root / BOOK,
+            args.project_directory,
+        ),
         validator=validate,
         overwrite=args.overwrite,
     ):
