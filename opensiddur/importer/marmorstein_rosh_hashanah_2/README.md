@@ -11,12 +11,11 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**These stages cover scans 1–81, and the modules of scans 82–312.** The rest of
+**These stages cover scans 1–81, and the modules of scans 82–356.** The rest of
 the book was written into opensiddur-projects directly, with staging scripts kept
 beside its batches in sourcetexts, so the committed projects are the only complete
-form of the volume: Minchah and Shabbat Shuvah (313–356) and the appendices
-(357–385), and every service spine, index and expanded entry after scan 81. Issue
-#390 tracks rebuilding them.
+form of the volume: the appendices (357–385), and every service spine, index and
+expanded entry after scan 81. Issue #390 tracks rebuilding them.
 
 The `modules` stage builds the ~560 modules of scans 82–312 from each batch's
 `production_recipe.json`, which uses the first-day readings schema. The yotzer's
@@ -33,6 +32,25 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
   --project-directory /path/to/opensiddur-projects/project \
   --check [--diff] [--batch qedushta_s120_s137]
 ```
+
+The `rows` stage builds the modules of scans 313–356 (Minchah and Shabbat
+Shuvah) from `batches/minchah_and_shabbat_teshuvah_s313_s356/production_recipe.json`.
+Its staging scripts used their own builders rather than the first-day schema,
+so the recipe follows them: `row_modules` (rows of printed items per language),
+`lessons` (Torah readings and haftarot), `block_modules` (the Shema) and
+`remapped_modules` (first-day modules reprinted in this volume, built by the
+first-day importer and moved onto this volume's pages). It writes modules only.
+
+```bash
+uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.rows \
+  --source-root /path/to/sourcetexts/sources \
+  --project-directory /path/to/opensiddur-projects/project \
+  --check [--diff]
+```
+
+Its `--check` also lists modules that differ only in form: `unicode` (the
+committed file is not NFKD-normalized) and `whitespace` (indentation inside
+mixed content). Both still fail the check.
 
 `--check` writes nothing: it compares every generated module with the committed
 file after canonicalization, prints those that differ, and exits non-zero if any
