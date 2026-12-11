@@ -492,9 +492,23 @@ def inline_speakers(root, unit, lang):
     """
     for speaker in unit.get("inline_speakers", {}).get(lang, []):
         node, attribute, start = _text_position(root, speaker["before"], unit["stem"])
+        container = node if attribute == "text" else node.getparent()
+        end = start + len(speaker["before"])
+        if container.tag not in _BLOCKS:
+            raise ValueError(
+                f"{unit['stem']}: inline speaker after {speaker['before']!r} must be "
+                "in the text of a paragraph or line, not inside another element"
+            )
+        if not getattr(node, attribute)[end:].strip():
+            raise ValueError(
+                f"{unit['stem']}: inline speaker after {speaker['before']!r} must "
+                "stand before more words in the same text"
+            )
         note = etree.Element(
             _NOTE, type="description", corresp=ROLE_PREFIX + speaker_role(speaker)
         )
+        if speaker.get("resp"):
+            note.set("resp", speaker["resp"])
         note.set(XML + "lang", speaker.get("language", "he"))
         if "label" in speaker:
             note.text = speaker["label"]
@@ -502,7 +516,6 @@ def inline_speakers(root, unit, lang):
             choice = element(note, "choice")
             element(choice, "abbr", speaker["abbr"])
             element(choice, "expan", speaker["expan"])
-        end = start + len(speaker["before"])
         _replace_text(node, attribute, end, end, note)
         # The label stands between words: one space on each side.
         setattr(node, attribute, getattr(node, attribute).rstrip(" ") + " ")

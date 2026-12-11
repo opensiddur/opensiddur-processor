@@ -483,6 +483,7 @@ class NoteTests(unittest.TestCase):
         for speaker, message in [
             ({"before": "אב", "abbr": "ח׳", "expan": "חזן"}, "2 places"),
             ({"before": "גד", "abbr": "ש׳", "expan": "שמש"}, "Unknown speaker"),
+            ({"before": "גד אב", "abbr": "ח׳", "expan": "חזן"}, "before more words"),
         ]:
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 module_document(
