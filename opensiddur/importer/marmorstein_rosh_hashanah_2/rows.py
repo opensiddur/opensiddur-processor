@@ -35,6 +35,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import feature_structures
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -61,9 +62,7 @@ ROLE_FORMS = {
     "ק׳": ("congregation", "קהל"),
     "חזן": ("reader", "חזן"),
 }
-_HEBREW_RUN = re.compile(
-    r"[א-תװ-ײ][֑-ׇא-תװ-״]*(?: [א-תװ-ײ][֑-ׇא-תװ-״]*)*"
-)
+_HEBREW_RUN = re.compile(r"[א-תװ-ײ][֑-ׇא-תװ-״]*(?: [א-תװ-ײ][֑-ׇא-תװ-״]*)*")
 
 
 def _append(parent, text):
@@ -173,9 +172,10 @@ class Builder:
                 element(paragraph, "seg", item["text"])
                 words = item["text"]
             paragraph[-1].tail = "" if words.endswith("־") else " "
-        if paragraph is not None and paragraph.find(
-            f'{{{TEI}}}milestone[@unit="stanza"]'
-        ) is not None:
+        if (
+            paragraph is not None
+            and paragraph.find(f'{{{TEI}}}milestone[@unit="stanza"]') is not None
+        ):
             element(paragraph, "milestone", unit="stanza")
         if paragraph is not None and part:
             element(paragraph, "milestone", unit="prayer-part")
@@ -222,7 +222,6 @@ class Builder:
                 element(paragraph, "ref", citation["cite"], target=citation["source"])
         return root
 
-
     def lesson(self, lesson):
         """A continuous reading of Scripture (Torah lesson or haftarah), Hebrew only.
 
@@ -259,7 +258,11 @@ class Builder:
                     element(paragraph, "milestone", unit="verse")
                     element(paragraph, "milestone", unit="chapter")
                 element(
-                    paragraph, "milestone", unit="chapter", corresp=chapter_urn, n=str(chapter)
+                    paragraph,
+                    "milestone",
+                    unit="chapter",
+                    corresp=chapter_urn,
+                    n=str(chapter),
                 )
                 active = chapter
             element(
@@ -303,6 +306,188 @@ class Builder:
             )
         return root
 
+    def blocks(self, module):
+        """A Hebrew module built from a sequence of blocks (the Shema).
+
+        A block is ``{"row": items}`` (a row, as in ``row_modules``, without an
+        alignment part), ``{"condition": id, "conditions": [...], "negate": bool}``
+        opening a condition scope, ``{"end_condition": id}`` closing it, or
+        ``{"reading": ...}``: one paragraph of whole verses of a chapter, with
+        ``book``, ``chapter``, the ``scan`` it begins on, the chapter milestone's
+        ``chapter_corresp``, its ``verses`` as ``[verse, runs]`` (a run is
+        ``[scan, words]``; runs are joined as printed, a page break between
+        runs on different scans) and an optional printed ``citation``.
+        """
+        urn = module["urn"]
+        scans = []
+        for block in module["blocks"]:
+            scans += [item["scan"] for item in block.get("row", [])]
+            if "reading" in block:
+                scans += [
+                    scan for _, runs in block["reading"]["verses"] for scan, _ in runs
+                ]
+        project = PROJECTS["he"]
+        root, body = header_factory()("he", project, module["title"]["he"], urn)
+        element(
+            root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl"),
+            "biblScope",
+            unit="pages",
+            **{"from": self.folios[min(scans)], "to": self.folios[max(scans)]},
+        )
+        div = element(body, "div", corresp=urn)
+        div.set("facs", page_image_url(IDENTIFIER, min(scans) - 1, size=""))
+        citations = []
+        for block in module["blocks"]:
+            if "row" in block:
+                self.row(div, urn, None, block["row"], [])
+            elif "condition" in block:
+                conditional = element(div, "j:conditional")
+                conditional.set(XML + "id", block["condition"])
+                feature_structures(
+                    element(conditional, "j:none" if block.get("negate") else "j:all"),
+                    block["conditions"],
+                )
+            elif "end_condition" in block:
+                element(div, "j:endConditional", target="#" + block["end_condition"])
+            else:
+                reading = block["reading"]
+                book, chapter = reading["book"], reading["chapter"]
+                paragraph = element(div, "p")
+                self.page(paragraph, reading["scan"])
+                element(
+                    paragraph,
+                    "milestone",
+                    unit="chapter",
+                    corresp=reading["chapter_corresp"],
+                    n=str(chapter),
+                )
+                page = reading["scan"]
+                for index, (verse, runs) in enumerate(reading["verses"]):
+                    verse_urn = f"{urn}/reading/{book}/{chapter}/{verse}"
+                    source = f"{BIBLE}{book}/{chapter}/{verse}"
+                    if index == 0 and reading.get("citation"):
+                        citations.append((reading["citation"], verse_urn, source))
+                    element(
+                        paragraph,
+                        "milestone",
+                        unit="verse",
+                        corresp=verse_urn,
+                        n=str(verse),
+                    )
+                    seg = element(paragraph, "seg", source=source)
+                    for scan, words in runs:
+                        if scan != page:
+                            self.page(seg, scan)
+                            page = scan
+                        _append(seg, words)
+                    seg.tail = " "
+                element(paragraph, "milestone", unit="verse")
+                element(paragraph, "milestone", unit="chapter")
+        if citations:
+            standoff = etree.Element(f"{{{TEI}}}standOff", type="notes")
+            root.insert(1, standoff)
+            for citation, verse_urn, source in citations:
+                note = element(standoff, "note", type="citation", target=verse_urn)
+                element(element(note, "p"), "ref", citation, target=source)
+        return root
+
+
+DAY_ONE_PROJECT = "prayerbook_for_the_new_year-heidenheim-1965-he"
+
+
+def remapped(donor, spec, folios):
+    """A first-day module reprinted in this volume, on this volume's pages.
+
+    ``donor`` is the first-day module as its importer writes it. ``pages`` maps
+    each first-day printed page to the scan of this volume that reprints it.
+    Optionally the reprint gets its own ``urn`` (replacing the donor's
+    throughout), one printed ``folio`` for every page break, a div ``source``,
+    and ``pages_in_paragraph`` puts the div's page breaks at the start of its
+    first paragraph. ``readings`` are where this printing differs from the
+    first day's: each ``first_day`` text (NFKD) is replaced by the ``printed``
+    one, and must occur once.
+    """
+    root = etree.fromstring(normalized_xml(donor).encode("utf-8"))
+    project = PROJECTS["he"]
+    pages = {page: int(scan) for page, scan in spec["pages"].items()}
+    header = root.find(f"{{{TEI}}}teiHeader")
+    for edition in header.iter(f"{{{TEI}}}edition"):
+        edition.text = edition.text.replace(
+            "sources/marmorstein_rosh_hashanah_1/",
+            "sources/marmorstein_rosh_hashanah_2/",
+        )
+    for pointer in header.iter(f"{{{TEI}}}ptr"):
+        pointer.set(
+            "target",
+            pointer.get("target")
+            .replace(f"/{DAY_ONE_PROJECT}/", f"/{project}/")
+            .replace("#project_source_bibl", "#day_two_source_bibl"),
+        )
+    for idno in header.iter(f"{{{TEI}}}idno"):
+        if idno.get("type") == "urn":
+            idno.text = idno.text.replace("@" + DAY_ONE_PROJECT, "@" + project)
+    for scope in header.iter(f"{{{TEI}}}biblScope"):
+        if scope.get("unit") == "pages":
+            for attribute in ("from", "to"):
+                if scope.get(attribute) in pages:
+                    scope.set(attribute, folios[pages[scope.get(attribute)]])
+    for node in root.iter():
+        facs = node.get("facs") or ""
+        match = re.search(r"day-one.*/n(\d+)\.jpg", facs)
+        if match:
+            scan = pages[str(int(match[1]) - 169)]
+            node.set("facs", page_image_url(IDENTIFIER, scan - 1, size=""))
+            if node.get("n") in pages:
+                node.set("n", folios[pages[node.get("n")]])
+    div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
+    if not any(child.tag == f"{{{TEI}}}pb" for child in div):
+        first = min(pages.values())
+        pb = etree.Element(
+            f"{{{TEI}}}pb",
+            ed="1965",
+            n=folios[first],
+            facs=page_image_url(IDENTIFIER, first - 1, size=""),
+        )
+        div.insert(0, pb)
+    if spec.get("folio"):
+        for pb in root.iter(f"{{{TEI}}}pb"):
+            if pb.get("n"):
+                pb.set("n", spec["folio"])
+        for scope in header.iter(f"{{{TEI}}}biblScope"):
+            if scope.get("unit") == "pages":
+                scope.set("from", spec["folio"])
+                scope.set("to", spec["folio"])
+    if spec.get("source"):
+        div.set("source", spec["source"])
+    if spec.get("pages_in_paragraph"):
+        paragraph = div.find(f".//{{{TEI}}}p")
+        for pb in [child for child in div if child.tag == f"{{{TEI}}}pb"]:
+            paragraph.insert(0, pb)
+    for reading in spec.get("readings", []):
+        before, after = (
+            unicodedata.normalize("NFKD", reading[key])
+            for key in ("first_day", "printed")
+        )
+        places = [
+            (node, attribute)
+            for node in root.find(f"{{{TEI}}}text").iter()
+            for attribute in ("text", "tail")
+            if before in (getattr(node, attribute) or "")
+        ]
+        if len(places) != 1 or getattr(*places[0]).count(before) != 1:
+            raise ValueError(f"{spec['stem']}: reading {before!r} must occur once")
+        node, attribute = places[0]
+        setattr(node, attribute, getattr(node, attribute).replace(before, after))
+    if spec.get("urn"):
+        old = div.get("corresp")
+        for node in root.iter():
+            for key, value in node.items():
+                if old in value:
+                    node.set(key, value.replace(old, spec["urn"]))
+            if node.text and old in node.text:
+                node.text = node.text.replace(old, spec["urn"])
+    return root
+
 
 def folios(source):
     """Printed page of each scan of the batch, from its inventory."""
@@ -330,6 +515,32 @@ def documents(source, project_directory):
             if key in built:
                 raise ValueError(f"Two row modules write {key}")
             built[key] = (project_directory / key, root)
+    donors = {}
+    if recipe.get("remapped_modules"):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            build_documents,
+        )
+
+        first_day, _, _ = build_documents(source.parent / DAY_ONE, project_directory)
+        donors = {
+            path.stem: root
+            for path, root in first_day
+            if path.parent.name == DAY_ONE_PROJECT
+        }
+    for spec in recipe.get("remapped_modules", []):
+        key = f"{PROJECTS['he']}/{spec['stem']}.xml"
+        if key in built:
+            raise ValueError(f"Two modules write {key}")
+        built[key] = (
+            project_directory / key,
+            remapped(donors[spec["donor"]], spec, builder.folios),
+        )
+    for module in recipe.get("block_modules", []):
+        key = f"{PROJECTS['he']}/{module['stem']}.xml"
+        if key in built:
+            raise ValueError(f"Two modules write {key}")
+        built[key] = (project_directory / key, builder.blocks(module))
     for lesson in recipe.get("lessons", []):
         key = f"{PROJECTS['he']}/{lesson['stem']}.xml"
         if key in built:
@@ -343,7 +554,9 @@ def documents(source, project_directory):
 
 
 def nfkd(xml):
-    return "\u00a0".join(unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0"))
+    return "\u00a0".join(
+        unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
+    )
 
 
 def _without_blank_text(xml):

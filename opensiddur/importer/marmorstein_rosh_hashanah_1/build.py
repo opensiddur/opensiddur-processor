@@ -1839,7 +1839,8 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 
 
-def build(source, project_directory):
+def build_documents(source, project_directory):
+    """Every generated (path, root), the readings and the files to remove; writes nothing."""
     readings = json.loads((source / "readings.json").read_text(encoding="utf-8"))
     validate_occurrences(readings)
     corrections_path = source / "corrections.json"
@@ -2142,6 +2143,12 @@ def build(source, project_directory):
     paths_to_write = [path for path, _ in documents]
     if len(paths_to_write) != len(set(paths_to_write)):
         raise ValueError("Generated canonical home collides with another project file")
+    return documents, readings, obsolete
+
+
+def build(source, project_directory):
+    documents, readings, obsolete = build_documents(source, project_directory)
+    paths_to_write = [path for path, _ in documents]
     home_manifest = source / "canonical_homes_manifest.json"
     current_homes = sorted(
         str(
