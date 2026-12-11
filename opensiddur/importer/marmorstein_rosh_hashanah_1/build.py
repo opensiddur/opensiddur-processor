@@ -20,8 +20,12 @@ from opensiddur.importer.scan.authoring import (
     XML,
     J,
     append_words,
+    conditional,
+    declaration,
     element,
+    feature_structures,
     mixed_words,
+    page_break,
     write_documents,
 )
 from opensiddur.importer.scan.navigation import append_instruction
@@ -34,6 +38,10 @@ from .realizations import (
     selection,
     validate_occurrences,
 )
+
+__all__ = [
+    "feature_structures"
+]  # re-exported for the importers that import it from here
 
 FRONT_KINDS = ("cover", "title", "copyright", "preface")
 ROLE_LABELS = {
@@ -146,11 +154,21 @@ def optional_words(parent, text, spans, lang, identifier, *, strict=False):
             raise ValueError("Optional word not found in its source fragment")
         words(parent, before, lang)
         key = identifier + "_" + str(number)
-        condition = element(parent, "j:conditional", type="marked")
-        condition.set(XML + "id", key)
-        feature_structures(
-            element(condition, "j:all"),
-            [dict(type="opensiddur:variant", features={span["condition"]: True})],
+        conditional(
+            parent,
+            key,
+            [
+                {
+                    "operator": "all",
+                    "conditions": [
+                        {
+                            "type": "opensiddur:variant",
+                            "features": {span["condition"]: True},
+                        }
+                    ],
+                }
+            ],
+            type="marked",
         )
         words(parent, span["text"], lang)
         element(parent, "j:endConditional", target="#" + key)
@@ -312,15 +330,7 @@ def rubric_words(parent, rubric, lang, *, documentary_pages=False):
             )
         for index, page in enumerate(rubric_source_pages(rubric)):
             if index:
-                attributes = {
-                    "ed": "1965",
-                    "facs": page_image_url(
-                        IDENTIFIER, int(page["scan"][1:]) - 1, size=""
-                    ),
-                }
-                if page.get("printed_page") is not None:
-                    attributes["n"] = page["printed_page"]
-                element(parent, "pb", **attributes)
+                source_page_break(parent, page)
                 append_words(parent, " ")
             words(parent, page["text"], lang)
         return
@@ -383,6 +393,18 @@ def unit_urn(unit):
             raise ValueError("A documentary unit cannot span different works")
         target += "-/" + unit["end"].partition("/")[2]
     return target
+
+
+def source_page_break(parent, page, identifier=IDENTIFIER):
+    """A 1965 page break at a recipe page (``{"scan": "s<n>", "printed_page"?}``)."""
+    return page_break(
+        parent,
+        identifier,
+        int(page["scan"][1:]),
+        printed=page.get("printed_page"),
+        ed="1965",
+        size="",
+    )
 
 
 def unit_instructions(unit, lang):
@@ -470,37 +492,30 @@ def unit_document(
         return root
     wording = unit.get("wording_selection", [])
     if wording:
-        declaration = element(div, "j:declare")
-        declaration.set(XML + "id", unit["stem"] + "_wording")
-        feature_structures(declaration, wording)
+        declaration(div, unit["stem"] + "_wording", wording)
     conditions = unit.get("conditions", [])
     if unit.get("marked") and not conditions:
         raise ValueError("Marked source unit requires a condition")
     if conditions:
-        conditional = element(
-            div, "j:conditional", **({"type": "marked"} if unit.get("marked") else {})
+        scope = conditional(
+            div,
+            unit["stem"] + "_condition",
+            [{"operator": "all", "conditions": conditions}],
+            **({"type": "marked"} if unit.get("marked") else {}),
         )
-        conditional.set(XML + "id", unit["stem"] + "_condition")
-        feature_structures(element(conditional, "j:all"), conditions)
     current_page = None
-    opening_page_attributes = {
-        "ed": "1965",
-        "facs": page_image_url(identifier, int(opening["scan"][1:]) - 1, size=""),
-    }
-    if opening.get("printed_page") is not None:
-        opening_page_attributes["n"] = opening["printed_page"]
     if unit.get("opening_page", {}).get(lang):
-        element(div, "pb", **opening_page_attributes)
+        source_page_break(div, opening, identifier)
         current_page = opening["scan"]
     if unit.get("head", {}).get(lang):
         if current_page != opening["scan"] and opening.get("page_start", True):
-            element(div, "pb", **opening_page_attributes)
+            source_page_break(div, opening, identifier)
         current_page = opening["scan"]
         element(div, "head", unit["head"][lang]).set(XML + "lang", lang)
     for instruction in unit_instructions(unit, lang):
         if instruction.get("placement") == "condition" and not conditions:
             raise ValueError("A condition rubric requires a condition")
-        parent = conditional if instruction.get("placement") == "condition" else div
+        parent = scope if instruction.get("placement") == "condition" else div
         note = element(parent, "note", type=instruction.get("type", "instruction"))
         if parent is not div:
             parent.remove(note)
@@ -589,15 +604,7 @@ def unit_document(
             close_references()
             first = segment["fragments"][0]
             if first.get("page_start", True):
-                attributes = {
-                    "ed": "1965",
-                    "facs": page_image_url(
-                        identifier, int(first["scan"][1:]) - 1, size=""
-                    ),
-                }
-                if first.get("printed_page") is not None:
-                    attributes["n"] = first["printed_page"]
-                element(div, "pb", **attributes)
+                source_page_break(div, first, identifier)
             element(
                 div,
                 "j:transclude",
@@ -697,13 +704,14 @@ def unit_document(
                 raise ValueError(
                     "Deferred page boundary requires the first continuation after a marked clause containing the matching page transition"
                 )
-            attributes = {
-                "ed": "1965",
-                "facs": page_image_url(identifier, int(current_page[1:]) - 1, size=""),
-            }
-            if opening_fragment.get("printed_page") is not None:
-                attributes["n"] = opening_fragment["printed_page"]
-            element(paragraph, "pb", **attributes)
+            page_break(
+                paragraph,
+                identifier,
+                int(current_page[1:]),
+                printed=opening_fragment.get("printed_page"),
+                ed="1965",
+                size="",
+            )
         if (
             segment_conditions
             and opening_fragment["scan"] != current_page
@@ -711,15 +719,7 @@ def unit_document(
         ):
             # A continuation rubric belongs to the new source page too.
             # Emit its boundary before the conditional's own note.
-            attributes = {
-                "ed": "1965",
-                "facs": page_image_url(
-                    identifier, int(opening_fragment["scan"][1:]) - 1, size=""
-                ),
-            }
-            if opening_fragment.get("printed_page") is not None:
-                attributes["n"] = opening_fragment["printed_page"]
-            element(paragraph, "pb", **attributes)
+            source_page_break(paragraph, opening_fragment, identifier)
             current_page = opening_fragment["scan"]
         scope_end = segment.get("condition_end_corresp")
         if scope_end and not segment_conditions:
@@ -751,12 +751,11 @@ def unit_document(
                 raise ValueError("Condition scopes cannot cross")
             segment_condition_id = unit["stem"] + "_segment_" + str(segment_index)
             segment_condition_scopes.append((scope_end_index, segment_condition_id))
-            condition = element(
+            condition = conditional(
                 paragraph,
-                "j:conditional",
+                segment_condition_id,
                 **({"type": "marked"} if segment.get("marked") else {}),
             )
-            condition.set(XML + "id", segment_condition_id)
             if segment.get("condition_instruction"):
                 note = element(condition, "note", type="instruction")
                 rubric_language = segment.get("condition_instruction_language", lang)
@@ -812,22 +811,14 @@ def unit_document(
                         paragraph.set(XML + "lang", text_language)
                     current_paragraph = fragment["line"]
             if fragment["scan"] != current_page:
-                attributes = {
-                    "ed": "1965",
-                    "facs": page_image_url(
-                        identifier, int(fragment["scan"][1:]) - 1, size=""
-                    ),
-                }
-                if fragment.get("printed_page") is not None:
-                    attributes["n"] = fragment["printed_page"]
-                if index and fragments[index - 1].get("join_next"):
-                    attributes["break"] = "no"
                 if fragment.get("page_start", True):
-                    element(
+                    mark = source_page_break(
                         source_span if source_span is not None else paragraph,
-                        "pb",
-                        **attributes,
+                        fragment,
+                        identifier,
                     )
+                    if index and fragments[index - 1].get("join_next"):
+                        mark.set("break", "no")
                 current_page = fragment["scan"]
             if index == 0 and segment.get("edition_label"):
                 close_references()
@@ -1342,41 +1333,12 @@ def reference(unit):
     }
 
 
-def feature_structures(parent, structures):
-    for structure in structures:
-        if "operator" in structure:
-            if structure["operator"] not in ("all", "any", "none", "one"):
-                raise ValueError("Unknown condition operator")
-            feature_structures(
-                element(parent, "j:" + structure["operator"]), structure["conditions"]
-            )
-            continue
-        features = element(parent, "fs", type=structure["type"])
-        for name, value in structure["features"].items():
-            feature = element(features, "f")
-            feature.set("name", name)
-            kind = (
-                "binary"
-                if isinstance(value, bool)
-                else "symbol"
-                if isinstance(value, str)
-                else "numeric"
-            )
-            element(
-                feature,
-                kind,
-                value=str(value).lower() if isinstance(value, bool) else str(value),
-            )
-
-
 def transclude_unit(parent, unit, readings, *, project=None, documentary=False):
     settings = [] if unit.get("canonical_home") else selection(readings, unit["stem"])
     if settings:
         index = len(parent.getroottree().xpath('//*[local-name()="declare"]'))
         identifier = unit["stem"] + "_printed_wording_" + str(index)
-        declaration = element(parent, "j:declare")
-        declaration.set(XML + "id", identifier)
-        feature_structures(declaration, settings)
+        declaration(parent, identifier, settings)
     context_urn = unit.get("canonical_home", {}).get("context_urn", unit_urn(unit))
     attributes = {"target": context_urn} if documentary else reference(unit)
     if project:
@@ -1425,17 +1387,17 @@ def expanded_order(parent, order, readings, by_stem):
             outer.set(XML + "id", identifier)
             conditions = occurrence.get("conditions", [])
             if conditions:
-                conditional = element(outer, "j:conditional")
-                conditional.set(XML + "id", identifier + "_condition")
+                condition = conditional(outer, identifier + "_condition")
                 if occurrence.get("condition_rubrics"):
-                    rubric = element(conditional, "note", type="instruction")
+                    rubric = element(condition, "note", type="instruction")
                     for language, text in occurrence["condition_rubrics"].items():
                         part = element(rubric, "foreign")
                         part.set(XML + "lang", language)
                         rubric_words(part, text, language)
                         append_words(rubric, " ")
-                all_conditions = element(conditional, "j:all")
-                feature_structures(all_conditions, conditions)
+                feature_structures(
+                    condition, [{"operator": "all", "conditions": conditions}]
+                )
             content = element(outer, "div")
             for language, heading in occurrence.get("heads", {}).items():
                 element(content, "head", heading).set(XML + "lang", language)
@@ -1463,9 +1425,9 @@ def expanded_order(parent, order, readings, by_stem):
                     note.set(XML + "lang", language)
                     rubric_words(note, text, language)
             if occurrence.get("declarations"):
-                declaration = element(content, "j:declare")
-                declaration.set(XML + "id", identifier + "_settings")
-                feature_structures(declaration, occurrence["declarations"])
+                declaration(
+                    content, identifier + "_settings", occurrence["declarations"]
+                )
             expanded_order(content, occurrence["order"], readings, by_stem)
             if occurrence.get("declarations"):
                 element(content, "j:endDeclare", target="#" + identifier + "_settings")
@@ -1516,10 +1478,10 @@ def expanded_order(parent, order, readings, by_stem):
 
 
 def paratext_gate(parent, identifier, feature):
-    conditional = element(parent, "j:conditional")
-    conditional.set(XML + "id", identifier)
-    feature_structures(
-        conditional, [{"type": "opensiddur:paratext", "features": {feature: True}}]
+    conditional(
+        parent,
+        identifier,
+        [{"type": "opensiddur:paratext", "features": {feature: True}}],
     )
 
 
@@ -1544,8 +1506,7 @@ def add_front(root, pages, *, expanded=False):
     for page in pages:
         if page["kind"] not in FRONT_KINDS:
             continue
-        facs = page_image_url(IDENTIFIER, int(page["scan"][1:]) - 1, size="")
-        element(front, "pb", ed="1965", facs=facs)
+        page_break(front, IDENTIFIER, int(page["scan"][1:]), ed="1965", size="")
         identifier = "front_" + page["scan"]
         paratext_gate(
             front,
@@ -1668,17 +1629,8 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                     if isinstance(page_start, dict)
                     else page_start
                 ):
-                    attributes = {
-                        "ed": "1965",
-                        "facs": page_image_url(
-                            IDENTIFIER, int(rubric["scan"][1:]) - 1, size=""
-                        ),
-                    }
-                    if rubric.get("printed_page") is not None:
-                        attributes["n"] = rubric["printed_page"]
-                    element(section, "pb", **attributes)
-                condition = element(section, "j:conditional")
-                condition.set(XML + "id", identifier)
+                    source_page_break(section, rubric)
+                condition = conditional(section, identifier)
                 if rubric_key:
                     note = element(condition, "note", type="instruction")
                     note.set(XML + "lang", rubric["language"])
@@ -1690,13 +1642,7 @@ def documentary_order(div, order, readings, by_stem, lang, project):
             heading = readings["documentary_instructions"].get(key)
             if heading and lang in heading["witnesses"]:
                 if heading.get("page_start", True):
-                    attributes = {"ed": "1965"}
-                    if heading.get("printed_page") is not None:
-                        attributes["n"] = heading["printed_page"]
-                    attributes["facs"] = page_image_url(
-                        IDENTIFIER, int(heading["scan"][1:]) - 1, size=""
-                    )
-                    element(section, "pb", **attributes)
+                    source_page_break(section, heading)
                 element(section, "head", heading["text"]).set(
                     XML + "lang", heading["language"]
                 )
@@ -1709,12 +1655,11 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                     resp="urn:x-opensiddur:contributor:opensiddur.org/codex",
                 ).set(XML + "lang", lang)
             if occurrence.get("declarations"):
-                declaration = element(section, "j:declare")
-                declaration.set(
-                    XML + "id",
+                declaration(
+                    section,
                     "documentary_" + occurrence["section"] + "_" + lang + "_settings",
+                    occurrence["declarations"],
                 )
-                feature_structures(declaration, occurrence["declarations"])
             documentary_order(
                 section, occurrence["order"], readings, by_stem, lang, project
             )
@@ -1769,12 +1714,13 @@ def documentary_order(div, order, readings, by_stem, lang, project):
         elif "page_break" in occurrence:
             page = occurrence["page_break"].get(lang)
             if page:
-                element(
+                page_break(
                     div,
-                    "pb",
+                    IDENTIFIER,
+                    int(page["scan"][1:]),
+                    printed=page["printed_page"],
                     ed="1965",
-                    n=page["printed_page"],
-                    facs=page_image_url(IDENTIFIER, int(page["scan"][1:]) - 1, size=""),
+                    size="",
                 )
         elif "instruction" in occurrence:
             instruction = readings["documentary_instructions"][
@@ -1790,10 +1736,7 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                     if isinstance(page_start, dict)
                     else page_start
                 ):
-                    attributes = {"ed": "1965", "facs": facs}
-                    if instruction.get("printed_page") is not None:
-                        attributes["n"] = instruction["printed_page"]
-                    element(div, "pb", **attributes)
+                    source_page_break(div, instruction)
                 note = element(
                     div, "note", type=instruction.get("type", "instruction"), facs=facs
                 )
@@ -1805,12 +1748,13 @@ def documentary_order(div, order, readings, by_stem, lang, project):
             navigation = readings["navigation"][occurrence["navigation"]]
             scan = navigation["scan"][lang]
             if navigation.get("page_start", True):
-                element(
+                page_break(
                     div,
-                    "pb",
+                    IDENTIFIER,
+                    int(scan[1:]),
+                    printed=navigation["printed_page"],
                     ed="1965",
-                    n=navigation["printed_page"],
-                    facs=page_image_url(IDENTIFIER, int(scan[1:]) - 1, size=""),
+                    size="",
                 )
             clauses = deepcopy(navigation["clauses"])
             for clause in clauses:

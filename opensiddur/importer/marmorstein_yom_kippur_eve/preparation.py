@@ -9,8 +9,8 @@ from opensiddur.importer.scan.authoring import (
     append_words,
     element,
     mixed_words,
+    page_break,
 )
-from opensiddur.importer.util.internet_archive import page_image_url
 
 from . import IDENTIFIER, PROJECTS
 
@@ -42,11 +42,13 @@ def flatten(block):
 
 
 def source_page(parent, page):
-    attrs = {"facs": page_image_url(IDENTIFIER, page["scan_page"] - 1)}
-    if page["printed_page"] is not None:
-        attrs["n"] = page["printed_page"]
-    mark = element(parent, "pb", **attrs)
-    mark.set(ID, f"eve_s{page['scan_page']}")
+    page_break(
+        parent,
+        IDENTIFIER,
+        page["scan_page"],
+        printed=page["printed_page"],
+        xml_id=f"eve_s{page['scan_page']}",
+    )
 
 
 def rubric(parent, words, correction=None, *, note_type="instruction"):

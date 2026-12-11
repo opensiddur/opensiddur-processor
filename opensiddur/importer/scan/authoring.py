@@ -12,6 +12,7 @@ from lxml import etree
 
 from opensiddur.importer.util.block_milestones import hoist_block_milestones
 from opensiddur.importer.util.divine_names import mark_divine_names
+from opensiddur.importer.util.internet_archive import page_image_url
 
 TEI = "http://www.tei-c.org/ns/1.0"
 J = "http://jewishliturgy.org/ns/jlptei/2"
@@ -231,15 +232,80 @@ def check_poetry(unit, rule):
             raise ValueError("Poetry refrain must end its verse exactly once")
 
 
+def page_break(
+    parent, identifier, scan, *, printed=None, ed=None, xml_id=None, size="medium"
+):
+    """A ``tei:pb`` linked to the one-based `scan` of Internet Archive item `identifier`.
+
+    `printed` is the page number printed on the page, `ed` the edition (and context) the
+    break belongs to, and `size` the image size of the facsimile link ("" for the original).
+    """
+    attributes = {} if ed is None else {"ed": ed}
+    attributes["facs"] = page_image_url(identifier, scan - 1, size=size)
+    if printed is not None:
+        attributes["n"] = printed
+    mark = element(parent, "pb", **attributes)
+    if xml_id is not None:
+        mark.set(XML + "id", xml_id)
+    return mark
+
+
+def features(parent, fs_type, values):
+    """One ``tei:fs`` of `fs_type` with a feature per (name, value) in `values`.
+
+    A bool is binary, a string a symbol and anything else numeric.
+    """
+    structure = element(parent, "fs", type=fs_type)
+    for name, value in values.items():
+        feature = element(structure, "f")
+        feature.set("name", name)
+        if isinstance(value, bool):
+            element(feature, "binary", value=str(value).lower())
+        elif isinstance(value, str):
+            element(feature, "symbol", value=value)
+        else:
+            element(feature, "numeric", value=str(value))
+    return structure
+
+
+def feature_structures(parent, structures):
+    """Append feature structures, or ``j:all``/``j:any``/``j:none``/``j:one`` of them.
+
+    Each structure is ``{"type": fs_type, "features": {name: value}}`` or
+    ``{"operator": name, "conditions": [structures]}``.
+    """
+    for structure in structures:
+        if "operator" in structure:
+            if structure["operator"] not in ("all", "any", "none", "one"):
+                raise ValueError("Unknown condition operator")
+            feature_structures(
+                element(parent, "j:" + structure["operator"]), structure["conditions"]
+            )
+            continue
+        features(parent, structure["type"], structure["features"])
+
+
+def declaration(parent, identity, structures):
+    """A ``j:declare`` of `structures` (see `feature_structures`)."""
+    node = element(parent, "j:declare")
+    node.set(XML + "id", identity)
+    feature_structures(node, structures)
+    return node
+
+
+def conditional(parent, identity, structures=(), **attributes):
+    """A ``j:conditional`` on `structures` (see `feature_structures`)."""
+    node = element(parent, "j:conditional", **attributes)
+    node.set(XML + "id", identity)
+    feature_structures(node, structures)
+    return node
+
+
 def conditional_scope(parent, identity, present, *, fs_type, feature):
     """Start a boolean scope; callers own its edition-specific feature name."""
-    conditional = element(parent, "j:conditional")
-    conditional.set(XML + "id", identity)
-    fs = element(conditional, "fs", type=fs_type)
-    field = element(fs, "f")
-    field.set("name", feature)
-    element(field, "binary", value="true" if present else "false")
-    return conditional
+    return conditional(
+        parent, identity, [{"type": fs_type, "features": {feature: bool(present)}}]
+    )
 
 
 def printed_text(node, separator=""):

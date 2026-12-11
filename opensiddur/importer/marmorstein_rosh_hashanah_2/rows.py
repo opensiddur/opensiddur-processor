@@ -35,15 +35,16 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import feature_structures
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
     J,
     WouldChangeExisting,
     apply_corrections,
+    conditional,
     element,
     normalized_xml,
+    page_break,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -94,17 +95,14 @@ class Builder:
         self.folios = folios
 
     def page(self, parent, scan, *, front=False):
-        attributes = {
-            "ed": "1965",
-            "n": self.folios[scan],
-            "facs": page_image_url(IDENTIFIER, scan - 1, size=""),
-        }
+        pb = page_break(
+            parent, IDENTIFIER, scan, printed=self.folios[scan], ed="1965", size=""
+        )
         if front:
-            pb = etree.Element(f"{{{TEI}}}pb", attributes)
+            parent.remove(pb)
             pb.tail, parent.text = parent.text, None
             parent.insert(0, pb)
-            return pb
-        return element(parent, "pb", **attributes)
+        return pb
 
     def note(self, parent, item):
         note = element(parent, "note", type=item["type"])
@@ -354,11 +352,11 @@ class Builder:
                     raise ValueError(f"{module['stem']}: cite a reading, not a row")
                 self.row(div, urn, None, block["row"], [])
             elif "condition" in block:
-                conditional = element(div, "j:conditional")
-                conditional.set(XML + "id", block["condition"])
-                feature_structures(
-                    element(conditional, "j:none" if block.get("negate") else "j:all"),
-                    block["conditions"],
+                operator = "none" if block.get("negate") else "all"
+                conditional(
+                    div,
+                    block["condition"],
+                    [{"operator": operator, "conditions": block["conditions"]}],
                 )
             elif "end_condition" in block:
                 element(div, "j:endConditional", target="#" + block["end_condition"])

@@ -349,16 +349,13 @@ def apply_source_encoding(root, unit, lang, *, identifier=None):
             )
         paragraph.text = None
         for fragment in item["fragments"]:
-            marker = b.element(
+            marker = b.page_break(
                 paragraph,
-                "pb",
+                b.IDENTIFIER if identifier is None else identifier,
+                int(fragment["scan"][1:]),
+                printed=fragment["printed_page"],
                 ed="1965",
-                n=fragment["printed_page"],
-                facs=b.page_image_url(
-                    b.IDENTIFIER if identifier is None else identifier,
-                    int(fragment["scan"][1:]) - 1,
-                    size="",
-                ),
+                size="",
             )
             marker.tail = fragment["text"]
         if "".join(paragraph.itertext()) != expected:

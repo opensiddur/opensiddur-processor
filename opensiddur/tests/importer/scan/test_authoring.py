@@ -33,6 +33,59 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(scope[0][0].get("name"), "supplied")
             self.assertEqual(scope[0][0][0].get("value"), str(present).lower())
 
+    def test_a_page_break_links_its_scan_and_carries_only_what_is_given(self):
+        p = self.parent()
+        bare = a.page_break(p, "sample_item", 5)
+        self.assertEqual(bare.tag, f"{{{a.TEI}}}pb")
+        self.assertEqual(
+            dict(bare.attrib),
+            {"facs": "https://archive.org/download/sample_item/page/n4_medium.jpg"},
+        )
+        full = a.page_break(
+            p, "sample_item", 12, printed="7", ed="1900 ctx", xml_id="pg", size=""
+        )
+        self.assertEqual(full.get("ed"), "1900 ctx")
+        self.assertEqual(full.get("n"), "7")
+        self.assertEqual(full.get(a.XML + "id"), "pg")
+        self.assertTrue(full.get("facs").endswith("/page/n11.jpg"))
+        self.assertEqual(list(p), [bare, full])
+
+    def test_feature_values_take_the_kind_of_their_value(self):
+        p = self.parent()
+        fs = a.features(p, "test:kind", {"flag": False, "name": "sym", "count": 2})
+        self.assertEqual(fs.get("type"), "test:kind")
+        self.assertEqual(
+            [
+                (f.get("name"), etree.QName(f[0]).localname, f[0].get("value"))
+                for f in fs
+            ],
+            [
+                ("flag", "binary", "false"),
+                ("name", "symbol", "sym"),
+                ("count", "numeric", "2"),
+            ],
+        )
+
+    def test_conditions_and_declarations_nest_operators(self):
+        p = self.parent()
+        leaf = {"type": "test:kind", "features": {"flag": True}}
+        scope = a.conditional(
+            p, "cond", [{"operator": "none", "conditions": [leaf]}], type="marked"
+        )
+        self.assertEqual(scope.tag, f"{{{a.J}}}conditional")
+        self.assertEqual(scope.get("type"), "marked")
+        self.assertEqual(scope.get(a.XML + "id"), "cond")
+        self.assertEqual(scope[0].tag, f"{{{a.J}}}none")
+        self.assertEqual(scope[0][0].get("type"), "test:kind")
+        empty = a.conditional(p, "later")
+        self.assertEqual(len(empty), 0)
+        declared = a.declaration(p, "decl", [leaf, leaf])
+        self.assertEqual(declared.tag, f"{{{a.J}}}declare")
+        self.assertEqual(declared.get(a.XML + "id"), "decl")
+        self.assertEqual(len(declared), 2)
+        with self.assertRaisesRegex(ValueError, "Unknown condition operator"):
+            a.feature_structures(p, [{"operator": "some", "conditions": []}])
+
     def test_append_preserves_existing_text_children_and_tails(self):
         p = self.parent()
         a.append_words(p, "before ")
