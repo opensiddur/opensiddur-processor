@@ -10,10 +10,12 @@ import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from opensiddur.importer.opensiddur_org.divine_names import MarkFix
+from opensiddur.importer.opensiddur_org.ligatures import LigatureDecision
 
 DECISIONS_PATH = Path(__file__).parent / "post_decisions.yaml"
 
@@ -95,6 +97,9 @@ class PostDecisions:
     #: Post ID -> marks of a name of God that run past the name into the words around it, and
     #: the names in each that are marked instead (none: the mark holds no name).
     divine_name_marks: dict[int, tuple[MarkFix, ...]] = field(default_factory=dict)
+    #: Post ID -> text with a Yiddish ligature where the post's language does not spell with
+    #: them, and what it is: in another language, or Hebrew spelled the Yiddish way.
+    ligatures: dict[int, tuple[LigatureDecision, ...]] = field(default_factory=dict)
 
 
 NO_DECISIONS = PostDecisions()
@@ -164,7 +169,23 @@ def load_post_decisions(path: Path = DECISIONS_PATH) -> PostDecisions:
             )
             for post_id, fixes in (data.get("divine_name_marks") or {}).items()
         },
+        ligatures={
+            int(post_id): tuple(_ligature_decision(entry) for entry in entries)
+            for post_id, entries in (data.get("ligatures") or {}).items()
+        },
     )
+
+
+def _ligature_decision(entry: dict[str, Any]) -> LigatureDecision:
+    decision = LigatureDecision(
+        text=str(entry["text"]),
+        lang=str(entry.get("lang") or ""),
+        scope=str(entry.get("scope") or ""),
+        spell=bool(entry.get("spell")),
+    )
+    if not decision.lang and not decision.spell:
+        raise ValueError(f"ligatures: {entry!r} needs lang or spell")
+    return decision
 
 
 CREDIT_KINDS = ("source", "digitization")

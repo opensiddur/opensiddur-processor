@@ -70,6 +70,20 @@ How the export changes:
   left as written, because posts label Yiddish passages `he` (`opensiddur_org/divine_names.py`, #391).
   A correction may name the text before or after its mark (`before: "is "`), to tell the "One" of
   "is One" from the "One" of "One is".
+- **A Yiddish ligature outside Yiddish is decided per post** (`ligatures` in
+  `post_decisions.yaml`, `opensiddur_org/ligatures.py`). `װ ױ ײ ײַ` belong to Yiddish spelling and
+  to the languages that borrow it in Hebrew letters (Esperanto, Gothic, Judeo-Italian); Hebrew and
+  Aramaic spell them as two letters, and a language written in another script has no Hebrew
+  letters. A ligature in Hebrew, Aramaic or a Latin-script language therefore means a language
+  labelled wrongly (Yiddish left `heb-Hebr` by WordPress's default, a Yiddish title, a Yiddish
+  word quoted in English) or Hebrew spelling a foreign name the Yiddish way (`װאשינגטון`). Each is
+  decided: `lang` puts the text in its language (the element it is all of, the nearest `scope`
+  element around it, or else a `tei:seg`), `spell` spells it with two letters. The converter
+  refuses a post with an undecided ligature, and a decision whose text the post no longer has.
+- **A cell marked in the language its column is a Jewish variety of** (`ita` in a Judeo-Italian
+  column, `deu` in a romanized Yiddish one) is in the column's language, as the column is
+  (`resolve_disagreement`): it carries no `xml:lang` of its own. A column whose language
+  `column_languages` decides carries that language to the cells marked as the column was.
 - **Acrostics are semantic, not typographic.** `span.acrostic` becomes
   `<tei:seg type="acrostic">`, alongside `seg type="refrain"` (`schema/JLPTEI-3.md`).
 - **Existing URNs come first.** A post that is a version of a text already in the

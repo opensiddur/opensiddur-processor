@@ -27,7 +27,11 @@ from opensiddur.importer.opensiddur_org.contributors import (
     Credit,
     Credits,
 )
-from opensiddur.importer.opensiddur_org.languages import DEFAULT_SCRIPT, ISO639_1
+from opensiddur.importer.opensiddur_org.languages import (
+    DEFAULT_SCRIPT,
+    ISO639_1,
+    JEWISH_VARIETY_OF,
+)
 from opensiddur.importer.opensiddur_org.licences import LicenceDecision
 from opensiddur.importer.opensiddur_org.parse_post import (
     Block,
@@ -246,10 +250,33 @@ def _footnote_refs(nodes: tuple[Node, ...]) -> list[FootnoteRef]:
     return found
 
 
-def _lang_attr(cell_lang: str | None, document_lang: str) -> str:
+def _lang_attr(cell_lang: str | None, document_lang: str, raw_lang: str = "") -> str:
+    """A cell's own ``xml:lang``, where it is in another language than its column. A cell
+    marked in the language its column's is a Jewish variety of (``ita`` in a Judeo-Italian
+    column, ``deu`` in a romanized Yiddish one), in no other script, is in the column's
+    language: the header that named the variety outweighs the markup, as it does for the
+    column (``resolve_disagreement``). ``raw_lang`` is the markup as written."""
+    if (
+        cell_lang
+        and JEWISH_VARIETY_OF.get(document_lang.split("-")[0])
+        == cell_lang.split("-")[0]
+        and _script_of(raw_lang) in ("", _script_of(document_lang, default=True))
+    ):
+        return ""
     if cell_lang and cell_lang != document_lang and cell_lang.split("-")[0] != "und":
         return f' xml:lang="{attr(cell_lang)}"'
     return ""
+
+
+def _script_of(lang: str, *, default: bool = False) -> str:
+    """The script subtag of ``lang``; with ``default``, its language's usual script when it
+    names none."""
+    primary, *subtags = lang.split("-")
+    script = next((s.title() for s in subtags if len(s) == 4), "")
+    if script or not default:
+        return script
+    iso639_3 = next((k for k, v in ISO639_1.items() if v == primary), primary)
+    return DEFAULT_SCRIPT.get(iso639_3, "Latn")
 
 
 def render_block(block: Block, notes: _Notes, lang_attr: str = "") -> str:
@@ -310,7 +337,7 @@ def _note(kind: str, cell: Cell, notes: _Notes, lang: str) -> str:
         if kind == "description"
         else "".join(f"<tei:p>{p}</tei:p>" for p in lines)
     )
-    return f'<tei:note type="{kind}"{_lang_attr(cell.lang, lang)}>{body}</tei:note>'
+    return f'<tei:note type="{kind}"{_lang_attr(cell.lang, lang, cell.raw_lang)}>{body}</tei:note>'
 
 
 def text_body(
@@ -350,7 +377,7 @@ def text_body(
 
     for index, row in enumerate(post.rows):
         cell = row.cells[column_index]
-        lang_attr = _lang_attr(cell.lang, column.lang)
+        lang_attr = _lang_attr(cell.lang, column.lang, cell.raw_lang)
         if index not in numbers:
             open_section(cell.blocks[0].lines if not cell.is_empty else (), lang_attr)
             continue

@@ -461,6 +461,18 @@ class TestColumnRules(unittest.TestCase):
         self.assertEqual(self.lang("Source (Aramaic)", "txb-Hebr", decisions), "arc")
         self.assertEqual(self.lang("Source (Aramaic)", "txb-Hebr"), "txb-Hebr")
 
+    def test_a_decision_reaches_the_cells_marked_as_the_column_was(self) -> None:
+        rows = [
+            [cell("txb-Hebr", "liturgy", "חד גדיא")],
+            [cell("txb-Hebr", "liturgy", "דזבין אבא")],
+            [cell("heb-Hebr", "liturgy", "שלום")],
+        ]
+        post = parse_post(
+            make_post(content=table(["Source (Aramaic)"], rows)),
+            PostDecisions(column_languages={101: {"Source (Aramaic)": "arc"}}),
+        )
+        self.assertEqual([row.cells[0].lang for row in post.rows], ["arc", "arc", "he"])
+
     def test_transliteration_naming_no_language_romanizes_the_source(self) -> None:
         rows = [[cell("heb-Hebr", "liturgy", "שלום"), cell("eng-Latn", "x", "shalom")]]
         post = parse_post(

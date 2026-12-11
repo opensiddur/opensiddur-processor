@@ -40,6 +40,7 @@ import re
 import sys
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -1027,6 +1028,104 @@ def _context_after(slot: Slot) -> str:
     return _element_text(following) + " " + (following.tail or "")
 
 
+_LINE = f"{{{TEI_NS}}}l"
+
+
+#: Elements in a line that are no part of its running text: a note, a citation.
+_NOT_RUNNING = frozenset({f"{{{TEI_NS}}}note", f"{{{TEI_NS}}}bibl"})
+
+
+def _running(node) -> bool:
+    return isinstance(node.tag, str) and node.tag not in _NOT_RUNNING
+
+
+def _line_of(slot: Slot):
+    """The verse line (``tei:l``) whose running text the string is in: not a note's, or a
+    citation's, in it."""
+    holder = slot.element if slot.attribute == "text" else slot.element.getparent()
+    for element in [holder, *holder.iterancestors()]:
+        if element.tag == _LINE:
+            return element
+        if not _running(element):
+            return None
+    return None
+
+
+def _running_text(element) -> str:
+    out = [element.text or ""]
+    for child in element:
+        if _running(child):
+            out.append(_running_text(child))
+        out.append(child.tail or "")
+    return "".join(out)
+
+
+def _line_text(line) -> str:
+    """A line's running text: a citation or a note in it is no part of the verse."""
+    return _running_text(line)
+
+
+def _adjacent_line(line, step: str):
+    """The line before or after ``line`` in its stanza, past milestones and anchors."""
+    sibling = getattr(line, step)()
+    while sibling is not None and sibling.tag != _LINE:
+        if not _transparent(sibling) and isinstance(sibling.tag, str):
+            return None
+        sibling = getattr(sibling, step)()
+    return sibling
+
+
+def _line_before(slot: Slot) -> str:
+    """The line before, when the string begins its line: a verse set in short lines
+    (``בְּקֶרֶב אֱלֹהִים`` / ``יִשְׁפֹּט``) is one run of words for an exception."""
+    line = _line_of(slot)
+    if line is None or _text_before_in(line, slot).strip():
+        return ""
+    previous = _adjacent_line(line, "getprevious")
+    return _line_text(previous) if previous is not None else ""
+
+
+def _line_after(slot: Slot) -> str:
+    """The line after, when the string ends its line."""
+    line = _line_of(slot)
+    if line is None or _text_after_in(line, slot).strip():
+        return ""
+    following = _adjacent_line(line, "getnext")
+    return _line_text(following) if following is not None else ""
+
+
+def _split_line(line, slot: Slot) -> tuple[str, str]:
+    """The line's text before and after the slot's string."""
+    before: list[str] = []
+    after: list[str] = []
+    out = before
+
+    def walk(element) -> None:
+        nonlocal out
+        if element is slot.element and slot.attribute == "text":
+            out = after
+        else:
+            out.append(element.text or "")
+        for child in element:
+            if _running(child):
+                walk(child)
+            if child is slot.element and slot.attribute == "tail":
+                out = after
+            else:
+                out.append(child.tail or "")
+
+    walk(line)
+    return "".join(before), "".join(after)
+
+
+def _text_before_in(line, slot: Slot) -> str:
+    return _split_line(line, slot)[0]
+
+
+def _text_after_in(line, slot: Slot) -> str:
+    return _split_line(line, slot)[1]
+
+
 def _joins(left: str, right: str) -> bool:
     """Whether a Hebrew word runs from the end of ``left`` into the start of ``right``:
     letters and points on both sides, or an acronym's gershayim between letters
@@ -1112,8 +1211,8 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
             string,
             previous_is_name=_previous_is_name(slot),
             exceptions=exceptions,
-            before=_context_before(slot),
-            after=_context_after(slot),
+            before=_line_before(slot) + " " + _context_before(slot),
+            after=_context_after(slot) + " " + _line_after(slot),
         )
         # A word that runs into the next or the previous element is not marked.
         joined_left = _joins(_left(slot), string)
@@ -1340,12 +1439,96 @@ def mark_divine_names_in_file(path: Path, **kwargs) -> bool:
 @dataclass(frozen=True)
 class Finding:
     #: "unmarked", "pronoun", "prefix-inside", "untyped", "part-of-word" (a mark to
-    #: unwrap) or "ligature" (a Yiddish ligature in Hebrew or Aramaic text)
+    #: unwrap), "excepted" (a mark on a word an exception says is no name: one left from
+    #: before the exception) or "ligature" (a Yiddish ligature in Hebrew or Aramaic text)
     kind: str
     text: str
     context: str
     line: int | None
     type: str | None = None
+
+
+#: The elements whose text is one run of words, for the context of a mark.
+_BLOCKS = frozenset(
+    f"{{{TEI_NS}}}{name}" for name in ("p", "lg", "ab", "head", "note", "item")
+)
+
+
+def _block_context(mark) -> tuple[str, str]:
+    """The text before and after ``mark`` in its paragraph or stanza: an exception may
+    reach across lines (``בְּקֶרֶב אֱלֹהִים`` / ``יִשְׁפֹּט``)."""
+    block = next((a for a in mark.iterancestors() if a.tag in _BLOCKS), None)
+    if block is None:
+        block = mark.getparent()
+    before: list[str] = []
+    after: list[str] = []
+    out = before
+
+    def walk(element) -> None:
+        nonlocal out
+        if element is mark:
+            out = after
+            return
+        if isinstance(element.tag, str):
+            out.append(element.text or "")
+            for child in element:
+                walk(child)
+                out.append(" " + (child.tail or ""))
+
+    walk(block)
+    return "".join(before), "".join(after)
+
+
+def _excepted(mark, exceptions: list[Pattern]) -> bool:
+    """Whether an exception (the defaults or ``exceptions``) says the marked word is no
+    name: one is near it (:func:`_excepted_nearby`), and the marker, given the text with
+    the mark taken away, does not mark it."""
+    if len(mark) or not _excepted_nearby(mark, exceptions):
+        return False
+    steps = []
+    node = mark
+    while node.getparent() is not None:
+        steps.append(node.getparent().index(node))
+        node = node.getparent()
+    twin = deepcopy(node)
+    for step in reversed(steps):
+        twin = twin[step]
+    parent, previous = twin.getparent(), twin.getprevious()
+    text = twin.text or ""
+    if previous is not None:
+        element, attribute = previous, "tail"
+    else:
+        element, attribute = parent, "text"
+    start = len(getattr(element, attribute) or "")
+    setattr(
+        element,
+        attribute,
+        (getattr(element, attribute) or "") + text + (twin.tail or ""),
+    )
+    parent.remove(twin)
+    string = getattr(element, attribute)
+    spans = spans_for(Slot(element, attribute, _language(parent)), string, exceptions)
+    return not any(s.start < start + len(text) and s.end > start for s in spans)
+
+
+def _excepted_nearby(mark, exceptions: list[Pattern]) -> bool:
+    """Whether an exception matches the marked word in the words of its whole paragraph or
+    stanza: a quick test, more generous than the marker's own context."""
+    text = "".join(mark.itertext())
+    before, after = _block_context(mark)
+    patterns = _default_exceptions() + [e for e in exceptions if not e.type]
+    words = _hyphens_split(hebrew_words(text))
+    if words:
+        if len(words) != 1 or _name_in_word(words[0], False) is None:
+            return False
+        before_words = _hyphens_split(hebrew_words(before))[-4:]
+        context = before_words + words + _hyphens_split(hebrew_words(after))[:4]
+        i = len(before_words)
+        return any(_matches_at(e, context, i - e.first) for e in patterns)
+    whole = " ".join(before.split()[-4:])
+    whole = (whole + " " if whole else "") + text
+    span = Span(len(whole) - len(text), len(whole))
+    return _english_excepted(whole + " " + " ".join(after.split()[:4]), span, patterns)
 
 
 def check(
@@ -1395,6 +1578,9 @@ def check(
                     "part-of-word", text, " ".join(context.split()), mark.sourceline
                 )
             )
+            continue
+        if _excepted(mark, exceptions):
+            findings.append(Finding("excepted", text, text, mark.sourceline))
             continue
         prefix_end, typ = _mark_corrections(mark)
         if prefix_end:

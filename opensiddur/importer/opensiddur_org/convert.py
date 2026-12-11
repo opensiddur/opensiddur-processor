@@ -57,6 +57,7 @@ from opensiddur.importer.opensiddur_org.licences import (
     LicenceDecisions,
     load_decisions,
 )
+from opensiddur.importer.opensiddur_org.ligatures import LigatureError
 from opensiddur.importer.opensiddur_org.naming import (
     Candidate,
     assign_project_ids,
@@ -77,6 +78,7 @@ from opensiddur.importer.opensiddur_org.scope import (
 )
 from opensiddur.importer.opensiddur_org.tei_builder import (
     build_project,
+    esc,
     essay_language,
     front_language,
     row_numbers,
@@ -392,13 +394,31 @@ def _write_post(
             f"post {post.post_id}: divine_name_marks names marks the post does not have: "
             + "; ".join(stale)
         )
+    ligatures = context.post_decisions.ligatures.get(post.post_id, ())
+    stale = [
+        d.text
+        for d in ligatures
+        if not any(esc(d.text) in document for *_, document in documents)
+    ]
+    if stale:
+        raise LigatureError(
+            f"post {post.post_id}: ligatures names text the post does not have: "
+            + "; ".join(stale)
+        )
+
+    def after_formatting(document: str) -> str:
+        try:
+            return mark_post_document(document, fixes, ligatures)
+        except LigatureError as e:
+            raise LigatureError(f"post {post.post_id}: {e}") from None
+
     # Every file of the post is validated in one RelaxNG run before any is written: starting
     # the validator costs more than validating a post's files.
     validate_and_write_all(
         documents,
         keep_blank_text=True,
         make_directories=True,
-        after_formatting=lambda document: mark_post_document(document, fixes),
+        after_formatting=after_formatting,
     )
     for files in built:
         prune_stale_files(project_directory / files.project_id, set(files.files))

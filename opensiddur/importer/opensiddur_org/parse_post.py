@@ -24,6 +24,7 @@ import html
 import json
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -1111,9 +1112,17 @@ def _parse_table(
     columns = []
     for index, header in enumerate(headers):
         cells = [row.cells[index] for row in rows]
-        role, lang, mismatch = _column_language(
-            header, cells, overrides.get(header, "")
-        )
+        override = overrides.get(header, "")
+        role, lang, mismatch = _column_language(header, cells, override)
+        if override:
+            # The decision is about the language the column's markup names: its cells
+            # marked so are in the decided language too.
+            marked = Counter(c.lang for c in cells if c.lang and not c.is_empty)
+            if marked:
+                markup = max(sorted(marked), key=lambda k: marked[k])
+                for cell in cells:
+                    if cell.lang == markup:
+                        cell.lang = override
         if role == "contribute" and any(not cell.is_empty for cell in cells):
             # The placeholder column is sometimes used for the original of quoted verses.
             role = "source"
