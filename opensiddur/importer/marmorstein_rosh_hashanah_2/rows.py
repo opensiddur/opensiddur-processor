@@ -83,6 +83,11 @@ def mixed_english(parent, text):
     _append(parent, text[index:])
 
 
+BATCH = "minchah_and_shabbat_teshuvah_s313_s356"
+#: The batches this stage builds, each from its production_recipe.json.
+BATCHES = (BATCH, "appendices_s357_s385")
+
+
 class Builder:
     def __init__(self, folios):
         self.folios = folios
@@ -405,8 +410,8 @@ DAY_ONE_PROJECT = "prayerbook_for_the_new_year-heidenheim-1965-he"
 def remapped(donor, spec, folios):
     """A first-day module reprinted in this volume, on this volume's pages.
 
-    ``donor`` is the first-day module as its importer writes it. ``pages`` maps
-    each first-day printed page to the scan of this volume that reprints it.
+    ``donor`` is the first-day module as its importer writes it. ``scans`` maps
+    each first-day scan to the scan of this volume that reprints it.
     Optionally the reprint gets its own ``urn`` (replacing the donor's
     throughout), one printed ``folio`` for every page break, a div ``source``,
     and ``pages_in_paragraph`` puts the div's page breaks at the start of its
@@ -416,7 +421,7 @@ def remapped(donor, spec, folios):
     """
     root = etree.fromstring(normalized_xml(donor).encode("utf-8"))
     project = PROJECTS["he"]
-    pages = {page: int(scan) for page, scan in spec["pages"].items()}
+    scans = {int(first): int(second) for first, second in spec["scans"].items()}
     header = root.find(f"{{{TEI}}}teiHeader")
     for edition in header.iter(f"{{{TEI}}}edition"):
         edition.text = edition.text.replace(
@@ -435,24 +440,26 @@ def remapped(donor, spec, folios):
             idno.text = idno.text.replace("@" + DAY_ONE_PROJECT, "@" + project)
     for scope in header.iter(f"{{{TEI}}}biblScope"):
         if scope.get("unit") == "pages":
-            for attribute in ("from", "to"):
-                if scope.get(attribute) in pages:
-                    scope.set(attribute, folios[pages[scope.get(attribute)]])
+            scope.set("from", folios[min(scans.values())])
+            scope.set("to", folios[max(scans.values())])
     for node in root.iter():
         facs = node.get("facs") or ""
         match = re.search(r"day-one.*/n(\d+)\.jpg", facs)
         if match:
-            scan = pages[str(int(match[1]) - 169)]
+            scan = scans[int(match[1]) + 1]
             node.set("facs", page_image_url(IDENTIFIER, scan - 1, size=""))
-            if node.get("n") in pages:
-                node.set("n", folios[pages[node.get("n")]])
+            if node.get("n") and folios.get(scan):
+                node.set("n", folios[scan])
+            elif node.get("n"):
+                # An unnumbered page of this volume.
+                del node.attrib["n"]
     div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
     if not any(child.tag == f"{{{TEI}}}pb" for child in div):
-        first = min(pages.values())
+        first = min(scans.values())
         pb = etree.Element(
             f"{{{TEI}}}pb",
             ed="1965",
-            n=folios[first],
+            **({"n": folios[first]} if folios.get(first) else {}),
             facs=page_image_url(IDENTIFIER, first - 1, size=""),
         )
         div.insert(0, pb)
@@ -511,24 +518,74 @@ def remapped(donor, spec, folios):
     return root
 
 
-def folios(source):
-    """Printed page of each scan of the batch, from its inventory."""
-    inventory = json.loads(
-        (source / "inventory_candidate.json").read_text(encoding="utf-8")
+#: The batch records that give printed pages pages.json leaves out.
+PAGE_RECORDS = (
+    f"batches/{BATCH}/inventory_candidate.json",
+    "batches/appendices_s357_s385/scan_evidence.json",
+)
+
+
+def folios(book):
+    """Printed page of each scan, from ``pages.json`` and the batch page records."""
+    result = {}
+    if (book / "pages.json").exists():
+        pages = json.loads((book / "pages.json").read_text(encoding="utf-8"))["pages"]
+        result = {
+            page["scan_page"]: page["printed_page"]
+            for page in pages
+            if page["printed_page"] is not None
+        }
+    for name in PAGE_RECORDS:
+        path = book / name
+        if not path.exists():
+            continue
+        records = json.loads(path.read_text(encoding="utf-8"))
+        for record in records.values() if isinstance(records, dict) else records:
+            scan, page = record["scan_page"], record["printed_page"]
+            if result.setdefault(scan, page) != page:
+                raise ValueError(f"Scan {scan}: printed page {page} or {result[scan]}")
+    return result
+
+
+def documents(source, project_directory, batches=BATCHES):
+    """(batch, path, root) for every module the recipes of ``batches`` describe."""
+    builder = Builder(folios(source))
+    result, seen, donors = [], set(), None
+    for batch in batches:
+        path = source / "batches" / batch / "production_recipe.json"
+        if not path.exists():
+            continue
+        recipe = json.loads(path.read_text(encoding="utf-8"))
+        if recipe.get("remapped_modules") and donors is None:
+            donors = first_day_modules(source, project_directory)
+        for key, (target, root) in batch_documents(
+            recipe, builder, donors, project_directory
+        ).items():
+            if key in seen:
+                raise ValueError(f"Two modules write {key}")
+            seen.add(key)
+            result.append((batch, target, root))
+    return result
+
+
+def first_day_modules(source, project_directory):
+    """The first-day Hebrew modules, as the first-day importer builds them."""
+    from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
+    from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build_documents
+
+    first_day, _, _ = build_documents(
+        source.parent / DAY_ONE, project_directory, canonical_printings=False
     )
-    return {entry["scan_page"]: entry["printed_page"] for entry in inventory}
+    return {
+        path.stem: root
+        for path, root in first_day
+        if path.parent.name == DAY_ONE_PROJECT
+    }
 
 
-BATCH = "minchah_and_shabbat_teshuvah_s313_s356"
-
-
-def documents(source, project_directory):
-    """(path, root) for every row module of the batch."""
-    batch = source / "batches" / BATCH
-    recipe = json.loads((batch / "production_recipe.json").read_text(encoding="utf-8"))
-    builder = Builder(folios(batch))
+def batch_documents(recipe, builder, donors, project_directory):
     built = {}
-    for module in recipe["row_modules"]:
+    for module in recipe.get("row_modules", []):
         for lang, project in PROJECTS.items():
             root = builder.module(json.loads(json.dumps(module)), lang)
             if root is None:
@@ -537,19 +594,6 @@ def documents(source, project_directory):
             if key in built:
                 raise ValueError(f"Two row modules write {key}")
             built[key] = (project_directory / key, root)
-    donors = {}
-    if recipe.get("remapped_modules"):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            build_documents,
-        )
-
-        first_day, _, _ = build_documents(source.parent / DAY_ONE, project_directory)
-        donors = {
-            path.stem: root
-            for path, root in first_day
-            if path.parent.name == DAY_ONE_PROJECT
-        }
     for spec in recipe.get("remapped_modules", []):
         key = f"{PROJECTS['he']}/{spec['stem']}.xml"
         if key in built:
@@ -572,7 +616,7 @@ def documents(source, project_directory):
         {key: root for key, (_, root) in built.items()},
         recipe.get("corrections", []),
     )
-    return list(built.values())
+    return built
 
 
 def nfd(xml):
@@ -617,7 +661,7 @@ def check(source, project_directory, *, show_diff=False):
     import difflib
 
     counts = {}
-    for path, root in documents(source, project_directory):
+    for batch, path, root in documents(source, project_directory):
         built = normalized_xml(root)
         if not path.exists():
             status = "missing"
@@ -626,7 +670,8 @@ def check(source, project_directory, *, show_diff=False):
             status = compare(built, committed)
             if status != "equal":
                 status = serialization_only(built, committed) or status
-        counts[status] = counts.get(status, 0) + 1
+        counts.setdefault(batch, {}).setdefault(status, 0)
+        counts[batch][status] += 1
         if status != "equal":
             print(f"{status}\t{path.relative_to(project_directory)}")
             if show_diff and status != "missing":
@@ -658,11 +703,15 @@ def main(argv=None):
     source = args.source_root / BOOK
     if args.check:
         counts = check(source, args.project_directory, show_diff=args.diff)
-        print(BATCH, counts)
-        return 0 if set(counts) == {"equal"} else 1
+        for batch, statuses in counts.items():
+            print(batch, statuses)
+        return 0 if all(set(s) == {"equal"} for s in counts.values()) else 1
     try:
         written = write_documents(
-            documents(source, args.project_directory),
+            [
+                (path, root)
+                for _, path, root in documents(source, args.project_directory)
+            ],
             validator=validate,
             overwrite=args.overwrite,
         )

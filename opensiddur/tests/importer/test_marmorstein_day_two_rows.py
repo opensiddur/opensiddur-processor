@@ -284,7 +284,7 @@ class RemapTests(unittest.TestCase):
         spec = {
             "stem": "reprint",
             "donor": "x",
-            "pages": {"153": 11},
+            "scans": {"323": 11},
             "urn": URN + "_reprint",
             "readings": [{"first_day": "עֵינֵי", "printed": "עֵֽינֵי"}],
         }
@@ -311,7 +311,7 @@ class RemapTests(unittest.TestCase):
         spec = {
             "stem": "reprint",
             "donor": "x",
-            "pages": {"153": 11},
+            "scans": {"323": 11},
             "readings": [{"first_day": "פּוֹתֵחַ", "printed": "x"}],
         }
         with self.assertRaisesRegex(ValueError, "must occur once"):
@@ -365,7 +365,7 @@ class CheckTests(unittest.TestCase):
                 json.dumps(recipe), encoding="utf-8"
             )
             projects = Path(directory) / "project"
-            [(path, root)] = rows.documents(source / BOOK, projects)
+            [(_, path, root)] = rows.documents(source / BOOK, projects)
             self.assertEqual(root.find(".//t:choice/t:corr", NS).text, "דג")
             arguments = [
                 "--source-root",
