@@ -881,6 +881,29 @@ class TestCheck(unittest.TestCase):
             self.assertIn("siddur-x", out.getvalue())
             self.assertNotIn("tanakh-x", out.getvalue())
 
+        # A directory above the ones named, such as a checkout's own folder, does not count.
+        with tempfile.TemporaryDirectory(prefix="tanakh-") as tmp:
+            (Path(tmp) / "siddur-x").mkdir()
+            (Path(tmp) / "siddur-x" / "a.xml").write_bytes(source)
+            with (
+                mock.patch(
+                    "opensiddur.importer.util.divine_names.verse_exceptions",
+                    return_value=verses,
+                ),
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()),
+            ):
+                self.assertEqual(
+                    main(
+                        [
+                            str(Path(tmp) / "siddur-x"),
+                            "--scripture-projects",
+                            "tanakh-*",
+                        ]
+                    ),
+                    1,
+                )
+
 
 VERSE = "urn:x-opensiddur:text:bible:book/1/"
 

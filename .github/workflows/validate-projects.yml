@@ -271,7 +271,9 @@ jobs:
       # lists names a changed project leaves unmarked, pronouns and Yiddish ligatures it marks
       # wrongly. The Tanakh projects are checked with the reviewed verse decisions
       # (divine_names_verses.yaml), as their importers mark them; liturgy follows its own
-      # translation, so it gets none. Affected projects only; a workflow_dispatch checks all.
+      # translation, so it gets none. The projects whose XML the PR changes; like the URN
+      # references step, all of them when it changes none (a workflow_dispatch, or a PR that
+      # only changes settings or deletes projects).
       - name: Validate divine names
         id: divine_names
         if: always()

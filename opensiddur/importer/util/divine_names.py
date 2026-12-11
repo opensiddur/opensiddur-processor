@@ -1858,9 +1858,17 @@ def main(argv: list[str] | None = None) -> int:
     def exceptions_for(path: Path) -> dict[str, list[Pattern]] | None:
         if args.scripture or by_verse is None:
             return by_verse
+        # The directories from the one named on the command line down to the file, or
+        # the file's own directory: never the ones above them (a checkout's own folder).
+        for root in args.paths:
+            if root.is_dir() and path.is_relative_to(root):
+                parts = (root.name, *path.relative_to(root).parent.parts)
+                break
+        else:
+            parts = (path.parent.name,)
         if any(
             fnmatch.fnmatchcase(part, pattern)
-            for part in path.parent.parts
+            for part in parts
             for pattern in args.scripture_projects
         ):
             return by_verse
