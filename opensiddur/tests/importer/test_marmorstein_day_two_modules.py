@@ -535,6 +535,11 @@ class CheckTests(unittest.TestCase):
                 "--check",
             ]
             self.assertEqual(modules.main(arguments), 0)
+            self.path.write_text(
+                self.built.replace("גד", "<j:divineName>גד</j:divineName>"),
+                encoding="utf-8",
+            )
+            self.assertEqual(modules.main(arguments), 1)
             self.path.write_text(self.built.replace("גד", "דג"), encoding="utf-8")
             self.assertEqual(modules.main(arguments), 1)
 

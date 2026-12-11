@@ -584,6 +584,26 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(result, [same, new])
             self.assertTrue(new.exists())
 
+    def test_overwrite_leaves_equivalent_files_and_replaces_changed_ones(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            equivalent = root / "equivalent.xml"
+            equivalent_text = "<?xml version='1.0' encoding='UTF-8'?>\n" + (
+                a.normalized_xml(self.parent())
+            )
+            equivalent.write_text(equivalent_text, encoding="utf-8")
+            changed = root / "changed.xml"
+            changed.write_text("<tei:TEI xmlns:tei='x'/>", encoding="utf-8")
+            result = a.write_documents(
+                [(equivalent, self.parent()), (changed, self.parent())],
+                validator=Mock(return_value=(True, [])),
+            )
+            self.assertEqual(result, [equivalent, changed])
+            self.assertEqual(equivalent.read_text(encoding="utf-8"), equivalent_text)
+            self.assertEqual(
+                changed.read_text(encoding="utf-8"), a.normalized_xml(self.parent())
+            )
+
     def test_writes_validated_set_and_removes_only_explicit_obsolete_files(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

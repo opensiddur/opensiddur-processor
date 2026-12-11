@@ -430,8 +430,9 @@ def write_documents(
     """Validate the complete generated set before writing or removing any files.
 
     With ``overwrite=False``, refuse (writing nothing) when the set would change or remove
-    an existing file, and leave files that are already equivalent as they are: see
-    :func:`refuse_changes`. ``normalize_unicode`` is passed to :func:`normalized_xml`;
+    an existing file: see :func:`refuse_changes`. Either way, a file that is already
+    equivalent (differing only in serialization) is left as it is, so that an overwrite
+    changes only the files whose content changes. ``normalize_unicode`` is passed to :func:`normalized_xml`;
     it may also be a function of the path, for a set whose documents differ.
     """
     prepared = []
@@ -455,6 +456,8 @@ def write_documents(
                 path.write_text(xml, encoding="utf-8")
         return written
     for path, xml in prepared:
+        if path.exists() and _same(path.read_text(encoding="utf-8"), xml):
+            continue
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(xml, encoding="utf-8")
     for path in obsolete_paths:
