@@ -39,6 +39,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import feature_struct
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
+    J,
     WouldChangeExisting,
     apply_corrections,
     element,
@@ -407,7 +408,7 @@ class Builder:
 DAY_ONE_PROJECT = "prayerbook_for_the_new_year-heidenheim-1965-he"
 
 
-def remapped(donor, spec, folios):
+def remapped(donor, spec, folios, reprinted=frozenset()):
     """A first-day module reprinted in this volume, on this volume's pages.
 
     ``donor`` is the first-day module as its importer writes it. ``scans`` maps
@@ -417,7 +418,8 @@ def remapped(donor, spec, folios):
     and ``pages_in_paragraph`` puts the div's page breaks at the start of its
     first paragraph. ``readings`` are where this printing differs from the
     first day's: each ``first_day`` text (NFKD) is replaced by the ``printed``
-    one, and must occur once.
+    one, and must occur once. A transclusion pinned to a first-day module that
+    this volume also reprints (``reprinted``: their URNs) points at the reprint.
     """
     root = etree.fromstring(normalized_xml(donor).encode("utf-8"))
     project = PROJECTS["he"]
@@ -502,6 +504,13 @@ def remapped(donor, spec, folios):
             breaks[-1].tail, paragraph.text = paragraph.text, None
             for index, pb in enumerate(breaks):
                 paragraph.insert(index, pb)
+    for node in root.iter(f"{{{J}}}transclude"):
+        for key in ("target", "targetEnd"):
+            urn, at, pinned = (node.get(key) or "").partition("@")
+            if pinned == DAY_ONE_PROJECT and any(
+                urn == other or urn.startswith(other + "/") for other in reprinted
+            ):
+                node.set(key, urn + at + project)
     for reading in spec.get("readings", []):
         before, after = (
             unicodedata.normalize("NFKD", reading[key])
@@ -575,9 +584,7 @@ def first_day_modules(source, project_directory):
     from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
     from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build_documents
 
-    first_day, _, _ = build_documents(
-        source.parent / DAY_ONE, project_directory, canonical_printings=False
-    )
+    first_day, _, _ = build_documents(source.parent / DAY_ONE, project_directory)
     return {
         path.stem: root
         for path, root in first_day
@@ -596,13 +603,19 @@ def batch_documents(recipe, builder, donors, project_directory):
             if key in built:
                 raise ValueError(f"Two row modules write {key}")
             built[key] = (project_directory / key, root)
+    reprinted = frozenset(
+        div.get("corresp")
+        for spec in recipe.get("remapped_modules", [])
+        for div in donors[spec["donor"]].iter(f"{{{TEI}}}div")
+        if div.get("corresp")
+    )
     for spec in recipe.get("remapped_modules", []):
         key = f"{PROJECTS['he']}/{spec['stem']}.xml"
         if key in built:
             raise ValueError(f"Two modules write {key}")
         built[key] = (
             project_directory / key,
-            remapped(donors[spec["donor"]], spec, builder.folios),
+            remapped(donors[spec["donor"]], spec, builder.folios, reprinted),
         )
     for module in recipe.get("block_modules", []):
         key = f"{PROJECTS['he']}/{module['stem']}.xml"
