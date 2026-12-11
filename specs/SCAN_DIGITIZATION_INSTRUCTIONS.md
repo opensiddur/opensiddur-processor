@@ -410,10 +410,14 @@ specification and source records retain their detailed evidence and exceptions.
   shofar, the printed Shehecheyanu rule depends on whether the first day was
   Shabbat. In the Musaf repetition, preserve the complementary Sunday
   Ansikhah Malki and non-Sunday Ahallelah Elohai tracks.
-- Day Two's standalone expanded appendices select Daily Psalms by Hebrew weekday
-  and gate priestly material and study Kaddish by their respective practice and
-  quorum. Do not append those supplements automatically to previously accepted
-  services. In the final Kaddish, the study insertion comes after the opening
+- Both days' appendices are printed by the documentary books, with their
+  conditions in place: each Daily Psalm sits in a Hebrew-weekday conditional
+  whose rubric is the printed Yiddish day heading, and its printed
+  "היום … שבו הלויים היו אומרים במקדש" line is text (the canonical
+  `chol/shacharit/psalms/<day>/intro` or `shabbat/musaf/shir_shel_yom/introduction`),
+  not a note. The priestly order is gated by quorum and the birkat-kohanim
+  practice, and the Kaddish by quorum. Do not append those supplements
+  automatically to previously accepted services. In the final Kaddish, the study insertion comes after the opening
   and before Yehe Shelama and Oseh Shalom. Its English instruction belongs to
   the Hebrew documentary witness, not to a facing English translation.
 - For this edition, normalize the printed two-dot verse ending to ASCII `:` in
