@@ -3047,6 +3047,19 @@ class SubdivisionTest(unittest.TestCase):
         self.assertEqual(following.get("facs"), first[0].get("facs"))
         self.assertEqual(len(div.findall(f".//{T}pb")), 2)
 
+    def test_page_marker_at_a_new_page_also_follows_the_milestone(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+
+        unit = self.unit()
+        unit["languages"]["he"][2]["fragments"][0]["scan"] = "s3"
+        div = unit_document(unit, "he").find(f".//{T}body/{T}div")
+        second = div.findall(f"{T}div")[1]
+        milestone = second.find(f".//{T}milestone[@corresp='{BASE}example/close']")
+        following = milestone.getnext()
+        self.assertEqual(following.tag, T + "pb")
+        self.assertTrue(following.get("facs").endswith("n2.jpg"))
+        self.assertEqual(len(second.findall(f".//{T}pb")), 1)
+
     def test_subdivision_cannot_begin_inside_a_condition_scope(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
@@ -3066,7 +3079,10 @@ class RoundTripCheckTest(unittest.TestCase):
     def test_reports_each_status_and_writes_nothing(self):
         from opensiddur.importer.marmorstein_rosh_hashanah_1 import build as module
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            tempfile.TemporaryDirectory() as sources,
+        ):
             projects = Path(tmp) / "project"
             (projects / "p").mkdir(parents=True)
             document = '<TEI xmlns="http://www.tei-c.org/ns/1.0"><text/></TEI>'
@@ -3080,6 +3096,10 @@ class RoundTripCheckTest(unittest.TestCase):
                 encoding="utf-8",
             )
             (projects / "p" / "stale.xml").write_text(document, encoding="utf-8")
+            # The manifest lives with the sources, outside the projects.
+            manifest = Path(sources) / "book" / "homes.json"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text("[]\n", encoding="utf-8")
             settings = Path(tmp) / "settings" / "p" / "v.yaml"
             settings.parent.mkdir(parents=True)
             settings.write_text("a: 1\n", encoding="utf-8")
@@ -3091,7 +3111,7 @@ class RoundTripCheckTest(unittest.TestCase):
                     (projects / "p" / "new.xml", root),
                 ],
                 [projects / "p" / "stale.xml", projects / "p" / "gone.xml"],
-                [(settings, "a: 2\n")],
+                [(manifest, '["p/x.xml"]\n'), (settings, "a: 2\n")],
             )
             before = {
                 path: path.read_text(encoding="utf-8")
@@ -3109,8 +3129,9 @@ class RoundTripCheckTest(unittest.TestCase):
                 if path.is_file()
             }
         self.assertEqual(
-            counts, {"equal": 1, "differs": 2, "missing": 1, "obsolete": 1}
+            counts, {"equal": 1, "differs": 3, "missing": 1, "obsolete": 1}
         )
         self.assertEqual(before, after)
         self.assertIn("project/p/changed.xml", out.getvalue())
         self.assertIn("settings/p/v.yaml", out.getvalue())
+        self.assertIn("homes.json", out.getvalue())

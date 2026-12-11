@@ -845,16 +845,7 @@ def unit_document(
             # of the part takes.
             marker = index == 0 and segment.get("page_marker", False)
             pending_marker = None
-            if marker and fragment["scan"] == current_page:
-                pending_marker = {
-                    "ed": "1965",
-                    "facs": page_image_url(
-                        identifier, int(fragment["scan"][1:]) - 1, size=""
-                    ),
-                }
-                if fragment.get("printed_page") is not None:
-                    pending_marker["n"] = fragment["printed_page"]
-            elif fragment["scan"] != current_page:
+            if marker or fragment["scan"] != current_page:
                 attributes = {
                     "ed": "1965",
                     "facs": page_image_url(
@@ -863,14 +854,18 @@ def unit_document(
                 }
                 if fragment.get("printed_page") is not None:
                     attributes["n"] = fragment["printed_page"]
-                if index and fragments[index - 1].get("join_next"):
-                    attributes["break"] = "no"
-                if fragment.get("page_start", True) or marker:
-                    element(
-                        source_span if source_span is not None else paragraph,
-                        "pb",
-                        **attributes,
-                    )
+                if marker:
+                    # Whether or not its page begins here.
+                    pending_marker = attributes
+                else:
+                    if index and fragments[index - 1].get("join_next"):
+                        attributes["break"] = "no"
+                    if fragment.get("page_start", True):
+                        element(
+                            source_span if source_span is not None else paragraph,
+                            "pb",
+                            **attributes,
+                        )
                 current_page = fragment["scan"]
             if index == 0 and segment.get("edition_label"):
                 close_references()
@@ -2317,7 +2312,14 @@ def check(source, project_directory, *, show_diff=False):
         counts[status] = counts.get(status, 0) + 1
         if status == "equal":
             return
-        print(f"{status}\t{path.relative_to(project_directory.parent)}")
+        # Files outside the projects (the canonical-homes manifest is in the
+        # sources) print in full.
+        shown = (
+            path.relative_to(project_directory.parent)
+            if path.is_relative_to(project_directory.parent)
+            else path
+        )
+        print(f"{status}\t{shown}")
         if show_diff and built is not None and committed is not None:
             print(
                 "".join(
