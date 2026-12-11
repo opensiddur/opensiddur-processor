@@ -46,9 +46,8 @@ only `remapped_modules`: each appendix module is the first-day module as the
 first-day importer builds it now. A correction to a first-day appendix module
 therefore reaches this volume when the stage is run again. A transclusion pinned to
 a URN that a reprinted module defines points at the reprint; one pinned to a
-first-day canonical printing stays pinned there. Three appendix modules are not yet
-reprinted and stay as committed: `kaddish_yatom` (the first-day importer does not
-yet build the committed first-day module) and `kohanim_appendix_modim` and
+first-day canonical printing stays pinned there. Two appendix modules are not yet
+reprinted and stay as committed: `kohanim_appendix_modim` and
 `kohanim_appendix_yehi_ratzon`, whose day-two pages would otherwise be marked only in
 first-day canonical printings.
 
@@ -95,9 +94,9 @@ the morning printing to night excerpts). Every stage refuses, writing nothing,
 when it would change or remove an existing file, so that a change to the committed
 projects is always a deliberate `--overwrite`. Files that are already equivalent
 XML (differing only in the declaration, attribute order or indentation) are left
-exactly as they are. The `evening` stage refuses at the first day's
-`kaddish_yatom.xml`, which it marks as a dependency: the first-day importer does
-not build that file as committed (issue #390).
+exactly as they are. No stage writes a first-day file: the first-day texts the
+second night uses without printing them (Yigdal, the Kaddish) get their page
+markers from the first-day importer's recipe.
 
 Use explicit roots for the coordinated standalone source/project worktrees:
 

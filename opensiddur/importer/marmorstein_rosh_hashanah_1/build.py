@@ -22,6 +22,7 @@ from opensiddur.importer.scan.authoring import (
     append_words,
     element,
     mixed_words,
+    normalized_xml,
     write_documents,
 )
 from opensiddur.importer.scan.navigation import append_instruction
@@ -578,7 +579,34 @@ def unit_document(
             current_chapter = None
 
     segment_condition_scopes = []
+    # The module's own division. A segment can open a subdivision of it, for a
+    # part that another text transcludes by its own identity.
+    module_div = div
     for segment_index, segment in enumerate(unit["languages"][lang]):
+        if "division" in segment:
+            if segment_condition_scopes:
+                raise ValueError("A subdivision cannot begin inside a condition scope")
+            if paragraph is not None:
+                close_references()
+            corresp = segment["division"].get("corresp")
+            div = element(
+                module_div, "div", **({"corresp": corresp} if corresp else {})
+            )
+            paragraph = current_paragraph = None
+            line_group = None
+            if segment["division"].get("opening_page"):
+                # Its page, for a text that transcludes the subdivision alone.
+                first = segment["fragments"][0]
+                attributes = {
+                    "ed": "1965",
+                    "facs": page_image_url(
+                        identifier, int(first["scan"][1:]) - 1, size=""
+                    ),
+                }
+                if first.get("printed_page") is not None:
+                    attributes["n"] = first["printed_page"]
+                element(div, "pb", **attributes)
+                current_page = first["scan"]
         if segment.get("canonical") and len(segment["fragments"]) > 1:
             # A checked paginated occurrence keeps its page events through
             # external compilation; inline compilation intentionally extracts words.
@@ -811,7 +839,22 @@ def unit_document(
                     if text_language != lang:
                         paragraph.set(XML + "lang", text_language)
                     current_paragraph = fragment["line"]
-            if fragment["scan"] != current_page:
+            # A page marker repeats the current page at a part that another text
+            # transcludes alone, so that the part carries its page. It is written
+            # after the part's reference milestone, inside the range a transclusion
+            # of the part takes.
+            marker = index == 0 and segment.get("page_marker", False)
+            pending_marker = None
+            if marker and fragment["scan"] == current_page:
+                pending_marker = {
+                    "ed": "1965",
+                    "facs": page_image_url(
+                        identifier, int(fragment["scan"][1:]) - 1, size=""
+                    ),
+                }
+                if fragment.get("printed_page") is not None:
+                    pending_marker["n"] = fragment["printed_page"]
+            elif fragment["scan"] != current_page:
                 attributes = {
                     "ed": "1965",
                     "facs": page_image_url(
@@ -822,7 +865,7 @@ def unit_document(
                     attributes["n"] = fragment["printed_page"]
                 if index and fragments[index - 1].get("join_next"):
                     attributes["break"] = "no"
-                if fragment.get("page_start", True):
+                if fragment.get("page_start", True) or marker:
                     element(
                         source_span if source_span is not None else paragraph,
                         "pb",
@@ -938,6 +981,8 @@ def unit_document(
                 )
                 active_reference = reference_unit
                 active_reference_urn = urn
+            if pending_marker:
+                element(paragraph, "pb", **pending_marker)
             if index == 0 and segment.get("edition_label_in_reference"):
                 if not segment.get("edition_label") or not segment.get("corresp"):
                     raise ValueError(
@@ -1306,6 +1351,7 @@ def unit_document(
         close_references()
     if unit.get("text_corresp"):
         element(paragraph, "milestone", unit="prayer-part")
+    div = module_div
     if conditions:
         element(div, "j:endConditional", target="#" + unit["stem"] + "_condition")
     if wording:
@@ -1536,7 +1582,7 @@ def add_front(root, pages, *, expanded=False):
         element(
             title,
             "note",
-            "An editorial arrangement of the reviewed Heidenheim–Marmorstein passages. Digitization remains in progress.",
+            "An editorial arrangement of the reviewed Heidenheim–Marmorstein passages.",
             type="description",
         )
         element(front, "j:endConditional", target="#expanded_editorial_front")
@@ -1860,21 +1906,30 @@ def build_documents(source, project_directory):
     if problems:
         raise ValueError("URN registry cannot be loaded cleanly")
     for unit in readings["units"]:
-        identities = [unit["urn"]] + [
-            s[key]
-            for segments in unit["languages"].values()
-            for s in segments
-            for key in (
-                "corresp",
-                "source",
-                "source_reference",
-                "source_reference_corresp",
-                "chapter_corresp",
-                "transclude",
-                "repeat",
-            )
-            if s.get(key)
-        ]
+        identities = (
+            [unit["urn"]]
+            + [
+                s[key]
+                for segments in unit["languages"].values()
+                for s in segments
+                for key in (
+                    "corresp",
+                    "source",
+                    "source_reference",
+                    "source_reference_corresp",
+                    "chapter_corresp",
+                    "transclude",
+                    "repeat",
+                )
+                if s.get(key)
+            ]
+            + [
+                s["division"]["corresp"]
+                for segments in unit["languages"].values()
+                for s in segments
+                if s.get("division", {}).get("corresp")
+            ]
+        )
         for segments in unit["languages"].values():
             for segment in segments:
                 identities.extend(
@@ -2146,7 +2201,9 @@ def build_documents(source, project_directory):
     return documents, readings, obsolete
 
 
-def build(source, project_directory):
+def plan(source, project_directory):
+    """What the build writes, without writing it: the generated (path, root)
+    documents, the files it removes, and the other (path, text) files."""
     documents, readings, obsolete = build_documents(source, project_directory)
     paths_to_write = [path for path, _ in documents]
     home_manifest = source / "canonical_homes_manifest.json"
@@ -2178,8 +2235,7 @@ def build(source, project_directory):
         candidate = project_directory / path
         if candidate not in paths_to_write:
             obsolete.append(candidate)
-    paths = write_documents(documents, validator=validate, obsolete_paths=obsolete)
-    write_if_changed(home_manifest, json.dumps(current_homes, indent=2) + "\n")
+    files = [(home_manifest, json.dumps(current_homes, indent=2) + "\n")]
     settings_directory = project_directory.parent / "settings"
     for project, variant, parallel in [
         (PROJECTS["he"], "documentary", False),
@@ -2219,20 +2275,102 @@ def build(source, project_directory):
                     # Hebrew dependencies precede translations even when a
                     # future English witness acquires the same prayer URN.
                     settings["priority"][kind].insert(-1, dependency["project"])
-        destination = settings_directory / project / (variant + ".yaml")
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        write_if_changed(
-            destination, yaml.safe_dump(settings, allow_unicode=True, sort_keys=False)
+        files.append(
+            (
+                settings_directory / project / (variant + ".yaml"),
+                yaml.safe_dump(settings, allow_unicode=True, sort_keys=False),
+            )
         )
+    return documents, obsolete, files
+
+
+def build(source, project_directory):
+    documents, obsolete, files = plan(source, project_directory)
+    paths = write_documents(documents, validator=validate, obsolete_paths=obsolete)
+    for path, text in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_if_changed(path, text)
     print(f"{len(paths)} validated JLPTEI files")
     return paths
+
+
+def canonical(xml):
+    """C14N of serialized XML, ignoring whitespace-only text between elements."""
+    parser = etree.XMLParser(remove_blank_text=True)
+    root = etree.fromstring(xml.encode("utf-8"), parser)
+    return etree.tostring(root, method="c14n2").decode("utf-8")
+
+
+def check(source, project_directory, *, show_diff=False):
+    """Compare what the build would write with the committed files; write nothing.
+
+    Every committed file must be exactly what the recipe makes, so that a
+    correction made only in the projects shows up here instead of being lost at
+    the next build. Returns the count of each status.
+    """
+    import difflib
+
+    documents, obsolete, files = plan(source, project_directory)
+    counts = {}
+
+    def report(status, path, built=None, committed=None):
+        counts[status] = counts.get(status, 0) + 1
+        if status == "equal":
+            return
+        print(f"{status}\t{path.relative_to(project_directory.parent)}")
+        if show_diff and built is not None and committed is not None:
+            print(
+                "".join(
+                    difflib.unified_diff(
+                        committed.splitlines(keepends=True),
+                        built.splitlines(keepends=True),
+                        "committed",
+                        "built",
+                        n=1,
+                    )
+                )
+            )
+
+    for path, root in documents:
+        built = normalized_xml(root)
+        if not path.exists():
+            report("missing", path)
+            continue
+        committed = path.read_text(encoding="utf-8")
+        same = canonical(built) == canonical(committed)
+        report("equal" if same else "differs", path, built, committed)
+    for path in obsolete:
+        if path.exists():
+            report("obsolete", path)
+    for path, text in files:
+        if not path.exists():
+            report("missing", path)
+            continue
+        committed = path.read_text(encoding="utf-8")
+        report("equal" if committed == text else "differs", path, text, committed)
+    return counts
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="compare what the build would write with the committed files and write "
+        "nothing; exit 1 if any differs",
+    )
+    parser.add_argument("--diff", action="store_true", help="with --check, show diffs")
     args = parser.parse_args(argv)
+    if args.diff and not args.check:
+        parser.error("--diff needs --check")
+    if args.check:
+        counts = check(
+            args.source_root / BOOK, args.project_directory, show_diff=args.diff
+        )
+        print(counts)
+        return 0 if set(counts) <= {"equal"} else 1
     build(args.source_root / BOOK, args.project_directory)
     return 0
 

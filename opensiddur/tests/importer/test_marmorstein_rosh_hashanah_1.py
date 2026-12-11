@@ -2979,3 +2979,138 @@ class DocumentaryTransclusionTest(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "differs from its witness"):
             validate_documentary_transclusions(self.readings("א ב ד"))
+
+
+class SubdivisionTest(unittest.TestCase):
+    """A module's subdivisions and the page markers its transcluded parts carry."""
+
+    def unit(self):
+        return {
+            "stem": "example",
+            "urn": BASE + "example",
+            "title": {"he": "Example"},
+            "languages": {
+                "he": [
+                    {
+                        "paragraph": 1,
+                        "division": {
+                            "corresp": BASE + "example/opening",
+                            "opening_page": True,
+                        },
+                        "fragments": [
+                            {"scan": "s2", "text": "First", "page_start": False}
+                        ],
+                    },
+                    {
+                        "paragraph": 2,
+                        "fragments": [
+                            {"scan": "s2", "text": "Second", "page_start": False}
+                        ],
+                    },
+                    {
+                        "paragraph": 3,
+                        "division": {},
+                        "corresp": BASE + "example/close",
+                        "page_marker": True,
+                        "fragments": [
+                            {"scan": "s2", "text": "Third", "page_start": False}
+                        ],
+                    },
+                ]
+            },
+        }
+
+    def test_segments_open_subdivisions_of_the_module(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+
+        div = unit_document(self.unit(), "he").find(f".//{T}body/{T}div")
+        first, second = div.findall(f"{T}div")
+        self.assertEqual(first.get("corresp"), BASE + "example/opening")
+        self.assertEqual(
+            ["".join(p.itertext()).strip() for p in first.findall(f"{T}p")],
+            ["First", "Second"],
+        )
+        self.assertIsNone(second.get("corresp"))
+        self.assertEqual("".join(second.find(f"{T}p").itertext()).strip(), "Third")
+
+    def test_opening_page_and_page_marker_fall_inside_what_a_part_transcludes(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+
+        div = unit_document(self.unit(), "he").find(f".//{T}body/{T}div")
+        first, second = div.findall(f"{T}div")
+        # The subdivision's own first child, though the page began earlier.
+        self.assertEqual(first[0].tag, T + "pb")
+        # After the part's milestone, at the start of its words.
+        milestone = second.find(f".//{T}milestone[@corresp='{BASE}example/close']")
+        following = milestone.getnext()
+        self.assertEqual(following.tag, T + "pb")
+        self.assertEqual(following.get("facs"), first[0].get("facs"))
+        self.assertEqual(len(div.findall(f".//{T}pb")), 2)
+
+    def test_subdivision_cannot_begin_inside_a_condition_scope(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+
+        unit = self.unit()
+        segments = unit["languages"]["he"]
+        segments[1]["conditions"] = [
+            {"type": "opensiddur:variant", "features": {"urn:x-test:c": True}}
+        ]
+        segments[1]["condition_end_corresp"] = BASE + "example/close"
+        with self.assertRaisesRegex(ValueError, "subdivision"):
+            unit_document(unit, "he")
+
+
+class RoundTripCheckTest(unittest.TestCase):
+    """`--check` reports every committed file the recipe would not write as it is."""
+
+    def test_reports_each_status_and_writes_nothing(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1 import build as module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            projects = Path(tmp) / "project"
+            (projects / "p").mkdir(parents=True)
+            document = '<TEI xmlns="http://www.tei-c.org/ns/1.0"><text/></TEI>'
+            (projects / "p" / "same.xml").write_text(
+                '<?xml version="1.0"?>\n<TEI xmlns="http://www.tei-c.org/ns/1.0">\n'
+                "  <text/>\n</TEI>\n",
+                encoding="utf-8",
+            )
+            (projects / "p" / "changed.xml").write_text(
+                '<TEI xmlns="http://www.tei-c.org/ns/1.0"><front/></TEI>',
+                encoding="utf-8",
+            )
+            (projects / "p" / "stale.xml").write_text(document, encoding="utf-8")
+            settings = Path(tmp) / "settings" / "p" / "v.yaml"
+            settings.parent.mkdir(parents=True)
+            settings.write_text("a: 1\n", encoding="utf-8")
+            root = etree.fromstring(document)
+            plan = (
+                [
+                    (projects / "p" / "same.xml", root),
+                    (projects / "p" / "changed.xml", root),
+                    (projects / "p" / "new.xml", root),
+                ],
+                [projects / "p" / "stale.xml", projects / "p" / "gone.xml"],
+                [(settings, "a: 2\n")],
+            )
+            before = {
+                path: path.read_text(encoding="utf-8")
+                for path in Path(tmp).rglob("*")
+                if path.is_file()
+            }
+            with (
+                patch.object(module, "plan", return_value=plan),
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
+                counts = module.check(Path(tmp) / "source", projects)
+            after = {
+                path: path.read_text(encoding="utf-8")
+                for path in Path(tmp).rglob("*")
+                if path.is_file()
+            }
+        self.assertEqual(
+            counts, {"equal": 1, "differs": 2, "missing": 1, "obsolete": 1}
+        )
+        self.assertEqual(before, after)
+        self.assertIn("project/p/changed.xml", out.getvalue())
+        self.assertIn("settings/p/v.yaml", out.getvalue())
