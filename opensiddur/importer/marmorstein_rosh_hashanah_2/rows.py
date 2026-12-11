@@ -221,6 +221,11 @@ class Builder:
             standoff = etree.Element(f"{{{TEI}}}standOff", type="notes")
             root.insert(1, standoff)
             for citation in citations:
+                if "target" not in citation:
+                    raise ValueError(
+                        f"{module['stem']}: citation {citation['cite']!r} has no "
+                        "quotation after it"
+                    )
                 note = element(standoff, "note", type="citation")
                 note.set("target", citation.pop("target"))
                 paragraph = element(note, "p")
@@ -344,6 +349,8 @@ class Builder:
         citations = []
         for block in module["blocks"]:
             if "row" in block:
+                if any("cite" in item for item in block["row"]):
+                    raise ValueError(f"{module['stem']}: cite a reading, not a row")
                 self.row(div, urn, None, block["row"], [])
             elif "condition" in block:
                 conditional = element(div, "j:conditional")
@@ -464,12 +471,35 @@ def remapped(donor, spec, folios):
             if scope.get("unit") == "pages":
                 scope.set("from", spec["folio"])
                 scope.set("to", spec["folio"])
+    if spec.get("urn"):
+        old = div.get("corresp")
+
+        def renamed(value):
+            for prefix in ("", "#"):
+                if value == prefix + old or value.startswith(prefix + old + "/"):
+                    return prefix + spec["urn"] + value[len(prefix + old) :]
+            return value
+
+        for node in root.iter():
+            for key, value in node.items():
+                node.set(key, renamed(value))
+        for idno in header.iter(f"{{{TEI}}}idno"):
+            if idno.get("type") == "urn" and idno.text.startswith(old + "@"):
+                idno.text = spec["urn"] + idno.text[len(old) :]
     if spec.get("source"):
         div.set("source", spec["source"])
     if spec.get("pages_in_paragraph"):
         paragraph = div.find(f".//{{{TEI}}}p")
-        for pb in [child for child in div if child.tag == f"{{{TEI}}}pb"]:
-            paragraph.insert(0, pb)
+        breaks = [child for child in div if child.tag == f"{{{TEI}}}pb"]
+        for pb in breaks:
+            if pb.tail and pb.tail.strip():
+                raise ValueError(f"{spec['stem']}: text after a div page break")
+            div.remove(pb)
+            pb.tail = None
+        if breaks:
+            breaks[-1].tail, paragraph.text = paragraph.text, None
+            for index, pb in enumerate(breaks):
+                paragraph.insert(index, pb)
     for reading in spec.get("readings", []):
         before, after = (
             unicodedata.normalize("NFKD", reading[key])
@@ -485,14 +515,6 @@ def remapped(donor, spec, folios):
             raise ValueError(f"{spec['stem']}: reading {before!r} must occur once")
         node, attribute = places[0]
         setattr(node, attribute, getattr(node, attribute).replace(before, after))
-    if spec.get("urn"):
-        old = div.get("corresp")
-        for node in root.iter():
-            for key, value in node.items():
-                if old in value:
-                    node.set(key, value.replace(old, spec["urn"]))
-            if node.text and old in node.text:
-                node.text = node.text.replace(old, spec["urn"])
     return root
 
 
@@ -597,6 +619,10 @@ def batch_documents(recipe, builder, donors, project_directory):
     return built
 
 
+def nfd(xml):
+    return unicodedata.normalize("NFD", xml)
+
+
 def nfkd(xml):
     return "\u00a0".join(
         unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
@@ -606,9 +632,11 @@ def nfkd(xml):
 def _without_blank_text(xml):
     root = etree.fromstring(xml.encode("utf-8"))
     for node in root.iter():
-        if node.text is not None and not node.text.strip() and len(node):
+        # Indentation only: whitespace with a line break. A single space between
+        # words is text.
+        if node.text and "\n" in node.text and not node.text.strip() and len(node):
             node.text = None
-        if node.tail is not None and not node.tail.strip():
+        if node.tail and "\n" in node.tail and not node.tail.strip():
             node.tail = None
     return etree.tostring(root, method="c14n2").decode("utf-8")
 
@@ -620,9 +648,11 @@ def serialization_only(built, committed):
     module is written NFKD-normalized), 'whitespace' when it also has
     indentation inside mixed content, else None.
     """
-    if compare(built, nfkd(committed)) == "equal":
+    # Canonical decomposition only: a compatibility character (a presentation
+    # form, a thin space) in the committed file is a real difference.
+    if compare(nfd(built), nfd(committed)) == "equal":
         return "unicode"
-    if _without_blank_text(built) == _without_blank_text(nfkd(committed)):
+    if _without_blank_text(nfd(built)) == _without_blank_text(nfd(committed)):
         return "whitespace"
     return None
 
