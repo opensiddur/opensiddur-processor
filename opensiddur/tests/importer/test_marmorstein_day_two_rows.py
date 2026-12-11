@@ -355,6 +355,30 @@ class RemapTests(unittest.TestCase):
         self.assertIsNone(built.text)
         self.assertTrue(breaks[-1].tail.startswith("פתח"))
 
+    def test_a_pin_to_a_reprinted_urn_points_at_the_reprint(self):
+        root = donor()
+        paragraph = body_div(root).find("t:p", NS)
+        psalm = "urn:x-opensiddur:text:bible:psalms/24"
+        for target in (URN + "/b", psalm, psalm + "/5"):
+            transclude = etree.SubElement(paragraph, "{%s}transclude" % NS["j"])
+            transclude.set("target", f"{target}@{rows.DAY_ONE_PROJECT}")
+        spec = {"stem": "r", "donor": "x", "scans": {"323": 11}, "opening_page": False}
+        built = remapped(root, spec, FOLIOS, reprinted=frozenset({URN + "/b", psalm}))
+        reprint, chapter, verse = built.findall(".//j:transclude", NS)
+        self.assertEqual(reprint.get("target"), f"{URN}/b@{PROJECTS['he']}")
+        self.assertEqual(chapter.get("target"), f"{psalm}@{PROJECTS['he']}")
+        # A verse of a reprinted chapter may have its home elsewhere.
+        self.assertTrue(verse.get("target").endswith("@" + rows.DAY_ONE_PROJECT))
+
+    def test_without_an_opening_page_no_break_is_added(self):
+        root = donor()
+        paragraph = body_div(root).find("t:p", NS)
+        paragraph.remove(paragraph.find("t:pb", NS))
+        spec = {"stem": "r", "donor": "x", "scans": {"323": 11}, "opening_page": False}
+        self.assertIsNone(remapped(root, spec, FOLIOS).find(".//t:pb", NS))
+        spec["opening_page"] = True
+        self.assertEqual(local(body_div(remapped(donor(), spec, FOLIOS))[0]), "pb")
+
     def test_a_reading_must_occur_once(self):
         spec = {
             "stem": "reprint",
@@ -364,6 +388,36 @@ class RemapTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "must occur once"):
             remapped(donor(), spec, FOLIOS)
+
+
+class FolioTests(unittest.TestCase):
+    def test_page_records_fill_and_must_agree_with_pages_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            book = Path(directory)
+            (book / "pages.json").write_text(
+                json.dumps(
+                    {
+                        "pages": [
+                            {"scan_page": 1, "printed_page": "a"},
+                            {"scan_page": 2, "printed_page": None},
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            evidence = book / "batches" / "appendices_s357_s385" / "scan_evidence.json"
+            evidence.parent.mkdir(parents=True)
+            evidence.write_text(
+                json.dumps({"2": {"scan_page": 2, "printed_page": "b"}}),
+                encoding="utf-8",
+            )
+            self.assertEqual(rows.folios(book), {1: "a", 2: "b"})
+            evidence.write_text(
+                json.dumps({"1": {"scan_page": 1, "printed_page": "z"}}),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "Scan 1"):
+                rows.folios(book)
 
 
 class CheckTests(unittest.TestCase):

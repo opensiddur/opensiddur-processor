@@ -11,11 +11,10 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**These stages cover scans 1–81, and the modules of scans 82–356.** The rest of
-the book was written into opensiddur-projects directly, with staging scripts kept
-beside its batches in sourcetexts, so the committed projects are the only complete
-form of the volume: the appendices (357–385), and every service spine, index and
-expanded entry after scan 81. Issue #390 tracks rebuilding them.
+**These stages cover scans 1–81, and the modules of all later scans.** The service
+spines, indexes, expanded entries and settings after scan 81 were written into
+opensiddur-projects directly, so the committed projects are their only complete
+form. Issue #390 tracks rebuilding them.
 
 The `modules` stage builds the ~560 modules of scans 82–312 from each batch's
 `production_recipe.json`, which uses the first-day readings schema. The yotzer's
@@ -40,6 +39,18 @@ so the recipe follows them: `row_modules` (rows of printed items per language),
 `lessons` (Torah readings and haftarot), `block_modules` (the Shema) and
 `remapped_modules` (first-day modules reprinted in this volume, built by the
 first-day importer and moved onto this volume's pages). It writes modules only.
+
+The appendices (scans 357–385) are a reprint of the first day's (scans 327–355,
+same typesetting), so `batches/appendices_s357_s385/production_recipe.json` lists
+only `remapped_modules`: each appendix module is the first-day module as the
+first-day importer builds it now. A correction to a first-day appendix module
+therefore reaches this volume when the stage is run again. A transclusion pinned to
+a URN that a reprinted module defines points at the reprint; one pinned to a
+first-day canonical printing stays pinned there. Three appendix modules are not yet
+reprinted and stay as committed: `kaddish_yatom` (the first-day importer does not
+yet build the committed first-day module) and `kohanim_appendix_modim` and
+`kohanim_appendix_yehi_ratzon`, whose day-two pages would otherwise be marked only in
+first-day canonical printings.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.rows \
