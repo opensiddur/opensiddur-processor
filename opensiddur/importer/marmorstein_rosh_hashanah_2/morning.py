@@ -444,8 +444,8 @@ def main(argv=None):
         path = args.project_directory / project / "index.xml"
         root = etree.parse(str(path)).getroot()
         root.find(".//" + T + "editionStmt/" + T + "edition").text = (
-            "JLPTEI source volume in progress. Current encoded scope and per-scan "
-            "acceptance are recorded in sources/marmorstein_rosh_hashanah_2/progress.json."
+            "JLPTEI digitization. Independent image readings and adjudications are "
+            "recorded in sources/marmorstein_rosh_hashanah_2/."
         )
         div = root.find(".//" + T + "body/" + T + "div")
         target = MORNING_URN + "@" + project
