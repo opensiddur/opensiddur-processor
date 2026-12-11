@@ -1839,8 +1839,13 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 
 
-def build_documents(source, project_directory):
-    """Every generated (path, root), the readings and the files to remove; writes nothing."""
+def build_documents(source, project_directory, *, canonical_printings=True):
+    """Every generated (path, root), the readings and the files to remove; writes nothing.
+
+    With ``canonical_printings=False`` each module keeps its own printing of
+    passages that the canonical-printings step would replace by a transclusion
+    (for a volume that reprints the modules, see the second-day ``rows`` stage).
+    """
     readings = json.loads((source / "readings.json").read_text(encoding="utf-8"))
     validate_occurrences(readings)
     corrections_path = source / "corrections.json"
@@ -2136,10 +2141,11 @@ def build_documents(source, project_directory):
     ]
     from .canonical_printings import apply as apply_canonical_printings
 
-    apply_canonical_printings(documents, readings)
-    from .realizations import validate_generated
+    if canonical_printings:
+        apply_canonical_printings(documents, readings)
+        from .realizations import validate_generated
 
-    validate_generated(documents, readings)
+        validate_generated(documents, readings)
     paths_to_write = [path for path, _ in documents]
     if len(paths_to_write) != len(set(paths_to_write)):
         raise ValueError("Generated canonical home collides with another project file")
