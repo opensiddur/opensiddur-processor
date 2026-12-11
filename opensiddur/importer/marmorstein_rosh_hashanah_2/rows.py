@@ -454,7 +454,9 @@ def remapped(donor, spec, folios):
                 # An unnumbered page of this volume.
                 del node.attrib["n"]
     div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
-    if not any(child.tag == f"{{{TEI}}}pb" for child in div):
+    if spec.get("opening_page", True) and not any(
+        child.tag == f"{{{TEI}}}pb" for child in div
+    ):
         first = min(scans.values())
         pb = etree.Element(
             f"{{{TEI}}}pb",
