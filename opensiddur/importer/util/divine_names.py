@@ -36,6 +36,7 @@ can regenerate.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import re
 import sys
 from collections import Counter
@@ -1833,18 +1834,73 @@ def main(argv: list[str] | None = None) -> int:
         help="mark the names in place instead of listing them, for files no importer "
         "can regenerate (a file with nothing to change is left byte for byte)",
     )
+    parser.add_argument(
+        "--scripture-projects",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="apply the verse decisions, as --scripture does, only to files in a directory "
+        "whose name matches this glob (repeatable), e.g. 'tanakh-*'",
+    )
+    parser.add_argument(
+        "--github-annotations",
+        action="store_true",
+        help="also emit a ::error workflow command for each finding",
+    )
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        help="root that --github-annotations file paths are made relative to",
+    )
     args = parser.parse_args(argv)
-    by_verse = verse_exceptions() if args.scripture else None
+    by_verse = verse_exceptions() if args.scripture or args.scripture_projects else None
+
+    def exceptions_for(path: Path) -> dict[str, list[Pattern]] | None:
+        if args.scripture or by_verse is None:
+            return by_verse
+        # The directories from the one named on the command line down to the file, or
+        # the file's own directory: never the ones above them (a checkout's own folder).
+        for root in args.paths:
+            if root.is_dir() and path.is_relative_to(root):
+                parts = (root.name, *path.relative_to(root).parent.parts)
+                break
+        else:
+            parts = (path.parent.name,)
+        if any(
+            fnmatch.fnmatchcase(part, pattern)
+            for part in parts
+            for pattern in args.scripture_projects
+        ):
+            return by_verse
+        return None
+
     if args.write:
         changed = 0
         for path in _files(args.paths):
-            changed += mark_divine_names_in_file(path, verse_exceptions=by_verse)
+            changed += mark_divine_names_in_file(
+                path, verse_exceptions=exceptions_for(path)
+            )
         print(f"{changed} files changed", file=sys.stderr)
         return 0
     total = 0
     for path in _files(args.paths):
-        findings = check(etree.parse(str(path)).getroot(), verse_exceptions=by_verse)
+        findings = check(
+            etree.parse(str(path)).getroot(), verse_exceptions=exceptions_for(path)
+        )
         total += len(findings)
+        if args.github_annotations:
+            shown = path
+            if args.repo_root is not None:
+                try:
+                    shown = path.resolve().relative_to(args.repo_root.resolve())
+                except ValueError:
+                    pass
+            for f in findings:
+                label = f.kind + (f" ({f.type})" if f.type else "")
+                message = f"{label}: {f.text}"
+                for char, escaped in (("%", "%25"), ("\r", "%0D"), ("\n", "%0A")):
+                    message = message.replace(char, escaped)
+                print(f"::error file={shown},line={f.line}::{message}")
         if not findings:
             continue
         if args.summary:

@@ -267,6 +267,37 @@ jobs:
             --project-directory "$GITHUB_WORKSPACE/projects/project" \
             --settings-directory "$GITHUB_WORKSPACE/projects/settings"
 
+      # Every name of God marked with j:divineName (opensiddur-processor#391, schema/JLPTEI-3.md):
+      # lists names a changed project leaves unmarked, pronouns and Yiddish ligatures it marks
+      # wrongly. The Tanakh projects are checked with the reviewed verse decisions
+      # (divine_names_verses.yaml), as their importers mark them; liturgy follows its own
+      # translation, so it gets none. The projects whose XML the PR changes; like the URN
+      # references step, all of them when it changes none (a workflow_dispatch, or a PR that
+      # only changes settings or deletes projects).
+      - name: Validate divine names
+        id: divine_names
+        if: always()
+        continue-on-error: true
+        working-directory: opensiddur-processor
+        run: |
+          set -uo pipefail
+          projects=$(cat "$RUNNER_TEMP/affected_projects.txt" 2>/dev/null || true)
+          if [ -z "${projects}" ]; then
+            projects=$(ls "$GITHUB_WORKSPACE/projects/project")
+          fi
+          existing=()
+          for p in ${projects}; do
+            if [ -d "$GITHUB_WORKSPACE/projects/project/$p" ]; then
+              existing+=("$GITHUB_WORKSPACE/projects/project/$p")
+            fi
+          done
+          if [ "${#existing[@]}" -eq 0 ]; then
+            exit 0
+          fi
+          uv run python -m opensiddur.importer.util.divine_names "${existing[@]}" \
+            --summary --scripture-projects 'tanakh-*' \
+            --github-annotations --repo-root "$GITHUB_WORKSPACE/projects"
+
       # Settings files (opensiddur-projects/settings/<book>/<variant>.yaml) are built into printed
       # books at release (release-projects.yml); a broken one should fail here, not at release.
       # --check verifies each is in place, parses, matches the schema, names a project and file
@@ -300,7 +331,8 @@ jobs:
             "versification:${{ steps.versification.outcome }}" \
             "features:${{ steps.features.outcome }}" \
             "settings:${{ steps.settings.outcome }}" \
-            "names:${{ steps.names.outcome }}"; do
+            "names:${{ steps.names.outcome }}" \
+            "divine_names:${{ steps.divine_names.outcome }}"; do
             name="${outcome%%:*}"
             result="${outcome#*:}"
             if [ "${result}" != "success" ]; then

@@ -894,6 +894,10 @@ ligatures in Hebrew or Aramaic text:
 uv run python -m opensiddur.importer.util.divine_names opensiddur-projects/project/<project>
 ```
 
+Pull requests to opensiddur-projects must pass it for every project they change. The Tanakh projects are
+checked with the reviewed decisions for single verses (`--scripture-projects 'tanakh-*'`), as their importers
+mark them; a liturgical project follows its own translation and gets none.
+
 Some Biblical texts also have special rendering of characters, such as the large `ע` in `שמע` or the small `א` in 
 `ויקרא`. 
 Specially rendered characters are indicated using the `tei:c` element, with a `rend` attribute, which can have values
