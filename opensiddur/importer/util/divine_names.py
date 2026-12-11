@@ -77,7 +77,7 @@ SKIPPED_ELEMENTS = frozenset(
     }
 )
 #: Languages written in Hebrew letters that are not Hebrew or Aramaic: their words are not
-#: matched against Hebrew names.
+#: matched against Hebrew names, except in Yiddish (:func:`_matches_hebrew`).
 NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT = ("yi", "lad", "gug", "qya")
 
 # ── Hebrew words ─────────────────────────────────────────────────────────────
@@ -259,6 +259,13 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "חד",
         "דג",
         "רב",
+        # Yiddish: ה׳ טעג "five days", ד׳ מאָל "four times".
+        "טעג",
+        "טאג",
+        "יאר",
+        "מאל",
+        "וואכן",
+        "חדשים",
     }
 )
 
@@ -523,6 +530,8 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     # The letter named in a note on pointing or the Masorah (``געיה בה׳ החלומה``).
     "*ה׳* החלומה",
     "נמסר על *ה׳*",
+    # Yiddish: "the ה of the Name" (``דעם ה׳ פון שם הוי״ה``).
+    "*ה׳* פון שם",
     # Men called Lord: an emperor, a king, a peer, the Lord Protector.
     "our *Lord* the Emperor",
     "our *Lord* the King",
@@ -540,7 +549,7 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
 )
 
 #: Hebrew epithets. HaMakom only in the phrases where it is God, never "the place".
-HEBREW_EPITHETS: tuple[str, ...] = (
+HEBREW_EPITHETS: tuple[str | Pattern, ...] = (
     "*הקדוש ברוך הוא*",
     "*רבונו של עולם*",
     "*רבון העולמים*",
@@ -562,12 +571,21 @@ HEBREW_EPITHETS: tuple[str, ...] = (
     "*קדוש ישראל*",
     "*אדני* האדנים",
     "מלפני *אדון*",
+    # HaShem as a name, in the phrases where it is one: "HaShem, blessed be He", "if HaShem
+    # wills". Alone it is mostly "the Name" (קידוש השם, אנשי השם).
+    Pattern.parse("*השם* יתברך", CIRCUMLOCUTION),
+    Pattern.parse("ירצה *השם*", CIRCUMLOCUTION),
 )
 
 
-#: Acronyms that are a whole epithet, as consonant skeletons: HaKadosh Barukh Hu and
-#: Ribbono shel Olam. A prefix letter stays outside (``שֶׁהקב״ה``).
-HEBREW_EPITHET_ACRONYMS: tuple[str, ...] = ("הקבה", "רבשע")
+#: Acronyms that are a whole epithet, as consonant skeletons with their @type: HaKadosh
+#: Barukh Hu, Ribbono shel Olam and HaShem Yitbarakh. A prefix letter stays outside
+#: (``שֶׁהקב״ה``).
+HEBREW_EPITHET_ACRONYMS: tuple[tuple[str, str | None], ...] = (
+    ("הקבה", None),
+    ("רבשע", None),
+    ("השית", CIRCUMLOCUTION),
+)
 
 
 def _acronyms(text: str) -> list[Word]:
@@ -577,13 +595,13 @@ def _acronyms(text: str) -> list[Word]:
 def _acronym_epithet(acronym: Word) -> Span | None:
     """The span of an acronym that is a whole epithet, without its prefix letters."""
     s = acronym.skeleton
-    for epithet in HEBREW_EPITHET_ACRONYMS:
+    for epithet, typ in HEBREW_EPITHET_ACRONYMS:
         prefix = s[: len(s) - len(epithet)]
         if s.endswith(epithet) and _PREFIX.fullmatch(prefix):
             if not _prefix_pointed(acronym, len(prefix)):
                 return None
             offset = acronym.letter_offsets()[len(prefix)] if prefix else 0
-            return Span(acronym.start + offset, acronym.end)
+            return Span(acronym.start + offset, acronym.end, typ)
     return None
 
 
@@ -799,6 +817,170 @@ def english_spans(text: str) -> list[Span]:
         typ = _ENGLISH_NAMES[int(m.lastgroup[1:])][1]
         spans.append(Span(m.start(), m.end(), typ))
     return spans
+
+
+# ── Yiddish ──────────────────────────────────────────────────────────────────
+
+#: Yiddish names of God, as consonant skeletons: Got with its old spellings and endings
+#: (``גאָטט``, ``גאָטס``, ``גאָטשׂ``, ``גאָטם``), Gotenyu, the Creator and the Most High. Hebrew
+#: names inside Yiddish (``רבונו של עולם``, ``ה׳``) are matched as Hebrew.
+_YIDDISH_GOT = ("גאט", "גאטט")
+_YIDDISH_NAMES = (
+    *(g + e for g in _YIDDISH_GOT for e in ("", "ס", "עס", "ש", "ם", "ן", "עניו")),
+    "באשעפער",
+    "באשעפר",
+    "בשעפער",
+    "בשעפר",
+    *(stem + e for stem in ("אייבערשט", "אויבערשט") for e in ("ער", "ן", "נס", "ענס")),
+)
+#: Lord (``האַר``, ``האַרר``, ``הער``) is a name only in "Lord of the world(s)" and "Lord over
+#: all lords"; alone it is any master.
+_YIDDISH_LORD = ("האר", "הארר", "הער")
+_YIDDISH_LORD_OF = (
+    ("פון", "אלע", "וועלטן"),
+    ("פון", "אלע", "וועלטען"),
+    ("פון", "די", "וועלטן"),
+    ("פון", "די", "וועלטען"),
+    ("פון", "דער", "וועלט"),
+    ("פון", "דר", "וועלט"),
+    ("איבער", "אלע", "הארן"),
+    ("איבער", "אלע", "הערן"),
+    ("איבר", "אלע", "הערן"),
+)
+#: G-d: Got with a hyphen, maqaf or apostrophe for its vowel (``ג-ט``). Without one, ``גט``
+#: is a bill of divorce.
+_YIDDISH_GOT_SUBSTITUTE = re.compile(
+    rf"(?<![{LETTER}{LIGATURES}{MARK}])ג[{MARK}]*[-\u2011\u05be'\u05f3\u2019]ט[{MARK}]*"
+    rf"(?![{LETTER}{LIGATURES}{MARK}])"
+)
+#: The ligatures, as the letters they join.
+_YIDDISH_LIGATURE_LETTERS = {"װ": "וו", "ױ": "וי", "ײ": "יי", "ײַ": "יי"}
+_YIDDISH_WORD = re.compile(rf"[{LETTER}{LIGATURES}][{LETTER}{LIGATURES}{MARK}]*")
+#: The indefinite article and its negative: ``אַ גאָט`` is "a god", ``קײן גאָט`` "no god". The
+#: article is ``אַ`` with patah, or ``א`` unpointed; ``אָ גאָט`` (qamats) is "O God", and ``אָן``
+#: is "without" (``אַן`` stands only before a vowel).
+_YIDDISH_ARTICLE = frozenset({"א", "קיין"})
+#: A hyphen or maqaf after Got joins it to a word: ``גאָט־פֿאָרכטיק`` "God-fearing".
+_YIDDISH_COMPOUND_AFTER = re.compile(rf"^[{HYPHEN}\u05be][{LETTER}{LIGATURES}]")
+
+
+def _yiddish_skeleton(word: str) -> str:
+    letters = "".join(c for c in word if re.match(f"[{LETTER}{LIGATURES}]", c))
+    return "".join(_YIDDISH_LIGATURE_LETTERS.get(c, c) for c in letters)
+
+
+def _is_article(word: str) -> bool:
+    return _yiddish_skeleton(word) in _YIDDISH_ARTICLE and QAMATS not in word
+
+
+def _yiddish_excepted(words: list[str], i: int, exceptions: list[Pattern]) -> bool:
+    """Whether an exception in Hebrew letters stars word ``i`` alone (skeletons)."""
+    for pattern in exceptions:
+        start = i - pattern.first
+        if pattern.first != pattern.last or start < 0:
+            continue
+        if tuple(words[start : start + len(pattern.words)]) == pattern.words:
+            return True
+    return False
+
+
+def yiddish_spans(
+    text: str, *, before: str = "", exceptions: Iterable[str | Pattern] = ()
+) -> list[Span]:
+    """Yiddish names of God in a string in Hebrew letters. ``before`` is the text before it,
+    for the article; ``exceptions`` are phrases in which the starred word is not a name
+    (``*גאט* פון די פעלקער``), written with the letters a ligature joins."""
+    matches = list(_YIDDISH_WORD.finditer(text))
+    before_words = _YIDDISH_WORD.findall(before)[-4:]
+    if not re.search(rf"[{LETTER}{LIGATURES}{MARK}]\s*$", before) or (
+        matches and text[: matches[0].start()].strip()
+    ):
+        before_words = []
+    words = [m.group() for m in matches]
+    skeletons = [_yiddish_skeleton(w) for w in before_words + words]
+    offset = len(before_words)
+    patterns = [
+        e
+        for e in _compile(exceptions)
+        if any(re.search(f"[{LETTER}]", w) for w in e.words)
+    ]
+    spans = []
+    for i, m in enumerate(matches):
+        s = skeletons[offset + i]
+        if _yiddish_excepted(skeletons, offset + i, patterns):
+            continue
+        if s in _YIDDISH_NAMES:
+            if s.startswith(_YIDDISH_GOT):
+                if _YIDDISH_COMPOUND_AFTER.match(text[m.end() :]):
+                    continue
+                if i:
+                    joined = text[matches[i - 1].end() : m.start()].isspace()
+                    previous = words[i - 1] if joined else ""
+                else:
+                    previous = before_words[-1] if before_words else ""
+                if previous and _is_article(previous):
+                    continue
+            spans.append(Span(m.start(), m.end()))
+        elif s in _YIDDISH_LORD:
+            following = tuple(skeletons[offset + i + 1 : offset + i + 4])
+            if following in _YIDDISH_LORD_OF:
+                spans.append(Span(m.start(), m.end()))
+    spans += [
+        Span(m.start(), m.end(), CIRCUMLOCUTION)
+        for m in _YIDDISH_GOT_SUBSTITUTE.finditer(text)
+    ]
+    return sorted(spans, key=lambda s: s.start)
+
+
+#: Yiddish in Latin letters: Got (and the German-style Gott) with its endings, Gotenyu, the
+#: Most High and the Creator; not after the article ("a Got", "keyn Got").
+_YIDDISH_LATIN = re.compile(
+    r"(?<!\b[Aa] )(?<!\b[Kk]eyn )(?<!\b[Kk]ein )"
+    r"(?:\bGott?(?:es|s|n|enyu|eniu)?\b|\b[Ee]ybershte(?:r|n|ns)\b|\bBashefer\b)"
+)
+
+
+def yiddish_latin_spans(text: str) -> list[Span]:
+    return [
+        Span(m.start(), m.end())
+        for m in _YIDDISH_LATIN.finditer(text)
+        if not _ENGLISH_COMPOUND_AFTER.match(text[m.end() :])
+    ]
+
+
+def _script(lang: str) -> str:
+    """The script subtag of a language tag, lowercased ("" when it names none)."""
+    for part in lang.lower().split("-")[1:]:
+        if len(part) == 4 and part.isalpha():
+            return part
+    return ""
+
+
+def _is_yiddish_in_hebrew_letters(lang: str) -> bool:
+    lang = lang.lower()
+    return lang.split("-")[0] == "yi" and _script(lang) in ("", "hebr")
+
+
+def _matches_hebrew(lang: str) -> bool:
+    """Whether a string in this language is matched against Hebrew names: Hebrew, Aramaic
+    and every other language except those written in Hebrew letters that are not Hebrew,
+    where only Yiddish is, for the Hebrew it quotes (``רִבּוֹנוֹ שֶׁל עוֹלָם``, ``ה׳``)."""
+    lang = lang.lower()
+    return not lang.startswith(
+        NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT
+    ) or _is_yiddish_in_hebrew_letters(lang)
+
+
+def _yiddish_spelling(string: str, span: Span) -> bool:
+    """Whether a Hebrew name found in Yiddish is Yiddish spelling instead: unpointed ``יי``
+    after a letter (``בּיי`` "at"), which in Hebrew is ``לַייָ`` unpointed."""
+    name = string[span.start : span.end]
+    return (
+        skeleton(name) in ("יי", "ייי")
+        and not any(c in VOWELS for c in name)
+        and span.start > 0
+        and re.match(f"[{LETTER}{LIGATURES}{MARK}]", string[span.start - 1]) is not None
+    )
 
 
 # ── Trees ────────────────────────────────────────────────────────────────────
@@ -1204,7 +1386,7 @@ def _abbreviation_of_other_word(slot: Slot) -> bool:
 def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
     spans: list[Span] = []
     lang = slot.lang.lower()
-    if not lang.startswith(NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT):
+    if _matches_hebrew(lang):
         if _abbreviation_of_other_word(slot):
             return []
         spans += hebrew_spans(
@@ -1228,6 +1410,26 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
                     joined_right and last.end == len(string) and span.end > last.start
                 )
             ]
+    if _is_yiddish_in_hebrew_letters(lang):
+        spans = [s for s in spans if not _yiddish_spelling(string, s)]
+        spans += [
+            span
+            for span in yiddish_spans(
+                string,
+                before=_context_before(slot),
+                exceptions=_default_exceptions() + _compile(exceptions),
+            )
+            if not (_joins(_left(slot), string) and span.start == 0)
+            and not (_joins(string, _right(slot)) and span.end == len(string))
+        ]
+    elif lang.startswith("yi") and _script(lang) == "latn":
+        spans += [
+            span
+            for span in yiddish_latin_spans(string)
+            if not _english_excepted(
+                string, span, _default_exceptions() + _compile(exceptions)
+            )
+        ]
     if lang.startswith("en"):
         spans += [
             span
@@ -1276,7 +1478,7 @@ def _mark_corrections(mark) -> tuple[int, str | None]:
     text, is looked at."""
     if len(mark) or not mark.text or mark.text != mark.text.strip():
         return 0, None
-    if _language(mark).lower().startswith(NON_HEBREW_LANGUAGES_IN_HEBREW_SCRIPT):
+    if not _matches_hebrew(_language(mark)):
         return 0, None
     text = mark.text
     words = hebrew_words(text)

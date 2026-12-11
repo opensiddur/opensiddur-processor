@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Names of God in Yiddish text are marked.** The shared marker used to skip Yiddish entirely, so the
+  Hebrew a Yiddish tkhine quotes (`רִבּוֹנוֹ שֶׁל עוֹלָם`, `ה׳`, `יְיָ`) went unmarked. It now matches Yiddish
+  in Hebrew letters as Hebrew, except that unpointed `יי` after a letter is Yiddish spelling (`בּיי`),
+  and adds Yiddish's own names: `גאָט` and its old spellings and endings (`גאָטט`, `גאָטס`, `גאָטשׂ`,
+  `גאָטעניו`), `באַשעפֿער`, `אייבערשטער`, `האַר` in "Lord of the world(s)" and "Lord over all lords",
+  and `ג-ט` as a circumlocution; not `אַ גאָט`, `קײן גאָט` or a compound (`גאָט־פֿאָרכטיק`). Romanized
+  Yiddish marks Got (Gott), Gotenyu, Eybershter and Bashefer. Exceptions apply to Yiddish words as
+  they do to Hebrew. In Hebrew and
+  Yiddish alike, `השם יתברך`, `ירצה השם` and the acronym `השי״ת` are marked as circumlocutions;
+  `השם` alone stays unmarked ("the Name") (#391).
 - **Every name of God is in scope for `j:divineName`.** The guide now says what is marked (every
   name of the God of Israel, its abbreviations and substitutes, epithets such as HaMakom; never
   pronouns, other gods or titles) and that a prefix letter stays outside the mark. A substitute

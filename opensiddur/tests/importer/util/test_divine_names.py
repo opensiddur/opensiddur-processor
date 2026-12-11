@@ -483,9 +483,132 @@ class TestMarkDivineNames(unittest.TestCase):
         en = document("<tei:p>Blessed be God, יְיָ</tei:p>", lang="en")
         self.assertEqual(mark_divine_names(en), 2)
 
-    def test_yiddish_is_not_matched_as_hebrew(self):
-        root = document("<tei:p xml:lang='yi'>ייִ יי</tei:p>")
+    def test_yiddish_spelling_is_not_a_hebrew_name(self):
+        root = document("<tei:p xml:lang='yi'>ייִדן בּיי דיר, ליי מיר</tei:p>")
         self.assertEqual(mark_divine_names(root), 0)
+
+    def test_hebrew_quoted_in_yiddish_is_marked(self):
+        root = document(
+            "<tei:p xml:lang='yi'>רִבּוֹנוֹ שֶׁל עוֹלָם, איך בּעט דיך, יי יי אֵל רַחוּם, "
+            "דען צַדִיק ה׳ בְּכׇל דְרָכָיו</tei:p>"
+        )
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi"><j:divineName>רִבּוֹנוֹ שֶׁל עוֹלָם</j:divineName>, איך בּעט'
+            " דיך, <j:divineName>יי</j:divineName> <j:divineName>יי</j:divineName> "
+            "<j:divineName>אֵל</j:divineName> רַחוּם, דען צַדִיק "
+            '<j:divineName type="circumlocution">ה׳</j:divineName> בְּכׇל דְרָכָיו</tei:p>',
+        )
+
+    def test_yiddish_names(self):
+        root = document(
+            "<tei:p xml:lang='yi'>ליבער גאָט, דער אױבערשטער, שטארקער בּאשעפער; "
+            "אין גאָטשׂ װעג; גאטטס נאמען; הײל אונז, גאָטעניו; ה׳ אונזער ג-ט</tei:p>"
+        )
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi">ליבער <j:divineName>גאָט</j:divineName>, דער '
+            "<j:divineName>אױבערשטער</j:divineName>, שטארקער "
+            "<j:divineName>בּאשעפער</j:divineName>; אין <j:divineName>גאָטשׂ</j:divineName> "
+            "װעג; <j:divineName>גאטטס</j:divineName> נאמען; הײל אונז, "
+            "<j:divineName>גאָטעניו</j:divineName>; "
+            '<j:divineName type="circumlocution">ה׳</j:divineName> אונזער '
+            '<j:divineName type="circumlocution">ג-ט</j:divineName></tei:p>',
+        )
+
+    def test_yiddish_a_god_and_no_god(self):
+        root = document(
+            "<tei:p xml:lang='yi'>עס איז קײן גאָט װי אונדזער גאָט; מיר האָבען אַ גאָט; "
+            "די געטער; אָ, גאָט</tei:p>"
+        )
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi">עס איז קײן גאָט װי אונדזער '
+            "<j:divineName>גאָט</j:divineName>; מיר האָבען אַ גאָט; די געטער; אָ, "
+            "<j:divineName>גאָט</j:divineName></tei:p>",
+        )
+
+    def test_yiddish_o_god_and_without_god(self):
+        root = document("<tei:p xml:lang='yi'>אָ גאָט; אָן גאָט קען מען ניט; א גאט</tei:p>")
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi">אָ <j:divineName>גאָט</j:divineName>; אָן '
+            "<j:divineName>גאָט</j:divineName> קען מען ניט; א גאט</tei:p>",
+        )
+
+    def test_yiddish_compound_is_part_of_a_word(self):
+        root = document("<tei:p xml:lang='yi'>גאָט־פֿאָרכטיק, גאָט-פֿאָרכטיק</tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
+    def test_yiddish_spelling_after_a_ligature(self):
+        root = document("<tei:p xml:lang='yi'>װיי איז מיר</tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
+    def test_yiddish_number(self):
+        root = document("<tei:p xml:lang='yi'>ה׳ טעג און ד׳ מאָל</tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
+    def test_yiddish_exceptions(self):
+        root = document(
+            "<tei:p xml:lang='yi'>דער גאָט פון די פעלקער, דער האַר פון דער װעלט</tei:p>"
+        )
+        mark_divine_names(root, exceptions=["*גאט* פון די", "*האר* פון דער"])
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi">דער גאָט פון די פעלקער, דער האַר פון דער װעלט</tei:p>',
+        )
+
+    def test_yiddish_article_in_the_element_before(self):
+        root = document("<tei:p xml:lang='yi'>אַ <tei:hi>גאָט</tei:hi></tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
+    def test_yiddish_lord_only_of_the_worlds(self):
+        root = document(
+            "<tei:p xml:lang='yi'>האר פון אלע װעלטן, און האר איבער אלע הארן; "
+            "דער האַר פון הױז; הער צו</tei:p>"
+        )
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi"><j:divineName>האר</j:divineName> פון אלע װעלטן, און '
+            "<j:divineName>האר</j:divineName> איבער אלע הארן; דער האַר פון הױז; הער צו</tei:p>",
+        )
+
+    def test_yiddish_names_the_letter_of_the_name(self):
+        root = document("<tei:p xml:lang='yi'>דעם ה׳ פון (שם הוי״ה)</tei:p>")
+        self.assertEqual(mark_divine_names(root), 0)
+
+    def test_romanized_yiddish(self):
+        root = document(
+            "<tei:p xml:lang='yi-Latn'>Got vert gedankt, o Gott, Gotenyu; "
+            "Gott-fürchtig; ich bet' bei dir; s'iz keyn Got, a Got</tei:p>"
+        )
+        mark_divine_names(root)
+        self.assertEqual(
+            body_xml(root),
+            '<tei:p xml:lang="yi-Latn"><j:divineName>Got</j:divineName> vert gedankt, o '
+            "<j:divineName>Gott</j:divineName>, <j:divineName>Gotenyu</j:divineName>; "
+            "Gott-fürchtig; ich bet' bei dir; s'iz keyn Got, a Got</tei:p>",
+        )
+
+    def test_ladino_and_other_hebrew_script_languages_are_not_matched(self):
+        for lang in ("lad", "gug", "qya"):
+            root = document(f"<tei:p xml:lang='{lang}'>טו סאנטה ליי, ה׳, גאָט</tei:p>")
+            self.assertEqual(mark_divine_names(root), 0, lang)
+
+    def test_hashem_as_a_name(self):
+        self.assertEqual(
+            names("מאת השם יתברך, אם יִרְצֶה הַשֵּׁם, שהשי״ת ברא, קידוש השם"),
+            [
+                ("השם", "circumlocution"),
+                ("הַשֵּׁם", "circumlocution"),
+                ("השי״ת", "circumlocution"),
+            ],
+        )
 
     def test_several_names_in_one_string(self):
         root = document("<tei:p>א יְיָ ב אֱלֹהִים ג</tei:p>")
