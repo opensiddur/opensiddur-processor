@@ -11,15 +11,17 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**These stages cover scans 1–81, and the modules of scans 104–312.** The rest of
+**These stages cover scans 1–81, and the modules of scans 82–312.** The rest of
 the book was written into opensiddur-projects directly, with staging scripts kept
 beside its batches in sourcetexts, so the committed projects are the only complete
-form of the volume: the yotzer (scans 82–103), Minchah and Shabbat Shuvah (313–356)
-and the appendices (357–385), and every service spine, index and expanded entry
-after scan 81. Issue #390 tracks rebuilding them.
+form of the volume: Minchah and Shabbat Shuvah (313–356) and the appendices
+(357–385), and every service spine, index and expanded entry after scan 81. Issue
+#390 tracks rebuilding them.
 
-The `modules` stage builds the ~500 modules of scans 104–312 from each batch's
-`production_recipe.json`, which uses the first-day readings schema. It renders
+The `modules` stage builds the ~560 modules of scans 82–312 from each batch's
+`production_recipe.json`, which uses the first-day readings schema. The yotzer's
+recipe (scans 82–103) was merged from that batch's drafts and deltas; its
+`provenance` says how. It renders
 each unit with the first-day `unit_document`, then applies this volume's page
 conventions (a page break opening every module and repeated after every reference
 milestone) and the conventions of the batch, listed in `modules.BATCHES`. It writes

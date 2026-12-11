@@ -1,4 +1,4 @@
-"""Module builder for scans 104–312, with invented units and recipes."""
+"""Module builder for scans 82–312, with invented units and recipes."""
 
 import io
 import json
@@ -448,6 +448,47 @@ class NoteTests(unittest.TestCase):
         note = root.find("t:standOff/t:note", NS)
         self.assertIn("/page/n9", note.get("facs"))
         self.assertEqual(note.find("t:p/t:foreign", NS).text, "אב גד")
+
+    def test_citation_label_precedes_its_paragraph(self):
+        citation = {"scan": "s10", "text": "ע״ס א״ב.", "label": "אופן."}
+        root = module_document(
+            unit(part(1, "a", "אב"), citations={"he": [citation]}), "he"
+        )
+        note = root.find("t:standOff/t:note", NS)
+        self.assertEqual(note.text, "אופן. ")
+        self.assertEqual(note.find("t:p", NS).text, "ע״ס א״ב.")
+
+    def test_inline_speakers_stand_between_words(self):
+        speakers = [
+            {"before": "אב גד", "abbr": "ח׳", "expan": "חזן"},
+            {"before": "הו", "label": "Reader:", "role": "reader", "language": "en"},
+        ]
+        root = module_document(
+            unit(segment(1, "אב גד הו זח"), inline_speakers={"he": speakers}), "he"
+        )
+        paragraph = body(root).find(".//t:p", NS)
+        first, second = paragraph.findall("t:note", NS)
+        self.assertEqual(
+            first.get("corresp"), "urn:x-opensiddur:instruction:role/reader"
+        )
+        self.assertEqual(first.find("t:choice/t:abbr", NS).text, "ח׳")
+        self.assertEqual(first.get(f"{{{NS['xml']}}}lang"), "he")
+        self.assertTrue(paragraph.text.endswith("אב גד "))
+        self.assertEqual(first.tail, " הו ")
+        self.assertEqual(second.text, "Reader:")
+        self.assertEqual(second.get(f"{{{NS['xml']}}}lang"), "en")
+        self.assertTrue(second.tail.startswith(" זח"))
+
+    def test_inline_speaker_must_match_once_and_name_a_known_role(self):
+        for speaker, message in [
+            ({"before": "אב", "abbr": "ח׳", "expan": "חזן"}, "2 places"),
+            ({"before": "גד", "abbr": "ש׳", "expan": "שמש"}, "Unknown speaker"),
+        ]:
+            with self.subTest(message), self.assertRaisesRegex(ValueError, message):
+                module_document(
+                    unit(segment(1, "אב גד אב"), inline_speakers={"he": [speaker]}),
+                    "he",
+                )
 
 
 class CorrectionTests(unittest.TestCase):
