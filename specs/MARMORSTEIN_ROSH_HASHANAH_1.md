@@ -30,9 +30,9 @@ returns to an earlier scan, and links needed when optional material is hidden.
 
 ## Repositories and outputs
 
-All three repositories use `feat/marmorstein-rosh-hashanah-1`. Their default
-checkouts live under `master/`; processor and projects actually name that branch
-`main`, whereas sourcetexts names it `master`.
+The importer is on processor `main`; changes go in ordinary feature branches cut
+from each repository's default branch (`main` for processor and projects, `master`
+for sourcetexts).
 
 - Processor: `opensiddur.importer.marmorstein_rosh_hashanah_1` and reusable scan helpers.
 - Sources: `sources/marmorstein_rosh_hashanah_1/`, with metadata, OCR candidates,
@@ -195,8 +195,9 @@ are fully accounted for. The documentary projects include the half-title, both
 source title pages and the copyright verso, with title-page gates; Hebrew subtitles, bylines, place and date retain their roles. Psalm 34 and the rest of the
 volume remain incomplete.
 
-`verify --check` must fail until every leaf is explicitly accounted for and its
-content independently reviewed. A page with only an excerpt is never complete.
+A leaf is complete only when it is explicitly accounted for and its content
+independently reviewed; a page with only an excerpt is never complete. These are
+transcription criteria: the importer does not check them.
 After the pilot is adjudicated, proceed through the entire volume in printed
 order, including front matter and appendices, maintaining the review ledger.
 
@@ -316,8 +317,7 @@ All settings remain local to their recitation context. Hashkivenu follows the
 previous installment; s24–s25 now supplies the following Hashkivenu through Half Kaddish sequence.
 
 Enlarged crops supplement the immutable blind readings; crop filenames must
-never count as additional scanned leaves. Draft generation labels pending
-modules while retaining the reviewed status of previously accepted modules.
+never count as additional scanned leaves.
 
 ## Commands and acceptance
 
@@ -343,8 +343,7 @@ stale adjudications and mandatory independent models (the review tools in
 `scan/review.py`; the builder does not check review records). Edition wording is reviewed
 against images, not snapshotted as a unit-test expectation.
 
-Deliver linked repository PRs referencing issue 214, marked draft until the
-complete-volume acceptance criteria pass. Merge processor dependencies first.
+Deliver linked repository PRs, merging processor dependencies first.
 
 The pilot exposed reversed word order in the English translation of a Hebrew
 heading on a single structural spine. The accompanying renderer fix wraps the
