@@ -65,7 +65,8 @@ How the export changes:
   pronoun is removed (pronouns are never `j:divineName`), and a mark that runs past the name
   into the words around it, or holds an adjective ("Thou art holy"), is corrected per post in
   `post_decisions.yaml` (`divine_name_marks`). The shared marker then adds every name the author
-  left unmarked, in Hebrew and English alike, and types Hashem and G-d `circumlocution`. A Yiddish
+  left unmarked, in Hebrew, English and Yiddish (its own names, `גאָט`, and the Hebrew it quotes), and types
+  Hashem and G-d `circumlocution`. A Yiddish
   ligature that hides a name in Hebrew or Aramaic text (`לַײָ`) is spelled as two letters; others are
   left as written, because posts label Yiddish passages `he` (`opensiddur_org/divine_names.py`, #391).
   A correction may name the text before or after its mark (`before: "is "`), to tell the "One" of

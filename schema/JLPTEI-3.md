@@ -814,9 +814,15 @@ erase). It is used for:
 * abbreviations and substitute spellings of these (see below);
 * epithets that stand for God: `הַמָּקוֹם` ("the Omnipresent"), `הַקָּדוֹשׁ בָּרוּךְ הוּא`, `רִבּוֹנוֹ שֶׁל עוֹלָם`,
   "the Holy One, blessed be He", "the Cause" and the like, and the acronyms that stand for a whole epithet
-  (`הקב״ה`, `רבש״ע`);
+  (`הקב״ה`, `רבש״ע`, `השי״ת`); `הַשֵּׁם` where it is a name (`הַשֵּׁם יִתְבָּרֵךְ`, `יִרְצֶה הַשֵּׁם`), not "the Name" of
+  `קִדּוּשׁ הַשֵּׁם`;
 * the same names in English and other languages: God, Lord, LORD, the Eternal, the Almighty, Adonai
-  (and its Ashkenazi spelling, Adonoy), Shaddai (Shadai), Hashem, G-d.
+  (and its Ashkenazi spelling, Adonoy), Shaddai (Shadai), Hashem, G-d;
+* in Yiddish, the Hebrew names it quotes (`רִבּוֹנוֹ שֶׁל עוֹלָם`, `ה׳`, `יְיָ`) and its own: `גאָט` (with its old
+  spellings and endings: `גאָטט`, `גאָטס`, `גאָטעניו`), `באַשעפֿער`, `אייבערשטער`, `האַר` in "Lord of the
+  world(s)" and "Lord over all lords", and `ג-ט` (type `circumlocution`); in romanized Yiddish, Got (Gott),
+  Gotenyu, Eybershter and Bashefer. Not `אַ גאָט` or `קײן גאָט` ("a god", "no god"; but `אָ גאָט`, "O God", is
+  marked), nor the `גאָט` of `גאָט־פֿאָרכטיק`.
 
 It is **not** used for:
 
