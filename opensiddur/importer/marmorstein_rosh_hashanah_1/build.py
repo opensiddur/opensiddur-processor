@@ -536,6 +536,9 @@ def unit_document(
                     "facs",
                     page_image_url(identifier, int(citation["scan"][1:]) - 1, size=""),
                 )
+            if citation.get("label"):
+                # Opt-in: a heading printed before the citation (``אופן.``).
+                note.text = citation["label"] + " "
             if citation.get("conditions"):
                 condition = element(note, "j:condition")
                 feature_structures(element(condition, "j:all"), citation["conditions"])

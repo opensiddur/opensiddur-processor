@@ -1,4 +1,4 @@
-"""Build the modules of scans 104–312 from their production recipes.
+"""Build the modules of scans 82–312 from their production recipes.
 
 The production recipes of these batches use the first-day readings schema
 (units → segments → fragments). Each unit is rendered by the first-day
@@ -27,7 +27,10 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+    ROLE_LABELS,
+    unit_document,
+)
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -62,6 +65,7 @@ class Batch:
 
 
 BATCHES = (
+    Batch("yotzer_s82_s103"),
     Batch("amidah_repetition_s104_s119", gate_role_notes=True),
     Batch("qedushta_s120_s137", notes_after_reference=True),
     Batch("melekh_elyon_s138_s147"),
@@ -466,6 +470,58 @@ def inline_anchors(root, unit, lang):
         _replace_text(node, attribute, end, end, anchor)
 
 
+def speaker_role(speaker):
+    """The role a printed speaker label names, as day one's segment ``speaker``."""
+    if "label" in speaker:
+        role = speaker["role"]
+        if role not in ROLE_LABELS:
+            raise ValueError(f"Unknown speaker role: {role}")
+        return role
+    roles = {label: role for role, label in ROLE_LABELS.items()}
+    roles["חזן וקהל"] = "reader_and_congregation"
+    if speaker["expan"] not in roles:
+        raise ValueError(f"Unknown speaker expansion: {speaker['expan']}")
+    return roles[speaker["expan"]]
+
+
+def inline_speakers(root, unit, lang):
+    """Set each speaker label printed inside a line, after its ``before`` text.
+
+    An entry is a day-one segment ``speaker`` (``label``/``role``/``language``, or
+    ``abbr``/``expan``) with the ``before`` text it follows, which must occur once.
+    """
+    for speaker in unit.get("inline_speakers", {}).get(lang, []):
+        node, attribute, start = _text_position(root, speaker["before"], unit["stem"])
+        container = node if attribute == "text" else node.getparent()
+        end = start + len(speaker["before"])
+        if container.tag not in _BLOCKS:
+            raise ValueError(
+                f"{unit['stem']}: inline speaker after {speaker['before']!r} must be "
+                "in the text of a paragraph or line, not inside another element"
+            )
+        if not getattr(node, attribute)[end:].strip():
+            raise ValueError(
+                f"{unit['stem']}: inline speaker after {speaker['before']!r} must "
+                "stand before more words in the same text"
+            )
+        note = etree.Element(
+            _NOTE, type="description", corresp=ROLE_PREFIX + speaker_role(speaker)
+        )
+        if speaker.get("resp"):
+            note.set("resp", speaker["resp"])
+        note.set(XML + "lang", speaker.get("language", "he"))
+        if "label" in speaker:
+            note.text = speaker["label"]
+        else:
+            choice = element(note, "choice")
+            element(choice, "abbr", speaker["abbr"])
+            element(choice, "expan", speaker["expan"])
+        _replace_text(node, attribute, end, end, note)
+        # The label stands between words: one space on each side.
+        setattr(node, attribute, getattr(node, attribute).rstrip(" ") + " ")
+        note.tail = " " + note.tail.lstrip(" ")
+
+
 def role_labels(root, unit, lang):
     """Set each printed speaker label right after its segment's reference milestone.
 
@@ -620,6 +676,7 @@ def module_document(
     join_chapters(root)
     role_labels(root, unit, lang)
     inline_anchors(root, unit, lang)
+    inline_speakers(root, unit, lang)
     day_labels(root, unit, lang)
     apparatus_note(root, unit, lang)
     if role_gates:
