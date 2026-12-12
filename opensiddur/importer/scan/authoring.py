@@ -239,7 +239,11 @@ def page_break(
 
     `printed` is the page number printed on the page, `ed` the edition (and context) the
     break belongs to, and `size` the image size of the facsimile link ("" for the original).
+    A page without a printed number gets no ``n``; the facsimile link still marks the new
+    scan. A blank number is refused.
     """
+    if printed is not None and not str(printed).strip():
+        raise ValueError("A page break's printed page number cannot be blank")
     attributes = {} if ed is None else {"ed": ed}
     attributes["facs"] = page_image_url(identifier, scan - 1, size=size)
     if printed is not None:

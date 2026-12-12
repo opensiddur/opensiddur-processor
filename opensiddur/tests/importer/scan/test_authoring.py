@@ -48,8 +48,10 @@ class AuthoringTests(unittest.TestCase):
         self.assertEqual(full.get(a.XML + "id"), "pg")
         self.assertEqual(full.get("facs"), a.page_image_url("sample_item", 11, size=""))
         self.assertEqual(list(p), [bare, full])
-        # An empty printed label is still a label; only None omits it.
-        self.assertEqual(a.page_break(p, "sample_item", 1, printed="").get("n"), "")
+        for blank in ["", "  "]:
+            with self.assertRaisesRegex(ValueError, "cannot be blank"):
+                a.page_break(p, "sample_item", 1, printed=blank)
+        self.assertEqual(len(p), 2)
 
     def test_feature_values_take_the_kind_of_their_value_in_order(self):
         p = self.parent()
