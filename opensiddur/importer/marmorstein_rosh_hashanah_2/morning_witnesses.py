@@ -15,6 +15,7 @@ from opensiddur.importer.scan.authoring import (
     TEI,
     apply_corrections,
     element,
+    page_break,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -106,10 +107,14 @@ def retain_range_provenance(root, pages):
             and not (marker.tail or "").strip()
         ):
             continue
-        attributes = {"ed": "1965", "facs": facs}
-        if source.get("printed_page") is not None:
-            attributes["n"] = source["printed_page"]
-        page = element(marker.getparent(), "pb", **attributes)
+        page = page_break(
+            marker.getparent(),
+            IDENTIFIER,
+            int(source["scan"][1:]),
+            printed=source.get("printed_page"),
+            ed="1965",
+            size="",
+        )
         marker.addnext(page)
         page.tail, marker.tail = marker.tail, None
     return root

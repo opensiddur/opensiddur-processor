@@ -18,6 +18,9 @@ from opensiddur.importer.scan.authoring import (
     refuse_changes,
     write_documents,
 )
+from opensiddur.importer.scan.authoring import (
+    conditional as shared_conditional,
+)
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
@@ -50,8 +53,7 @@ def transclude(parent, target, *, project=None):
 
 
 def conditional(parent, identifier, condition, *, label=None):
-    node = element(parent, "j:conditional")
-    node.set(XML + "id", identifier)
+    node = shared_conditional(parent, identifier)
     if label:
         note = element(
             node,
@@ -144,8 +146,7 @@ def sequence_document(
         div = element(body, "div", corresp=MORNING_URN)
     declaration(div, "morning_printings", expressions(features, "morning"))
     if expanded:
-        selection = element(div, "j:conditional")
-        selection.set(XML + "id", "second_day_morning_selection")
+        selection = shared_conditional(div, "second_day_morning_selection")
         all_conditions = element(selection, "j:all")
         for fs_type, name, value in [
             ("opensiddur:holiday", "rosh-hashana", 2),
