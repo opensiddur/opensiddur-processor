@@ -862,6 +862,35 @@ class TestConditionalIsClosed(_DocumentInADiv, unittest.TestCase):
         self.assertFalse(is_valid)
 
 
+class TestPageBreaksMarkANewPage(_DocumentInADiv, unittest.TestCase):
+    """A page break carries its printed number or, on an unnumbered page, its scan."""
+
+    def assertValid(self, pb):
+        is_valid, errors = validate(self.document(pb + "<tei:p>x</tei:p>"))
+        self.assertTrue(is_valid, f"Expected valid but got errors: {errors}")
+
+    def assertReported(self, pb, message):
+        is_valid, errors = validate(self.document(pb + "<tei:p>x</tei:p>"))
+        self.assertFalse(is_valid)
+        self.assertTrue(any(message in error for error in errors), errors)
+
+    def test_a_numbered_or_scanned_page_break_is_valid(self):
+        self.assertValid('<tei:pb n="12"/>')
+        self.assertValid('<tei:pb facs="https://example.org/scan/7.jpg"/>')
+        self.assertValid('<tei:pb n="12" facs="https://example.org/scan/7.jpg"/>')
+
+    def test_a_page_number_is_never_blank(self):
+        for blank in ["", " "]:
+            self.assertReported(
+                f'<tei:pb n="{blank}" facs="https://example.org/scan/7.jpg"/>',
+                "must not be blank",
+            )
+
+    def test_a_page_break_indicates_its_new_page(self):
+        self.assertReported("<tei:pb/>", "must indicate its new page")
+        self.assertReported('<tei:pb ed="1900"/>', "must indicate its new page")
+
+
 class TestDeclarationsAndConditionsAreWellFormed(_DocumentInADiv, unittest.TestCase):
     """What the compiler relies on in a declaration or a condition, checked before it runs."""
 

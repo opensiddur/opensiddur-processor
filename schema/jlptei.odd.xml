@@ -823,6 +823,29 @@
         </constraintSpec>
     </elementSpec>
 
+    <!-- A page break marks a new page of its edition: the page's printed number, or, for
+         an unnumbered page, the facsimile of the new scan. -->
+    <elementSpec ident="pb" module="core" mode="change">
+        <constraintSpec ident="pb-constraints" scheme="schematron">
+          <desc>
+            A page break identifies the new page by its printed number or its facsimile.
+          </desc>
+          <constraint>
+            <sch:rule context="tei:pb"
+                      xmlns:sch="http://purl.oclc.org/dsdl/schematron">
+              <sch:assert test="not(@n) or normalize-space(@n)">
+                A page break's @n must not be blank: omit @n on a page without a printed
+                number, and let @facs mark the new scan.
+              </sch:assert>
+              <sch:assert test="normalize-space(@n) or normalize-space(@facs)">
+                A page break must indicate its new page: the printed page number in @n,
+                or, for an unnumbered page, the new scan in @facs.
+              </sch:assert>
+            </sch:rule>
+          </constraint>
+        </constraintSpec>
+    </elementSpec>
+
     </schemaSpec>
     </body>
   </text>
