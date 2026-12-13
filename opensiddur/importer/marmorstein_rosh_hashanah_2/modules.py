@@ -26,6 +26,12 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    apply as apply_canonical_printings,
+)
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    guards as printing_guards,
+)
 from opensiddur.importer.heidenheim_1965.realizations import (
     caller_declarations,
     prepare_documents,
@@ -658,21 +664,6 @@ def documents(source, project_directory):
     prepares each unit against its readings and checks all its modules together.
     """
     readings = load_readings(source)
-    if readings.get("canonical_printings"):
-        # Canonical printings need a canonical home, which these modules don't
-        # write (#416).
-        raise ValueError("Day two's readings cannot carry canonical_printings yet")
-    for unit in readings["units"]:
-        # Canonical homes, and the pointers and parts that need one, wait until
-        # these modules write homes (#416).
-        segments = [s for ss in unit.get("languages", {}).values() for s in ss]
-        if any(
-            unit.get(k)
-            for k in ("canonical_home", "canonical_whole", "canonical_parts")
-        ) or any(s.get("canonical") or s.get("canonical_end") for s in segments):
-            raise ValueError(
-                f"{unit['stem']}: day two's modules do not write canonical homes"
-            )
     validate_occurrences(readings)
     conventions = {
         name: frozenset(readings.get("module_conventions", {}).get(name, []))
@@ -687,26 +678,42 @@ def documents(source, project_directory):
     volume_ = volume()
     built = {}
     for unit in readings["units"]:
-        prepared, _ = prepare_documents(unit, readings)
+        # A unit with a canonical home is a context module that transcludes its
+        # words from a home file (canonical_home.file), as on day one. The home
+        # holds the words and only the page breaks its canonical printings
+        # declare, so it is rendered as day one renders it, without this
+        # volume's module conventions.
+        context, home = prepare_documents(unit, readings)
         for lang, project in PROJECTS.items():
             if not unit.get("languages", {}).get(lang):
                 continue
-            key = f"{project}/{unit['stem']}.xml"
-            if key in built:
-                raise ValueError(f"Two units write {key}")
-            built[key] = (
-                project_directory / key,
-                module_document(
-                    prepared,
-                    lang,
-                    role_gates=unit["stem"] in conventions["gate_role_notes"],
-                    reference_first=unit["stem"]
-                    in conventions["notes_after_reference"],
-                    subverse_scope=unit["stem"]
-                    in conventions["subverse_quotation_scope"],
-                    variant_annotations=readings.get("variant_annotations", []),
-                ),
-            )
+            files = [
+                (
+                    unit["stem"],
+                    module_document(
+                        context,
+                        lang,
+                        role_gates=unit["stem"] in conventions["gate_role_notes"],
+                        reference_first=unit["stem"]
+                        in conventions["notes_after_reference"],
+                        subverse_scope=unit["stem"]
+                        in conventions["subverse_quotation_scope"],
+                        variant_annotations=readings.get("variant_annotations", []),
+                    ),
+                )
+            ]
+            if home is not None:
+                files.append(
+                    (
+                        unit["canonical_home"]["file"],
+                        unit_document(home, lang, volume_),
+                    )
+                )
+            for stem, root in files:
+                key = f"{project}/{stem}.xml"
+                if key in built:
+                    raise ValueError(f"Two units write {key}")
+                built[key] = (project_directory / key, root)
     apply_corrections(
         {key: root for key, (_, root) in built.items()},
         readings.get("corrections", [])
@@ -715,6 +722,7 @@ def documents(source, project_directory):
         ),
     )
     generated = list(built.values())
+    apply_canonical_printings(generated, readings, volume_)
     validate_generated(generated, readings, volume_)
     stray = unbuilt_callers(readings, source, project_directory, generated)
     if stray:
@@ -749,6 +757,7 @@ def unbuilt_callers(readings, source, project_directory, generated):
     built = owned_paths(source, project_directory) | {
         path.resolve() for path, _ in generated
     }
+    guarded = printing_guards(generated, readings, volume())
     stray = []
     for project in (*PROJECTS.values(), EXPANDED):
         for path in sorted((project_directory / project).rglob("*.xml")):
@@ -765,6 +774,7 @@ def unbuilt_callers(readings, source, project_directory, generated):
                 volume(),
                 insert=False,
                 projects=frozenset(PROJECTS.values()),
+                guarded=guarded,
             ):
                 stray.append(f"{path.relative_to(project_directory)} ({target})")
     return stray

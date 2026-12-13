@@ -1066,7 +1066,9 @@ def validate_generated(documents, readings, volume):
     caller_declarations(documents, readings, volume)
 
 
-def caller_declarations(documents, readings, volume, *, insert=True, projects=None):
+def caller_declarations(
+    documents, readings, volume, *, insert=True, projects=None, guarded=None
+):
     """Decide every wording option at every transclusion of an overlay host.
 
     A caller (a transclusion of a host, or of an overlay's identity or a range over
@@ -1076,7 +1078,10 @@ def caller_declarations(documents, readings, volume, *, insert=True, projects=No
     documents are left as they are and the transclusions that would need such a
     declaration are returned as ``(path, target)``. With `projects`, a
     transclusion pinned to a project outside it (``target@project``) is not a
-    caller of these hosts.
+    caller of these hosts. `guarded` are the canonical printings' guards
+    (`canonical_printings.guards`), computed from `documents` when not given; a
+    caller whose documents hold no canonical home passes the guards of the
+    documents that do.
     """
     from lxml import etree
 
@@ -1104,7 +1109,8 @@ def caller_declarations(documents, readings, volume, *, insert=True, projects=No
             groups.setdefault(target, []).append(group)
     from .canonical_printings import guards as printing_guards
 
-    guarded = printing_guards(documents, readings, volume)
+    if guarded is None:
+        guarded = printing_guards(documents, readings, volume)
     for path, root in documents:
         active = []
         counter = 0
