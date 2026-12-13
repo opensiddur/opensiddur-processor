@@ -1292,10 +1292,12 @@
   // in force. Explicit entries ("init", "declared") are what the volume and its reader said;
   // derived ones are what follows from them, and never replace an explicit one.
 
-  // derived_settings.STATIC_DEFAULTS, of the calendar's feature structures: an electronic
-  // book's reader supplies the rest, as the book's own defaults.
+  // derived_settings.STATIC_DEFAULTS, of the feature structures that are not the reader's:
+  // the calendar's, and the volume's contents (decided when the book was compiled). An
+  // electronic book's reader supplies the rest, as the book's own defaults.
   var STATIC_DEFAULTS = {};
   STATIC_DEFAULTS[FS_PURIM_OBSERVANCE] = { day: 14 };
+  STATIC_DEFAULTS["opensiddur:volume"] = { readings: true };
 
   var DATE_FEATURES = ["year", "month", "day"];
   var MAX_DATE_PASSES = 3;

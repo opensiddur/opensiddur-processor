@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **A siddur can leave its readings to a humash.** The new `opensiddur:volume/readings`
+  setting (default true) gates the Torah, maftir and haftarah readings; a volume that declares
+  it false says where to read them instead. Unlike the reader's settings, an electronic book
+  decides it when compiled, since what it leaves out is not in the file. The expanded siddur's
+  importer gates its readings on it, so its electronic book can be published without them:
+  134,662 elements instead of 1.1 million, small enough for a low-memory tablet
+  (opensiddur-processor#423).
+- **How heavy is an electronic book?** `python -m opensiddur.exporter.html.measure` counts the
+  elements a reader's browser must build for each book, lists the sections that hold the most,
+  and fails a book over `--max-elements` (#423).
 - **Projects PRs check names of God.** The projects validation runs the shared divine-name
   check on every changed project, and fails on a name left unmarked, a marked pronoun, a mark
   on part of a word or a ligature in Hebrew or Aramaic text, with an annotation on the line.
