@@ -63,6 +63,24 @@ class Unit:
 SHOWN_MILESTONES = ("aliyah", "maftir", "parsha")
 
 
+RUN_INLINE = {
+    "hi",
+    "seg",
+    "choice",
+    "foreign",
+    "q",
+    "quote",
+    "emph",
+    "w",
+    "pc",
+    "lb",
+    "ref",
+    "rs",
+    "divineName",
+    "read",
+    "written",
+}
+
 INLINE_PARENTS = {
     "conditional",
     "p",
@@ -92,6 +110,7 @@ class Emitter:
         self.head_list: list = []
         self.front: list[str] = []
         self.in_pair = False
+        self.pending = ""
 
     # ---- inline content -------------------------------------------------------------
     def inline(self, el, lang: str) -> str:
@@ -225,55 +244,98 @@ class Emitter:
 
     # ---- block structure ------------------------------------------------------------
     def walk(self, el, lang: str = "he") -> None:
+        """Blocks become units. Text and inline elements standing between blocks (a
+        transclusion that starts or ends mid-paragraph) are gathered into a paragraph."""
+        run: list[str] = []
+        texty = False
+        if el.text and el.text.strip():
+            run.append(esc(el.text))
+            texty = True
         for child in el:
-            if not isinstance(child.tag, str):
-                continue
-            tag = etree.QName(child)
-            name = tag.localname
-            clang = child.get(q(XML, "lang"), lang)
-            if tag.namespace == P and name == "parallel":
-                self.pair(child)
-            elif tag.namespace == TEI and name == "head":
-                level = int(child.get(q(P, "heading-level"), "1"))
-                text = "".join(child.itertext()).strip()
-                self.units.append(
-                    Unit(
-                        "head",
-                        "".join(
-                            f"#anchor-label({sstr(a.get('n', ''))});"
-                            for a in child.iter(q(TEI, "anchor"))
-                            if a.get("type") == "page-label"
-                        )
-                        + f"#bm({min(level, 6)}, {sstr(text)});"
-                        + f"#heading(level: {min(level, 6)})[{esc(text)}]\n",
-                        {level: text},
+            if isinstance(child.tag, str):
+                name = etree.QName(child).localname
+                clang = child.get(q(XML, "lang"), lang)
+                if name == "note" and not texty and child.get("type") != "instruction":
+                    # A note anchored before the run's first word opens it.
+                    self.pending += self.node(child, clang)
+                elif name in RUN_INLINE or (
+                    texty and name in ("milestone", "note", "anchor", "pb")
+                ):
+                    run.append(self.node(child, clang))
+                    texty = True
+                else:
+                    self.flush_run(run, lang)
+                    texty = False
+                    self.block(child, lang)
+            if child.tail and child.tail.strip():
+                run.append(esc(child.tail))
+                texty = True
+        self.flush_run(run, lang)
+
+    def flush_run(self, run: list[str], lang: str) -> None:
+        body = "".join(run).strip()
+        run.clear()
+        if not body.replace("#parbreak();", "").strip():
+            return
+        body = self.pending + body
+        self.pending = ""
+        wrap = "he" if is_rtl(lang) else "en"
+        self.notes += body.count("#footnote[")
+        self.units.append(
+            Unit("full", f"#{wrap}[{body}]\n", notes=body.count("#footnote["))
+        )
+
+    def block(self, child, lang: str) -> None:
+        tag = etree.QName(child)
+        name = tag.localname
+        clang = child.get(q(XML, "lang"), lang)
+        if tag.namespace == P and name == "parallel":
+            self.pair(child)
+        elif tag.namespace == TEI and name == "head":
+            level = int(child.get(q(P, "heading-level"), "1"))
+            text = "".join(child.itertext()).strip()
+            self.units.append(
+                Unit(
+                    "head",
+                    "".join(
+                        f"#anchor-label({sstr(a.get('n', ''))});"
+                        for a in child.iter(q(TEI, "anchor"))
+                        if a.get("type") == "page-label"
                     )
+                    + f"#bm({min(level, 6)}, {sstr(text)});"
+                    + f"#heading(level: {min(level, 6)})[{esc(text)}]\n",
+                    {level: text},
                 )
-            elif tag.namespace == TEI and name == "front":
-                self.walk_front(child, clang)
-            elif tag.namespace == TEI and name in ("teiHeader", "standOff"):
-                continue
-            elif tag.namespace == TEI and name in ("p", "ab", "lg"):
-                self.full(child, clang)
-            elif tag.namespace == TEI and name == "milestone":
-                src = self.node(child, clang)
-                if src:
-                    wrap = "he" if is_rtl(clang) else "en"
-                    prev = self.units[-1] if self.units else None
-                    if (
-                        prev is not None
-                        and prev.kind == "marker"
-                        and prev.src.startswith(f"#{wrap}[")
-                    ):
-                        # Consecutive markers (parashah, aliyah, reading) share one line.
-                        prev.src = prev.src.rstrip()[:-1] + f" {src}]\n"
-                    else:
-                        self.units.append(Unit("marker", f"#{wrap}[{src}]\n"))
-            elif tag.namespace == TEI and name == "note":
-                src = self.node(child, clang)
-                self.units.append(Unit("full", f"#he[{src}]\n"))
-            else:
-                self.walk(child, clang)
+            )
+        elif tag.namespace == TEI and name == "front":
+            self.walk_front(child, clang)
+        elif tag.namespace == TEI and name in ("teiHeader", "standOff"):
+            return
+        elif tag.namespace == TEI and name in ("p", "ab", "lg"):
+            self.full(child, clang)
+        elif tag.namespace == TEI and name == "milestone":
+            src = self.node(child, clang)
+            if src and child.get("unit") in ("verse", "chapter"):
+                # A verse or chapter number outside its block (a block that is exactly
+                # one unit keeps its milestones outside it) opens the block that follows.
+                self.pending += src
+            elif src:
+                wrap = "he" if is_rtl(clang) else "en"
+                prev = self.units[-1] if self.units else None
+                if (
+                    prev is not None
+                    and prev.kind == "marker"
+                    and prev.src.startswith(f"#{wrap}[")
+                ):
+                    # Consecutive markers (parashah, aliyah, reading) share one line.
+                    prev.src = prev.src.rstrip()[:-1] + f" {src}]\n"
+                else:
+                    self.units.append(Unit("marker", f"#{wrap}[{src}]\n"))
+        elif tag.namespace == TEI and name == "note":
+            src = self.node(child, clang)
+            self.units.append(Unit("full", f"#he[{src}]\n"))
+        else:
+            self.walk(child, clang)
 
     def walk_front(self, front, lang: str) -> None:
         """Front matter is set as a document of its own before the book (and its contents):
@@ -301,7 +363,8 @@ class Emitter:
 
     def full(self, el, lang: str) -> None:
         before = self.notes
-        body = self.inline(el, lang).strip()
+        body = self.pending + self.inline(el, lang).strip()
+        self.pending = ""
         if not body.replace("#parbreak();", "").strip():
             return
         wrap = "he" if is_rtl(lang) else "en"
@@ -324,6 +387,9 @@ class Emitter:
             el = last
 
     def pair(self, par) -> None:
+        if self.pending:  # numbers outside a pair stay on a line of their own
+            self.units.append(Unit("marker", f"#he[{self.pending}]\n"))
+            self.pending = ""
         # A rubric ending either column introduces what follows the pair, so it is set in a
         # row of its own that is kept with the next block.
         items = par.findall(q(P, "parallelItem"))

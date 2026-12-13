@@ -168,8 +168,8 @@
     if it.note.has("label") and it.note.label == <en-note> { set text(dir: ltr, lang: "en"); it } else { it }
   }
   set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
-  show heading: it => block(width: 100%, below: 0.6em, align(center, text(weight: "bold",
-    size: (1.73em, 1.44em, 1.2em, 1em).at(calc.min(it.level, 4) - 1), it.body)))
+  show heading: it => block(width: 100%, below: 0.6em, align(center, { set par(justify: false); text(weight: "bold",
+    size: (1.73em, 1.44em, 1.2em, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
   if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
   counter(footnote).update(start-fn)
   body
