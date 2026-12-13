@@ -136,7 +136,14 @@ class TestExpandedBuild(unittest.TestCase):
         }
 
     def compile_service(
-        self, module, *, service="shaharit", major=False, hallel=False, quorum=True
+        self,
+        module,
+        *,
+        service="shaharit",
+        major=False,
+        hallel=False,
+        quorum=True,
+        readings=True,
     ):
         root = E.fromstring(E.tostring(self.documents[module]))
         occurrences = count(1)
@@ -205,6 +212,7 @@ class TestExpandedBuild(unittest.TestCase):
             },
             "opensiddur:quorum": {"minyan": quorum},
             "opensiddur:hallel": {"recite": hallel},
+            "opensiddur:volume": {"readings": readings},
         }
         CompilerProcessor.load_init_settings(
             data, yaml_to_declaration_entries(settings)
@@ -281,6 +289,28 @@ class TestExpandedBuild(unittest.TestCase):
         )
         self.assertEqual(prayers.count("siddur:shabbat/musaf/amidah"), 2)
         self.assertNotIn("siddur:chol/shacharit/amidah", prayers)
+
+    def test_a_volume_without_readings_sends_its_reader_to_a_humash(self):
+        prayers = self.compile_service("morning", major=True, readings=False)
+        self.assertNotIn("bible:genesis/1/1-1/5", prayers)
+        self.assertIn("siddur:shabbat/musaf/amidah", prayers)
+        notes = "".join(
+            "".join(note.itertext())
+            for note in self.documents["morning"].iterfind(
+                ".//tei:note[@type='instruction']", NS
+            )
+        )
+        self.assertIn("The Torah reading is not in this volume", notes)
+        self.assertIn("The haftarah is not in this volume", notes)
+
+    def test_reading_gates_have_ids_of_their_own(self):
+        found = False
+        for name, root in self.documents.items():
+            ids = [e.get(XID) for e in root.iter() if e.get(XID)]
+            found = found or any("expanded_readings_" in i for i in ids)
+            with self.subTest(module=name):
+                self.assertEqual(len(ids), len(set(ids)))
+        self.assertTrue(found)
 
     def test_weekday_without_quorum_keeps_one_silent_amidah_and_one_aleinu(self):
         prayers = self.compile_service("morning", quorum=False)

@@ -18,7 +18,7 @@ from opensiddur.exporter.calendar.compute import (
     SettingSnapshot,
     _effective_gregorian_date,
 )
-from opensiddur.exporter.client_settings import is_reader_supplied
+from opensiddur.exporter.client_settings import FS_VOLUME, is_reader_supplied
 from opensiddur.exporter.conditional_settings import INIT_DECLARE_ID
 from opensiddur.exporter.derivation_graph import (
     DerivationSpec,
@@ -55,6 +55,8 @@ STATIC_DEFAULTS: dict[str, dict[str, Any]] = {
     FS_PURIM_OBSERVANCE: {"day": 14},
     # A book's prefaces and title pages are kept unless a volume leaves them out.
     FS_PARATEXT: {"include": True, "title-page": True, "performance-rubrics": False},
+    # A volume holds its Torah and haftarah readings unless it says they are in another volume.
+    FS_VOLUME: {"readings": True},
 }
 
 

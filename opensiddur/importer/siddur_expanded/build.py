@@ -5,6 +5,7 @@ Run with --project-directory pointing at opensiddur-projects/project and
 """
 
 import argparse
+from itertools import count
 from pathlib import Path
 
 from lxml import etree as E
@@ -73,6 +74,41 @@ def label_morning_blessings(root):
     return len(headings)
 
 
+#: Where a volume without its readings (opensiddur:volume/readings false) sends its reader.
+READINGS = feature("volume", "readings")
+ELSEWHERE = {
+    "torah": "The Torah reading is not in this volume: read it from a humash.",
+    "maftir": "The maftir reading is not in this volume: read it from a humash.",
+    "haftarah": "The haftarah is not in this volume: read it from a humash.",
+}
+
+
+class _Readings:
+    """A service's reading slots, each gated on the volume holding its readings.
+
+    Each lookup writes its own conditionals, with their own ids, so a slot used twice in one
+    file does not repeat an id. The ids are counted apart from the other conditionals', so
+    that gating the readings renumbers nothing else.
+    """
+
+    def __init__(self, ids, urns):
+        self.ids = ids
+        self.urns = urns
+
+    def _gate(self, predicate, body):
+        ident = "expanded_readings_" + str(next(self.ids))
+        return (
+            f'<j:conditional xml:id="{ident}">{predicate}</j:conditional>'
+            + body
+            + f'<j:endConditional target="#{ident}"/>'
+        )
+
+    def __getitem__(self, slot):
+        return self._gate(READINGS, transclude(self.urns[slot])) + self._gate(
+            none_of(READINGS), instruction(ELSEWHERE[slot])
+        )
+
+
 class Builder:
     def __init__(self, project_directory, source_root):
         self.c = Composer(project_directory)
@@ -81,6 +117,7 @@ class Builder:
         self.modules = {}
         self.reading_modules = {}
         self.reading_slots = {}
+        self.reading_ids = count(1)
 
     def s(self, name, **kwargs):
         return self.c.source(name, **kwargs)
@@ -168,8 +205,8 @@ class Builder:
                 self.reading_modules[name] = document(
                     name, "קריאות התורה וההפטרה", "Torah and haftarah selections", body
                 )
-                self.reading_slots[service_name][slot] = transclude(ROOT + "/" + name)
-        reading = self.reading_slots[service_name]
+                self.reading_slots[service_name][slot] = ROOT + "/" + name
+        reading = _Readings(self.reading_ids, self.reading_slots[service_name])
         prefix = "siddur:chol/shacharit/torah/"
         replacements = {
             TEXT + prefix + "barekhu": "",

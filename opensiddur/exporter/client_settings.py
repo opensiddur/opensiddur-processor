@@ -76,13 +76,22 @@ CALENDAR_FS_TYPES: frozenset[str] = frozenset(
 )
 
 
+#: What a volume contains (the Torah and haftarah readings, or not). It is decided when the book
+#: is compiled, because what a volume leaves out is not in the file for a reader to bring back.
+FS_VOLUME = "opensiddur:volume"
+
+#: Feature structures that are not the reader's, besides the calendar's.
+VOLUME_FS_TYPES: frozenset[str] = frozenset({FS_VOLUME})
+
+
 def is_reader_supplied(fs_type: str) -> bool:
     """Whether an electronic book leaves this feature structure to its reader.
 
-    An open set: any feature structure that is not the calendar's is the reader's, so a new
-    one (a new rite, a new circumstance) needs no change here.
+    An open set: any feature structure that is not the calendar's, or the volume's own
+    contents, is the reader's, so a new one (a new rite, a new circumstance) needs no change
+    here.
     """
-    return fs_type not in CALENDAR_FS_TYPES
+    return fs_type not in CALENDAR_FS_TYPES and fs_type not in VOLUME_FS_TYPES
 
 
 Settings = Mapping[str, Mapping[str, Any]]
