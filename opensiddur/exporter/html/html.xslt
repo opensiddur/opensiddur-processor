@@ -140,6 +140,17 @@
             or self::p:transcludeInline])"/>
     </xsl:function>
 
+    <!-- Counter-direction instructions need independent lines: separate inline
+         bidi runs can interleave or reverse when an outer paragraph wraps. -->
+    <xsl:function name="f:rubric-classes" as="xs:string*">
+        <xsl:param name="note" as="element(tei:note)"/>
+        <xsl:variable name="surrounding" select="$note/ancestor::*[@xml:lang][1]/@xml:lang"/>
+        <xsl:sequence select="('rubric',
+            if (f:in-text($note) and $note/@xml:lang and $surrounding
+                and f:is-rtl(string($note/@xml:lang)) ne f:is-rtl(string($surrounding)))
+            then 'rubric-counterdirection' else ())"/>
+    </xsl:function>
+
     <!-- class (the given names, then the scope classes), lang and dir, and id. -->
     <xsl:template name="attributes">
         <xsl:param name="class" as="xs:string*" select="()"/>
@@ -596,7 +607,7 @@
         <xsl:variable name="announced" select="f:announced-scope(.)"/>
         <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
             <xsl:call-template name="attributes">
-                <xsl:with-param name="class" select="'rubric'"/>
+                <xsl:with-param name="class" select="f:rubric-classes(.)"/>
             </xsl:call-template>
             <xsl:apply-templates/>
             <xsl:if test="f:skips($announced)">
@@ -692,7 +703,7 @@
              differs from the prayer column. Inline scopes keep phrasing content. -->
         <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
             <xsl:call-template name="attributes">
-                <xsl:with-param name="class" select="'rubric'"/>
+                <xsl:with-param name="class" select="f:rubric-classes(.)"/>
             </xsl:call-template>
             <xsl:apply-templates/>
             <xsl:if test="exists($skip) and position() = last()">
