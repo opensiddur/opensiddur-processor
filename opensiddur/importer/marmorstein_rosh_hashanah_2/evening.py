@@ -1,6 +1,7 @@
 """Assemble the second-night documentary and expanded sequences.
 
-The sequence recipe holds order and contextual rubrics; prayer recipes own words.
+The sequence recipe holds order and contextual rubrics; the words are the
+``excerpt_witness`` units of readings.json, which the ``modules`` stage builds.
 """
 
 import argparse
@@ -22,6 +23,8 @@ from opensiddur.importer.scan.authoring import (
     element,
     page_break,
     rubric_note,
+    source_pointer,
+    tei_document,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -30,7 +33,7 @@ from opensiddur.importer.util.validation import validate
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
 from .assembly import without_owned
 from .build import opening_document
-from .draft_prayers import excerpt_header
+from .modules import EXCERPT_EDITION, load_readings
 
 EXPANDED = "machzor_expanded-opensiddur-he"
 EXPANDED_URN = (
@@ -38,6 +41,43 @@ EXPANDED_URN = (
 )
 EVENING_URN = ROOT_URN + "/maariv"
 FIRST_DAY = "prayerbook_for_the_new_year-heidenheim-1965-he"
+
+
+def excerpt_header(unit, lang, witness):
+    """A header with this volume's source credits and the printed pages it covers.
+
+    The document's ``tei:text`` is empty.
+    """
+    root, source = tei_document(
+        lang, PROJECTS[lang], unit["urn"], unit["titles"][lang], EXCERPT_EDITION
+    )
+    source_pointer(
+        source,
+        f"/{PROJECTS[lang]}/index#day_two_source_bibl",
+        scope=(
+            "pages",
+            witness["printed_page"],
+            witness.get("printed_page_end", witness["printed_page"]),
+        ),
+    )
+    element(root, "text")
+    return root
+
+
+def is_verse_range(unit):
+    """Whether a unit is a range of whole verses (``book/c/v-/c/v``)."""
+    return (
+        unit["urn"].startswith("urn:x-opensiddur:text:bible:") and "-/" in unit["urn"]
+    )
+
+
+def sequence_units(source):
+    """The units the sequence transcludes: readings.json's excerpt witnesses, by stem."""
+    readings = load_readings(source)
+    excerpts = set(readings.get("module_conventions", {}).get("excerpt_witness", []))
+    return {
+        unit["stem"]: unit for unit in readings["units"] if unit["stem"] in excerpts
+    }
 
 
 def settings(parent, expressions):
@@ -118,15 +158,15 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
         kind = item["kind"]
         if kind == "module":
             unit = units[item["file"]]
-            if not expanded and lang not in unit:
+            if not expanded and lang not in unit["languages"]:
                 continue
             if expanded:
-                witness = unit["he"]
                 attributes = {"target": unit["urn"]}
-                if "verses" in witness:
+                if is_verse_range(unit):
+                    verses = unit["languages"]["he"]
                     attributes = {
-                        "target": witness["verses"][0]["verse_urn"],
-                        "targetEnd": witness["verses"][-1]["verse_urn"],
+                        "target": verses[0]["corresp"],
+                        "targetEnd": verses[-1]["corresp"],
                     }
             else:
                 suffix = "@" + PROJECTS[lang]
@@ -375,13 +415,9 @@ def main(argv=None):
     source = args.source_root / BOOK
     path = source / "batches/maariv_s5_s24/evening_sequence.json"
     recipe = json.loads(path.read_text(encoding="utf-8"))
-    units = {}
-    for relative in recipe["prayer_recipes"]:
-        prayer_recipe = json.loads((source / relative).read_text(encoding="utf-8"))
-        for unit in prayer_recipe["units"]:
-            if unit["file"] in units:
-                raise ValueError("Prayer recipe ownership collision: " + unit["file"])
-            units[unit["file"]] = unit
+    # The recipe's ``prayer_recipes`` names readings.json, whose excerpt units
+    # ``sequence_units`` reads.
+    units = sequence_units(source)
     front = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
     targets = []

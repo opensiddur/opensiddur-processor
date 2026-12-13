@@ -1,4 +1,4 @@
-"""Module builder for scans 82–312, with invented units and recipes."""
+"""Module builder of readings.json, with invented units and recipes."""
 
 import io
 import json
@@ -1033,6 +1033,121 @@ class WriteTests(CheckTests):
         self.assertEqual(
             compare(self.path.read_text(encoding="utf-8"), self.built), "equal"
         )
+
+
+def verse(number, *fragments, **fields):
+    reference = "urn:x-opensiddur:text:bible:psalms/7/" + number
+    return {
+        "paragraph": 1,
+        "corresp": reference,
+        "source": reference,
+        "fragments": list(fragments),
+        **fields,
+    }
+
+
+class ExcerptWitnessTests(unittest.TestCase):
+    """The ``excerpt_witness`` convention: the presentation of scans 1–81."""
+
+    def range_unit(self):
+        return unit(
+            verse(
+                "2",
+                {"scan": "s10", "printed_page": "5", "text": "אב"},
+                {"scan": "s11", "printed_page": "6", "text": "גד"},
+                continuous_source=True,
+            ),
+            verse(
+                "3",
+                {"scan": "s11", "printed_page": "6", "text": "הו", "join_next": True},
+            ),
+            urn="urn:x-opensiddur:text:bible:psalms/7/2-/7/3",
+        )
+
+    def test_header_pages_and_spans_take_the_excerpt_presentation(self):
+        root = module_document(self.range_unit(), "he", excerpt=True)
+        self.assertEqual(root.find(".//t:edition", NS).text, modules.EXCERPT_EDITION)
+        div = body(root).find("t:div", NS)
+        self.assertNotIn("facs", div.attrib)
+        self.assertNotIn("corresp", div.attrib)
+        pages = [page.get("facs") for page in div.iter(f"{{{NS['t']}}}pb")]
+        self.assertEqual(len(pages), 2)
+        self.assertTrue(all(page.endswith("_medium.jpg") for page in pages))
+        first, second = body(root).findall(".//t:seg", NS)
+        # Each span has the page it begins on, after its source.
+        self.assertEqual(list(first.attrib), ["source", "facs"])
+        self.assertEqual(first.get("facs"), pages[0])
+        self.assertEqual(second.get("facs"), pages[1])
+        milestone = body(root).find(".//t:milestone[@corresp]", NS)
+        self.assertEqual(list(milestone.attrib), ["unit", "n", "corresp"])
+
+    def test_no_repeated_page_context_or_joined_chapters(self):
+        excerpt = module_document(self.range_unit(), "he", excerpt=True)
+        plain = module_document(self.range_unit(), "he")
+        count = len(list(body(plain).iter(f"{{{NS['t']}}}pb")))
+        self.assertGreater(count, 2)
+        self.assertEqual(len(list(body(excerpt).iter(f"{{{NS['t']}}}pb"))), 2)
+
+    def test_a_typed_source_span_keeps_its_type_after_its_facsimile(self):
+        root = module_document(
+            unit(
+                segment(
+                    1,
+                    "אב",
+                    source="urn:x-opensiddur:text:bible:psalms/7/2",
+                    source_type="adaptation",
+                )
+            ),
+            "he",
+            excerpt=True,
+        )
+        span = body(root).find(".//t:seg", NS)
+        self.assertEqual(list(span.attrib), ["source", "facs", "type"])
+
+    def test_the_convention_is_named_by_stem(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        readings = {
+            "units": [self.range_unit()],
+            "module_conventions": {"excerpt_witness": ["invented"]},
+        }
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        [(_, root)] = documents(source, Path(directory.name) / "projects")
+        self.assertEqual(root.find(".//t:edition", NS).text, modules.EXCERPT_EDITION)
+
+
+class DocumentsTests(unittest.TestCase):
+    def build(self, readings, later=frozenset()):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        projects = Path(directory.name) / "projects"
+        with patch(
+            "opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared.extended_paths",
+            return_value={projects / path for path in later},
+        ):
+            return documents(source, projects)
+
+    def two_units(self):
+        """Two units that publish the same URN."""
+        other = unit(part(1, "b", "גד"))
+        other["stem"] = "other"
+        return [unit(part(1, "a", "אב")), other]
+
+    def test_a_file_that_morning_shared_completes_is_left_to_it(self):
+        later = {f"{PROJECTS['he']}/invented.xml"}
+        units_ = self.two_units()
+        units_[1]["urn"] = URN + "_other"
+        built = self.build({"units": units_}, later)
+        self.assertEqual([path.stem for path, _ in built], ["other"])
+
+    def test_two_modules_may_not_publish_one_urn(self):
+        with self.assertRaisesRegex(ValueError, "Duplicate generated publication URN"):
+            self.build({"units": self.two_units()})
 
 
 if __name__ == "__main__":
