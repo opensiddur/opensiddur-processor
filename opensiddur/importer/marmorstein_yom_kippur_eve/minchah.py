@@ -1,7 +1,6 @@
 """Documentary Minchah and the reader's preparatory prayers, independently aligned."""
 
 import re
-from copy import deepcopy
 
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -11,6 +10,8 @@ from opensiddur.importer.scan.authoring import (
     element,
     mixed_words,
     page_break,
+    source_pointer,
+    tei_document,
 )
 
 from . import IDENTIFIER, PROJECTS
@@ -104,19 +105,16 @@ QUOTATIONS = {
 
 
 def _module(index, lang, structural_id, heading, label):
-    root = deepcopy(index)
-    header = root.find(T + "teiHeader")
-    title = header.find(".//" + T + "titleStmt/" + T + "title")
-    title.text = heading
-    title.set(XML + "lang", lang)
-    header.find(".//" + T + "edition").text = label
-    publication = header.find(".//" + T + "publicationStmt/" + T + "idno")
-    publication.text = PREFIX + structural_id + "@" + PROJECTS[lang]
-    desc = header.find(".//" + T + "sourceDesc")
-    desc.clear()
-    bibl = element(desc, "bibl")
-    element(bibl, "ptr", target=f"/{PROJECTS[lang]}/index#eve_source_bibl")
-    root.remove(root.find(T + "text"))
+    """A module of the volume's `lang` project (`index` is that project's index)."""
+    root, source = tei_document(
+        index.get(XML + "lang"),
+        PROJECTS[lang],
+        PREFIX + structural_id,
+        heading,
+        label,
+        title_lang=lang,
+    )
+    source_pointer(source, f"/{PROJECTS[lang]}/index#eve_source_bibl")
     div = element(
         element(element(root, "text"), "body"), "div", corresp=PREFIX + structural_id
     )

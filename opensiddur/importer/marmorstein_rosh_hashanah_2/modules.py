@@ -39,6 +39,8 @@ from opensiddur.importer.scan.authoring import (
     apply_corrections,
     element,
     normalized_xml,
+    source_pointer,
+    tei_document,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -89,41 +91,8 @@ def header_factory():
     def document(lang, project, title, urn, *, index=False):
         if index:
             raise ValueError("Module headers do not describe an index")
-        root = etree.Element(
-            f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
-        )
-        desc = element(element(root, "teiHeader"), "fileDesc")
-        titles = element(desc, "titleStmt")
-        element(titles, "title", title, type="main")
-        for key, description in [
-            ("trc", "AI-assisted image transcription"),
-            ("mrk", "JLPTEI markup"),
-        ]:
-            responsibility = element(titles, "respStmt")
-            element(responsibility, "resp", description, key=key)
-            element(
-                responsibility,
-                "name",
-                "Codex",
-                ref="urn:x-opensiddur:contributor:opensiddur.org/codex",
-            )
-        element(element(desc, "editionStmt"), "edition", EDITION)
-        publication = element(desc, "publicationStmt")
-        element(
-            element(publication, "distributor"),
-            "ref",
-            "Open Siddur Project",
-            target="https://opensiddur.org",
-        )
-        element(publication, "idno", urn + "@" + project, type="urn")
-        element(
-            element(publication, "availability", status="free"),
-            "licence",
-            "Creative Commons Zero (Public Domain Dedication)",
-            target="http://www.creativecommons.org/publicdomain/zero/1.0",
-        )
-        bibl = element(element(desc, "sourceDesc"), "bibl")
-        element(bibl, "ptr", target=f"/{project}/index#day_two_source_bibl")
+        root, source = tei_document(lang, project, urn, title, EDITION)
+        source_pointer(source, f"/{project}/index#day_two_source_bibl")
         return root, element(element(root, "text"), "body")
 
     return document
