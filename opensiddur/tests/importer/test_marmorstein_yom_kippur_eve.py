@@ -113,3 +113,23 @@ def test_normalize_document_names_preserves_text_and_standardizes_references():
     assert result.get("corresp").endswith("/ki_anu_ammekha")
     assert result[0].get("target") == "evening_ki_anu_ammekha.xml"
     assert result[0].tail == "amekha"
+
+
+def test_normalize_document_names_respells_a_urn_held_as_text():
+    from pathlib import Path
+
+    from lxml import etree
+
+    from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
+        normalize_document_names,
+    )
+
+    root = etree.fromstring(
+        b'<TEI><idno type="urn">urn:x-opensiddur:text:siddur:yom_kippur/eve/'
+        b"ki_anu_amekha@sample-project</idno><p>amekha</p></TEI>"
+    )
+    [(_, result)] = normalize_document_names([(Path("sample.xml"), root)])
+    assert result[0].text == (
+        "urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_ammekha@sample-project"
+    )
+    assert result[1].text == "amekha"

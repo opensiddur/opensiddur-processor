@@ -42,7 +42,7 @@ def _role(parent, text, lang):
         parent,
         "note",
         type="description",
-        ana="urn:x-opensiddur:instruction:role/" + role,
+        corresp="urn:x-opensiddur:instruction:role/" + role,
     )
     note.set(XML + "lang", lang)
     if expansion:

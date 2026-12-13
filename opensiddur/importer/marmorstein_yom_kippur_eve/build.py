@@ -159,6 +159,9 @@ def normalize_document_names(targets):
     for path, root in targets:
         path = path.with_name(respell(path.name, spellings))
         for node in root.iter():
+            # Text that is a URN (a header's idno), not words that happen to match.
+            if node.text and node.text.strip().startswith("urn:x-opensiddur:"):
+                node.text = respell_urns(node.text, spellings)
             for key, value in node.attrib.items():
                 if "urn:x-opensiddur:" in value:
                     value = respell_urns(value, spellings)
