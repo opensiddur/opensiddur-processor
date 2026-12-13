@@ -70,6 +70,15 @@ scripts and one without, is acceptable.
   reader reaches it and removes a part two parts out of view. Removing keeps a placeholder of
   the measured height so the scroll position does not jump; the existing keep-in-place logic
   (`keepInPlace`, `holdNearRows`) settles it after layout.
+- **Parts that show nothing.** On a given day most of the expanded siddur is hidden: whole
+  runs of parts hold only other days' readings. Counting those toward the window let a run of
+  them push the reader's own part out, leaving only the back matter (seen on 30 Kislev, the
+  sixth day of Ḥanukkah, after the Kaddish after Hallel). A part that shows nothing is kept as
+  an empty placeholder that does not count; a part near the screen (1.5 screens) is never
+  removed; at most six parts showing text are held. Each part's outline entry lists `covers`,
+  the condition classes around each of its blocks, so the device knows a part is hidden today
+  without unpacking it. When the settings change, only the part on screen is kept, and the
+  edges build its neighbours again.
 - **Conditions** need no new code: they are CSS rules (`#os-cond-live`) over classes the part
   HTML already carries. `allRows` and other cached `querySelectorAll` results become per-part
   or are recomputed on insert.

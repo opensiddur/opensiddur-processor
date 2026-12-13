@@ -5,8 +5,16 @@
  * <script id="os-parts">, and only the parts around the reader's place are built. The first
  * part is written into the page, so that the book shows something without scripts. As the
  * reader nears either end of what is built, the next part is unpacked and added, and the part
- * farthest away is removed, keeping at most MAX_BUILT parts in the page. The reader's place is
- * kept where it is on the screen when a part is added or removed above it.
+ * farthest away is removed, keeping MAX_BUILT parts that show text in the page. The reader's
+ * place is kept where it is on the screen when a part is added or removed above it.
+ *
+ * On a given day most of the expanded siddur is hidden: a part may hold only other days'
+ * readings, and show nothing. Such a part is kept as an empty placeholder, which neither holds
+ * elements nor counts toward MAX_BUILT; the outline says which parts are hidden on a day
+ * (covers), so most are never unpacked. When the settings change, only the part on screen is
+ * kept, and its neighbours are built again as the reader reads. A part
+ * near the screen is never removed, however many are built, so that a run of parts showing
+ * little cannot push the reader's own part out; at most MAX_HELD parts are held, though.
  *
  * Nothing here decides what shows: the parts carry the classes the condition rules
  * (#os-cond-live) hide and show by, as the whole book does.
@@ -23,7 +31,9 @@
   }
   var data = JSON.parse(source.textContent);
   var main = document.querySelector("main.os-book");
-  var MAX_BUILT = 3;
+  var MAX_BUILT = 3;  // parts showing text, as the reader reads on
+  var MAX_HELD = 6;   // parts showing text, however little each shows
+  var NEAR = 1.5;     // screens: a part this near the screen is not removed
   var count = data.parts.length;
   var low = 0, high = 0;  // the parts built: low..high, in order
   var busy = Promise.resolve();
@@ -104,19 +114,108 @@
     return busy;
   }
 
+  // The classes hidden now, by the rules in force (as reader.js reads them for the contents).
+  var hiddenSet = null;
+  function hidden() {
+    if (hiddenSet) return hiddenSet;
+    var live = document.getElementById("os-cond-live");
+    var fallback = document.getElementById("os-cond-default");
+    var css = fallback && !fallback.disabled ? fallback.textContent : (live ? live.textContent : "");
+    hiddenSet = new Set();
+    css.split("}").forEach(function (rule) {
+      var at = rule.indexOf("{");
+      if (at < 0 || !/display\s*:\s*none/.test(rule.slice(at))) return;
+      rule.slice(0, at).split(",").forEach(function (selector) {
+        selector = selector.trim();
+        if (/^\.[\w-]+$/.test(selector)) hiddenSet.add(selector.slice(1));
+      });
+    });
+    return hiddenSet;
+  }
+
+  // A part known from its outline to show nothing today (parts.py, covers): it is not unpacked.
+  function knownEmpty(number) {
+    var covers = data.outline[number].covers;
+    if (!covers || !covers.length) return false;
+    var classes = hidden();
+    return covers.every(function (cover) {
+      return cover.some(function (name) { return classes.has(name); });
+    });
+  }
+
+  function placeholder(number) {
+    var element = build(number, "");
+    element.setAttribute("data-empty", "");
+    return element;
+  }
+
+  // A part's text, or null for a part known to show nothing.
+  function textOf(number) {
+    return knownEmpty(number) ? Promise.resolve(null) : unpack(number);
+  }
+
+  function emptyPart(element) {
+    return element.hasAttribute("data-empty");
+  }
+
+  // A part whose every passage is hidden today is emptied, to be filled again when the
+  // settings change (refill).
+  function settle(element) {
+    if (element.offsetHeight === 0 && element.firstChild) {
+      element.textContent = "";
+      element.setAttribute("data-empty", "");
+    }
+  }
+
+  function showing() {
+    var n = 0;
+    for (var i = low; i <= high; i++) {
+      var element = container(i);
+      if (element && !emptyPart(element)) n++;
+    }
+    return n;
+  }
+
+  function nearScreen(element) {
+    var box = element.getBoundingClientRect();
+    var screen = window.innerHeight;
+    return box.bottom > -NEAR * screen && box.top < (1 + NEAR) * screen;
+  }
+
+  // Remove parts from one end while more than MAX_BUILT show text, stopping at one near the
+  // screen. Empty placeholders at that end go with them.
+  function trim(fromTop) {
+    while (low < high) {
+      var end = container(fromTop ? low : high);
+      if (!emptyPart(end) && (showing() <= MAX_BUILT || nearScreen(end))) return;
+      if (fromTop) {
+        keeping(function () { end.remove(); });
+        low++;
+      } else {
+        end.remove();
+        high--;
+      }
+    }
+  }
+
+  var queued = { forward: false, backward: false };
+
   function forward() {
+    if (queued.forward) return busy;
+    queued.forward = true;
     return serially(function () {
+      queued.forward = false;
       if (high + 1 >= count) return null;
+      trim(true);
+      if (showing() >= MAX_HELD) return null;
       var number = high + 1;
-      return unpack(number).then(function (html) {
+      return textOf(number).then(function (html) {
         if (number !== high + 1) return;
-        main.appendChild(build(number, html));
+        var element = html === null ? placeholder(number) : build(number, html);
+        main.appendChild(element);
+        settle(element);
         high = number;
-        if (high - low + 1 > MAX_BUILT) {
-          var first = container(low);
-          keeping(function () { first.remove(); });
-          low++;
-        }
+        trim(true);
         observe();
         changed();
       });
@@ -124,18 +223,24 @@
   }
 
   function backward() {
+    if (queued.backward) return busy;
+    queued.backward = true;
     return serially(function () {
+      queued.backward = false;
       if (low <= 0) return null;
+      trim(false);
+      if (showing() >= MAX_HELD) return null;
       var number = low - 1;
-      return unpack(number).then(function (html) {
+      return textOf(number).then(function (html) {
         if (number !== low - 1) return;
         var first = container(low);
-        keeping(function () { main.insertBefore(build(number, html), first); });
+        var element = html === null ? placeholder(number) : build(number, html);
+        keeping(function () {
+          main.insertBefore(element, first);
+          settle(element);
+        });
         low = number;
-        if (high - low + 1 > MAX_BUILT) {
-          container(high).remove();
-          high--;
-        }
+        trim(false);
         observe();
         changed();
       });
@@ -145,7 +250,8 @@
   // Build the parts around one part, and nothing else: the reader goes there.
   function goTo(number) {
     number = Math.max(0, Math.min(count - 1, number));
-    if (number >= low && number <= high) return busy;
+    var here = container(number);
+    if (number >= low && number <= high && here && !emptyPart(here)) return busy;
     return serially(function () {
       return unpack(number).then(function (html) {
         Array.prototype.slice.call(main.querySelectorAll(":scope > .os-part"))
@@ -156,6 +262,46 @@
         changed();
       });
     });
+  }
+
+  // The settings changed what shows: keep only the part on screen, filled again if it was
+  // empty, and let the edges build its neighbours as they do while reading, so that a change
+  // that shows much more cannot build every placeholder at once.
+  function refill() {
+    return serially(function () {
+      var held = screenAnchor();
+      var element = held && held.element.closest(".os-part");
+      var number = element && main.contains(element) ? Number(element.dataset.part) : low;
+      var keep = container(number);
+      if (!keep) return null;
+      keeping(function () {
+        Array.prototype.slice.call(main.querySelectorAll(":scope > .os-part"))
+          .forEach(function (part) { if (part !== keep) part.remove(); });
+      });
+      low = high = number;
+      var filled = emptyPart(keep) && !knownEmpty(number)
+        ? unpack(number).then(function (html) {
+            keeping(function () {
+              keep.removeAttribute("data-empty");
+              keep.innerHTML = html;
+            });
+          })
+        : Promise.resolve();
+      return filled.then(function () {
+        keeping(function () { settle(keep); });
+        observe();
+        changed();
+      });
+    });
+  }
+
+  var liveStyle = document.getElementById("os-cond-live");
+  if (liveStyle && "MutationObserver" in window) {
+    new MutationObserver(function () {
+      hiddenSet = null;
+      refill();
+    })
+      .observe(liveStyle, { childList: true, characterData: true, subtree: true });
   }
 
   // Watch the ends of what is built: a part is added before the reader reaches an end.
@@ -180,6 +326,20 @@
     observer.observe(top);
     observer.observe(bottom);
   }
+
+  // An edge that stays on screen reports once; when a part was not added then (MAX_HELD), the
+  // reader's scrolling asks again.
+  var checking = false;
+  window.addEventListener("scroll", function () {
+    if (checking) return;
+    checking = true;
+    window.requestAnimationFrame(function () {
+      checking = false;
+      var screen = window.innerHeight;
+      if (bottom.getBoundingClientRect().top < (1 + NEAR) * screen) forward();
+      if (top.getBoundingClientRect().bottom > -NEAR * screen) backward();
+    });
+  }, { passive: true });
 
   function partOf(id) {
     var ready = ids ? Promise.resolve(ids) : unpackText(data.ids).then(function (text) {
