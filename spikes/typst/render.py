@@ -1,13 +1,16 @@
 """Render a compiled book with the Typst spike, from its settings file."""
 
-import json, sys, time
+import json
+import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, "spikes/typst")
-from opensiddur.exporter.cli_common import load_output_settings
 import shim
-from emit import convert
 from build import build_book
+from emit import convert
+
+from opensiddur.exporter.cli_common import load_output_settings
 
 xml, settings, out, layout, window = (
     sys.argv[1],
