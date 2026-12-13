@@ -1,0 +1,342 @@
+"""Throwaway converter for the Typst spike (opensiddur-processor#86).
+
+Turns compiled linear XML (``python -m opensiddur.exporter.compiler``) into a sequence of
+Typst *units*: a heading, a full-width block or an aligned pair. ``build.py`` writes the units
+into one document or into windows. This covers what the humash and the siddurs use; it is a
+measuring instrument, not a renderer design.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from lxml import etree
+
+TEI = "http://www.tei-c.org/ns/1.0"
+J = "http://jewishliturgy.org/ns/jlptei/2"
+P = "http://jewishliturgy.org/ns/processing"
+XML = "http://www.w3.org/XML/1998/namespace"
+
+
+def q(ns: str, name: str) -> str:
+    return f"{{{ns}}}{name}"
+
+
+_SPECIAL = re.compile(r"([\\#\[\]*_`$<>@~=/+])")
+
+
+def esc(text: str) -> str:
+    """Escape text for Typst markup, on one line."""
+    text = re.sub(r"\s+", " ", text)
+    return _SPECIAL.sub(r"\\\1", text)
+
+
+def lit(text: str) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+RTL = ("he", "arc", "yi")
+
+
+def is_rtl(lang: str) -> bool:
+    return lang.split("-")[0] in RTL and not lang.endswith("-latn")
+
+
+@dataclass
+class Unit:
+    kind: str  # "head" | "full" | "pair"
+    src: str
+    heads: dict = field(
+        default_factory=dict
+    )  # headings this unit sets: level or section key
+    notes: int = 0  # footnotes it holds
+    parts: tuple[str, str] | None = None  # (first, second) of a pair, for facing pages
+    sticky: bool = False  # kept with the next block
+
+
+SHOWN_MILESTONES = ("aliyah", "maftir", "parsha")
+
+
+INLINE_PARENTS = {
+    "conditional",
+    "p",
+    "ab",
+    "l",
+    "seg",
+    "hi",
+    "choice",
+    "option",
+    "read",
+    "written",
+    "q",
+    "quote",
+    "foreign",
+    "emph",
+    "title",
+    "name",
+}
+
+
+class Emitter:
+    def __init__(self) -> None:
+        self.units: list[Unit] = []
+        self.notes = 0
+        self.side = "L"
+        self.item_heads: dict[str, str] = {}
+
+    # ---- inline content -------------------------------------------------------------
+    def inline(self, el, lang: str) -> str:
+        out = [esc(el.text or "")] if el.text else []
+        for child in el:
+            out.append(self.node(child, lang))
+            if child.tail:
+                out.append(esc(child.tail))
+        # A closing bracket follows the bracketed word, not the space after it.
+        return re.sub(r"(\s+)(#strong\[\\\]\];)", r"\2\1", "".join(out))
+
+    def node(self, el, lang: str) -> str:
+        if not isinstance(el.tag, str):
+            return ""
+        lang = el.get(q(XML, "lang"), lang)
+        tag = etree.QName(el)
+        name = tag.localname
+        if tag.namespace == TEI:
+            if name == "milestone":
+                unit = el.get("unit", "")
+                n = el.get("n", "")
+                if unit == "verse":
+                    return f"#vno({lit(n)});"
+                if unit == "chapter":
+                    return f"#chno({lit(n)});"
+                if unit.split(".")[0] in SHOWN_MILESTONES and n:
+                    return f"#aliyah[{esc(n)}];"
+                return ""
+            if name == "hi":
+                body = self.inline(el, lang)
+                rend = el.get("rend", "")
+                for token in rend.split():
+                    if token == "small-caps":
+                        body = f"#smallcaps[{body}];"
+                    elif token in ("sup", "superscript", "raised"):
+                        body = f"#super[{body}];"
+                    elif token == "italic":
+                        body = f"#emph[{body}];"
+                    elif token == "bold":
+                        body = f"#strong[{body}];"
+                return body
+            if name == "note":
+                if el.get("type") in ("instruction", "description"):
+                    parent = el.getparent()
+                    pname = etree.QName(parent).localname if parent is not None else ""
+                    body = self.inline(el, lang)
+                    if pname not in INLINE_PARENTS:
+                        # A rubric on lines of its own stays with what it introduces, and is
+                        # set in its own direction (the block's direction is set outside it).
+                        d = "rtl" if is_rtl(lang) else "ltr"
+                        return (
+                            f" #parbreak(); #{{set text(dir: {d}); set align(start); "
+                            f"block(sticky: true, rubric[{body}])}}; "
+                        )
+                    if not is_rtl(lang):
+                        body = f"#en-i[{body}]"
+                    return f" #rubric[{body}]; "
+                self.notes += 1
+                body = self.inline(el, lang)
+                if is_rtl(lang):
+                    return f"#footnote[{body}];"
+                return f"#footnote[{body}]<en-note>"
+            if name == "lb":
+                return " #linebreak(); "
+            if name == "choice":
+                opts = el.findall(q(J, "option"))
+                if opts:
+                    first = self.inline(opts[0], lang)
+                    rest = " ".join(f"({self.inline(o, lang)})" for o in opts[1:])
+                    return f"{first} {rest}"
+                read = el.find(q(J, "read"))
+                written = el.find(q(J, "written"))
+                if read is not None and written is not None:
+                    return f"#emph[{self.inline(read, lang)}]; ({self.inline(written, lang)})"
+                return self.inline(el, lang)
+            if name in ("anchor", "pb", "fs"):
+                return ""
+            if name in ("p", "ab", "l", "lg"):
+                return self.inline(el, lang) + " #parbreak(); "
+            if name == "head":
+                level = int(el.get(q(P, "heading-level"), "1"))
+                text = "".join(el.itertext()).strip()
+                key = "section-alt" if self.side == "R" else "section"
+                self.item_heads[key] = text
+                return f"#sidehead({lit(self.side)}, {min(level, 6)}, [{self.inline(el, lang)}]); "
+            return self.inline(el, lang)
+        if tag.namespace == J:
+            if name in ("conditional",):
+                if not el.get(q(XML, "id")):
+                    return ""
+                # A rubric inside the conditional says when it is said; the bracket follows it.
+                lead = self.inline(el, lang).strip()
+                return (lead + " " if lead else "") + "#strong[\\[];"
+            if name == "endConditional":
+                return "#strong[\\]];"
+            if name in ("any", "all", "none", "one"):
+                return ""
+            return self.inline(el, lang)
+        return self.inline(el, lang)
+
+    def item(self, item) -> str:
+        lang = item.get(q(XML, "lang"), "he")
+        body = self.inline(item, lang).strip()
+        body = re.sub(r"(\s*#parbreak\(\);\s*)+$", "", body)
+        wrap = "he" if is_rtl(lang) else "en"
+        return f"#{wrap}[{body}]"
+
+    # ---- block structure ------------------------------------------------------------
+    def walk(self, el, lang: str = "he") -> None:
+        for child in el:
+            if not isinstance(child.tag, str):
+                continue
+            tag = etree.QName(child)
+            name = tag.localname
+            clang = child.get(q(XML, "lang"), lang)
+            if tag.namespace == P and name == "parallel":
+                self.pair(child)
+            elif tag.namespace == TEI and name == "head":
+                level = int(child.get(q(P, "heading-level"), "1"))
+                text = "".join(child.itertext()).strip()
+                self.units.append(
+                    Unit(
+                        "head",
+                        f"#heading(level: {min(level, 6)})[{esc(text)}]\n",
+                        {level: text},
+                    )
+                )
+            elif tag.namespace == TEI and name in ("teiHeader", "standOff", "front"):
+                continue
+            elif tag.namespace == TEI and name in ("p", "ab", "lg"):
+                self.full(child, clang)
+            elif tag.namespace == TEI and name == "milestone":
+                src = self.node(child, clang)
+                if src:
+                    wrap = "he" if is_rtl(clang) else "en"
+                    prev = self.units[-1] if self.units else None
+                    if (
+                        prev is not None
+                        and prev.kind == "marker"
+                        and prev.src.startswith(f"#{wrap}[")
+                    ):
+                        # Consecutive markers (parashah, aliyah, reading) share one line.
+                        prev.src = prev.src.rstrip()[:-1] + f" {src}]\n"
+                    else:
+                        self.units.append(Unit("marker", f"#{wrap}[{src}]\n"))
+            elif tag.namespace == TEI and name == "note":
+                src = self.node(child, clang)
+                self.units.append(Unit("full", f"#he[{src}]\n"))
+            else:
+                self.walk(child, clang)
+
+    def full(self, el, lang: str) -> None:
+        before = self.notes
+        body = self.inline(el, lang).strip()
+        if not body.replace("#parbreak();", "").strip():
+            return
+        wrap = "he" if is_rtl(lang) else "en"
+        self.units.append(Unit("full", f"#{wrap}[{body}]\n", notes=self.notes - before))
+
+    @staticmethod
+    def trailing_rubric(item):
+        """The instruction note that ends ``item`` on lines of its own, if one does."""
+        el = item
+        while True:
+            kids = [c for c in el if isinstance(c.tag, str)]
+            if not kids or (kids[-1].tail or "").strip():
+                return None
+            last = kids[-1]
+            if (
+                etree.QName(last).localname == "note"
+                and last.get("type") == "instruction"
+            ):
+                return last if etree.QName(el).localname not in INLINE_PARENTS else None
+            el = last
+
+    def pair(self, par) -> None:
+        # A rubric ending either column introduces what follows the pair, so it is set in a
+        # row of its own that is kept with the next block.
+        items = par.findall(q(P, "parallelItem"))
+        tails = [self.trailing_rubric(i) for i in items]
+        if any(t is not None for t in tails):
+            import copy
+
+            main, rub = copy.deepcopy(par), copy.deepcopy(par)
+            for mi, ri, t in zip(
+                main.findall(q(P, "parallelItem")),
+                rub.findall(q(P, "parallelItem")),
+                tails,
+            ):
+                for c in list(ri):
+                    ri.remove(c)
+                ri.text = None
+                if t is not None:
+                    mt = self.trailing_rubric(mi)
+                    mt.getparent().remove(mt)
+                    note = copy.deepcopy(t)
+                    note.tail = None
+                    ri.append(note)
+            self.pair_one(main)
+            n = len(self.units)
+            self.pair_one(rub)
+            for u in self.units[n:]:
+                if u.kind == "pair":
+                    u.src = u.src.replace("#pair[", "#pair-sticky[", 1)
+                    u.sticky = True
+                elif u.kind == "full":
+                    u.src = "#block(sticky: true)[" + u.src.rstrip("\n") + "]\n"
+            return
+        self.pair_one(par)
+
+    def pair_one(self, par) -> None:
+        before = self.notes
+        items = par.findall(q(P, "parallelItem"))
+        primary = [i for i in items if i.get("role") == "primary"]
+        other = [i for i in items if i.get("role") != "primary"]
+        self.item_heads = {}
+        self.side = "L"
+        left = self.item(primary[0]) if primary else ""
+        self.side = "R"
+        right = self.item(other[0]) if other else ""
+        self.side = "L"
+        heads = dict(self.item_heads)
+        empty = lambda s: not re.sub(r"#(he|en)\[\]", "", s).strip()  # noqa: E731
+        if empty(left) and empty(right):
+            return
+        if empty(left) or empty(right):
+            # A passage with no counterpart is set across the page (#194).
+            self.units.append(
+                Unit(
+                    "full",
+                    (left if not empty(left) else right) + "\n",
+                    heads,
+                    notes=self.notes - before,
+                )
+            )
+            return
+        self.units.append(
+            Unit(
+                "pair",
+                f"#pair[{left}][{right}]\n",
+                heads,
+                notes=self.notes - before,
+                parts=(left, right),
+            )
+        )
+
+
+def convert(path: str) -> tuple[list[Unit], dict]:
+    root = etree.parse(path).getroot()
+    em = Emitter()
+    title = root.find(f".//{{{TEI}}}titleStmt/{{{TEI}}}title")
+    body = root.find(f".//{{{TEI}}}text")
+    em.walk(body, root.get(q(XML, "lang"), "he"))
+    return em.units, {
+        "title": "".join(title.itertext()).strip() if title is not None else ""
+    }
