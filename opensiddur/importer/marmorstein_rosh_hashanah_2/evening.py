@@ -415,7 +415,8 @@ def main(argv=None):
     source = args.source_root / BOOK
     path = source / "batches/maariv_s5_s24/evening_sequence.json"
     recipe = json.loads(path.read_text(encoding="utf-8"))
-    # The recipe's ``prayer_recipes`` (the retired draft_prayers recipes) are history.
+    # The recipe's ``prayer_recipes`` names readings.json, whose excerpt units
+    # ``sequence_units`` reads.
     units = sequence_units(source)
     front = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
