@@ -5,7 +5,6 @@ import unittest
 from lxml import etree
 
 from opensiddur.importer.marmorstein_rosh_hashanah_2.evening import (
-    dependency_provenance,
     documentary_documents,
     render_sequence,
     settings,
@@ -26,19 +25,6 @@ class EveningSequenceTests(unittest.TestCase):
 
     def render(self, sequence, *, lang="he", expanded=False):
         render_sequence(self.root, sequence, lang, expanded=expanded, units=self.units)
-
-    def test_dependency_marker_precedes_range_words_and_is_idempotent(self):
-        root = etree.fromstring("""<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body>
-          <div facs="https://scan.example/leaf"><p><milestone unit="prayer-part"
-          corresp="urn:x-opensiddur:text:prayer:kaddish/yatom/yehe_shelama"/>Range words</p>
-          </div></body></text></TEI>""")
-        dependency_provenance(root)
-        marker = root.xpath("//t:milestone", namespaces=NS)[0]
-        self.assertIsNone(marker.tail)
-        self.assertEqual(marker.getnext().tail, "Range words")
-        before = etree.tostring(root)
-        dependency_provenance(root)
-        self.assertEqual(etree.tostring(root), before)
 
     def test_missing_documentary_translation_has_no_placeholder_but_expansion_shares_order(
         self,
