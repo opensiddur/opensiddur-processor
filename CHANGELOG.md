@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Electronic books in parts.** `electronic.layout: parts` stores a book's text compressed,
   in parts of about 5,000 elements, and builds only the parts around the reader's place, at
   most three at a time. The expanded siddur opens with 17,838 DOM nodes in Chromium instead of
-  1,648,123, in a 20 MB file instead of 77 MB, so that a low-memory tablet can open it (#423).
+  1,648,123, in a 16 MB file instead of 77 MB, so that a low-memory tablet can open it (#423).
+  A long run of text an earlier part holds, such as a Torah reading said on several
+  occasions, is stored once.
   The contents and links come from an outline, and go to parts not yet built. A book in parts
   needs scripts; `layout: whole`, the default, is the book as before.
 - **A siddur can leave its readings to a humash.** The new `opensiddur:volume/readings`

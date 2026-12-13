@@ -38,8 +38,9 @@
   var low = 0, high = 0;  // the parts built: low..high, in order
   var busy = Promise.resolve();
   var ids = null;  // id -> part, unpacked when a link first needs it
-  // Unpacked parts, the most recently used last, so that scrolling back and forth over a
-  // boundary does not unpack the same part again and again.
+  // Unpacked parts, as stored, the most recently used last, so that scrolling back and forth
+  // over a boundary, or rebuilding parts that refer to the same earlier part, does not unpack
+  // the same part again and again.
   var cache = [];
   var CACHE_SIZE = 5;
 
@@ -55,17 +56,40 @@
     return new Response(stream).text();
   }
 
-  function unpack(number) {
+  // A part's stored text, unpacked.
+  function stored(number) {
     var hit = cache.find(function (entry) { return entry.number === number; });
     if (hit) {
       cache.splice(cache.indexOf(hit), 1);
       cache.push(hit);
-      return Promise.resolve(hit.html);
+      return Promise.resolve(hit.text);
     }
-    return unpackText(data.parts[number]).then(function (html) {
-      cache.push({ number: number, html: html });
+    return unpackText(data.parts[number]).then(function (text) {
+      cache.push({ number: number, text: text });
       if (cache.length > CACHE_SIZE) cache.shift();
-      return html;
+      return text;
+    });
+  }
+
+  // A run of text an earlier part holds is stored as a reference to it (parts.py,
+  // store_repeats): U+E000 part,start,length U+E001, into that part's stored text.
+  var REFERENCE = /\uE000(\d+),(\d+),(\d+)\uE001/g;
+
+  // A part's text, rebuilt from its stored text and the parts it refers to.
+  function unpack(number) {
+    return stored(number).then(function (text) {
+      var sources = {};
+      text.replace(REFERENCE, function (match, part) { sources[part] = null; return match; });
+      var names = Object.keys(sources);
+      if (!names.length) return text;
+      return Promise.all(names.map(function (part) { return stored(Number(part)); }))
+        .then(function (texts) {
+          names.forEach(function (part, i) { sources[part] = texts[i]; });
+          return text.replace(REFERENCE, function (match, part, start, length) {
+            start = Number(start);
+            return sources[part].slice(start, start + Number(length));
+          });
+        });
     });
   }
 

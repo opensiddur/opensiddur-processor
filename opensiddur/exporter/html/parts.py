@@ -14,6 +14,13 @@ two parts keeps its id only in the first.
 
 Each part is stored as its own gzip stream, base64-encoded, so the device unpacks only the
 parts it shows and keeps the rest as compact text.
+
+A book says the same passages again and again: the expanded siddur reads the same verses of the
+Torah on Shabbat afternoon, Monday and Thursday, and its occasions keep their own sections, with
+their own headings and aliyot. gzip finds a repeat only within a part, so `store_repeats` stores
+a long run of text that an earlier part already holds as a reference to it (`expand` rebuilds
+the part). A reference names a run of plain text in the stored form of the earlier part, so the
+device rebuilds a part from the parts it names, unpacked, without rebuilding those in turn.
 """
 
 from __future__ import annotations
@@ -268,6 +275,121 @@ def cut(main: str, target: int = PART_TARGET, depth: int = 3) -> tuple[str, list
     return lxml_html.tostring(_shell(element), encoding="unicode"), parts
 
 
+#: The shortest run of text stored as a reference to an earlier part.
+REPEAT_MIN = 200
+#: The most earlier parts one part refers to: each one the device unpacks to rebuild it.
+REPEAT_SOURCES = 4
+#: Runs are found by their first `_KEY` characters, at the start of a tag.
+_KEY = 64
+#: A reference, `\ue000part,start,length\ue001`: private-use characters, which no book holds.
+REF_OPEN, REF_CLOSE = "\ue000", "\ue001"
+_REF = re.compile(REF_OPEN + r"(\d+),(\d+),(\d+)" + REF_CLOSE)
+
+
+@dataclass
+class _Run:
+    at: int  # where in the part's text
+    length: int
+    part: int  # the earlier part, and where its stored text holds the run
+    start: int
+
+
+def _extend(source: str, start: int, end: int, text: str, at: int) -> int:
+    """How far `text[at:]` goes on agreeing with `source[start:end]`."""
+    length = 0
+    step = 4096
+    while step:
+        while (
+            start + length + step <= end
+            and at + length + step <= len(text)
+            and source[start + length : start + length + step]
+            == text[at + length : at + length + step]
+        ):
+            length += step
+        step //= 8
+    return length
+
+
+def _runs(
+    text: str, index: dict, stored: list[str], allowed: set[int] | None
+) -> list[_Run]:
+    runs: list[_Run] = []
+    done = 0
+    at = text.find("<")
+    while 0 <= at <= len(text) - _KEY:
+        hit = index.get(text[at : at + _KEY])
+        if hit is not None and (allowed is None or hit[0] in allowed):
+            part, start, segment_start, segment_end = hit
+            source = stored[part]
+            length = _extend(source, start, segment_end, text, at)
+            back = 0
+            while (
+                at - back > done
+                and start - back > segment_start
+                and source[start - back - 1] == text[at - back - 1]
+            ):
+                back += 1
+            if length + back >= REPEAT_MIN:
+                runs.append(_Run(at - back, length + back, part, start - back))
+                done = at + length
+                at = text.find("<", done)
+                continue
+        at = text.find("<", at + 1)
+    return runs
+
+
+def store_repeats(texts: list[str]) -> list[str]:
+    """The parts' texts as stored: a run an earlier part holds as a reference to it."""
+    if any(REF_OPEN in text or REF_CLOSE in text for text in texts):
+        return list(texts)
+    index: dict[str, tuple[int, int, int, int]] = {}
+    stored: list[str] = []
+    for number, text in enumerate(texts):
+        runs = _runs(text, index, stored, None)
+        weight: dict[int, int] = {}
+        for run in runs:
+            weight[run.part] = weight.get(run.part, 0) + run.length
+        if len(weight) > REPEAT_SOURCES:
+            chosen = set(sorted(weight, key=lambda p: -weight[p])[:REPEAT_SOURCES])
+            runs = _runs(text, index, stored, chosen)
+        pieces: list[str] = []
+        plain: list[tuple[int, int]] = []  # runs of plain text in the stored form
+        size = 0
+        done = 0
+        for run in runs:
+            if run.at > done:
+                plain.append((size, size + run.at - done))
+                pieces.append(text[done : run.at])
+                size += run.at - done
+            ref = f"{REF_OPEN}{run.part},{run.start},{run.length}{REF_CLOSE}"
+            pieces.append(ref)
+            size += len(ref)
+            done = run.at + run.length
+        if done < len(text):
+            plain.append((size, size + len(text) - done))
+            pieces.append(text[done:])
+        result = "".join(pieces)
+        stored.append(result)
+        for segment_start, segment_end in plain:
+            at = result.find("<", segment_start)
+            while 0 <= at <= segment_end - _KEY:
+                index.setdefault(
+                    result[at : at + _KEY], (number, at, segment_start, segment_end)
+                )
+                at = result.find("<", at + 1)
+    return stored
+
+
+def expand(stored: list[str], number: int) -> str:
+    """A part's text, rebuilt from its stored form."""
+
+    def run(match: re.Match) -> str:
+        part, start, length = (int(g) for g in match.groups())
+        return stored[part][start : start + length]
+
+    return _REF.sub(run, stored[number])
+
+
 def pack(text: str) -> str:
     """One part as the device stores it: gzip, then base64."""
     return base64.b64encode(gzip.compress(text.encode("utf-8"), mtime=0)).decode(
@@ -307,7 +429,7 @@ def parts_json(parts: list[Part]) -> dict[str, Any]:
     """What the book carries for its parts: each one packed, and the outline the device reads
     before it has built them -- the contents, and which part holds each id."""
     return {
-        "parts": [pack(part.html) for part in parts],
+        "parts": [pack(text) for text in store_repeats([part.html for part in parts])],
         "outline": [
             {
                 "elements": part.elements,
