@@ -11,6 +11,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
@@ -368,13 +369,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones (by default the "
-        "stage refuses, because the committed projects hold more than it generates)",
-    )
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
     path = source / "batches/maariv_s5_s24/evening_sequence.json"
     recipe = json.loads(path.read_text(encoding="utf-8"))
@@ -430,6 +427,14 @@ def main(argv=None):
     # Kaddish) carry their own page markers; the first-day importer writes them
     # (recipe keys `opening_page`, `division.opening_page`, `page_marker`).
     targets = without_owned(targets, args.source_root / BOOK, args.project_directory)
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                targets,
+                base=args.project_directory.parent,
+                show_diff=args.diff,
+            )
+        )
     for target in write_documents(
         targets, validator=validate, overwrite=args.overwrite
     ):

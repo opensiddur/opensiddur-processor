@@ -16,12 +16,12 @@ from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS, modu
 from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import (
     Batch,
     check,
-    compare,
     documents,
     module_document,
     source_corrections,
 )
 from opensiddur.importer.scan.authoring import normalized_xml, write_documents
+from opensiddur.importer.scan.roundtrip import compare
 
 NS = {
     "t": "http://www.tei-c.org/ns/1.0",

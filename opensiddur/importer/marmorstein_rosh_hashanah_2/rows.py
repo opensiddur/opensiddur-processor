@@ -35,6 +35,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
@@ -53,7 +54,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import compare, header_factory, pretty_lines
+from .modules import header_factory
 
 BIBLE = "urn:x-opensiddur:text:bible:"
 #: Printed speaker labels: the role and the expansion of an abbreviation.
@@ -633,93 +634,39 @@ def batch_documents(recipe, builder, donors, project_directory, reprinted=frozen
     return built
 
 
-def nfd(xml):
-    return unicodedata.normalize("NFD", xml)
-
-
 def nfkd(xml):
     return "\u00a0".join(
         unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
     )
 
 
-def _without_blank_text(xml):
-    root = etree.fromstring(xml.encode("utf-8"))
-    for node in root.iter():
-        # Indentation only: whitespace with a line break. A single space between
-        # words is text.
-        if node.text and "\n" in node.text and not node.text.strip() and len(node):
-            node.text = None
-        if node.tail and "\n" in node.tail and not node.tail.strip():
-            node.tail = None
-    return etree.tostring(root, method="c14n2").decode("utf-8")
-
-
-def serialization_only(built, committed):
-    """How a committed file that differs from the build differs only in form.
-
-    'unicode' when it keeps the code points it was first built from (every
-    module is written NFKD-normalized), 'whitespace' when it also has
-    indentation inside mixed content, else None.
-    """
-    # Canonical decomposition only: a compatibility character (a presentation
-    # form, a thin space) in the committed file is a real difference.
-    if compare(nfd(built), nfd(committed)) == "equal":
-        return "unicode"
-    if _without_blank_text(nfd(built)) == _without_blank_text(nfd(committed)):
-        return "whitespace"
-    return None
-
-
 def check(source, project_directory, *, show_diff=False):
-    import difflib
-
-    counts = {}
+    """Compare every built module with its committed file; counts per batch."""
+    batch_of = {}
+    targets = []
     for batch, path, root in documents(source, project_directory):
-        built = normalized_xml(root)
-        if not path.exists():
-            status = "missing"
-        else:
-            committed = path.read_text(encoding="utf-8")
-            status = compare(built, committed)
-            if status != "equal":
-                status = serialization_only(built, committed) or status
-        counts.setdefault(batch, {}).setdefault(status, 0)
-        counts[batch][status] += 1
-        if status != "equal":
-            print(f"{status}\t{path.relative_to(project_directory)}")
-            if show_diff and status != "missing":
-                print(
-                    "".join(
-                        difflib.unified_diff(
-                            pretty_lines(committed),
-                            pretty_lines(built),
-                            "committed",
-                            "built",
-                            n=1,
-                        )
-                    )
-                )
-    return counts
+        batch_of[path] = batch
+        targets.append((path, root))
+    return roundtrip.check(
+        targets,
+        base=project_directory.parent,
+        group=batch_of.__getitem__,
+        show_diff=show_diff,
+    )
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true")
-    mode.add_argument("--overwrite", action="store_true")
-    parser.add_argument("--diff", action="store_true")
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
-    if args.diff and not args.check:
-        parser.error("--diff needs --check")
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
-    if args.check:
-        counts = check(source, args.project_directory, show_diff=args.diff)
-        for batch, statuses in counts.items():
-            print(batch, statuses)
-        return 0 if all(set(s) == {"equal"} for s in counts.values()) else 1
+    if checking:
+        return roundtrip.exit_status(
+            check(source, args.project_directory, show_diff=args.diff)
+        )
     try:
         written = write_documents(
             [

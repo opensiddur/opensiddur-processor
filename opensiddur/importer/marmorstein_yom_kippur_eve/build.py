@@ -7,6 +7,7 @@ from pathlib import Path
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.validate_names import load_spellings, respell, respell_urns
 from opensiddur.importer.heidenheim_1965.header import source_bibl
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -176,7 +177,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    roundtrip.add_check_arguments(parser, overwrite=False)
     args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
     reading_path = source / "front_resolved.json"
     reading = json.loads(reading_path.read_text(encoding="utf-8"))
@@ -258,7 +261,14 @@ def main(argv=None):
                 (args.project_directory / PROJECTS[lang] / name, doc)
                 for name, doc in docs.items()
             )
-    for path in write_documents(normalize_document_names(targets), validator=validate):
+    targets = normalize_document_names(targets)
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                targets, base=args.project_directory.parent, show_diff=args.diff
+            )
+        )
+    for path in write_documents(targets, validator=validate):
         print(path)
     return 0
 

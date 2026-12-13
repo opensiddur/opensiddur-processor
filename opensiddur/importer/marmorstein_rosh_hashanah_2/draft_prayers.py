@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -373,16 +374,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones (by default the "
-        "stage refuses, because the committed projects hold more than it generates)",
-    )
+    roundtrip.add_check_arguments(parser)
     parser.add_argument(
         "--recipe", type=Path, default=Path("batches/maariv_s5_s24/draft_units.json")
     )
     args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
     recipe = json.loads((source / args.recipe).read_text(encoding="utf-8"))
     targets, obsolete, seen = [], [], set()
@@ -406,6 +403,26 @@ def main(argv=None):
         {str(path.relative_to(args.project_directory)): root for path, root in targets},
         recipe.get("corrections", []),
     )
+    # morning_shared completes some excerpts with the morning printing, from its
+    # own recipe; those files are that stage's to write and to check.
+    from .morning_shared import extended_paths
+
+    later = extended_paths(args.source_root / BOOK, args.project_directory)
+    for path, _ in targets:
+        if path in later:
+            shown = path.relative_to(args.project_directory.parent)
+            print(f"completed by morning_shared\t{shown}")
+    targets = [(path, root) for path, root in targets if path not in later]
+    obsolete = [path for path in obsolete if path not in later]
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                targets,
+                base=args.project_directory.parent,
+                show_diff=args.diff,
+                obsolete=obsolete,
+            )
+        )
     for path in write_documents(
         targets, validator=validate, overwrite=args.overwrite, obsolete_paths=obsolete
     ):

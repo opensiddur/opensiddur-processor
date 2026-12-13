@@ -14,6 +14,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import words
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -418,29 +419,47 @@ def shared_documents(recipe, units):
     return documents, sorted(features)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones (by default the "
-        "stage refuses, because the committed projects hold more than it generates)",
-    )
-    args = parser.parse_args(argv)
-    source = args.source_root / BOOK
+def stage_documents(source):
+    """The documents this stage writes, as ``(project-relative path, root)``, and the
+    features they declare, from `source` (the volume's sources directory)."""
     batch = source / "batches/morning_s25_s45"
     recipe = json.loads((batch / "shared_printings.json").read_text(encoding="utf-8"))
     readings = batch_readings(batch)
     units = {u["stem"]: u for u in readings["units"]}
-    documents, features = shared_documents(recipe, units)
+    return shared_documents(recipe, units)
+
+
+def extended_paths(source, project_directory):
+    """The files this stage writes, some of them earlier stages' excerpts that it
+    completes with the morning printing; none without this stage's recipe."""
+    if not (source / "batches/morning_s25_s45/shared_printings.json").is_file():
+        return set()
+    documents, _ = stage_documents(source)
+    return {project_directory / path for path, _ in documents}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
+    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    roundtrip.add_check_arguments(parser)
+    args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
+    source = args.source_root / BOOK
+    documents, features = stage_documents(source)
+    targets = without_owned(
+        [(args.project_directory / path, root) for path, root in documents],
+        source,
+        args.project_directory,
+    )
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                targets, base=args.project_directory.parent, show_diff=args.diff
+            )
+        )
     write_documents(
-        without_owned(
-            [(args.project_directory / path, root) for path, root in documents],
-            source,
-            args.project_directory,
-        ),
+        targets,
         validator=validate,
         overwrite=args.overwrite,
     )
