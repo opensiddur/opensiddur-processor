@@ -554,6 +554,17 @@ class SharedPipelineTests(unittest.TestCase):
         self.assertTrue(gated.findall(".//j:conditional", NS))
         self.assertFalse(plain.findall(".//j:conditional", NS))
 
+    def test_a_convention_must_name_a_unit_and_be_known(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "module_conventions": {"gate_role_notes": ["renamed"]},
+        }
+        with self.assertRaisesRegex(ValueError, "names no unit"):
+            self.build(readings)
+        readings["module_conventions"] = {"invented_convention": ["invented"]}
+        with self.assertRaisesRegex(ValueError, "Unknown module convention"):
+            self.build(readings)
+
     def test_occurrences_are_checked(self):
         readings = {"units": [unit(part(1, "a", "אב")), unit(part(1, "a", "גד"))]}
         with self.assertRaisesRegex(ValueError, "Duplicate unit stem"):

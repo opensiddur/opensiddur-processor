@@ -369,7 +369,7 @@ def apparatus_notes(root, unit, lang, variant_annotations=()):
     replaced by an anchor; its ``post_render_variants`` [printed, reading,
     alternate, siglum] become a choice of the two; its ``glosses`` (word →
     gloss) anchor after the word. These are numbered in one sequence. The
-    batch's ``variant_annotations`` annotate a choice the alternatives made.
+    ``variant_annotations`` of readings.json annotate a choice the alternatives made.
     """
     stem, number = unit["stem"], 0
     for segment in unit["languages"][lang]:
@@ -674,6 +674,12 @@ def documents(source, project_directory):
         name: frozenset(readings.get("module_conventions", {}).get(name, []))
         for name in MODULE_CONVENTIONS
     }
+    stems = {unit["stem"] for unit in readings["units"]}
+    for name in sorted(set(readings.get("module_conventions", {})) - set(conventions)):
+        raise ValueError(f"Unknown module convention: {name}")
+    for name, listed in conventions.items():
+        if listed - stems:
+            raise ValueError(f"{name} names no unit: {sorted(listed - stems)}")
     volume_ = volume()
     built = {}
     for unit in readings["units"]:
