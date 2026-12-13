@@ -1,11 +1,13 @@
-"""Build the modules of scans 82–312 from the volume's readings.json.
+"""Build the modules of readings.json: the evening excerpts of scans 5–24 and the
+modules of scans 82–312.
 
 readings.json uses the first-day readings schema (units → segments →
 fragments). Each unit goes through the shared unit pipeline
 (``opensiddur.importer.heidenheim_1965``) with this volume's header, then is
 given this volume's page conventions and the module conventions its stem is
 listed under. The stage writes modules only: never a spine, an index, an
-expanded entry or a settings file.
+expanded entry or a settings file, nor an excerpt that ``morning_shared``
+completes with the morning printing (that stage writes it).
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ. Every written module
@@ -75,7 +77,10 @@ EDITION = (
 #: - ``notes_after_reference``: open a segment with its reference milestone, then
 #:   its notes (day one puts the notes first);
 #: - ``subverse_quotation_scope``: wrap each sub-verse quotation segment in
-#:   seg[@type="quotation"].
+#:   seg[@type="quotation"];
+#: - ``excerpt_witness``: present the module as the evening excerpts of scans 5–24 are
+#:   presented (`excerpt_presentation`), without this volume's repeated page
+#:   context or joined chapters.
 #: Unit-level module features that find their places in a unit's words, so that a
 #: unit with a canonical home (whose words are in the home) cannot use them.
 HOMELESS_FEATURES = (
@@ -91,6 +96,13 @@ MODULE_CONVENTIONS = (
     "gate_role_notes",
     "notes_after_reference",
     "subverse_quotation_scope",
+    "excerpt_witness",
+)
+
+#: The edition statement of an ``excerpt_witness`` module.
+EXCERPT_EDITION = (
+    "JLPTEI witness of this edition. Batch scope, review status and acceptance "
+    "evidence are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
 )
 
 _PB = f"{{{TEI}}}pb"
@@ -270,6 +282,45 @@ def gate_role_notes(root, stem):
         end = etree.Element(f"{{{J}}}endConditional", target="#" + identifier)
         end.tail, note.tail = note.tail, None
         note.addnext(end)
+
+
+def excerpt_presentation(root):
+    """Present a module as the evening excerpts of scans 5–24 are presented.
+
+    The excerpt edition statement; medium-sized page images; no facsimile on the
+    module's division; every source span carries the facsimile of the page it
+    begins on; a milestone's attributes in the order unit, n, corresp.
+    """
+    root.find(
+        f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc/{{{TEI}}}editionStmt/{{{TEI}}}edition"
+    ).text = EXCERPT_EDITION
+    body = root.find(f"{{{TEI}}}text/{{{TEI}}}body")
+    for div in body.iter(f"{{{TEI}}}div"):
+        div.attrib.pop("facs", None)
+    facs = None
+    for node in body.iter(_PB, f"{{{TEI}}}seg", _MILESTONE):
+        if node.tag == _PB:
+            leaf = re.fullmatch(r".*/page/n(\d+)\.jpg", node.get("facs", ""))
+            if not leaf:
+                raise ValueError(f"Unexpected page image: {node.get('facs')}")
+            facs = page_image_url(IDENTIFIER, int(leaf.group(1)), size="medium")
+            node.set("facs", facs)
+        elif node.tag == _MILESTONE:
+            _reorder(node, ("unit", "n", "corresp"))
+        elif node.get("source"):
+            if facs is None:
+                raise ValueError("A source span needs a page before it")
+            node.set("facs", facs)
+            _reorder(node, ("source", "facs"))
+
+
+def _reorder(node, first):
+    """Put ``node``'s attributes named in ``first`` first, in that order."""
+    attributes = dict(node.attrib)
+    node.attrib.clear()
+    for name in [*(n for n in first if n in attributes), *attributes]:
+        if name not in node.attrib:
+            node.set(name, attributes[name])
 
 
 def notes_standoff(root):
@@ -637,6 +688,7 @@ def module_document(
     role_gates=False,
     reference_first=False,
     subverse_scope=False,
+    excerpt=False,
     variant_annotations=(),
 ):
     """One language of one unit, in this volume's module conventions."""
@@ -665,17 +717,20 @@ def module_document(
                 if segment.get("notes_before_reference")
             ),
         )
-    page_context_breaks(
-        root,
-        frozenset(
-            quotation["exact_verse_part"]["corresp"]
-            for segment in unit["languages"][lang]
-            for fragment in segment["fragments"]
-            for quotation in fragment.get("quotations", [])
-            if quotation.get("exact_verse_part")
-        ),
-    )
-    join_chapters(root)
+    if excerpt:
+        excerpt_presentation(root)
+    else:
+        page_context_breaks(
+            root,
+            frozenset(
+                quotation["exact_verse_part"]["corresp"]
+                for segment in unit["languages"][lang]
+                for fragment in segment["fragments"]
+                for quotation in fragment.get("quotations", [])
+                if quotation.get("exact_verse_part")
+            ),
+        )
+        join_chapters(root)
     role_labels(root, unit, lang)
     inline_anchors(root, unit, lang)
     inline_speakers(root, unit, lang)
@@ -754,6 +809,7 @@ def documents(source, project_directory):
                         in conventions["notes_after_reference"],
                         subverse_scope=unit["stem"]
                         in conventions["subverse_quotation_scope"],
+                        excerpt=unit["stem"] in conventions["excerpt_witness"],
                         variant_annotations=readings.get("variant_annotations", []),
                     ),
                 )
@@ -792,7 +848,12 @@ def documents(source, project_directory):
             "deciding its options, and no stage of the shared pipeline builds them "
             "to declare its printed wording: " + ", ".join(stray)
         )
-    return generated
+    # morning_shared completes some excerpts with the morning printing, from its
+    # own recipe; those files are that stage's to write and to check.
+    from .morning_shared import extended_paths
+
+    later = extended_paths(source, project_directory)
+    return [(path, root) for path, root in generated if path not in later]
 
 
 def unbuilt_callers(readings, source, project_directory, generated):

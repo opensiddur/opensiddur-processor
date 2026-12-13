@@ -11,16 +11,18 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**The stages cover the whole volume.** The stages for scans 1–81 write their
-modules; the `modules` and `rows` stages write the modules of all later scans; the
+**The stages cover the whole volume.** The `modules` stage writes the evening
+excerpts of scans 5–24 and the modules of scans 82–312, the other stages for scans
+1–81 write theirs, the `rows` stage writes the modules of scans 313–385; the
 `assembly` stage writes every file shared between them: the service spines, both
 indexes, the heading modules, the expanded entries and the day-two settings.
 
-The `modules` stage builds the ~560 modules of scans 82–312 from the volume's
-`readings.json`, which uses the first-day readings schema, as day one's does. It
-holds what were the production recipes of the scans 82–312 batches: the units in
-book order, the corrections, and the `module_conventions` (each a list of the
-stems it applies to; see `modules.MODULE_CONVENTIONS`). The services the
+The `modules` stage builds the ~640 modules of the volume's `readings.json`, which
+uses the first-day readings schema, as day one's does: the evening excerpts of
+scans 5–24 and the modules of scans 82–312. It holds what were the production
+recipes of the scans 82–312 batches and of the retired `draft_prayers` stage: the
+units in book order, the corrections, and the `module_conventions` (each a list of
+the stems it applies to; see `modules.MODULE_CONVENTIONS`). The services the
 `assembly` stage arranges are in `services`, with the rubrics they draw on in
 `service_rubrics`. Each batch's own review metadata (status, scans, registry,
 provenance and so on) is kept under `history`. The yotzer's units (scans 82–103)
@@ -125,8 +127,8 @@ above, plus `missing` and `obsolete`) and exits non-zero if any does.
 
 Later stages also extend modules that earlier ones wrote (`morning_shared` adds
 the morning printing to night excerpts, building them from its own recipe).
-`draft_prayers` leaves those files to `morning_shared`, writing and checking them
-not at all and listing them as `completed by morning_shared`.
+`modules` leaves those files to `morning_shared`, writing and checking them not
+at all.
 Every stage refuses, writing nothing,
 when it would change or remove an existing file, so that a change to the committed
 projects is always a deliberate `--overwrite`. Files that are already equivalent
@@ -159,74 +161,45 @@ and English projects. Each entry point contains the volume-two bibliography. It 
 first-day projects or supplies absent English from the first volume. The
 evening and morning stages rewrite the index with the services they add.
 
-Prayer excerpts are generated per recipe:
+The evening excerpts of scans 5–24 (47 units) are units of `readings.json`, ahead
+of the scans 82–312 units in the evening sequence's order; each recipe of the
+retired `draft_prayers` stage (`batches/maariv_s5_s24/*_units.json`,
+`*_ranges.json`) keeps its review metadata under `history.<recipe>`. They are
+listed under the `excerpt_witness` module convention, which presents them as that
+stage did (`modules.excerpt_presentation`): the excerpt edition statement,
+medium-sized page images, no facsimile on the module's division, the facsimile of
+its page on every source span, and none of this volume's repeated page context or
+joined chapters. Their encoding uses these opt-in keys of the shared renderer
+(`heidenheim_1965.units`):
 
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.draft_prayers \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
-```
+- a fragment quotation's `exact_unit: true`: the quoted words are exactly the verse,
+  half-verse or named verse-part `source_reference` names, with a context chapter
+  milestone and that unit's own milestone;
+- a segment's `continuous_source: true`: one source span across its fragments and
+  the page breaks between them (a verse that runs over a page);
+- an optional span's `marked_variant_id`: a printed variant with its own identity,
+  scoped by its one feature structure;
+- a unit's `publication_urn_shared_with`: the one other unit whose module publishes
+  the same URN (`amidah_vattitten_lanu_hashem` and `musaf_repetition_vattitten_lanu`),
+  a known duplicate the shared validation otherwise refuses.
 
-The default recipe is `batches/maariv_s5_s24/draft_units.json` (the module and
-recipe keep their historical "draft" names). This command writes only named
-excerpt modules, never index.xml; it removes a previously generated counterpart
-if its recipe now records an absent translation, after all current documents
-validate. Excerpt modules do not add words to the documentary/expanded service.
-
-Complete ranges within a biblical chapter use a separate recipe:
-
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.draft_prayers \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project \
-  --recipe batches/maariv_s5_s24/scripture_ranges.json
-```
-
-Each witness supplies its actual verse identities and page breaks. A page break
-can occur inside different verses in the two languages; its surrounding text
-controls spacing, including a Hebrew maqaf join. A missing translated verse stays
-absent. Range documents expose exact verse milestones, retain initial facsimile
-provenance, and do not advertise a complete chapter or fabricate printed citations.
-
-The recipe `batches/maariv_s5_s24/shema_remaining_ranges.json` covers the
-remaining two Shema paragraphs. Printed citations become
-notes targeting the first verse actually present in each witness. Source evidence
-keeps the original citation spelling and parentheses; display references use a
-chapter:verse separator without enclosing parentheses.
-
-Liturgical modules use `--recipe batches/maariv_s5_s24/emet_veemunah_units.json`.
-A witness supplies `parts`: each canonical `urn` starts a prayer-part milestone;
-`new_paragraph: true` preserves a printed paragraph boundary independently. A
-continuation may omit `urn` to keep the current part across paragraphs. Bounded
-`quotation` content supplies `urn`, `chapter`, `verse` and `content`, with explicit
-chapter/verse terminators and current-page provenance. Contextual role and ritual
-instructions belong in the service spine. Recipes must mark actual Divine Name
-words; matching two adjacent yods inside an ordinary word is not sufficient.
-
-The `hashkivenu_kaddish_units.json` recipe keeps Hashkivenu in one printed
-paragraph while exposing its opening and existing `hapores_sukkat_shalom`
-variant root as reusable ranges. The service spine must use that root or the
-whole prayer; this witness does not supply the deeper `/text` identity.
-Kaddish uses `text_language: arc` on its witness, which annotates only its
-paragraphs and preserves the Hebrew publication language. Contextual role,
-calendar and quorum selection belong to the service spine.
+A verse range is a segment per verse (`corresp` and `source` the verse), with
+`map_root` where the division's correspondence differs from the default; prayer
+parts are segments with their `corresp`; printed citations are `citations`. A page
+break between words is a fragment boundary: the space before it ends the fragment
+(`join_next` absent), and `join_source_fragments` lets a fragment that begins with
+the space own it.
 
 The complete evening recipe is `batches/maariv_s5_s24/evening_sequence.json`.
-Its `prayer_recipes` list is the ownership manifest for all 47 modules. Generate
-each listed recipe with `draft_prayers`, then assemble the documentary indexes
-and shared expanded entry:
+The `evening` stage reads its sequence and the `excerpt_witness` units of
+`readings.json` (its `prayer_recipes` list is history), then assembles the
+documentary indexes and shared expanded entry:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.evening \
   --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
 ```
-
-`paragraphs` witnesses expose a whole prayer without inventing child identities.
-`quotation.subverse` selects a registered `half-verse` or `verse-part` unit;
-repeated/adapted `source_span` content keeps attribution without duplicating the
-canonical verse. `marked_variant` uses an existing named optional wording.
-Recipe-level `corrections` reuse the shared exact-locator sic/corr helper.
 
 The service recipe owns roles, condition labels, directives and local settings.
 Missing counterparts produce neither empty prayer files nor empty scopes. The
