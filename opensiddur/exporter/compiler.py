@@ -1842,8 +1842,9 @@ def drop_empty_scopes(root) -> None:
     rule, offering the reader a choice between nothing and nothing.
 
     Only pairs in the same parent are considered, and only when what lies between them
-    holds no words and no elements of its own. A scope spanning a division boundary is
-    left alone: nothing here can see what it governs.
+    holds no words and no elements of its own. A text-bearing selection label also
+    makes the scope meaningful, even if its prayer range is empty. A scope spanning a
+    division boundary is left alone: nothing here can see what it governs.
     """
     for parent in list(root.iter()):
         children = list(parent)
@@ -1859,6 +1860,13 @@ def drop_empty_scopes(root) -> None:
             if start is None or start > index:
                 continue
             between = children[start + 1 : index]
+            if any(
+                any(text.strip() for text in note.itertext())
+                for opener in [children[start], *between]
+                if opener.tag == J_CONDITIONAL
+                for note in opener.findall(f"{{{TEI_NS}}}note")
+            ):
+                continue
             if any(piece.tag not in CONDITIONAL_CONTROL_TAGS for piece in between):
                 continue
             if any((piece.tail or "").strip() for piece in [children[start], *between]):
