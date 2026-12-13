@@ -525,6 +525,86 @@ class UnicodeTests(unittest.TestCase):
         self.assertIn(unicodedata.normalize("NFKD", unnormalized), written)
 
 
+def homed_readings():
+    """An invented host with a canonical home, an overlay, a canonical printing
+    and its pointer caller, as day one's canonical printings use them."""
+    part_urn = URN + "/a"
+    first = "urn:x-opensiddur:condition:prayer:invented/printing/main"
+    second = "urn:x-opensiddur:condition:prayer:invented/printing/appendix"
+    segment_ = segment(1, "אב גד הו זח", corresp=part_urn)
+    segment_["fragments"][0]["page_start"] = True
+    host = unit(
+        segment_,
+        canonical_home={
+            "file": "invented_words",
+            "urn": URN,
+            "title": {"he": "בדיקה"},
+            "map_root": False,
+            "context_urn": "urn:x-opensiddur:text:siddur:invented/source",
+        },
+    )
+    caller = {
+        "stem": "invented_appendix",
+        "urn": "urn:x-opensiddur:text:siddur:invented/appendix",
+        "title": {"he": "נספח"},
+        "wording_selection": [
+            {"type": "opensiddur:variant", "features": {first: False, second: True}}
+        ],
+        "languages": {
+            "he": [
+                {
+                    "canonical": part_urn,
+                    "paragraph": 1,
+                    "fragments": [
+                        {
+                            "scan": "s20",
+                            "printed_page": "9",
+                            "text": "אב גד",
+                            "page_start": True,
+                        },
+                        {
+                            "scan": "s21",
+                            "printed_page": None,
+                            "text": "הו זט",
+                            "page_start": True,
+                        },
+                    ],
+                }
+            ]
+        },
+    }
+    readings = {
+        "units": [host, caller],
+        "wording_variants": [
+            {
+                "id": "invented_printings",
+                "host": "invented",
+                "lang": "he",
+                "identity": part_urn,
+                "printed": "אב גד הו זח",
+                "readings": [
+                    {"text": "אב גד הו זח", "corresp": first},
+                    {"text": "אב גד הו זט", "corresp": second},
+                ],
+            }
+        ],
+        "canonical_printings": [
+            {
+                "id": "invented_appendix_next",
+                "host": "invented",
+                "caller": "invented_appendix",
+                "lang": "he",
+                "identity": part_urn,
+                "fragment": 1,
+                "scan": "s21",
+                "printed_page": None,
+                "before": "הו זט",
+            }
+        ],
+    }
+    return readings
+
+
 class SharedPipelineTests(unittest.TestCase):
     """Day two's modules run the shared unit pipeline over readings.json."""
 
@@ -622,17 +702,130 @@ class SharedPipelineTests(unittest.TestCase):
         caller.unlink()
         self.assertEqual(len(documents(source, projects)), 1)
 
-    def test_canonical_printings_wait(self):
-        readings = {
-            "units": [unit(part(1, "a", "אב"))],
-            "canonical_printings": [{"id": "x", "host": "invented"}],
-        }
-        with self.assertRaisesRegex(ValueError, "cannot carry canonical_printings"):
+    def homed(self):
+        return homed_readings()
+
+    def test_a_canonical_home_printing_and_caller_are_built_as_on_day_one(self):
+        readings = self.homed()
+        first = readings["wording_variants"][0]["readings"][0]["corresp"]
+        second = readings["wording_variants"][0]["readings"][1]["corresp"]
+        files = {path.stem: root for path, root in self.build(readings)}
+        self.assertEqual(
+            sorted(files), ["invented", "invented_appendix", "invented_words"]
+        )
+        words = files["invented_words"]
+        self.assertEqual(len(words.findall(".//j:option", NS)), 2)
+        markers = [
+            pb
+            for pb in words.iter("{%s}pb" % NS["t"])
+            if pb.get("{%s}id" % NS["xml"]) == "printing_invented_appendix_next"
+        ]
+        self.assertEqual(len(markers), 1)
+        self.assertEqual(markers[0].getparent().get("corresp"), second)
+        # The home holds only the printing's page break: no module conventions.
+        self.assertEqual(len(list(words.iter("{%s}pb" % NS["t"]))), 1)
+        # The context module renders the unit by transcluding its home.
+        context = files["invented"]
+        self.assertEqual(
+            context.find(".//t:body/t:div", NS).get("corresp"),
+            "urn:x-opensiddur:text:siddur:invented/source",
+        )
+        self.assertEqual(
+            [t.get("target") for t in context.iter("{%s}transclude" % NS["j"])],
+            [f"{URN}/a@{PROJECTS['he']}"],
+        )
+        # The caller declares the appendix wording around its transclusion.
+        caller = files["invented_appendix"]
+        self.assertEqual(len(caller.findall(".//j:transclude", NS)), 1)
+        self.assertEqual(
+            {
+                f.get("name"): f[0].get("value")
+                for f in caller.find(".//j:declare", NS).iter("{%s}f" % NS["t"])
+            },
+            {first: "false", second: "true"},
+        )
+
+    def test_a_printing_needs_its_canonical_home(self):
+        readings = self.homed()
+        del readings["units"][0]["canonical_home"]
+        with self.assertRaisesRegex(ValueError, "dedicated canonical home"):
             self.build(readings)
 
-    def test_a_canonical_home_is_refused(self):
-        readings = {"units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]}
-        with self.assertRaisesRegex(ValueError, "do not write canonical homes"):
+    def test_a_homed_unit_refuses_features_that_need_its_words(self):
+        readings = self.homed()
+        readings["units"][0]["role_labels"] = [{"role": "reader"}]
+        with self.assertRaisesRegex(ValueError, "cannot use role_labels"):
+            self.build(readings)
+
+    def test_a_bound_correction_corrects_one_wording_of_the_home(self):
+        readings = self.homed()
+        # The appendix printing has a misprint of its own, after its page turn:
+        # וך for וי.
+        overlay = readings["wording_variants"][0]
+        host = readings["units"][0]["languages"]["he"][0]["fragments"][0]
+        host["text"] = overlay["printed"] = "אב גד הו זח וי"
+        overlay["readings"][0]["text"] = "אב גד הו זח וי"
+        overlay["readings"][1]["text"] = "אב גד הו זט וך"
+        caller = readings["units"][1]["languages"]["he"][0]["fragments"][1]
+        caller["text"] = "הו זט וך"
+        appendix = overlay["readings"][1]["corresp"]
+        readings["canonical_corrections"] = [
+            {
+                "id": "invented_misprint",
+                "file": f"{PROJECTS['he']}/invented_words.xml",
+                "identity": URN + "/a",
+                "wording": appendix,
+                "xpath": f'//j:option[@corresp="{appendix}"]',
+                "scan": "s21",
+                "sic": "וך",
+                "corr": "וי",
+                "before": "זט ",
+                "after": "",
+                "attestations": [{"unit": "invented_appendix", "scan": "s21"}],
+                "evidence": "https://example.org/scan.jpg",
+                "reason": "invented",
+                "authority": "invented",
+            }
+        ]
+        files = {path.stem: root for path, root in self.build(readings)}
+        [option] = [
+            o
+            for o in files["invented_words"].iter("{%s}option" % NS["j"])
+            if o.get("corresp") == appendix
+        ]
+        self.assertEqual(option.findtext(".//t:sic", namespaces=NS), "וך")
+        self.assertEqual(option.findtext(".//t:corr", namespaces=NS), "וי")
+        # The printed wording is untouched, and the printing's page break,
+        # applied after the correction, is still in the appendix wording.
+        [main] = [
+            o
+            for o in files["invented_words"].iter("{%s}option" % NS["j"])
+            if o.get("corresp") != appendix
+        ]
+        self.assertIsNone(main.find(".//t:sic", NS))
+        self.assertEqual(
+            [pb.get("{%s}id" % NS["xml"]) for pb in option.iter("{%s}pb" % NS["t"])],
+            ["printing_invented_appendix_next"],
+        )
+
+    def test_canonical_words_cannot_be_corrected_here(self):
+        readings = self.homed()
+        readings["corrections"] = [
+            {
+                "id": "c1",
+                "file": f"{PROJECTS['he']}/invented_words.xml",
+                "sic": "זח",
+                "corr": "זט",
+            }
+        ]
+        with self.assertRaisesRegex(ValueError, "correct its words in canonical"):
+            self.build(readings)
+        readings["corrections"] = []
+        readings["source_corrections"] = [{"scan": 1, "sic": "זח", "corr": "זט"}]
+        readings["units"][0]["languages"]["he"][0]["fragments"][0]["scan"] = "s1"
+        with self.assertRaisesRegex(
+            ValueError, "correct them in canonical_corrections"
+        ):
             self.build(readings)
 
 

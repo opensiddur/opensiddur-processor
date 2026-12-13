@@ -291,6 +291,21 @@ class ManifestTests(unittest.TestCase):
             for p, r in assembly.documents(self.source, self.projects)
         }
 
+    def test_canonical_printings_need_the_modules_stage_homes(self):
+        from opensiddur.tests.importer.test_marmorstein_day_two_modules import (
+            homed_readings,
+        )
+
+        path = self.source / "readings.json"
+        readings = json.loads(path.read_text(encoding="utf-8"))
+        homed = homed_readings()
+        readings["units"] += homed["units"]
+        for key in ("wording_variants", "canonical_printings"):
+            readings[key] = homed[key]
+        path.write_text(json.dumps(readings), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "run it first"):
+            self.built()
+
     def test_a_transcluded_overlay_host_gets_its_printed_wording_declared(self):
         path = self.source / "readings.json"
         readings = json.loads(path.read_text(encoding="utf-8"))
