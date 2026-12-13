@@ -207,7 +207,6 @@ def finish(out: PdfWriter, page_src: list, work: Path) -> dict:
     point at them, and the PDF outline. Returns the labels' printed page numbers."""
     from pypdf.generic import (
         ArrayObject,
-        DictionaryObject,
         NameObject,
         NumberObject,
         TextStringObject,
