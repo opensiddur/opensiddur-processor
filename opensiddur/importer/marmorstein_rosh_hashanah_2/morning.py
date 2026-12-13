@@ -379,8 +379,8 @@ def profiles(settings_directory):
         values = yaml.safe_load(path.read_text(encoding="utf-8"))
         values["requires_processor"] = ">=0.9.0.dev0"
         values["book"]["title"] = "Prayerbook for the New Year — second day"
-        values["description"] = (
-            "Second-day volume. Current per-scan acceptance is recorded in the source batch ledger."
+        values["description"] = "Second-day volume as printed, " + (
+            "Hebrew facing English." if values.get("parallel") else "Hebrew only."
         )
         result.append((path, dump(values)))
     path = settings_directory / EXPANDED / "second_day_evening.yaml"
@@ -444,8 +444,8 @@ def main(argv=None):
         path = args.project_directory / project / "index.xml"
         root = etree.parse(str(path)).getroot()
         root.find(".//" + T + "editionStmt/" + T + "edition").text = (
-            "JLPTEI source volume in progress. Current encoded scope and per-scan "
-            "acceptance are recorded in sources/marmorstein_rosh_hashanah_2/progress.json."
+            "JLPTEI digitization. Independent image readings and adjudications are "
+            "recorded in sources/marmorstein_rosh_hashanah_2/."
         )
         div = root.find(".//" + T + "body/" + T + "div")
         target = MORNING_URN + "@" + project
