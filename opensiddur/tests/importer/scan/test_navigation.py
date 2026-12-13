@@ -34,6 +34,13 @@ class NavigationTest(unittest.TestCase):
             ("page", "urn:x-opensiddur:text:sample@project", ")"),
         )
 
+    def test_a_page_reference_writes_its_opening_words_with_mixed_words(self):
+        parent = etree.Element(f"{{{TEI}}}note")
+        segment = page_reference(parent, "(see ספר ", "urn:x-opensiddur:text:s@p", ")")
+        self.assertEqual("".join(segment.itertext()), "(see ספר )")
+        self.assertEqual([etree.QName(c).localname for c in segment][-1], "ref")
+        self.assertIn("foreign", [etree.QName(c).localname for c in segment])
+
     def test_documentary_navigation_is_independently_removable(self):
         root = etree.Element("root")
         append_instruction(root, self.clauses())
