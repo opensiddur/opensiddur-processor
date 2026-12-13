@@ -371,30 +371,71 @@ def _first_text(bibl: etree._Element, name: str) -> str:
     )
 
 
+_DESCRIPTIVE = (
+    "author",
+    "editor",
+    "publisher",
+    "distributor",
+    "edition",
+    "idno",
+    "date",
+)
+TEXT_URN = "urn:x-opensiddur:"
+
+
+def _links(bibl: etree._Element) -> list[str]:
+    """The targets of the bibl's own links: its ``tei:ref`` and ``tei:ptr`` children, not the
+    links inside a part of the description (a place, a distributor)."""
+    return [
+        _normalize(link.get("target"))
+        for link in bibl
+        if link.tag in (TEI + "ref", TEI + "ptr") and link.get("target")
+    ]
+
+
+def _is_web_link(target: str) -> bool:
+    return target.startswith(("http://", "https://"))
+
+
 def _is_citable(bibl: etree._Element) -> bool:
     """Whether a bibl names anything to cite.
 
     A file's pointer back to its project's index (``tei:ptr`` and ``tei:biblScope``, see
     AGENTS.md *Project layout*) is a bibl too, and printed as a source it is an empty entry.
+    So is a pointer to another project of the collection (see ``_project_pointer``): its
+    sources are the ones that project's index cites.
     """
+    if _project_pointer(bibl) is not None:
+        return False
     for child in bibl:
-        if child.tag in {
-            TEI + name
-            for name in (
-                "title",
-                "author",
-                "editor",
-                "publisher",
-                "distributor",
-                "edition",
-                "idno",
-                "date",
-            )
-        } and _text(child):
+        if child.tag in {TEI + name for name in ("title", *_DESCRIPTIVE)} and _text(
+            child
+        ):
             return True
-        if child.tag == TEI + "ref" and child.get("target") is not None:
-            return True
-    return False
+    return any(_is_web_link(target) for target in _links(bibl))
+
+
+def _project_pointer(bibl: etree._Element) -> str | None:
+    """The project a bibl points to, when it is only a pointer to another text of the
+    collection (a ``urn:x-opensiddur:`` link and at most a title or a remark): the name after
+    the URN's ``@``, or "" when the URN names no project. None for any other bibl.
+
+    Such a bibl says which project a text was arranged from. It is no bibliographic source:
+    the project it names cites its own.
+    """
+    targets = _links(bibl)
+    if not any(target.startswith(TEXT_URN) for target in targets):
+        return None
+    if any(_is_web_link(target) for target in targets) or any(
+        _text(child) for name in _DESCRIPTIVE for child in _children(bibl, name)
+    ):
+        return None
+    projects = [
+        target.rpartition("@")[2]
+        for target in targets
+        if target.startswith(TEXT_URN) and "@" in target
+    ]
+    return projects[0] if projects else ""
 
 
 def _date_value(date: etree._Element) -> str:
@@ -419,7 +460,7 @@ def _entry_type(bibl: etree._Element) -> str:
     if (
         bibl.find(f"{TEI}idno[@type='url']") is not None
         or bibl.find(f"{TEI}distributor/{TEI}ref") is not None
-        or bibl.find(f"{TEI}ref[@target]") is not None
+        or any(_is_web_link(target) for target in _links(bibl))
     ):
         return "online"
     return "misc"
@@ -427,14 +468,14 @@ def _entry_type(bibl: etree._Element) -> str:
 
 def _url(bibl: etree._Element) -> str:
     """An explicit idno, else the target of the distributor's link, else the target of a bare
-    link in the bibl."""
+    web link in the bibl."""
     candidates = (
         [_text(idno) for idno in bibl.findall(f"{TEI}idno[@type='url']")]
         + [
             _normalize(ref.get("target"))
             for ref in bibl.findall(f"{TEI}distributor/{TEI}ref[@target]")
         ]
-        + [_normalize(ref.get("target")) for ref in bibl.findall(f"{TEI}ref[@target]")]
+        + [target for target in _links(bibl) if _is_web_link(target)]
     )
     return next((candidate for candidate in candidates if candidate), "")
 
@@ -589,29 +630,55 @@ def extract_sources(xml_file_paths: list[Path]) -> list[SourceRecord]:
     but for a note, so the same key arrives twice; the book is listed once. A different work
     that happens to share an author and a year is a source in its own right, and is given a
     key of its own — unless an earlier rename already gave this same work one.
+
+    A project arranged from other projects of the collection points to them in its index
+    (``_project_pointer``); the sources those cite are its sources, read from their own
+    indexes, after its own.
     """
     index_files = sorted(
         {file_path.parent / "index.xml" for file_path in xml_file_paths}
     )
     sources: list[SourceRecord] = []
     work_by_key: dict[str, dict] = {}
-    for index_xml in index_files:
+    visited: set[Path] = set()
+
+    def add(record: SourceRecord) -> None:
+        work = record.work()
+        candidate, suffix = record.key, 1
+        while candidate in work_by_key:
+            if work_by_key[candidate] == work:
+                return
+            suffix += 1
+            candidate = f"{record.key}-{suffix}"
+        work_by_key[candidate] = work
+        sources.append(record.model_copy(update={"key": candidate}))
+
+    def visit(index_xml: Path) -> None:
+        if index_xml in visited:
+            return
+        visited.add(index_xml)
         try:
-            records = _source_records(etree.parse(index_xml).getroot())
+            root = etree.parse(index_xml).getroot()
+            records = _source_records(root)
         except Exception as e:
             print(f"Could not read the sources in {index_xml}: {e}", file=sys.stderr)
-            continue
+            return
         for record in records:
-            work = record.work()
-            candidate, suffix = record.key, 1
-            while candidate in work_by_key:
-                if work_by_key[candidate] == work:
-                    break
-                suffix += 1
-                candidate = f"{record.key}-{suffix}"
-            else:
-                work_by_key[candidate] = work
-                sources.append(record.model_copy(update={"key": candidate}))
+            add(record)
+        for bibl in root.iter(TEI + "bibl"):
+            project = _project_pointer(bibl)
+            if project:
+                pointed = index_xml.parent.parent / project / "index.xml"
+                if pointed.exists():
+                    visit(pointed)
+                else:
+                    print(
+                        f"{index_xml} points to project {project}, which has no index",
+                        file=sys.stderr,
+                    )
+
+    for index_xml in index_files:
+        visit(index_xml)
     return sources
 
 

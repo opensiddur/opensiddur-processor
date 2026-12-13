@@ -124,6 +124,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Fixed
+- **A colophon lists only real sources, each once.** A project arranged from other projects
+  (the expanded siddur, the humash readings) points to them in its index with a
+  `urn:x-opensiddur:` link. Those pointers were printed as sources of their own: the project's
+  URN, a title-only second Birnbaum, "Humash reading divisions" and a second Miqra al pi
+  ha-Masorah. Now a pointer is followed to the project it names, whose index cites the real
+  sources, and a web `tei:ptr` gives its source a link.
 - **URN reference check: an unbound range from another project.** The check now starts such a
   range in a project where its end also resolves. Before, it started in whichever candidate the
   reference database returned first, and that depends on the order projects were indexed. So a
