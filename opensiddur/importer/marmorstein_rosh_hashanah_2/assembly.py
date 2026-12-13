@@ -39,6 +39,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.realizations import validate_generated
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -56,7 +57,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import header_factory, load_readings
+from .modules import header_factory, load_readings, volume
 from .rows import folios
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
@@ -377,6 +378,10 @@ def documents(source, project_directory):
                     spine_document(spec, lang, recipes, units, pages, headings, source),
                 )
             )
+    # The spines are the callers of the modules: as day one's build does for its
+    # own, the shared pipeline declares the printed wording of every overlay host
+    # they transclude and checks that each caller decides every option.
+    validate_generated(built, recipes["readings"], volume())
     return built
 
 
