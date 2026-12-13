@@ -43,6 +43,8 @@ _CONTAINERS = {"div", "section", "main", "aside", "article", "nav"}
 #: Classes of blocks that are never divided, though they are divs.
 _UNITS = {"par", "col", "list", "item", "lg", "l", "table", "os-distribution"}
 _HEADING = re.compile(r"h([1-6])")
+#: The classes the condition rules hide passages by (html.scope_css), but a row's own `r<n>`.
+_CONDITION_CLASS = re.compile(r"(?:c|m|sk|hs|hsr)\d+")
 
 
 @dataclass
@@ -62,6 +64,11 @@ class Part:
     elements: int
     headings: list[Heading] = field(default_factory=list)
     ids: list[str] = field(default_factory=list)
+    #: When every block of the part stands in a passage that a condition can hide: for each
+    #: block, the condition classes around it. The device knows the part shows nothing, without
+    #: unpacking it, when each of these holds a hidden class. Empty when some block shows
+    #: always.
+    covers: list[list[str]] = field(default_factory=list)
 
 
 def _count(element) -> int:
@@ -167,6 +174,47 @@ def _build(group: list, emitted_ids: set) -> Any:
     return root
 
 
+def _block_covers(element, inherited: frozenset, covers: set) -> bool:
+    """Add the condition classes that can hide `element`, or those of each of its children
+    when it has none itself. False when some of its text shows whatever the conditions."""
+    if not element.text_content().strip():
+        return True  # shows no text
+    own = inherited | {c for c in _classes(element) if _CONDITION_CLASS.fullmatch(c)}
+    if own != inherited:
+        covers.add(tuple(sorted(own)))
+        return True
+    if (element.text or "").strip() or any(
+        (child.tail or "").strip() for child in element if isinstance(child.tag, str)
+    ):
+        if own:
+            covers.add(tuple(sorted(own)))
+            return True
+        return False
+    return all(
+        _block_covers(child, own, covers)
+        for child in element
+        if isinstance(child.tag, str)
+    )
+
+
+def _covers(group: list, outer: list[str]) -> list[list[str]]:
+    covers: set[tuple[str, ...]] = set()
+    for chain, unit in group:
+        classes = set(outer)
+        for element in chain:
+            classes.update(_classes(element))
+        inherited = frozenset(c for c in classes if _CONDITION_CLASS.fullmatch(c))
+        if not _block_covers(unit, inherited, covers):
+            return []
+    # A block hidden whenever another is (its classes a superset) need not be listed.
+    sets = sorted((frozenset(c) for c in covers), key=len)
+    kept: list[frozenset] = []
+    for cover in sets:
+        if not any(k <= cover for k in kept):
+            kept.append(cover)
+    return sorted(sorted(cover) for cover in kept)
+
+
 def _outline(
     root, chain_classes: list[str], number: int
 ) -> tuple[list[Heading], list[str]]:
@@ -219,10 +267,11 @@ def cut(main: str, target: int = PART_TARGET, depth: int = 3) -> tuple[str, list
     emitted: set[str] = set()
     parts: list[Part] = []
     for group in _groups(units, target, depth, counts):
+        covers = _covers(group, _classes(element))
         root = _build(group, emitted)
         headings, ids = _outline(root, _classes(element), len(parts))
         body = "".join(lxml_html.tostring(child, encoding="unicode") for child in root)
-        parts.append(Part(body, _count(root) - 1, headings, ids))
+        parts.append(Part(body, _count(root) - 1, headings, ids, covers))
     return lxml_html.tostring(_shell(element), encoding="unicode"), parts
 
 
@@ -384,6 +433,7 @@ def parts_json(parts: list[Part]) -> dict[str, Any]:
         "outline": [
             {
                 "elements": part.elements,
+                "covers": part.covers,
                 "headings": [
                     {
                         "level": h.level,

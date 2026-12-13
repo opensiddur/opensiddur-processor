@@ -89,6 +89,26 @@ class TestCut(unittest.TestCase):
         self.assertIn("c1", headings[1].classes)
         self.assertIn("v0", parts[0].ids)
 
+    def test_covers_name_the_conditions_hiding_every_block(self):
+        book = (
+            '<main class="os-book"><div class="text">'
+            '<div class="tr c1"><div class="par r1"><p>a</p></div></div>'
+            '<section class="div"><div class="cm m2"><span class="cm-br"></span></div>'
+            '<div class="tr c2 c3"><p>b</p></div></section>'
+            "</div></main>"
+        )
+        _, parts = cut(book, target=1000)
+        self.assertEqual(parts[0].covers, [["c1"], ["c2", "c3"]])
+
+    def test_covers_are_empty_when_a_block_always_shows(self):
+        book = (
+            '<main class="os-book"><div class="text">'
+            '<div class="tr c1"><p>a</p></div><p>always</p>'
+            "</div></main>"
+        )
+        _, parts = cut(book, target=1000)
+        self.assertEqual(parts[0].covers, [])
+
     def test_parts_json(self):
         _, parts = cut(_book(), target=40)
         data = parts_json(parts)
