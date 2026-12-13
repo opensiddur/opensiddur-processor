@@ -386,5 +386,97 @@ class TestAvailableInTheElectronicBook(_Compiling):
         )
 
 
+class TestLabelOnlyScopes(_Compiling):
+    """An undecided selection label is still content when its prayer range is empty."""
+
+    def _labelled_scope(self, label):
+        return (
+            '<j:conditional xml:id="label">'
+            f'<tei:note type="instruction">{label}</tei:note>'
+            '<tei:fs type="opensiddur:rite"><tei:f name="frankfurt_am_main">'
+            '<tei:binary value="true"/></tei:f></tei:fs></j:conditional>'
+            '<j:endConditional target="#label"/>\n<tei:p>BODY-TEXT</tei:p>'
+        )
+
+    def test_undecided_label_survives_complete_compiler_cleanup(self):
+        for electronic in (False, True):
+            with self.subTest(electronic=electronic):
+                result = self._compile(
+                    self._labelled_scope(
+                        'Begin with <tei:foreign xml:lang="he">גדלו</tei:foreign>,'
+                    ),
+                    electronic=electronic,
+                    declarations="",
+                )
+                self.assertEqual(self._text(result), "Begin with גדלו, BODY-TEXT")
+                self.assertEqual(len(result.findall(f".//{{{J}}}conditional")), 1)
+                self.assertEqual(len(result.findall(f".//{{{J}}}endConditional")), 1)
+                check_pairing(result)
+
+    def test_a_decided_empty_range_does_not_print_its_selection_label(self):
+        for include in ("true", "false"):
+            with self.subTest(include=include):
+                result = self._compile(
+                    self._labelled_scope("Only when selected,"),
+                    electronic=False,
+                    declarations=(
+                        "declarations:\n  opensiddur:rite:\n"
+                        f"    frankfurt_am_main: {include}\n"
+                    ),
+                )
+                self.assertEqual(self._text(result), "BODY-TEXT")
+                self.assertFalse(result.findall(f".//{{{J}}}conditional"))
+
+    def test_an_empty_or_whitespace_label_does_not_keep_an_empty_scope(self):
+        for label in ("", "  ", "<tei:seg> </tei:seg>"):
+            with self.subTest(label=label):
+                root = etree.fromstring(_document(self._labelled_scope(label)).encode())
+                drop_empty_scopes(root)
+                self.assertFalse(root.findall(f".//{{{J}}}conditional"))
+                self.assertFalse(root.findall(f".//{{{J}}}endConditional"))
+                self.assertEqual(self._text(root), "BODY-TEXT")
+
+    def test_outer_scope_still_controls_an_inner_label_only_scope(self):
+        inner = self._labelled_scope("SELECTED-LABEL").replace(
+            "<tei:p>BODY-TEXT</tei:p>", ""
+        )
+        body = (
+            '<j:conditional xml:id="outer"><tei:fs type="opensiddur:rite">'
+            '<tei:f name="metz"><tei:binary value="true"/></tei:f>'
+            "</tei:fs></j:conditional>"
+            + inner
+            + '<j:endConditional target="#outer"/>\n<tei:p>BODY-TEXT</tei:p>'
+        )
+        result = self._compile(body, electronic=True, declarations="")
+        self.assertEqual(len(result.findall(f".//{{{J}}}conditional")), 2)
+        self.assertEqual(len(result.findall(f".//{{{J}}}endConditional")), 2)
+        self.assertEqual(check_pairing(result), [])
+        book = prepare(result)
+        label = result.find(f".//{{{TEI_NS}}}note")
+        governing = {
+            int(cid)
+            for element in [label, *label.iterancestors()]
+            for cid in element.get(f"{{{P}}}scopes", "").split()
+        }
+        reader = {"opensiddur:rite": {"metz": False}}
+        self.assertTrue(
+            any(
+                resolve(
+                    book.expressions[book.scopes[cid]]["cond"],
+                    pinned=book.expressions[book.scopes[cid]]["pinned"],
+                    reader=reader,
+                )
+                == TriState.FALSE
+                for cid in governing
+            )
+        )
+        decided = self._compile(
+            body,
+            electronic=False,
+            declarations="declarations:\n  opensiddur:rite:\n    metz: false\n",
+        )
+        self.assertEqual(self._text(decided), "BODY-TEXT")
+
+
 if __name__ == "__main__":
     unittest.main()
