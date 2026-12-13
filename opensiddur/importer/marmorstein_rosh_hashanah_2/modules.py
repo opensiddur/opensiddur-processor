@@ -26,6 +26,9 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.canonical_corrections import (
+    apply_bound_corrections,
+)
 from opensiddur.importer.heidenheim_1965.canonical_printings import (
     apply as apply_canonical_printings,
 )
@@ -607,7 +610,7 @@ def source_corrections(built, units, corrections):
         if homed:
             raise ValueError(
                 f"Correction on {scan}: {', '.join(homed)} keeps its words in a "
-                "canonical home, which day two cannot correct yet"
+                "canonical home; correct them in canonical_corrections"
             )
         if len(files) != 1 or files[0] not in built:
             raise ValueError(f"Correction on {scan} must match one module: {files}")
@@ -711,11 +714,11 @@ def documents(source, project_directory):
     for correction in readings.get("corrections", []):
         stem = correction["file"].rsplit("/", 1)[-1].removesuffix(".xml")
         if stem in homes or stem in homes.values():
-            # Day one corrects canonical words only through bound corrections,
-            # which check every printing; day two has none yet.
+            # Canonical words are corrected only through bound corrections,
+            # which check every printing (canonical_corrections, as on day one).
             raise ValueError(
                 f"Correction {correction.get('id', stem)}: {stem} is a canonical "
-                "home or its context; its words cannot be corrected here"
+                "home or its context; correct its words in canonical_corrections"
             )
     validate_occurrences(readings)
     conventions = {
@@ -775,6 +778,11 @@ def documents(source, project_directory):
         ),
     )
     generated = list(built.values())
+    # Canonical words are corrected as on day one: bound to a wording and its
+    # attesting callers.
+    apply_bound_corrections(
+        generated, readings, readings.get("canonical_corrections", []), volume_
+    )
     apply_canonical_printings(generated, readings, volume_)
     validate_generated(generated, readings, volume_)
     stray = unbuilt_callers(readings, source, project_directory, generated)

@@ -757,6 +757,57 @@ class SharedPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot use role_labels"):
             self.build(readings)
 
+    def test_a_bound_correction_corrects_one_wording_of_the_home(self):
+        readings = self.homed()
+        # The appendix printing has a misprint of its own, after its page turn:
+        # וך for וי.
+        overlay = readings["wording_variants"][0]
+        host = readings["units"][0]["languages"]["he"][0]["fragments"][0]
+        host["text"] = overlay["printed"] = "אב גד הו זח וי"
+        overlay["readings"][0]["text"] = "אב גד הו זח וי"
+        overlay["readings"][1]["text"] = "אב גד הו זט וך"
+        caller = readings["units"][1]["languages"]["he"][0]["fragments"][1]
+        caller["text"] = "הו זט וך"
+        appendix = overlay["readings"][1]["corresp"]
+        readings["canonical_corrections"] = [
+            {
+                "id": "invented_misprint",
+                "file": f"{PROJECTS['he']}/invented_words.xml",
+                "identity": URN + "/a",
+                "wording": appendix,
+                "xpath": f'//j:option[@corresp="{appendix}"]',
+                "scan": "s21",
+                "sic": "וך",
+                "corr": "וי",
+                "before": "זט ",
+                "after": "",
+                "attestations": [{"unit": "invented_appendix", "scan": "s21"}],
+                "evidence": "https://example.org/scan.jpg",
+                "reason": "invented",
+                "authority": "invented",
+            }
+        ]
+        files = {path.stem: root for path, root in self.build(readings)}
+        [option] = [
+            o
+            for o in files["invented_words"].iter("{%s}option" % NS["j"])
+            if o.get("corresp") == appendix
+        ]
+        self.assertEqual(option.findtext(".//t:sic", namespaces=NS), "וך")
+        self.assertEqual(option.findtext(".//t:corr", namespaces=NS), "וי")
+        # The printed wording is untouched, and the printing's page break,
+        # applied after the correction, is still in the appendix wording.
+        [main] = [
+            o
+            for o in files["invented_words"].iter("{%s}option" % NS["j"])
+            if o.get("corresp") != appendix
+        ]
+        self.assertIsNone(main.find(".//t:sic", NS))
+        self.assertEqual(
+            [pb.get("{%s}id" % NS["xml"]) for pb in option.iter("{%s}pb" % NS["t"])],
+            ["printing_invented_appendix_next"],
+        )
+
     def test_canonical_words_cannot_be_corrected_here(self):
         readings = self.homed()
         readings["corrections"] = [
@@ -767,12 +818,14 @@ class SharedPipelineTests(unittest.TestCase):
                 "corr": "זט",
             }
         ]
-        with self.assertRaisesRegex(ValueError, "canonical home or its context"):
+        with self.assertRaisesRegex(ValueError, "correct its words in canonical"):
             self.build(readings)
         readings["corrections"] = []
         readings["source_corrections"] = [{"scan": 1, "sic": "זח", "corr": "זט"}]
         readings["units"][0]["languages"]["he"][0]["fragments"][0]["scan"] = "s1"
-        with self.assertRaisesRegex(ValueError, "keeps its words in a canonical home"):
+        with self.assertRaisesRegex(
+            ValueError, "correct them in canonical_corrections"
+        ):
             self.build(readings)
 
 
