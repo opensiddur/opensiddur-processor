@@ -15,13 +15,12 @@ from opensiddur.importer.heidenheim_1965 import units
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS, modules
 from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import (
-    Batch,
     check,
     documents,
     module_document,
     source_corrections,
 )
-from opensiddur.importer.scan.authoring import normalized_xml, write_documents
+from opensiddur.importer.scan.authoring import ROLE, normalized_xml, write_documents
 from opensiddur.importer.scan.roundtrip import compare
 
 
@@ -527,59 +526,114 @@ class UnicodeTests(unittest.TestCase):
 
 
 class SharedPipelineTests(unittest.TestCase):
-    """Day two's modules run the shared unit pipeline over the whole book."""
+    """Day two's modules run the shared unit pipeline over readings.json."""
 
-    def build(self, recipes, wanted=None):
+    def build(self, readings):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         source = Path(directory.name) / "sources" / BOOK
-        for batch, recipe in recipes.items():
-            path = source / "batches" / batch.directory / "production_recipe.json"
-            path.parent.mkdir(parents=True)
-            path.write_text(json.dumps(recipe), encoding="utf-8")
-        book = list(recipes)
-        return list(
-            documents(
-                source, Path(directory.name) / "projects", wanted or book, book=book
-            )
-        )
+        source.mkdir(parents=True)
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        return documents(source, Path(directory.name) / "projects")
 
     def test_without_overlays_the_unit_is_rendered_as_before(self):
-        [(_, _, root)] = self.build(
-            {Batch("a_s1_s2"): {"units": [unit(part(1, "a", "אב"))]}}
-        )
+        [(_, root)] = self.build({"units": [unit(part(1, "a", "אב"))]})
         expected = module_document(unit(part(1, "a", "אב")), "he")
         self.assertEqual(normalized_xml(root), normalized_xml(expected))
 
-    def test_occurrences_are_checked_across_the_whole_book(self):
-        # The same stem in two batches is two hosts for one identity.
-        recipes = {
-            Batch("a_s1_s2"): {"units": [unit(part(1, "a", "אב"))]},
-            Batch("b_s3_s4"): {"units": [unit(part(1, "a", "גד"))]},
+    def test_module_conventions_are_named_by_stem(self):
+        role = {"type": "description", "text": "ח׳", "corresp": ROLE + "reader"}
+        segment_ = part(1, "a", "אב")
+        segment_["fragments"][0]["instructions"] = [role]
+        readings = {
+            "units": [unit(segment_)],
+            "module_conventions": {"gate_role_notes": ["invented"]},
         }
-        with self.assertRaisesRegex(ValueError, "Duplicate unit stem"):
-            self.build(recipes, wanted=[Batch("a_s1_s2")])
+        [(_, gated)] = self.build(readings)
+        [(_, plain)] = self.build({"units": [unit(segment_)]})
+        self.assertTrue(gated.findall(".//j:conditional", NS))
+        self.assertFalse(plain.findall(".//j:conditional", NS))
 
-    def test_overlays_and_printings_wait_for_one_book(self):
-        overlay = {"id": "x", "host": "invented", "lang": "he", "identity": URN + "/a"}
-        for key, item in [
-            ("wording_variants", overlay),
-            ("canonical_printings", overlay),
-        ]:
-            recipes = {
-                Batch("a_s1_s2"): {"units": [unit(part(1, "a", "אב"))], key: [item]}
-            }
-            with self.assertRaisesRegex(ValueError, "cannot carry " + key):
-                self.build(recipes)
+    def test_a_convention_must_name_a_unit_and_be_known(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "module_conventions": {"gate_role_notes": ["renamed"]},
+        }
+        with self.assertRaisesRegex(ValueError, "names no unit"):
+            self.build(readings)
+        readings["module_conventions"] = {"invented_convention": ["invented"]}
+        with self.assertRaisesRegex(ValueError, "Unknown module convention"):
+            self.build(readings)
+
+    def test_occurrences_are_checked(self):
+        readings = {"units": [unit(part(1, "a", "אב")), unit(part(1, "a", "גד"))]}
+        with self.assertRaisesRegex(ValueError, "Duplicate unit stem"):
+            self.build(readings)
+
+    OVERLAY = {
+        "id": "invented_printings",
+        "host": "invented",
+        "lang": "he",
+        "identity": URN + "/a",
+        "printed": "אב גד",
+        "readings": [
+            {
+                "text": "אב גד",
+                "corresp": "urn:x-opensiddur:condition:prayer:invented/printing/first",
+            },
+            {
+                "text": "אב דג",
+                "corresp": "urn:x-opensiddur:condition:prayer:invented/printing/second",
+            },
+        ],
+    }
+
+    def test_a_wording_overlay_gives_each_printing_its_option(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב גד"))],
+            "wording_variants": [self.OVERLAY],
+        }
+        [(_, root)] = self.build(readings)
+        self.assertEqual(
+            [o.get("corresp") for o in root.findall(".//j:option", NS)],
+            [r["corresp"] for r in self.OVERLAY["readings"]],
+        )
+
+    def test_an_overlay_host_transcluded_by_a_file_no_stage_builds_is_refused(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        readings = {
+            "units": [unit(part(1, "a", "אב גד"))],
+            "wording_variants": [self.OVERLAY],
+        }
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        projects = Path(directory.name) / "projects"
+        caller = projects / PROJECTS["he"] / "kept_by_hand.xml"
+        caller.parent.mkdir(parents=True)
+        caller.write_text(
+            '<TEI xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
+            f'<j:transclude target="{URN}/a@{PROJECTS["he"]}"/></TEI>',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "kept_by_hand.xml"):
+            documents(source, projects)
+        caller.unlink()
+        self.assertEqual(len(documents(source, projects)), 1)
+
+    def test_canonical_printings_wait(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "canonical_printings": [{"id": "x", "host": "invented"}],
+        }
+        with self.assertRaisesRegex(ValueError, "cannot carry canonical_printings"):
+            self.build(readings)
 
     def test_a_canonical_home_is_refused(self):
-        recipes = {
-            Batch("a_s1_s2"): {
-                "units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]
-            }
-        }
+        readings = {"units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]}
         with self.assertRaisesRegex(ValueError, "do not write canonical homes"):
-            self.build(recipes)
+            self.build(readings)
 
 
 class CheckTests(unittest.TestCase):
@@ -589,33 +643,31 @@ class CheckTests(unittest.TestCase):
         base = Path(directory.name)
         self.source = base / "sources" / BOOK
         self.projects = base / "projects"
-        self.batch = Batch("invented_s10_s11")
-        recipe_path = (
-            self.source / "batches" / self.batch.directory / "production_recipe.json"
+        self.source.mkdir(parents=True)
+        readings = {"units": [unit(part(1, "a", "אב יְיָ גד"))]}
+        (self.source / "readings.json").write_text(
+            json.dumps(readings), encoding="utf-8"
         )
-        recipe_path.parent.mkdir(parents=True)
-        recipe = {"units": [unit(part(1, "a", "אב יְיָ גד"))]}
-        recipe_path.write_text(json.dumps(recipe), encoding="utf-8")
-        [(_, self.path, root)] = documents(self.source, self.projects, [self.batch])
+        [(self.path, root)] = documents(self.source, self.projects)
         self.path.parent.mkdir(parents=True)
         self.built = normalized_xml(root)
         self.path.write_text(self.built, encoding="utf-8")
 
     def run_check(self):
         with redirect_stdout(io.StringIO()):
-            return check(self.source, self.projects, [self.batch])
+            return check(self.source, self.projects)
 
     def test_check_reports_equal_divine_name_only_differing_and_missing(self):
-        self.assertEqual(self.run_check(), {self.batch.directory: {"equal": 1}})
+        self.assertEqual(self.run_check(), {"equal": 1})
         self.path.write_text(
             self.built.replace("גד", "<j:divineName>גד</j:divineName>"),
             encoding="utf-8",
         )
-        self.assertEqual(self.run_check(), {self.batch.directory: {"divine-names": 1}})
+        self.assertEqual(self.run_check(), {"divine-names": 1})
         self.path.write_text(self.built.replace("גד", "דג"), encoding="utf-8")
-        self.assertEqual(self.run_check(), {self.batch.directory: {"differs": 1}})
+        self.assertEqual(self.run_check(), {"differs": 1})
         self.path.unlink()
-        self.assertEqual(self.run_check(), {self.batch.directory: {"missing": 1}})
+        self.assertEqual(self.run_check(), {"missing": 1})
 
     def test_compare_treats_a_pretty_printed_space_between_names_as_a_space(self):
         committed = self.built.replace(
@@ -627,7 +679,6 @@ class CheckTests(unittest.TestCase):
 
     def test_main_check_exit_status(self):
         with (
-            patch.object(modules, "BATCHES", (self.batch,)),
             redirect_stdout(io.StringIO()),
         ):
             arguments = [
@@ -778,7 +829,6 @@ class WriteTests(CheckTests):
         changed = self.built.replace("גד", "דג")
         self.path.write_text(changed, encoding="utf-8")
         with (
-            patch.object(modules, "BATCHES", (self.batch,)),
             patch.object(modules, "validate", return_value=(True, [])),
             redirect_stdout(io.StringIO()),
             patch("sys.stderr", new_callable=io.StringIO) as error,

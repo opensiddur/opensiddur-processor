@@ -2039,6 +2039,25 @@ without those labels. Ordinary service directions stay in the service spine.
 </tei:fs>
 ```
 
+What a volume contains is selected by `opensiddur:volume`. A siddur that carries the Torah
+and haftarah readings in full can be published without them, for a reader who keeps them
+in a separate humash, or for an electronic book too large for a small device to open
+(opensiddur-processor#423):
+```xml
+<tei:fs type="opensiddur:volume">
+   <tei:f name="readings">
+      <!-- the Torah, maftir and haftarah readings themselves; the blessings and the
+      service around them stay -->
+      <tei:binary/>
+   </tei:f>
+</tei:fs>
+```
+Gate the `j:transclude` of each reading on `readings` being true, and give the false branch
+an instruction that says where the reading is found instead. The feature **defaults to
+true**. Unlike `opensiddur:paratext`, an electronic book never leaves it to its reader: it
+is decided when the book is compiled, because a reading the volume leaves out is not in the
+file to be shown.
+
 
 Which service a text belongs to is given by `opensiddur:service-time`. It is derived from the
 date and the time of day when a date, a time and a location are declared (`musaf` and `neila`

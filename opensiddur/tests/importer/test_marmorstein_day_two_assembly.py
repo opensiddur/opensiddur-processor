@@ -24,9 +24,13 @@ UNITS = {
     "alpha": {
         "stem": "alpha",
         "urn": URN + "/alpha",
-        "languages": {"he": [1], "en": [1]},
+        "languages": {"he": [{"fragments": []}], "en": [{"fragments": []}]},
     },
-    "beta": {"stem": "beta", "urn": URN + "/beta", "languages": {"he": [1]}},
+    "beta": {
+        "stem": "beta",
+        "urn": URN + "/beta",
+        "languages": {"he": [{"fragments": []}]},
+    },
 }
 FOLIOS = {10: "1", 11: "2"}
 HEADINGS = {
@@ -211,19 +215,20 @@ class ManifestTests(unittest.TestCase):
         root = Path(directory.name)
         self.source = root / "sources" / BOOK
         self.projects = root / "projects" / "project"
-        batch = self.source / "batches" / "invented"
-        batch.mkdir(parents=True)
+        self.source.mkdir(parents=True)
         (self.source / "pages.json").write_text(
             json.dumps({"pages": [{"scan_page": 10, "printed_page": "1"}]}),
             encoding="utf-8",
         )
-        recipe = {
+        readings = {
             "units": list(UNITS.values()),
-            "unassigned": [note("a", 10)],
-            "service": {"order": {"id": "order", "steps": [{"notes": ["a"]}, "alpha"]}},
+            "service_rubrics": [note("a", 10)],
+            "services": {
+                "order": {"id": "order", "steps": [{"notes": ["a"]}, "alpha"]}
+            },
         }
-        (batch / "production_recipe.json").write_text(
-            json.dumps(recipe), encoding="utf-8"
+        (self.source / "readings.json").write_text(
+            json.dumps(readings), encoding="utf-8"
         )
         (self.source / "assembly").mkdir()
         (self.source / "assembly" / "later.json").write_text(
@@ -258,7 +263,7 @@ class ManifestTests(unittest.TestCase):
                         "pages": {"he": ["1", "2"]},
                     },
                     "sections": [
-                        {"recipe": "invented/service/order"},
+                        {"recipe": "readings/services/order"},
                         {"recipe": "assembly/later", "into": "order", "wrap": True},
                     ],
                 },
@@ -285,6 +290,35 @@ class ManifestTests(unittest.TestCase):
             str(p.relative_to(self.projects)): r
             for p, r in assembly.documents(self.source, self.projects)
         }
+
+    def test_a_transcluded_overlay_host_gets_its_printed_wording_declared(self):
+        path = self.source / "readings.json"
+        readings = json.loads(path.read_text(encoding="utf-8"))
+        first = "urn:x-opensiddur:condition:siddur:invented/printing/first"
+        second = "urn:x-opensiddur:condition:siddur:invented/printing/second"
+        readings["wording_variants"] = [
+            {
+                "id": "alpha_printings",
+                "host": "alpha",
+                "lang": "he",
+                "identity": URN + "/alpha/a",
+                "readings": [{"corresp": first}, {"corresp": second}],
+            }
+        ]
+        path.write_text(json.dumps(readings), encoding="utf-8")
+        he = self.built()[f"{PROJECTS['he']}/invented_spine.xml"]
+        [transclude] = [
+            t
+            for t in he.iter("{%s}transclude" % NS["j"])
+            if t.get("target") == f"{URN}/alpha@{PROJECTS['he']}"
+        ]
+        declare = transclude.getprevious()
+        self.assertEqual(local(declare), "declare")
+        self.assertEqual(
+            {f.get("name"): f[0].get("value") for f in declare.iter("{%s}f" % NS["t"])},
+            {first: "true", second: "false"},
+        )
+        self.assertEqual(local(transclude.getnext()), "endDeclare")
 
     def test_sections_nest_and_headers_take_overrides(self):
         built = self.built()
