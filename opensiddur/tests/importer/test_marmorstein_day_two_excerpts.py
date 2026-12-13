@@ -63,6 +63,33 @@ class ExcerptTests(unittest.TestCase):
             ]
         )
 
+    def test_check_leaves_a_later_stages_completed_excerpt_to_that_stage(self):
+        import contextlib
+        import io
+
+        self.assertEqual(self.run_builder(), 0)
+        path = self.base / "projects" / PROJECTS["he"] / "invented_prayer.xml"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(self.run_builder("--check"), 0)
+        # A later stage adds a second printing to the committed file.
+        path.write_text(
+            path.read_text(encoding="utf-8").replace("אב", "דג"), encoding="utf-8"
+        )
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(self.run_builder("--check"), 1)
+        self.assertIn("differs", out.getvalue())
+        with (
+            patch(
+                "opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared"
+                ".extended_paths",
+                return_value={path},
+            ),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            self.assertEqual(self.run_builder("--check"), 0)
+        self.assertIn("completed by morning_shared", out.getvalue())
+        self.assertNotIn("differs", out.getvalue())
+
     def test_prayer_parts_follow_paragraphs_and_terminate_quotation_scope(self):
         unit = self.recipe["units"][0]
         unit["he"] = {

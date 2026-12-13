@@ -11,6 +11,7 @@ from pathlib import Path
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.heidenheim_1965.header import source_bibl
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     XML,
     append_words,
@@ -134,13 +135,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones (by default the "
-        "stage refuses, because the committed projects hold more than it generates)",
-    )
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
     reading = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
@@ -153,6 +150,14 @@ def main(argv=None):
     ]
     # The index is the assembly stage's once its manifest names it.
     targets = without_owned(targets, source, args.project_directory)
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                targets,
+                base=args.project_directory.parent,
+                show_diff=args.diff,
+            )
+        )
     for path in write_documents(targets, validator=validate, overwrite=args.overwrite):
         print(path)
     return 0

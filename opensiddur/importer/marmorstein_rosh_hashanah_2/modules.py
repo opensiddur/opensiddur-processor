@@ -16,7 +16,6 @@ change the recipes.
 """
 
 import argparse
-import difflib
 import json
 import re
 import sys
@@ -31,6 +30,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
     ROLE_LABELS,
     unit_document,
 )
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
@@ -39,7 +39,6 @@ from opensiddur.importer.scan.authoring import (
     WouldChangeExisting,
     apply_corrections,
     element,
-    normalized_xml,
     source_pointer,
     tei_document,
     write_documents,
@@ -697,76 +696,19 @@ def documents(source, project_directory, batches=BATCHES):
             yield batch, path, root
 
 
-def canonical(xml):
-    """C14N of serialized XML, ignoring whitespace-only text between elements."""
-    parser = etree.XMLParser(remove_blank_text=True)
-    root = etree.fromstring(xml.encode("utf-8"), parser)
-    return etree.tostring(root, method="c14n2").decode("utf-8")
-
-
-def without_divine_names(xml):
-    """The same XML with every ``j:divineName`` unwrapped into its text.
-
-    Comparing without them separates a difference in the marking of names
-    (issue #391) from a difference in the text. Pretty-printing replaces the space
-    between two adjacent names with a line break, so runs of whitespace that
-    contain one are compared as a single space.
-    """
-    root = etree.fromstring(xml.encode("utf-8"))
-    etree.strip_tags(root, f"{{{J}}}divineName")
-    for node in root.iter():
-        for attribute in ("text", "tail"):
-            value = getattr(node, attribute)
-            if value and "\n" in value and value.strip():
-                setattr(node, attribute, re.sub(r"\s*\n\s*", " ", value))
-    return etree.tostring(root, encoding="unicode")
-
-
-def compare(built, committed):
-    """'equal', 'divine-names' (equal once names are unwrapped) or 'differs'."""
-    if canonical(built) == canonical(committed):
-        return "equal"
-    if canonical(without_divine_names(built)) == canonical(
-        without_divine_names(committed)
-    ):
-        return "divine-names"
-    return "differs"
-
-
-def pretty_lines(xml):
-    parser = etree.XMLParser(remove_blank_text=True)
-    root = etree.fromstring(xml.encode("utf-8"), parser)
-    etree.indent(root)
-    return etree.tostring(root, encoding="unicode").splitlines(keepends=True)
-
-
 def check(source, project_directory, batches=BATCHES, *, show_diff=False):
     """Compare every generated module with its committed file; return the counts."""
-    counts = {}
+    batch_of = {}
+    targets = []
     for batch, path, root in documents(source, project_directory, batches):
-        built = normalized_xml(root)
-        if not path.exists():
-            status = "missing"
-        else:
-            committed = path.read_text(encoding="utf-8")
-            status = compare(built, committed)
-        counts.setdefault(batch.directory, {}).setdefault(status, 0)
-        counts[batch.directory][status] += 1
-        if status != "equal":
-            print(f"{status}\t{path.relative_to(project_directory)}")
-            if show_diff and status == "differs":
-                print(
-                    "".join(
-                        difflib.unified_diff(
-                            pretty_lines(committed),
-                            pretty_lines(built),
-                            "committed",
-                            "built",
-                            n=1,
-                        )
-                    )
-                )
-    return counts
+        batch_of[path] = batch.directory
+        targets.append((path, root))
+    return roundtrip.check(
+        targets,
+        base=project_directory.parent,
+        group=batch_of.__getitem__,
+        show_diff=show_diff,
+    )
 
 
 def main(argv=None):
@@ -779,33 +721,16 @@ def main(argv=None):
         choices=[batch.directory for batch in BATCHES],
         help="limit to these batches (repeatable); default all",
     )
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
-        "--check",
-        action="store_true",
-        help="write nothing; report modules that differ from the committed files",
-    )
-    mode.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones",
-    )
-    parser.add_argument(
-        "--diff", action="store_true", help="with --check, print each difference"
-    )
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
-    if args.diff and not args.check:
-        parser.error("--diff needs --check")
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
     batches = [
         batch for batch in BATCHES if not args.batch or batch.directory in args.batch
     ]
-    if args.check:
-        counts = check(source, args.project_directory, batches, show_diff=args.diff)
-        for directory, statuses in counts.items():
-            print(directory, statuses)
-        return (
-            0 if all(set(statuses) == {"equal"} for statuses in counts.values()) else 1
+    if checking:
+        return roundtrip.exit_status(
+            check(source, args.project_directory, batches, show_diff=args.diff)
         )
     targets = [
         (path, root)

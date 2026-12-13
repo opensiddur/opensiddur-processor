@@ -16,6 +16,7 @@ from lxml import etree
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.urn_registry import load_registry, parse_urn
 from opensiddur.importer.heidenheim_1965.header import source_bibl
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
@@ -27,7 +28,6 @@ from opensiddur.importer.scan.authoring import (
     element,
     feature_structures,  # also imported from here by other importers
     mixed_words,
-    normalized_xml,
     page_break,
     role_note,
     rubric_note,
@@ -2174,90 +2174,33 @@ def build(source, project_directory):
     return paths
 
 
-def canonical(xml):
-    """C14N of serialized XML, ignoring whitespace-only text between elements."""
-    parser = etree.XMLParser(remove_blank_text=True)
-    root = etree.fromstring(xml.encode("utf-8"), parser)
-    return etree.tostring(root, method="c14n2").decode("utf-8")
-
-
 def check(source, project_directory, *, show_diff=False):
     """Compare what the build would write with the committed files; write nothing.
 
     Every committed file must be exactly what the recipe makes, so that a
     correction made only in the projects shows up here instead of being lost at
-    the next build. Returns the count of each status.
+    the next build. Returns the count of each status (see `scan.roundtrip`).
     """
-    import difflib
-
     documents, obsolete, files = plan(source, project_directory)
-    counts = {}
-
-    def report(status, path, built=None, committed=None):
-        counts[status] = counts.get(status, 0) + 1
-        if status == "equal":
-            return
-        # Files outside the projects (the canonical-homes manifest is in the
-        # sources) print in full.
-        shown = (
-            path.relative_to(project_directory.parent)
-            if path.is_relative_to(project_directory.parent)
-            else path
-        )
-        print(f"{status}\t{shown}")
-        if show_diff and built is not None and committed is not None:
-            print(
-                "".join(
-                    difflib.unified_diff(
-                        committed.splitlines(keepends=True),
-                        built.splitlines(keepends=True),
-                        "committed",
-                        "built",
-                        n=1,
-                    )
-                )
-            )
-
-    for path, root in documents:
-        built = normalized_xml(root)
-        if not path.exists():
-            report("missing", path)
-            continue
-        committed = path.read_text(encoding="utf-8")
-        same = canonical(built) == canonical(committed)
-        report("equal" if same else "differs", path, built, committed)
-    for path in obsolete:
-        if path.exists():
-            report("obsolete", path)
-    for path, text in files:
-        if not path.exists():
-            report("missing", path)
-            continue
-        committed = path.read_text(encoding="utf-8")
-        report("equal" if committed == text else "differs", path, text, committed)
-    return counts
+    return roundtrip.check(
+        documents,
+        base=project_directory.parent,
+        files=files,
+        obsolete=obsolete,
+        show_diff=show_diff,
+    )
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="compare what the build would write with the committed files and write "
-        "nothing; exit 1 if any differs",
-    )
-    parser.add_argument("--diff", action="store_true", help="with --check, show diffs")
+    roundtrip.add_check_arguments(parser, overwrite=False)
     args = parser.parse_args(argv)
-    if args.diff and not args.check:
-        parser.error("--diff needs --check")
-    if args.check:
-        counts = check(
-            args.source_root / BOOK, args.project_directory, show_diff=args.diff
+    if roundtrip.check_requested(parser, args):
+        return roundtrip.exit_status(
+            check(args.source_root / BOOK, args.project_directory, show_diff=args.diff)
         )
-        print(counts)
-        return 0 if set(counts) <= {"equal"} else 1
     build(args.source_root / BOOK, args.project_directory)
     return 0
 

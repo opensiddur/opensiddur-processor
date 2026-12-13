@@ -30,7 +30,6 @@ language. ``--check`` compares each built file with the committed one.
 """
 
 import argparse
-import difflib
 import json
 import sys
 from pathlib import Path
@@ -38,6 +37,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -46,7 +46,6 @@ from opensiddur.importer.scan.authoring import (
     conditional,
     declaration,
     element,
-    normalized_xml,
     page_break,
     rubric_note,
     write_documents,
@@ -55,8 +54,8 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import compare, header_factory, pretty_lines, recipe_units
-from .rows import folios, serialization_only
+from .modules import header_factory, recipe_units
+from .rows import folios
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
 #: Rubric kinds the documentary spine leaves out (headings are their own modules).
@@ -417,57 +416,27 @@ def without_owned(targets, source, project_directory):
 
 
 def check(source, project_directory, *, show_diff=False):
-    counts = {}
-    for path, text in settings_files(source, project_directory):
-        status = (
-            "missing"
-            if not path.exists()
-            else "equal"
-            if path.read_text(encoding="utf-8") == text
-            else "differs"
-        )
-        counts[status] = counts.get(status, 0) + 1
-        if status != "equal":
-            print(f"{status}\t{path.relative_to(project_directory.parent)}")
-    for path, root in documents(source, project_directory):
-        built = normalized_xml(root)
-        if not path.exists():
-            status = "missing"
-        else:
-            committed = path.read_text(encoding="utf-8")
-            status = compare(built, committed)
-            if status != "equal":
-                status = serialization_only(built, committed) or status
-        counts[status] = counts.get(status, 0) + 1
-        if status != "equal":
-            print(f"{status}\t{path.relative_to(project_directory)}")
-            if show_diff and status != "missing":
-                print(
-                    "".join(
-                        difflib.unified_diff(
-                            pretty_lines(committed), pretty_lines(built), n=1
-                        )
-                    )
-                )
-    return counts
+    """Compare the settings files and spines with the committed ones; the counts."""
+    return roundtrip.check(
+        documents(source, project_directory),
+        base=project_directory.parent,
+        files=settings_files(source, project_directory),
+        show_diff=show_diff,
+    )
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true")
-    mode.add_argument("--overwrite", action="store_true")
-    parser.add_argument("--diff", action="store_true")
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
-    if args.diff and not args.check:
-        parser.error("--diff needs --check")
+    checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
-    if args.check:
-        counts = check(source, args.project_directory, show_diff=args.diff)
-        print("assembly", counts)
-        return 0 if set(counts) == {"equal"} else 1
+    if checking:
+        return roundtrip.exit_status(
+            check(source, args.project_directory, show_diff=args.diff), "assembly"
+        )
     settings = settings_files(source, args.project_directory)
     changed = [
         path

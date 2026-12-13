@@ -16,6 +16,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.exporter.urn import split_range
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -380,13 +381,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones (by default the "
-        "stage refuses, because the committed projects hold more than it generates)",
-    )
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
     batch = args.source_root / BOOK / "batches" / BATCH
     recipe = json.loads((batch / "pesuqei_units.json").read_text(encoding="utf-8"))
     require_edition_parallel_profiles(args.project_directory.parent / "settings")
@@ -396,15 +393,22 @@ def main(argv=None):
         raise ValueError("Batch units must have unique stems")
     documents = build_documents(recipe, units)
     reject_existing_repeat_providers(args.project_directory, documents, recipe["order"])
+    targets = without_owned(
+        [
+            (project_path(args.project_directory, relative), root)
+            for relative, root in documents
+        ],
+        args.source_root / BOOK,
+        args.project_directory,
+    )
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                targets, base=args.project_directory.parent, show_diff=args.diff
+            )
+        )
     for path in write_documents(
-        without_owned(
-            [
-                (project_path(args.project_directory, relative), root)
-                for relative, root in documents
-            ],
-            args.source_root / BOOK,
-            args.project_directory,
-        ),
+        targets,
         validator=validate,
         overwrite=args.overwrite,
     ):

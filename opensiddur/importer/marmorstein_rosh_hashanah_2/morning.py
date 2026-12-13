@@ -11,6 +11,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import words
+from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -411,13 +412,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--overwrite",
-        action="store_true",
-        help="replace existing files that differ from the generated ones (by default the "
-        "stage refuses, because the committed projects hold more than it generates)",
-    )
+    roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
     batch = args.source_root / BOOK / "batches/morning_s25_s45"
     plan = json.loads((batch / "morning_order.json").read_text(encoding="utf-8"))
     units = {u["stem"]: u for u in batch_readings(batch)["units"]}
@@ -467,6 +464,15 @@ def main(argv=None):
         source,
         args.project_directory,
     )
+    if checking:
+        return roundtrip.exit_status(
+            roundtrip.check(
+                documents,
+                base=args.project_directory.parent,
+                show_diff=args.diff,
+                files=settings,
+            )
+        )
     unchanged = set() if args.overwrite else set(refuse_changes(settings))
     for path in write_documents(
         documents, validator=validate, overwrite=args.overwrite

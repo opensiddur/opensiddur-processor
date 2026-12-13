@@ -15,9 +15,9 @@ from opensiddur.importer.marmorstein_rosh_hashanah_2.rows import (
     BATCH,
     Builder,
     remapped,
-    serialization_only,
 )
 from opensiddur.importer.scan.authoring import element, normalized_xml
+from opensiddur.importer.scan.roundtrip import serialization_only
 
 NS = {
     "t": "http://www.tei-c.org/ns/1.0",
