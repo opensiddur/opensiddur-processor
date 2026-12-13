@@ -211,19 +211,20 @@ class ManifestTests(unittest.TestCase):
         root = Path(directory.name)
         self.source = root / "sources" / BOOK
         self.projects = root / "projects" / "project"
-        batch = self.source / "batches" / "invented"
-        batch.mkdir(parents=True)
+        self.source.mkdir(parents=True)
         (self.source / "pages.json").write_text(
             json.dumps({"pages": [{"scan_page": 10, "printed_page": "1"}]}),
             encoding="utf-8",
         )
-        recipe = {
+        readings = {
             "units": list(UNITS.values()),
-            "unassigned": [note("a", 10)],
-            "service": {"order": {"id": "order", "steps": [{"notes": ["a"]}, "alpha"]}},
+            "service_rubrics": [note("a", 10)],
+            "services": {
+                "order": {"id": "order", "steps": [{"notes": ["a"]}, "alpha"]}
+            },
         }
-        (batch / "production_recipe.json").write_text(
-            json.dumps(recipe), encoding="utf-8"
+        (self.source / "readings.json").write_text(
+            json.dumps(readings), encoding="utf-8"
         )
         (self.source / "assembly").mkdir()
         (self.source / "assembly" / "later.json").write_text(
@@ -258,7 +259,7 @@ class ManifestTests(unittest.TestCase):
                         "pages": {"he": ["1", "2"]},
                     },
                     "sections": [
-                        {"recipe": "invented/service/order"},
+                        {"recipe": "readings/services/order"},
                         {"recipe": "assembly/later", "into": "order", "wrap": True},
                     ],
                 },

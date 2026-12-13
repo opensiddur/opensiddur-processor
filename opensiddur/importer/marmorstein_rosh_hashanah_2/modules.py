@@ -1,9 +1,10 @@
-"""Build the modules of scans 82–312 from their production recipes.
+"""Build the modules of scans 82–312 from the volume's readings.json.
 
-The production recipes of these batches use the first-day readings schema
-(units → segments → fragments). Each unit is rendered by the first-day
-``unit_document`` with this volume's header, then given this volume's page
-conventions. The stage writes modules only: never a spine, an index, an
+readings.json uses the first-day readings schema (units → segments →
+fragments). Each unit goes through the shared unit pipeline
+(``opensiddur.importer.heidenheim_1965``) with this volume's header, then is
+given this volume's page conventions and the module conventions its stem is
+listed under. The stage writes modules only: never a spine, an index, an
 expanded entry or a settings file.
 
 ``--check`` writes nothing. It compares each generated module with the
@@ -20,7 +21,6 @@ import json
 import re
 import sys
 from copy import deepcopy
-from dataclasses import dataclass
 from pathlib import Path
 
 from lxml import etree
@@ -57,28 +57,19 @@ EDITION = (
 )
 
 
-@dataclass(frozen=True)
-class Batch:
-    directory: str
-    # Put the source's speaker labels behind opensiddur:paratext/performance-rubrics.
-    gate_role_notes: bool = False
-    # Open a segment with its reference milestone, then its notes (day one puts the
-    # notes first).
-    notes_after_reference: bool = False
-    # Wrap each sub-verse quotation segment in seg[@type="quotation"].
-    subverse_quotation_scope: bool = False
-
-
-BATCHES = (
-    Batch("yotzer_s82_s103"),
-    Batch("amidah_repetition_s104_s119", gate_role_notes=True),
-    Batch("qedushta_s120_s137", notes_after_reference=True),
-    Batch("melekh_elyon_s138_s147"),
-    Batch("silluq_s148_s162"),
-    Batch("tzaddiqim_s163_s189"),
-    Batch("teqiot_s190_s223", subverse_quotation_scope=True),
-    Batch("gevurot_to_malkhuyot_s224_s263", subverse_quotation_scope=True),
-    Batch("malkhuyot_to_musaf_close_s264_s312"),
+#: The module conventions a unit can have, as lists of stems in readings.json's
+#: ``module_conventions``:
+#:
+#: - ``gate_role_notes``: put the source's speaker labels behind
+#:   opensiddur:paratext/performance-rubrics;
+#: - ``notes_after_reference``: open a segment with its reference milestone, then
+#:   its notes (day one puts the notes first);
+#: - ``subverse_quotation_scope``: wrap each sub-verse quotation segment in
+#:   seg[@type="quotation"].
+MODULE_CONVENTIONS = (
+    "gate_role_notes",
+    "notes_after_reference",
+    "subverse_quotation_scope",
 )
 
 _PB = f"{{{TEI}}}pb"
@@ -378,7 +369,7 @@ def apparatus_notes(root, unit, lang, variant_annotations=()):
     replaced by an anchor; its ``post_render_variants`` [printed, reading,
     alternate, siglum] become a choice of the two; its ``glosses`` (word →
     gloss) anchor after the word. These are numbered in one sequence. The
-    batch's ``variant_annotations`` annotate a choice the alternatives made.
+    ``variant_annotations`` of readings.json annotate a choice the alternatives made.
     """
     stem, number = unit["stem"], 0
     for segment in unit["languages"][lang]:
@@ -654,110 +645,81 @@ def module_document(
     return root
 
 
-def recipe_units(recipe):
-    return recipe.get("units", recipe.get("assembly", []))
+def load_readings(source):
+    """The volume's readings.json: its units, corrections and module conventions."""
+    return json.loads((source / "readings.json").read_text(encoding="utf-8"))
 
 
-def book_readings(source, batches):
-    """The recipes of `batches` read as one book's readings, as day one's
-    readings.json is: all their units, wording overlays and canonical printings
-    (`documents` refuses the last two for now).
+def documents(source, project_directory):
+    """(path, root) for every module of readings.json.
 
-    The batches are how the volume happened to be built, not part of its
-    structure; an overlay's host and its caller may be in different batches.
+    The shared unit pipeline (heidenheim_1965) checks the book's occurrences,
+    prepares each unit against its readings and checks all its modules together.
     """
-    recipes = {
-        batch.directory: json.loads(
-            (source / "batches" / batch.directory / "production_recipe.json").read_text(
-                encoding="utf-8"
-            )
-        )
-        for batch in batches
-    }
-    readings = {"units": [], "wording_variants": [], "canonical_printings": []}
-    for recipe in recipes.values():
-        readings["units"].extend(recipe_units(recipe))
-        for key in ("wording_variants", "canonical_printings"):
-            readings[key].extend(recipe.get(key, []))
-    return recipes, readings
-
-
-def documents(source, project_directory, batches=BATCHES, *, book=None):
-    """(batch, path, root) for every module the recipes of ``batches`` describe.
-
-    The shared unit pipeline (heidenheim_1965) checks the occurrences of the
-    whole `book` (by default `batches`), prepares each unit against its readings
-    and checks all of the book's modules together.
-    """
-    book = list(batches) if book is None else list(book)
-    book += [batch for batch in batches if batch not in book]
-    recipes, readings = book_readings(source, book)
+    readings = load_readings(source)
     for key in ("wording_variants", "canonical_printings"):
-        if readings[key]:
+        if readings.get(key):
             # Day one's validation declares an overlay's printed wording at every
             # caller, and canonical printings need a canonical home. Day two's
             # callers are written by other stages and its modules have no homes,
-            # so its overlays wait until its recipes are one book (#416, step 3).
-            raise ValueError(f"Day two's recipes cannot carry {key} yet")
+            # so its overlays wait until those stages read this book too (#416).
+            raise ValueError(f"Day two's readings cannot carry {key} yet")
     for unit in readings["units"]:
         if unit.get("canonical_home"):
             raise ValueError(
                 f"{unit['stem']}: day two's modules do not write canonical homes"
             )
     validate_occurrences(readings)
+    conventions = {
+        name: frozenset(readings.get("module_conventions", {}).get(name, []))
+        for name in MODULE_CONVENTIONS
+    }
+    stems = {unit["stem"] for unit in readings["units"]}
+    for name in sorted(set(readings.get("module_conventions", {})) - set(conventions)):
+        raise ValueError(f"Unknown module convention: {name}")
+    for name, listed in conventions.items():
+        if listed - stems:
+            raise ValueError(f"{name} names no unit: {sorted(listed - stems)}")
     volume_ = volume()
-    seen = set()
-    generated = []
-    for batch in book:
-        recipe = recipes[batch.directory]
-        built = {}
-        for unit in recipe_units(recipe):
-            prepared, _ = prepare_documents(unit, readings)
-            for lang, project in PROJECTS.items():
-                if not unit.get("languages", {}).get(lang):
-                    continue
-                path = project_directory / project / (unit["stem"] + ".xml")
-                if path in seen:
-                    raise ValueError(f"Two units write {path}")
-                seen.add(path)
-                built[f"{project}/{unit['stem']}.xml"] = (
-                    path,
-                    module_document(
-                        prepared,
-                        lang,
-                        role_gates=batch.gate_role_notes,
-                        reference_first=batch.notes_after_reference,
-                        subverse_scope=batch.subverse_quotation_scope,
-                        variant_annotations=recipe.get("variant_annotations", []),
-                    ),
-                )
-        # A batch's corrections name its own files.
-        apply_corrections(
-            {key: root for key, (_, root) in built.items()},
-            recipe.get("corrections", [])
-            + source_corrections(
-                built, recipe_units(recipe), recipe.get("source_corrections", [])
-            ),
-        )
-        generated.extend((batch, path, root) for path, root in built.values())
-    validate_generated([(path, root) for _, path, root in generated], readings, volume_)
-    wanted = {batch.directory for batch in batches}
-    for batch, path, root in generated:
-        if batch.directory in wanted:
-            yield batch, path, root
+    built = {}
+    for unit in readings["units"]:
+        prepared, _ = prepare_documents(unit, readings)
+        for lang, project in PROJECTS.items():
+            if not unit.get("languages", {}).get(lang):
+                continue
+            key = f"{project}/{unit['stem']}.xml"
+            if key in built:
+                raise ValueError(f"Two units write {key}")
+            built[key] = (
+                project_directory / key,
+                module_document(
+                    prepared,
+                    lang,
+                    role_gates=unit["stem"] in conventions["gate_role_notes"],
+                    reference_first=unit["stem"]
+                    in conventions["notes_after_reference"],
+                    subverse_scope=unit["stem"]
+                    in conventions["subverse_quotation_scope"],
+                    variant_annotations=readings.get("variant_annotations", []),
+                ),
+            )
+    apply_corrections(
+        {key: root for key, (_, root) in built.items()},
+        readings.get("corrections", [])
+        + source_corrections(
+            built, readings["units"], readings.get("source_corrections", [])
+        ),
+    )
+    generated = list(built.values())
+    validate_generated(generated, readings, volume_)
+    return generated
 
 
-def check(source, project_directory, batches=BATCHES, *, show_diff=False, book=None):
+def check(source, project_directory, *, show_diff=False):
     """Compare every generated module with its committed file; return the counts."""
-    batch_of = {}
-    targets = []
-    for batch, path, root in documents(source, project_directory, batches, book=book):
-        batch_of[path] = batch.directory
-        targets.append((path, root))
     return roundtrip.check(
-        targets,
+        documents(source, project_directory),
         base=project_directory.parent,
-        group=batch_of.__getitem__,
         show_diff=show_diff,
     )
 
@@ -766,37 +728,20 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    parser.add_argument(
-        "--batch",
-        action="append",
-        choices=[batch.directory for batch in BATCHES],
-        help="limit to these batches (repeatable); default all",
-    )
     roundtrip.add_check_arguments(parser)
     args = parser.parse_args(argv)
     checking = roundtrip.check_requested(parser, args)
     source = args.source_root / BOOK
-    batches = [
-        batch for batch in BATCHES if not args.batch or batch.directory in args.batch
-    ]
     if checking:
         return roundtrip.exit_status(
-            check(
-                source,
-                args.project_directory,
-                batches,
-                show_diff=args.diff,
-                book=BATCHES,
-            )
+            check(source, args.project_directory, show_diff=args.diff), "modules"
         )
-    targets = [
-        (path, root)
-        for _, path, root in documents(
-            source, args.project_directory, batches, book=BATCHES
-        )
-    ]
     try:
-        written = write_documents(targets, validator=validate, overwrite=args.overwrite)
+        written = write_documents(
+            documents(source, args.project_directory),
+            validator=validate,
+            overwrite=args.overwrite,
+        )
     except WouldChangeExisting as refusal:
         print(f"Nothing written: {refusal}", file=sys.stderr)
         return 1
