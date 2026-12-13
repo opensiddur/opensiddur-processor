@@ -1010,15 +1010,15 @@ def validate_generated(documents, readings, volume):
             e.get("corresp") in canonical for e in root.iter(T + "div")
         ):
             raise ValueError("Canonical context duplicates a canonical identity")
-    publishers = {}
-    for path, root in documents:
-        for e in root.findall(".//" + T + "publicationStmt/" + T + "idno"):
-            if e.get("type") == "urn" and e.text:
-                publishers.setdefault((path.parent.name, e.text), []).append(path.stem)
-    for (project, _), stems in publishers.items():
-        if len(stems) > 1:
-            raise ValueError("Duplicate generated publication URN in " + project)
     for project, roots in by_project.items():
+        publication_ids = [
+            e.text
+            for root in roots
+            for e in root.findall(".//" + T + "publicationStmt/" + T + "idno")
+            if e.get("type") == "urn" and e.text
+        ]
+        if len(publication_ids) != len(set(publication_ids)):
+            raise ValueError("Duplicate generated publication URN in " + project)
         if project.endswith("-he") or project.endswith("-en"):
             # The expanded spine intentionally contains no prayer-word home.
             if project == volume.expanded:
