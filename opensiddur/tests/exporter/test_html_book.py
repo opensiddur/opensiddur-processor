@@ -36,6 +36,7 @@ from opensiddur.exporter.html.html import (
     settings_catalogue,
 )
 from opensiddur.exporter.html.markers import BookConditions, Feature, prepare
+from opensiddur.exporter.html.parts import unpack
 from opensiddur.exporter.linear import get_linear_data, reset_linear_data
 from opensiddur.exporter.page_references import resolve_page_references
 from opensiddur.exporter.settings import ElectronicSettings, SettingsYaml
@@ -1249,6 +1250,7 @@ class TestElectronicSettings(unittest.TestCase):
                 "day": "now",
                 "columns": "both",
                 "psalm_titles": "printed",
+                "layout": "whole",
                 "scan_viewer": "off",
             },
         )
@@ -1330,6 +1332,34 @@ class TestBuildBook(unittest.TestCase):
         self.assertIn(
             '<main xmlns="http://www.w3.org/1999/xhtml" class="os-book"', page
         )
+
+    def test_a_whole_book_has_no_parts(self):
+        page = self._build()
+        self.assertNotIn('id="os-parts"', page)
+        self.assertNotIn("window.OSParts = {", page)
+
+    def test_a_book_in_parts_stores_its_text_packed(self):
+        self.settings.write_text(
+            SETTINGS + "electronic:\n  layout: parts\n", encoding="utf-8"
+        )
+        page = self._build()
+        data = json.loads(
+            self._between(
+                page, '<script type="application/json" id="os-parts">', "</script>"
+            )
+        )
+        self.assertTrue(data["parts"])
+        self.assertIn("window.OSParts = {", page)
+        self.assertIn('<div class="os-part" data-part="0">', page)
+        self.assertIn("os-needs-scripts", page)
+        whole = self._between(self._build_whole(), "<main", "</main>")
+        first = unpack(data["parts"][0])
+        self.assertIn(first, page)
+        self.assertNotIn("os-part", whole)
+
+    def _build_whole(self) -> str:
+        self.settings.write_text(SETTINGS, encoding="utf-8")
+        return self._build()
 
     def test_page_references_link_within_the_page(self):
         self.compiled.write_bytes(
