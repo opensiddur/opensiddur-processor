@@ -1,4 +1,6 @@
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from lxml import etree
 
@@ -93,43 +95,37 @@ class TestPreparationEncoding(unittest.TestCase):
         )
 
 
-def test_normalize_document_names_preserves_text_and_standardizes_references():
-    from pathlib import Path
+class TestNormalizeDocumentNames(unittest.TestCase):
+    """Standard spellings applied to generated names, with an invented spellings list."""
 
-    from lxml import etree
+    def normalize(self, path, root):
+        from opensiddur.common.validate_names import Spellings
+        from opensiddur.importer.marmorstein_yom_kippur_eve import build
 
-    from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-        normalize_document_names,
-    )
+        spellings = Spellings(exceptions=frozenset(), variants={"amekha": "ammekha"})
+        with patch.object(build, "load_spellings", return_value=spellings):
+            [(path, result)] = build.normalize_document_names([(path, root)])
+        return path, result
 
-    root = etree.fromstring(
-        b'<div corresp="urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_amekha">'
-        b'<ptr target="evening_ki_anu_amekha.xml"/>amekha</div>'
-    )
-    [(path, result)] = normalize_document_names(
-        [(Path("evening_ki_anu_amekha.xml"), root)]
-    )
-    assert path.name == "evening_ki_anu_ammekha.xml"
-    assert result.get("corresp").endswith("/ki_anu_ammekha")
-    assert result[0].get("target") == "evening_ki_anu_ammekha.xml"
-    assert result[0].tail == "amekha"
+    def test_references_are_standardized_and_text_is_kept(self):
+        root = etree.fromstring(
+            b'<div corresp="urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_amekha">'
+            b'<ptr target="evening_ki_anu_amekha.xml"/>amekha</div>'
+        )
+        path, result = self.normalize(Path("evening_ki_anu_amekha.xml"), root)
+        self.assertEqual(path.name, "evening_ki_anu_ammekha.xml")
+        self.assertTrue(result.get("corresp").endswith("/ki_anu_ammekha"))
+        self.assertEqual(result[0].get("target"), "evening_ki_anu_ammekha.xml")
+        self.assertEqual(result[0].tail, "amekha")
 
-
-def test_normalize_document_names_respells_a_urn_held_as_text():
-    from pathlib import Path
-
-    from lxml import etree
-
-    from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-        normalize_document_names,
-    )
-
-    root = etree.fromstring(
-        b'<TEI><idno type="urn">urn:x-opensiddur:text:siddur:yom_kippur/eve/'
-        b"ki_anu_amekha@sample-project</idno><p>amekha</p></TEI>"
-    )
-    [(_, result)] = normalize_document_names([(Path("sample.xml"), root)])
-    assert result[0].text == (
-        "urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_ammekha@sample-project"
-    )
-    assert result[1].text == "amekha"
+    def test_a_urn_held_as_text_is_respelled(self):
+        root = etree.fromstring(
+            b'<TEI><idno type="urn">urn:x-opensiddur:text:siddur:yom_kippur/eve/'
+            b"ki_anu_amekha@sample-project</idno><p>amekha</p></TEI>"
+        )
+        _, result = self.normalize(Path("sample.xml"), root)
+        self.assertEqual(
+            result[0].text,
+            "urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_ammekha@sample-project",
+        )
+        self.assertEqual(result[1].text, "amekha")
