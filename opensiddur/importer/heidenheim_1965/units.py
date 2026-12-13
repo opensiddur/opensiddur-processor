@@ -17,7 +17,7 @@ from opensiddur.importer.scan.authoring import (
     conditional,
     declaration,
     element,
-    feature_structures,  # also imported from here by other importers
+    feature_structures,
     mixed_words,
     page_break,
     rubric_note,

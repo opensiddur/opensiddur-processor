@@ -209,7 +209,7 @@ def _interpretations(root, unit, rules):
             element(choice, "corr", "(")
 
 
-def apply_source_encoding(root, unit, lang, *, identifier=None):
+def apply_source_encoding(root, unit, lang, *, identifier):
     from opensiddur.importer.scan.authoring import printed_text
 
     config = unit.get("source_encoding", {}).get(lang, {})

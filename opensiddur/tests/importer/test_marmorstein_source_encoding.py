@@ -348,4 +348,4 @@ class SourceEncodingTests(unittest.TestCase):
                     },
                 }
                 with self.assertRaises(ValueError):
-                    apply_source_encoding(root, unit, "he")
+                    apply_source_encoding(root, unit, "he", identifier="sample_item")
