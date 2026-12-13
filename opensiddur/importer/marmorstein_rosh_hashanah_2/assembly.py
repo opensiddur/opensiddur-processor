@@ -39,7 +39,13 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.heidenheim_1965.realizations import validate_generated
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    bindings as printing_bindings,
+)
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    guards as printing_guards,
+)
+from opensiddur.importer.heidenheim_1965.realizations import caller_declarations
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -380,8 +386,28 @@ def documents(source, project_directory):
             )
     # The spines are the callers of the modules: as day one's build does for its
     # own, the shared pipeline declares the printed wording of every overlay host
-    # they transclude and checks that each caller decides every option.
-    validate_generated(built, recipes["readings"], volume())
+    # they transclude and checks that each caller decides every option. The
+    # canonical printings' guards come from the modules stage's committed homes.
+    readings = recipes["readings"]
+    home_paths = sorted(
+        {
+            project_directory / PROJECTS[item["lang"]] / (item["file"] + ".xml")
+            for item in printing_bindings(readings)
+        }
+    )
+    missing = [str(path) for path in home_paths if not path.exists()]
+    if missing:
+        raise ValueError(
+            "The canonical homes of the canonical printings are written by the "
+            "modules stage; run it first: " + ", ".join(missing)
+        )
+    homes = [(path, etree.parse(str(path)).getroot()) for path in home_paths]
+    caller_declarations(
+        built,
+        readings,
+        volume(),
+        guarded=printing_guards(homes, readings, volume()) if homes else [],
+    )
     return built
 
 

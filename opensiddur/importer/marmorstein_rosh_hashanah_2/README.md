@@ -37,8 +37,19 @@ caller must decide them. The `assembly` stage's spines declare the printed wordi
 of every overlay host they transclude, through the same shared validation as day
 one's callers. A committed file that transcludes an overlay host but that neither
 stage writes (a `rows`-stage or scans 1–81 file, or one kept by hand) is refused,
-since nothing would declare the wording there. Canonical printings and canonical
-homes are not supported yet.
+since nothing would declare the wording there.
+
+As on day one, a unit may keep its words in a canonical home (`canonical_home`): the
+stage writes a context module (with this volume's module conventions) and the home
+file, rendered as day one renders it, which holds only the page breaks its
+canonical printings declare. A caller (a unit whose segment is `canonical`) and
+canonical printings work as on day one. So that the volume's page comes with the
+words, a caller of a homed unit transcludes its context URN
+(`canonical_home.context_urn`), as day one's callers do, rather than its parts.
+A homed unit cannot use the post-processors that find their places in its words
+(`HOMELESS_FEATURES`), and its home cannot be corrected here. The `assembly` stage
+reads the canonical printings' guards from the committed homes, so run `modules`
+before it.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \

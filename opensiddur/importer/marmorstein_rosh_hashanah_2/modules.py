@@ -26,6 +26,12 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    apply as apply_canonical_printings,
+)
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    guards as printing_guards,
+)
 from opensiddur.importer.heidenheim_1965.realizations import (
     caller_declarations,
     prepare_documents,
@@ -67,6 +73,17 @@ EDITION = (
 #:   its notes (day one puts the notes first);
 #: - ``subverse_quotation_scope``: wrap each sub-verse quotation segment in
 #:   seg[@type="quotation"].
+#: Unit-level module features that find their places in a unit's words, so that a
+#: unit with a canonical home (whose words are in the home) cannot use them.
+HOMELESS_FEATURES = (
+    "role_labels",
+    "inline_anchors",
+    "inline_speakers",
+    "draft_embedded_day_labels",
+    "apparatus_note",
+    "instruction_only",
+)
+
 MODULE_CONVENTIONS = (
     "gate_role_notes",
     "notes_after_reference",
@@ -553,6 +570,15 @@ def apparatus_note(root, unit, lang):
     choice.tail = " " + note["text"]
 
 
+def unit_points_at_a_home(unit):
+    """Whether a unit's words are another unit's canonical home (a pointer)."""
+    return bool(unit.get("canonical_whole")) or any(
+        segment.get("canonical")
+        for segments in unit.get("languages", {}).values()
+        for segment in segments
+    )
+
+
 def source_corrections(built, units, corrections):
     """``apply_corrections`` entries for corrections that name a scan, not a file.
 
@@ -572,6 +598,17 @@ def source_corrections(built, units, corrections):
                 for fragment in segment["fragments"]
             )
         ]
+        homed = [
+            unit["stem"]
+            for unit in units
+            if (unit.get("canonical_home") or unit_points_at_a_home(unit))
+            and f"{unit['stem']}.xml" in {f.rsplit("/", 1)[-1] for f in files}
+        ]
+        if homed:
+            raise ValueError(
+                f"Correction on {scan}: {', '.join(homed)} keeps its words in a "
+                "canonical home, which day two cannot correct yet"
+            )
         if len(files) != 1 or files[0] not in built:
             raise ValueError(f"Correction on {scan} must match one module: {files}")
         specs.append(
@@ -658,20 +695,27 @@ def documents(source, project_directory):
     prepares each unit against its readings and checks all its modules together.
     """
     readings = load_readings(source)
-    if readings.get("canonical_printings"):
-        # Canonical printings need a canonical home, which these modules don't
-        # write (#416).
-        raise ValueError("Day two's readings cannot carry canonical_printings yet")
+    homes = {}
     for unit in readings["units"]:
-        # Canonical homes, and the pointers and parts that need one, wait until
-        # these modules write homes (#416).
-        segments = [s for ss in unit.get("languages", {}).values() for s in ss]
-        if any(
-            unit.get(k)
-            for k in ("canonical_home", "canonical_whole", "canonical_parts")
-        ) or any(s.get("canonical") or s.get("canonical_end") for s in segments):
+        if not unit.get("canonical_home"):
+            continue
+        homes[unit["canonical_home"]["file"]] = unit["stem"]
+        # These post-processors find their places in the words, which are in the
+        # home, not in the context module that renders this unit.
+        features = [k for k in HOMELESS_FEATURES if unit.get(k)]
+        if features:
             raise ValueError(
-                f"{unit['stem']}: day two's modules do not write canonical homes"
+                f"{unit['stem']}: a unit with a canonical home cannot use "
+                + ", ".join(features)
+            )
+    for correction in readings.get("corrections", []):
+        stem = correction["file"].rsplit("/", 1)[-1].removesuffix(".xml")
+        if stem in homes or stem in homes.values():
+            # Day one corrects canonical words only through bound corrections,
+            # which check every printing; day two has none yet.
+            raise ValueError(
+                f"Correction {correction.get('id', stem)}: {stem} is a canonical "
+                "home or its context; its words cannot be corrected here"
             )
     validate_occurrences(readings)
     conventions = {
@@ -687,26 +731,42 @@ def documents(source, project_directory):
     volume_ = volume()
     built = {}
     for unit in readings["units"]:
-        prepared, _ = prepare_documents(unit, readings)
+        # A unit with a canonical home is a context module that transcludes its
+        # words from a home file (canonical_home.file), as on day one. The home
+        # holds the words and only the page breaks its canonical printings
+        # declare, so it is rendered as day one renders it, without this
+        # volume's module conventions.
+        context, home = prepare_documents(unit, readings)
         for lang, project in PROJECTS.items():
             if not unit.get("languages", {}).get(lang):
                 continue
-            key = f"{project}/{unit['stem']}.xml"
-            if key in built:
-                raise ValueError(f"Two units write {key}")
-            built[key] = (
-                project_directory / key,
-                module_document(
-                    prepared,
-                    lang,
-                    role_gates=unit["stem"] in conventions["gate_role_notes"],
-                    reference_first=unit["stem"]
-                    in conventions["notes_after_reference"],
-                    subverse_scope=unit["stem"]
-                    in conventions["subverse_quotation_scope"],
-                    variant_annotations=readings.get("variant_annotations", []),
-                ),
-            )
+            files = [
+                (
+                    unit["stem"],
+                    module_document(
+                        context,
+                        lang,
+                        role_gates=unit["stem"] in conventions["gate_role_notes"],
+                        reference_first=unit["stem"]
+                        in conventions["notes_after_reference"],
+                        subverse_scope=unit["stem"]
+                        in conventions["subverse_quotation_scope"],
+                        variant_annotations=readings.get("variant_annotations", []),
+                    ),
+                )
+            ]
+            if home is not None:
+                files.append(
+                    (
+                        unit["canonical_home"]["file"],
+                        unit_document(home, lang, volume_),
+                    )
+                )
+            for stem, root in files:
+                key = f"{project}/{stem}.xml"
+                if key in built:
+                    raise ValueError(f"Two units write {key}")
+                built[key] = (project_directory / key, root)
     apply_corrections(
         {key: root for key, (_, root) in built.items()},
         readings.get("corrections", [])
@@ -715,6 +775,7 @@ def documents(source, project_directory):
         ),
     )
     generated = list(built.values())
+    apply_canonical_printings(generated, readings, volume_)
     validate_generated(generated, readings, volume_)
     stray = unbuilt_callers(readings, source, project_directory, generated)
     if stray:
@@ -749,6 +810,7 @@ def unbuilt_callers(readings, source, project_directory, generated):
     built = owned_paths(source, project_directory) | {
         path.resolve() for path, _ in generated
     }
+    guarded = printing_guards(generated, readings, volume())
     stray = []
     for project in (*PROJECTS.values(), EXPANDED):
         for path in sorted((project_directory / project).rglob("*.xml")):
@@ -765,6 +827,7 @@ def unbuilt_callers(readings, source, project_directory, generated):
                 volume(),
                 insert=False,
                 projects=frozenset(PROJECTS.values()),
+                guarded=guarded,
             ):
                 stray.append(f"{path.relative_to(project_directory)} ({target})")
     return stray
