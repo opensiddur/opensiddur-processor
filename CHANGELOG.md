@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   occasions, is stored once.
   The contents and links come from an outline, and go to parts not yet built. A book in parts
   needs scripts; `layout: whole`, the default, is the book as before.
+- **`measure` weighs a book in parts by what reading it costs:** the page without its parts,
+  plus the heaviest run of parts the device keeps built (three) and the most it ever holds
+  (six); `--max-elements` applies to the heavier of loading and reading (#423).
 - **A book as an installable offline web app.** `electronic.pwa: true` also publishes the
   electronic book on opensiddur-projects' GitHub Pages site (`html/pwa.py`): the one-file book
   with a manifest, icons and a service worker, which keeps it offline under the release tag and
