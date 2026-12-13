@@ -29,6 +29,15 @@ TYPST = os.environ.get("TYPST", "typst")
 TOP_SLACK = 1.0  # pt: a block "starts the page" if its marker is this close to the top
 
 
+def _heads(hl) -> str:
+    """Headings as a Typst array of (side, level, text), for the side documents' running heads."""
+    items = "".join(
+        f"({json.dumps(sd)}, {lv}, {json.dumps(t, ensure_ascii=False)}),"
+        for sd, lv, t in hl
+    )
+    return f"({items})"
+
+
 def write_doc(
     work: Path, name: str, units: list[Unit], first: int, facing: bool = False
 ) -> Path:
@@ -44,13 +53,17 @@ def write_doc(
         i = first + k
         if facing and u.kind == "pair":
             left, right = u.parts
+            hl = _heads(u.hl)
             if u.sticky:
-                run.append(f"([{left}], [{right}], true),\n")
+                run.append(f"([{left}], [{right}], true, {i}, {hl}),\n")
             else:
-                run.append(f"([#blkpos({i});{left}], [{right}]),\n")
+                run.append(f"([#blkpos({i});{left}], [{right}], false, {i}, {hl}),\n")
             continue
         if facing and u.kind in ("head", "marker"):
-            run.append(f"([#blkpos({i});{u.src.strip()}], []),\n")
+            hl = _heads(
+                [("L", lv, t) for lv, t in u.heads.items() if isinstance(lv, int)]
+            )
+            run.append(f"([#blkpos({i});{u.src.strip()}], [], false, none, {hl}),\n")
             continue
         flush()
         if u.kind == "pair":
@@ -84,7 +97,29 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
         "carry": json.dumps(state["carry"]),
     }
     root = ["--root", str(work), "--font-path", "/usr/share/fonts"]
-    if facing:  # one text per page: native line numbers, one pass
+    if facing:  # one text per page: native line numbers
+        # Lines pass: record the line heights of any block longer than a page.
+        recs = json.loads(
+            run(
+                [
+                    "query",
+                    *root,
+                    *inputs({**base, "ln-pass": "L"}),
+                    str(doc),
+                    "<lf>",
+                    "--field",
+                    "value",
+                ]
+            ).stdout
+        )
+        tops = {r[0]: r[2] for r in recs if len(r) == 3}
+        lines: dict[str, list[float]] = {}
+        for r in recs:
+            if len(r) == 2 and r[0] in tops:
+                lines.setdefault(r[0], []).append(r[1] - tops[r[0]])
+        lf = work / f"{name}-lf.json"
+        lf.write_text(json.dumps(lines))
+        base["lf-file"] = lf.name
         run(
             [
                 "compile",
@@ -159,6 +194,8 @@ def build(
     lookahead: int = 300,
 ) -> dict:
     """Typeset ``units`` to ``output``, in windows of ``window`` blocks (0: one compile)."""
+    if cfg.get("layout") == "pages":
+        return build_facing(units, cfg, work, output, window, lookahead)
     t0 = time.time()
     work.mkdir(parents=True, exist_ok=True)
     shutil.copy(HERE / "osd.typ", work / "osd.typ")
@@ -260,6 +297,215 @@ def main() -> None:
 
 def cut_top(cfg: dict) -> float:
     return float(cfg.get("margins_pt", {}).get("top", 95.0))
+
+
+def build_facing(
+    units: list[Unit],
+    cfg: dict,
+    work: Path,
+    output: str,
+    window: int = 0,
+    lookahead: int = 300,
+) -> dict:
+    """Facing pages: each run of pairs is set as two documents, the versos and the rectos,
+    whose pages are interleaved; what lies outside the runs is set as ordinary pages.
+
+    A block longer than a page flows over as many pages as it needs on each side. A first
+    pass records where it ends on each side (it always starts at the top of a spread, so
+    that does not depend on what came before), and the final pass pads the side that ends
+    first to where the other ends."""
+    t0 = time.time()
+    work.mkdir(parents=True, exist_ok=True)
+    shutil.copy(HERE / "osd.typ", work / "osd.typ")
+    root = ["--root", str(work), "--font-path", "/usr/share/fonts"]
+    segs: list[tuple[bool, list[tuple[int, Unit]]]] = []
+    for i, u in enumerate(units):
+        f = u.kind in ("pair", "head", "marker")
+        if not segs or segs[-1][0] != f:
+            segs.append((f, []))
+        segs[-1][1].append((i, u))
+    state = {"page": 1, "fn": 0, "carry": {}}
+    out = PdfWriter()
+    for k, (f, seg) in enumerate(segs):
+        idx = [i for i, _ in seg]
+        sub = [u for _, u in seg]
+        if f and state["page"] % 2 == 1:
+            # The first text is on a verso, an even page: a recto left over is blank.
+            out.add_blank_page(*_size(out))
+            state["page"] += 1
+        base = {
+            "cfg": json.dumps(cfg),
+            "page": state["page"],
+            "fn": state["fn"],
+            "carry": json.dumps(state["carry"]),
+        }
+        doc = write_doc(work, f"s{k}", sub, idx[0], facing=True)
+        if not f:
+            run(["compile", *root, *inputs(base), str(doc), str(work / f"s{k}.pdf")])
+            r = PdfReader(work / f"s{k}.pdf")
+            skip = 1 if state["page"] % 2 == 0 else 0  # setup's parity page
+            for pg in r.pages[skip:]:
+                out.add_page(pg)
+            npages = len(r.pages) - skip
+        else:
+            # A long run is set in windows cut where a spread begins: the packing of a
+            # spread depends only on what is set from its start, so the cut is clean.
+            a, w = 0, window or len(sub)
+            # Each side numbers its own notes.
+            fn_side = {"L": state["fn"], "R": state["fn"]}
+            npages = 0
+            st = dict(state)
+            while True:
+                end = min(len(sub), a + w + lookahead)
+                name = f"s{k}w{a}"
+                doc = write_doc(work, name, sub[a:end], idx[a], facing=True)
+                fb = {
+                    **base,
+                    "page": st["page"],
+                    "fn": st["fn"],
+                    "carry": json.dumps(st["carry"]),
+                    "fnL": fn_side["L"],
+                    "fnR": fn_side["R"],
+                }
+                pdfs, blocks = facing_window(work, name, doc, root, fb, cfg)
+                last = None
+                if end < len(sub):
+                    top = cut_top(cfg) + TOP_SLACK
+                    cands = [
+                        (i, p)
+                        for (i, p, y) in blocks
+                        if idx[a] < i <= idx[a] + w and y < top
+                    ]
+                    last = max(cands) if cands else None
+                n = (
+                    max(len(pdfs[0].pages), len(pdfs[1].pages))
+                    if last is None
+                    else last[1] - 1
+                )
+                for j in range(n):
+                    for r in pdfs:
+                        if j < len(r.pages):
+                            out.add_page(r.pages[j])
+                        else:
+                            out.add_blank_page(*_size(out))
+                npages += 2 * n
+                if last is None:
+                    break
+                for u in units[idx[a] : last[0]]:
+                    for sd, part in zip("LR", u.parts or (u.src, "")):
+                        fn_side[sd] += part.count("#footnote[")
+                st = carry(st, units, idx[a], last[0], 2 * n + 1, 0)
+                a = last[0] - idx[0]
+        state = carry(state, units, idx[0], idx[-1] + 1, npages + 1, 0)
+    with open(output, "wb") as fh:
+        out.write(fh)
+    rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
+    return {
+        "units": len(units),
+        "windows": len(segs),
+        "retries": 0,
+        "pages": len(out.pages),
+        "seconds": round(time.time() - t0, 1),
+        "peak_mb": round(rss),
+    }
+
+
+def facing_window(work, name, doc, root, base, cfg):
+    """Both sides of a run of facing pages: the measuring pass, then the two documents."""
+    recs = []
+    for side in "LR":
+        recs += json.loads(
+            run(
+                [
+                    "query",
+                    *root,
+                    *inputs(
+                        {**base, "fside": side, "fn": base.get(f"fn{side}", base["fn"])}
+                    ),
+                    str(doc),
+                    "<lf>",
+                    "--field",
+                    "value",
+                ]
+            ).stdout
+        )
+    starts = {(r[0], r[1]): r for r in recs if r[2] == "start"}
+    lf: dict = {}
+    for key, side, what, pg, y in recs:
+        if what == "end":
+            st = starts[(key, side)]
+            lf.setdefault(key, {})[side] = [pg - st[3], y - cfg_top(cfg)]
+    (work / f"{name}-lf.json").write_text(json.dumps(lf))
+    # A spread whose text (or notes) overflowed its page on either side would put the two
+    # documents out of step: find the first, make its last block start the next spread, and
+    # set it again.
+    fbreaks: list[int] = []
+    for _ in range(50):
+        extra = {"lf-file": f"{name}-lf.json", "fbreaks": json.dumps(fbreaks)}
+        bad = None
+        for side in "LR":
+            sp = json.loads(
+                run(
+                    [
+                        "query",
+                        *root,
+                        *inputs(
+                            {
+                                **base,
+                                "fside": side,
+                                "fn": base.get(f"fn{side}", base["fn"]),
+                                **extra,
+                            }
+                        ),
+                        str(doc),
+                        "<spread>",
+                        "--field",
+                        "value",
+                    ]
+                ).stdout
+            )
+            for (k0, p0, _), (k1, p1, _) in zip(sp, sp[1:]):
+                if p1 - k1 != p0 - k0:
+                    bad = (k0, [e for e in sp if e[0] == k0][0][2])
+                    break
+            if bad:
+                break
+        if not bad or len(bad[1]) < 2:
+            break
+        fbreaks.append(bad[1][-1])
+    pdfs = []
+    for side in "LR":
+        pdf = work / f"{name}{side}.pdf"
+        args = inputs(
+            {**base, "fside": side, "fn": base.get(f"fn{side}", base["fn"]), **extra}
+        )
+        run(["compile", *root, *args, str(doc), str(pdf)])
+        pdfs.append(PdfReader(pdf))
+    blocks = json.loads(
+        run(
+            [
+                "query",
+                *root,
+                *inputs({**base, "fside": "L", **extra}),
+                str(doc),
+                "<blk>",
+                "--field",
+                "value",
+            ]
+        ).stdout
+    )
+    return pdfs, blocks
+
+
+def _size(out: PdfWriter) -> tuple[float, float]:
+    if out.pages:
+        b = out.pages[-1].mediabox
+        return float(b.width), float(b.height)
+    return 612.0, 792.0
+
+
+def cfg_top(cfg: dict) -> float:
+    return cfg.get("margins_pt", {}).get("top", 95.0)
 
 
 def carry(state, units, a0, i, p, blank):

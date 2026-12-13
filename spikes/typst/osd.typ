@@ -46,7 +46,10 @@
 }
 // The printed page number: the physical page in this window, shifted to where the window
 // starts in the book (less the parity blank a window may open with).
-#let pageno() = here().page() - (if calc.even(start-page) { 1 } else { 0 }) + start-page - 1
+// Facing pages are set as two documents, one per side ("L": versos, "R": rectos), whose
+// pages are interleaved afterwards; page n of a side is spread n.
+#let fside = sys.inputs.at("fside", default: "")
+#let pageno() = if fside != "" { start-page + 2 * (here().page() - 1) + (if fside == "R" { 1 } else { 0 }) } else { here().page() - (if calc.even(start-page) { 1 } else { 0 }) + start-page - 1 }
 
 #let code-value(c) = {
   if c == "page" { str(pageno()) }
@@ -79,17 +82,27 @@
     paper: get("paper", "us-letter"),
     binding: if get("binding", "right") == "right" { right } else { left },
     // The book class's letterpaper 11pt text block, as the LuaLaTeX backend sets it.
-    margin: { let m = margins; (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) },
+    margin: {
+      let m = margins
+      if fside == "" { (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
+      else {
+        // Every page of a side document is a verso (L) or a recto (R) of the book.
+        let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
+        let bind-left = (get("binding", "right") == "right") == even
+        let (l, r) = if bind-left { (m.inside, m.outside) } else { (m.outside, m.inside) }
+        (left: l * 1pt, right: r * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt)
+      }
+    },
     header: context {
-      if here().page() == 1 and start-page == 1 { return }
+      if here().page() == 1 and start-page == 1 and fside == "" { return }
       // A page with nothing on it (the blank before a spread) has no running head.
       let p = here().page()
-      if get("layout", "pairs") == "pages" and query(<inked>).all(m => m.location().page() != p) and query(heading).all(h => h.location().page() != p) { return }
+      if get("layout", "pairs") == "pages" and fside == "" and query(<inked>).all(m => m.location().page() != p) and query(heading).all(h => h.location().page() != p) { return }
       running(get("header", (:)))
     },
     footer: context {
       let p = here().page()
-      if get("layout", "pairs") == "pages" and query(<inked>).all(m => m.location().page() != p) and query(heading).all(h => h.location().page() != p) { return }
+      if get("layout", "pairs") == "pages" and fside == "" and query(<inked>).all(m => m.location().page() != p) and query(heading).all(h => h.location().page() != p) { return }
       running(get("footer", (all: (center: (lang: "en", parts: (("code", "page"),))))))
     },
     foreground: context {
@@ -110,7 +123,7 @@
   set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
   show heading: it => block(width: 100%, below: 0.6em, align(center, text(weight: "bold",
     size: (1.73em, 1.44em, 1.2em, 1em).at(calc.min(it.level, 4) - 1), it.body)))
-  if calc.even(start-page) { page(header: none, footer: none)[] }
+  if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
   counter(footnote).update(start-fn)
   body
 }
@@ -165,8 +178,16 @@
   found
 }
 #let facing-gap = 0.5em
+// Where each long block (one longer than a page) ends on each side, from the measuring
+// pass: key "<i>" -> {"L": [pages, y], "R": [pages, y]} (pages after its first; y below the top).
+#let lf-data = if "lf-file" in sys.inputs { json(sys.inputs.at("lf-file")) } else { (:) }
+// Units that must start a spread: where the build found a spread that overflowed its page.
+#let fbreaks = json(bytes(sys.inputs.at("fbreaks", default: "[]")))
+#let later(a, b) = if a.at(0) > b.at(0) or (a.at(0) == b.at(0) and a.at(1) > b.at(1)) { a } else { b }
 // One run of aligned pairs on facing pages: the first text on versos, the second on rectos.
 // Each pair starts level on both pages; a page holds as many pairs as fit with their notes.
+// A block longer than a page starts a spread and flows over as many as it needs; the side
+// that ends first is padded to where the other ends, so the next block starts level.
 #let facing(pairs) = context {
   let m = margins
   let w = page.width - (m.inside + m.outside) * 1pt
@@ -175,23 +196,39 @@
   let note-h(c) = {
     let ns = notes-of(c)
     if ns.len() == 0 { 0pt } else {
-      measure(block(width: w, { set text(size: 0.8em); for n in ns { par(n) } })).height + ns.len() * 0.5em.to-absolute()
+      // As footnote entries are set: smaller, indented, numbered, with a gap between.
+      measure(block(width: w - 1em, { set text(size: 0.85em); for n in ns { par([#super[00] #n]) } })).height + ns.len() * 0.6em.to-absolute()
     }
   }
   let sep = 1.5em.to-absolute()
+  // A spread: a list of items (l, r, h, notes-l, notes-r, sticky, long-key).
   let spreads = ((),)
   let (ul, ur, nl, nr) = (0pt, 0pt, 0pt, 0pt)
   for p in pairs {
     let (l, r) = (p.at(0), p.at(1))
     // A sticky pair (rubrics introducing what follows) does not end a spread.
     let sticky = p.len() > 2 and p.at(2)
+    let idx = if p.len() > 3 { p.at(3) } else { none }
     let hl = measure(block(width: w, l)).height
     let hr = measure(block(width: w, r)).height
     let h = calc.max(hl, hr)
     let (dl, dr) = (note-h(l), note-h(r))
+    if h > avail and idx != none and fside != "" {
+      if spreads.last().len() > 0 { spreads.push(()) }
+      let d = lf-data.at(str(idx), default: none)
+      spreads.last().push((l, r, h, 0pt, 0pt, false, str(idx), idx, p.at(4, default: ())))
+      if d == none { spreads.push(()); (ul, ur, nl, nr) = (0pt, 0pt, 0pt, 0pt); continue }
+      let t = later(d.L, d.R)
+      // The spreads it fills after its first are already on the pages; the last one holds
+      // what follows from where the longer side ends.
+      for _ in range(t.at(0)) { spreads.push(()) }
+      ul = t.at(1) * 1pt + gap; ur = ul; nl = 0pt; nr = 0pt
+      continue
+    }
     let need-l = ul + h + nl + dl + (if nl + dl > 0pt { sep } else { 0pt })
     let need-r = ur + h + nr + dr + (if nr + dr > 0pt { sep } else { 0pt })
-    if (need-l > avail or need-r > avail) and spreads.last().len() > 0 {
+    let forced = idx != none and fbreaks.contains(idx)
+    if (forced or need-l > avail or need-r > avail) and spreads.last().len() > 0 {
       let carried = ()
       while spreads.last().len() > 1 and spreads.last().last().at(5) {
         carried.insert(0, spreads.last().pop())
@@ -199,8 +236,48 @@
       spreads.push(carried); (ul, ur, nl, nr) = (0pt, 0pt, 0pt, 0pt)
       for c in carried { ul += c.at(2) + gap; ur += c.at(2) + gap; nl += c.at(3); nr += c.at(4) }
     }
-    spreads.last().push((l, r, h, dl, dr, sticky))
+    spreads.last().push((l, r, h, dl, dr, sticky, none, idx, p.at(4, default: ())))
     ul += h + gap; ur += h + gap; nl += dl; nr += dr
+  }
+  if spreads.last().len() == 0 { let _ = spreads.pop() }
+  if fside != "" {
+    // One side of every spread, a page each.
+    let first = fside == "L"
+    set par.line(numbering: ln-native, number-margin: if first { left } else { right })
+    set text(dir: if get(if first { "first_dir" } else { "second_dir" }, if first { "rtl" } else { "ltr" }) == "ltr" { ltr } else { rtl })
+    // Spreads that a long block fills after its first are already on its pages.
+    let skip = 0
+    for (k, s) in spreads.enumerate() {
+      if skip > 0 { skip -= 1 } else if k > 0 { pagebreak() }
+      if s.len() == 0 { continue }
+      context [#metadata((k, here().page(), s.map(it => it.at(7, default: none)).filter(x => x != none)))<spread>]
+      for (l, r, h, dl, dr, sticky, key, idx, heads) in s {
+        // The other side's headings, invisible, so that this side's running heads know them.
+        for (sd, lv, t) in heads {
+          if sd != fside {
+            place(hide(if sd == "R" [#heading(level: lv, outlined: false, bookmarked: false, t) <head-R>] else { heading(level: lv, outlined: false, bookmarked: false, t) }))
+          }
+        }
+        let body = if first { l } else { r }
+        if key == none { block(height: h, below: gap, body); continue }
+        // A long block, set in the flow so that it breaks across pages like any text.
+        block(height: 0pt, above: 0pt, below: 0pt, context [#metadata((key, fside, "start", here().page(), here().position().y.pt()))<lf>])
+        block(breakable: true, above: 0pt, below: 0pt, body)
+        block(height: 0pt, above: 0pt, below: 0pt, context [#metadata((key, fside, "end", here().page(), here().position().y.pt()))<lf>])
+        let d = lf-data.at(key, default: none)
+        if d != none {
+          let mine = d.at(fside)
+          let t = later(d.L, d.R)
+          if t.at(0) > mine.at(0) {
+            for _ in range(t.at(0) - mine.at(0)) { pagebreak() }
+            v(t.at(1) * 1pt)
+          } else { v(t.at(1) * 1pt - mine.at(1) * 1pt) }
+          skip = t.at(0)
+        }
+        v(gap)
+      }
+    }
+    return
   }
   // As in the LuaLaTeX output, the first text is on the even page, the left of the spread,
   // numbered at its left; the second on the odd page, numbered at its right.

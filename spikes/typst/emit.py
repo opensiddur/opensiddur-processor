@@ -53,6 +53,9 @@ class Unit:
     notes: int = 0  # footnotes it holds
     parts: tuple[str, str] | None = None  # (first, second) of a pair, for facing pages
     sticky: bool = False  # kept with the next block
+    hl: list = field(
+        default_factory=list
+    )  # (side, level, text) of the headings it sets
 
 
 SHOWN_MILESTONES = ("aliyah", "maftir", "parsha")
@@ -84,6 +87,7 @@ class Emitter:
         self.notes = 0
         self.side = "L"
         self.item_heads: dict[str, str] = {}
+        self.head_list: list = []
 
     # ---- inline content -------------------------------------------------------------
     def inline(self, el, lang: str) -> str:
@@ -168,6 +172,7 @@ class Emitter:
                 text = "".join(el.itertext()).strip()
                 key = "section-alt" if self.side == "R" else "section"
                 self.item_heads[key] = text
+                self.head_list.append((self.side, min(level, 6), text))
                 return f"#sidehead({lit(self.side)}, {min(level, 6)}, [{self.inline(el, lang)}]); "
             return self.inline(el, lang)
         if tag.namespace == J:
@@ -300,6 +305,7 @@ class Emitter:
         primary = [i for i in items if i.get("role") == "primary"]
         other = [i for i in items if i.get("role") != "primary"]
         self.item_heads = {}
+        self.head_list = []
         self.side = "L"
         left = self.item(primary[0]) if primary else ""
         self.side = "R"
@@ -327,6 +333,7 @@ class Emitter:
                 heads,
                 notes=self.notes - before,
                 parts=(left, right),
+                hl=list(self.head_list),
             )
         )
 

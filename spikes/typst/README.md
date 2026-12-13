@@ -7,9 +7,11 @@ run the LuaLaTeX rendering regression tests against it. Not an exporter.
   or parallel pair.
 - `osd.typ` — the layout library: page geometry matching the LuaLaTeX book class,
   running heads, footnotes, `pairs` with a line-number series per column (two passes),
-  `interleaved`, and `pages` (facing pages, measured and packed into spreads).
-- `build.py` — typesets the units, whole or in windows cut at page tops with a seam check,
-  and merges the windows with `pypdf`.
+  `interleaved`, and `pages` (facing pages: pairs measured and packed into spreads, each
+  side set as its own document so that a block longer than a page flows; the two are
+  interleaved by `build.py`).
+- `build.py` — typesets the units, whole or in windows cut at page tops with a seam check
+  (facing pages: cut where a spread begins), and merges the windows with `pypdf`.
 - `shim.py`, `run_regression.py` — run the `lualatex` + `pdftotext -bbox` geometry tests
   with the TeX stage replaced by Typst.
 
