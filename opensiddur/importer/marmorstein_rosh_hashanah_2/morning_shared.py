@@ -13,7 +13,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import words
+from opensiddur.importer.heidenheim_1965.units import words
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,

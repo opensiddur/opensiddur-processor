@@ -6,6 +6,7 @@ annotations and pagination are interpreted only in the generated tree.
 
 from lxml import etree
 
+from opensiddur.importer.scan.authoring import element, feature_structures, page_break
 from opensiddur.importer.util.divine_names import mark_divine_names
 
 T = "http://www.tei-c.org/ns/1.0"
@@ -29,10 +30,10 @@ def _one(elements, description):
     return elements[0]
 
 
-def _notes(root, b):
+def _notes(root):
     notes = root.find("{" + T + '}standOff[@type="notes"]')
     if notes is None:
-        notes = b.element(root, "standOff", type="notes")
+        notes = element(root, "standOff", type="notes")
         root.remove(notes)
         root.insert(list(root).index(root.find("{" + T + "}text")), notes)
     return notes
@@ -89,7 +90,6 @@ def _rule(rule, unit):
 
 
 def _interpretations(root, unit, rules):
-    from . import build as b
 
     if not isinstance(rules, list):
         raise ValueError("Source interpretations must be a list")
@@ -120,11 +120,11 @@ def _interpretations(root, unit, rules):
                 ):
                     raise ValueError("Source colon normalization is ambiguous")
                 choice.tail = ":" + (choice.tail or "")
-            note = b.element(
-                _notes(root, b), "note", type="commentary", target="#" + rule["xml_id"]
+            note = element(
+                _notes(root), "note", type="commentary", target="#" + rule["xml_id"]
             )
             note.set(XML + "lang", "he")
-            b.element(note, "p", rule["printed_annotation"])
+            element(note, "p", rule["printed_annotation"])
             continue
 
         condition = _one(
@@ -159,12 +159,12 @@ def _interpretations(root, unit, rules):
             preceding.tail = preceding.tail[:-1]
             tail = divine_name.tail[1:]
             divine_name.tail = None
-            inner = b.element(parent, "j:conditional", type="marked")
+            inner = element(parent, "j:conditional", type="marked")
             inner.set(XML + "id", condition.get(XML + "id") + "_divine_name")
             parent.remove(inner)
             parent.insert(index, inner)
-            b.feature_structures(
-                b.element(inner, "j:all"),
+            feature_structures(
+                element(inner, "j:all"),
                 [
                     {
                         "type": "opensiddur:variant",
@@ -172,7 +172,7 @@ def _interpretations(root, unit, rules):
                     }
                 ],
             )
-            end = b.element(
+            end = element(
                 parent, "j:endConditional", target="#" + inner.get(XML + "id")
             )
             parent.remove(end)
@@ -187,32 +187,30 @@ def _interpretations(root, unit, rules):
                 raise ValueError(
                     "Missing source opener requires a whole line with only its closer"
                 )
-            anchor = b.element(parent, "anchor")
+            anchor = element(parent, "anchor")
             anchor.set(XML + "id", rule["xml_id"] + "_source_error")
             parent.remove(anchor)
             parent.insert(parent.index(condition) + 1, anchor)
             anchor.tail, condition.tail = condition.tail, None
-            note = b.element(
-                _notes(root, b),
+            note = element(
+                _notes(root),
                 "note",
                 type="commentary",
                 target="#" + anchor.get(XML + "id"),
             )
             note.set(XML + "lang", "en")
-            paragraph = b.element(
+            paragraph = element(
                 note,
                 "p",
                 "The printed line lacks its opening parenthesis. Supplied delimiter: ",
             )
-            choice = b.element(paragraph, "choice")
-            b.element(choice, "sic")
-            b.element(choice, "corr", "(")
+            choice = element(paragraph, "choice")
+            element(choice, "sic")
+            element(choice, "corr", "(")
 
 
-def apply_source_encoding(root, unit, lang, *, identifier=None):
+def apply_source_encoding(root, unit, lang, *, identifier):
     from opensiddur.importer.scan.authoring import printed_text
-
-    from . import build as b
 
     config = unit.get("source_encoding", {}).get(lang, {})
     _keys(
@@ -349,9 +347,9 @@ def apply_source_encoding(root, unit, lang, *, identifier=None):
             )
         paragraph.text = None
         for fragment in item["fragments"]:
-            marker = b.page_break(
+            marker = page_break(
                 paragraph,
-                b.IDENTIFIER if identifier is None else identifier,
+                identifier,
                 int(fragment["scan"][1:]),
                 printed=fragment["printed_page"],
                 ed="1965",

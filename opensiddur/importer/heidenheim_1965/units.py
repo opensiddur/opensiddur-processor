@@ -1,0 +1,1279 @@
+"""Render one unit of a Heidenheim–Marmorstein recipe as a JLPTEI document.
+
+The unit recipe format is the one day one's ``readings.json`` uses; a volume supplies
+its projects, scan identifier and header (`heidenheim_1965.volume.Volume`).
+"""
+
+import re
+from copy import deepcopy
+
+from lxml import etree
+
+from opensiddur.importer.scan.authoring import (
+    ROLE,
+    TEI,
+    XML,
+    append_words,
+    conditional,
+    declaration,
+    element,
+    feature_structures,
+    mixed_words,
+    page_break,
+    rubric_note,
+)
+from opensiddur.importer.util.internet_archive import page_image_url
+
+from .realizations import selection
+
+ROLE_LABELS = {
+    "reader": "חזן",
+    "congregation": "קהל",
+    "reader_and_congregation": "קהל וחזן",
+    "oleh": "העולה לתורה",
+    "blower": "תוקע",
+}
+
+
+def words(parent, text, lang):
+    if lang == "en":
+        mixed_words(parent, text)
+    else:
+        # Names are marked when the document is written, by the shared marker (#391).
+        append_words(parent, text)
+
+
+def optional_words(parent, text, spans, lang, identifier, *, strict=False):
+    """Keep intrinsic optional words inside their selected source printing."""
+    for number, span in enumerate(spans):
+        if strict and (
+            span.get("printed") != "(" + span.get("text", "") + ")"
+            or not span.get("text")
+            or text.count(span["printed"]) != 1
+        ):
+            raise ValueError(
+                "Optional words require one exact parenthesized source span"
+            )
+        before, found, text = text.partition(span["printed"])
+        if not found:
+            raise ValueError("Optional word not found in its source fragment")
+        words(parent, before, lang)
+        key = identifier + "_" + str(number)
+        conditional(
+            parent,
+            key,
+            [
+                {
+                    "operator": "all",
+                    "conditions": [
+                        {
+                            "type": "opensiddur:variant",
+                            "features": {span["condition"]: True},
+                        }
+                    ],
+                }
+            ],
+            type="marked",
+        )
+        words(parent, span["text"], lang)
+        element(parent, "j:endConditional", target="#" + key)
+    words(parent, text, lang)
+
+
+def quotation_words(parent, text, quotations, lang):
+    """Bound excerpts inside a fragment without splitting its source condition."""
+    for quotation in quotations:
+        quoted = quotation["text"]
+        if not quoted or text.count(quoted) != 1:
+            raise ValueError("Quotation must identify one remaining source span")
+        before, _, text = text.partition(quoted)
+        words(parent, before, lang)
+        source = quotation["source_reference"]
+        book, chapter, verse = source.rsplit(":", 1)[-1].split("/")
+        part = quotation.get("source_reference_part")
+        inline_scope = quotation.get("inline_scope", False)
+        if type(inline_scope) is not bool:
+            raise ValueError("Inline quotation scope must be explicitly boolean")
+        if part and inline_scope:
+            raise ValueError("Inline quotation scope does not support a subverse part")
+        if part:
+            if (
+                part.get("unit") != "half-verse"
+                or part.get("n") not in ("a", "b")
+                or part.get("corresp") != source + "/" + part["n"]
+            ):
+                raise ValueError(
+                    "Quotation half-verse must identify its canonical verse part"
+                )
+            if quotation.get("chapter_corresp") or quotation.get(
+                "source_reference_corresp"
+            ):
+                raise ValueError(
+                    "A partial quotation must not map the whole chapter or verse"
+                )
+        elif not quotation.get("chapter_corresp") or not quotation.get(
+            "source_reference_corresp"
+        ):
+            raise ValueError(
+                "Quotation requires chapter and verse correspondences or a canonical half-verse"
+            )
+        exact = quotation.get("exact_verse_part")
+        if exact:
+            # The quoted words are the named part, not the whole verse.
+            source = source + "/" + exact["n"]
+        scope = (
+            element(parent, "seg", source=source, type="quotation")
+            if inline_scope
+            else parent
+        )
+        element(
+            scope,
+            "milestone",
+            unit="chapter",
+            n=chapter,
+            **(
+                {"corresp": quotation["chapter_corresp"]}
+                if quotation.get("chapter_corresp")
+                else {}
+            ),
+        )
+        element(
+            scope,
+            "milestone",
+            unit="verse",
+            n=verse,
+            **(
+                {"corresp": quotation["source_reference_corresp"]}
+                if quotation.get("source_reference_corresp")
+                else {}
+            ),
+        )
+        if part:
+            element(scope, "milestone", **part)
+        # Opt-in: a named verse-part inside a whole-verse quotation.
+        if exact and (part or exact.get("unit") != "verse-part"):
+            raise ValueError(
+                "An exact verse part must be a verse-part of a whole verse"
+            )
+        if exact:
+            element(scope, "milestone", **exact)
+        words(
+            scope if inline_scope else element(parent, "seg", source=source),
+            quoted,
+            lang,
+        )
+        if exact:
+            element(scope, "milestone", unit=exact["unit"])
+        if part:
+            element(scope, "milestone", unit=part["unit"])
+        element(scope, "milestone", unit="verse")
+        element(scope, "milestone", unit="chapter")
+    words(parent, text, lang)
+
+
+def rubric_source_pages(rubric):
+    """Validate the exact, consecutive source spans of one documentary instruction."""
+    if "source_pages" not in rubric:
+        return []
+    pages = rubric["source_pages"]
+    if (
+        not isinstance(pages, list)
+        or len(pages) < 2
+        or any(
+            rubric.get(key)
+            for key in ("language_spans", "abbreviations", "uncertain_characters")
+        )
+    ):
+        raise ValueError(
+            "Paginated rubric requires at least two literal pages without overlapping interpretations"
+        )
+    for page in pages:
+        if (
+            not isinstance(page, dict)
+            or set(page) - {"scan", "printed_page", "text"}
+            or not {"scan", "text"} <= set(page)
+            or not isinstance(page["scan"], str)
+            or not re.fullmatch(r"s[1-9][0-9]*", page["scan"])
+            or not isinstance(page["text"], str)
+            or not page["text"]
+            or (
+                page.get("printed_page") is not None
+                and not isinstance(page["printed_page"], str)
+            )
+        ):
+            raise ValueError("Invalid paginated rubric source fragment")
+    if (
+        " ".join(page["text"] for page in pages) != rubric["text"]
+        or rubric.get("scan") != pages[0]["scan"]
+        or rubric.get("printed_page") != pages[0].get("printed_page")
+    ):
+        raise ValueError(
+            "Paginated rubric must exactly preserve its text and opening scan/page label"
+        )
+    if any(
+        int(right["scan"][1:]) != int(left["scan"][1:]) + 1
+        for left, right in zip(pages, pages[1:])
+    ):
+        raise ValueError("Paginated rubric source scans must be consecutive")
+    return pages
+
+
+def rubric_words(parent, rubric, lang, *, page_identifier=None):
+    """Keep source abbreviations selectable without losing their printed form.
+
+    A rubric that runs over source pages (documentary-order instructions only) needs
+    `page_identifier`, the Internet Archive item its page breaks link to.
+    """
+    if isinstance(rubric, str):
+        words(parent, rubric, lang)
+        return
+    if rubric.get("resp"):
+        parent.set("resp", rubric["resp"])
+    if rubric.get("corresp"):
+        parent.set("corresp", rubric["corresp"])
+    text = rubric["text"]
+    if "source_pages" in rubric:
+        if not page_identifier:
+            raise ValueError(
+                "Source-page pagination is supported only for documentary-order instructions"
+            )
+        for index, page in enumerate(rubric_source_pages(rubric)):
+            if index:
+                source_page_break(parent, page, page_identifier)
+                append_words(parent, " ")
+            words(parent, page["text"], lang)
+        return
+    if rubric.get("language_spans") and rubric.get("abbreviations"):
+        raise ValueError(
+            "Overlapping abbreviation and language-span interpretation is not supported"
+        )
+    for span in rubric.get("language_spans", []):
+        before, found, text = text.partition(span["text"])
+        if not found:
+            raise ValueError("Language span missing from its source text")
+        words(parent, before, lang)
+        foreign = element(parent, "foreign")
+        foreign.set(XML + "lang", span["language"])
+        words(foreign, span["text"], span["language"])
+    for abbreviation in rubric.get("abbreviations", []):
+        before, found, text = text.partition(abbreviation["abbr"])
+        if not found:
+            raise ValueError("Rubric abbreviation missing from its source text")
+        words(parent, before, lang)
+        choice = element(parent, "choice")
+        element(choice, "abbr", abbreviation["abbr"])
+        element(choice, "expan", abbreviation["expan"])
+    words(parent, text, lang)
+    for uncertain in rubric.get("uncertain_characters", []):
+        word, character = uncertain["word"], uncertain["character"]
+        if len(character) != 1 or word.count(character) != 1:
+            raise ValueError(
+                "An uncertain character must occur once in its source word"
+            )
+        matches = [
+            (node, field, value)
+            for node in parent.iter()
+            for field in ("text", "tail")
+            if (node is not parent or field == "text")
+            and (value := getattr(node, field))
+            and word in value
+        ]
+        if len(matches) != 1 or matches[0][2].count(word) != 1:
+            raise ValueError("Uncertain source word is missing or ambiguous")
+        node, field, value = matches[0]
+        offset = value.index(word) + word.index(character)
+        glyph = etree.Element("{" + TEI + "}c", cert="low")
+        glyph.text, glyph.tail = character, value[offset + 1 :]
+        setattr(node, field, value[:offset])
+        if field == "text":
+            node.insert(0, glyph)
+        else:
+            container = node.getparent()
+            container.insert(container.index(node) + 1, glyph)
+
+
+def unit_urn(unit):
+    """Name the actual excerpt rather than its containing chapter."""
+    if unit.get("publication_context"):
+        return unit["publication_context"]
+    target = unit.get("start", unit["urn"])
+    if unit.get("end"):
+        if target.partition("/")[0] != unit["end"].partition("/")[0]:
+            raise ValueError("A documentary unit cannot span different works")
+        target += "-/" + unit["end"].partition("/")[2]
+    return target
+
+
+def source_page_break(parent, page, identifier):
+    """A 1965 page break at a recipe page (``{"scan": "s<n>", "printed_page"?}``)."""
+    return page_break(
+        parent,
+        identifier,
+        int(page["scan"][1:]),
+        printed=page.get("printed_page"),
+        ed="1965",
+        size="",
+    )
+
+
+def unit_instructions(unit, lang):
+    return [
+        note
+        for note in unit.get("instructions", [])
+        if lang in note.get("witnesses", [lang])
+    ]
+
+
+def unit_document(unit, lang, volume):
+    """Render a unit's `lang` witness in `volume`'s project, scan and header."""
+    identifier = volume.identifier
+    project = volume.projects[lang]
+    root, body = volume.document_factory(
+        lang, project, unit["title"][lang], unit_urn(unit)
+    )
+    if unit.get("omit_publication_urn"):
+        idno = root.find(f".//{{{TEI}}}publicationStmt/{{{TEI}}}idno")
+        idno.getparent().remove(idno)
+    title_language = unit.get("title_languages", {}).get(lang)
+    if title_language:
+        root.find(f".//{{{TEI}}}titleStmt/{{{TEI}}}title").set(
+            XML + "lang", title_language
+        )
+    if unit.get("publication_context"):
+        body = element(body, "div", corresp=unit["publication_context"])
+    biblical_root = ":bible:" in unit["urn"]
+    reuse = unit.get("reuse", {}).get(lang)
+    div = element(
+        body,
+        "div",
+        **(
+            {"corresp": unit["urn"]}
+            if not reuse and unit.get("map_root", not biblical_root)
+            else {}
+        ),
+    )
+    opening = unit["languages"][lang][0]["fragments"][0]
+    div.set("facs", page_image_url(identifier, int(opening["scan"][1:]) - 1, size=""))
+    last = unit["languages"][lang][-1]["fragments"][-1]
+    if opening.get("printed_page") is not None and last.get("printed_page") is not None:
+        element(
+            root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl"),
+            "biblScope",
+            unit="pages",
+            **{"from": opening["printed_page"], "to": last["printed_page"]},
+        )
+    pages = {(opening.get("printed_page"), last.get("printed_page"))}
+    for printing in unit.get("source_printings", {}).get(lang, []):
+        pair = (printing["printed_page"], printing["printed_page"])
+        if pair not in pages:
+            element(
+                root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl"),
+                "biblScope",
+                unit="pages",
+                **{"from": pair[0], "to": pair[1]},
+            )
+            pages.add(pair)
+    for note in unit.get("source_notes", {}).get(lang, []):
+        description = element(
+            root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl"),
+            "note",
+            note["text"],
+            type="encoding",
+        )
+        description.set(XML + "lang", note.get("language", lang))
+    if reuse:
+        # A documentary occurrence can reuse an identical earlier witness
+        # without registering the canonical prayer a second time.
+        element(
+            element(div, "p"),
+            "j:transclude",
+            type="inline",
+            target=reuse + "@" + project,
+        )
+        return root
+    wording = unit.get("wording_selection", [])
+    if wording:
+        declaration(div, unit["stem"] + "_wording", wording)
+    conditions = unit.get("conditions", [])
+    if unit.get("marked") and not conditions:
+        raise ValueError("Marked source unit requires a condition")
+    if conditions:
+        scope = conditional(
+            div,
+            unit["stem"] + "_condition",
+            [{"operator": "all", "conditions": conditions}],
+            **({"type": "marked"} if unit.get("marked") else {}),
+        )
+    current_page = None
+    if unit.get("opening_page", {}).get(lang):
+        source_page_break(div, opening, identifier)
+        current_page = opening["scan"]
+    if unit.get("head", {}).get(lang):
+        if current_page != opening["scan"] and opening.get("page_start", True):
+            source_page_break(div, opening, identifier)
+        current_page = opening["scan"]
+        element(div, "head", unit["head"][lang]).set(XML + "lang", lang)
+    for instruction in unit_instructions(unit, lang):
+        if instruction.get("placement") == "condition" and not conditions:
+            raise ValueError("A condition rubric requires a condition")
+        parent = scope if instruction.get("placement") == "condition" else div
+        note = rubric_note(
+            parent, instruction["language"], kind=instruction.get("type", "instruction")
+        )
+        if parent is not div:
+            parent.remove(note)
+            parent.insert(len(parent) - 1, note)
+        rubric_words(note, instruction, instruction["language"])
+    citations = unit.get("citations", {}).get(lang, [])
+    if citations:
+        notes = element(root, "standOff", type="notes")
+        root.remove(notes)
+        root.insert(list(root).index(root.find(f"{{{TEI}}}text")), notes)
+        passage_scans = {
+            fragment["scan"]
+            for segment in unit["languages"][lang]
+            for fragment in segment["fragments"]
+        }
+        for citation in citations:
+            if citation["scan"] not in passage_scans:
+                raise ValueError("Citation scan is outside the passage")
+            note = element(
+                notes,
+                "note",
+                type=citation.get("note_type", "citation"),
+                target=citation.get("target", unit.get("start", unit["urn"])),
+            )
+            if citation.get("language"):
+                note.set(XML + "lang", citation["language"])
+            if citation.get("resp"):
+                note.set("resp", citation["resp"])
+            if citation.get("facs"):
+                # Opt-in: the scan the citation is printed on.
+                note.set(
+                    "facs",
+                    page_image_url(identifier, int(citation["scan"][1:]) - 1, size=""),
+                )
+            if citation.get("label"):
+                # Opt-in: a heading printed before the citation (``אופן.``).
+                note.text = citation["label"] + " "
+            if citation.get("conditions"):
+                condition = element(note, "j:condition")
+                feature_structures(element(condition, "j:all"), citation["conditions"])
+            citation_text = citation["text"].strip()
+            if citation_text.startswith("(") and citation_text.endswith(")"):
+                citation_text = citation_text[1:-1].strip()
+            paragraph = element(note, "p")
+            if citation.get("reference"):
+                element(paragraph, "ref", citation_text, target=citation["reference"])
+            elif citation.get("text_type"):
+                element(paragraph, "seg", citation_text, type=citation["text_type"])
+            elif (
+                citation.get("uncertain_characters")
+                or citation.get("abbreviations")
+                or citation.get("language_spans")
+            ):
+                rubric_words(paragraph, dict(citation, text=citation_text), lang)
+            else:
+                paragraph.text = citation_text
+    paragraph = None
+    current_paragraph = None
+    current_chapter = None
+    seen_chapters = set()
+    active_reference = None
+    active_reference_urn = None
+    line_group = None
+    poetry = unit.get("poetry", {}).get(lang, False)
+
+    def close_references():
+        nonlocal active_reference, active_reference_urn, current_chapter
+        if active_reference:
+            element(paragraph, "milestone", unit=active_reference)
+            active_reference = None
+            active_reference_urn = None
+        if current_chapter:
+            element(paragraph, "milestone", unit="chapter")
+            current_chapter = None
+
+    segment_condition_scopes = []
+    # The module's own division. A segment can open a subdivision of it, for a
+    # part that another text transcludes by its own identity.
+    module_div = div
+    for segment_index, segment in enumerate(unit["languages"][lang]):
+        if "division" in segment:
+            if segment_condition_scopes:
+                raise ValueError("A subdivision cannot begin inside a condition scope")
+            if paragraph is not None:
+                close_references()
+            corresp = segment["division"].get("corresp")
+            div = element(
+                module_div, "div", **({"corresp": corresp} if corresp else {})
+            )
+            paragraph = current_paragraph = None
+            line_group = None
+            if segment["division"].get("opening_page"):
+                # Its page, for a text that transcludes the subdivision alone.
+                first = segment["fragments"][0]
+                source_page_break(div, first, identifier)
+                current_page = first["scan"]
+        if segment.get("canonical") and len(segment["fragments"]) > 1:
+            # A checked paginated occurrence keeps its page events through
+            # external compilation; inline compilation intentionally extracts words.
+            if len(unit["languages"][lang]) != 1:
+                raise ValueError(
+                    "Paginated canonical transclusion must occupy its own caller"
+                )
+            close_references()
+            first = segment["fragments"][0]
+            if first.get("page_start", True):
+                source_page_break(div, first, identifier)
+            element(
+                div,
+                "j:transclude",
+                type="external",
+                target=segment["canonical"] + "@" + project,
+            )
+            current_page = segment["fragments"][-1]["scan"]
+            continue
+        if segment.get("transclude"):
+            if paragraph is not None:
+                close_references()
+            element(
+                div,
+                "j:transclude",
+                type="external",
+                target=segment["transclude"] + "@" + project,
+            )
+            paragraph = current_paragraph = None
+            line_group = None
+            continue
+        identity = segment["fragments"][0].get("line", segment.get("paragraph", 1))
+        text_language = segment.get("language", lang)
+        if paragraph is None or identity != current_paragraph:
+            if poetry and line_group is None:
+                line_group = element(div, "lg")
+            paragraph = element(line_group if poetry else div, "l" if poetry else "p")
+            if text_language != lang:
+                paragraph.set(XML + "lang", text_language)
+            current_paragraph = identity
+        if segment.get("canonical"):
+            # Its own speaker/condition cannot remain in the preceding literal part.
+            close_references()
+        segment_conditions = segment.get("conditions", [])
+        opening_fragment = segment["fragments"][0]
+        if "deferred_page_boundary" in segment:
+            # A printed page can begin inside an optional clause. Keep the
+            # exact scan on its literal fragments, but anchor its page marker
+            # after that clause, where omitting the words cannot omit the page.
+            if (
+                segment_conditions
+                or segment_condition_scopes
+                or segment.get("deferred_page_boundary") is not True
+                or opening_fragment["scan"] != current_page
+                or opening_fragment.get("page_start", True)
+            ):
+                raise ValueError(
+                    "Deferred page boundary requires an unconditional continuation on the current unmarked page"
+                )
+            previous_fragments = [
+                f
+                for s in unit["languages"][lang][:segment_index]
+                for f in s["fragments"]
+            ]
+            on_page = [f for f in previous_fragments if f["scan"] == current_page]
+            preceding = (
+                unit["languages"][lang][segment_index - 1] if segment_index else {}
+            )
+            preceding_fragments = preceding.get("fragments", [])
+            # This deliberately supports only a transition inside the immediately
+            # preceding optional segment, never an arbitrary mid-page occurrence.
+            transition = next(
+                (
+                    i
+                    for i, f in enumerate(preceding_fragments)
+                    if f["scan"] == current_page
+                ),
+                None,
+            )
+            valid_transition = (
+                preceding.get("conditions")
+                and preceding.get("marked")
+                and not preceding.get("condition_end_corresp")
+                and transition is not None
+                and transition > 0
+                and preceding_fragments[transition - 1]["scan"] != current_page
+                and on_page == preceding_fragments[transition:]
+                and all(
+                    f["scan"] == current_page for f in preceding_fragments[transition:]
+                )
+                and preceding_fragments[transition].get("printed_page")
+                == opening_fragment.get("printed_page")
+            )
+            already_deferred = any(
+                s.get("deferred_page_boundary")
+                and s["fragments"][0]["scan"] == current_page
+                for s in unit["languages"][lang][:segment_index]
+            )
+            if (
+                not on_page
+                or already_deferred
+                or any(f.get("page_start", True) for f in on_page)
+            ):
+                raise ValueError(
+                    "Deferred page boundary cannot duplicate an existing page marker"
+                )
+            if not valid_transition:
+                raise ValueError(
+                    "Deferred page boundary requires the first continuation after a marked clause containing the matching page transition"
+                )
+            page_break(
+                paragraph,
+                identifier,
+                int(current_page[1:]),
+                printed=opening_fragment.get("printed_page"),
+                ed="1965",
+                size="",
+            )
+        if (
+            segment_conditions
+            and opening_fragment["scan"] != current_page
+            and opening_fragment.get("page_start", True)
+        ):
+            # A continuation rubric belongs to the new source page too.
+            # Emit its boundary before the conditional's own note.
+            source_page_break(paragraph, opening_fragment, identifier)
+            current_page = opening_fragment["scan"]
+        scope_end = segment.get("condition_end_corresp")
+        if scope_end and not segment_conditions:
+            raise ValueError("A condition endpoint requires a condition")
+        if segment_conditions:
+            # A repeated source rubric can govern the remaining stanzas, across
+            # their independent correspondence boundaries and page breaks.
+            scope_end_index = segment_index
+            if scope_end:
+                matches = [
+                    i
+                    for i, candidate in enumerate(unit["languages"][lang])
+                    if candidate.get("corresp") == scope_end
+                    and not candidate.get("transclude")
+                ]
+                if len(matches) != 1 or matches[0] < segment_index:
+                    raise ValueError(
+                        "Condition endpoint must identify one current or later segment"
+                    )
+                scope_end_index = matches[0]
+                if segment.get("marked") and scope_end_index != segment_index:
+                    raise ValueError(
+                        "Marked source condition must end in its own segment"
+                    )
+            if (
+                segment_condition_scopes
+                and scope_end_index > segment_condition_scopes[-1][0]
+            ):
+                raise ValueError("Condition scopes cannot cross")
+            segment_condition_id = unit["stem"] + "_segment_" + str(segment_index)
+            segment_condition_scopes.append((scope_end_index, segment_condition_id))
+            condition = conditional(
+                paragraph,
+                segment_condition_id,
+                **({"type": "marked"} if segment.get("marked") else {}),
+            )
+            if segment.get("condition_instruction"):
+                rubric_language = segment.get("condition_instruction_language", lang)
+                note = rubric_note(condition, rubric_language)
+                words(note, segment["condition_instruction"], rubric_language)
+            feature_structures(element(condition, "j:all"), segment_conditions)
+        fragments = segment["fragments"]
+        if segment.get("marked"):
+            if (
+                not segment_conditions
+                or not fragments[0]["text"].startswith("(")
+                or not fragments[-1]["text"].endswith(")")
+            ):
+                raise ValueError(
+                    "Marked source condition requires paired source parentheses"
+                )
+            fragments = deepcopy(fragments)
+            fragments[0]["text"] = fragments[0]["text"][1:]
+            fragments[-1]["text"] = fragments[-1]["text"][:-1]
+        # A page boundary does not divide a biblical quotation's semantic span.
+        # Keep plain prose quotations together; verse/chapter markers remain
+        # outside the span and continue to delimit the complete reference.
+        continuous_source = (
+            segment.get("source_reference")
+            and segment.get("source")
+            and not poetry
+            and len(fragments) > 1
+            and not any(f.get("line") or f.get("instructions") for f in fragments)
+        )
+        source_span = None
+        # Opt-in: a quotation segment's milestones and words inside one
+        # seg[@type="quotation"] (the second-day volume's convention).
+        quotation_scope = None
+        if segment.get("quotation_scope") and (
+            not segment.get("source_reference") or not segment.get("source")
+        ):
+            raise ValueError("A quotation scope needs a source reference and source")
+        if segment.get("quotation_scope") and (
+            any("line" in fragment for fragment in fragments)
+            or (len(fragments) > 1 and not continuous_source)
+        ):
+            # Page breaks and lines of later fragments would fall outside the scope.
+            raise ValueError(
+                "A quotation scope supports one fragment or one continuous source"
+            )
+        for index, fragment in enumerate(fragments):
+            if "line" in fragment:
+                if not poetry or segment_conditions:
+                    raise ValueError("Fragment lines require unconditional poetry")
+                if fragment["line"] != current_paragraph:
+                    paragraph = element(line_group, "l")
+                    if text_language != lang:
+                        paragraph.set(XML + "lang", text_language)
+                    current_paragraph = fragment["line"]
+            # A page marker repeats the current page at a part that another text
+            # transcludes alone, so that the part carries its page. It is written
+            # after the part's reference milestone, inside the range a transclusion
+            # of the part takes.
+            marker = index == 0 and segment.get("page_marker", False)
+            pending_marker = None
+            if marker or fragment["scan"] != current_page:
+                if marker:
+                    # Whether or not its page begins here.
+                    pending_marker = fragment
+                elif fragment.get("page_start", True):
+                    mark = source_page_break(
+                        source_span if source_span is not None else paragraph,
+                        fragment,
+                        identifier,
+                    )
+                    if index and fragments[index - 1].get("join_next"):
+                        mark.set("break", "no")
+                current_page = fragment["scan"]
+            if index == 0 and segment.get("edition_label"):
+                close_references()
+                if not segment.get("edition_label_in_reference"):
+                    element(paragraph, "label", segment["edition_label"])
+                    append_words(paragraph, " ")
+            if index == 0:
+                if segment.get("end_reference_before_instructions"):
+                    if not segment.get("instructions"):
+                        raise ValueError("A rubric boundary requires an instruction")
+                    if not re.fullmatch(
+                        r"urn:x-opensiddur:text:bible:[^/]+/\d+/\d+",
+                        segment.get("corresp", ""),
+                    ):
+                        raise ValueError(
+                            "A rubric boundary requires a verse correspondence"
+                        )
+                    if active_reference:
+                        element(paragraph, "milestone", unit=active_reference)
+                        active_reference = active_reference_urn = None
+                for instruction in segment.get("instructions", []):
+                    note = element(
+                        paragraph, "note", type=instruction.get("type", "instruction")
+                    )
+                    note.set(XML + "lang", instruction.get("language", lang))
+                    rubric_words(note, instruction, instruction.get("language", lang))
+            for instruction in fragment.get("instructions", []):
+                note = element(
+                    paragraph, "note", type=instruction.get("type", "description")
+                )
+                note.set(XML + "lang", instruction.get("language", lang))
+                rubric_words(note, instruction, instruction.get("language", lang))
+            if segment_index == 0 and index == 0 and unit.get("text_corresp"):
+                element(
+                    paragraph,
+                    "milestone",
+                    unit="prayer-part",
+                    corresp=unit["text_corresp"],
+                )
+            reference_marker = None
+            if (
+                index == 0
+                and segment.get("speaker_before_reference")
+                and segment.get("speaker")
+                and active_reference
+            ):
+                element(paragraph, "milestone", unit=active_reference)
+                active_reference = None
+                active_reference_urn = None
+            if index == 0 and segment.get("corresp"):
+                urn = segment["corresp"]
+                biblical = ":bible:" in urn
+                if biblical:
+                    parts = urn.split(":")[-1].split("/")
+                    chapter = urn.rsplit("/", len(parts) - 2)[0]
+                    if chapter != current_chapter:
+                        close_references()
+                        attributes = {"unit": "chapter", "n": parts[1]}
+                        # Excerpted chapters supply context, not a substitute
+                        # witness for the whole chapter.
+                        if chapter not in seen_chapters and (
+                            (chapter == unit["urn"] and not unit.get("start"))
+                            or chapter in unit.get("complete_chapters", [])
+                        ):
+                            attributes["corresp"] = chapter
+                            seen_chapters.add(chapter)
+                        element(paragraph, "milestone", **attributes)
+                        current_chapter = chapter
+                    reference_unit = (
+                        "verse"
+                        if len(parts) == 3
+                        else "half-verse"
+                        if parts[-1] in ("a", "b")
+                        else "verse-part"
+                    )
+                    attributes = {"n": parts[-1]}
+                else:
+                    reference_unit, attributes = (
+                        segment.get("reference_unit", "prayer-part"),
+                        {},
+                    )
+                    quoted_source = segment.get("source", "")
+                    if reference_unit == "verse" and ":bible:" in quoted_source:
+                        parts = quoted_source.rsplit(":", 1)[-1].split("/")
+                        chapter = quoted_source.rsplit("/", len(parts) - 2)[0]
+                        if chapter != current_chapter:
+                            close_references()
+                            chapter_attributes = {"unit": "chapter", "n": parts[1]}
+                            if segment.get("chapter_corresp"):
+                                chapter_attributes["corresp"] = segment[
+                                    "chapter_corresp"
+                                ]
+                            element(paragraph, "milestone", **chapter_attributes)
+                            current_chapter = chapter
+                        # The occurrence marker is a verse even when its bounded
+                        # source names a half-verse or named verse-part.
+                        attributes = {"n": parts[2]}
+                    elif current_chapter:
+                        close_references()
+                if active_reference and active_reference != reference_unit:
+                    element(paragraph, "milestone", unit=active_reference)
+                reference_marker = element(
+                    paragraph,
+                    "milestone",
+                    unit=reference_unit,
+                    corresp=urn,
+                    **attributes,
+                )
+                active_reference = reference_unit
+                active_reference_urn = urn
+            if pending_marker:
+                source_page_break(paragraph, pending_marker, identifier)
+            if index == 0 and segment.get("edition_label_in_reference"):
+                if not segment.get("edition_label") or not segment.get("corresp"):
+                    raise ValueError(
+                        "A referenced edition label needs its text and correspondence"
+                    )
+                element(paragraph, "label", segment["edition_label"])
+                append_words(paragraph, " ")
+            if index == 0 and segment.get("speaker"):
+                speaker = segment["speaker"]
+                if "label" in speaker:
+                    role = speaker["role"]
+                    if role not in ROLE_LABELS:
+                        raise ValueError(f"Unknown speaker role: {role}")
+                else:
+                    expansion = speaker["expan"]
+                    try:
+                        roles = {label: role for role, label in ROLE_LABELS.items()}
+                        roles["חזן וקהל"] = "reader_and_congregation"
+                        role = roles[expansion]
+                    except KeyError:
+                        raise ValueError(
+                            f"Unknown speaker expansion: {expansion}"
+                        ) from None
+                identity = ROLE + role
+                description = element(
+                    paragraph, "note", type="description", corresp=identity
+                )
+                if speaker.get("resp"):
+                    description.set("resp", speaker["resp"])
+                description.set(XML + "lang", speaker.get("language", "he"))
+                if "label" in speaker:
+                    words(description, speaker["label"], speaker.get("language", "he"))
+                else:
+                    choice = element(description, "choice")
+                    element(choice, "abbr", speaker["abbr"])
+                    element(choice, "expan", speaker["expan"])
+                append_words(paragraph, " ")
+                if (
+                    segment.get("speaker_before_reference")
+                    and reference_marker is not None
+                ):
+                    paragraph.remove(description)
+                    paragraph.insert(paragraph.index(reference_marker), description)
+            if segment.get("canonical"):
+                close_references()
+                attributes = {"target": segment["canonical"] + "@" + project}
+                if segment.get("canonical_end"):
+                    attributes["targetEnd"] = segment["canonical_end"]
+                element(paragraph, "j:transclude", type="inline", **attributes)
+                if not fragment.get("join_next"):
+                    append_words(paragraph, " ")
+                continue
+            if segment.get("repeat"):
+                # Repeated recitation reuses the witness; it does not define a
+                # second element with the same canonical identity in one file.
+                close_references()
+                element(
+                    paragraph,
+                    "j:transclude",
+                    type="inline",
+                    target=segment["repeat"] + "@" + project,
+                )
+                append_words(paragraph, " ")
+                continue
+            source_reference = segment.get("source_reference")
+            if source_reference and index == 0:
+                if active_reference == "prayer-part" and active_reference_urn:
+                    enclosing_depth = active_reference_urn.rsplit(":", 1)[-1].count("/")
+                    for key in ("chapter_corresp", "source_reference_corresp"):
+                        context = segment.get(key)
+                        if (
+                            context
+                            and context.rsplit(":", 1)[-1].count("/") <= enclosing_depth
+                        ):
+                            raise ValueError(
+                                "Quote context must be deeper than its enclosing prayer-part: "
+                                + context
+                            )
+                book, chapter, verse = source_reference.rsplit(":", 1)[-1].split("/")
+                if segment.get("quotation_scope"):
+                    quotation_scope = element(
+                        paragraph, "seg", type="quotation", source=segment["source"]
+                    )
+                quoted_parent = (
+                    paragraph if quotation_scope is None else quotation_scope
+                )
+                chapter_attributes = {"unit": "chapter", "n": chapter}
+                if segment.get("chapter_corresp"):
+                    chapter_attributes["corresp"] = segment["chapter_corresp"]
+                element(quoted_parent, "milestone", **chapter_attributes)
+                element(
+                    quoted_parent,
+                    "milestone",
+                    unit="verse",
+                    n=verse,
+                    corresp=segment.get("source_reference_corresp", source_reference),
+                )
+                if part := segment.get("source_reference_part"):
+                    if part["unit"] not in ("half-verse", "verse-part") or (
+                        part["unit"] == "half-verse" and part["n"] not in ("a", "b")
+                    ):
+                        raise ValueError("Invalid quotation subverse boundary")
+                    parent_verse = segment.get(
+                        "source_reference_corresp", source_reference
+                    )
+                    if part["corresp"] != parent_verse + "/" + part["n"]:
+                        raise ValueError(
+                            "Quotation subverse must belong to its verse context"
+                        )
+                    element(quoted_parent, "milestone", **part)
+            if index == 0 and segment.get("anchor"):
+                # Before the words, inside their quotation scope if they have one.
+                element(
+                    paragraph if quotation_scope is None else quotation_scope, "anchor"
+                ).set(XML + "id", segment["anchor"])
+            content = paragraph if quotation_scope is None else quotation_scope
+            if segment.get("source"):
+                attributes = {"source": segment["source"]}
+                if segment.get("source_type"):
+                    attributes["type"] = segment["source_type"]
+                if continuous_source:
+                    if source_span is None:
+                        source_span = element(content, "seg", **attributes)
+                    content = source_span
+                else:
+                    content = element(content, "seg", **attributes)
+            if fragment.get("quotations") and any(
+                fragment.get(key)
+                for key in (
+                    "alternatives",
+                    "qere_ketiv",
+                    "expansion",
+                    "abbreviations",
+                    "uncertain_characters",
+                    "enlarged_letters",
+                )
+            ):
+                raise ValueError(
+                    "Quotation spans cannot overlap other fragment interpretations"
+                )
+            if fragment.get("text_type"):
+                content = element(content, "seg", type=fragment["text_type"])
+                if fragment.get("text_subtype"):
+                    content.set("subtype", fragment["text_subtype"])
+            if fragment.get("optional_spans"):
+                optional_words(
+                    content,
+                    fragment["text"],
+                    fragment["optional_spans"],
+                    text_language,
+                    unit["stem"] + "_optional_" + str(segment_index) + "_" + str(index),
+                )
+            elif fragment.get("alternatives"):
+                if any(
+                    fragment.get(key)
+                    for key in (
+                        "qere_ketiv",
+                        "expansion",
+                        "abbreviations",
+                        "uncertain_characters",
+                        "enlarged_letters",
+                    )
+                ):
+                    raise ValueError(
+                        "Alternatives cannot be combined with other fragment readings"
+                    )
+                text = fragment["text"]
+                for alternative in fragment["alternatives"]:
+                    printed, readings = alternative["printed"], alternative["readings"]
+                    if not printed or text.count(printed) != 1 or len(readings) < 2:
+                        raise ValueError(
+                            "Alternatives require one printed span and at least two readings"
+                        )
+                    before, text = text.split(printed, 1)
+                    words(content, before, text_language)
+                    choice = element(content, "choice")
+                    if alternative.get("xml_id"):
+                        choice.set(XML + "id", alternative["xml_id"])
+                    for reading_index, reading in enumerate(readings):
+                        option = element(choice, "j:option")
+                        if isinstance(reading, dict):
+                            for attribute in ("corresp", "facs"):
+                                if reading.get(attribute):
+                                    option.set(attribute, reading[attribute])
+                            if reading.get("optional_spans"):
+                                if any(
+                                    reading.get(key)
+                                    for key in (
+                                        "quotations",
+                                        "language_spans",
+                                        "abbreviations",
+                                        "uncertain_characters",
+                                    )
+                                ):
+                                    raise ValueError(
+                                        "Optional printing words cannot overlap other interpretations"
+                                    )
+                                optional_words(
+                                    option,
+                                    reading["text"],
+                                    reading["optional_spans"],
+                                    text_language,
+                                    unit["stem"]
+                                    + "_optional_option_"
+                                    + str(segment_index)
+                                    + "_"
+                                    + str(index)
+                                    + "_"
+                                    + str(reading_index),
+                                    strict=True,
+                                )
+                            elif reading.get("quotations"):
+                                if any(
+                                    reading.get(key)
+                                    for key in (
+                                        "abbreviations",
+                                        "language_spans",
+                                        "uncertain_characters",
+                                    )
+                                ):
+                                    raise ValueError(
+                                        "Quotation option cannot overlap other interpretations"
+                                    )
+                                quotation_words(
+                                    option,
+                                    reading["text"],
+                                    reading["quotations"],
+                                    text_language,
+                                )
+                            else:
+                                rubric_words(option, reading, text_language)
+                        else:
+                            words(option, reading, text_language)
+                words(content, text, text_language)
+            elif fragment.get("qere_ketiv"):
+                if any(
+                    fragment.get(key)
+                    for key in (
+                        "expansion",
+                        "abbreviations",
+                        "uncertain_characters",
+                        "enlarged_letters",
+                    )
+                ):
+                    raise ValueError(
+                        "Qere/ketiv cannot be combined with other fragment readings"
+                    )
+                text = fragment["text"]
+                for reading in fragment["qere_ketiv"]:
+                    written = reading["written"]
+                    word_character = r"[א-ת\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u034f\u200c\u200d]"
+                    matches = (
+                        list(
+                            re.finditer(
+                                r"(?<!"
+                                + word_character
+                                + ")"
+                                + re.escape(written)
+                                + r"(?!"
+                                + word_character
+                                + ")",
+                                text,
+                            )
+                        )
+                        if written
+                        else []
+                    )
+                    if len(matches) != 1:
+                        raise ValueError("Qere/ketiv must identify one printed span")
+                    match = matches[0]
+                    before, text = text[: match.start()], text[match.end() :]
+                    words(content, before, text_language)
+                    choice = element(content, "choice")
+                    words(element(choice, "j:read"), reading["read"], text_language)
+                    words(element(choice, "j:written"), written, text_language)
+                words(content, text, text_language)
+            elif fragment.get("expansion"):
+                choice = element(content, "choice")
+                # A letter of an acronym is never marked, even where the source
+                # readings flag one as the Name (``divine_name_tail``): the expansion
+                # beside it carries the mark (#391).
+                words(element(choice, "abbr"), fragment["text"], lang)
+                words(element(choice, "expan"), fragment["expansion"], lang)
+            elif fragment.get("abbreviations") or fragment.get("uncertain_characters"):
+                rubric_words(content, fragment, text_language)
+            elif fragment.get("enlarged_letters"):
+                letters = fragment["enlarged_letters"]
+                if any(
+                    len(letter) != 1 or fragment["text"].count(letter) != 1
+                    for letter in letters
+                ):
+                    raise ValueError(
+                        "Each enlarged letter must identify one source character"
+                    )
+                for part in re.split(
+                    "([" + re.escape("".join(letters)) + "])", fragment["text"]
+                ):
+                    if part in letters:
+                        element(content, "c", part, rend="large")
+                    else:
+                        words(content, part, text_language)
+            elif fragment.get("quotations"):
+                quotation_words(
+                    content, fragment["text"], fragment["quotations"], text_language
+                )
+            else:
+                words(content, fragment["text"], text_language)
+            if source_reference and index == len(segment["fragments"]) - 1:
+                closing = paragraph if quotation_scope is None else quotation_scope
+                if part := segment.get("source_reference_part"):
+                    element(closing, "milestone", unit=part["unit"])
+                element(closing, "milestone", unit="verse")
+                element(closing, "milestone", unit="chapter")
+            next_fragment = None
+            if unit.get("join_source_fragments"):
+                if index + 1 < len(fragments):
+                    next_fragment = fragments[index + 1]
+                elif segment_index + 1 < len(unit["languages"][lang]):
+                    next_fragment = unit["languages"][lang][segment_index + 1][
+                        "fragments"
+                    ][0]
+            owns_separator = (
+                next_fragment
+                and next_fragment["text"]
+                and (
+                    next_fragment["text"][0].isspace()
+                    or next_fragment["text"][0] in ",.;:!?)]"
+                )
+            )
+            if (
+                not owns_separator
+                and not fragment.get("join_next")
+                and not fragment["text"].rstrip().endswith("־")
+            ):
+                separator_parent = (
+                    source_span
+                    if continuous_source and index + 1 < len(fragments)
+                    else paragraph
+                    if quotation_scope is None
+                    else quotation_scope
+                )
+                append_words(separator_parent, " ")
+        if segment.get("end_reference"):
+            close_references()
+        while (
+            segment_condition_scopes
+            and segment_condition_scopes[-1][0] == segment_index
+        ):
+            _, condition_id = segment_condition_scopes.pop()
+            element(paragraph, "j:endConditional", target="#" + condition_id)
+        if segment.get("repeat_cue"):
+            close_references()
+            cue = segment["repeat_cue"]
+            if cue.get("corresp"):
+                element(
+                    paragraph, "milestone", unit="navigation", corresp=cue["corresp"]
+                )
+            note = rubric_note(paragraph, lang)
+            element(note, "ref", cue["text"], target=cue["target"] + "@" + project)
+            if cue.get("corresp"):
+                element(paragraph, "milestone", unit="navigation")
+    if segment_condition_scopes:
+        raise ValueError("Unclosed condition scope")
+    if paragraph is not None:
+        close_references()
+    if unit.get("text_corresp"):
+        element(paragraph, "milestone", unit="prayer-part")
+    div = module_div
+    if conditions:
+        element(div, "j:endConditional", target="#" + unit["stem"] + "_condition")
+    if wording:
+        element(div, "j:endDeclare", target="#" + unit["stem"] + "_wording")
+    if (
+        unit.get("page_context")
+        or unit.get("canonical_whole")
+        or any(s.get("canonical") for s in unit["languages"][lang])
+    ):
+        context = unit.get("page_context") or unit_urn(unit).partition(":siddur:")[2]
+        if not context:
+            raise ValueError("A repeated printing needs its siddur context")
+        for page in div.iter("{" + TEI + "}pb"):
+            page.set("ed", "1965 " + context)
+    if unit.get("source_encoding", {}).get(lang):
+        from .source_encoding import apply_source_encoding
+
+        root = apply_source_encoding(root, unit, lang, identifier=identifier)
+    return root
+
+
+def unit_text(unit, lang):
+    return " ".join(
+        fragment["text"]
+        for segment in unit["languages"][lang]
+        for fragment in segment["fragments"]
+    )
+
+
+def reference(unit):
+    return {
+        "target": unit.get("start", unit["urn"]),
+        **({"targetEnd": unit["end"]} if unit.get("end") else {}),
+    }
+
+
+def transclude_unit(parent, unit, readings, *, project=None, documentary=False):
+    settings = [] if unit.get("canonical_home") else selection(readings, unit["stem"])
+    if settings:
+        index = len(parent.getroottree().xpath('//*[local-name()="declare"]'))
+        identifier = unit["stem"] + "_printed_wording_" + str(index)
+        declaration(parent, identifier, settings)
+    context_urn = unit.get("canonical_home", {}).get("context_urn", unit_urn(unit))
+    attributes = {"target": context_urn} if documentary else reference(unit)
+    if project:
+        attributes["target"] += "@" + project
+    element(parent, "j:transclude", type="external", **attributes)
+    if settings:
+        element(parent, "j:endDeclare", target="#" + identifier)

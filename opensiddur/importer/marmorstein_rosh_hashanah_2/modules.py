@@ -26,10 +26,8 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    ROLE_LABELS,
-    unit_document,
-)
+from opensiddur.importer.heidenheim_1965.units import ROLE_LABELS, unit_document
+from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
@@ -611,13 +609,7 @@ def module_document(
                 for segment in unit["languages"][lang]
             ],
         }
-    root = unit_document(
-        unit,
-        lang,
-        projects=PROJECTS,
-        identifier=IDENTIFIER,
-        document_factory=header_factory(),
-    )
+    root = unit_document(unit, lang, Volume(IDENTIFIER, PROJECTS, header_factory()))
     if unit.get("instruction_only"):
         instruction_paragraphs(root, lang)
     printed_variant_notes(root, unit, lang)

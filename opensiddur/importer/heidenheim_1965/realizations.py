@@ -76,7 +76,7 @@ def validate_occurrence_controls(segment):
 
     speaker = segment.get("speaker")
     if speaker is not None:
-        from .build import ROLE_LABELS
+        from .units import ROLE_LABELS
 
         if not isinstance(speaker, dict):
             raise ValueError("Occurrence speaker requires a role or abbreviation")
@@ -852,11 +852,9 @@ def prepare_documents(unit, readings):
     return context, home
 
 
-def validate_generated(documents, readings):
+def validate_generated(documents, readings, volume):
     """Check actual range uniqueness and give every direct caller local defaults."""
     from lxml import etree
-
-    from . import EXPANDED
 
     T = "{http://www.tei-c.org/ns/1.0}"
     J = "{http://jewishliturgy.org/ns/jlptei/2}"
@@ -919,7 +917,9 @@ def validate_generated(documents, readings):
             if path.stem == config["file"]:
                 from .canonical_printings import permitted_breaks
 
-                expected = permitted_breaks(readings, path.stem, root.get(X + "lang"))
+                expected = permitted_breaks(
+                    readings, path.stem, root.get(X + "lang"), volume
+                )
                 pages = list(root.iter(T + "pb"))
                 actual = {
                     (pb.get(X + "id"), pb.get("ed"), pb.get("n"), pb.get("facs"))
@@ -938,8 +938,6 @@ def validate_generated(documents, readings):
                 if config.get("context") == "literal":
                     from opensiddur.importer.util.internet_archive import page_image_url
 
-                    from . import IDENTIFIER
-
                     lang = root.get(X + "lang")
                     fragments, expected_pbs, previous_scan = [], [], None
                     for segment in unit["languages"][lang]:
@@ -951,7 +949,7 @@ def validate_generated(documents, readings):
                                     (
                                         fragment.get("printed_page"),
                                         page_image_url(
-                                            IDENTIFIER,
+                                            volume.identifier,
                                             int(fragment["scan"][1:]) - 1,
                                             size="",
                                         ),
@@ -989,9 +987,7 @@ def validate_generated(documents, readings):
                             "Literal context must retain its raw source page breaks and positions"
                         )
         for lang in unit["languages"]:
-            from . import PROJECTS
-
-            roots = by_project.get(PROJECTS[lang], [])
+            roots = by_project.get(volume.projects[lang], [])
             if not roots:
                 continue
             expected = 0 if config.get("omit_publication_urn") else 1
@@ -1026,7 +1022,7 @@ def validate_generated(documents, readings):
             raise ValueError("Duplicate generated publication URN in " + project)
         if project.endswith("-he") or project.endswith("-en"):
             # The expanded spine intentionally contains no prayer-word home.
-            if project == EXPANDED:
+            if project == volume.expanded:
                 continue
             language = project.rsplit("-", 1)[-1]
             present = {
@@ -1087,7 +1083,7 @@ def validate_generated(documents, readings):
             groups.setdefault(target, []).append(group)
     from .canonical_printings import guards as printing_guards
 
-    guarded = printing_guards(documents, readings)
+    guarded = printing_guards(documents, readings, volume)
     for path, root in documents:
         active = []
         counter = 0
@@ -1153,7 +1149,7 @@ def validate_generated(documents, readings):
                 for printing in guarded:
                     if effective_settings.get(printing["feature"]) is True and (
                         path.stem != printing["caller"]
-                        or path.parent.name != PROJECTS[printing["lang"]]
+                        or path.parent.name != volume.projects[printing["lang"]]
                     ):
                         raise ValueError(
                             "Printing wording selected outside its attested caller"

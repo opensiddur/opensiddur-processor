@@ -6,14 +6,22 @@ from pathlib import Path
 
 from lxml import etree
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import build as b
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import realizations as r
-from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_printings import (
+from opensiddur.importer.heidenheim_1965 import realizations as r
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
     apply,
     bindings,
 )
+from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
+from opensiddur.importer.marmorstein_rosh_hashanah_1 import build as b
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.importer.util.divine_names import mark_divine_names
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 P = "urn:x-opensiddur:text:prayer:example/part"
 A = "urn:x-opensiddur:condition:prayer:example/old"
@@ -120,7 +128,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
             documents.append(
                 (
                     Path("/tmp/project") / PROJECTS[lang] / (unit["stem"] + ".xml"),
-                    b.unit_document(context, lang),
+                    unit_document(context, lang),
                 )
             )
             if home:
@@ -129,10 +137,10 @@ class CanonicalPrintingsTest(unittest.TestCase):
                         Path("/tmp/project")
                         / PROJECTS[lang]
                         / (unit["canonical_home"]["file"] + ".xml"),
-                        b.unit_document(home, lang),
+                        unit_document(home, lang),
                     )
                 )
-        apply(documents, data)
+        apply(documents, data, DAY_ONE)
         return documents
 
     def test_exact_boundary_in_selected_wording_and_one_caller_transclusion(self):
@@ -150,7 +158,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
         self.assertEqual(marker[0].getparent().tag, "{" + b.J + "}option")
         self.assertEqual(len(roots["caller"].xpath("//j:transclude", namespaces=NS)), 1)
         self.assertEqual(len(roots["caller"].xpath("//t:pb", namespaces=NS)), 1)
-        r.validate_generated(documents, data)
+        r.validate_generated(documents, data, DAY_ONE)
         for root in roots.values():
             ok, errors = b.validate(etree.tostring(root, encoding="unicode"))
             self.assertTrue(ok, errors)
@@ -228,7 +236,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
                 else:
                     pb.getparent().remove(pb)
                 with self.assertRaises(ValueError):
-                    r.validate_generated(docs, data)
+                    r.validate_generated(docs, data, DAY_ONE)
 
     def test_scan_links_choose_only_the_current_printing(self):
         from opensiddur.exporter.constants import PROCESSING_NAMESPACE
@@ -278,7 +286,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
 
         data = fixture()
         docs = self.generated(data)
-        r.validate_generated(docs, data)
+        r.validate_generated(docs, data, DAY_ONE)
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
             project = PROJECTS["en"]
@@ -377,7 +385,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
             )
         )
         docs = self.generated(data)
-        r.validate_generated(docs, data)
+        r.validate_generated(docs, data, DAY_ONE)
         home = next(root for path, root in docs if path.stem == "words")
         output = next(root for path, root in docs if path.stem == "caller")
         self.assertEqual(home.xpath("//t:pb/@n", namespaces=NS), ["21", "22"])
@@ -400,7 +408,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
         data["units"].append(other)
         docs = self.generated(data)
         with self.assertRaisesRegex(ValueError, "outside its attested caller"):
-            r.validate_generated(docs, data)
+            r.validate_generated(docs, data, DAY_ONE)
 
     def test_hebrew_divine_name_before_boundary_is_preserved(self):
         data = fixture()
@@ -422,7 +430,7 @@ class CanonicalPrintingsTest(unittest.TestCase):
         )
         data["canonical_printings"][0].update(lang="he", before="נִסֶּֽיךָ")
         docs = self.generated(data)
-        r.validate_generated(docs, data)
+        r.validate_generated(docs, data, DAY_ONE)
         home = next(root for path, root in docs if path.stem == "words")
         mark_divine_names(home)  # as the documents are written
         self.assertEqual(len(home.xpath("//j:divineName", namespaces=NS)), 2)
@@ -462,4 +470,4 @@ class CanonicalPrintingsTest(unittest.TestCase):
                 b.element(body, "j:endDeclare", target="#other_settings")
                 docs.append((Path("/tmp/project") / PROJECTS["en"] / "other.xml", root))
                 with self.assertRaisesRegex(ValueError, "outside its attested caller"):
-                    r.validate_generated(docs, data)
+                    r.validate_generated(docs, data, DAY_ONE)

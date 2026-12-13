@@ -3,12 +3,13 @@
 import unittest
 from copy import deepcopy
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import realizations as r
-from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_corrections import (
+from opensiddur.importer.heidenheim_1965 import realizations as r
+from opensiddur.importer.heidenheim_1965.canonical_corrections import (
     apply_bound_corrections,
     bind_corrections,
 )
+from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.tests.importer import test_marmorstein_canonical_printings as cases
 
 
@@ -33,7 +34,7 @@ class PrintingCorrectionTest(unittest.TestCase):
         data, items = fixture()
         original = deepcopy(data)
         documents = cases.CanonicalPrintingsTest().generated(data)
-        apply_bound_corrections(documents, data, items)
+        apply_bound_corrections(documents, data, items, DAY_ONE)
         root = next(root for path, root in documents if path.stem == "words")
         self.assertEqual(root.xpath("//t:sic/text()", namespaces=cases.NS), ["DELTA"])
         self.assertEqual(
@@ -45,7 +46,7 @@ class PrintingCorrectionTest(unittest.TestCase):
             )
         )
         self.assertEqual(data, original)
-        r.validate_generated(documents, data)
+        r.validate_generated(documents, data, DAY_ONE)
 
     def test_bad_locator_identity_printing_guard_or_attestation_fails_closed(self):
         for mutation in [
@@ -87,23 +88,23 @@ class PrintingCorrectionTest(unittest.TestCase):
                     extra["stem"] = "extra"
                     data["units"].append(extra)
                 with self.assertRaises(ValueError):
-                    bind_corrections(data, items)
+                    bind_corrections(data, items, DAY_ONE)
 
     def test_spine_requires_known_source_and_allows_unaffected_default_witness(self):
         data, items = fixture()
         data["expanded_order"] = [
             dict(reference=dict(target=cases.P), source_witness="host")
         ]
-        self.assertEqual(len(bind_corrections(data, items)), 1)
+        self.assertEqual(len(bind_corrections(data, items, DAY_ONE)), 1)
         data["expanded_order"][0].pop("source_witness")
         with self.assertRaisesRegex(ValueError, "source witness"):
-            bind_corrections(data, items)
+            bind_corrections(data, items, DAY_ONE)
 
     def test_other_printing_cannot_contain_same_correction_context(self):
         data, items = fixture()
         data["wording_variants"][0]["readings"][0]["text"] = "alpha beta gamma DELTA"
         with self.assertRaisesRegex(ValueError, "unique"):
-            bind_corrections(data, items)
+            bind_corrections(data, items, DAY_ONE)
 
     def test_mixed_file_requires_explicit_part_and_exact_attestation(self):
         data, _ = fixture()
@@ -145,15 +146,15 @@ class PrintingCorrectionTest(unittest.TestCase):
             after=" word",
         )
         with self.assertRaisesRegex(ValueError, "explicit shared home"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
         item.update(
             literal_provider=True,
             identity=identity,
             attestations=[dict(unit="mixed", scan="s8")],
         )
-        self.assertEqual(len(bind_corrections(data, [item])), 1)
+        self.assertEqual(len(bind_corrections(data, [item], DAY_ONE)), 1)
         documents = cases.CanonicalPrintingsTest().generated(data)
-        apply_bound_corrections(documents, data, [item])
+        apply_bound_corrections(documents, data, [item], DAY_ONE)
         root = next(root for path, root in documents if path.stem == "mixed")
         self.assertEqual(root.xpath("//t:sic/text()", namespaces=cases.NS), ["bad"])
         # A subsequent shared caller must now be named and attest the actual source.
@@ -175,12 +176,12 @@ class PrintingCorrectionTest(unittest.TestCase):
         )
         data["units"].append(caller)
         with self.assertRaisesRegex(ValueError, "attestations"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
         item["attestations"].append(dict(unit="literal_caller", scan="s9"))
-        self.assertEqual(len(bind_corrections(data, [item])), 1)
+        self.assertEqual(len(bind_corrections(data, [item], DAY_ONE)), 1)
         item["identity"] = cases.P
         with self.assertRaisesRegex(ValueError, "literal part"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
 
     def test_whole_text_host_and_shared_literal_target_do_not_bypass_old_guard(self):
         data, _ = fixture()
@@ -220,13 +221,13 @@ class PrintingCorrectionTest(unittest.TestCase):
             )
         )
         with self.assertRaisesRegex(ValueError, "explicit shared home"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
         host.pop("text_corresp")
         host["languages"]["en"].insert(
             0, deepcopy(data["units"][1]["languages"]["en"][0])
         )
         with self.assertRaisesRegex(ValueError, "explicit shared home"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
 
     def test_multiple_overlays_or_host_fragments_cannot_borrow_an_unrelated_page_guard(
         self,
@@ -244,7 +245,7 @@ class PrintingCorrectionTest(unittest.TestCase):
                 with self.assertRaisesRegex(
                     ValueError, "whole-fragment|one non-default"
                 ):
-                    bind_corrections(data, items)
+                    bind_corrections(data, items, DAY_ONE)
 
     def test_following_context_is_preserved_in_bound_correction_projection(self):
         data, _ = fixture()
@@ -274,11 +275,11 @@ class PrintingCorrectionTest(unittest.TestCase):
             follows="this day",
             attestations=[dict(unit="mixed", scan="s8")],
         )
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_corrections import (
+        from opensiddur.importer.heidenheim_1965.canonical_corrections import (
             corrected_text,
         )
 
-        bindings = bind_corrections(data, [item])
+        bindings = bind_corrections(data, [item], DAY_ONE)
         self.assertEqual(corrected_text("this day.", bindings), "this day!.")
 
     def test_explicit_provider_whole_text_alias_still_requires_witness_and_rejects_raw_transclusion(
@@ -318,9 +319,9 @@ class PrintingCorrectionTest(unittest.TestCase):
         )
         data["expanded_order"] = [dict(reference=dict(target=alias))]
         with self.assertRaisesRegex(ValueError, "source witness"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
         data["expanded_order"][0]["source_witness"] = "mixed"
-        self.assertEqual(len(bind_corrections(data, [item])), 1)
+        self.assertEqual(len(bind_corrections(data, [item], DAY_ONE)), 1)
         data["units"].append(
             dict(
                 stem="raw",
@@ -330,7 +331,7 @@ class PrintingCorrectionTest(unittest.TestCase):
             )
         )
         with self.assertRaisesRegex(ValueError, "attested canonical pointers"):
-            bind_corrections(data, [item])
+            bind_corrections(data, [item], DAY_ONE)
 
     def test_every_correction_in_a_literal_provider_file_requires_its_own_explicit_flag(
         self,
@@ -370,4 +371,4 @@ class PrintingCorrectionTest(unittest.TestCase):
         unflagged["id"] = "unflagged"
         for items in [[item, unflagged], [unflagged, item]]:
             with self.assertRaisesRegex(ValueError, "explicit source file"):
-                bind_corrections(data, items)
+                bind_corrections(data, items, DAY_ONE)

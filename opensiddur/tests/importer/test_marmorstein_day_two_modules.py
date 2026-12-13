@@ -11,7 +11,8 @@ from unittest.mock import patch
 
 from lxml import etree
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS, modules
 from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import (
     Batch,
@@ -22,6 +23,12 @@ from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import (
 )
 from opensiddur.importer.scan.authoring import normalized_xml, write_documents
 from opensiddur.importer.scan.roundtrip import compare
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 NS = {
     "t": "http://www.tei-c.org/ns/1.0",

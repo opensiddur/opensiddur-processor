@@ -5,7 +5,6 @@ from pathlib import Path
 
 from opensiddur.importer.scan.authoring import apply_corrections
 
-from . import PROJECTS
 from .realizations import _range_segments, overlays, segment_identity
 
 
@@ -120,7 +119,7 @@ def _bind_printing_correction(readings, host, lang, item):
     )
 
 
-def bind_corrections(readings, items):
+def bind_corrections(readings, items, volume):
     """Reject edits to contextual callers; bind home edits to all literal witnesses."""
     homes, guarded, contexts = {}, set(), {}
     for unit in readings["units"]:
@@ -134,12 +133,12 @@ def bind_corrections(readings, items):
             or any(s.get("canonical") for ss in unit["languages"].values() for s in ss)
         )
         for lang in unit["languages"]:
-            path = PROJECTS[lang] + "/" + unit["stem"] + ".xml"
+            path = volume.projects[lang] + "/" + unit["stem"] + ".xml"
             contexts[path] = (unit, lang)
             if realized:
                 guarded.add(path)
             if config := unit.get("canonical_home"):
-                home_path = PROJECTS[lang] + "/" + config["file"] + ".xml"
+                home_path = volume.projects[lang] + "/" + config["file"] + ".xml"
                 if home_path in homes:
                     raise ValueError("Duplicate canonical correction home file")
                 homes[home_path] = (unit, lang)
@@ -370,8 +369,8 @@ def _projection(node, corrected):
     )
 
 
-def apply_bound_corrections(documents, readings, items):
-    bindings = bind_corrections(readings, items)
+def apply_bound_corrections(documents, readings, items, volume):
+    bindings = bind_corrections(readings, items, volume)
     by_path = {
         str(Path(path.parent.name) / path.name): root for path, root in documents
     }

@@ -319,6 +319,17 @@ previous installment; s24–s25 now supplies the following Hashkivenu through Ha
 Enlarged crops supplement the immutable blind readings; crop filenames must
 never count as additional scanned leaves.
 
+## Code layout
+
+What renders a unit of a Heidenheim–Marmorstein recipe is shared by every volume of
+the edition, in `opensiddur.importer.heidenheim_1965`: `units` (`unit_document` and
+the word, rubric and page helpers), `realizations` (wording overlays, canonical
+homes, occurrence checks), `canonical_printings`, `canonical_corrections` and
+`source_encoding`. A `volume.Volume` gives them a volume's Internet Archive item,
+projects, module header and expanded project. `marmorstein_rosh_hashanah_1.build`
+keeps what belongs to day one: its header, front matter, documentary and expanded
+orders, the build plan and `--check`, and `VOLUME`, day one's `Volume`.
+
 ## Commands and acceptance
 
 Initialize submodules, run `uv sync --all-groups`, and build schemas first.

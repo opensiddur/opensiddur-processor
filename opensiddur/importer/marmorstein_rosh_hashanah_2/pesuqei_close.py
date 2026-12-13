@@ -12,7 +12,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.exporter.urn import split_range
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import rubric_words
+from opensiddur.importer.heidenheim_1965.units import rubric_words
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,

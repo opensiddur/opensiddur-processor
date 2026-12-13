@@ -4,18 +4,23 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    document,
-    transclude_unit,
-    unit_document,
-)
-from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.heidenheim_1965.realizations import (
     prepare_documents,
     prepare_unit,
     selection,
     validate_generated,
     validate_occurrences,
 )
+from opensiddur.importer.heidenheim_1965.units import transclude_unit
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import document
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 P = "urn:x-opensiddur:text:prayer:example"
 A = "urn:x-opensiddur:condition:prayer:example/for_ever"
@@ -206,7 +211,9 @@ class RealizationTest(unittest.TestCase):
         validate_occurrences(r)
         project = Path("prayerbook_for_the_new_year-marmorstein-1965-en")
         validate_generated(
-            [(project / "host.xml", context_xml), (project / "words.xml", home_xml)], r
+            [(project / "host.xml", context_xml), (project / "words.xml", home_xml)],
+            r,
+            DAY_ONE,
         )
 
     def test_partial_translation_note_stays_in_source_header(self):
@@ -574,7 +581,7 @@ class RealizationTest(unittest.TestCase):
             validate_occurrences(r)
 
     def test_join_respects_punctuation_and_split_words(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
+        from opensiddur.importer.heidenheim_1965.realizations import (
             join_source_fragments,
         )
 
@@ -592,7 +599,7 @@ class RealizationTest(unittest.TestCase):
     def test_generated_canonical_collision_and_direct_caller_defaults(self):
         from pathlib import Path
 
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
+        from opensiddur.importer.heidenheim_1965.realizations import (
             validate_generated,
         )
 
@@ -608,13 +615,15 @@ class RealizationTest(unittest.TestCase):
             (Path("/project/example-en/host.xml"), root),
             (Path("/project/example-en/caller.xml"), caller),
         ]
-        validate_generated(docs, r)
+        validate_generated(docs, r, DAY_ONE)
         self.assertEqual(caller.xpath("//tei:f/@name", namespaces=NS), [A, B])
         with self.assertRaisesRegex(
             ValueError, "one generated home|Duplicate generated publication"
         ):
             validate_generated(
-                docs + [(Path("/project/example-en/duplicate.xml"), deepcopy(root))], r
+                docs + [(Path("/project/example-en/duplicate.xml"), deepcopy(root))],
+                r,
+                DAY_ONE,
             )
 
     def test_range_caller_selects_overlay_after_an_unvaried_start(self):
@@ -622,7 +631,7 @@ class RealizationTest(unittest.TestCase):
 
         from lxml import etree
 
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
+        from opensiddur.importer.heidenheim_1965.realizations import (
             validate_generated,
         )
 
@@ -653,6 +662,7 @@ class RealizationTest(unittest.TestCase):
                 (Path("/project/example-en/caller.xml"), caller),
             ],
             r,
+            DAY_ONE,
         )
         self.assertEqual(caller.xpath("//tei:f/@name", namespaces=NS), [A, B])
 
@@ -661,10 +671,10 @@ class RealizationTest(unittest.TestCase):
 
         from lxml import etree
 
-        from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
+        from opensiddur.importer.heidenheim_1965.realizations import (
             validate_generated,
         )
+        from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
 
         T = "{" + NS["tei"] + "}"
         J = "{" + NS["j"] + "}"
@@ -686,7 +696,7 @@ class RealizationTest(unittest.TestCase):
             ]
 
         r, docs = setup()
-        validate_generated(docs, r)
+        validate_generated(docs, r, DAY_ONE)
         self.assertFalse(
             docs[0][1].findall(".//" + T + "publicationStmt/" + T + "idno")
         )
@@ -728,7 +738,7 @@ class RealizationTest(unittest.TestCase):
                         **attrs,
                     )
                 with self.assertRaises(ValueError):
-                    validate_generated(docs, r)
+                    validate_generated(docs, r, DAY_ONE)
 
     def test_redirected_old_qedushah_keeps_its_own_speakers_and_scope(self):
         import json

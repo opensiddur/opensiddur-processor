@@ -9,8 +9,16 @@ from lxml import etree
 from opensiddur.exporter.external_compiler import ExternalCompilerProcessor
 from opensiddur.exporter.linear import LinearData
 from opensiddur.exporter.refdb import ReferenceDatabase
+from opensiddur.importer.heidenheim_1965 import units
 from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
 from opensiddur.importer.marmorstein_rosh_hashanah_1 import build as b
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 ROOT = "urn:x-opensiddur:text:poem:hymn_of_divine_unity_for_the_fourth_day_paytan"
 OUTER = ROOT.replace(":text:", ":condition:") + "/additional_couplet"
@@ -119,7 +127,7 @@ class SourceEncodingTests(unittest.TestCase):
             }
         ]
         unit["source_encoding"]["he"] = {"divine_names": ["ה׳"]}
-        document = b.unit_document(unit, "he")
+        document = unit_document(unit, "he")
         names = document.xpath(
             "//j:divineName", namespaces={"j": "http://jewishliturgy.org/ns/jlptei/2"}
         )
@@ -129,10 +137,10 @@ class SourceEncodingTests(unittest.TestCase):
         with self.assertRaisesRegex(
             ValueError, "expected 1 marked by the shared marker"
         ):
-            b.unit_document(unit, "he")
+            unit_document(unit, "he")
         unit["source_encoding"]["he"]["divine_names"] = [""]
         with self.assertRaisesRegex(ValueError, "nonempty"):
-            b.unit_document(unit, "he")
+            unit_document(unit, "he")
 
     def test_counted_divine_names_preserve_repeated_text_and_mixed_slots(self):
         for text in ("ברוך ה׳ אחד ה׳ סוף", "ברוך ה׳ ויי ה׳ סוף"):
@@ -149,7 +157,7 @@ class SourceEncodingTests(unittest.TestCase):
                 unit["source_encoding"]["he"] = {
                     "divine_names": [{"text": "ה׳", "count": 2}]
                 }
-                document = b.unit_document(unit, "he")
+                document = unit_document(unit, "he")
                 names = document.xpath("//j:divineName", namespaces={"j": b.J})
                 self.assertEqual(sum(node.text == "ה׳" for node in names), 2)
                 self.assertEqual(self.words(document), text)
@@ -170,22 +178,22 @@ class SourceEncodingTests(unittest.TestCase):
                     "divine_names": [{"text": "ה׳", "count": count}]
                 }
                 with self.assertRaises(ValueError):
-                    b.unit_document(unit, "he")
+                    unit_document(unit, "he")
 
     def test_outer_omission_does_not_swallow_next_stanza(self):
-        document = b.unit_document(self.unit(), "he")
+        document = unit_document(self.unit(), "he")
         result = self.compile(document, {OUTER: False, INNER: True})
         self.assertEqual(self.words(result), "סוֹף")
 
     def test_inner_divine_name_is_independently_optional(self):
-        document = b.unit_document(self.unit(), "he")
+        document = unit_document(self.unit(), "he")
         result = self.compile(document, {OUTER: True, INNER: False})
         self.assertEqual(self.words(result), "אָב גַּד סוֹף")
         result = self.compile(document, {OUTER: True, INNER: True})
         self.assertEqual(self.words(result), "אָב יְיָ גַּד סוֹף")
 
     def test_false_part_still_resolves_without_neighbor(self):
-        document = b.unit_document(self.unit(), "he")
+        document = unit_document(self.unit(), "he")
         result = self.compile(document, {OUTER: False, INNER: True}, target=ROOT + "/1")
         self.assertEqual(self.words(result), "")
         terminators = document.xpath(
@@ -203,7 +211,7 @@ class SourceEncodingTests(unittest.TestCase):
         unit = self.unit()
         unit["source_encoding"]["he"]["misspelled_directive"] = True
         with self.assertRaisesRegex(ValueError, "source interpretation"):
-            b.unit_document(unit, "he")
+            unit_document(unit, "he")
 
     def test_malformed_interpretations_fail_closed(self):
         for change in [
@@ -215,7 +223,7 @@ class SourceEncodingTests(unittest.TestCase):
                 unit = self.unit()
                 unit["source_encoding"]["he"]["interpretations"][0].update(change)
                 with self.assertRaises(ValueError):
-                    b.unit_document(unit, "he")
+                    unit_document(unit, "he")
 
     def test_nested_name_must_be_inside_its_outer_scope(self):
         unit = self.unit()
@@ -223,7 +231,7 @@ class SourceEncodingTests(unittest.TestCase):
         fragment.update(text="יְיָ (אָב)")
         fragment["optional_spans"][0].update(printed="(אָב)", text="אָב")
         with self.assertRaisesRegex(ValueError, "inside its outer scope"):
-            b.unit_document(unit, "he")
+            unit_document(unit, "he")
 
     def test_nested_scope_rejects_two_divine_names(self):
         unit = self.unit()
@@ -233,7 +241,7 @@ class SourceEncodingTests(unittest.TestCase):
             printed=fragment["text"], text=fragment["text"][1:-1]
         )
         with self.assertRaisesRegex(ValueError, "inside its outer scope"):
-            b.unit_document(unit, "he")
+            unit_document(unit, "he")
 
     def test_footnote_removal_cannot_change_a_word(self):
         unit = self.unit()
@@ -242,7 +250,7 @@ class SourceEncodingTests(unittest.TestCase):
             "text": "גַּד",
         }
         with self.assertRaisesRegex(ValueError, "Only the printed footnote"):
-            b.unit_document(unit, "he")
+            unit_document(unit, "he")
 
     def test_missing_opener_note_keeps_and_drops_with_its_words(self):
         unit = self.unit()
@@ -252,7 +260,7 @@ class SourceEncodingTests(unittest.TestCase):
         rule = unit["source_encoding"]["he"]["interpretations"][0]
         rule.pop("inner_condition")
         rule.update(missing_opener=True, whole_line=True, text=fragment["text"])
-        document = b.unit_document(unit, "he")
+        document = unit_document(unit, "he")
         self.assertEqual(
             len(document.xpath("//t:choice[t:sic and t:corr]", namespaces=NS)), 1
         )
@@ -292,7 +300,7 @@ class SourceEncodingTests(unittest.TestCase):
                 "colon_after_choice": True,
             }
         ]
-        document = b.unit_document(unit, "he")
+        document = unit_document(unit, "he")
         choice = document.xpath("//t:choice[j:option]", namespaces=NS)[0]
         self.assertTrue(choice.tail.startswith(":"))
         self.assertEqual(
@@ -304,7 +312,7 @@ class SourceEncodingTests(unittest.TestCase):
         self.assertEqual(self.words(result), "גַּד: סוֹף")
 
     def test_quotation_cannot_discard_existing_semantics(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.source_encoding import (
+        from opensiddur.importer.heidenheim_1965.source_encoding import (
             apply_source_encoding,
         )
 
@@ -340,4 +348,4 @@ class SourceEncodingTests(unittest.TestCase):
                     },
                 }
                 with self.assertRaises(ValueError):
-                    apply_source_encoding(root, unit, "he")
+                    apply_source_encoding(root, unit, "he", identifier="sample_item")

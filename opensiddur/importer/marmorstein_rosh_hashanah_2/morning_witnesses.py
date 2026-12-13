@@ -10,7 +10,8 @@ from copy import deepcopy
 from pathlib import Path
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
+from opensiddur.importer.heidenheim_1965.units import unit_document
+from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -114,13 +115,7 @@ def witness_document(unit, lang):
         raise ValueError("Literal morning witnesses must retain their own source words")
     unit = deepcopy(unit)
     unit.setdefault("opening_page", {})[lang] = True
-    root = unit_document(
-        unit,
-        lang,
-        projects=PROJECTS,
-        identifier=IDENTIFIER,
-        document_factory=witness_header,
-    )
+    root = unit_document(unit, lang, Volume(IDENTIFIER, PROJECTS, witness_header))
     return retain_range_provenance(root, range_source_pages(unit, lang))
 
 
