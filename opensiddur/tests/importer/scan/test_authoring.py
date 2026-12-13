@@ -58,6 +58,13 @@ class AuthoringTests(unittest.TestCase):
         self.assertTrue(all(n.get("ref") == a.CODEX for n in desc.iter(T + "name")))
         self.assertEqual(desc.find(f".//{T}edition").text, "An edition.")
         self.assertEqual(desc.find(f".//{T}idno").text, "urn:test:text@sample-project")
+        self.assertEqual(desc.find(f".//{T}idno").get("type"), "urn")
+        self.assertEqual(desc.find(f".//{T}availability").get("status"), "free")
+        distributor = desc.find(f".//{T}distributor/{T}ref")
+        self.assertEqual(
+            (distributor.text, distributor.get("target")),
+            ("Open Siddur Project", "https://opensiddur.org"),
+        )
         self.assertEqual(desc.find(f".//{T}licence").get("target"), a.CC0)
         self.assertIs(source, desc.find(T + "sourceDesc"))
         self.assertEqual(len(source), 0)
@@ -74,6 +81,10 @@ class AuthoringTests(unittest.TestCase):
         self.assertEqual([etree.QName(c).localname for c in bare], ["ptr"])
         self.assertEqual(bare[0].get("target"), "/p/index#bibl")
         scoped = a.source_pointer(source, "/p/index#bibl", scope=("pages", "3", "9"))
+        self.assertEqual(
+            [etree.QName(c).localname for c in scoped], ["ptr", "biblScope"]
+        )
+        self.assertEqual(scoped[0].get("target"), "/p/index#bibl")
         self.assertEqual(
             dict(scoped.find(T + "biblScope").attrib),
             {"unit": "pages", "from": "3", "to": "9"},
