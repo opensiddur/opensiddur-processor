@@ -18,6 +18,7 @@ from opensiddur.importer.scan.authoring import (
     XML,
     apply_corrections,
     element,
+    rubric_note,
     write_documents,
 )
 from opensiddur.importer.util.validation import validate
@@ -126,10 +127,9 @@ def append_sequence(template, units, order, *, lang, expanded=False):
             seen_instructions.add(signature)
             if not expanded and lang not in instruction["witnesses"]:
                 continue
-            note = element(
-                section, "note", type="instruction", facs=instruction["facs"]
+            note = rubric_note(
+                section, instruction["language"], facs=instruction["facs"]
             )
-            note.set(XML + "lang", instruction["language"])
             rubric_words(note, instruction, instruction["language"])
         repeat = item.get("hebrew_only_repeat", False)
         if repeat and "en" in unit["languages"]:

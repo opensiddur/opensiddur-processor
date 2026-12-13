@@ -9,6 +9,7 @@ from opensiddur.importer.scan.authoring import (
     element,
     mixed_words,
     page_break,
+    rubric_note,
     source_pointer,
     tei_document,
 )
@@ -53,8 +54,7 @@ def source_page(parent, page):
 
 
 def rubric(parent, words, correction=None, *, note_type="instruction"):
-    note = element(parent, "note", type=note_type)
-    note.set(HEAD, "en")
+    note = rubric_note(parent, "en", kind=note_type)
     if correction is None:
         mixed_words(note, words)
     else:

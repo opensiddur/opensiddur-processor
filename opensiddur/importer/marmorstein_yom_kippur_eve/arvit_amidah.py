@@ -3,7 +3,13 @@
 import json
 import re
 
-from opensiddur.importer.scan.authoring import XML, append_words, element
+from opensiddur.importer.scan.authoring import (
+    ROLE,
+    XML,
+    append_words,
+    element,
+    rubric_note,
+)
 
 from .evening import MAARIV, _condition, _evening_words
 from .minchah import PREFIX, _cite, _cross_reference, _module, _ScanStream
@@ -43,8 +49,7 @@ def resolved_data(source):
 def _open(parent, feature, ident, source_label, lang):
     marker = _condition(parent, ident, feature)
     if source_label:
-        note = element(marker, "note", type="instruction")
-        note.set(XML + "lang", lang)
+        note = rubric_note(marker, lang)
         _evening_words(note, source_label, lang)
         marker.insert(0, note)
 
@@ -61,12 +66,11 @@ def _write_piece(root, parent, piece, stream, ident, lang):
     target = parent
     subtype = piece.get("type")
     if subtype in ("instruction", "role"):
-        target = element(
-            target, "note", type="description" if subtype == "role" else "instruction"
-        )
-        target.set(XML + "lang", lang)
         if subtype == "role":
-            target.set("corresp", "urn:x-opensiddur:instruction:role/" + piece["role"])
+            target = rubric_note(target, lang, kind="description")
+            target.set("corresp", ROLE + piece["role"])
+        else:
+            target = rubric_note(target, lang)
     elif subtype == "variant":
         target = element(target, "seg", type="variant")
     if piece.get("expansion"):

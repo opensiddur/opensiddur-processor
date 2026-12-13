@@ -46,7 +46,19 @@ def append_instruction(parent, clauses, *, expanded=False):
                     )
                 element(parent, "j:transclude", type="external", **reference)
         else:
-            segment = element(instruction(), "seg", type="optional-page-reference")
-            mixed_words(segment, clause["before"])
-            ref = element(segment, "ref", type="page", target=target)
-            ref.tail = clause["after"]
+            page_reference(
+                instruction(), clause["before"], target, clause["after"], mixed_words
+            )
+
+
+def page_reference(parent, before, target, after, writer=mixed_words):
+    """A removable printed page reference, "(page 12)": `before` and `after` around a
+    page ``tei:ref`` to the edition-qualified `target`, in an optional-page-reference seg.
+
+    `writer` writes `before` into the seg.
+    """
+    segment = element(parent, "seg", type="optional-page-reference")
+    writer(segment, before)
+    ref = element(segment, "ref", type="page", target=target)
+    ref.tail = after
+    return segment

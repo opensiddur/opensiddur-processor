@@ -12,6 +12,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.scan.authoring import (
+    ROLE,
     TEI,
     XML,
     J,
@@ -19,6 +20,7 @@ from opensiddur.importer.scan.authoring import (
     declaration,
     element,
     page_break,
+    rubric_note,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -53,15 +55,14 @@ def settings(parent, expressions):
 
 
 def source_note(parent, reading, *, description=False):
-    note = element(
+    note = rubric_note(
         parent,
-        "note",
+        reading["language"],
         reading["text"],
-        type="description" if description or reading.get("role") else "instruction",
+        kind="description" if description or reading.get("role") else "instruction",
     )
-    note.set(XML + "lang", reading["language"])
     if reading.get("role"):
-        note.set("corresp", "urn:x-opensiddur:instruction:role/" + reading["role"])
+        note.set("corresp", ROLE + reading["role"])
     if reading.get("expansion"):
         note.text = None
         choice = element(note, "choice")
@@ -98,7 +99,7 @@ def source_notes(parent, readings, *, description=False):
         )
         roles = {r.get("role") for r in readings}
         if len(roles) == 1 and None not in roles:
-            note.set("corresp", "urn:x-opensiddur:instruction:role/" + roles.pop())
+            note.set("corresp", ROLE + roles.pop())
         for reading in readings:
             temporary = etree.Element(f"{{{TEI}}}div")
             source = source_note(temporary, reading, description=description)

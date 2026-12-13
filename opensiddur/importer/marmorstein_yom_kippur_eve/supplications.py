@@ -2,7 +2,12 @@
 
 import json
 
-from opensiddur.importer.scan.authoring import XML, append_words, element
+from opensiddur.importer.scan.authoring import (
+    XML,
+    append_words,
+    element,
+    role_note,
+)
 
 from .evening import MAARIV, _evening_words
 from .minchah import PREFIX, T, _cross_reference, _module, _ScanStream
@@ -38,13 +43,7 @@ def _role(parent, text, lang):
         "Congregation:": ("congregation", None),
     }
     role, expansion = known[text.removesuffix(".") if lang == "he" else text]
-    note = element(
-        parent,
-        "note",
-        type="description",
-        corresp="urn:x-opensiddur:instruction:role/" + role,
-    )
-    note.set(XML + "lang", lang)
+    note = role_note(parent, role, lang)
     if expansion:
         choice = element(note, "choice")
         element(choice, "abbr", text)

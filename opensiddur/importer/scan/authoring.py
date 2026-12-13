@@ -295,6 +295,27 @@ def source_pointer(source, target, *, scope=None):
     return bibl
 
 
+#: The speaker roles' URNs (specs/SIDDUR_URN_SCHEME.md, "Speaker roles").
+ROLE = "urn:x-opensiddur:instruction:role/"
+
+
+def rubric_note(parent, lang, text=None, *, kind="instruction", **attributes):
+    """A rubric: a ``tei:note`` of type `kind` (instruction or description) in `lang`.
+
+    `text`, when given, is the note's whole text; otherwise the caller writes it.
+    """
+    note = element(parent, "note", text, type=kind, **attributes)
+    note.set(XML + "lang", lang)
+    return note
+
+
+def role_note(parent, role, lang, text=None, **attributes):
+    """A speaker label: a description note whose ``@corresp`` names the `role` URN."""
+    return rubric_note(
+        parent, lang, text, kind="description", corresp=ROLE + role, **attributes
+    )
+
+
 def page_break(
     parent, identifier, scan, *, printed=None, ed=None, xml_id=None, size="medium"
 ):

@@ -36,6 +36,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.scan.authoring import (
+    ROLE,
     TEI,
     XML,
     J,
@@ -45,6 +46,7 @@ from opensiddur.importer.scan.authoring import (
     element,
     normalized_xml,
     page_break,
+    rubric_note,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -54,7 +56,6 @@ from . import BOOK, IDENTIFIER, PROJECTS
 from .modules import compare, header_factory, pretty_lines
 
 BIBLE = "urn:x-opensiddur:text:bible:"
-ROLE = "urn:x-opensiddur:instruction:role/"
 #: Printed speaker labels: the role and the expansion of an abbreviation.
 ROLE_FORMS = {
     "קו״ח": ("reader_and_congregation", "קהל וחזן"),
@@ -105,8 +106,7 @@ class Builder:
         return pb
 
     def note(self, parent, item):
-        note = element(parent, "note", type=item["type"])
-        note.set(XML + "lang", item["language"])
+        note = rubric_note(parent, item["language"], kind=item["type"])
         if item["language"] == "en":
             mixed_english(note, item["note"])
         else:
@@ -116,8 +116,7 @@ class Builder:
     def role(self, parent, item):
         form = item["role"]
         kind, expansion = ROLE_FORMS[form]
-        note = element(parent, "note", type="description")
-        note.set(XML + "lang", "he")
+        note = rubric_note(parent, "he", kind="description")
         self.page(note, item["scan"])
         if kind:
             note.set("corresp", ROLE + kind)
@@ -257,8 +256,7 @@ class Builder:
             chapter_urn = f"{urn}/quotation/{book}/{chapter}"
             if paragraph is not None and aliyot.get(verse):
                 element(paragraph, "milestone", unit="verse")
-                note = element(div, "note", aliyot[verse], type="instruction")
-                note.set(XML + "lang", "he")
+                rubric_note(div, "he", aliyot[verse])
                 paragraph = None
             if paragraph is None:
                 paragraph = element(div, "p")

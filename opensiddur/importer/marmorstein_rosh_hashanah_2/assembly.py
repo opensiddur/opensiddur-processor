@@ -48,6 +48,7 @@ from opensiddur.importer.scan.authoring import (
     element,
     normalized_xml,
     page_break,
+    rubric_note,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -106,13 +107,12 @@ class Spine:
         if self.page is not None and note["scan"] != self.page:
             self.page_break(parent, note["scan"])
         self.page = note["scan"]
-        element(
-            parent, "note", note["text"], type=NOTE_TYPES[note["kind"]]
-        ).attrib.update(
-            {
-                XML + "lang": note["language"],
-                "facs": page_image_url(IDENTIFIER, note["scan"] - 1, size=""),
-            }
+        rubric_note(
+            parent,
+            note["language"],
+            note["text"],
+            kind=NOTE_TYPES[note["kind"]],
+            facs=page_image_url(IDENTIFIER, note["scan"] - 1, size=""),
         )
 
     def explicit_note(self, parent, item):
