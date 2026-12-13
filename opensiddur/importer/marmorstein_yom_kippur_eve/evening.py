@@ -8,6 +8,8 @@ from opensiddur.importer.scan.authoring import (
     conditional,
     element,
     mixed_words,
+    role_note,
+    rubric_note,
 )
 
 from .minchah import (
@@ -103,13 +105,9 @@ def _render_row(root, div, stream, lang, row, paragraph=None):
     scripture = row.get("scripture")
     start_role = fragments[0].get("role")
     if start_role:
-        label = element(
-            paragraph,
-            "note",
-            type="description",
-            corresp="urn:x-opensiddur:instruction:role/" + start_role["identity"],
+        label = role_note(
+            paragraph, start_role["identity"], start_role.get("lang", lang)
         )
-        label.set(XML + "lang", start_role.get("lang", lang))
         mixed_words(label, start_role["label"]) if lang == "en" else append_words(
             label, start_role["label"]
         )
@@ -143,13 +141,7 @@ def _render_row(root, div, stream, lang, row, paragraph=None):
         if subtree is not dest:
             subtree.set(XML + "lang", reading)
         if role:
-            label = element(
-                subtree,
-                "note",
-                type="description",
-                corresp="urn:x-opensiddur:instruction:role/" + role["identity"],
-            )
-            label.set(XML + "lang", role.get("lang", lang))
+            label = role_note(subtree, role["identity"], role.get("lang", lang))
             mixed_words(label, role["label"]) if lang == "en" else append_words(
                 label, role["label"]
             )
@@ -280,8 +272,7 @@ def _module_rows(index, lang, data, section, urn):
                 marker = _condition(parent, condition_id, condition)
                 if row.get("condition_label") and row[lang]:
                     fragment = row[lang][0]
-                    note = element(marker, "note", type="instruction")
-                    note.set(XML + "lang", fragment.get("lang", lang))
+                    note = rubric_note(marker, fragment.get("lang", lang))
                     _words(note, fragment["text"], fragment.get("lang", lang))
                     marker.insert(0, note)
         if not row.get("condition_label"):

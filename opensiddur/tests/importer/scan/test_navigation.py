@@ -2,8 +2,8 @@ import unittest
 
 from lxml import etree
 
-from opensiddur.importer.scan.authoring import TEI, J
-from opensiddur.importer.scan.navigation import append_instruction
+from opensiddur.importer.scan.authoring import TEI, J, append_words
+from opensiddur.importer.scan.navigation import append_instruction, page_reference
 
 
 class NavigationTest(unittest.TestCase):
@@ -19,6 +19,27 @@ class NavigationTest(unittest.TestCase):
             },
             {"text": " Bow afterwards."},
         ]
+
+    def test_a_page_reference_is_a_removable_seg_around_its_ref(self):
+        parent = etree.Element(f"{{{TEI}}}note")
+        segment = page_reference(
+            parent, "(page ", "urn:x-opensiddur:text:sample@project", ")", append_words
+        )
+        self.assertEqual(segment.getparent(), parent)
+        self.assertEqual(segment.get("type"), "optional-page-reference")
+        self.assertEqual(segment.text, "(page ")
+        [ref] = segment
+        self.assertEqual(
+            (ref.get("type"), ref.get("target"), ref.tail),
+            ("page", "urn:x-opensiddur:text:sample@project", ")"),
+        )
+
+    def test_a_page_reference_writes_its_opening_words_with_mixed_words(self):
+        parent = etree.Element(f"{{{TEI}}}note")
+        segment = page_reference(parent, "(see ספר ", "urn:x-opensiddur:text:s@p", ")")
+        self.assertEqual("".join(segment.itertext()), "(see ספר )")
+        self.assertEqual([etree.QName(c).localname for c in segment][-1], "ref")
+        self.assertIn("foreign", [etree.QName(c).localname for c in segment])
 
     def test_documentary_navigation_is_independently_removable(self):
         root = etree.Element("root")

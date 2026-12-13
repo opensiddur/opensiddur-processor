@@ -3,6 +3,7 @@
 import re
 
 from opensiddur.importer.scan.authoring import (
+    ROLE,
     TEI,
     XML,
     append_words,
@@ -10,6 +11,7 @@ from opensiddur.importer.scan.authoring import (
     element,
     mixed_words,
     page_break,
+    rubric_note,
     source_pointer,
     tei_document,
 )
@@ -205,8 +207,7 @@ def _print_instructions(dst, row, lang, stream):
     for piece in pieces:
         marklang = piece["lang"]
         subtype = "description" if row["kind"] == "description" else "instruction"
-        note = element(dst, "note", type=subtype)
-        note.set(XML + "lang", marklang)
+        note = rubric_note(dst, marklang, kind=subtype)
         scope(note, "rubric", PREFIX + row["urn"])
         stream.mark(note, piece["scan"])
         _words(note, piece["text"], marklang)
@@ -219,8 +220,7 @@ def _mark_role(dst, row, lang):
         raise ValueError("Role labels must be resolved source strings")
     if not words:
         return
-    note = element(dst, "note", type="description")
-    note.set(XML + "lang", lang)
+    note = rubric_note(dst, lang, kind="description")
     label, identity = ROLE_NAMES.get(
         words,
         (
@@ -228,7 +228,7 @@ def _mark_role(dst, row, lang):
             "congregation_and_reader" if words.startswith("Congregation") else "reader",
         ),
     )
-    note.set("corresp", "urn:x-opensiddur:instruction:role/" + identity)
+    note.set("corresp", ROLE + identity)
     if lang == "he":
         c = element(note, "choice")
         element(c, "abbr", words)

@@ -2,7 +2,13 @@
 
 import json
 
-from opensiddur.importer.scan.authoring import XML, append_words, element
+from opensiddur.importer.scan.authoring import (
+    XML,
+    append_words,
+    element,
+    role_note,
+    rubric_note,
+)
 from opensiddur.importer.scan.navigation import append_instruction
 
 from . import PROJECTS
@@ -56,13 +62,7 @@ def _description(parent, piece, lang, key):
     label = piece["role"]
     if piece.get("role_gate"):
         _open(parent, "paratext/performance-rubrics", key, None, lang)
-    node = element(
-        parent,
-        "note",
-        type="description",
-        corresp="urn:x-opensiddur:instruction:role/" + role,
-    )
-    node.set(XML + "lang", lang)
+    node = role_note(parent, role, lang)
     if "expansion" in piece:
         choice = element(node, "choice")
         element(choice, "abbr", label)
@@ -135,8 +135,7 @@ def _flow(
             )
         stream.mark(span, piece["scan"])
         if piece.get("cue"):
-            note = element(span, "note", type="instruction")
-            note.set(XML + "lang", piece.get("lang", lang))
+            note = rubric_note(span, piece.get("lang", lang))
             _evening_words(note, piece["text"], lang)
         else:
             _wording(span, piece, lang)

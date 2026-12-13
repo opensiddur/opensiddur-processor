@@ -14,13 +14,16 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import words
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
+    append_words,
     element,
     refuse_changes,
+    rubric_note,
     write_documents,
 )
 from opensiddur.importer.scan.authoring import (
     conditional as shared_conditional,
 )
+from opensiddur.importer.scan.navigation import page_reference
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
@@ -87,9 +90,12 @@ def instruction(parent, item, lang, *, expanded):
     source = item["source"]
     if not expanded and lang not in source["witnesses"]:
         return
-    node = element(parent, "note", type=source.get("type", "instruction"))
-    node.set(XML + "lang", source["language"])
-    node.set("facs", page_image_url(IDENTIFIER, int(source["scan"][1:]) - 1, size=""))
+    node = rubric_note(
+        parent,
+        source["language"],
+        kind=source.get("type", "instruction"),
+        facs=page_image_url(IDENTIFIER, int(source["scan"][1:]) - 1, size=""),
+    )
     text = source["text"]
     navigation = item.get("documentary_navigation")
     if navigation:
@@ -97,12 +103,13 @@ def instruction(parent, item, lang, *, expanded):
         if match is None:
             raise ValueError("Expected exact printed page clause")
         words(node, text[: match.start()], source["language"])
-        segment = element(node, "seg", type="optional-page-reference")
-        segment.text = "(P. " if "P." in match[0] else "(page "
-        reference = element(
-            segment, "ref", type="page", target=navigation["target_by_language"][lang]
+        segment = page_reference(
+            node,
+            "(P. " if "P." in match[0] else "(page ",
+            navigation["target_by_language"][lang],
+            ".)" if "P." in match[0] else ")",
+            append_words,
         )
-        reference.tail = ".)" if "P." in match[0] else ")"
         segment.tail = text[match.end() :]
     else:
         words(node, text, source["language"])

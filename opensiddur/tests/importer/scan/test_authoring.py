@@ -33,6 +33,32 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(scope[0][0].get("name"), "supplied")
             self.assertEqual(scope[0][0][0].get("value"), str(present).lower())
 
+    def test_a_rubric_note_has_its_kind_language_and_text(self):
+        p = self.parent()
+        plain = a.rubric_note(p, "xx")
+        self.assertEqual(plain.tag, f"{{{a.TEI}}}note")
+        self.assertEqual(plain.get("type"), "instruction")
+        self.assertEqual(plain.get(a.XML + "lang"), "xx")
+        self.assertIsNone(plain.text)
+        described = a.rubric_note(
+            p, "yy", "Words.", kind="description", facs="https://example.org/1.jpg"
+        )
+        self.assertEqual(
+            (described.get("type"), described.text, described.get("facs")),
+            ("description", "Words.", "https://example.org/1.jpg"),
+        )
+
+    def test_a_role_note_names_its_role_in_corresp(self):
+        p = self.parent()
+        note = a.role_note(p, "sample_role", "xx", "Label:")
+        self.assertEqual(note.get("type"), "description")
+        self.assertEqual(note.get("corresp"), a.ROLE + "sample_role")
+        self.assertEqual(
+            note.get("corresp"), "urn:x-opensiddur:instruction:role/sample_role"
+        )
+        self.assertIsNone(note.get("ana"))
+        self.assertEqual((note.get(a.XML + "lang"), note.text), ("xx", "Label:"))
+
     def test_a_document_header_credits_codex_and_names_its_urn(self):
         root, source = a.tei_document(
             "xx", "sample-project", "urn:test:text", "A Title", "An edition."

@@ -17,6 +17,7 @@ from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.urn_registry import load_registry, parse_urn
 from opensiddur.importer.heidenheim_1965.header import source_bibl
 from opensiddur.importer.scan.authoring import (
+    ROLE,
     TEI,
     XML,
     J,
@@ -28,6 +29,8 @@ from opensiddur.importer.scan.authoring import (
     mixed_words,
     normalized_xml,
     page_break,
+    role_note,
+    rubric_note,
     source_pointer,
     tei_document,
     write_documents,
@@ -473,11 +476,12 @@ def unit_document(
         if instruction.get("placement") == "condition" and not conditions:
             raise ValueError("A condition rubric requires a condition")
         parent = scope if instruction.get("placement") == "condition" else div
-        note = element(parent, "note", type=instruction.get("type", "instruction"))
+        note = rubric_note(
+            parent, instruction["language"], kind=instruction.get("type", "instruction")
+        )
         if parent is not div:
             parent.remove(note)
             parent.insert(len(parent) - 1, note)
-        note.set(XML + "lang", instruction["language"])
         rubric_words(note, instruction, instruction["language"])
     citations = unit.get("citations", {}).get(lang, [])
     if citations:
@@ -733,9 +737,8 @@ def unit_document(
                 **({"type": "marked"} if segment.get("marked") else {}),
             )
             if segment.get("condition_instruction"):
-                note = element(condition, "note", type="instruction")
                 rubric_language = segment.get("condition_instruction_language", lang)
-                note.set(XML + "lang", rubric_language)
+                note = rubric_note(condition, rubric_language)
                 words(note, segment["condition_instruction"], rubric_language)
             feature_structures(element(condition, "j:all"), segment_conditions)
         fragments = segment["fragments"]
@@ -939,7 +942,7 @@ def unit_document(
                         raise ValueError(
                             f"Unknown speaker expansion: {expansion}"
                         ) from None
-                identity = "urn:x-opensiddur:instruction:role/" + role
+                identity = ROLE + role
                 description = element(
                     paragraph, "note", type="description", corresp=identity
                 )
@@ -1273,8 +1276,7 @@ def unit_document(
                 element(
                     paragraph, "milestone", unit="navigation", corresp=cue["corresp"]
                 )
-            note = element(paragraph, "note", type="instruction")
-            note.set(XML + "lang", lang)
+            note = rubric_note(paragraph, lang)
             element(note, "ref", cue["text"], target=cue["target"] + "@" + project)
             if cue.get("corresp"):
                 element(paragraph, "milestone", unit="navigation")
@@ -1395,13 +1397,7 @@ def expanded_order(parent, order, readings, by_stem):
                     label = ROLE_LABELS[role]
                 except KeyError:
                     raise ValueError(f"Unknown speaker role: {role}") from None
-                element(
-                    content,
-                    "note",
-                    label,
-                    type="description",
-                    corresp="urn:x-opensiddur:instruction:role/" + role,
-                ).set(XML + "lang", "he")
+                role_note(content, role, "he", label)
             for language, rubric in occurrence.get("rubrics", {}).items():
                 for text in rubric if isinstance(rubric, list) else [rubric]:
                     kind = (
@@ -1409,8 +1405,7 @@ def expanded_order(parent, order, readings, by_stem):
                         if isinstance(text, dict)
                         else "description"
                     )
-                    note = element(content, "note", type=kind)
-                    note.set(XML + "lang", language)
+                    note = rubric_note(content, language, kind=kind)
                     rubric_words(note, text, language)
             if occurrence.get("declarations"):
                 declaration(
@@ -1620,8 +1615,7 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                     source_page_break(section, rubric)
                 condition = conditional(section, identifier)
                 if rubric_key:
-                    note = element(condition, "note", type="instruction")
-                    note.set(XML + "lang", rubric["language"])
+                    note = rubric_note(condition, rubric["language"])
                     rubric_words(note, rubric, rubric["language"])
                 feature_structures(element(condition, "j:all"), conditions)
             key = occurrence["heading"]

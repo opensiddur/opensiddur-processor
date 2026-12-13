@@ -32,6 +32,7 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
     unit_document,
 )
 from opensiddur.importer.scan.authoring import (
+    ROLE,
     TEI,
     XML,
     J,
@@ -82,7 +83,6 @@ _PB = f"{{{TEI}}}pb"
 _MILESTONE = f"{{{TEI}}}milestone"
 _NOTE = f"{{{TEI}}}note"
 _BLOCKS = {f"{{{TEI}}}p", f"{{{TEI}}}l"}
-ROLE_PREFIX = "urn:x-opensiddur:instruction:role/"
 
 
 def header_factory():
@@ -243,7 +243,7 @@ def gate_role_notes(root, stem):
     notes = [
         note
         for note in root.find(f"{{{TEI}}}text").iter(_NOTE)
-        if note.get("corresp", "").startswith(ROLE_PREFIX)
+        if note.get("corresp", "").startswith(ROLE)
     ]
     for number, note in enumerate(notes, 1):
         identifier = f"{stem}_source_role_{number}"
@@ -474,7 +474,7 @@ def inline_speakers(root, unit, lang):
                 "stand before more words in the same text"
             )
         note = etree.Element(
-            _NOTE, type="description", corresp=ROLE_PREFIX + speaker_role(speaker)
+            _NOTE, type="description", corresp=ROLE + speaker_role(speaker)
         )
         if speaker.get("resp"):
             note.set("resp", speaker["resp"])
@@ -510,7 +510,7 @@ def role_labels(root, unit, lang):
         note.set(
             "facs", page_image_url(IDENTIFIER, int(label["scan"][1:]) - 1, size="")
         )
-        note.set("corresp", ROLE_PREFIX + label["role"])
+        note.set("corresp", ROLE + label["role"])
         if label["language"] == lang:
             note.text = label["text"]
         else:
