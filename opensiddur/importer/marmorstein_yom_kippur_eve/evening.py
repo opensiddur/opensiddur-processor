@@ -107,7 +107,7 @@ def _render_row(root, div, stream, lang, row, paragraph=None):
             paragraph,
             "note",
             type="description",
-            ana="urn:x-opensiddur:instruction:role/" + start_role["identity"],
+            corresp="urn:x-opensiddur:instruction:role/" + start_role["identity"],
         )
         label.set(XML + "lang", start_role.get("lang", lang))
         mixed_words(label, start_role["label"]) if lang == "en" else append_words(
@@ -147,7 +147,7 @@ def _render_row(root, div, stream, lang, row, paragraph=None):
                 subtree,
                 "note",
                 type="description",
-                ana="urn:x-opensiddur:instruction:role/" + role["identity"],
+                corresp="urn:x-opensiddur:instruction:role/" + role["identity"],
             )
             label.set(XML + "lang", role.get("lang", lang))
             mixed_words(label, role["label"]) if lang == "en" else append_words(

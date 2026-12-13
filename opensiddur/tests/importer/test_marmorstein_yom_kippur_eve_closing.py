@@ -74,6 +74,6 @@ def test_quoted_response_keeps_role_inside_hebrew_column():
     assert p.find(T + "note") is None
     assert quote.get("source") == "urn:x-opensiddur:text:bible:psalms/113/2"
     assert quote[0].tag == T + "note"
-    assert quote[0].get("ana") == "urn:x-opensiddur:instruction:role/congregation"
+    assert quote[0].get("corresp") == "urn:x-opensiddur:instruction:role/congregation"
     assert quote[0].findtext(T + "choice/" + T + "expan") == "קהל"
     assert quote[0].tail.lstrip().startswith("יְהִי שֵׁם")

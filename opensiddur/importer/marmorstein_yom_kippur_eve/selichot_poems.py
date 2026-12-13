@@ -60,7 +60,7 @@ def _description(parent, piece, lang, key):
         parent,
         "note",
         type="description",
-        ana="urn:x-opensiddur:instruction:role/" + role,
+        corresp="urn:x-opensiddur:instruction:role/" + role,
     )
     node.set(XML + "lang", lang)
     if "expansion" in piece:

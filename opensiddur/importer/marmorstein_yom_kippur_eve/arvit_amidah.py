@@ -66,7 +66,7 @@ def _write_piece(root, parent, piece, stream, ident, lang):
         )
         target.set(XML + "lang", lang)
         if subtype == "role":
-            target.set("ana", "urn:x-opensiddur:instruction:role/" + piece["role"])
+            target.set("corresp", "urn:x-opensiddur:instruction:role/" + piece["role"])
     elif subtype == "variant":
         target = element(target, "seg", type="variant")
     if piece.get("expansion"):
