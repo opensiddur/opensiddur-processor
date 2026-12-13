@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from build import build
+from build import build_book as build
 from emit import convert
 
 MARK = "%TYPST-SHIM\n"
@@ -40,6 +40,8 @@ def cfg_from_typography(t) -> dict:
         "hebrew_fonts": [[f.name, f.normal_size] for f in t.fonts["hebrew"].entries],
         "latin_fonts": [[f.name, f.normal_size] for f in t.fonts["latin"].entries],
         "ln_margin": t.line_numbers.margin.value,
+        "toc_enabled": t.table_of_contents.enabled,
+        "toc_depth": t.table_of_contents.depth,
         "il_line_numbers": t.parallel.interleaved.line_numbers.value,
         "il_indent_em": _em(t.parallel.interleaved.translation_indent),
         "il_spacing_em": _em(t.parallel.interleaved.spacing),
@@ -125,8 +127,10 @@ _real_run = subprocess.run
 def fake_run(args, *a, cwd=None, **kw):
     if not args or args[0] not in ("lualatex", "bibtex", "biber"):
         return _real_run(args, *a, cwd=cwd, **kw)
+    empty = "" if (kw.get("text") or kw.get("encoding")) else b""
+    done = SimpleNamespace(returncode=0, stdout=empty, stderr=empty)
     if args[0] != "lualatex":
-        return SimpleNamespace(returncode=0, stdout="", stderr="")
+        return done
     tex = Path(cwd or ".") / args[-1]
     if not tex.suffix:
         tex = tex.with_suffix(".tex")
@@ -135,7 +139,7 @@ def fake_run(args, *a, cwd=None, **kw):
         raise NotPortable("the test writes or edits TeX itself")
     pdf = tex.with_suffix(".pdf")
     if pdf.exists() and pdf.stat().st_mtime >= tex.stat().st_mtime:
-        return SimpleNamespace(returncode=0, stdout="", stderr="")  # later "passes"
+        return done  # later "passes"
     if "\\begin{document}" in src or "\\documentclass" in src:
         raise NotPortable("the test splices its own TeX into the stylesheet's output")
     try:
@@ -153,7 +157,7 @@ def fake_run(args, *a, cwd=None, **kw):
         build(
             units, {"title": meta["title"], **job["cfg"]}, Path(tmp) / "work", str(pdf)
         )
-    return SimpleNamespace(returncode=0, stdout="", stderr="")
+    return done
 
 
 class NotPortable(Exception):

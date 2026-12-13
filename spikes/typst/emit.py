@@ -8,6 +8,7 @@ measuring instrument, not a renderer design.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 
@@ -163,6 +164,15 @@ class Emitter:
                 if read is not None and written is not None:
                     return f"#emph[{self.inline(read, lang)}]; ({self.inline(written, lang)})"
                 return self.inline(el, lang)
+            if name == "anchor" and el.get("type") == "page-label":
+                # A page reference's destination; the build maps labels to pages.
+                return f"#anchor-label({sstr(el.get('n', ''))});" + self.inline(
+                    el, lang
+                )
+            if name == "ref" and el.get("type") == "page":
+                return f"#page-ref({sstr(el.get('target', ''))});"
+            if name == "ref" and el.get(q(P, "local-target")):
+                return f"#ref-link({sstr(el.get(q(P, 'local-target')))})[{self.inline(el, lang)}];"
             if name in ("anchor", "pb", "fs"):
                 return ""
             if name in ("p", "ab", "l", "lg"):
@@ -173,7 +183,8 @@ class Emitter:
                 key = "section-alt" if self.side == "R" else "section"
                 self.item_heads[key] = text
                 self.head_list.append((self.side, min(level, 6), text))
-                return f"#sidehead({lit(self.side)}, {min(level, 6)}, [{self.inline(el, lang)}]); "
+                bm = f"#bm({min(level, 6)}, {sstr(text)});" if self.side == "L" else ""
+                return f"{bm}#sidehead({lit(self.side)}, {min(level, 6)}, [{self.inline(el, lang)}]); "
             return self.inline(el, lang)
         if tag.namespace == J:
             if name in ("conditional",):
@@ -212,7 +223,13 @@ class Emitter:
                 self.units.append(
                     Unit(
                         "head",
-                        f"#heading(level: {min(level, 6)})[{esc(text)}]\n",
+                        "".join(
+                            f"#anchor-label({sstr(a.get('n', ''))});"
+                            for a in child.iter(q(TEI, "anchor"))
+                            if a.get("type") == "page-label"
+                        )
+                        + f"#bm({min(level, 6)}, {sstr(text)});"
+                        + f"#heading(level: {min(level, 6)})[{esc(text)}]\n",
                         {level: text},
                     )
                 )
@@ -338,8 +355,19 @@ class Emitter:
         )
 
 
+def sstr(v: str) -> str:
+    """A Typst string literal."""
+    return json.dumps(v, ensure_ascii=False)
+
+
 def convert(path: str) -> tuple[list[Unit], dict]:
+    from opensiddur.exporter.cli_common import prepare_compiled_tree
+
     root = etree.parse(path).getroot()
+    # As every output stage does first: page references become labels, and so on. A tree
+    # whose references are labels already (the stylesheet tests write them) is left as it is.
+    if not root.xpath("//tei:anchor[@type='page-label']", namespaces={"tei": TEI}):
+        prepare_compiled_tree(root)
     em = Emitter()
     title = root.find(f".//{{{TEI}}}titleStmt/{{{TEI}}}title")
     body = root.find(f".//{{{TEI}}}text")

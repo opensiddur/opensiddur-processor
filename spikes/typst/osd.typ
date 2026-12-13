@@ -72,6 +72,45 @@
   grid(columns: (1fr, auto, 1fr), column-gutter: 1em, align: (left, center, right),
     slot(side.at("left", default: none)), slot(side.at("center", default: none)), slot(side.at("right", default: none)))
 }
+// Page references and links. A label's page comes from this document when the label is in
+// it, otherwise from the map the build made of the whole book (`labels`: label -> page).
+// Links point at "osd-label:<label>"; the build turns them into named destinations.
+#let labels-map = get("labels", (:))
+#let anchor-label(l) = context [#metadata((l, pageno(), here().page(), here().position().y.pt()))<osd-anchor>]
+#let page-ref(l) = context {
+  let found = query(<osd-anchor>).filter(m => m.value.at(0) == l)
+  let n = if found.len() > 0 { found.first().value.at(1) } else { labels-map.at(l, default: none) }
+  // Digits in reading order even inside a Hebrew rubric.
+  link("osd-label:" + l, en-i(if n == none { "??" } else { str(n) }))
+}
+#let ref-link(l, body) = link("osd-label:" + l, body)
+// A bookmark: the build makes the PDF outline of the whole book from these.
+#let bm(level, t) = context [#metadata((level, t, here().page(), here().position().y.pt(), pageno()))<osd-bm>]
+// The table of contents, from the build's list of the book's headings (`toc`: level, title,
+// page, bookmark number). It is set as its own front-matter document, so its length moves
+// no page of the book. Each line runs left to right: title, leaders, page number.
+#let osd-toc() = {
+  let depth = get("toc_depth", 4)
+  // Set outside the lines' blocks: a block takes its direction from where it is made.
+  set text(dir: ltr)
+  set align(left)
+  align(center, text(weight: "bold", size: 1.44em, en-i[Contents]))
+  v(1em)
+  for (lv, t, pg, n) in get("toc", ()) {
+    if lv > depth { continue }
+    link("osd-label:osd-bm-" + str(n), block(below: 0.4em, {
+      set text(dir: ltr, font: latin + hebrew)
+      set par(justify: false)
+      h((lv - 1) * 1.5em)
+      // Left-to-right marks keep a Hebrew title from carrying the leaders and the number
+      // into its right-to-left run.
+      if lv == 1 { strong(t) } else { t }
+      "\u{200E}"
+      box(width: 1fr, repeat(gap: 0.3em)[.])
+      "\u{200E}" + str(pg)
+    }))
+  }
+}
 #let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else [#heading(level: level, body)]
 #let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { str(n) }]
 #let ln-native(n) = if ln-shown(n) { str(n) }

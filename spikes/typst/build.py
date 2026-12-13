@@ -174,7 +174,128 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
             str(work / f"{name}.pdf"),
         ]
     )
+    save_marks(
+        work,
+        root,
+        {**base, "ln-pass": "final", "ln-file": f"{name}-ln.json"},
+        doc,
+        name,
+    )
     return blocks
+
+
+def save_marks(work: Path, root: list, inp: dict, doc: Path, key: str) -> None:
+    """Record where a document's page labels and bookmarks fell: (value, physical page)."""
+    marks = json.loads(
+        run(
+            [
+                "query",
+                *root,
+                *inputs(inp),
+                str(doc),
+                "selector(<osd-anchor>).or(<osd-bm>)",
+                "--field",
+                "value",
+            ]
+        ).stdout
+    )
+    (work / f"{key}-marks.json").write_text(json.dumps(marks, ensure_ascii=False))
+
+
+def finish(out: PdfWriter, page_src: list, work: Path) -> dict:
+    """Make the merged windows one book: named destinations for the page labels, links that
+    point at them, and the PDF outline. Returns the labels' printed page numbers."""
+    from pypdf.generic import (
+        ArrayObject,
+        DictionaryObject,
+        NameObject,
+        NumberObject,
+        TextStringObject,
+    )
+
+    where: dict = {}
+    for idx, src in enumerate(page_src):
+        if src is not None:
+            where[src] = idx
+    labels: dict[str, int] = {}
+    bms: list = []
+    keys = sorted(
+        {k for k, _ in (s for s in page_src if s is not None)},
+        key=lambda k: min(i for i, s in enumerate(page_src) if s and s[0] == k),
+    )
+    for key in keys:
+        f = work / f"{key}-marks.json"
+        if not f.exists():
+            continue
+        for m in json.loads(f.read_text()):
+            idx = where.get((key, m[2]))
+            if idx is None:  # on a page beyond this window's cut
+                continue
+            if isinstance(m[0], str):
+                if m[0] not in labels:
+                    labels[m[0]] = m[1]
+                    h = float(out.pages[idx].mediabox.height)
+                    dest = ArrayObject(
+                        [
+                            out.pages[idx].indirect_reference,
+                            NameObject("/XYZ"),
+                            NumberObject(0),
+                            NumberObject(round(h - m[3])),
+                            NumberObject(0),
+                        ]
+                    )
+                    out.add_named_destination_array(TextStringObject(m[0]), dest)
+            else:
+                bms.append((idx, m[3], m[0], m[1], m[4]))
+    link_labels(out)
+    parents: dict[int, object] = {}
+    toc = []
+    for n, (idx, y, level, text, folio) in enumerate(
+        sorted(bms, key=lambda b: (b[0], b[1]))
+    ):
+        parent = next(
+            (parents[lv] for lv in range(level - 1, 0, -1) if lv in parents), None
+        )
+        parents[level] = out.add_outline_item(text, idx, parent=parent)
+        for lv in [lv for lv in parents if lv > level]:
+            del parents[lv]
+        # A destination per heading, for the table of contents.
+        h = float(out.pages[idx].mediabox.height)
+        out.add_named_destination_array(
+            TextStringObject(f"osd-bm-{n}"),
+            ArrayObject(
+                [
+                    out.pages[idx].indirect_reference,
+                    NameObject("/XYZ"),
+                    NumberObject(0),
+                    NumberObject(round(h - y + 12)),
+                    NumberObject(0),
+                ]
+            ),
+        )
+        toc.append([level, text, folio, n])
+    out._osd_toc = toc
+    return labels
+
+
+def link_labels(out: PdfWriter) -> None:
+    """Turn the "osd-label:" links on every page into links to named destinations."""
+    from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+
+    for page in out.pages:
+        for a in page.get("/Annots", []) or []:
+            ann = a.get_object()
+            act = ann.get("/A")
+            uri = act.get("/URI") if act is not None else None
+            if uri and str(uri).startswith("osd-label:"):
+                ann[NameObject("/A")] = DictionaryObject(
+                    {
+                        NameObject("/S"): NameObject("/GoTo"),
+                        NameObject("/D"): TextStringObject(
+                            str(uri)[len("osd-label:") :]
+                        ),
+                    }
+                )
 
 
 def page_text(pdf: Path, p: int) -> str:
@@ -183,6 +304,72 @@ def page_text(pdf: Path, p: int) -> str:
         capture_output=True,
         text=True,
     ).stdout
+
+
+def build_book(
+    units: list[Unit],
+    cfg: dict,
+    work: Path,
+    output: str,
+    window: int = 0,
+    lookahead: int = 300,
+) -> dict:
+    """Build, then build again while page references point at labels whose pages a window
+    could not see, or whose pages moved: each pass feeds the last one's map of the book."""
+    refs = any(
+        "#page-ref(" in u.src or any("#page-ref(" in p for p in (u.parts or ()))
+        for u in units
+    )
+    r = build(units, cfg, work, output, window, lookahead)
+    passes = 1
+    while refs and passes < 4 and r["labels"] != cfg.get("labels"):
+        cfg = {**cfg, "labels": r["labels"]}
+        r = build(units, cfg, work, output, window, lookahead)
+        passes += 1
+    r["passes"] = passes
+    if cfg.get("toc_enabled"):
+        add_toc(r["toc"], cfg, work, output)
+        r["pages"] = len(PdfReader(output).pages)
+    return r
+
+
+def add_toc(toc: list, cfg: dict, work: Path, output: str) -> None:
+    """Set the table of contents as its own document and put it in front of the book, padded
+    to an even number of pages so that the book's first page stays a recto. Its pages are
+    numbered in roman, the book's from 1."""
+    doc = work / "toc.typ"
+    doc.write_text('#import "osd.typ": *\n#show: setup\n#osd-toc()\n')
+    tcfg = {
+        **cfg,
+        "toc": toc,
+        "header": {},
+        "footer": {"all": {"center": {"lang": "en", "parts": []}}},
+    }
+    root = ["--root", str(work), "--font-path", "/usr/share/fonts"]
+    run(
+        [
+            "compile",
+            *root,
+            *inputs({"cfg": json.dumps(tcfg, ensure_ascii=False)}),
+            str(doc),
+            str(work / "toc.pdf"),
+        ]
+    )
+    front = PdfReader(work / "toc.pdf")
+    body = PdfReader(output)
+    out = PdfWriter()
+    for pg in front.pages:
+        out.add_page(pg)
+    nfront = len(front.pages)
+    if nfront % 2:
+        out.add_blank_page(*_size(out))
+        nfront += 1
+    out.append(body)
+    link_labels(out)
+    out.set_page_label(0, nfront - 1, style="/r")
+    out.set_page_label(nfront, len(out.pages) - 1, style="/D", start=1)
+    with open(output, "wb") as fh:
+        out.write(fh)
 
 
 def build(
@@ -212,10 +399,15 @@ def build(
         if end == n:
             parts.append((work / f"w{k}.pdf", blank, None))
             break
-        cands = [
+        tops = [
             (i, p)
-            for (i, p, y) in reversed(blocks)
-            if a0 < i <= a0 + window and y < cut_top(cfg) + TOP_SLACK
+            for (i, p, y) in blocks
+            if y < cut_top(cfg) + TOP_SLACK and a0 < i < end
+        ]
+        # The last block that starts a page within the window; failing that, the first after
+        # it (the lookahead), so that blocks that rarely start a page still find a cut.
+        cands = [c for c in reversed(tops) if c[0] <= a0 + window] or [
+            c for c in tops if c[0] > a0 + window
         ]
         for i, p in cands:
             nstate = carry(state, units, a0, i, p, blank)
@@ -248,14 +440,20 @@ def build(
         parts.append((work / f"w{k}.pdf", blank, p - 1))
         a0, state, blocks, k = i, nstate, nblocks, k + 1
     out = PdfWriter()
+    page_src = []
     for f, blank, last in parts:
         r = PdfReader(f)
         for qn in range(blank, last if last is not None else len(r.pages)):
             out.add_page(r.pages[qn])
+            page_src.append((f.stem, qn + 1))
+    labels = finish(out, page_src, work)
+    toc = out._osd_toc
     out.write(output)
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
     return {
         "units": n,
+        "labels": labels,
+        "toc": toc,
         "windows": k + 1,
         "retries": retries,
         "pages": len(out.pages),
@@ -288,7 +486,7 @@ def main() -> None:
         cfg.update(json.loads(Path(a.cfg).read_text()))
     work = Path(a.work or (Path(a.output).with_suffix("").as_posix() + "-work"))
     print(f"converted {len(units)} units in {time.time() - t0:.1f}s", flush=True)
-    r = build(units, cfg, work, a.output, a.window, a.lookahead)
+    r = build_book(units, cfg, work, a.output, a.window, a.lookahead)
     print(
         f"{r['units']} units, {r['windows']} windows, {r['retries']} seam retries, "
         f"{r['pages']} pages, {r['seconds']}s, peak {r['peak_mb']} MB per typst run"
@@ -326,12 +524,14 @@ def build_facing(
         segs[-1][1].append((i, u))
     state = {"page": 1, "fn": 0, "carry": {}}
     out = PdfWriter()
+    page_src: list = []
     for k, (f, seg) in enumerate(segs):
         idx = [i for i, _ in seg]
         sub = [u for _, u in seg]
         if f and state["page"] % 2 == 1:
             # The first text is on a verso, an even page: a recto left over is blank.
             out.add_blank_page(*_size(out))
+            page_src.append(None)
             state["page"] += 1
         base = {
             "cfg": json.dumps(cfg),
@@ -342,10 +542,12 @@ def build_facing(
         doc = write_doc(work, f"s{k}", sub, idx[0], facing=True)
         if not f:
             run(["compile", *root, *inputs(base), str(doc), str(work / f"s{k}.pdf")])
+            save_marks(work, root, base, doc, f"s{k}")
             r = PdfReader(work / f"s{k}.pdf")
             skip = 1 if state["page"] % 2 == 0 else 0  # setup's parity page
-            for pg in r.pages[skip:]:
+            for qn, pg in enumerate(r.pages[skip:], skip + 1):
                 out.add_page(pg)
+                page_src.append((f"s{k}", qn))
             npages = len(r.pages) - skip
         else:
             # A long run is set in windows cut where a spread begins: the packing of a
@@ -383,11 +585,13 @@ def build_facing(
                     else last[1] - 1
                 )
                 for j in range(n):
-                    for r in pdfs:
+                    for side, r in zip("LR", pdfs):
                         if j < len(r.pages):
                             out.add_page(r.pages[j])
+                            page_src.append((f"{name}{side}", j + 1))
                         else:
                             out.add_blank_page(*_size(out))
+                            page_src.append(None)
                 npages += 2 * n
                 if last is None:
                     break
@@ -397,11 +601,15 @@ def build_facing(
                 st = carry(st, units, idx[a], last[0], 2 * n + 1, 0)
                 a = last[0] - idx[0]
         state = carry(state, units, idx[0], idx[-1] + 1, npages + 1, 0)
+    labels = finish(out, page_src, work)
+    toc = out._osd_toc
     with open(output, "wb") as fh:
         out.write(fh)
     rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
     return {
         "units": len(units),
+        "labels": labels,
+        "toc": toc,
         "windows": len(segs),
         "retries": 0,
         "pages": len(out.pages),
@@ -480,6 +688,13 @@ def facing_window(work, name, doc, root, base, cfg):
             {**base, "fside": side, "fn": base.get(f"fn{side}", base["fn"]), **extra}
         )
         run(["compile", *root, *args, str(doc), str(pdf)])
+        save_marks(
+            work,
+            root,
+            {**base, "fside": side, "fn": base.get(f"fn{side}", base["fn"]), **extra},
+            doc,
+            f"{name}{side}",
+        )
         pdfs.append(PdfReader(pdf))
     blocks = json.loads(
         run(
