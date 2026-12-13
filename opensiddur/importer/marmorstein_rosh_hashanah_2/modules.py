@@ -26,6 +26,13 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    apply as apply_canonical_printings,
+)
+from opensiddur.importer.heidenheim_1965.realizations import (
+    prepare_documents,
+    validate_generated,
+)
 from opensiddur.importer.heidenheim_1965.units import ROLE_LABELS, unit_document
 from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.scan import roundtrip
@@ -44,7 +51,7 @@ from opensiddur.importer.scan.authoring import (
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
-from . import BOOK, IDENTIFIER, PROJECTS
+from . import BOOK, EXPANDED, IDENTIFIER, PROJECTS
 
 EDITION = (
     "JLPTEI source witness. Exact review scope and complete-scan acceptance "
@@ -588,6 +595,11 @@ def source_corrections(built, units, corrections):
     return specs
 
 
+def volume():
+    """Day two as a Heidenheim–Marmorstein volume, with its module header."""
+    return Volume(IDENTIFIER, PROJECTS, header_factory(), EXPANDED)
+
+
 def module_document(
     unit,
     lang,
@@ -609,7 +621,7 @@ def module_document(
                 for segment in unit["languages"][lang]
             ],
         }
-    root = unit_document(unit, lang, Volume(IDENTIFIER, PROJECTS, header_factory()))
+    root = unit_document(unit, lang, volume())
     if unit.get("instruction_only"):
         instruction_paragraphs(root, lang)
     printed_variant_notes(root, unit, lang)
@@ -658,7 +670,15 @@ def documents(source, project_directory, batches=BATCHES):
             )
         )
         built = {}
+        # The shared unit pipeline (heidenheim_1965): wording overlays and
+        # canonical printings come from the recipe, as in day one's readings.
+        readings = dict(recipe, units=recipe_units(recipe))
         for unit in recipe_units(recipe):
+            if unit.get("canonical_home"):
+                raise ValueError(
+                    f"{unit['stem']}: day two's modules do not write canonical homes"
+                )
+            prepared, _ = prepare_documents(unit, readings)
             for lang, project in PROJECTS.items():
                 if not unit.get("languages", {}).get(lang):
                     continue
@@ -669,7 +689,7 @@ def documents(source, project_directory, batches=BATCHES):
                 built[f"{project}/{unit['stem']}.xml"] = (
                     path,
                     module_document(
-                        unit,
+                        prepared,
                         lang,
                         role_gates=batch.gate_role_notes,
                         reference_first=batch.notes_after_reference,
@@ -684,7 +704,10 @@ def documents(source, project_directory, batches=BATCHES):
                 built, recipe_units(recipe), recipe.get("source_corrections", [])
             ),
         )
-        for path, root in built.values():
+        generated = list(built.values())
+        apply_canonical_printings(generated, readings, volume())
+        validate_generated(generated, readings, volume())
+        for path, root in generated:
             yield batch, path, root
 
 

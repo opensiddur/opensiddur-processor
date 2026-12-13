@@ -526,6 +526,58 @@ class UnicodeTests(unittest.TestCase):
         self.assertIn(unicodedata.normalize("NFKD", unnormalized), written)
 
 
+class SharedPipelineTests(unittest.TestCase):
+    """Day two's modules run the shared unit pipeline, as day one's units do."""
+
+    def build(self, recipe):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        batch = Batch("invented_s10_s11")
+        path = source / "batches" / batch.directory / "production_recipe.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps(recipe), encoding="utf-8")
+        return list(documents(source, Path(directory.name) / "projects", [batch]))
+
+    def test_a_wording_overlay_gives_each_printing_its_option(self):
+        first = "urn:x-opensiddur:condition:prayer:invented/printing/first"
+        second = "urn:x-opensiddur:condition:prayer:invented/printing/second"
+        recipe = {
+            "units": [unit(part(1, "a", "אב גד"))],
+            "wording_variants": [
+                {
+                    "id": "invented_printings",
+                    "host": "invented",
+                    "lang": "he",
+                    "identity": URN + "/a",
+                    "printed": "אב גד",
+                    "readings": [
+                        {"text": "אב גד", "corresp": first},
+                        {"text": "אב דג", "corresp": second},
+                    ],
+                }
+            ],
+        }
+        [(_, _, root)] = self.build(recipe)
+        options = root.findall(".//j:option", NS)
+        self.assertEqual([o.get("corresp") for o in options], [first, second])
+        self.assertEqual(
+            ["".join(o.itertext()).strip() for o in options], ["אב גד", "אב דג"]
+        )
+
+    def test_without_overlays_the_unit_is_rendered_as_before(self):
+        recipe = {"units": [unit(part(1, "a", "אב גד"))]}
+        [(_, _, root)] = self.build(recipe)
+        self.assertEqual(root.findall(".//j:option", NS), [])
+        expected = module_document(unit(part(1, "a", "אב גד")), "he")
+        self.assertEqual(normalized_xml(root), normalized_xml(expected))
+
+    def test_a_canonical_home_is_refused(self):
+        recipe = {"units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]}
+        with self.assertRaisesRegex(ValueError, "do not write canonical homes"):
+            self.build(recipe)
+
+
 class CheckTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
