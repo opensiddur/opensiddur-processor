@@ -180,11 +180,14 @@
 #let interleave(l, r) = {
   let num = if ln-pass == "final" { ln-native } else { none }
   let both = get("il_line_numbers", "primary") == "both"
-  let ind = get("il_indent_em", 1) * 1em
-  { set par.line(numbering: num, number-margin: left); block(below: get("il_spacing_em", 0.25) * 1em, l) }
+  // The indent is in the body's em, not the smaller translation's.
+  let ind = get("il_indent_em", 1) * base
+  // Not wrapped in a block: a block made in a right-to-left context sets its lines short.
+  { set par.line(numbering: num, number-margin: left); l }
+  v(get("il_spacing_em", 0.25) * 1em)
   { set par.line(numbering: if both { num } else { none }, number-margin: left)
     set text(size: 0.913em)
-    block(pad(left: ind, right: ind, r)) }
+    pad(left: ind, right: ind, r) }
 }
 #let pair-cols(l, r) = context {
   let w = colw
@@ -198,6 +201,7 @@
 #let pair-sticky(l, r) = block(sticky: true, pair(l, r))
 #let full(body) = body
 #let vno(n) = [#super(en-i[#n])#h(0.15em)]
+#let chmark(n) = [#metadata(n)<osd-chapter>]
 #let chno(n) = text(size: 1.2em, weight: "bold", en-i[#n]) + h(0.2em)
 #let aliyah(t) = [*\[#t\]*#h(0.2em)]
 #let rubric(t) = text(weight: "bold", t)

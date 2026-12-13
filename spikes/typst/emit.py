@@ -113,7 +113,14 @@ class Emitter:
                 if unit == "verse":
                     return f"#vno({lit(n)});"
                 if unit == "chapter":
-                    return f"#chno({lit(n)});"
+                    # As the stylesheet does: a chapter number is printed inside a Bible
+                    # book; elsewhere a heading names the section, and only the running
+                    # heads' mark is kept.
+                    if any(
+                        a.get("type") == "book" for a in el.iterancestors(q(TEI, "div"))
+                    ):
+                        return f"#chno({lit(n)});"
+                    return f"#chmark({lit(n)});"
                 if unit.split(".")[0] in SHOWN_MILESTONES and n:
                     return f"#aliyah[{esc(n)}];"
                 return ""
@@ -173,7 +180,9 @@ class Emitter:
                 return f"#page-ref({sstr(el.get('target', ''))});"
             if name == "ref" and el.get(q(P, "local-target")):
                 return f"#ref-link({sstr(el.get(q(P, 'local-target')))})[{self.inline(el, lang)}];"
-            if name in ("anchor", "pb", "fs"):
+            if name == "anchor":
+                return self.inline(el, lang)  # a note may hang on it
+            if name in ("pb", "fs"):
                 return ""
             if name in ("p", "ab", "l", "lg"):
                 return self.inline(el, lang) + " #parbreak(); "
@@ -329,15 +338,23 @@ class Emitter:
         right = self.item(other[0]) if other else ""
         self.side = "L"
         heads = dict(self.item_heads)
-        empty = lambda s: not re.sub(r"#(he|en)\[\]", "", s).strip()  # noqa: E731
+        # A side with only notes (on an anchor) sets no text: it has nothing to face.
+        empty = lambda s: (
+            not re.sub(r"#(he|en)\[\]", "", strip_calls(s, "#footnote[")).strip()
+        )  # noqa: E731
         if empty(left) and empty(right):
             return
         if empty(left) or empty(right):
             # A passage with no counterpart is set across the page (#194).
+            text, other = (left, right) if not empty(left) else (right, left)
+            # Its notes are set once, with the passage.
+            notes = "".join(calls(other, "#footnote["))
+            if notes:
+                text = text[: text.rindex("]")] + notes + "]"
             self.units.append(
                 Unit(
                     "full",
-                    (left if not empty(left) else right) + "\n",
+                    text + "\n",
                     heads,
                     notes=self.notes - before,
                 )
@@ -353,6 +370,34 @@ class Emitter:
                 hl=list(self.head_list),
             )
         )
+
+
+def calls(src: str, head: str) -> list[str]:
+    """Every ``head...]`` call in ``src`` (with its label, if one follows), brackets matched."""
+    out, i = [], src.find(head)
+    while i >= 0:
+        depth, j = 0, i + len(head) - 1
+        while j < len(src):
+            if src[j] == "\\":
+                j += 2
+                continue
+            depth += {"[": 1, "]": -1}.get(src[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        end = j + 1
+        m = re.match(r"<[\w-]+>|;", src[end:])
+        if m:
+            end += m.end()
+        out.append(src[i:end])
+        i = src.find(head, end)
+    return out
+
+
+def strip_calls(src: str, head: str) -> str:
+    for c in calls(src, head):
+        src = src.replace(c, "", 1)
+    return src
 
 
 def sstr(v: str) -> str:
