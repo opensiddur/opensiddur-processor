@@ -795,6 +795,18 @@ class SharedPipelineTests(unittest.TestCase):
         ]
         self.assertEqual(option.findtext(".//t:sic", namespaces=NS), "וך")
         self.assertEqual(option.findtext(".//t:corr", namespaces=NS), "וי")
+        # The printed wording is untouched, and the printing's page break,
+        # applied after the correction, is still in the appendix wording.
+        [main] = [
+            o
+            for o in files["invented_words"].iter("{%s}option" % NS["j"])
+            if o.get("corresp") != appendix
+        ]
+        self.assertIsNone(main.find(".//t:sic", NS))
+        self.assertEqual(
+            [pb.get("{%s}id" % NS["xml"]) for pb in option.iter("{%s}pb" % NS["t"])],
+            ["printing_invented_appendix_next"],
+        )
 
     def test_canonical_words_cannot_be_corrected_here(self):
         readings = self.homed()
