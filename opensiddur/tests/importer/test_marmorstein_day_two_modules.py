@@ -1035,10 +1035,6 @@ class WriteTests(CheckTests):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def verse(number, *fragments, **fields):
     reference = "urn:x-opensiddur:text:bible:psalms/7/" + number
     return {
@@ -1149,14 +1145,10 @@ class DocumentsTests(unittest.TestCase):
         built = self.build({"units": units_}, later)
         self.assertEqual([path.stem for path, _ in built], ["other"])
 
-    def test_a_shared_publication_urn_must_be_declared(self):
+    def test_two_modules_may_not_publish_one_urn(self):
         with self.assertRaisesRegex(ValueError, "Duplicate generated publication URN"):
             self.build({"units": self.two_units()})
-        units_ = self.two_units()
-        units_[1]["publication_urn_shared_with"] = "invented"
-        self.assertEqual(len(self.build({"units": units_})), 2)
-        # The declaration covers that pair only.
-        third = unit(part(1, "c", "הו"))
-        third["stem"] = "third"
-        with self.assertRaisesRegex(ValueError, "Duplicate generated publication URN"):
-            self.build({"units": [*units_, third]})
+
+
+if __name__ == "__main__":
+    unittest.main()

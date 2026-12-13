@@ -178,10 +178,7 @@ joined chapters. Their encoding uses these opt-in keys of the shared renderer
 - a segment's `continuous_source: true`: one source span across its fragments and
   the page breaks between them (a verse that runs over a page);
 - an optional span's `marked_variant_id`: a printed variant with its own identity,
-  scoped by its one feature structure;
-- a unit's `publication_urn_shared_with`: the one other unit whose module publishes
-  the same URN (`amidah_vattitten_lanu_hashem` and `musaf_repetition_vattitten_lanu`),
-  a known duplicate the shared validation otherwise refuses.
+  scoped by its one feature structure.
 
 A verse range is a segment per verse (`corresp` and `source` the verse), with
 `map_root` where the division's correspondence differs from the default; prayer

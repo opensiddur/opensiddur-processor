@@ -217,8 +217,8 @@ than silently changing the transcription.
 
 ## Implemented opening installment
 
-The source-bound recipes generate 47 prayer modules with 87 Hebrew/English
-witnesses. Documentary `second_night.xml` keeps the Hebrew-only entrance before
+The 47 evening excerpt units in `readings.json` (the `modules` stage) generate
+87 Hebrew/English witnesses. Documentary `second_night.xml` keeps the Hebrew-only entrance before
 the shared `maariv_service.xml` boundary, so the English evening heading cannot
 float above the entrance. Each language preserves its own printed roles.
 

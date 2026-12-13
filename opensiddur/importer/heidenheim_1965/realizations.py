@@ -1010,21 +1010,13 @@ def validate_generated(documents, readings, volume):
             e.get("corresp") in canonical for e in root.iter(T + "div")
         ):
             raise ValueError("Canonical context duplicates a canonical identity")
-    # Opt-in: a unit's ``publication_urn_shared_with`` names the one other unit
-    # whose module publishes the same URN in the same project, a known duplicate
-    # kept until one of them is renamed.
-    shared = {
-        frozenset((u["stem"], u["publication_urn_shared_with"]))
-        for u in readings["units"]
-        if u.get("publication_urn_shared_with")
-    }
     publishers = {}
     for path, root in documents:
         for e in root.findall(".//" + T + "publicationStmt/" + T + "idno"):
             if e.get("type") == "urn" and e.text:
                 publishers.setdefault((path.parent.name, e.text), []).append(path.stem)
     for (project, _), stems in publishers.items():
-        if len(stems) > 1 and not (len(stems) == 2 and frozenset(stems) in shared):
+        if len(stems) > 1:
             raise ValueError("Duplicate generated publication URN in " + project)
     for project, roots in by_project.items():
         if project.endswith("-he") or project.endswith("-en"):
