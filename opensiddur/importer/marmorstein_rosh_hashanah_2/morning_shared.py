@@ -19,10 +19,14 @@ from opensiddur.importer.scan.authoring import (
     XML,
     J,
     apply_corrections,
+    conditional,
     element,
+    page_break,
     write_documents,
 )
-from opensiddur.importer.util.internet_archive import page_image_url
+from opensiddur.importer.scan.authoring import (
+    declaration as shared_declaration,
+)
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
@@ -58,38 +62,32 @@ def expressions(features, printing, *, translated=True, barukh_translated=True):
 
 
 def declaration(parent, identifier, values):
-    node = element(parent, "j:declare")
-    node.set(XML + "id", identifier)
-    fs = element(node, "fs", type="opensiddur:variant")
-    for key, value in sorted(values.items()):
-        field = element(fs, "f")
-        field.set("name", key)
-        element(field, "binary", value=str(value).lower())
-    return node
+    """Declare the variant features `values` ({name: bool}), in name order."""
+    return shared_declaration(
+        parent,
+        identifier,
+        [{"type": "opensiddur:variant", "features": dict(sorted(values.items()))}],
+    )
 
 
 def guard(parent, identifier, condition):
-    node = element(parent, "j:conditional")
-    node.set(XML + "id", identifier)
-    fs = element(element(node, "j:all"), "fs", type="opensiddur:variant")
-    field = element(fs, "f")
-    field.set("name", condition)
-    element(field, "binary", value="true")
-    return node
+    variant = {"type": "opensiddur:variant", "features": {condition: True}}
+    return conditional(
+        parent, identifier, [{"operator": "all", "conditions": [variant]}]
+    )
 
 
 def fragments(parent, parts, lang):
     for index, fragment in enumerate(parts):
         if index or fragment.get("scan"):
-            attrs = {
-                "ed": "1965",
-                "facs": page_image_url(
-                    IDENTIFIER, int(fragment["scan"][1:]) - 1, size=""
-                ),
-            }
-            if fragment.get("printed_page") is not None:
-                attrs["n"] = fragment["printed_page"]
-            element(parent, "pb", **attrs)
+            page_break(
+                parent,
+                IDENTIFIER,
+                int(fragment["scan"][1:]),
+                printed=fragment.get("printed_page"),
+                ed="1965",
+                size="",
+            )
         words(parent, fragment["text"], lang)
         if index + 1 < len(parts) and not fragment.get("join_next"):
             if len(parent):
@@ -311,14 +309,13 @@ def shared_documents(recipe, units):
                         div.remove(caption)
                     caption = etree.Element(T + "p")
                     page = parts[0]["fragments"][0]
-                    element(
+                    page_break(
                         caption,
-                        "pb",
+                        IDENTIFIER,
+                        int(page["scan"][1:]),
+                        printed=page["printed_page"],
                         ed="1965",
-                        n=page["printed_page"],
-                        facs=page_image_url(
-                            IDENTIFIER, int(page["scan"][1:]) - 1, size=""
-                        ),
+                        size="",
                     )
                     for reading in unit.get("instructions", []):
                         if lang in reading.get("witnesses", []):
@@ -340,14 +337,13 @@ def shared_documents(recipe, units):
                             option.append(deepcopy(night_page))
                         else:
                             page = parts[0]["fragments"][0]
-                            element(
+                            page_break(
                                 option,
-                                "pb",
+                                IDENTIFIER,
+                                int(page["scan"][1:]),
+                                printed=page["printed_page"],
                                 ed="1965",
-                                n=page["printed_page"],
-                                facs=page_image_url(
-                                    IDENTIFIER, int(page["scan"][1:]) - 1, size=""
-                                ),
+                                size="",
                             )
                     caption.insert(0, choice)
             # New English witnesses must not fill the night edition's gaps.

@@ -17,6 +17,7 @@ from opensiddur.importer.scan.authoring import (
     apply_corrections,
     conditional_scope,
     element,
+    page_break,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -42,12 +43,12 @@ def append_content(parent, content):
             page = part["page_break"]
             if not isinstance(page["scan_page"], int) or page["scan_page"] < 1:
                 raise ValueError("Page-break scan page must be positive")
-            element(
+            page_break(
                 parent,
-                "pb",
+                IDENTIFIER,
+                page["scan_page"],
+                printed=page["printed_page"],
                 ed="1965",
-                n=page["printed_page"],
-                facs=page_image_url(IDENTIFIER, page["scan_page"] - 1),
             )
             last_page = page["scan_page"]
         else:
@@ -215,12 +216,12 @@ def prayer_document(unit, lang, witness):
     text = root.find(f"{{{TEI}}}text")
     text.clear()
     div = element(element(text, "body"), "div", corresp=unit["urn"])
-    element(
+    page_break(
         div,
-        "pb",
+        IDENTIFIER,
+        witness["scan_page"],
+        printed=witness["printed_page"],
         ed="1965",
-        n=witness["printed_page"],
-        facs=page_image_url(IDENTIFIER, witness["scan_page"] - 1),
     )
     paragraph = None
     seen_parts = set()
@@ -271,12 +272,12 @@ def excerpt_document(unit, lang, witness):
         text = root.find(f"{{{TEI}}}text")
         text.clear()
         div = element(element(text, "body"), "div", corresp=unit["urn"])
-        element(
+        page_break(
             div,
-            "pb",
+            IDENTIFIER,
+            witness["scan_page"],
+            printed=witness["printed_page"],
             ed="1965",
-            n=witness["printed_page"],
-            facs=page_image_url(IDENTIFIER, witness["scan_page"] - 1),
         )
         current_page = witness["scan_page"]
         for content in witness["paragraphs"]:
@@ -322,12 +323,12 @@ def excerpt_document(unit, lang, witness):
         else {"corresp": unit["urn"]}
     )
     div = element(element(text, "body"), "div", **attributes)
-    element(
+    page_break(
         div,
-        "pb",
+        IDENTIFIER,
+        witness["scan_page"],
+        printed=witness["printed_page"],
         ed="1965",
-        n=witness["printed_page"],
-        facs=page_image_url(IDENTIFIER, witness["scan_page"] - 1),
     )
     paragraph = element(div, "p")
     # The verse is complete; the chapter is not. Only the exact verse supplies a

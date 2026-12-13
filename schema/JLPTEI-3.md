@@ -615,6 +615,10 @@ not overload `@corresp`, which is reserved for alignment:
 <tei:pb n="3v" ed="1822" facs="https://www.hebrewbooks.org/pdfpager.aspx?req=4909&amp;pgnum=6"/>
 ```
 
+Every page break marks a new page. A page with no printed designation (an unnumbered leaf) has
+no `@n`, and its `@facs` marks the new scan; `@n` is never blank. Schematron enforces both: a
+`tei:pb` needs a non-blank `@n` or `@facs`, and an `@n` it has must not be empty.
+
 An output stage can set a link to the scan at each page break (`typography.markers.scan_links`).
 Where an edition prints one text in several places, `@ed` names which printing each break belongs
 to, after the edition (see `specs/SIDDUR_URN_SCHEME.md`), and only the breaks of the printing a

@@ -11,7 +11,16 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.scan.authoring import TEI, XML, J, element, write_documents
+from opensiddur.importer.scan.authoring import (
+    TEI,
+    XML,
+    J,
+    conditional,
+    declaration,
+    element,
+    page_break,
+    write_documents,
+)
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
@@ -155,8 +164,7 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
             )
             if not len(temporary):
                 continue
-            scope = element(parent, "j:conditional")
-            scope.set(XML + "id", item["id"])
+            scope = conditional(parent, item["id"])
             rubrics = list(
                 readings_for({"readings": item.get("rubrics", {})}, lang, expanded)
             )
@@ -181,9 +189,7 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
             )
             if not len(temporary):
                 continue
-            scope = element(parent, "j:declare")
-            scope.set(XML + "id", item["id"])
-            settings(scope, item["expressions"])
+            settings(declaration(parent, item["id"], []), item["expressions"])
             parent.extend(temporary)
             element(parent, "j:endDeclare", target="#" + item["id"])
         elif kind == "section":
@@ -194,12 +200,12 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
             div.set(XML + "id", item["id"])
             page = item.get("source_pages", {}).get(lang) if not expanded else None
             if page:
-                element(
+                page_break(
                     div,
-                    "pb",
+                    IDENTIFIER,
+                    page["scan_page"],
+                    printed=page["printed_page"],
                     ed="1965",
-                    n=page["printed_page"],
-                    facs=page_image_url(IDENTIFIER, page["scan_page"] - 1),
                 )
             headings = (
                 item.get("expanded_headings", item["headings"]).items()
@@ -282,12 +288,9 @@ def sequence_document(
         corresp=EXPANDED_URN if expanded else documentary_urn,
     )
     if expanded:
-        gate = element(div, "j:conditional")
-        gate.set(XML + "id", "second_night_selection")
+        gate = conditional(div, "second_night_selection")
         settings(element(gate, "j:all"), recipe["selection"])
-        declaration = element(div, "j:declare")
-        declaration.set(XML + "id", "second_night_settings")
-        settings(declaration, recipe["context"])
+        settings(declaration(div, "second_night_settings", []), recipe["context"])
     render_sequence(div, recipe["sequence"], lang, expanded=expanded, units=units)
     if expanded:
         element(div, "j:endDeclare", target="#second_night_settings")

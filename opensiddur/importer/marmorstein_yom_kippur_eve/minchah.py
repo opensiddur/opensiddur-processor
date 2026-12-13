@@ -7,10 +7,11 @@ from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
     append_words,
+    conditional,
     element,
     mixed_words,
+    page_break,
 )
-from opensiddur.importer.util.internet_archive import page_image_url
 
 from . import IDENTIFIER, PROJECTS
 from .preparation import PREFIX, scope
@@ -195,8 +196,7 @@ class _ScanStream:
         if self.last == n:
             return
         label = self.pages[str(n)]
-        marker = element(parent, "pb", n=label, facs=page_image_url(IDENTIFIER, n - 1))
-        marker.set(XML + "id", f"eve_{self.name}_s{n}")
+        page_break(parent, IDENTIFIER, n, printed=label, xml_id=f"eve_{self.name}_s{n}")
         self.last = n
 
 
@@ -241,11 +241,9 @@ def _mark_role(dst, row, lang):
 
 def _open_condition(div, cond, ident):
     structure, key, value = CONDITIONS[cond]
-    c = element(div, "j:conditional")
-    c.set(XML + "id", ident)
-    field = element(element(c, "fs", type="opensiddur:" + structure), "f")
-    field.set("name", key)
-    element(field, "binary", value="true" if value else "false")
+    conditional(
+        div, ident, [{"type": "opensiddur:" + structure, "features": {key: value}}]
+    )
 
 
 def _cite(root, ref, anchor, label, lang):

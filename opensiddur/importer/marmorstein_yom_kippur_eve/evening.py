@@ -2,7 +2,13 @@
 
 import re
 
-from opensiddur.importer.scan.authoring import XML, append_words, element, mixed_words
+from opensiddur.importer.scan.authoring import (
+    XML,
+    append_words,
+    conditional,
+    element,
+    mixed_words,
+)
 
 from .minchah import (
     EDITOR,
@@ -38,12 +44,11 @@ def _condition(node, identifier, feature):
     parent, name = feature.split("/", 1)
     negate = name.startswith("!")
     name = name.removeprefix("!")
-    opener = element(node, "j:conditional")
-    opener.set(XML + "id", identifier)
-    feature_field = element(element(opener, "fs", type="opensiddur:" + parent), "f")
-    feature_field.set("name", name)
-    element(feature_field, "binary", value="false" if negate else "true")
-    return opener
+    return conditional(
+        node,
+        identifier,
+        [{"type": "opensiddur:" + parent, "features": {name: not negate}}],
+    )
 
 
 # Points and accents on a letter (for the large letters).

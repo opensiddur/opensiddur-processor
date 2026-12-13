@@ -15,9 +15,9 @@ from opensiddur.importer.scan.authoring import (
     append_words,
     conditional_scope,
     element,
+    page_break,
     write_documents,
 )
-from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
@@ -121,7 +121,7 @@ def opening_document(lang, pages, layouts):
     for page in pages:
         # Paratext belongs to the physical volume, including its other-language
         # title pages. Parallel assembly does not supply a counterpart's front.
-        element(front, "pb", facs=page_image_url(IDENTIFIER, page["scan_page"] - 1))
+        page_break(front, IDENTIFIER, page["scan_page"])
         gate = f"eve_front_s{page['scan_page']}"
         conditional_scope(
             front, gate, True, fs_type="opensiddur:paratext", feature="title-page"

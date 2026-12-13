@@ -43,8 +43,11 @@ from opensiddur.importer.scan.authoring import (
     XML,
     J,
     WouldChangeExisting,
+    conditional,
+    declaration,
     element,
     normalized_xml,
+    page_break,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -95,12 +98,8 @@ class Spine:
         element(parent, "j:transclude", **attributes)
 
     def page_break(self, parent, scan):
-        element(
-            parent,
-            "pb",
-            ed="1965",
-            n=self.folios[scan],
-            facs=page_image_url(IDENTIFIER, scan - 1, size=""),
+        page_break(
+            parent, IDENTIFIER, scan, printed=self.folios[scan], ed="1965", size=""
         )
 
     def rubric(self, parent, note):
@@ -173,9 +172,7 @@ class Spine:
                 self.page_break(parent, step["pb"])
                 self.page = step["pb"]
             elif "conditional" in step:
-                conditional = element(parent, "j:conditional")
-                conditional.set(XML + "id", step["conditional"])
-                fragment(conditional, step["condition"])
+                fragment(conditional(parent, step["conditional"]), step["condition"])
             elif "end_conditional" in step:
                 element(
                     parent, "j:endConditional", target="#" + step["end_conditional"]
@@ -204,13 +201,16 @@ class Spine:
             fragment(div, group["head"])
         if group.get("declare"):
             kind, features = group["declare"]
-            declare = element(div, "j:declare")
-            declare.set(XML + "id", group["id"] + "_settings")
-            structure = element(declare, "fs", type="opensiddur:" + kind)
-            for name, value in features.items():
-                feature = element(structure, "f")
-                feature.set("name", name)
-                element(feature, "binary", value="true" if value else "false")
+            declaration(
+                div,
+                group["id"] + "_settings",
+                [
+                    {
+                        "type": "opensiddur:" + kind,
+                        "features": {name: bool(v) for name, v in features.items()},
+                    }
+                ],
+            )
         self.steps(div, group["steps"])
         if group.get("declare"):
             element(div, "j:endDeclare", target="#" + group["id"] + "_settings")

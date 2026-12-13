@@ -44,11 +44,9 @@ class _CrownStream(_ScanStream):
         if self.last != n:
             # This leaf has no printed folio. Do not substitute a scan number.
             from opensiddur.importer.marmorstein_yom_kippur_eve import IDENTIFIER
-            from opensiddur.importer.scan.pages import page_image_url
+            from opensiddur.importer.scan.authoring import page_break
 
-            element(parent, "pb", facs=page_image_url(IDENTIFIER, n - 1)).set(
-                XML + "id", "eve_crown_s216"
-            )
+            page_break(parent, IDENTIFIER, n, xml_id="eve_crown_s216")
             self.last = n
 
 
