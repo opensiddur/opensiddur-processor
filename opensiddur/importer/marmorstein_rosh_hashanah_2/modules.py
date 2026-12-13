@@ -27,6 +27,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.heidenheim_1965.realizations import (
+    caller_declarations,
     prepare_documents,
     validate_generated,
     validate_occurrences,
@@ -662,7 +663,13 @@ def documents(source, project_directory):
         # write (#416).
         raise ValueError("Day two's readings cannot carry canonical_printings yet")
     for unit in readings["units"]:
-        if unit.get("canonical_home"):
+        # Canonical homes, and the pointers and parts that need one, wait until
+        # these modules write homes (#416).
+        segments = [s for ss in unit.get("languages", {}).values() for s in ss]
+        if any(
+            unit.get(k)
+            for k in ("canonical_home", "canonical_whole", "canonical_parts")
+        ) or any(s.get("canonical") or s.get("canonical_end") for s in segments):
             raise ValueError(
                 f"{unit['stem']}: day two's modules do not write canonical homes"
             )
@@ -712,25 +719,31 @@ def documents(source, project_directory):
     stray = unbuilt_callers(readings, source, project_directory, generated)
     if stray:
         raise ValueError(
-            "These files transclude a host of a wording overlay, but no stage of "
-            "the shared pipeline builds them, so nothing declares its printed "
-            "wording there: " + ", ".join(stray)
+            "These committed files transclude a wording overlay's host without "
+            "deciding its options, and no stage of the shared pipeline builds them "
+            "to declare its printed wording: " + ", ".join(stray)
         )
     return generated
 
 
 def unbuilt_callers(readings, source, project_directory, generated):
-    """The committed files of the volume's projects (and the expanded mahzor) that
-    transclude a wording overlay's host or identity, but are written neither by
-    this stage nor by the assembly stage, whose spines declare the printed wording
-    of every host they transclude."""
+    """The committed callers of a wording overlay's host that do not decide its
+    options, among the files neither this stage nor the assembly stage writes.
+
+    The files built here are given their defaults by the shared pipeline; any
+    other committed file of the volume's projects or the expanded mahzor (day
+    one's, a rows-stage or scans 1–81 file, or one kept by hand) must already
+    declare them. A transclusion pinned to another volume's project is not a
+    caller of these hosts.
+    """
     from .assembly import owned_paths
 
     by_stem = {unit["stem"]: unit for unit in readings["units"]}
     targets = set()
     for item in readings.get("wording_variants", []):
         if item.get("kind") != "optional":
-            targets |= {item["identity"], by_stem[item["host"]]["urn"]}
+            host = by_stem[item["host"]]
+            targets |= {item["identity"], host["urn"]}
     if not targets:
         return []
     built = owned_paths(source, project_directory) | {
@@ -738,17 +751,22 @@ def unbuilt_callers(readings, source, project_directory, generated):
     }
     stray = []
     for project in (*PROJECTS.values(), EXPANDED):
-        for path in sorted((project_directory / project).glob("*.xml")):
+        for path in sorted((project_directory / project).rglob("*.xml")):
             if path.resolve() in built:
                 continue
             text = path.read_text(encoding="utf-8")
-            if not any(target in text for target in targets):
+            # Only a file naming the work can call it; the check below decides.
+            if not any(target.rsplit("/", 1)[0] in text for target in targets):
                 continue
             root = etree.fromstring(text.encode("utf-8"))
-            for node in root.iter(f"{{{J}}}transclude"):
-                if node.get("target", "").partition("@")[0] in targets:
-                    stray.append(f"{project}/{path.name}")
-                    break
+            for _, target in caller_declarations(
+                [(path, root)],
+                readings,
+                volume(),
+                insert=False,
+                projects=frozenset(PROJECTS.values()),
+            ):
+                stray.append(f"{path.relative_to(project_directory)} ({target})")
     return stray
 
 
