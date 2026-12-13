@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Electronic books in parts.** `electronic.layout: parts` stores a book's text compressed,
+  in parts of about 5,000 elements, and builds only the parts around the reader's place, at
+  most three at a time. The expanded siddur opens with 17,838 DOM nodes in Chromium instead of
+  1,648,123, in a 20 MB file instead of 77 MB, so that a low-memory tablet can open it (#423).
+  The contents and links come from an outline, and go to parts not yet built. A book in parts
+  needs scripts; `layout: whole`, the default, is the book as before.
 - **Projects PRs check names of God.** The projects validation runs the shared divine-name
   check on every changed project, and fails on a name left unmarked, a marked pronoun, a mark
   on part of a word or a ligature in Hebrew or Aramaic text, with an annotation on the line.

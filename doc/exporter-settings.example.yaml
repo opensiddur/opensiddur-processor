@@ -121,6 +121,10 @@ electronic:
   psalm_titles: printed  # printed: as the edition titles them | uniform: one "Psalm 23" /
                         # "תהלים כג" heading per whole psalm, for a book compiled from
                         # editions that title their psalms differently
+  layout: whole   # whole: every passage in the page; reads without scripts and prints whole |
+                  # parts: the text stored compressed and built on the device as it is read,
+                  # so that a book too large for a low-memory phone or tablet opens (#423).
+                  # Needs scripts: without them only the first part shows.
   scan_viewer: off       # off | full | vertical | horizontal: a link to the scan of a page
                          # (typography.markers.scan_links) opens the scan inside the book --
                          # over the text, beside it or below it -- to zoom and pan, rather
