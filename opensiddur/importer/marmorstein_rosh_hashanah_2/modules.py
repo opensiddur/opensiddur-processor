@@ -73,6 +73,17 @@ EDITION = (
 #:   its notes (day one puts the notes first);
 #: - ``subverse_quotation_scope``: wrap each sub-verse quotation segment in
 #:   seg[@type="quotation"].
+#: Unit-level module features that find their places in a unit's words, so that a
+#: unit with a canonical home (whose words are in the home) cannot use them.
+HOMELESS_FEATURES = (
+    "role_labels",
+    "inline_anchors",
+    "inline_speakers",
+    "draft_embedded_day_labels",
+    "apparatus_note",
+    "instruction_only",
+)
+
 MODULE_CONVENTIONS = (
     "gate_role_notes",
     "notes_after_reference",
@@ -559,6 +570,15 @@ def apparatus_note(root, unit, lang):
     choice.tail = " " + note["text"]
 
 
+def unit_points_at_a_home(unit):
+    """Whether a unit's words are another unit's canonical home (a pointer)."""
+    return bool(unit.get("canonical_whole")) or any(
+        segment.get("canonical")
+        for segments in unit.get("languages", {}).values()
+        for segment in segments
+    )
+
+
 def source_corrections(built, units, corrections):
     """``apply_corrections`` entries for corrections that name a scan, not a file.
 
@@ -578,6 +598,17 @@ def source_corrections(built, units, corrections):
                 for fragment in segment["fragments"]
             )
         ]
+        homed = [
+            unit["stem"]
+            for unit in units
+            if (unit.get("canonical_home") or unit_points_at_a_home(unit))
+            and f"{unit['stem']}.xml" in {f.rsplit("/", 1)[-1] for f in files}
+        ]
+        if homed:
+            raise ValueError(
+                f"Correction on {scan}: {', '.join(homed)} keeps its words in a "
+                "canonical home, which day two cannot correct yet"
+            )
         if len(files) != 1 or files[0] not in built:
             raise ValueError(f"Correction on {scan} must match one module: {files}")
         specs.append(
@@ -664,6 +695,28 @@ def documents(source, project_directory):
     prepares each unit against its readings and checks all its modules together.
     """
     readings = load_readings(source)
+    homes = {}
+    for unit in readings["units"]:
+        if not unit.get("canonical_home"):
+            continue
+        homes[unit["canonical_home"]["file"]] = unit["stem"]
+        # These post-processors find their places in the words, which are in the
+        # home, not in the context module that renders this unit.
+        features = [k for k in HOMELESS_FEATURES if unit.get(k)]
+        if features:
+            raise ValueError(
+                f"{unit['stem']}: a unit with a canonical home cannot use "
+                + ", ".join(features)
+            )
+    for correction in readings.get("corrections", []):
+        stem = correction["file"].rsplit("/", 1)[-1].removesuffix(".xml")
+        if stem in homes or stem in homes.values():
+            # Day one corrects canonical words only through bound corrections,
+            # which check every printing; day two has none yet.
+            raise ValueError(
+                f"Correction {correction.get('id', stem)}: {stem} is a canonical "
+                "home or its context; its words cannot be corrected here"
+            )
     validate_occurrences(readings)
     conventions = {
         name: frozenset(readings.get("module_conventions", {}).get(name, []))
