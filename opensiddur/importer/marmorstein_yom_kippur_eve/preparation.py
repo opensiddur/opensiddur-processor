@@ -1,7 +1,6 @@
 """Build the documentary preparation rites from verified scan readings."""
 
 import re
-from copy import deepcopy
 
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -10,6 +9,8 @@ from opensiddur.importer.scan.authoring import (
     element,
     mixed_words,
     page_break,
+    source_pointer,
+    tei_document,
 )
 
 from . import IDENTIFIER, PROJECTS
@@ -106,27 +107,18 @@ def verses(parent, words, composite):
 
 
 def module_header(root, urn, title, first_page, last_page):
-    module = deepcopy(root)
-    ns = {"t": TEI}
-    title_node = module.find("t:teiHeader//t:titleStmt/t:title", ns)
-    title_node.text = title
-    title_node.set(HEAD, "he")
-    module.find("t:teiHeader//t:editionStmt/t:edition", ns).text = (
+    """A module of the volume's Hebrew project (`root` is its index)."""
+    module, source = tei_document(
+        root.get(XML + "lang"),
+        PROJECTS["he"],
+        urn,
+        title,
         f"Documentary transcription from scans {first_page}–{last_page}. "
-        "Acceptance and review evidence are recorded in sources/marmorstein_yom_kippur_eve/batches/."
+        "Acceptance and review evidence are recorded in "
+        "sources/marmorstein_yom_kippur_eve/batches/.",
+        title_lang="he",
     )
-    module.find("t:teiHeader//t:publicationStmt/t:idno", ns).text = edition(urn)
-    description = module.find("t:teiHeader//t:sourceDesc", ns)
-    description.clear()
-    bibliography = element(description, "bibl")
-    element(bibliography, "ptr", target=SOURCE_BIBL)
-    element(
-        bibliography,
-        "biblScope",
-        unit="scan",
-        **{"from": str(first_page), "to": str(last_page)},
-    )
-    module.remove(module.find("t:text", ns))
+    source_pointer(source, SOURCE_BIBL, scope=("scan", str(first_page), str(last_page)))
     division = element(element(element(module, "text"), "body"), "div", corresp=urn)
     return module, division
 

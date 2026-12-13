@@ -4,18 +4,17 @@ import argparse
 import json
 from pathlib import Path
 
-from lxml import etree
-
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.validate_names import load_spellings, respell, respell_urns
+from opensiddur.importer.heidenheim_1965.header import source_bibl
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
-    J,
     append_words,
     conditional_scope,
     element,
     page_break,
+    tei_document,
     write_documents,
 )
 from opensiddur.importer.util.validation import validate
@@ -58,64 +57,30 @@ def source_lines(parent, lines, indices):
 
 def opening_document(lang, pages, layouts):
     project = PROJECTS[lang]
-    root = etree.Element(
-        f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
-    )
-    desc = element(element(root, "teiHeader"), "fileDesc")
-    title = element(desc, "titleStmt")
-    element(title, "title", "Prayerbook for the Eve of Atonement", type="main")
-    for key, description in [
-        ("trc", "AI-assisted image transcription"),
-        ("mrk", "JLPTEI markup"),
-    ]:
-        resp = element(title, "respStmt")
-        element(resp, "resp", description, key=key)
-        element(
-            resp,
-            "name",
-            "Codex",
-            ref="urn:x-opensiddur:contributor:opensiddur.org/codex",
-        )
-    element(
-        element(desc, "editionStmt"),
-        "edition",
+    root, source = tei_document(
+        lang,
+        project,
+        ROOT_URN,
+        "Prayerbook for the Eve of Atonement",
         "Opening front matter. Per-scan acceptance and review "
         "evidence are recorded in sources/marmorstein_yom_kippur_eve/batches/.",
     )
-    pub = element(desc, "publicationStmt")
-    element(
-        element(pub, "distributor"),
-        "ref",
-        "Open Siddur Project",
-        target="https://opensiddur.org",
-    )
-    element(pub, "idno", ROOT_URN + "@" + project, type="urn")
-    element(
-        element(pub, "availability", status="free"),
-        "licence",
-        "Creative Commons Zero (Public Domain Dedication)",
-        target="http://www.creativecommons.org/publicdomain/zero/1.0",
-    )
-    source = element(desc, "sourceDesc")
-    bibl = element(source, "bibl")
-    bibl.set(XML + "id", "eve_source_bibl")
-    element(bibl, "title", "Prayerbook for the Eve of Atonement")
-    element(bibl, "editor", "Wolf Heidenheim", role="arranger")
-    element(bibl, "editor", "Jenny Marmorstein", role="translator")
-    element(bibl, "publisher", "Victor Goldschmidt Publishers")
-    element(bibl, "pubPlace", "Basle")
-    element(bibl, "date", "1965", when="1965")
-    element(bibl, "idno", f"https://archive.org/details/{IDENTIFIER}", type="url")
-    element(bibl, "idno", IDENTIFIER, type="internet_archive")
-    element(bibl, "date", "2026-11-30", type="accessed", when="2026-11-30")
-    element(bibl, "ref", "Open Siddur source record", target=SOURCE_RECORD)
-    element(bibl, "note", "Digital imaging and document preparation: Aharon N. Varady.")
-    element(
-        bibl,
-        "note",
-        "WH transcribes the cover monogram; the adjacent Hebrew text is its legend. "
-        "The website preface from volume one is not part of this source transcription.",
-        type="encoding",
+    source_bibl(
+        source,
+        xml_id="eve_source_bibl",
+        title="Prayerbook for the Eve of Atonement",
+        identifier=IDENTIFIER,
+        accessed="2026-11-30",
+        record=SOURCE_RECORD,
+        notes=[
+            ("Digital imaging and document preparation: Aharon N. Varady.", None),
+            (
+                "WH transcribes the cover monogram; the adjacent Hebrew text is its "
+                "legend. The website preface from volume one is not part of this "
+                "source transcription.",
+                "encoding",
+            ),
+        ],
     )
     front = element(element(root, "text"), "front")
     for page in pages:

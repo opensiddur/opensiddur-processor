@@ -15,6 +15,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.urn_registry import load_registry, parse_urn
+from opensiddur.importer.heidenheim_1965.header import source_bibl
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
@@ -27,6 +28,8 @@ from opensiddur.importer.scan.authoring import (
     mixed_words,
     normalized_xml,
     page_break,
+    source_pointer,
+    tei_document,
     write_documents,
 )
 from opensiddur.importer.scan.navigation import append_instruction
@@ -51,79 +54,36 @@ ROLE_LABELS = {
 
 
 def document(lang, project, title, urn, *, index=False):
-    root = etree.Element(
-        f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
-    )
-    desc = element(element(root, "teiHeader"), "fileDesc")
-    titles = element(desc, "titleStmt")
-    element(titles, "title", title, type="main")
-    for key, description in [
-        ("trc", "AI-assisted scan transcription"),
-        ("mrk", "JLPTEI markup"),
-    ]:
-        responsibility = element(titles, "respStmt")
-        element(responsibility, "resp", description, key=key)
-        element(
-            responsibility,
-            "name",
-            "Codex",
-            ref="urn:x-opensiddur:contributor:opensiddur.org/codex",
-        )
-    edition = element(desc, "editionStmt")
-    element(
-        edition,
-        "edition",
+    root, source = tei_document(
+        lang,
+        project,
+        urn,
+        title,
         "JLPTEI digitization. Independent image readings and "
         "adjudications are recorded in sources/marmorstein_rosh_hashanah_1/.",
+        transcription="AI-assisted scan transcription",
     )
-    publication = element(desc, "publicationStmt")
-    element(
-        element(publication, "distributor"),
-        "ref",
-        "Open Siddur Project",
-        target="https://opensiddur.org",
-    )
-    element(publication, "idno", urn + "@" + project, type="urn")
-    availability = element(publication, "availability", status="free")
-    element(
-        availability,
-        "licence",
-        "Creative Commons Zero (Public Domain Dedication)",
-        target="http://www.creativecommons.org/publicdomain/zero/1.0",
-    )
-    source = element(desc, "sourceDesc")
     if index:
-        bibl = element(source, "bibl")
-        bibl.set(XML + "id", "project_source_bibl")
-        element(bibl, "title", "Prayerbook for the New Year [First Day]")
-        element(bibl, "editor", "Wolf Heidenheim", role="arranger")
-        element(bibl, "editor", "Jenny Marmorstein", role="translator")
-        element(bibl, "publisher", "Victor Goldschmidt Publishers")
-        element(bibl, "pubPlace", "Basle")
-        element(bibl, "date", "1965", when="1965")
-        element(bibl, "idno", f"https://archive.org/details/{IDENTIFIER}", type="url")
-        element(bibl, "idno", IDENTIFIER, type="internet_archive")
-        element(bibl, "date", "2026-11-08", type="accessed", when="2026-11-08")
-        element(
-            bibl,
-            "ref",
-            "Open Siddur source record",
-            target="https://opensiddur.org/?p=69112",
-        )
-        element(
-            bibl,
-            "note",
-            "Digital imaging and document preparation: Aharon N. Varady; "
-            "copy held by the HUC-JIR Klau Library, Cincinnati. The scan is the source. "
-            "Independent reader: Claude Opus 5.5; CLI configured for medium reasoning. "
-            "No translations have been supplied for passages absent from the English edition.",
+        source_bibl(
+            source,
+            xml_id="project_source_bibl",
+            title="Prayerbook for the New Year [First Day]",
+            identifier=IDENTIFIER,
+            accessed="2026-11-08",
+            record="https://opensiddur.org/?p=69112",
+            notes=[
+                (
+                    "Digital imaging and document preparation: Aharon N. Varady; "
+                    "copy held by the HUC-JIR Klau Library, Cincinnati. The scan is the "
+                    "source. Independent reader: Claude Opus 5.5; CLI configured for "
+                    "medium reasoning. No translations have been supplied for passages "
+                    "absent from the English edition.",
+                    None,
+                )
+            ],
         )
     else:
-        element(
-            element(source, "bibl"),
-            "ptr",
-            target=f"/{project}/index#project_source_bibl",
-        )
+        source_pointer(source, f"/{project}/index#project_source_bibl")
     return root, element(element(root, "text"), "body")
 
 

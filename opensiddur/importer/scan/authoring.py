@@ -232,6 +232,69 @@ def check_poetry(unit, rule):
             raise ValueError("Poetry refrain must end its verse exactly once")
 
 
+CODEX = "urn:x-opensiddur:contributor:opensiddur.org/codex"
+CC0 = "http://www.creativecommons.org/publicdomain/zero/1.0"
+
+
+def tei_document(
+    lang,
+    project,
+    urn,
+    title,
+    edition,
+    *,
+    transcription="AI-assisted image transcription",
+    title_lang=None,
+):
+    """A JLPTEI document whose header describes one file of a scan digitization.
+
+    The file is `urn` in `project`, credited to Codex for `transcription` and markup,
+    and released under CC0. Returns the root, which has no ``tei:text`` yet, and its
+    empty ``tei:sourceDesc``.
+    """
+    root = etree.Element(
+        f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
+    )
+    desc = element(element(root, "teiHeader"), "fileDesc")
+    titles = element(desc, "titleStmt")
+    heading = element(titles, "title", title, type="main")
+    if title_lang is not None:
+        heading.set(XML + "lang", title_lang)
+    for key, description in [("trc", transcription), ("mrk", "JLPTEI markup")]:
+        responsibility = element(titles, "respStmt")
+        element(responsibility, "resp", description, key=key)
+        element(responsibility, "name", "Codex", ref=CODEX)
+    element(element(desc, "editionStmt"), "edition", edition)
+    publication = element(desc, "publicationStmt")
+    element(
+        element(publication, "distributor"),
+        "ref",
+        "Open Siddur Project",
+        target="https://opensiddur.org",
+    )
+    element(publication, "idno", urn + "@" + project, type="urn")
+    element(
+        element(publication, "availability", status="free"),
+        "licence",
+        "Creative Commons Zero (Public Domain Dedication)",
+        target=CC0,
+    )
+    return root, element(desc, "sourceDesc")
+
+
+def source_pointer(source, target, *, scope=None):
+    """A ``tei:bibl`` in `source` pointing at the source record `target`.
+
+    `scope` is ``(unit, first, last)``, the part of the source the file holds.
+    """
+    bibl = element(source, "bibl")
+    element(bibl, "ptr", target=target)
+    if scope is not None:
+        unit, first, last = scope
+        element(bibl, "biblScope", unit=unit, **{"from": first, "to": last})
+    return bibl
+
+
 def page_break(
     parent, identifier, scan, *, printed=None, ed=None, xml_id=None, size="medium"
 ):

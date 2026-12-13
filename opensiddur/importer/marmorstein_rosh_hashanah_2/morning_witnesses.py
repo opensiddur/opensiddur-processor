@@ -14,7 +14,6 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 from opensiddur.importer.scan.authoring import (
     TEI,
     apply_corrections,
-    element,
     page_break,
     write_documents,
 )
@@ -22,28 +21,15 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .build import opening_document
-from .modules import EDITION
+from .modules import header_factory
 
 
 def witness_header(lang, project, title, urn):
     """Use this physical volume's credits and index, never a donor's header."""
     if project != PROJECTS[lang]:
         raise ValueError("Morning witness project disagrees with its language")
-    root = opening_document(lang, [], {})
-    desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
-    desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title").text = title
-    desc.find(f"{{{TEI}}}publicationStmt/{{{TEI}}}idno").text = urn + "@" + project
-    # Every scan is accepted: the same statement as the later batches' modules.
-    desc.find(f"{{{TEI}}}editionStmt/{{{TEI}}}edition").text = EDITION
-    source = desc.find(f"{{{TEI}}}sourceDesc")
-    source.clear()
-    element(
-        element(source, "bibl"), "ptr", target=f"/{project}/index#day_two_source_bibl"
-    )
-    text = root.find(f"{{{TEI}}}text")
-    text.clear()
-    return root, element(text, "body")
+    # Every scan is accepted: the same header as the later batches' modules.
+    return header_factory()(lang, project, title, urn)
 
 
 def range_source_pages(unit, lang):

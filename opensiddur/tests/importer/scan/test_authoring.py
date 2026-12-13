@@ -33,6 +33,63 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(scope[0][0].get("name"), "supplied")
             self.assertEqual(scope[0][0][0].get("value"), str(present).lower())
 
+    def test_a_document_header_credits_codex_and_names_its_urn(self):
+        root, source = a.tei_document(
+            "xx", "sample-project", "urn:test:text", "A Title", "An edition."
+        )
+        T = "{" + a.TEI + "}"
+        self.assertEqual(root.get(a.XML + "lang"), "xx")
+        self.assertIsNone(root.find(T + "text"))
+        desc = root.find(f"{T}teiHeader/{T}fileDesc")
+        self.assertEqual(
+            [etree.QName(child).localname for child in desc],
+            ["titleStmt", "editionStmt", "publicationStmt", "sourceDesc"],
+        )
+        title = desc.find(f"{T}titleStmt/{T}title")
+        self.assertEqual((title.text, title.get("type")), ("A Title", "main"))
+        self.assertIsNone(title.get(a.XML + "lang"))
+        self.assertEqual(
+            [
+                (r.find(T + "resp").get("key"), r.find(T + "resp").text)
+                for r in desc.iter(T + "respStmt")
+            ],
+            [("trc", "AI-assisted image transcription"), ("mrk", "JLPTEI markup")],
+        )
+        self.assertTrue(all(n.get("ref") == a.CODEX for n in desc.iter(T + "name")))
+        self.assertEqual(desc.find(f".//{T}edition").text, "An edition.")
+        self.assertEqual(desc.find(f".//{T}idno").text, "urn:test:text@sample-project")
+        self.assertEqual(desc.find(f".//{T}idno").get("type"), "urn")
+        self.assertEqual(desc.find(f".//{T}availability").get("status"), "free")
+        distributor = desc.find(f".//{T}distributor/{T}ref")
+        self.assertEqual(
+            (distributor.text, distributor.get("target")),
+            ("Open Siddur Project", "https://opensiddur.org"),
+        )
+        self.assertEqual(desc.find(f".//{T}licence").get("target"), a.CC0)
+        self.assertIs(source, desc.find(T + "sourceDesc"))
+        self.assertEqual(len(source), 0)
+        other, _ = a.tei_document(
+            "xx", "p", "urn:test:u", "T", "E", transcription="Other", title_lang="yy"
+        )
+        self.assertEqual(other.find(f".//{T}resp").text, "Other")
+        self.assertEqual(other.find(f".//{T}title").get(a.XML + "lang"), "yy")
+
+    def test_a_source_pointer_may_scope_the_part_held(self):
+        T = "{" + a.TEI + "}"
+        source = etree.Element(T + "sourceDesc")
+        bare = a.source_pointer(source, "/p/index#bibl")
+        self.assertEqual([etree.QName(c).localname for c in bare], ["ptr"])
+        self.assertEqual(bare[0].get("target"), "/p/index#bibl")
+        scoped = a.source_pointer(source, "/p/index#bibl", scope=("pages", "3", "9"))
+        self.assertEqual(
+            [etree.QName(c).localname for c in scoped], ["ptr", "biblScope"]
+        )
+        self.assertEqual(scoped[0].get("target"), "/p/index#bibl")
+        self.assertEqual(
+            dict(scoped.find(T + "biblScope").attrib),
+            {"unit": "pages", "from": "3", "to": "9"},
+        )
+
     def test_a_page_break_links_its_scan_and_carries_only_what_is_given(self):
         p = self.parent()
         bare = a.page_break(p, "sample_item", 5)

@@ -18,13 +18,14 @@ from opensiddur.importer.scan.authoring import (
     conditional_scope,
     element,
     page_break,
+    source_pointer,
+    tei_document,
     write_documents,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .build import opening_document
 
 
 def append_content(parent, content):
@@ -57,30 +58,28 @@ def append_content(parent, content):
 
 
 def excerpt_header(unit, lang, witness):
-    """Share source credits and volume-specific bibliography across excerpt modules."""
-    root = opening_document(lang, [], {})
-    desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
-    desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title").text = unit["titles"][lang]
-    desc.find(f"{{{TEI}}}editionStmt/{{{TEI}}}edition").text = (
+    """Share source credits and volume-specific bibliography across excerpt modules.
+
+    The document's ``tei:text`` is empty.
+    """
+    root, source = tei_document(
+        lang,
+        PROJECTS[lang],
+        unit["urn"],
+        unit["titles"][lang],
         "JLPTEI witness of this edition. Batch scope, review status and acceptance "
-        "evidence are recorded in sources/marmorstein_rosh_hashanah_2/batches/."
+        "evidence are recorded in sources/marmorstein_rosh_hashanah_2/batches/.",
     )
-    desc.find(f"{{{TEI}}}publicationStmt/{{{TEI}}}idno").text = (
-        unit["urn"] + "@" + PROJECTS[lang]
+    source_pointer(
+        source,
+        f"/{PROJECTS[lang]}/index#day_two_source_bibl",
+        scope=(
+            "pages",
+            witness["printed_page"],
+            witness.get("printed_page_end", witness["printed_page"]),
+        ),
     )
-    source = desc.find(f"{{{TEI}}}sourceDesc")
-    source.clear()
-    bibl = element(source, "bibl")
-    element(bibl, "ptr", target=f"/{PROJECTS[lang]}/index#day_two_source_bibl")
-    element(
-        bibl,
-        "biblScope",
-        unit="pages",
-        **{
-            "from": witness["printed_page"],
-            "to": witness.get("printed_page_end", witness["printed_page"]),
-        },
-    )
+    element(root, "text")
     return root
 
 
