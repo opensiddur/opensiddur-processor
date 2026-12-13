@@ -26,12 +26,10 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.heidenheim_1965.canonical_printings import (
-    apply as apply_canonical_printings,
-)
 from opensiddur.importer.heidenheim_1965.realizations import (
     prepare_documents,
     validate_generated,
+    validate_occurrences,
 )
 from opensiddur.importer.heidenheim_1965.units import ROLE_LABELS, unit_document
 from opensiddur.importer.heidenheim_1965.volume import Volume
@@ -660,24 +658,60 @@ def recipe_units(recipe):
     return recipe.get("units", recipe.get("assembly", []))
 
 
-def documents(source, project_directory, batches=BATCHES):
-    """(batch, path, root) for every module the recipes of ``batches`` describe."""
-    seen = set()
-    for batch in batches:
-        recipe = json.loads(
+def book_readings(source, batches):
+    """The recipes of `batches` read as one book's readings, as day one's
+    readings.json is: all their units, wording overlays and canonical printings
+    (`documents` refuses the last two for now).
+
+    The batches are how the volume happened to be built, not part of its
+    structure; an overlay's host and its caller may be in different batches.
+    """
+    recipes = {
+        batch.directory: json.loads(
             (source / "batches" / batch.directory / "production_recipe.json").read_text(
                 encoding="utf-8"
             )
         )
+        for batch in batches
+    }
+    readings = {"units": [], "wording_variants": [], "canonical_printings": []}
+    for recipe in recipes.values():
+        readings["units"].extend(recipe_units(recipe))
+        for key in ("wording_variants", "canonical_printings"):
+            readings[key].extend(recipe.get(key, []))
+    return recipes, readings
+
+
+def documents(source, project_directory, batches=BATCHES, *, book=None):
+    """(batch, path, root) for every module the recipes of ``batches`` describe.
+
+    The shared unit pipeline (heidenheim_1965) checks the occurrences of the
+    whole `book` (by default `batches`), prepares each unit against its readings
+    and checks all of the book's modules together.
+    """
+    book = list(batches) if book is None else list(book)
+    book += [batch for batch in batches if batch not in book]
+    recipes, readings = book_readings(source, book)
+    for key in ("wording_variants", "canonical_printings"):
+        if readings[key]:
+            # Day one's validation declares an overlay's printed wording at every
+            # caller, and canonical printings need a canonical home. Day two's
+            # callers are written by other stages and its modules have no homes,
+            # so its overlays wait until its recipes are one book (#416, step 3).
+            raise ValueError(f"Day two's recipes cannot carry {key} yet")
+    for unit in readings["units"]:
+        if unit.get("canonical_home"):
+            raise ValueError(
+                f"{unit['stem']}: day two's modules do not write canonical homes"
+            )
+    validate_occurrences(readings)
+    volume_ = volume()
+    seen = set()
+    generated = []
+    for batch in book:
+        recipe = recipes[batch.directory]
         built = {}
-        # The shared unit pipeline (heidenheim_1965): wording overlays and
-        # canonical printings come from the recipe, as in day one's readings.
-        readings = dict(recipe, units=recipe_units(recipe))
         for unit in recipe_units(recipe):
-            if unit.get("canonical_home"):
-                raise ValueError(
-                    f"{unit['stem']}: day two's modules do not write canonical homes"
-                )
             prepared, _ = prepare_documents(unit, readings)
             for lang, project in PROJECTS.items():
                 if not unit.get("languages", {}).get(lang):
@@ -697,6 +731,7 @@ def documents(source, project_directory, batches=BATCHES):
                         variant_annotations=recipe.get("variant_annotations", []),
                     ),
                 )
+        # A batch's corrections name its own files.
         apply_corrections(
             {key: root for key, (_, root) in built.items()},
             recipe.get("corrections", [])
@@ -704,18 +739,19 @@ def documents(source, project_directory, batches=BATCHES):
                 built, recipe_units(recipe), recipe.get("source_corrections", [])
             ),
         )
-        generated = list(built.values())
-        apply_canonical_printings(generated, readings, volume())
-        validate_generated(generated, readings, volume())
-        for path, root in generated:
+        generated.extend((batch, path, root) for path, root in built.values())
+    validate_generated([(path, root) for _, path, root in generated], readings, volume_)
+    wanted = {batch.directory for batch in batches}
+    for batch, path, root in generated:
+        if batch.directory in wanted:
             yield batch, path, root
 
 
-def check(source, project_directory, batches=BATCHES, *, show_diff=False):
+def check(source, project_directory, batches=BATCHES, *, show_diff=False, book=None):
     """Compare every generated module with its committed file; return the counts."""
     batch_of = {}
     targets = []
-    for batch, path, root in documents(source, project_directory, batches):
+    for batch, path, root in documents(source, project_directory, batches, book=book):
         batch_of[path] = batch.directory
         targets.append((path, root))
     return roundtrip.check(
@@ -745,11 +781,19 @@ def main(argv=None):
     ]
     if checking:
         return roundtrip.exit_status(
-            check(source, args.project_directory, batches, show_diff=args.diff)
+            check(
+                source,
+                args.project_directory,
+                batches,
+                show_diff=args.diff,
+                book=BATCHES,
+            )
         )
     targets = [
         (path, root)
-        for _, path, root in documents(source, args.project_directory, batches)
+        for _, path, root in documents(
+            source, args.project_directory, batches, book=BATCHES
+        )
     ]
     try:
         written = write_documents(targets, validator=validate, overwrite=args.overwrite)

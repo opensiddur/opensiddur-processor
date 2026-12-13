@@ -527,55 +527,59 @@ class UnicodeTests(unittest.TestCase):
 
 
 class SharedPipelineTests(unittest.TestCase):
-    """Day two's modules run the shared unit pipeline, as day one's units do."""
+    """Day two's modules run the shared unit pipeline over the whole book."""
 
-    def build(self, recipe):
+    def build(self, recipes, wanted=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         source = Path(directory.name) / "sources" / BOOK
-        batch = Batch("invented_s10_s11")
-        path = source / "batches" / batch.directory / "production_recipe.json"
-        path.parent.mkdir(parents=True)
-        path.write_text(json.dumps(recipe), encoding="utf-8")
-        return list(documents(source, Path(directory.name) / "projects", [batch]))
-
-    def test_a_wording_overlay_gives_each_printing_its_option(self):
-        first = "urn:x-opensiddur:condition:prayer:invented/printing/first"
-        second = "urn:x-opensiddur:condition:prayer:invented/printing/second"
-        recipe = {
-            "units": [unit(part(1, "a", "אב גד"))],
-            "wording_variants": [
-                {
-                    "id": "invented_printings",
-                    "host": "invented",
-                    "lang": "he",
-                    "identity": URN + "/a",
-                    "printed": "אב גד",
-                    "readings": [
-                        {"text": "אב גד", "corresp": first},
-                        {"text": "אב דג", "corresp": second},
-                    ],
-                }
-            ],
-        }
-        [(_, _, root)] = self.build(recipe)
-        options = root.findall(".//j:option", NS)
-        self.assertEqual([o.get("corresp") for o in options], [first, second])
-        self.assertEqual(
-            ["".join(o.itertext()).strip() for o in options], ["אב גד", "אב דג"]
+        for batch, recipe in recipes.items():
+            path = source / "batches" / batch.directory / "production_recipe.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(recipe), encoding="utf-8")
+        book = list(recipes)
+        return list(
+            documents(
+                source, Path(directory.name) / "projects", wanted or book, book=book
+            )
         )
 
     def test_without_overlays_the_unit_is_rendered_as_before(self):
-        recipe = {"units": [unit(part(1, "a", "אב גד"))]}
-        [(_, _, root)] = self.build(recipe)
-        self.assertEqual(root.findall(".//j:option", NS), [])
-        expected = module_document(unit(part(1, "a", "אב גד")), "he")
+        [(_, _, root)] = self.build(
+            {Batch("a_s1_s2"): {"units": [unit(part(1, "a", "אב"))]}}
+        )
+        expected = module_document(unit(part(1, "a", "אב")), "he")
         self.assertEqual(normalized_xml(root), normalized_xml(expected))
 
+    def test_occurrences_are_checked_across_the_whole_book(self):
+        # The same stem in two batches is two hosts for one identity.
+        recipes = {
+            Batch("a_s1_s2"): {"units": [unit(part(1, "a", "אב"))]},
+            Batch("b_s3_s4"): {"units": [unit(part(1, "a", "גד"))]},
+        }
+        with self.assertRaisesRegex(ValueError, "Duplicate unit stem"):
+            self.build(recipes, wanted=[Batch("a_s1_s2")])
+
+    def test_overlays_and_printings_wait_for_one_book(self):
+        overlay = {"id": "x", "host": "invented", "lang": "he", "identity": URN + "/a"}
+        for key, item in [
+            ("wording_variants", overlay),
+            ("canonical_printings", overlay),
+        ]:
+            recipes = {
+                Batch("a_s1_s2"): {"units": [unit(part(1, "a", "אב"))], key: [item]}
+            }
+            with self.assertRaisesRegex(ValueError, "cannot carry " + key):
+                self.build(recipes)
+
     def test_a_canonical_home_is_refused(self):
-        recipe = {"units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]}
+        recipes = {
+            Batch("a_s1_s2"): {
+                "units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]
+            }
+        }
         with self.assertRaisesRegex(ValueError, "do not write canonical homes"):
-            self.build(recipe)
+            self.build(recipes)
 
 
 class CheckTests(unittest.TestCase):
