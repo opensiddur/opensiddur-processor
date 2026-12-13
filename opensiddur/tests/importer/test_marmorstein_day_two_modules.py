@@ -570,12 +570,65 @@ class SharedPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate unit stem"):
             self.build(readings)
 
-    def test_overlays_and_printings_wait(self):
-        overlay = {"id": "x", "host": "invented", "lang": "he", "identity": URN + "/a"}
-        for key in ("wording_variants", "canonical_printings"):
-            readings = {"units": [unit(part(1, "a", "אב"))], key: [overlay]}
-            with self.assertRaisesRegex(ValueError, "cannot carry " + key):
-                self.build(readings)
+    OVERLAY = {
+        "id": "invented_printings",
+        "host": "invented",
+        "lang": "he",
+        "identity": URN + "/a",
+        "printed": "אב גד",
+        "readings": [
+            {
+                "text": "אב גד",
+                "corresp": "urn:x-opensiddur:condition:prayer:invented/printing/first",
+            },
+            {
+                "text": "אב דג",
+                "corresp": "urn:x-opensiddur:condition:prayer:invented/printing/second",
+            },
+        ],
+    }
+
+    def test_a_wording_overlay_gives_each_printing_its_option(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב גד"))],
+            "wording_variants": [self.OVERLAY],
+        }
+        [(_, root)] = self.build(readings)
+        self.assertEqual(
+            [o.get("corresp") for o in root.findall(".//j:option", NS)],
+            [r["corresp"] for r in self.OVERLAY["readings"]],
+        )
+
+    def test_an_overlay_host_transcluded_by_a_file_no_stage_builds_is_refused(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        readings = {
+            "units": [unit(part(1, "a", "אב גד"))],
+            "wording_variants": [self.OVERLAY],
+        }
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        projects = Path(directory.name) / "projects"
+        caller = projects / PROJECTS["he"] / "kept_by_hand.xml"
+        caller.parent.mkdir(parents=True)
+        caller.write_text(
+            '<TEI xmlns:j="http://jewishliturgy.org/ns/jlptei/2">'
+            f'<j:transclude target="{URN}/a@{PROJECTS["he"]}"/></TEI>',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "kept_by_hand.xml"):
+            documents(source, projects)
+        caller.unlink()
+        self.assertEqual(len(documents(source, projects)), 1)
+
+    def test_canonical_printings_wait(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "canonical_printings": [{"id": "x", "host": "invented"}],
+        }
+        with self.assertRaisesRegex(ValueError, "cannot carry canonical_printings"):
+            self.build(readings)
 
     def test_a_canonical_home_is_refused(self):
         readings = {"units": [unit(part(1, "a", "אב"), canonical_home={"file": "x"})]}

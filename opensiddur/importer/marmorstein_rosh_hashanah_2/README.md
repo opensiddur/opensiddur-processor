@@ -31,6 +31,15 @@ page conventions (a page break opening every module and repeated after every
 reference milestone) and its module conventions. It writes modules only, never a
 spine, index, expanded entry or settings file.
 
+A unit may carry wording overlays (`wording_variants`, as in day one's readings): a
+`tei:choice` of the printings, each a `j:option` named by its condition. Every
+caller must decide them. The `assembly` stage's spines declare the printed wording
+of every overlay host they transclude, through the same shared validation as day
+one's callers. A committed file that transcludes an overlay host but that neither
+stage writes (a `rows`-stage or scans 1–81 file, or one kept by hand) is refused,
+since nothing would declare the wording there. Canonical printings and canonical
+homes are not supported yet.
+
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
   --source-root /path/to/sourcetexts/sources \
