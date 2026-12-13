@@ -49,6 +49,7 @@ def cfg_from_typography(t) -> dict:
         "ln_first": t.line_numbers.first,
         "ln_increment": t.line_numbers.increment,
         "ln_enabled": t.line_numbers.enabled,
+        "scan_links": t.markers.scan_links.placement.value,
         "paper": {
             "letterpaper": "us-letter",
             "a4paper": "a4",
@@ -155,7 +156,10 @@ def fake_run(args, *a, cwd=None, **kw):
         xml.write_text(job["xml"])
         units, meta = convert(str(xml))
         build(
-            units, {"title": meta["title"], **job["cfg"]}, Path(tmp) / "work", str(pdf)
+            units,
+            {"title": meta["title"], "front": meta["front"], **job["cfg"]},
+            Path(tmp) / "work",
+            str(pdf),
         )
     return done
 

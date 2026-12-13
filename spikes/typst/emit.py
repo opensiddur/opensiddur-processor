@@ -8,6 +8,7 @@ measuring instrument, not a renderer design.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 from dataclasses import dataclass, field
@@ -89,6 +90,8 @@ class Emitter:
         self.side = "L"
         self.item_heads: dict[str, str] = {}
         self.head_list: list = []
+        self.front: list[str] = []
+        self.in_pair = False
 
     # ---- inline content -------------------------------------------------------------
     def inline(self, el, lang: str) -> str:
@@ -182,6 +185,10 @@ class Emitter:
                 return f"#ref-link({sstr(el.get(q(P, 'local-target')))})[{self.inline(el, lang)}];"
             if name == "anchor":
                 return self.inline(el, lang)  # a note may hang on it
+            if name == "pb" and el.get(q(P, "scan-link")) == "true" and el.get("facs"):
+                # A link to the scan of the page; osd.typ sets it inline or in the margin.
+                side = self.side if self.in_pair else ""
+                return f"#scan-link({sstr(el.get('facs'))}, {lit(side)});"
             if name in ("pb", "fs"):
                 return ""
             if name in ("p", "ab", "l", "lg"):
@@ -242,7 +249,9 @@ class Emitter:
                         {level: text},
                     )
                 )
-            elif tag.namespace == TEI and name in ("teiHeader", "standOff", "front"):
+            elif tag.namespace == TEI and name == "front":
+                self.walk_front(child, clang)
+            elif tag.namespace == TEI and name in ("teiHeader", "standOff"):
                 continue
             elif tag.namespace == TEI and name in ("p", "ab", "lg"):
                 self.full(child, clang)
@@ -265,6 +274,30 @@ class Emitter:
                 self.units.append(Unit("full", f"#he[{src}]\n"))
             else:
                 self.walk(child, clang)
+
+    def walk_front(self, front, lang: str) -> None:
+        """Front matter is set as a document of its own before the book (and its contents):
+        title pages each on a page with no running head or folio, which restart the front
+        matter's roman count as the book class's titlepage does; other prose as the body's."""
+        main = self.units
+        for child in front:
+            if not isinstance(child.tag, str):
+                continue
+            clang = child.get(q(XML, "lang"), lang)
+            if etree.QName(child).localname == "titlePage":
+                lines = [self.inline(b, clang).strip() for b in title_blocks(child)]
+                body = " #parbreak(); ".join(x for x in lines if x)
+                self.front.append(f"#titlepage({lit(clang)})[{body}]\n")
+            else:
+                self.units = []
+                self.walk_one(child, clang)
+                self.front += [u.src for u in self.units if u.kind != "pair"]
+        self.units = main
+
+    def walk_one(self, el, lang: str) -> None:
+        wrapper = etree.Element("wrapper")
+        wrapper.append(copy.deepcopy(el))
+        self.walk(wrapper, lang)
 
     def full(self, el, lang: str) -> None:
         before = self.notes
@@ -296,8 +329,6 @@ class Emitter:
         items = par.findall(q(P, "parallelItem"))
         tails = [self.trailing_rubric(i) for i in items]
         if any(t is not None for t in tails):
-            import copy
-
             main, rub = copy.deepcopy(par), copy.deepcopy(par)
             for mi, ri, t in zip(
                 main.findall(q(P, "parallelItem")),
@@ -332,11 +363,13 @@ class Emitter:
         other = [i for i in items if i.get("role") != "primary"]
         self.item_heads = {}
         self.head_list = []
+        self.in_pair = True
         self.side = "L"
         left = self.item(primary[0]) if primary else ""
         self.side = "R"
         right = self.item(other[0]) if other else ""
         self.side = "L"
+        self.in_pair = False
         heads = dict(self.item_heads)
         # A side with only notes (on an anchor) sets no text: it has nothing to face.
         empty = lambda s: (
@@ -370,6 +403,30 @@ class Emitter:
                 hl=list(self.head_list),
             )
         )
+
+
+TITLE_BLOCKS = {
+    "titlePart",
+    "docImprint",
+    "docAuthor",
+    "byline",
+    "docDate",
+    "docEdition",
+    "p",
+    "imprimatur",
+    "epigraph",
+}
+
+
+def title_blocks(el):
+    """A title page's lines: each title part, imprint, byline and so on, in order."""
+    for child in el:
+        if not isinstance(child.tag, str):
+            continue
+        if etree.QName(child).localname in TITLE_BLOCKS:
+            yield child
+        else:
+            yield from title_blocks(child)
 
 
 def calls(src: str, head: str) -> list[str]:
@@ -418,5 +475,6 @@ def convert(path: str) -> tuple[list[Unit], dict]:
     body = root.find(f".//{{{TEI}}}text")
     em.walk(body, root.get(q(XML, "lang"), "he"))
     return em.units, {
-        "title": "".join(title.itertext()).strip() if title is not None else ""
+        "title": "".join(title.itertext()).strip() if title is not None else "",
+        "front": em.front,
     }

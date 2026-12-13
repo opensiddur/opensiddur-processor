@@ -315,6 +315,8 @@ def build_book(
 ) -> dict:
     """Build, then build again while page references point at labels whose pages a window
     could not see, or whose pages moved: each pass feeds the last one's map of the book."""
+    front = cfg.get("front") or []
+    cfg = {k: v for k, v in cfg.items() if k != "front"}
     refs = any(
         "#page-ref(" in u.src or any("#page-ref(" in p for p in (u.parts or ()))
         for u in units
@@ -326,46 +328,87 @@ def build_book(
         r = build(units, cfg, work, output, window, lookahead)
         passes += 1
     r["passes"] = passes
-    if cfg.get("toc_enabled"):
-        add_toc(r["toc"], cfg, work, output)
+    if front or cfg.get("toc_enabled"):
+        add_front(front, r["toc"], cfg, work, output)
         r["pages"] = len(PdfReader(output).pages)
     return r
 
 
-def add_toc(toc: list, cfg: dict, work: Path, output: str) -> None:
-    """Set the table of contents as its own document and put it in front of the book, padded
-    to an even number of pages so that the book's first page stays a recto. Its pages are
-    numbered in roman, the book's from 1."""
-    doc = work / "toc.typ"
-    doc.write_text('#import "osd.typ": *\n#show: setup\n#osd-toc()\n')
-    tcfg = {
-        **cfg,
-        "toc": toc,
-        "header": {},
-        "footer": {"all": {"center": {"lang": "en", "parts": []}}},
-    }
+def add_front(front: list, toc: list, cfg: dict, work: Path, output: str) -> None:
+    """Put the front matter (title pages and prose, set as one small document) and the
+    table of contents in front of the book, padded to an even number of pages so that the
+    book's first page stays a recto. Front pages are numbered in roman, counted again after
+    each title page as the book class's titlepage does; the book's pages from 1."""
     root = ["--root", str(work), "--font-path", "/usr/share/fonts"]
-    run(
-        [
-            "compile",
-            *root,
-            *inputs({"cfg": json.dumps(tcfg, ensure_ascii=False)}),
-            str(doc),
-            str(work / "toc.pdf"),
-        ]
-    )
-    front = PdfReader(work / "toc.pdf")
+    roman = {"all": {"center": {"lang": "en", "parts": [["code", "page-roman"]]}}}
+    parts = []  # (reader, title-page physical pages)
+    if front:
+        doc = work / "front.typ"
+        doc.write_text('#import "osd.typ": *\n#show: setup\n' + "".join(front))
+        fcfg = json.dumps({**cfg, "header": {}, "footer": roman}, ensure_ascii=False)
+        run(
+            [
+                "compile",
+                *root,
+                *inputs({"cfg": fcfg}),
+                str(doc),
+                str(work / "front.pdf"),
+            ]
+        )
+        titles = json.loads(
+            run(
+                [
+                    "query",
+                    *root,
+                    *inputs({"cfg": fcfg}),
+                    str(doc),
+                    "<osd-title>",
+                    "--field",
+                    "value",
+                ]
+            ).stdout
+        )
+        parts.append((PdfReader(work / "front.pdf"), set(titles)))
+    if cfg.get("toc_enabled"):
+        doc = work / "toc.typ"
+        doc.write_text('#import "osd.typ": *\n#show: setup\n#osd-toc()\n')
+        tcfg = {**cfg, "toc": toc, "header": {}, "footer": roman}
+        run(
+            [
+                "compile",
+                *root,
+                *inputs({"cfg": json.dumps(tcfg, ensure_ascii=False)}),
+                str(doc),
+                str(work / "toc.pdf"),
+            ]
+        )
+        parts.append((PdfReader(work / "toc.pdf"), set()))
+    if not parts:
+        return
     body = PdfReader(output)
     out = PdfWriter()
-    for pg in front.pages:
-        out.add_page(pg)
-    nfront = len(front.pages)
+    folios = []  # the roman count of each front page
+    n = 0
+    for reader, titles in parts:
+        for i, pg in enumerate(reader.pages, 1):
+            out.add_page(pg)
+            n += 1
+            folios.append(n)
+            if i in titles:
+                n = 0
+    nfront = len(out.pages)
     if nfront % 2:
         out.add_blank_page(*_size(out))
+        folios.append(n + 1)
         nfront += 1
     out.append(body)
     link_labels(out)
-    out.set_page_label(0, nfront - 1, style="/r")
+    # One label range per run of consecutive roman folios.
+    start = 0
+    for i in range(1, nfront + 1):
+        if i == nfront or folios[i] != folios[i - 1] + 1:
+            out.set_page_label(start, i - 1, style="/r", start=folios[start])
+            start = i
     out.set_page_label(nfront, len(out.pages) - 1, style="/D", start=1)
     with open(output, "wb") as fh:
         out.write(fh)
@@ -480,7 +523,7 @@ def main() -> None:
     if a.units:
         lo, hi = (int(x) if x else None for x in a.units.split(":"))
         units = units[lo:hi]
-    cfg = {"title": meta["title"]}
+    cfg = {"title": meta["title"], "front": meta["front"]}
     if a.cfg:
         cfg.update(json.loads(Path(a.cfg).read_text()))
     work = Path(a.work or (Path(a.output).with_suffix("").as_posix() + "-work"))

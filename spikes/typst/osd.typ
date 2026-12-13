@@ -51,8 +51,15 @@
 #let fside = sys.inputs.at("fside", default: "")
 #let pageno() = if fside != "" { start-page + 2 * (here().page() - 1) + (if fside == "R" { 1 } else { 0 }) } else { here().page() - (if calc.even(start-page) { 1 } else { 0 }) + start-page - 1 }
 
+// Front matter's folio: roman, counted again from i after each title page, as the book
+// class's titlepage environment does.
+#let front-folio() = {
+  let ts = query(<osd-title>).map(m => m.location().page()).filter(p => p < here().page())
+  if ts.len() > 0 { here().page() - ts.last() } else { here().page() }
+}
 #let code-value(c) = {
   if c == "page" { str(pageno()) }
+  else if c == "page-roman" { numbering("i", front-folio()) }
   else if c == "page-hebrew" { page-he(pageno()) }
   else if c.starts-with("head") and c.len() == 5 { head-at(int(c.slice(4))) }
   else if c == "section-title" { section-title(false) }
@@ -340,4 +347,48 @@
       for (l, r, h, ..rest) in s { block(height: h, below: gap, r) } }
   }
   pagebreak()
+}
+
+// A title page: its own page, with no running head or folio, its lines centred.
+#let titlepage(lang, body) = page(header: none, footer: none, {
+  context [#metadata(here().page())<osd-title>]
+  v(1fr)
+  align(center, {
+    if lang.starts-with("he") or lang.starts-with("arc") { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1.4em); body }
+    else { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1.4em); body }
+  })
+  v(1fr)
+})
+
+// A link to the scan of a page (typography.markers.scan_links): an arrow in the line, or
+// out in the margin beside it. In the margin it goes to the page's outer side, or for a
+// column of a pair to that column's outer side, past its line numbers.
+#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, size: 0.8em, "↗"))
+#let scan-link(url, side) = {
+  let how = get("scan_links", "inline")
+  if how == "none" { return }
+  if how == "inline" { return scan-arrow(url) }
+  box(width: 0pt, context {
+    let m = margins
+    let recto = calc.odd(pageno())
+    let bind-right = get("binding", "right") == "right"
+    let left-m = if fside != "" or bind-right == recto { m.outside } else { m.inside }
+    let right-m = if fside != "" or bind-right == recto { m.inside } else { m.outside }
+    if fside != "" {
+      // A side document sets its own left and right margins (see setup).
+      let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
+      let bind-left = bind-right == even
+      (left-m, right-m) = if bind-left { (m.inside, m.outside) } else { (m.outside, m.inside) }
+    }
+    let width = page.width.pt()
+    let to-left = if side == "L" and get("layout", "pairs") == "pairs" { true }
+      else if side == "R" and get("layout", "pairs") == "pairs" { false }
+      else { left-m == m.outside }
+    let numbered = side != "" and get("layout", "pairs") == "pairs" and get("ln_enabled", true)
+    let gap = 4 + (if numbered { 24 } else { 0 })
+    let arrow-w = 8
+    let x = if to-left { left-m - gap - arrow-w } else { width - right-m + gap }
+    let dx = x * 1pt - here().position().x
+    place(bottom + left, dx: dx, scan-arrow(url))
+  })
 }
