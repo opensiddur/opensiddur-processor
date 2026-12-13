@@ -24,7 +24,21 @@ import yaml
 from opensiddur.exporter.books import book_name, discover, output_name, read_raw
 
 # The forms of a book, in the order they are listed.
-FORMS = (("html", "Electronic book"), ("pdf", "Printed book"))
+FORMS = (
+    ("html", "Electronic book"),
+    ("pdf", "Printed book"),
+    ("site.zip", "Web app files, to host elsewhere"),
+)
+
+
+def app_url(release_url: str, name: str) -> str | None:
+    """Where the release publishes a book as a web app (opensiddur-processor#423): the
+    repository's GitHub Pages site, one folder per book."""
+    match = re.match(r"https://github\.com/([^/]+)/([^/]+)/", release_url)
+    if not match:
+        return None
+    return f"https://{match.group(1).lower()}.github.io/{match.group(2)}/{name}/"
+
 
 BUILT_WITH_RE = re.compile(
     r"^Built with opensiddur-processor (v\d+\.\d+\.\d+)", re.MULTILINE
@@ -119,6 +133,11 @@ def render_downloads(release: dict, books: list[BookEntry]) -> str:
         if book.description:
             lines += [book.description, ""]
         lines += [f"- {label}: {_link(asset)}" for label, asset in forms]
+        url = app_url(release["url"], book.name)
+        if url and output_name(book.name, tag, "site.zip") in {
+            a["name"] for _, a in forms
+        }:
+            lines.append(f"- Read online, or install to read offline: <{url}>")
 
     if missing:
         lines += ["", "## Not in this release", ""]

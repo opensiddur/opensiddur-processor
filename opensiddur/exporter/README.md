@@ -109,6 +109,13 @@ plain text, so rebuilding it unpacks those parts but never rebuilds them in turn
 and keeps the place still on screen as parts are added and removed above it. The first part is
 written into the page, so a reader without scripts sees the beginning and a notice.
 
+**A book as a web app** (`electronic.pwa: true`, `html/pwa.py`): the release also publishes the
+book on the project's GitHub Pages site, where a reader opens it from a link, installs it and
+reads it offline. The folder holds the one-file book as `index.html`, with a manifest, icons and a
+service worker (`sw.js`) that keeps the files in a cache named for the release tag. A new edition
+waits for the reader: the page offers "A new edition is available: Reload" and never reloads by
+itself. `books` writes the folder to `site/<book>/<variant>/` beside the book.
+
 The place is the reader's: a city from `html/places.yaml`, the device's location, or
 coordinates with a time zone. The device reads the clock in that zone, and decides Israel by
 it. The compiler decides Israel by looking the zone up from the coordinates, so the two agree

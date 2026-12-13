@@ -1251,6 +1251,7 @@ class TestElectronicSettings(unittest.TestCase):
                 "columns": "both",
                 "psalm_titles": "printed",
                 "layout": "whole",
+                "pwa": False,
                 "scan_viewer": "off",
             },
         )

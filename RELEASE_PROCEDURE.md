@@ -159,6 +159,14 @@ month. It calls this repository's `.github/workflows/release-projects.yml`, whic
    Rebuilding the newest release rewrites the list too; rebuilding an older one leaves it alone.
    If the merge is refused (for instance, because the branch protection changed), merge the
    leftover `downloads/vYYYYMMDD` pull request by hand.
+8. Deploys the web apps of the newest release to opensiddur-projects' GitHub Pages site
+   (opensiddur-processor#423). A book whose settings say `electronic.pwa: true` is also attached as
+   `<book>-<variant>-vYYYYMMDD.site.zip`, its web-app folder (`html/pwa.py`); the `site` job unpacks
+   every such zip of the release, writes a landing page, and deploys it, so the app is at
+   `https://opensiddur.github.io/opensiddur-projects/<book>/<variant>/`. It needs Pages set to
+   deploy from GitHub Actions (opensiddur-projects Settings, Pages, Source) and the calling
+   `release.yml` to grant `pages: write` and `id-token: write`; while Pages is off, the job leaves
+   a notice and deploys nothing.
 
 The books build in parallel, each with its own log and status; a large one (the full humash)
 takes well over an hour. A printed book that fails leaves its electronic book attached, and a
