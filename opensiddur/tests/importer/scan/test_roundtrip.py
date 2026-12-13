@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import io
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,7 +55,7 @@ class ClassifyTest(unittest.TestCase):
 class CheckTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: __import__("shutil").rmtree(self.tmp))
+        self.addCleanup(shutil.rmtree, self.tmp)
         self.project = self.tmp / "project"
         (self.project / "p").mkdir(parents=True)
 
@@ -101,8 +102,9 @@ class CheckTest(unittest.TestCase):
         self.assertNotIn("gone.xml", printed)
 
     def test_a_path_outside_the_base_prints_in_full_and_diffs_show_both(self):
-        outside = Path(tempfile.mkdtemp()) / "manifest.json"
-        self.addCleanup(outside.unlink)
+        elsewhere = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, elsewhere)
+        outside = elsewhere / "manifest.json"
         outside.write_text("[1]\n", encoding="utf-8")
         changed = self.write("changed.xml", normalized_xml(document("old")))
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -162,6 +164,8 @@ class ArgumentsTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(roundtrip.exit_status({"equal": 2}, "stage"), 0)
             self.assertEqual(roundtrip.exit_status({"g": {"differs": 1}}), 1)
+            # Nothing to compare is nothing that differs.
+            self.assertEqual(roundtrip.exit_status({}), 0)
         self.assertIn("stage {'equal': 2}", out.getvalue())
         self.assertIn("g {'differs': 1}", out.getvalue())
 

@@ -95,8 +95,9 @@ would write with the committed one, prints those that differ (with the statuses
 above, plus `missing` and `obsolete`) and exits non-zero if any does.
 
 Later stages also extend modules that earlier ones wrote (`morning_shared` adds
-the morning printing to night excerpts). `draft_prayers --check` leaves those
-files to `morning_shared --check`, listing them as `completed by morning_shared`.
+the morning printing to night excerpts, building them from its own recipe).
+`draft_prayers` leaves those files to `morning_shared`, writing and checking them
+not at all and listing them as `completed by morning_shared`.
 Every stage refuses, writing nothing,
 when it would change or remove an existing file, so that a change to the committed
 projects is always a deliberate `--overwrite`. Files that are already equivalent

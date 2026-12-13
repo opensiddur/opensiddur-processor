@@ -89,6 +89,18 @@ class ExcerptTests(unittest.TestCase):
             self.assertEqual(self.run_builder("--check"), 0)
         self.assertIn("completed by morning_shared", out.getvalue())
         self.assertNotIn("differs", out.getvalue())
+        # Nor is the file written: without --overwrite the stage would refuse it.
+        completed = path.read_text(encoding="utf-8")
+        with (
+            patch(
+                "opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared"
+                ".extended_paths",
+                return_value={path},
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(self.run_builder(), 0)
+        self.assertEqual(path.read_text(encoding="utf-8"), completed)
 
     def test_prayer_parts_follow_paragraphs_and_terminate_quotation_scope(self):
         unit = self.recipe["units"][0]

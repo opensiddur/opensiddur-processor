@@ -403,20 +403,21 @@ def main(argv=None):
         {str(path.relative_to(args.project_directory)): root for path, root in targets},
         recipe.get("corrections", []),
     )
-    if checking:
-        # A later stage completes some excerpts with the morning printing; the
-        # committed file is that stage's, and its own --check compares it.
-        from .morning_shared import extended_paths
+    # morning_shared completes some excerpts with the morning printing, from its
+    # own recipe; those files are that stage's to write and to check.
+    from .morning_shared import extended_paths
 
-        later = extended_paths(args.source_root / BOOK, args.project_directory)
-        for path, _ in targets:
-            if path in later:
-                print(
-                    f"completed by morning_shared\t{path.relative_to(args.project_directory.parent)}"
-                )
+    later = extended_paths(args.source_root / BOOK, args.project_directory)
+    for path, _ in targets:
+        if path in later:
+            shown = path.relative_to(args.project_directory.parent)
+            print(f"completed by morning_shared\t{shown}")
+    targets = [(path, root) for path, root in targets if path not in later]
+    obsolete = [path for path in obsolete if path not in later]
+    if checking:
         return roundtrip.exit_status(
             roundtrip.check(
-                [(path, root) for path, root in targets if path not in later],
+                targets,
                 base=args.project_directory.parent,
                 show_diff=args.diff,
                 obsolete=obsolete,
