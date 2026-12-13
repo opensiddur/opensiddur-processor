@@ -1,7 +1,7 @@
 # Electronic books built in parts, on demand
 
 Status: parts, the window, contents and links implemented (opensiddur-processor#423, step 4,
-order of work 1–4). `measure.py --parts` is not yet done.
+order of work 1–4), and measured by `measure.py`.
 
 ## Problem
 
@@ -112,7 +112,10 @@ scripts and one without, is acceptable.
 - Browser (Playwright, skipped without it): a parts book loads with fewer than 20,000 live
   elements; contents, a `#urn` link and the calendar's start land on the right passage;
   scrolling through a part boundary loads the next part and keeps the reader's place.
-- `measure.py` gains `--parts`: the largest window of three parts, the number that matters.
+- `measure.py` reports a book in parts without a flag: the page without its parts plus the
+  heaviest run of three parts (MAX_BUILT), and of six (MAX_HELD); `--max-elements` applies to
+  the heavier of loading and the three-part window. The full expanded siddur: 5,100 elements
+  at load, 84 parts of at most 16,057, 47,465 with three built, at most 94,200 with six.
 
 ## Order of work
 

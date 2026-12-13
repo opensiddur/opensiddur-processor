@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   occasions, is stored once.
   The contents and links come from an outline, and go to parts not yet built. A book in parts
   needs scripts; `layout: whole`, the default, is the book as before.
+- **`measure` weighs a book in parts by what reading it costs:** the page without its parts,
+  plus the heaviest run of parts the device keeps built (three) and the most it ever holds
+  (six); `--max-elements` applies to the heavier of loading and reading (#423).
 - **A siddur can leave its readings to a humash.** The new `opensiddur:volume/readings`
   setting (default true) gates the Torah, maftir and haftarah readings; a volume that declares
   it false says where to read them instead. Unlike the reader's settings, an electronic book
