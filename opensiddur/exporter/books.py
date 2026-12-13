@@ -49,6 +49,7 @@ from pydantic import ValidationError
 from opensiddur.common.constants import PROJECT_DIRECTORY
 from opensiddur.common.version import processor_version, satisfies
 from opensiddur.exporter import notices, typography
+from opensiddur.exporter.html.pwa import write_site
 from opensiddur.exporter.settings import BookTarget, SettingsYaml, read_settings
 
 
@@ -62,6 +63,11 @@ class BookResult:
     skipped: tuple[str, ...] = ()
     output_pdf: Path | None = None
     output_html: Path | None = None
+    # Its electronic book is also published as a web app (electronic.pwa), and where its
+    # folder was written.
+    pwa: bool = False
+    description: str = ""
+    output_site: Path | None = None
     error: str | None = None
 
     @property
@@ -149,6 +155,8 @@ def check(
         return result
     result.book = settings.book
     result.formats = tuple(settings.formats)
+    result.pwa = settings.electronic.pwa
+    result.description = " ".join((settings.description or "").split())
     result.error = _check_fonts(settings) or _check_logo(settings, settings_file)
     return result
 
@@ -262,14 +270,31 @@ def build(
                 result.error = f"{doing} failed; see {log_file}"
                 return result
             setattr(result, f"output_{extension}", output)
+            if extension == "html" and result.pwa:
+                result.output_site = site_directory(output_directory) / result.name
+                write_site(
+                    output,
+                    result.output_site,
+                    suffix or "unreleased",
+                    description=result.description,
+                )
     return result
+
+
+def site_directory(output_directory: Path) -> Path:
+    """Where the books published as web apps are written: site/<book>/<settings>/."""
+    return output_directory / "site"
 
 
 def _report(results: list[BookResult]) -> None:
     for result in results:
         if result.ok:
             target = f"{result.book.project}/{result.book.file_name}"
-            outputs = [str(o) for o in (result.output_pdf, result.output_html) if o]
+            outputs = [
+                str(o)
+                for o in (result.output_pdf, result.output_html, result.output_site)
+                if o
+            ]
             built = f" -> {', '.join(outputs)}" if outputs else ""
             if result.skipped:
                 built += f" (not built in {', '.join(result.skipped)})"

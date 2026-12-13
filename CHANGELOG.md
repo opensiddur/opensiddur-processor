@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   occasions, is stored once.
   The contents and links come from an outline, and go to parts not yet built. A book in parts
   needs scripts; `layout: whole`, the default, is the book as before.
+- **A book as an installable offline web app.** `electronic.pwa: true` also publishes the
+  electronic book on opensiddur-projects' GitHub Pages site (`html/pwa.py`): the one-file book
+  with a manifest, icons and a service worker, which keeps it offline under the release tag and
+  offers a new edition without reloading by itself. The release attaches each such book's
+  folder as `<book>-<tag>.site.zip`, deploys them with a landing page, and the downloads list
+  links to each (#423).
 - **A siddur can leave its readings to a humash.** The new `opensiddur:volume/readings`
   setting (default true) gates the Torah, maftir and haftarah readings; a volume that declares
   it false says where to read them instead. Unlike the reader's settings, an electronic book

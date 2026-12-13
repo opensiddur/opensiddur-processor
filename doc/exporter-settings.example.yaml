@@ -125,6 +125,8 @@ electronic:
                   # parts: the text stored compressed and built on the device as it is read,
                   # so that a book too large for a low-memory phone or tablet opens (#423).
                   # Needs scripts: without them only the first part shows.
+  pwa: false      # true: the release also publishes the book as an installable offline web
+                  # app on the project's web site (html/pwa.py); meant for a book in parts
   scan_viewer: off       # off | full | vertical | horizontal: a link to the scan of a page
                          # (typography.markers.scan_links) opens the scan inside the book --
                          # over the text, beside it or below it -- to zoom and pan, rather
