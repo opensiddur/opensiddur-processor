@@ -1,7 +1,7 @@
 # Electronic books built in parts, on demand
 
 Status: parts, the window, contents and links implemented (opensiddur-processor#423, step 4,
-order of work 1–3). Deduplication of repeated parts and `measure.py --parts` are not yet done.
+order of work 1–4). `measure.py --parts` is not yet done.
 
 ## Problem
 
@@ -42,10 +42,16 @@ scripts and one without, is acceptable.
 - Each part keeps the ancestors it was cut from as a **frame**: the opening tags of the
   enclosing `section`s (with their classes, so condition classes still apply), so a part is
   well-formed HTML on its own and inserts where its frame says.
-- **Repeated parts are stored once.** Parts are keyed by the SHA-1 of their HTML with ids and
-  row numbers factored out (`id`, `r<n>`, `popovertarget`, note numbers). A part whose key was
-  seen is stored as a reference plus the values to fill in. The expanded siddur repeats 16 of
-  its 33 MB of primary-column text, mostly Torah readings that repeat across occasions.
+- **Repeated text is stored once.** The expanded siddur repeats 16 of its 33 MB of
+  primary-column text, mostly Torah readings that repeat across occasions. Each occasion keeps
+  its own section, heading, aliyot and rows (whose `r<n>` classes the condition rules use), so
+  the repeats are not whole parts or whole rows but long runs of text between those. A run of
+  at least 200 characters that an earlier part's stored text holds as plain text is stored as
+  a reference, `U+E000part,start,lengthU+E001` (private-use characters; a book holding them is
+  stored without references). Runs are found by the 64 characters at a tag's start, then
+  extended both ways. A part refers to at most four earlier parts, those it takes the most
+  from, since the device unpacks each to rebuild it. The full undated expanded siddur: parts
+  12.3 MB packed before, 8.4 MB after; the file 20.0 MB, 16.1 MB.
 
 ## Storage in the file
 

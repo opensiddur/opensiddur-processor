@@ -4,11 +4,16 @@ import unittest
 from lxml import html as lxml_html
 
 from opensiddur.exporter.html.parts import (
+    _REF,
     NEEDS_SCRIPTS,
+    REF_OPEN,
+    REPEAT_SOURCES,
     cut,
+    expand,
     layout_main,
     pack,
     parts_json,
+    store_repeats,
     unpack,
 )
 
@@ -102,6 +107,72 @@ class TestCut(unittest.TestCase):
 
     def test_pack_round_trips(self):
         self.assertEqual(unpack(pack("שלום <p>")), "שלום <p>")
+
+
+def _verse(n: int) -> str:
+    return (
+        f'<div class="col col-primary"><section class="div"><p><span class="v">{n}</span>'
+        f"{f'וַיְדַבֵּר{n} ' * 20}</p></section></div>"
+    )
+
+
+def _reading(row: int, verses: range) -> str:
+    """A reading as an occasion holds it: its own rows (each with its own class) around
+    verses that other occasions read too."""
+    return "".join(
+        f'<div class="par r{row + i}">{_verse(v)}</div>' for i, v in enumerate(verses)
+    )
+
+
+class TestRepeats(unittest.TestCase):
+    def test_a_repeated_reading_is_stored_once(self):
+        texts = [
+            "<h2>Shabbat</h2>" + _reading(0, range(1, 30)),
+            "<h2>Monday</h2>" + _reading(100, range(1, 10)),
+            "<h2>Thursday</h2>" + _reading(200, range(5, 20)),
+        ]
+        stored = store_repeats(texts)
+        self.assertEqual(stored[0], texts[0])
+        for number, text in enumerate(texts):
+            self.assertEqual(expand(stored, number), text)
+        self.assertLess(len(stored[1]), len(texts[1]) // 4)
+        self.assertLess(len(stored[2]), len(texts[2]) // 4)
+        # Each occasion keeps its own heading.
+        self.assertIn("<h2>Thursday</h2>", stored[2])
+
+    def test_references_name_plain_text_of_earlier_parts(self):
+        texts = [_reading(0, range(1, 10))]
+        texts += [_reading(100 * n, range(1, 10)) for n in range(1, 5)]
+        stored = store_repeats(texts)
+        for number, text in enumerate(stored):
+            for match in _REF.finditer(text):
+                part, start, length = (int(g) for g in match.groups())
+                self.assertLess(part, number)
+                self.assertNotIn(REF_OPEN, stored[part][start : start + length])
+
+    def test_a_part_refers_to_few_earlier_parts(self):
+        texts = [_reading(100 * n, range(10 * n, 10 * n + 5)) for n in range(8)]
+        texts.append(_reading(1000, range(80)))
+        stored = store_repeats(texts)
+        self.assertEqual(expand(stored, 8), texts[8])
+        sources = {m.group(1) for m in _REF.finditer(stored[8])}
+        self.assertEqual(len(sources), REPEAT_SOURCES)
+
+    def test_text_holding_the_reference_marks_is_stored_as_it_is(self):
+        texts = [_reading(0, range(1, 5)) + REF_OPEN, _reading(10, range(1, 5))]
+        self.assertEqual(store_repeats(texts), texts)
+
+    def test_parts_json_stores_repeats(self):
+        book = _book().replace("</div></main>", "")
+        repeated = '<section class="div" id="again"><h2>Again</h2>'
+        repeated += "".join(_verse(v) for v in range(1, 30)) + "</section>"
+        book += repeated + repeated.replace("again", "more") + "</div></main>"
+        _, parts = cut(book, target=40)
+        data = parts_json(parts)
+        stored = [unpack(p) for p in data["parts"]]
+        self.assertTrue(any(REF_OPEN in text for text in stored))
+        for number, part in enumerate(parts):
+            self.assertEqual(expand(stored, number), part.html)
 
 
 if __name__ == "__main__":

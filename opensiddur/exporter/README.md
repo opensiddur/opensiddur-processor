@@ -101,6 +101,10 @@ inside a row, a table or a list; the wrappers a part's blocks stand in are rebui
 with their classes, so the condition rules apply unchanged. Each part is stored as its own
 gzip stream, base64-encoded, in `<script id="os-parts">`, with an outline (each part's
 headings, for the contents) and a packed index of which part holds each id (for links).
+A run of at least 200 characters that an earlier part already holds (the same Torah reading on
+another occasion, under that occasion's own heading and rows) is stored as a reference to it,
+`U+E000part,start,lengthU+E001`; a part refers to at most four earlier parts, and only to their
+plain text, so rebuilding it unpacks those parts but never rebuilds them in turn.
 `html/assets/parts.js` builds the parts around the reader's place, at most three at a time,
 and keeps the place still on screen as parts are added and removed above it. The first part is
 written into the page, so a reader without scripts sees the beginning and a notice.
