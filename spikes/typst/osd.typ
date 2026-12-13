@@ -26,7 +26,8 @@
 #let he-scale = scale-of("hebrew")
 #let en-scale = scale-of("latin")
 #let base = get("base_size", 10.91) * 1pt
-#let margins = get("margins_pt", (top: 95.0, bottom: 142.6, inside: 110.2, outside: 73.4))
+// The book class sets its text block nearer the binding: the inner margin is the narrow one.
+#let margins = get("margins_pt", (top: 95.0, bottom: 142.6, inside: 73.4, outside: 110.2))
 
 #let he(body) = align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
 #let en-i(body) = { set text(font: latin + hebrew, lang: "en", dir: ltr); body }
