@@ -203,7 +203,10 @@ class TestConditionalRendering(unittest.TestCase):
                 else:
                     body = '<tei:div xml:lang="he">' + body + "</tei:div>"
                 main = _render(body)
-                rubric = main.xpath('//*[@class="rubric"]')[0]
+                rubric = main.xpath(
+                    '//*[contains(concat(" ", @class, " "), " rubric ")]'
+                )[0]
+                self.assertEqual("rubric-counterdirection" in _classes(rubric), inline)
                 self.assertEqual(rubric.tag, f"{{{H}}}{'span' if inline else 'p'}")
                 self.assertEqual((rubric.get("lang"), rubric.get("dir")), ("en", "ltr"))
                 self.assertEqual(rubric.text, "English instruction")
