@@ -171,7 +171,7 @@
     if it.note.has("label") and it.note.label == <en-note> { set text(dir: ltr, lang: "en"); it } else { it }
   }
   set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
-  show heading: it => block(width: 100%, below: 0.6em, align(center, { set par(justify: false); text(weight: "bold",
+  show heading: it => block(width: 100%, below: 0.6em, sticky: true, align(center, { set par(justify: false); text(weight: "bold",
     size: (17.28em / 10.95, 14.4em / 10.95, 12em / 10.95, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
   if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
   counter(footnote).update(start-fn)
@@ -208,6 +208,15 @@
   grid(columns: (w, 1fr, w), [#col("L", l)], [], [#col("R", r)])
 }
 // Rubrics ending a pair, set as a row of their own that stays with the next block.
+// The interleaved layout, block by block: a primary block, then a translation block.
+#let ilp(body) = { set par.line(numbering: if ln-pass == "final" { ln-native } else { none }, number-margin: left); body }
+#let ilt(body) = {
+  set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "final" { ln-native } else { none }, number-margin: left)
+  let ind = get("il_indent_em", 1) * base
+  // Set off from its original above, and from the next block below as paragraphs are.
+  block(above: 0.6em + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
+    { set text(size: 0.913em); pad(left: ind, right: ind, body) })
+}
 #let pair(l, r) = if get("layout", "pairs") == "interleaved" { interleave(l, r) } else { pair-cols(l, r) }
 #let pair-sticky(l, r) = block(sticky: true, pair(l, r))
 #let full(body) = body
@@ -409,3 +418,68 @@
 // The rule set around a conditional passage of whole blocks (markers.conditional.block).
 #let condrule() = block(width: 100%, above: 0.9em, below: 0.9em,
   align(center, line(length: get("cond_rule_width", 25%), stroke: 0.4pt)))
+
+// A notice line: a URL is a link; _words_ are emphasised.
+#let notice-line(l) = if l.starts-with("http") { link(l) } else {
+  l.split("_").enumerate().map(((i, x)) => if calc.odd(i) { emph(x) } else { x }).join()
+}
+// The distribution notice (distribution.notice): a page of its own, no running head or
+// folio, on the verso of the title page.
+#let distnotice() = {
+  let n = get("dist_notice", none)
+  if n == none { return }
+  page(header: none, footer: none, {
+    set text(font: latin + hebrew, lang: "en", dir: ltr, size: 10em / 10.95)
+    set par(justify: false)
+    if n.position != "top" { v(1fr) }
+    align(center, {
+      if n.logo != none {
+        let w = n.logo_width
+        image(n.logo, width: if w.ends-with("in") { float(w.slice(0, -2)) * 1in } else if w.ends-with("pt") { float(w.slice(0, -2)) * 1pt } else { 1.25in })
+        v(1em)
+      }
+      for l in n.text { notice-line(l); linebreak() }
+    })
+    if n.position != "bottom" { v(1fr) }
+  })
+}
+// After the text: the metadata appendix (licences, credits, sources), then the back notice
+// on a page of its own, at its foot.
+#let backmatter() = {
+  set text(font: latin + hebrew, lang: "en", dir: ltr)
+  set par(justify: false)
+  let c = get("colophon", none)
+  let sect(t) = block(above: 1.4em, below: 0.7em, text(weight: "bold", size: 14.4em / 10.95, t))
+  let sub(t) = block(above: 1em, below: 0.5em, text(weight: "bold", size: 12em / 10.95, t))
+  if c != none {
+    line(length: 100%, stroke: 0.4pt)
+    block(below: 1em, text(weight: "bold", size: 17.28em / 10.95, "Metadata"))
+    if c.licenses.len() > 0 {
+      sect("Legal")
+      [This document includes copyrighted texts licensed under the following licenses. The full text of the licenses can be found at the given URLs:]
+      list(..c.licenses.map(((name, url)) => [#name (#link(url))]))
+    }
+    if c.credits.len() > 0 {
+      sect("Contributor credits")
+      for (heading, groups) in c.credits {
+        sub(heading)
+        for (ns, names) in groups {
+          if ns != "" { block(above: 0.6em, below: 0.3em, emph("From " + ns)) }
+          list(..names.map(x => [#x]))
+        }
+      }
+    }
+    if c.sources.len() > 0 {
+      sect("Sources")
+      for x in c.sources { block(above: 0.5em, x) }
+    }
+  }
+  let items = get("back_notice", ())
+  if items != none and items.len() > 0 {
+    page(header: none, footer: none, {
+      v(1fr)
+      set text(size: 10em / 10.95)
+      list(..items.map(x => notice-line(x)))
+    })
+  }
+}

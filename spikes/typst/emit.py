@@ -178,6 +178,18 @@ class Emitter:
                         )
                     if not is_rtl(lang):
                         body = f"#en-i[{body}]"
+                        around = next(
+                            (
+                                a.get(q(XML, "lang"))
+                                for a in el.iterancestors()
+                                if a.get(q(XML, "lang"))
+                            ),
+                            "he",
+                        )
+                        if is_rtl(around) and len("".join(el.itertext())) < 70:
+                            # A short English rubric in a Hebrew line is kept on one
+                            # line, so it reads as one phrase beside what it governs.
+                            body = f"#box[{body}]"
                     return f" #rubric[{body}]; "
                 self.notes += 1
                 body = self.inline(el, lang)
@@ -449,6 +461,109 @@ class Emitter:
             return
         self.pair_one(par)
 
+    def segments(self, item) -> list[Seg]:
+        """An item's blocks in order. What stands between them (milestones, anchors, an
+        opening condition) opens the next; a closing condition ends the last."""
+        lang = item.get(q(XML, "lang"), "he")
+        segs: list[Seg] = []
+        lead = []
+
+        def add(kind, src, text=""):
+            src = re.sub(r"(\s*#parbreak\(\);\s*)+$", "", src.strip())
+            segs.append(Seg(kind, "".join(lead) + src, text))
+            lead.clear()
+
+        def visit(el, lang):
+            for child in el:
+                if not isinstance(child.tag, str):
+                    continue
+                name = etree.QName(child).localname
+                clang = child.get(q(XML, "lang"), lang)
+                if name in ("p", "ab", "lg", "l"):
+                    add("text", self.node(child, clang))
+                elif name == "head":
+                    add(
+                        "head",
+                        self.node(child, clang),
+                        "".join(child.itertext()).strip(),
+                    )
+                elif name == "note" and child.get("type") in RUBRIC_TYPES:
+                    body = self.inline(child, clang)
+                    wrap = "#en-i" if not is_rtl(clang) else ""
+                    add("rubric", f"#rubric[{wrap}[{body}]]")
+                elif name == "conditional" and any(
+                    n.get("type") in RUBRIC_TYPES for n in child.findall(q(TEI, "note"))
+                ):
+                    # A condition's rubric is a block of its own, set once as any rubric.
+                    add("rubric", self.node(child, clang))
+                elif name in ("div", "transclude"):
+                    visit(child, clang)
+                elif name == "endConditional":
+                    src = self.node(child, clang)
+                    if segs and not lead:
+                        segs[-1].src += src
+                    else:
+                        lead.append(src)
+                else:
+                    lead.append(self.node(child, clang))
+            return lang
+
+        visit(item, lang)
+        if lead:
+            if segs:
+                segs[-1].src += "".join(lead)
+            else:
+                add("text", "")
+        wrap = "he" if is_rtl(lang) else "en"
+        for sg in segs:
+            sg.src = f"#{wrap}[{sg.src}]"
+        return [sg for sg in segs if sg.src.strip() not in (f"#{wrap}[]",)]
+
+    def interleave_one(self, primary, other, before) -> None:
+        """The interleaved layout, block by block as the stylesheet sets it: each block of
+        the primary text, then its counterpart in the translation. A rubric both texts
+        carry is set once, the translation's; a heading both carry with the same title,
+        once (headings.from: combined)."""
+        self.item_heads, self.head_list = {}, []
+        self.in_pair = True
+        self.side = "L"
+        L = self.segments(primary)
+        self.side = "R"
+        R = self.segments(other)
+        self.side = "L"
+        self.in_pair = False
+        out = []
+        i = j = 0
+        while i < len(L) or j < len(R):
+            a = L[i] if i < len(L) else None
+            b = R[j] if j < len(R) else None
+            if a and b and a.kind == b.kind:
+                i, j = i + 1, j + 1
+            elif b and b.kind in ("rubric", "head") and not (a and a.kind == b.kind):
+                a, j = None, j + 1
+            elif a and a.kind in ("rubric", "head"):
+                b, i = None, i + 1
+            else:
+                i, j = i + (a is not None), j + (b is not None)
+            if a and b and a.kind == "rubric":
+                a = None
+            if a and b and a.kind == "head" and a.text == b.text:
+                b = None
+            if a:
+                out.append(f"#ilp[{a.src}]" if a.kind == "text" else a.src)
+            if b:
+                out.append(f"#ilt[{b.src}]" if b.kind == "text" else b.src)
+        if not out:
+            return
+        self.units.append(
+            Unit(
+                "full",
+                "".join(out) + "\n",
+                dict(self.item_heads),
+                notes=self.notes - before,
+            )
+        )
+
     def pair_one(self, par) -> None:
         before = self.notes
         items = par.findall(q(P, "parallelItem"))
@@ -456,10 +571,9 @@ class Emitter:
         other = [i for i in items if i.get("role") != "primary"]
         self.item_heads = {}
         self.head_list = []
-        if self.interleaved and primary and other and instructions(other[0]):
-            # Interleaved, the two texts are one stream: the translation's instructions
-            # say what the primary's would, so they are set once.
-            primary = [without_instructions(primary[0])]
+        if self.interleaved and primary and other:
+            self.interleave_one(primary[0], other[0], before)
+            return
         self.in_pair = True
         self.side = "L"
         left = self.item(primary[0]) if primary else ""
@@ -500,6 +614,13 @@ class Emitter:
                 hl=list(self.head_list),
             )
         )
+
+
+class Seg:
+    """One block of an interleaved text: a paragraph, a heading or a rubric."""
+
+    def __init__(self, kind: str, src: str, text: str = ""):
+        self.kind, self.src, self.text = kind, src, text
 
 
 TITLE_BLOCKS = {

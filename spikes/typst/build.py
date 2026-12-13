@@ -315,8 +315,15 @@ def build_book(
 ) -> dict:
     """Build, then build again while page references point at labels whose pages a window
     could not see, or whose pages moved: each pass feeds the last one's map of the book."""
-    front = cfg.get("front") or []
-    cfg = {k: v for k, v in cfg.items() if k != "front"}
+    front = list(cfg.get("front") or [])
+    matter = {k: cfg.get(k) for k in ("dist_notice", "back_notice", "colophon")}
+    cfg = {k: v for k, v in cfg.items() if k not in ("front", *matter)}
+    if matter["dist_notice"]:
+        # On the verso of the first title page; a book with none has it first.
+        at = next(
+            (i + 1 for i, f in enumerate(front) if f.startswith("#titlepage(")), 0
+        )
+        front.insert(at, "#distnotice()\n")
     refs = any(
         "#page-ref(" in u.src or any("#page-ref(" in p for p in (u.parts or ()))
         for u in units
@@ -328,10 +335,40 @@ def build_book(
         r = build(units, cfg, work, output, window, lookahead)
         passes += 1
     r["passes"] = passes
+    if matter["colophon"] or matter["back_notice"]:
+        add_back(matter, cfg, work, output)
     if front or cfg.get("toc_enabled"):
-        add_front(front, r["toc"], cfg, work, output)
+        add_front(front, r["toc"], {**cfg, **matter}, work, output)
         r["pages"] = len(PdfReader(output).pages)
     return r
+
+
+def add_back(matter: dict, cfg: dict, work: Path, output: str) -> None:
+    """The metadata appendix (licences, credits, sources) and the back notice, after the
+    text, numbered on from it, as reledmac.xslt sets them."""
+    body = PdfReader(output)
+    n = len(body.pages)
+    doc = work / "back.typ"
+    doc.write_text('#import "osd.typ": *\n#show: setup\n#backmatter()\n')
+    bcfg = json.dumps({**cfg, **matter, "header": {}}, ensure_ascii=False)
+    root = ["--root", str(work), "--font-path", "/usr/share/fonts"]
+    run(
+        [
+            "compile",
+            *root,
+            *inputs({"cfg": bcfg, "page": n + 1}),
+            str(doc),
+            str(work / "back.pdf"),
+        ]
+    )
+    back = PdfReader(work / "back.pdf")
+    out = PdfWriter()
+    out.append(body)
+    # A window opening on an even page starts with a parity blank (see setup).
+    for pg in back.pages[1 if (n + 1) % 2 == 0 else 0 :]:
+        out.add_page(pg)
+    with open(output, "wb") as fh:
+        out.write(fh)
 
 
 def add_front(front: list, toc: list, cfg: dict, work: Path, output: str) -> None:
@@ -339,6 +376,14 @@ def add_front(front: list, toc: list, cfg: dict, work: Path, output: str) -> Non
     table of contents in front of the book, padded to an even number of pages so that the
     book's first page stays a recto. Front pages are numbered in roman, counted again after
     each title page as the book class's titlepage does; the book's pages from 1."""
+    notice = cfg.get("dist_notice")
+    if notice and notice.get("logo"):
+        # Typst reads only files under its root.
+        import shutil
+
+        logo = Path(notice["logo"])
+        shutil.copy(logo, work / ("logo" + logo.suffix))
+        cfg = {**cfg, "dist_notice": {**notice, "logo": "logo" + logo.suffix}}
     root = ["--root", str(work), "--font-path", "/usr/share/fonts"]
     roman = {"all": {"center": {"lang": "en", "parts": [["code", "page-roman"]]}}}
     parts = []  # (reader, title-page physical pages)
