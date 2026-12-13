@@ -17,11 +17,11 @@ from opensiddur.exporter.condition_eval import (
     parse_condition_element,
 )
 from opensiddur.exporter.refdb import find_end_of_mapping
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.heidenheim_1965.units import words
 from opensiddur.importer.marmorstein_rosh_hashanah_1 import EXPANDED, PROJECTS, profile
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    build,
-    words,
-)
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build
 from opensiddur.importer.marmorstein_rosh_hashanah_1.download import (
     download,
     regenerate,
@@ -29,6 +29,12 @@ from opensiddur.importer.marmorstein_rosh_hashanah_1.download import (
 from opensiddur.importer.scan.authoring import printed_text
 from opensiddur.importer.util.divine_names import mark_divine_names
 from opensiddur.importer.util.internet_archive import write_if_changed
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 T = "{http://www.tei-c.org/ns/1.0}"
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
@@ -218,7 +224,7 @@ class EditionWiringTest(unittest.TestCase):
     def test_paginated_instruction_rejects_untracked_or_inconsistent_pages(self):
         from copy import deepcopy
 
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+        from opensiddur.importer.heidenheim_1965.units import (
             rubric_source_pages,
             rubric_words,
         )
@@ -875,7 +881,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIn("Ending", (last_stanza.tail or ""))
 
     def test_condition_endpoints_reject_missing_backward_and_crossing_scopes(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         condition = [
             {"type": "opensiddur:holiday-aggregate", "features": {"shabbat": True}}
@@ -1101,9 +1106,7 @@ class EditionWiringTest(unittest.TestCase):
         self.assertFalse(en.findall(".//" + J + "transclude"))
 
     def test_uncertain_character_keeps_exact_words_and_the_language_span(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            rubric_words,
-        )
+        from opensiddur.importer.heidenheim_1965.units import rubric_words
 
         rubric = {
             "text": "ז שבת wordז ז",
@@ -1123,9 +1126,7 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual(marked[0].get("cert"), "low")
 
     def test_source_actor_rubric_correspondence_is_encoded(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            rubric_words,
-        )
+        from opensiddur.importer.heidenheim_1965.units import rubric_words
 
         rubric = {
             "text": "ק׳",
@@ -1163,7 +1164,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertNotIn("@", self.readings["source_order"][0]["reference"]["target"])
 
     def test_verse_range_includes_a_refrain_on_its_continuation_line(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         bible = "urn:x-opensiddur:text:bible:psalms/136"
         unit = {
@@ -1198,7 +1198,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual(lines[1].find(T + "milestone").get("unit"), "verse")
 
     def test_verses_can_cross_and_share_printed_poetry_lines(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         bible = "urn:x-opensiddur:text:bible:exodus/15"
         unit = {
@@ -1237,7 +1236,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertIsNone(lines[2].find(T + "milestone").get("corresp"))
 
     def test_biblical_quote_scope_ends_before_unmapped_prayer_words(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         verse = "urn:x-opensiddur:text:bible:psalms/35/10"
         unit = {
@@ -1266,7 +1264,6 @@ class EditionWiringTest(unittest.TestCase):
         self.assertEqual(chapter_end.tail.strip(), "Unrelated prayer words.")
 
     def test_partial_quotation_closes_subverse_before_unrelated_prayer_words(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         verse = "urn:x-opensiddur:text:bible:psalms/8/10"
         fragment = {
@@ -1304,7 +1301,6 @@ class EditionWiringTest(unittest.TestCase):
     def test_partial_quote_inside_marked_condition_keeps_one_scope_and_unquoted_suffix(
         self,
     ):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         context = BASE + "example/quotation/chapter"
         quote = {
@@ -1349,9 +1345,7 @@ class EditionWiringTest(unittest.TestCase):
         )
 
     def test_inline_scope_keeps_quotation_milestones_within_its_bounded_span(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            quotation_words,
-        )
+        from opensiddur.importer.heidenheim_1965.units import quotation_words
 
         parent = etree.Element(T + "p")
         context = BASE + "example/quotations/exodus_3"
@@ -1389,9 +1383,7 @@ class EditionWiringTest(unittest.TestCase):
             quotation_words(etree.Element(T + "p"), "I am that I am", [quote], "en")
 
     def test_inline_quotation_rejects_ambiguous_or_overlapping_spans(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            quotation_words,
-        )
+        from opensiddur.importer.heidenheim_1965.units import quotation_words
 
         quotation = {
             "text": "Repeated",
@@ -1409,9 +1401,7 @@ class EditionWiringTest(unittest.TestCase):
             )
 
     def test_half_verse_quote_maps_only_the_excerpt_and_ends_before_suffix(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-            quotation_words,
-        )
+        from opensiddur.importer.heidenheim_1965.units import quotation_words
 
         verse = "urn:x-opensiddur:text:bible:isaiah/26/8"
         quote = {
@@ -1439,7 +1429,6 @@ class EditionWiringTest(unittest.TestCase):
             quotation_words(etree.Element(T + "p"), "Quoted clause", [quote], "en")
 
     def test_variant_quote_only_maps_its_biblical_option(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         verse = "urn:x-opensiddur:text:bible:deuteronomy/33/5"
         quote = {
@@ -1480,8 +1469,6 @@ class EditionWiringTest(unittest.TestCase):
 
     def test_page_start_inside_optional_clause_can_be_deferred_once(self):
         from copy import deepcopy
-
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         unit = {
             "stem": "example",
@@ -1584,7 +1571,6 @@ class EditionWiringTest(unittest.TestCase):
             unit_document(broken, "en")
 
     def test_uncertain_combining_point_stays_in_the_prayer_reading(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         word = "הָֽלְכוּ"
         fragment = {
@@ -1801,7 +1787,6 @@ class EditionWiringTest(unittest.TestCase):
     def test_biblical_quotation_spans_its_page_break_without_swallowing_following_text(
         self,
     ):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         verse = "urn:x-opensiddur:text:bible:psalms/1/1"
         context = BASE + "example/quotes/psalms_1"
@@ -3021,7 +3006,6 @@ class SubdivisionTest(unittest.TestCase):
         }
 
     def test_segments_open_subdivisions_of_the_module(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         div = unit_document(self.unit(), "he").find(f".//{T}body/{T}div")
         first, second = div.findall(f"{T}div")
@@ -3034,7 +3018,6 @@ class SubdivisionTest(unittest.TestCase):
         self.assertEqual("".join(second.find(f"{T}p").itertext()).strip(), "Third")
 
     def test_opening_page_and_page_marker_fall_inside_what_a_part_transcludes(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         div = unit_document(self.unit(), "he").find(f".//{T}body/{T}div")
         first, second = div.findall(f"{T}div")
@@ -3048,7 +3031,6 @@ class SubdivisionTest(unittest.TestCase):
         self.assertEqual(len(div.findall(f".//{T}pb")), 2)
 
     def test_page_marker_at_a_new_page_also_follows_the_milestone(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         unit = self.unit()
         unit["languages"]["he"][2]["fragments"][0]["scan"] = "s3"
@@ -3061,7 +3043,6 @@ class SubdivisionTest(unittest.TestCase):
         self.assertEqual(len(second.findall(f".//{T}pb")), 1)
 
     def test_subdivision_cannot_begin_inside_a_condition_scope(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import unit_document
 
         unit = self.unit()
         segments = unit["languages"]["he"]

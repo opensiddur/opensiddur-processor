@@ -5,22 +5,27 @@ from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    document,
-    transclude_unit,
-    unit_document,
-)
-from opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_corrections import (
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.heidenheim_1965.canonical_corrections import (
     apply_bound_corrections,
     bind_corrections,
 )
-from opensiddur.importer.marmorstein_rosh_hashanah_1.realizations import (
+from opensiddur.importer.heidenheim_1965.realizations import (
     prepare_documents,
     prepare_unit,
     validate_generated,
 )
+from opensiddur.importer.heidenheim_1965.units import transclude_unit
+from opensiddur.importer.marmorstein_rosh_hashanah_1 import PROJECTS
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import document
 from opensiddur.importer.scan.authoring import apply_corrections
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 P = "urn:x-opensiddur:text:prayer:example"
 NS = {"t": "http://www.tei-c.org/ns/1.0"}
@@ -90,12 +95,12 @@ class CanonicalCorrectionTest(unittest.TestCase):
         readings, items = fixture()
         original = deepcopy(readings)
         docs = documents(readings)
-        apply_bound_corrections(docs, readings, items)
+        apply_bound_corrections(docs, readings, items, DAY_ONE)
         root = docs[1][1]
         self.assertEqual(root.xpath("//t:sic/text()", namespaces=NS), ["has"])
         self.assertEqual(root.xpath("//t:corr/text()", namespaces=NS), ["hast"])
         self.assertEqual(readings, original)
-        validate_generated(docs, readings)
+        validate_generated(docs, readings, DAY_ONE)
         self.assertFalse(root.xpath("//t:pb", namespaces=NS))
         self.assertEqual(
             docs[0][1].xpath("//t:body/t:div/@corresp", namespaces=NS),
@@ -146,7 +151,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
                 else:
                     c[0]["identity"] = P + "/other"
                 with self.assertRaises(ValueError):
-                    bind_corrections(r, c)
+                    bind_corrections(r, c, DAY_ONE)
 
     def test_overlay_overlap_fails(self):
         r, c = fixture()
@@ -170,7 +175,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
             )
         ]
         with self.assertRaisesRegex(ValueError, "overlap"):
-            bind_corrections(r, c)
+            bind_corrections(r, c, DAY_ONE)
 
     def test_projection_guard_catches_an_unrelated_word_change(self):
         r, c = fixture()
@@ -182,11 +187,11 @@ class CanonicalCorrectionTest(unittest.TestCase):
             root.xpath("//t:body", namespaces=NS)[0].text = "unrelated drift"
 
         with patch(
-            "opensiddur.importer.marmorstein_rosh_hashanah_1.canonical_corrections.apply_corrections",
+            "opensiddur.importer.heidenheim_1965.canonical_corrections.apply_corrections",
             corrupt,
         ):
             with self.assertRaisesRegex(ValueError, "source-printed projection"):
-                apply_bound_corrections(docs, r, c)
+                apply_bound_corrections(docs, r, c, DAY_ONE)
 
     def test_missing_or_ambiguous_generated_locator_fails(self):
         r, c = fixture()
@@ -197,7 +202,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
         for child in list(text):
             text.remove(child)
         with self.assertRaisesRegex(ValueError, "Correction has_hast: 0 places match"):
-            apply_bound_corrections(docs, r, c)
+            apply_bound_corrections(docs, r, c, DAY_ONE)
 
     def test_generated_home_context_and_publication_guards(self):
         from lxml import etree
@@ -245,7 +250,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
                         0
                     ].text = node.text
                 with self.assertRaises(ValueError):
-                    validate_generated(docs, r)
+                    validate_generated(docs, r, DAY_ONE)
 
     def test_literal_context_page_positions_are_checked_against_raw_fragments(self):
         r, _ = fixture()
@@ -259,7 +264,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
         r["units"][1]["languages"]["en"][0]["fragments"][0]["text"] = (
             "prefix Thou has created it."
         )
-        validate_generated(documents(r), r)
+        validate_generated(documents(r), r, DAY_ONE)
         for mutation in ["remove", "inject", "move"]:
             with self.subTest(mutation=mutation):
                 docs = documents(r)
@@ -281,7 +286,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
                     parent.remove(node)
                     parent.append(node)
                 with self.assertRaisesRegex(ValueError, "raw source page breaks"):
-                    validate_generated(docs, r)
+                    validate_generated(docs, r, DAY_ONE)
 
     def test_context_overlaps_with_either_kind_of_wording_are_rejected(self):
         for optional in [False, True]:
@@ -320,7 +325,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
                         ]
                     r["wording_variants"] = [overlay]
                     with self.assertRaisesRegex(ValueError, "overlap"):
-                        bind_corrections(r, c)
+                        bind_corrections(r, c, DAY_ONE)
 
     def test_literal_unbound_correction_remains_independent_and_cannot_redeclare_home(
         self,
@@ -352,9 +357,9 @@ class CanonicalCorrectionTest(unittest.TestCase):
         ordinary.pop("identity")
         ordinary.pop("attestations")
         c.append(ordinary)
-        self.assertEqual(len(bind_corrections(r, c)), 1)
-        apply_bound_corrections(docs, r, c)
-        validate_generated(docs, r)
+        self.assertEqual(len(bind_corrections(r, c, DAY_ONE)), 1)
+        apply_bound_corrections(docs, r, c, DAY_ONE)
+        validate_generated(docs, r, DAY_ONE)
         self.assertEqual(docs[-1][1].xpath("//t:corr/text()", namespaces=NS), ["hast"])
         from lxml import etree
 
@@ -365,7 +370,7 @@ class CanonicalCorrectionTest(unittest.TestCase):
             corresp=P + "/part",
         )
         with self.assertRaisesRegex(ValueError, "one generated home"):
-            validate_generated(docs, r)
+            validate_generated(docs, r, DAY_ONE)
 
     def test_ambiguous_generated_locator_is_rejected_before_projection(self):
         from lxml import etree
@@ -376,20 +381,20 @@ class CanonicalCorrectionTest(unittest.TestCase):
             docs[1][1].xpath("//t:body/t:div", namespaces=NS)[0], "{" + NS["t"] + "}p"
         ).text = "Thou has created it."
         with self.assertRaisesRegex(ValueError, "Correction has_hast: 2 places match"):
-            apply_bound_corrections(docs, r, c)
+            apply_bound_corrections(docs, r, c, DAY_ONE)
 
     def test_corrected_spine_references_name_an_attester(self):
         r, c = fixture()
         r["expanded_order"] = [{"reference": {"target": P + "/part"}}]
         with self.assertRaisesRegex(ValueError, "source witness"):
-            bind_corrections(r, c)
+            bind_corrections(r, c, DAY_ONE)
         r["expanded_order"][0]["source_witness"] = "new"
-        self.assertEqual(len(bind_corrections(r, c)), 1)
+        self.assertEqual(len(bind_corrections(r, c, DAY_ONE)), 1)
         for key in ["repeat", "transclude"]:
             altered = deepcopy(r)
             altered["units"][1]["languages"]["en"][0][key] = P + "/part"
             with self.assertRaisesRegex(ValueError, "attested canonical"):
-                bind_corrections(altered, c)
+                bind_corrections(altered, c, DAY_ONE)
 
     def test_compact_range_cannot_bypass_source_witness_binding(self):
         r, c = fixture()
@@ -411,6 +416,6 @@ class CanonicalCorrectionTest(unittest.TestCase):
         )
         r["expanded_order"] = [{"reference": {"target": P + "/before-/part"}}]
         with self.assertRaisesRegex(ValueError, "source witness"):
-            bind_corrections(r, c)
+            bind_corrections(r, c, DAY_ONE)
         r["expanded_order"][0]["source_witness"] = "old"
-        self.assertEqual(len(bind_corrections(r, c)), 1)
+        self.assertEqual(len(bind_corrections(r, c, DAY_ONE)), 1)

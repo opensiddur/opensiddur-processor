@@ -5,8 +5,15 @@ import unittest
 
 from lxml import etree
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import build
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.heidenheim_1965.volume import Volume
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.importer.scan.authoring import TEI, XML, element
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
 
 
 class ExplicitScanEditionTests(unittest.TestCase):
@@ -38,13 +45,13 @@ class ExplicitScanEditionTests(unittest.TestCase):
 
     def test_other_edition_retains_unique_scans_without_mutating_defaults(self):
         unit = self.unit()
-        before = etree.tostring(build.unit_document(unit, "en"))
-        root = build.unit_document(
+        before = etree.tostring(unit_document(unit, "en"))
+        root = units.unit_document(
             copy.deepcopy(unit),
             "en",
-            projects={"en": "another-edition-2000-en"},
-            identifier="another-archive-item",
-            document_factory=self.header,
+            Volume(
+                "another-archive-item", {"en": "another-edition-2000-en"}, self.header
+            ),
         )
         pages = root.findall(".//{" + TEI + "}pb")
         self.assertEqual([p.get("n") for p in pages], ["1", "1"])
@@ -58,17 +65,17 @@ class ExplicitScanEditionTests(unittest.TestCase):
         self.assertTrue(
             root.find(".//{" + TEI + "}idno").text.endswith("@another-edition-2000-en")
         )
-        self.assertEqual(before, etree.tostring(build.unit_document(unit, "en")))
+        self.assertEqual(before, etree.tostring(unit_document(unit, "en")))
 
     def test_reused_text_targets_the_selected_edition(self):
         unit = self.unit()
         unit["reuse"] = {"en": "urn:x-opensiddur:text:prayer:earlier"}
-        root = build.unit_document(
+        root = units.unit_document(
             unit,
             "en",
-            projects={"en": "another-edition-2000-en"},
-            identifier="another-archive-item",
-            document_factory=self.header,
+            Volume(
+                "another-archive-item", {"en": "another-edition-2000-en"}, self.header
+            ),
         )
         target = root.find(".//{http://jewishliturgy.org/ns/jlptei/2}transclude")
         self.assertEqual(
@@ -124,12 +131,14 @@ class ExplicitScanEditionTests(unittest.TestCase):
                             ],
                         }
                     )
-                root = build.unit_document(
+                root = units.unit_document(
                     unit,
                     "en",
-                    projects={"en": "another-edition-2000-en"},
-                    identifier="another-archive-item",
-                    document_factory=self.header,
+                    Volume(
+                        "another-archive-item",
+                        {"en": "another-edition-2000-en"},
+                        self.header,
+                    ),
                 )
                 pages = root.findall(".//{" + TEI + "}pb")
                 self.assertEqual(len(pages), 2)
@@ -164,12 +173,12 @@ class ExplicitScanEditionTests(unittest.TestCase):
                 ]
             }
         }
-        root = build.unit_document(
+        root = units.unit_document(
             unit,
             "en",
-            projects={"en": "another-edition-2000-en"},
-            identifier="another-archive-item",
-            document_factory=self.header,
+            Volume(
+                "another-archive-item", {"en": "another-edition-2000-en"}, self.header
+            ),
         )
         note = root.find(".//{" + TEI + '}note[@type="commentary"]')
         self.assertEqual("".join(note.itertext()), "FirstSecond")

@@ -7,11 +7,19 @@ from pathlib import Path
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965 import realizations as r
+from opensiddur.importer.heidenheim_1965 import units
 from opensiddur.importer.marmorstein_rosh_hashanah_1 import build as b
-from opensiddur.importer.marmorstein_rosh_hashanah_1 import realizations as r
+from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.tests.importer import (
     test_marmorstein_canonical_printings as printing_cases,
 )
+
+
+def unit_document(unit, lang):
+    """Render with day one's volume."""
+    return units.unit_document(unit, lang, DAY_ONE)
+
 
 fixture = printing_cases.fixture
 P, A, B, NS = printing_cases.P, printing_cases.A, printing_cases.B, printing_cases.NS
@@ -61,7 +69,7 @@ class IntrinsicOptionalTest(unittest.TestCase):
         before = deepcopy(data)
         r.validate_occurrences(data)
         docs = self.generated(data)
-        r.validate_generated(docs, data)
+        r.validate_generated(docs, data, DAY_ONE)
         roots = {path.stem: root for path, root in docs}
         self.assertEqual(data, before)
         self.assertFalse(roots["words"].xpath("//t:note", namespaces=NS))
@@ -95,7 +103,7 @@ class IntrinsicOptionalTest(unittest.TestCase):
             ):
                 data = intrinsic_fixture()
                 docs = self.generated(data)
-                r.validate_generated(docs, data)
+                r.validate_generated(docs, data, DAY_ONE)
                 base = Path(directory)
                 project = b.PROJECTS["en"]
                 for path, root in docs:
@@ -240,7 +248,7 @@ class IntrinsicOptionalTest(unittest.TestCase):
                 ]
             },
         )
-        root = b.unit_document(unit, "en")
+        root = unit_document(unit, "en")
         self.assertEqual(
             len(root.xpath('//j:conditional[@type="marked"]', namespaces=NS)), 2
         )
@@ -276,7 +284,7 @@ class IntrinsicOptionalTest(unittest.TestCase):
         ]
         r.validate_occurrences(data)
         docs = self.generated(data)
-        r.validate_generated(docs, data)
+        r.validate_generated(docs, data, DAY_ONE)
         roots = {path.stem: root for path, root in docs}
         self.assertEqual(
             len(roots["words"].xpath('//j:conditional[@type="marked"]', namespaces=NS)),

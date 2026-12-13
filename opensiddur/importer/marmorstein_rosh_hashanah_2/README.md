@@ -20,7 +20,8 @@ The `modules` stage builds the ~560 modules of scans 82–312 from each batch's
 `production_recipe.json`, which uses the first-day readings schema. The yotzer's
 recipe (scans 82–103) was merged from that batch's drafts and deltas; its
 `provenance` says how. It renders
-each unit with the first-day `unit_document`, then applies this volume's page
+each unit with the shared `heidenheim_1965.units.unit_document` (day two's
+`Volume`), then applies this volume's page
 conventions (a page break opening every module and repeated after every reference
 milestone) and the conventions of the batch, listed in `modules.BATCHES`. It writes
 modules only, never a spine, index, expanded entry or settings file.

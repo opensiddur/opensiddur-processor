@@ -143,17 +143,16 @@ def bindings(readings):
     return result
 
 
-def apply(documents, readings):
+def apply(documents, readings, volume):
     """Place only explicitly sigiled breaks, including inside a selected wording."""
     from opensiddur.importer.util.internet_archive import page_image_url
-
-    from . import IDENTIFIER, PROJECTS
 
     for item in bindings(readings):
         roots = [
             root
             for path, root in documents
-            if path.stem == item["file"] and path.parent.name == PROJECTS[item["lang"]]
+            if path.stem == item["file"]
+            and path.parent.name == volume.projects[item["lang"]]
         ]
         if len(roots) != 1:
             raise ValueError("Canonical printing needs exactly one generated provider")
@@ -210,7 +209,7 @@ def apply(documents, readings):
         marker = etree.Element(
             T + "pb",
             ed="1965 " + item["context"],
-            facs=page_image_url(IDENTIFIER, int(item["scan"][1:]) - 1, size=""),
+            facs=page_image_url(volume.identifier, int(item["scan"][1:]) - 1, size=""),
         )
         if item["printed_page"] is not None:
             marker.set("n", item["printed_page"])
@@ -223,17 +222,15 @@ def apply(documents, readings):
             node.addnext(marker)
 
 
-def permitted_breaks(readings, stem, lang):
+def permitted_breaks(readings, stem, lang, volume):
     from opensiddur.importer.util.internet_archive import page_image_url
-
-    from . import IDENTIFIER
 
     return {
         (
             "printing_" + v["id"],
             "1965 " + v["context"],
             v["printed_page"],
-            page_image_url(IDENTIFIER, int(v["scan"][1:]) - 1, size=""),
+            page_image_url(volume.identifier, int(v["scan"][1:]) - 1, size=""),
         )
         for v in bindings(readings)
         if v["file"] == stem and v["lang"] == lang
@@ -304,9 +301,8 @@ def _selected_prefix(body, identity, settings, stop_node, stop_slot, needle):
     return " ".join("".join(pieces).split()) if found else None
 
 
-def guards(documents, readings):
+def guards(documents, readings, volume):
     """The boundary's unique selected wording may only be used by its caller."""
-    from . import PROJECTS
 
     J = "{http://jewishliturgy.org/ns/jlptei/2}"
     result = []
@@ -314,7 +310,8 @@ def guards(documents, readings):
         roots = [
             root
             for path, root in documents
-            if path.stem == item["file"] and path.parent.name == PROJECTS[item["lang"]]
+            if path.stem == item["file"]
+            and path.parent.name == volume.projects[item["lang"]]
         ]
         if len(roots) != 1:
             raise ValueError("Printing guard needs one canonical home")
