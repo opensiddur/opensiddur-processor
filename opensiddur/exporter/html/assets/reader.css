@@ -113,6 +113,16 @@ p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty
 /* ── Rubrics and notes ───────────────────────────────────────────────── */
 
 .rubric { color: var(--accent); }
+/* A foreign-direction instruction wraps in its own paragraph, in source order.
+   Keep phrasing markup so its surrounding prayer/conditional scope stays intact. */
+.rubric-counterdirection {
+  display: block;
+  unicode-bidi: isolate;
+  text-align: start;
+  text-indent: 0;
+  max-inline-size: 100%;
+}
+
 /* Adjacent language labels are independent bidi runs, including their punctuation. */
 .rubric > .foreign { display: inline-block; unicode-bidi: isolate; }
 .rubric > .foreign + .foreign { margin-inline: 0.3em; }
