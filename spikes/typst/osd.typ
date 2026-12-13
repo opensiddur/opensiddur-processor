@@ -17,10 +17,11 @@
 #let carried = json(bytes(sys.inputs.at("carry", default: "{}")))
 
 // fonts.<script>: the face chain, and the first face's normal_size (a face's own normal
-// size scales it as LuaLaTeX does: set at base × 11 / normal_size). Typst takes one size
+// size scales it as LuaLaTeX does: \\normalsize text in it is set at normal_size points,
+// so every size is multiplied by normal_size / 10.95). Typst takes one size
 // for a whole fallback chain, so the fallbacks cannot each get their own.
 #let chain(key, d) = { let c = get(key + "_fonts", none); if c == none { d } else { c.map(e => e.at(0)) } }
-#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { 11 / c.at(0).at(1) } }
+#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / 10.95 } }
 #let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
 #let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
 #let he-scale = scale-of("hebrew")
@@ -161,7 +162,9 @@
     },
   )
   set text(size: base, font: hebrew + latin, lang: "he")
-  set par(justify: true, spacing: { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: get("leading", 0.6em))
+  // TeX's \parskip is added to the line spacing; Typst's spacing replaces it, so a
+  // paragraph's spacing is the leading plus typography.paragraphs.spacing.
+  set par(justify: true, spacing: 0.6em + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: 0.6em)
   set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
   show footnote.entry: set par.line(numbering: none)
   show footnote.entry: it => {
@@ -169,7 +172,7 @@
   }
   set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
   show heading: it => block(width: 100%, below: 0.6em, align(center, { set par(justify: false); text(weight: "bold",
-    size: (1.73em, 1.44em, 1.2em, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
+    size: (17.28em / 10.95, 14.4em / 10.95, 12em / 10.95, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
   if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
   counter(footnote).update(start-fn)
   body
@@ -350,13 +353,22 @@
   pagebreak()
 }
 
+// One part of a title page, in its typography.styles role.
+#let tp(role, body) = {
+  let st = get("title_styles", (:)).at(role, default: (size: 1.0, bold: false, italic: false, before: 0, after: 0))
+  block(above: st.before * 1em + 0.3em, below: st.after * 1em + 0.3em, width: 100%, {
+    set par(justify: false)
+    align(center, text(size: st.size * 1em, weight: if st.bold { "bold" } else { "regular" },
+      style: if st.italic { "italic" } else { "normal" }, body))
+  })
+}
 // A title page: its own page, with no running head or folio, its lines centred.
 #let titlepage(lang, body) = page(header: none, footer: none, {
   context [#metadata(here().page())<osd-title>]
   v(1fr)
   align(center, {
-    if lang.starts-with("he") or lang.starts-with("arc") { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1.4em); body }
-    else { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1.4em); body }
+    if lang.starts-with("he") or lang.starts-with("arc") { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body }
+    else { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body }
   })
   v(1fr)
 })
@@ -393,3 +405,7 @@
     place(bottom + left, dx: dx, scan-arrow(url))
   })
 }
+
+// The rule set around a conditional passage of whole blocks (markers.conditional.block).
+#let condrule() = block(width: 100%, above: 0.9em, below: 0.9em,
+  align(center, line(length: get("cond_rule_width", 25%), stroke: 0.4pt)))

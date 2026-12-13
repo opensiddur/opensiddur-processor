@@ -31,7 +31,7 @@ if layout != "-":
     )
 cfg = shim.cfg_from_typography(t)
 t0 = time.time()
-units, meta = convert(xml)
+units, meta = convert(xml, cfg["layout"], cfg["cond_block"])
 cfg = {"title": meta["title"], "front": meta["front"], **cfg}
 r = build_book(units, cfg, Path(out).with_suffix(".work"), out, window)
 print(

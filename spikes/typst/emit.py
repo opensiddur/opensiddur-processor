@@ -111,6 +111,7 @@ class Emitter:
         self.front: list[str] = []
         self.in_pair = False
         self.pending = ""
+        self.interleaved = False
 
     # ---- inline content -------------------------------------------------------------
     def inline(self, el, lang: str) -> str:
@@ -120,7 +121,10 @@ class Emitter:
             if child.tail:
                 out.append(esc(child.tail))
         # A closing bracket follows the bracketed word, not the space after it.
-        return re.sub(r"(\s+)(#strong\[\\\]\];)", r"\2\1", "".join(out))
+        # So does one that would otherwise open the next paragraph.
+        return re.sub(
+            r"((?:\s|#parbreak\(\);)+)(#strong\[\\\]\];)", r"\2\1", "".join(out)
+        )
 
     def node(self, el, lang: str) -> str:
         if not isinstance(el.tag, str):
@@ -210,7 +214,15 @@ class Emitter:
                 return f"#scan-link({sstr(el.get('facs'))}, {lit(side)});"
             if name in ("pb", "fs"):
                 return ""
-            if name in ("p", "ab", "l", "lg"):
+            if name == "l" and etree.QName(el.getparent()).localname == "lg":
+                # The lines of a stanza are lines of one paragraph; stanzas are paragraphs.
+                return self.inline(el, lang) + " #linebreak(); "
+            if name == "lg":
+                body = re.sub(
+                    r"\s*#linebreak\(\);\s*$", "", self.inline(el, lang).strip()
+                )
+                return body + " #parbreak(); "
+            if name in ("p", "ab", "l"):
                 return self.inline(el, lang) + " #parbreak(); "
             if name == "head":
                 level = int(el.get(q(P, "heading-level"), "1"))
@@ -225,11 +237,22 @@ class Emitter:
             if name in ("conditional",):
                 if not el.get(q(XML, "id")):
                     return ""
-                # A rubric inside the conditional says when it is said; the bracket follows it.
+                # The stylesheet's markers (classify_conditionals): none for a silent
+                # scope, the rubric alone for one it announces, brackets in running text,
+                # a rule around blocks. A rubric inside says when it is said; the marker
+                # follows it.
+                kind = el.get(OPEN, "bracket")
+                if kind == "none":
+                    return ""
                 lead = self.inline(el, lang).strip()
+                if kind == "rule":
+                    return "#condrule();" + lead
+                if kind == "note":
+                    return lead
                 return (lead + " " if lead else "") + "#strong[\\[];"
             if name == "endConditional":
-                return "#strong[\\]];"
+                kind = el.get(CLOSE, "bracket")
+                return {"none": "", "rule": "#condrule();"}.get(kind, "#strong[\\]];")
             if name in ("any", "all", "none", "one"):
                 return ""
             return self.inline(el, lang)
@@ -347,8 +370,11 @@ class Emitter:
                 continue
             clang = child.get(q(XML, "lang"), lang)
             if etree.QName(child).localname == "titlePage":
-                lines = [self.inline(b, clang).strip() for b in title_blocks(child)]
-                body = " #parbreak(); ".join(x for x in lines if x)
+                parts = [
+                    (title_role(b), self.inline(b, clang).strip())
+                    for b in title_blocks(child)
+                ]
+                body = "".join(f"#tp({lit(r)})[{x}]" for r, x in parts if x)
                 self.front.append(f"#titlepage({lit(clang)})[{body}]\n")
             else:
                 self.units = []
@@ -364,6 +390,7 @@ class Emitter:
     def full(self, el, lang: str) -> None:
         before = self.notes
         body = self.pending + self.inline(el, lang).strip()
+        body = re.sub(r"\s*#linebreak\(\);\s*$", "", body)
         self.pending = ""
         if not body.replace("#parbreak();", "").strip():
             return
@@ -429,6 +456,10 @@ class Emitter:
         other = [i for i in items if i.get("role") != "primary"]
         self.item_heads = {}
         self.head_list = []
+        if self.interleaved and primary and other and instructions(other[0]):
+            # Interleaved, the two texts are one stream: the translation's instructions
+            # say what the primary's would, so they are set once.
+            primary = [without_instructions(primary[0])]
         self.in_pair = True
         self.side = "L"
         left = self.item(primary[0]) if primary else ""
@@ -484,6 +515,131 @@ TITLE_BLOCKS = {
 }
 
 
+OPEN = f"{{{P}}}osd-open"
+CLOSE = f"{{{P}}}osd-close"
+BLOCKS = {"p", "ab", "l", "lg", "div", "head"}
+RUBRIC_TYPES = ("instruction", "description")
+
+
+def classify_conditionals(root, block_style: str = "rule") -> None:
+    """Decide each undecided scope's markers as reledmac.xslt does (j:conditional and
+    end-conditional-marker): a silent scope (no rubric, not marked) none; a scope inside
+    running text, or governing no block, brackets, unless it is announced by its rubric
+    outside a paragraph; around blocks a rule (typography.markers.conditional.block), with
+    no opening rule where a rubric announces it."""
+    order = {}
+    blocks = []
+    for i, el in enumerate(root.iter()):
+        if not isinstance(el.tag, str):
+            continue
+        order[el] = i
+        qn = etree.QName(el)
+        if qn.namespace == TEI and qn.localname in BLOCKS:
+            blocks.append(i)
+    import bisect
+
+    ends = {}
+    for end in root.iter(q(J, "endConditional")):
+        ends[end.get("target", "").lstrip("#")] = end
+    in_text = "ancestor::tei:p or ancestor::tei:l"
+    ns = {"tei": TEI}
+    for start in root.iter(q(J, "conditional")):
+        cid = start.get(q(XML, "id"))
+        if not cid:
+            continue
+        end = ends.get(cid)
+        marked = start.get("type") == "marked"
+        notes = [
+            n for n in start.findall(q(TEI, "note")) if n.get("type") in RUBRIC_TYPES
+        ]
+        first = next(
+            (
+                n
+                for n in start.itersiblings()
+                if not (
+                    etree.QName(n).localname in ("milestone", "pb")
+                    or (
+                        etree.QName(n).localname == "note"
+                        and n.get("type") not in RUBRIC_TYPES
+                    )
+                )
+            ),
+            None,
+        )
+        opens_rubric = first is not None and etree.QName(first).localname == "note"
+        announced = (bool(notes) or opens_rubric) and not marked
+        silent = (
+            not marked
+            and start.find(q(TEI, "note")) is None
+            and not opens_rubric
+            and end is not None
+        )
+        inside = bool(start.xpath(in_text, namespaces=ns))
+        if inside:
+            inline = True
+        elif end is not None:
+            a, b = order.get(start, 0), order.get(end, 0)
+            k = bisect.bisect_right(blocks, a)
+            inline = not (k < len(blocks) and blocks[k] < b)
+        else:
+            inline = False
+        if silent:
+            o = c = "none"
+        elif inline and announced and not inside:
+            o = c = "note"
+            c = "none"
+        elif inline:
+            o = c = "bracket"
+        else:
+            o = "note" if announced else block_style
+            c = block_style
+        if block_style == "brackets" and not inline:
+            o, c = ("note" if announced else "bracket"), "bracket"
+        if block_style == "none" and not inline:
+            o, c = "note", "none"
+        start.set(OPEN, o)
+        if end is not None:
+            end.set(CLOSE, c)
+
+
+def instructions(el) -> list:
+    return el.xpath(
+        ".//tei:note[@type='instruction' or @type='description']",
+        namespaces={"tei": TEI},
+    )
+
+
+def without_instructions(el):
+    el = copy.deepcopy(el)
+    for note in instructions(el):
+        parent, prev = note.getparent(), note.getprevious()
+        if note.tail:
+            if prev is not None:
+                prev.tail = (prev.tail or "") + note.tail
+            else:
+                parent.text = (parent.text or "") + note.tail
+        parent.remove(note)
+    return el
+
+
+def title_role(el) -> str:
+    """The title-page style (typography.styles) an element is set in, as the stylesheet."""
+    name = etree.QName(el).localname
+    kind = el.get("type", "")
+    if name == "titlePart":
+        return {"sub": "title_sub", "desc": "title_sub", "alt": "title_alt"}.get(
+            kind, "title_alt" if kind == "short" else "title_main"
+        )
+    return {
+        "byline": "byline",
+        "docAuthor": "byline",
+        "docEdition": "edition",
+        "docImprint": "imprint",
+        "epigraph": "epigraph",
+        "imprimatur": "imprimatur",
+    }.get(name, "title_page_block")
+
+
 def title_blocks(el):
     """A title page's lines: each title part, imprint, byline and so on, in order."""
     for child in el:
@@ -528,7 +684,9 @@ def sstr(v: str) -> str:
     return json.dumps(v, ensure_ascii=False)
 
 
-def convert(path: str) -> tuple[list[Unit], dict]:
+def convert(
+    path: str, layout: str = "pairs", conditional_block: str = "rule"
+) -> tuple[list[Unit], dict]:
     from opensiddur.exporter.cli_common import prepare_compiled_tree
 
     root = etree.parse(path).getroot()
@@ -536,7 +694,9 @@ def convert(path: str) -> tuple[list[Unit], dict]:
     # whose references are labels already (the stylesheet tests write them) is left as it is.
     if not root.xpath("//tei:anchor[@type='page-label']", namespaces={"tei": TEI}):
         prepare_compiled_tree(root)
+    classify_conditionals(root, conditional_block)
     em = Emitter()
+    em.interleaved = layout == "interleaved"
     title = root.find(f".//{{{TEI}}}titleStmt/{{{TEI}}}title")
     body = root.find(f".//{{{TEI}}}text")
     em.walk(body, root.get(q(XML, "lang"), "he"))

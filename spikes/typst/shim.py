@@ -27,6 +27,58 @@ def _em(length) -> float | None:
     return float(m.group(1)) if m else None
 
 
+# The book class's 11pt sizes, as a fraction of \\normalsize (10.95pt).
+_SIZE_EM = {
+    "xxx-small": 6 / 10.95,
+    "xx-small": 8 / 10.95,
+    "x-small": 9 / 10.95,
+    "small": 10 / 10.95,
+    "normal": 1.0,
+    "large": 12 / 10.95,
+    "x-large": 14.4 / 10.95,
+    "xx-large": 17.28 / 10.95,
+    "xxx-large": 20.74 / 10.95,
+    "xxxx-large": 24.88 / 10.95,
+}
+TITLE_ROLES = (
+    "title_main",
+    "title_sub",
+    "title_alt",
+    "byline",
+    "edition",
+    "imprint",
+    "epigraph",
+    "imprimatur",
+    "title_page_block",
+)
+
+
+def _len_em(v) -> float:
+    """A TeX length in em (1ex taken as 0.43em); 0 when it is unset or unreadable."""
+    m = re.fullmatch(r"([\d.]+)(em|ex|pt)", str(v or "").strip())
+    if not m:
+        return 0.0
+    n = float(m.group(1))
+    return n * {"em": 1, "ex": 0.43, "pt": 1 / 10.95}[m.group(2)]
+
+
+def title_styles(t) -> dict:
+    out = {}
+    for role in TITLE_ROLES:
+        st = getattr(t.styles, role)
+        val = lambda x: getattr(x, "value", x)  # noqa: E731
+        out[role] = {
+            "size": _SIZE_EM.get(str(val(st.size)), 1.0)
+            if st.size is not None
+            else 1.0,
+            "bold": str(val(st.weight)) == "bold",
+            "italic": str(val(st.style)) == "italic",
+            "before": _len_em(st.space_before),
+            "after": _len_em(st.space_after),
+        }
+    return out
+
+
 def cfg_from_typography(t) -> dict:
     """The settings osd.typ reads, from a TypographyConfig."""
     if t is None:
@@ -50,6 +102,8 @@ def cfg_from_typography(t) -> dict:
         "ln_increment": t.line_numbers.increment,
         "ln_enabled": t.line_numbers.enabled,
         "scan_links": t.markers.scan_links.placement.value,
+        "title_styles": title_styles(t),
+        "cond_block": t.markers.conditional.block.value,
         "paper": {
             "letterpaper": "us-letter",
             "a4paper": "a4",
@@ -154,7 +208,11 @@ def fake_run(args, *a, cwd=None, **kw):
     with tempfile.TemporaryDirectory() as tmp:
         xml = Path(tmp) / "in.xml"
         xml.write_text(job["xml"])
-        units, meta = convert(str(xml))
+        units, meta = convert(
+            str(xml),
+            job["cfg"].get("layout", "pairs"),
+            job["cfg"].get("cond_block", "rule"),
+        )
         build(
             units,
             {"title": meta["title"], "front": meta["front"], **job["cfg"]},
