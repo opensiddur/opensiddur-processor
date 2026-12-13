@@ -47,7 +47,8 @@ canonical printings work as on day one. So that the volume's page comes with the
 words, a caller of a homed unit transcludes its context URN
 (`canonical_home.context_urn`), as day one's callers do, rather than its parts.
 A homed unit cannot use the post-processors that find their places in its words
-(`HOMELESS_FEATURES`), and its home cannot be corrected here. The `assembly` stage
+(`HOMELESS_FEATURES`). Its home's words are corrected only in `canonical_corrections`,
+bound to a wording and its attesting callers, as day one's `corrections.json` does. The `assembly` stage
 reads the canonical printings' guards from the committed homes, so run `modules`
 before it.
 
@@ -72,10 +73,12 @@ only `remapped_modules`: each appendix module is the first-day module as the
 first-day importer builds it now. A correction to a first-day appendix module
 therefore reaches this volume when the stage is run again. A transclusion pinned to
 a URN that a reprinted module defines points at the reprint; one pinned to a
-first-day canonical printing stays pinned there. Two appendix modules are not yet
-reprinted and stay as committed: `kohanim_appendix_modim` and
-`kohanim_appendix_yehi_ratzon`, whose day-two pages would otherwise be marked only in
-first-day canonical printings.
+first-day canonical printing stays pinned there. `kohanim_appendix_yehi_ratzon` is not
+a reprint but a unit of `readings.json`, built by the `modules` stage as a canonical
+printing of this volume's own יהי רצון (its home `kohanim_yehi_ratzon_words`, with the
+appendix wording, page and correction), as day one builds its own. One appendix module
+is not yet reprinted and stays as committed: `kohanim_appendix_modim`, whose day-two
+pages would otherwise be marked only in first-day canonical printings.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.rows \
