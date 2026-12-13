@@ -142,6 +142,53 @@ class TestReadingCycle(_Compiling):
         self.assertIsNotNone(root.find(f".//{{{J}}}conditional"))
 
 
+READINGS = """
+  <j:conditional xml:id="with"><tei:fs type="opensiddur:volume">
+    <tei:f name="readings"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
+  <tei:p>the reading itself</tei:p>
+  <j:endConditional target="#with"/>
+  <j:conditional xml:id="without"><tei:fs type="opensiddur:volume">
+    <tei:f name="readings"><tei:binary value="false"/></tei:f></tei:fs></j:conditional>
+  <tei:p>the reading is in the humash</tei:p>
+  <j:endConditional target="#without"/>"""
+
+
+class TestVolumeContents(_Compiling):
+    """What a volume contains is compiled in, in an electronic book as in print."""
+
+    def _text(self, root):
+        return "".join(root.itertext())
+
+    def test_not_the_readers(self):
+        self.assertFalse(is_reader_supplied("opensiddur:volume"))
+
+    def test_readings_are_kept_by_default_in_both(self):
+        for electronic in (False, True):
+            with self.subTest(electronic=electronic):
+                reset_linear_data()
+                get_linear_data().xml_cache.base_path = self.base
+                root = self._compile(READINGS, electronic=electronic)
+                self.assertIn("the reading itself", self._text(root))
+                self.assertNotIn("in the humash", self._text(root))
+                self.assertIsNone(root.find(f".//{{{J}}}conditional"))
+
+    def test_a_volume_without_readings_leaves_them_out_of_an_electronic_book(self):
+        (self.base / "proj" / "doc.xml").write_bytes(_document(READINGS))
+        settings = self.base / "settings.yaml"
+        settings.write_text(
+            "book: {project: proj, file_name: doc.xml}\n"
+            "declarations:\n  opensiddur:volume:\n    readings: false\n",
+            encoding="utf-8",
+        )
+        linear_data = get_linear_data()
+        linear_data.defer_reader_settings = True
+        load_settings(settings, linear_data=linear_data, project_directory=self.base)
+        root = CompilerProcessor("proj", "doc.xml").process()
+        self.assertNotIn("the reading itself", self._text(root))
+        self.assertIn("in the humash", self._text(root))
+        self.assertIsNone(root.find(f".//{{{J}}}conditional"))
+
+
 class TestPinnedValues(_Compiling):
     def test_declared_and_derived_values_are_pinned(self):
         """Ma'ariv, declared by the section, implies no repetition; the minyan is unknown.

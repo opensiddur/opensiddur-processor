@@ -1,8 +1,9 @@
-"""Assemble the day-two service spines from the batches' service recipes.
+"""Assemble the day-two service spines from the volume's service recipes.
 
 The book's ``assembly.json`` names each spine (one file per language), its URN,
-title and *sections*. A section is a service recipe in a batch's
-``production_recipe.json``, named by its path there (``service/shofar_order``);
+title and *sections*. A section is a service recipe named by its path:
+``readings/services/<name>`` in ``readings.json``, or ``<batch>/<key>/...`` in a
+rows-stage batch's ``production_recipe.json``;
 it is either the spine's opening section, or is appended to the group (``into``,
 an ``xml:id``) that an earlier section made, optionally inside an unnamed
 ``div`` (``wrap``).
@@ -15,8 +16,9 @@ documentary spine). A step is
 
 - a module stem: a transclusion of the module, where it has that language;
 - ``{"module", "part", "targetEnd"}``: a range of a module's parts;
-- ``{"notes": [keys]}``: the rubrics of the batch's ``unassigned`` table with
-  those keys printed on this language's pages (a page break precedes a rubric
+- ``{"notes": [keys]}``: the rubrics with those keys, from readings.json's
+  ``service_rubrics`` (or the batch's ``unassigned`` table),
+  printed on this language's pages (a page break precedes a rubric
   printed on a new scan);
 - a group;
 - an explicit item (sections read back from a spine): ``{"transclude": urn,
@@ -37,6 +39,13 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    bindings as printing_bindings,
+)
+from opensiddur.importer.heidenheim_1965.canonical_printings import (
+    guards as printing_guards,
+)
+from opensiddur.importer.heidenheim_1965.realizations import caller_declarations
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -54,7 +63,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import header_factory, recipe_units
+from .modules import header_factory, load_readings, volume
 from .rows import folios
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
@@ -223,6 +232,11 @@ def resolve(recipes, path, source=None):
     ``assembly/<name>.json`` beside the manifest.
     """
     batch, *keys = path.split("/")
+    if batch == "readings":
+        value = recipes["readings"]
+        for key in keys:
+            value = value[key]
+        return batch, value
     if batch == "assembly":
         return batch, json.loads(
             (source / "assembly" / (keys[0] + ".json")).read_text(encoding="utf-8")
@@ -235,15 +249,11 @@ def resolve(recipes, path, source=None):
 
 def load(source):
     manifest = json.loads((source / "assembly.json").read_text(encoding="utf-8"))
-    recipes = {}
+    recipes = {"readings": load_readings(source)}
+    # The rows stage's recipes, until they are part of readings.json too.
     for path in sorted((source / "batches").glob("*/production_recipe.json")):
         recipes[path.parent.name] = json.loads(path.read_text(encoding="utf-8"))
-    units = {}
-    for recipe in recipes.values():
-        for unit in (
-            recipe_units(recipe) if "units" in recipe or "assembly" in recipe else []
-        ):
-            units.setdefault(unit["stem"], unit)
+    units = {unit["stem"]: unit for unit in recipes["readings"]["units"]}
     return manifest, recipes, units
 
 
@@ -311,7 +321,12 @@ def spine_document(spec, lang, recipes, units, pages, headings, source=None):
     for section in spec["sections"]:
         batch, recipe = resolve(recipes, section["recipe"], source)
         spine.notes = {}
-        for note in recipes.get(batch, {}).get("unassigned", []):
+        table = (
+            recipes["readings"].get("service_rubrics", [])
+            if batch == "readings"
+            else recipes.get(batch, {}).get("unassigned", [])
+        )
+        for note in table:
             spine.notes.setdefault(note["key"], []).append(note)
         parent = outer
         if section.get("into"):
@@ -369,6 +384,30 @@ def documents(source, project_directory):
                     spine_document(spec, lang, recipes, units, pages, headings, source),
                 )
             )
+    # The spines are the callers of the modules: as day one's build does for its
+    # own, the shared pipeline declares the printed wording of every overlay host
+    # they transclude and checks that each caller decides every option. The
+    # canonical printings' guards come from the modules stage's committed homes.
+    readings = recipes["readings"]
+    home_paths = sorted(
+        {
+            project_directory / PROJECTS[item["lang"]] / (item["file"] + ".xml")
+            for item in printing_bindings(readings)
+        }
+    )
+    missing = [str(path) for path in home_paths if not path.exists()]
+    if missing:
+        raise ValueError(
+            "The canonical homes of the canonical printings are written by the "
+            "modules stage; run it first: " + ", ".join(missing)
+        )
+    homes = [(path, etree.parse(str(path)).getroot()) for path in home_paths]
+    caller_declarations(
+        built,
+        readings,
+        volume(),
+        guarded=printing_guards(homes, readings, volume()) if homes else [],
+    )
     return built
 
 

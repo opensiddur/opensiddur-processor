@@ -16,21 +16,46 @@ modules; the `modules` and `rows` stages write the modules of all later scans; t
 `assembly` stage writes every file shared between them: the service spines, both
 indexes, the heading modules, the expanded entries and the day-two settings.
 
-The `modules` stage builds the ~560 modules of scans 82–312 from each batch's
-`production_recipe.json`, which uses the first-day readings schema. The yotzer's
-recipe (scans 82–103) was merged from that batch's drafts and deltas; its
-`provenance` says how. It renders
-each unit with the shared `heidenheim_1965.units.unit_document` (day two's
-`Volume`), then applies this volume's page
-conventions (a page break opening every module and repeated after every reference
-milestone) and the conventions of the batch, listed in `modules.BATCHES`. It writes
-modules only, never a spine, index, expanded entry or settings file.
+The `modules` stage builds the ~560 modules of scans 82–312 from the volume's
+`readings.json`, which uses the first-day readings schema, as day one's does. It
+holds what were the production recipes of the scans 82–312 batches: the units in
+book order, the corrections, and the `module_conventions` (each a list of the
+stems it applies to; see `modules.MODULE_CONVENTIONS`). The services the
+`assembly` stage arranges are in `services`, with the rubrics they draw on in
+`service_rubrics`. Each batch's own review metadata (status, scans, registry,
+provenance and so on) is kept under `history`. The yotzer's units (scans 82–103)
+were merged from that batch's drafts and deltas; `history.yotzer_s82_s103.provenance`
+says how. Every unit goes through the shared unit pipeline
+(`opensiddur.importer.heidenheim_1965`, day two's `Volume`), then gets this volume's
+page conventions (a page break opening every module and repeated after every
+reference milestone) and its module conventions. It writes modules only, never a
+spine, index, expanded entry or settings file.
+
+A unit may carry wording overlays (`wording_variants`, as in day one's readings): a
+`tei:choice` of the printings, each a `j:option` named by its condition. Every
+caller must decide them. The `assembly` stage's spines declare the printed wording
+of every overlay host they transclude, through the same shared validation as day
+one's callers. A committed file that transcludes an overlay host but that neither
+stage writes (a `rows`-stage or scans 1–81 file, or one kept by hand) is refused,
+since nothing would declare the wording there.
+
+As on day one, a unit may keep its words in a canonical home (`canonical_home`): the
+stage writes a context module (with this volume's module conventions) and the home
+file, rendered as day one renders it, which holds only the page breaks its
+canonical printings declare. A caller (a unit whose segment is `canonical`) and
+canonical printings work as on day one. So that the volume's page comes with the
+words, a caller of a homed unit transcludes its context URN
+(`canonical_home.context_urn`), as day one's callers do, rather than its parts.
+A homed unit cannot use the post-processors that find their places in its words
+(`HOMELESS_FEATURES`), and its home cannot be corrected here. The `assembly` stage
+reads the canonical printings' guards from the committed homes, so run `modules`
+before it.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
   --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project \
-  --check [--diff] [--batch qedushta_s120_s137]
+  --check [--diff]
 ```
 
 The `rows` stage builds the modules of scans 313–356 (Minchah and Shabbat
@@ -73,8 +98,8 @@ rules or exceptions, not the recipes, and regenerate.
 
 The `assembly` stage builds the shared files from `assembly.json` beside the
 batches: for each file, its URN, title, header overrides and *sections*. A section
-is a service recipe, either a batch's own (the teqiot batch's `service`, in the
-service language described in `assembly.py`) or one read back once from the
+is a service recipe, either one of `readings.json`'s `services` (in the service
+language described in `assembly.py`) or one read back once from the
 committed spine and kept in `assembly/<name>.json`; it opens the file or is
 appended to a group an earlier section made. Settings are kept verbatim in
 `assembly/settings/`. The scans 1–81 stages still compute the spines they used to

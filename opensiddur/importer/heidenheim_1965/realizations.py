@@ -854,7 +854,6 @@ def prepare_documents(unit, readings):
 
 def validate_generated(documents, readings, volume):
     """Check actual range uniqueness and give every direct caller local defaults."""
-    from lxml import etree
 
     T = "{http://www.tei-c.org/ns/1.0}"
     J = "{http://jewishliturgy.org/ns/jlptei/2}"
@@ -1064,6 +1063,33 @@ def validate_generated(documents, readings, volume):
                         + " "
                         + identity
                     )
+    caller_declarations(documents, readings, volume)
+
+
+def caller_declarations(
+    documents, readings, volume, *, insert=True, projects=None, guarded=None
+):
+    """Decide every wording option at every transclusion of an overlay host.
+
+    A caller (a transclusion of a host, or of an overlay's identity or a range over
+    it) that does not already decide an overlay's options gets a ``j:declare`` of
+    its printed wording, the first reading true, around the transclusion; one that
+    decides some options but not all is an error. With ``insert=False`` the
+    documents are left as they are and the transclusions that would need such a
+    declaration are returned as ``(path, target)``. With `projects`, a
+    transclusion pinned to a project outside it (``target@project``) is not a
+    caller of these hosts. `guarded` are the canonical printings' guards
+    (`canonical_printings.guards`), computed from `documents` when not given; a
+    caller whose documents hold no canonical home passes the guards of the
+    documents that do.
+    """
+    from lxml import etree
+
+    T = "{http://www.tei-c.org/ns/1.0}"
+    J = "{http://jewishliturgy.org/ns/jlptei/2}"
+    X = "{http://www.w3.org/XML/1998/namespace}"
+    undecided = []
+    pure = {u["stem"]: u for u in readings["units"] if u.get("canonical_parts")}
     by_stem = {u["stem"]: u for u in readings["units"]}
     groups = {}
     for item in readings.get("wording_variants", []):
@@ -1083,10 +1109,12 @@ def validate_generated(documents, readings, volume):
             groups.setdefault(target, []).append(group)
     from .canonical_printings import guards as printing_guards
 
-    guarded = printing_guards(documents, readings, volume)
+    if guarded is None:
+        guarded = printing_guards(documents, readings, volume)
     for path, root in documents:
         active = []
         counter = 0
+        used = {node.get(X + "id") for node in root.iter() if node.get(X + "id")}
         for node in list(root.iter()):
             if node.tag == J + "declare":
                 features = {
@@ -1102,6 +1130,9 @@ def validate_generated(documents, readings, volume):
             elif node.tag == J + "transclude":
                 from opensiddur.exporter.urn import split_range
 
+                pinned = node.get("target", "").partition("@")[2]
+                if projects is not None and pinned and pinned not in projects:
+                    continue
                 raw_target = node.get("target", "").partition("@")[0]
                 parsed_range = split_range(raw_target)
                 first = parsed_range[0] if parsed_range else raw_target
@@ -1116,7 +1147,11 @@ def validate_generated(documents, readings, volume):
                         raise ValueError(
                             "Noncontiguous canonical parts cannot be a transclusion range"
                         )
-                target = node.get("target", "").partition("@")[0]
+                # A range is a targetEnd, or written in the target (start-end).
+                target = first
+                range_end = node.get("targetEnd", "").partition("@")[0] or (
+                    parsed_range[1] if parsed_range and parsed_range[1] else None
+                )
                 known = {
                     key: value
                     for _, features in active
@@ -1124,7 +1159,7 @@ def validate_generated(documents, readings, volume):
                 }
                 defaults = {}
                 target_groups = list(groups.get(target, []))
-                if node.get("targetEnd") and any(
+                if range_end and any(
                     overlays(readings, u["stem"])
                     and any(
                         segment_identity(s) == target
@@ -1132,7 +1167,7 @@ def validate_generated(documents, readings, volume):
                     )
                     for u in readings["units"]
                 ):
-                    end = node.get("targetEnd").partition("@")[0]
+                    end = range_end
                     language = root.get(X + "lang")
                     host, segments = _range_segments(readings, language, target, end)
                     for segment in segments:
@@ -1154,10 +1189,16 @@ def validate_generated(documents, readings, volume):
                         raise ValueError(
                             "Printing wording selected outside its attested caller"
                         )
-                if defaults:
+                if defaults and not insert:
+                    undecided.append((path, node.get("target", "")))
+                elif defaults:
                     parent = node.getparent()
                     index = parent.index(node)
                     identifier = "canonical_caller_wording_" + str(counter)
+                    while identifier in used:
+                        counter += 1
+                        identifier = "canonical_caller_wording_" + str(counter)
+                    used.add(identifier)
                     counter += 1
                     declare = etree.Element(
                         J + "declare", attrib={X + "id": identifier}
@@ -1174,3 +1215,4 @@ def validate_generated(documents, readings, volume):
                     end.tail = node.tail
                     node.tail = None
                     parent.insert(index + 2, end)
+    return undecided
