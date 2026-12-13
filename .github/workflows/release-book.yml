@@ -108,6 +108,22 @@ jobs:
         if: contains(fromJSON(steps.forms.outputs.formats), 'html')
         run: gh release upload "$TAG" "$RUNNER_TEMP"/books/html/*.html --clobber
 
+      # A book whose settings say electronic.pwa is also written as a web-app folder
+      # (opensiddur/exporter/html/pwa.py), site/<project>/<variant>/. It goes on the release as
+      # a zip, which release-projects.yml publishes to the GitHub Pages site.
+      - name: Attach the web app to the release
+        if: contains(fromJSON(steps.forms.outputs.formats), 'html')
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/books/html/site"
+          if [ ! -d "$site/$BOOK" ]; then
+            echo "$BOOK is not published as a web app."
+            exit 0
+          fi
+          zip_file="$RUNNER_TEMP/${BOOK//\//-}-$TAG.site.zip"
+          (cd "$site" && zip -q -r "$zip_file" "$BOOK")
+          gh release upload "$TAG" "$zip_file" --clobber
+
       - name: Install TeX
         if: ${{ !cancelled() && contains(fromJSON(steps.forms.outputs.formats), 'pdf') }}
         run: sudo bash opensiddur/exporter/tex/install-tex.sh

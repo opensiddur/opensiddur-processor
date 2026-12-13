@@ -1,0 +1,222 @@
+"""The opt-in unit keys of the scans 1–81 excerpts, on invented units."""
+
+import unittest
+
+from lxml import etree
+
+from opensiddur.importer.heidenheim_1965 import units
+from opensiddur.importer.heidenheim_1965.volume import Volume
+from opensiddur.importer.scan.authoring import TEI, XML, element
+
+NS = {"t": TEI, "j": "http://jewishliturgy.org/ns/jlptei/2"}
+BIBLE = "urn:x-opensiddur:text:bible:psalms/7/"
+
+
+def header(lang, project, title, urn, *, index=False):
+    root = etree.Element(f"{{{TEI}}}TEI", nsmap={"tei": TEI})
+    root.set(XML + "lang", lang)
+    desc = element(element(root, "teiHeader"), "fileDesc")
+    element(element(desc, "titleStmt"), "title", title)
+    element(element(desc, "publicationStmt"), "idno", urn)
+    element(element(desc, "sourceDesc"), "bibl")
+    return root, element(element(root, "text"), "body")
+
+
+VOLUME = Volume("invented_item", {"he": "invented-he"}, header, "invented-expanded")
+
+
+def fragment(text, scan="s10", page="5", **fields):
+    return {"scan": scan, "printed_page": page, "text": text, **fields}
+
+
+def render(*segments, **fields):
+    unit = {
+        "stem": "invented",
+        "urn": "urn:x-opensiddur:text:prayer:invented",
+        "title": {"he": "בדיקה"},
+        "languages": {"he": list(segments)},
+        # The page opens the division, outside the paragraph.
+        "opening_page": {"he": True},
+        **fields,
+    }
+    return units.unit_document(unit, "he", VOLUME)
+
+
+def paragraph(root):
+    return root.find(".//t:body//t:p", NS)
+
+
+def shape(parent):
+    """The children of ``parent`` as (local name, attributes) pairs."""
+    return [(etree.QName(child).localname, dict(child.attrib)) for child in parent]
+
+
+class ExactUnitTests(unittest.TestCase):
+    def quoted(self, source, text="אב גד", before="", after=""):
+        return render(
+            {
+                "paragraph": 1,
+                "fragments": [
+                    fragment(
+                        before + text + after,
+                        quotations=[
+                            {
+                                "text": text,
+                                "source_reference": source,
+                                "exact_unit": True,
+                            }
+                        ],
+                        join_next=True,
+                    )
+                ],
+            }
+        )
+
+    def test_a_verse_has_a_context_chapter_and_its_own_milestone(self):
+        p = paragraph(self.quoted(BIBLE + "3"))
+        self.assertEqual(
+            shape(p),
+            [
+                ("milestone", {"unit": "chapter", "n": "7"}),
+                ("milestone", {"unit": "verse", "n": "3", "corresp": BIBLE + "3"}),
+                ("seg", {"source": BIBLE + "3"}),
+                ("milestone", {"unit": "verse"}),
+                ("milestone", {"unit": "chapter"}),
+            ],
+        )
+        self.assertEqual(p[2].text, "אב גד")
+        # No empty text before or after the quotation.
+        self.assertIsNone(p.text)
+        self.assertIsNone(p[-1].tail)
+
+    def test_a_half_verse_or_verse_part_names_only_its_own_unit(self):
+        p = paragraph(self.quoted(BIBLE + "3/b"))
+        self.assertEqual(
+            shape(p)[1],
+            ("milestone", {"unit": "half-verse", "n": "b", "corresp": BIBLE + "3/b"}),
+        )
+        self.assertEqual(shape(p)[2], ("seg", {"source": BIBLE + "3/b"}))
+        self.assertEqual(shape(p)[3], ("milestone", {"unit": "half-verse"}))
+        p = paragraph(self.quoted(BIBLE + "3/shimah"))
+        self.assertEqual(shape(p)[1][1]["unit"], "verse-part")
+
+    def test_the_words_around_it_stay_in_place(self):
+        p = paragraph(self.quoted(BIBLE + "3", before="הו ", after=" זט"))
+        self.assertEqual(p.text, "הו ")
+        self.assertEqual(p[-1].tail, " זט")
+
+    def test_other_quotation_keys_and_non_verse_sources_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "only its text and source"):
+            render(
+                {
+                    "paragraph": 1,
+                    "fragments": [
+                        fragment(
+                            "אב",
+                            quotations=[
+                                {
+                                    "text": "אב",
+                                    "source_reference": BIBLE + "3",
+                                    "exact_unit": True,
+                                    "inline_scope": True,
+                                }
+                            ],
+                        )
+                    ],
+                }
+            )
+        with self.assertRaisesRegex(ValueError, "verse or verse-part"):
+            self.quoted("urn:x-opensiddur:text:prayer:invented/a")
+
+
+class ContinuousSourceTests(unittest.TestCase):
+    def test_the_span_keeps_its_page_break_inside(self):
+        p = paragraph(
+            render(
+                {
+                    "paragraph": 1,
+                    "corresp": BIBLE + "3",
+                    "source": BIBLE + "3",
+                    "continuous_source": True,
+                    "fragments": [
+                        fragment("אב"),
+                        fragment("גד", scan="s11", page="6", join_next=True),
+                    ],
+                }
+            )
+        )
+        [span] = p.findall("t:seg", NS)
+        self.assertEqual(span.get("source"), BIBLE + "3")
+        self.assertEqual(span.text, "אב ")
+        [page] = span.findall("t:pb", NS)
+        self.assertEqual(page.get("n"), "6")
+        self.assertEqual(page.tail, "גד")
+
+    def test_without_the_key_each_fragment_has_its_own_span(self):
+        p = paragraph(
+            render(
+                {
+                    "paragraph": 1,
+                    "source": BIBLE + "3",
+                    "fragments": [fragment("אב"), fragment("גד", scan="s11", page="6")],
+                }
+            )
+        )
+        self.assertEqual(len(p.findall("t:seg", NS)), 2)
+
+    def test_it_needs_a_source_and_several_fragments(self):
+        for segment in (
+            {
+                "paragraph": 1,
+                "continuous_source": True,
+                "fragments": [fragment("א"), fragment("ב")],
+            },
+            {
+                "paragraph": 1,
+                "source": BIBLE + "3",
+                "continuous_source": True,
+                "fragments": [fragment("א")],
+            },
+        ):
+            with self.assertRaisesRegex(ValueError, "continuous source"):
+                render(segment)
+
+
+class MarkedVariantIdTests(unittest.TestCase):
+    def test_the_variant_has_its_identity_and_one_feature_structure(self):
+        feature = "urn:x-opensiddur:condition:prayer:invented/word"
+        p = paragraph(
+            render(
+                {
+                    "paragraph": 1,
+                    "fragments": [
+                        fragment(
+                            "מלכנו ",
+                            optional_spans=[
+                                {
+                                    "printed": "מלכנו ",
+                                    "text": "מלכנו ",
+                                    "condition": feature,
+                                    "marked_variant_id": "invented_word",
+                                }
+                            ],
+                            join_next=True,
+                        )
+                    ],
+                }
+            )
+        )
+        scope, end = p.findall("j:*", NS)
+        self.assertEqual(
+            list(scope.attrib.items()),
+            [(XML + "id", "invented_word"), ("type", "marked")],
+        )
+        self.assertEqual([etree.QName(child).localname for child in scope], ["fs"])
+        self.assertEqual(scope[0].get("type"), "opensiddur:variant")
+        self.assertEqual(scope[0][0].get("name"), feature)
+        self.assertEqual(scope.tail, "מלכנו ")
+        self.assertEqual(end.get("target"), "#invented_word")
+
+
+if __name__ == "__main__":
+    unittest.main()

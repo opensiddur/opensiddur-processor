@@ -1,14 +1,20 @@
 """Synthetic service order and contextual scope checks; no real source fixtures."""
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from lxml import etree
 
 from opensiddur.importer.marmorstein_rosh_hashanah_2.evening import (
     documentary_documents,
+    excerpt_header,
     render_sequence,
+    sequence_units,
     settings,
 )
+from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import EXCERPT_EDITION
 
 NS = {"t": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jlptei/2"}
 
@@ -18,8 +24,9 @@ class EveningSequenceTests(unittest.TestCase):
         self.root = etree.Element("{http://www.tei-c.org/ns/1.0}div")
         self.units = {
             "invented": {
+                "stem": "invented",
                 "urn": "urn:x-opensiddur:text:prayer:invented",
-                "he": {"paragraphs": [["Words"]]},
+                "languages": {"he": [{"paragraph": 1, "fragments": []}]},
             }
         }
 
@@ -125,14 +132,50 @@ class EveningSequenceTests(unittest.TestCase):
         self.assertEqual(etree.QName(self.root[1]).localname, "transclude")
 
     def test_scripture_range_transclusion_uses_exact_end(self):
-        self.units["invented"]["he"]["verses"] = [
-            {"verse_urn": "urn:x-opensiddur:text:bible:psalms/7/2"},
-            {"verse_urn": "urn:x-opensiddur:text:bible:psalms/7/3"},
+        self.units["invented"]["urn"] = "urn:x-opensiddur:text:bible:psalms/7/2-/7/3"
+        self.units["invented"]["languages"]["he"] = [
+            {"corresp": "urn:x-opensiddur:text:bible:psalms/7/2", "fragments": []},
+            {"corresp": "urn:x-opensiddur:text:bible:psalms/7/3", "fragments": []},
         ]
         self.render([{"kind": "module", "file": "invented"}], expanded=True)
         self.assertEqual(
+            self.root[0].get("target"), "urn:x-opensiddur:text:bible:psalms/7/2"
+        )
+        self.assertEqual(
             self.root[0].get("targetEnd"), "urn:x-opensiddur:text:bible:psalms/7/3"
         )
+
+    def test_a_single_verse_is_transcluded_by_its_own_identity(self):
+        self.units["invented"]["urn"] = "urn:x-opensiddur:text:bible:psalms/7/2"
+        self.render([{"kind": "module", "file": "invented"}], expanded=True)
+        self.assertEqual(
+            self.root[0].get("target"), "urn:x-opensiddur:text:bible:psalms/7/2"
+        )
+        self.assertIsNone(self.root[0].get("targetEnd"))
+
+    def test_sequence_units_are_the_excerpt_witnesses_of_readings(self):
+        readings = {
+            "units": [
+                {"stem": "excerpt", "urn": "urn:x", "languages": {}},
+                {"stem": "module", "urn": "urn:y", "languages": {}},
+            ],
+            "module_conventions": {"excerpt_witness": ["excerpt"]},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "readings.json").write_text(
+                json.dumps(readings), encoding="utf-8"
+            )
+            self.assertEqual(list(sequence_units(Path(directory))), ["excerpt"])
+
+    def test_excerpt_header_names_the_pages_and_has_an_empty_text(self):
+        unit = {"urn": "urn:x-opensiddur:text:prayer:invented", "titles": {"he": "א"}}
+        root = excerpt_header(
+            unit, "he", {"printed_page": "1", "printed_page_end": "3"}
+        )
+        scope = root.find(".//t:sourceDesc/t:bibl/t:biblScope", NS)
+        self.assertEqual((scope.get("from"), scope.get("to")), ("1", "3"))
+        self.assertEqual(root.find(".//t:edition", NS).text, EXCERPT_EDITION)
+        self.assertEqual(len(root.find("t:text", NS)), 0)
 
     def test_holiday_day_is_numeric_while_service_selection_is_boolean(self):
         settings(

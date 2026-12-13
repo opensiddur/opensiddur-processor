@@ -340,6 +340,48 @@ class TestBooks(unittest.TestCase):
         self.assertNotIn("--destination", print_compile)
         self.assertIn("--destination", electronic_compile)
 
+    def test_build_html_writes_the_web_app_of_a_book_that_asks(self):
+        path = self._book(
+            "a/one", electronic={"pwa": True}, description="A  book\n of prayers"
+        )
+        self.output_dir.mkdir(exist_ok=True)
+
+        def render(command, **kwargs):
+            if "opensiddur.exporter.html.html" in command:
+                Path(command[4]).write_text(
+                    "<html><head><title>One</title></head><body></body></html>",
+                    encoding="utf-8",
+                )
+            return subprocess.CompletedProcess([], 0)
+
+        with patch.object(books.subprocess, "run", side_effect=render):
+            result = books.build(
+                path,
+                self.settings_dir,
+                self.project_dir,
+                self.output_dir,
+                "v1.0.0",
+                formats=("html",),
+            )
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.output_site, self.output_dir / "site" / "a" / "one")
+        manifest = json.loads(
+            (result.output_site / "manifest.webmanifest").read_text(encoding="utf-8")
+        )
+        self.assertEqual(manifest["name"], "One")
+        self.assertEqual(manifest["description"], "A book of prayers")
+        self.assertIn('"v1.0.0"', (result.output_site / "sw.js").read_text())
+
+    def test_build_html_writes_no_web_app_by_default(self):
+        path = self._book("a/one")
+        self.output_dir.mkdir(exist_ok=True)
+        with patch.object(
+            books.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ):
+            result = self._build(path, "v1.0.0", formats=("html",))
+        self.assertIsNone(result.output_site)
+        self.assertFalse((self.output_dir / "site").exists())
+
     def test_build_reports_failed_html(self):
         with patch.object(
             books.subprocess,
