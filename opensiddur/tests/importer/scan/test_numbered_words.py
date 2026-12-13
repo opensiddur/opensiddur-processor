@@ -4,7 +4,7 @@ import unittest
 
 from lxml import etree
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import rubric_words
+from opensiddur.importer.heidenheim_1965.units import rubric_words
 from opensiddur.importer.scan.authoring import TEI, J, normalized_xml, numbered_words
 
 
@@ -62,5 +62,5 @@ class TestNumberedWords(unittest.TestCase):
                     ],
                 },
                 "he",
-                documentary_pages=True,
+                page_identifier="synthetic-volume",
             )

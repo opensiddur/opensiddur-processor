@@ -7,14 +7,10 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
-)
 from opensiddur.importer.scan.authoring import (
     apply_corrections,
     element,
     normalized_xml,
-    write_documents,
 )
 from opensiddur.importer.util.validation import validate
 
@@ -26,6 +22,7 @@ from .continuation import (
     validate_batch_isolation,
     validate_documentary_recipe,
 )
+from .encoding import normalize_document_names
 from .musaf_continuation import (
     SERVICE_STEM as PREVIOUS_STEM,
 )
@@ -44,6 +41,7 @@ from .musaf_continuation import (
     source_witness as render_source_witness,
 )
 from .musaf_opening import validate_destinations
+from .roundtrip import stage_cli, write_documents
 from .shacharit_close import NS, T
 
 BATCH = "batches/musaf_selichot_s430_s485"
@@ -215,6 +213,7 @@ def service_document(recipe, lang):
     return render_service(selected, lang, service_urn=SERVICE_URN)
 
 
+@stage_cli
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)

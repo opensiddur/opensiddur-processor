@@ -113,11 +113,24 @@ def documentary_rows(recipe, sources, project_directory, *, service_urn):
                         "A documentary part must start directly in its source row"
                     )
                 row = targets[(lang, identity)]
-                if row in row_nodes and row_nodes[row] is not container:
+                row_container = container
+                if unit.get("documentary_mixed_rows"):
+                    holders = [
+                        node
+                        for node in container.iterancestors()
+                        if node.tag == T + "div"
+                        and node.get("type") == "documentary-row"
+                    ]
+                    if len(holders) != 1:
+                        raise ValueError(
+                            "Mixed documentary parts require one bounded row holder"
+                        )
+                    row_container = holders[0]
+                if row in row_nodes and row_nodes[row] is not row_container:
                     raise ValueError(
                         "A source row cannot span distinct printed containers"
                     )
-                row_nodes[row] = container
+                row_nodes[row] = row_container
                 part = part_specs.get((lang, identity))
                 if part is None:
                     raise ValueError(
@@ -171,6 +184,7 @@ def documentary_rows(recipe, sources, project_directory, *, service_urn):
                         content.addnext(note)
             # No canonical or pure-source occurrence in a structural view is a
             # second provider. Biblical reference contexts stay language-local.
+            verse_contexts = {}
             for number, node in enumerate(root.xpath("//*[@corresp]")):
                 if node.tag == T + "milestone" and node.get("unit") in {
                     "chapter",
@@ -178,12 +192,33 @@ def documentary_rows(recipe, sources, project_directory, *, service_urn):
                     "half-verse",
                     "verse-part",
                 }:
-                    node.set(
-                        "corresp", context + "/" + lang + "/quotation_" + str(number)
-                    )
+                    original = node.get("corresp")
+                    replacement = context + "/" + lang + "/quotation_" + str(number)
+                    if node.get("unit") == "verse":
+                        verse_contexts[original] = replacement
+                    elif node.get("unit") == "half-verse":
+                        parent = original.rsplit("/", 1)[0]
+                        if parent not in verse_contexts or node.get("n") not in {
+                            "a",
+                            "b",
+                        }:
+                            raise ValueError(
+                                "A documentary half-verse requires its enclosing verse context"
+                            )
+                        replacement = verse_contexts[parent] + "/" + node.get("n")
+                    node.set("corresp", replacement)
                 elif node.get("corresp", "").startswith("urn:x-opensiddur:text:"):
                     node.attrib.pop("corresp")
             section.set("corresp", context)
+            # Literal repeat cues can already contain a qualified link in the
+            # source witness. Its source-part marker is deliberately removed
+            # above; link to the retained documentary row in this rendition.
+            # Keep the pure witness and foreign-edition destinations intact.
+            for reference in root.xpath("//tei:ref[@target]", namespaces=NS):
+                destination, separator, project = reference.get("target").partition("@")
+                key = (lang, destination)
+                if separator and project == PROJECTS[lang] and key in targets:
+                    reference.set("target", targets[key] + "@" + project)
             ids = {
                 node.get(XML + "id"): "documentary_row_" + node.get(XML + "id")
                 for node in root.xpath("//*[@xml:id]")
@@ -251,13 +286,17 @@ def documentary_rows(recipe, sources, project_directory, *, service_urn):
                 )
             span["target"] = row_targets.pop()
             span["parts"] = [{"target": span["target"], "witnesses": span["witnesses"]}]
-        for instruction in item.get("instructions", []):
-            if instruction.get("before_target"):
-                mapping = {
-                    targets[(lang, instruction["before_target"])]
-                    for lang in instruction["witnesses"]
-                }
-                if len(mapping) != 1:
-                    raise ValueError("Ambiguous documentary instruction placement")
-                instruction["before_target"] = mapping.pop()
+        for collection, attribute in (
+            ("instructions", "before_target"),
+            ("junction_instructions", "source_target"),
+        ):
+            for instruction in item.get(collection, []):
+                if instruction.get(attribute):
+                    mapping = {
+                        targets[(lang, instruction[attribute])]
+                        for lang in instruction["witnesses"]
+                    }
+                    if len(mapping) != 1:
+                        raise ValueError("Ambiguous documentary instruction placement")
+                    instruction[attribute] = mapping.pop()
     return documents, derived, selected, records

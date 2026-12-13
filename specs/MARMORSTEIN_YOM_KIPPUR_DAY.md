@@ -47,6 +47,9 @@ and per-batch checklists; no historical plan grants acceptance.
 - [x] Accept Musaf Selichot and confession material, scans430–485, including
   independent final Hebrew/parallel PDF and HTML review.
 
+- [x] Accept Musaf conclusion and Minḥah opening, scans486–541, with independent
+  final Hebrew/parallel PDF and HTML review.
+
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
 2. Blind independent second reading (Claude Opus5.5 medium; authorized GPT6.2
@@ -69,7 +72,7 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans1–485 of703;218 remain. Continue at scan486 (יום אתא).
+Current accepted coverage: physical scans1–541 of703;162 remain. Continue at scan542.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -335,3 +338,62 @@ Earlier acceptance receipts remain historical evidence. The hash-bound current
 convention amendment is
 `sources/marmorstein_yom_kippur_day/conventions/divine_names_2026_12_09/amendment.json`.
 This normalization does not advance coverage: 485/703 accepted, next 486.
+
+
+## Shared pipeline migration — 12 December 2026
+
+PR #366 is rebased after shared-unit PR #422. Daytime units use
+`heidenheim_1965.units` and `Volume`; numeric rubric annotations live in the shared
+renderer, and scan helpers provide document headers, source pointers and page
+breaks. The historical day-one builder has no compatibility re-exports.
+
+Every XML stage accepts the common `--check`, `--diff` and `--overwrite` flags.
+Because later recipes consolidate earlier service files, a stage check replays
+the complete available recipe chain privately and compares the final files the
+pipeline actually generated. It never substitutes copied project files for
+recipe output. Explicit overwrite rebuilds that same complete chain. Normal
+incremental invocations retain their existing ordering and approval guards.
+Settings are staged beside the temporary project tree and promoted only after
+all stages pass, with concurrent-change checks.
+
+At the user's direction, published prayer segments do not carry speaker-role
+`ana` annotations. Printed descriptions keep their existing labels and role
+correspondences; prayer words never acquire an instruction-role identity.
+The source recipes retain their adjudicated performance evidence for rendering
+and grouping. Historical review snapshots remain immutable and hash-checked;
+only explicitly supported current output conventions are applied to trusted
+snapshot trees. Source words, pointing, conditions, references and acrostics
+remain unchanged, and no additional scan pages are claimed.
+
+## Musaf conclusion and Minḥah, scans 486–541
+
+The batch closes Musaf with complete Yom Ata Lekhapper and Lael Attah Ellohay
+poems and begins Minḥah, through the silent Amidah's final petitions. The
+reusable poems keep their own coherent stanza/quotation scopes; performance
+turns and documentary bilingual rows do not redefine those units. The Minḥah
+Torah service includes the printed Leviticus reading, Jonah and Micah passages,
+and the bounded Psalm 24 conclusion. Hebrew-only passages retain their genuine
+English gaps. Frankfurt penalty orders and independent optional words retain
+separate local conditions; no unrelated regional custom is inferred.
+
+All 56 physical pages have independent full-image readings, collation and
+adjudication. The 28 human questions and 248 dedicated fine-mark questions are
+closed. Physical readings retain inline variants, abbreviated repeat cues,
+page-break hyphens and graphic markers separately from logical prayer words.
+Current offsets are rebound to the adjudicated pages; immutable primary-reader
+provenance and earlier draft offsets remain explicitly historical.
+
+The source freeze is recorded in the batch's encoding_recipe.json and
+review/final_source_page_rebinding_review.json. Its 2,010 generated XML files
+contain 8,137 Divine Name spans, independently checked against the current
+rules and this edition's translation. Explicit project/verse exclusions take
+precedence over generic positive contexts in both marking and auditing.
+The Hebrew and German portions of mixed navigation captions keep their own
+language spans. Independent final PDF/HTML acceptance is recorded separately
+from source approval; this section alone does not advance accepted coverage.
+
+Final batch acceptance: all 56 scans486–541 are accepted. The final documentary
+Hebrew PDF has 190 pages; the parallel PDF has 437 pages.
+Desktop/mobile HTML, true/false/undecided conditions and note/navigation
+interactions pass. Independent exact-artifact reviews and consolidated recipe
+replay are recorded in the source batch acceptance. Coverage is541/703;162remain.

@@ -1023,16 +1023,21 @@ if __name__ == "__main__":
 
 
 class TestReviewedLiturgicalContexts(unittest.TestCase):
-    def marked(self, text, lang):
+    def marked(self, text, lang, **kwargs):
         root = document(f"<tei:p>{text}</tei:p>", lang)
         before = "".join(root.itertext())
-        mark_divine_names(root)
+        mark_divine_names(root, **kwargs)
         self.assertEqual("".join(root.itertext()), before)
         return ["".join(n.itertext()) for n in root.iter(f"{{{J}}}divineName")]
 
     def test_god_of_gods_and_none_among_gods(self):
         self.assertEqual(
-            self.marked("אֱלֹהֵי אֱלֹהִים וְאֵין כָּמוֹךָ בָּאֱלֹהִים יְיָ", "he"), ["אֱלֹהֵי", "יְיָ"]
+            self.marked(
+                "אֱלֹהֵי אֱלֹהִים וְאֵין כָּמוֹךָ בָּאֱלֹהִים יְיָ",
+                "he",
+                project="prayerbook_for_the_day_of_atonement-heidenheim-1965-he",
+            ),
+            ["אֱלֹהֵי", "יְיָ"],
         )
         self.assertEqual(self.marked("יְיָ הוּא הָאֱלֹהִים", "he"), ["יְיָ", "אֱלֹהִים"])
 
@@ -1093,3 +1098,34 @@ class TestBoundedRockEpithets(unittest.TestCase):
         self.assertEqual(
             [n.text for n in root.findall(f".//{{{J}}}divineName")], ["Rock", "Rock"]
         )
+
+
+def test_marmorstein_sailors_and_demonstrative_do_not_hide_nearby_god_names():
+    import unicodedata
+
+    root = document(
+        "<tei:p>וַיִּזְעֲקוּ אִישׁ אֶל־אֱלֹהָיו וַיָּטִלוּ אֶת־הַכֵּלִים</tei:p>"
+        "<tei:p>וַיִּתְפַּלֵּל יוֹנָה אֶל־יְהֹוָה אֱלֹהָיו</tei:p>"
+        "<tei:p>וְנִינְוֵה הָיְתָה עִיר־גְּדוֹלָה לֵאלֹהִים</tei:p>"
+        "<tei:p>כָּל־הַתּוֹעֵבֹת הָאֵל עָשׂוּ אַנְשֵׁי־הָאָרֶץ</tei:p>"
+        "<tei:p>אַתָּה אֵל־חַנּוּן וְרַחוּם</tei:p>"
+    )
+    original = "".join(root.itertext())
+    mark_divine_names(
+        root, project="prayerbook_for_the_day_of_atonement-heidenheim-1965-he"
+    )
+    paragraphs = root.findall(f".//{{{TEI}}}p")
+    assert not paragraphs[0].findall(f".//{DIVINE_NAME}")
+    assert len(paragraphs[1].findall(f".//{DIVINE_NAME}")) == 2
+    assert paragraphs[2].findall(f".//{DIVINE_NAME}")
+    assert not paragraphs[3].findall(f".//{DIVINE_NAME}")
+    assert paragraphs[4].findall(f".//{DIVINE_NAME}")
+    assert unicodedata.normalize("NFD", "".join(root.itertext())) == (
+        unicodedata.normalize("NFD", original)
+    )
+
+
+def test_marmorstein_exclusion_is_not_a_rule_for_other_editions():
+    root = document("<tei:p>כָּל־הַתּוֹעֵבֹת הָאֵל עָשׂוּ</tei:p>")
+    mark_divine_names(root, project="another-edition-he")
+    assert root.findall(f".//{DIVINE_NAME}")

@@ -8,14 +8,10 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
-)
 from opensiddur.importer.scan.authoring import (
     apply_corrections,
     element,
     normalized_xml,
-    write_documents,
 )
 from opensiddur.importer.util.divine_names import mark_divine_names
 from opensiddur.importer.util.internet_archive import page_image_url
@@ -30,11 +26,13 @@ from .continuation import (
     validate_documentary_recipe,
 )
 from .documentary_rows import documentary_rows as render_documentary_rows
+from .encoding import normalize_document_names
 from .musaf_opening import SERVICE_STEM as PREVIOUS_STEM
 from .musaf_opening import SERVICE_URN as PREVIOUS_URN
 from .musaf_opening import service_document as render_service
 from .musaf_opening import source_witness as render_source_witness
 from .musaf_opening import validate_destinations
+from .roundtrip import stage_cli, write_documents
 from .shacharit_close import NS, T
 
 BATCH = "batches/musaf_continuation_s380_s429"
@@ -190,6 +188,18 @@ def documentary_views(recipe, sources):
                 raise ValueError(
                     "Independent documentary rows require positive row identities"
                 )
+            # A separately recorded display row that already equals its source
+            # paragraph needs no repacking or loss of its opening reference context.
+            if (
+                unit.get("documentary_preserve_source_rows") is True
+                and not unit.get("documentary_mixed_rows")
+                and all(
+                    part["documentary_row"] == part.get("paragraph", 1)
+                    for part in segments
+                )
+                and lang not in documentary_poetry
+            ):
+                continue
             source = sources[(lang, unit["stem"])]
             for scope in source.xpath(
                 "//j:declare | //j:endDeclare | //j:conditional | //j:endConditional",
@@ -229,8 +239,13 @@ def documentary_views(recipe, sources):
                     for child in children[:start]
                 ):
                     if not all(
-                        child.tag == T + "milestone"
-                        and child.get("unit") == "stanza"
+                        (
+                            child.tag == T + "pb"
+                            or (
+                                child.tag == T + "milestone"
+                                and child.get("unit") == "stanza"
+                            )
+                        )
                         and not (child.text or "").strip()
                         and not (child.tail or "").strip()
                         for child in children[:start]
@@ -253,6 +268,18 @@ def documentary_views(recipe, sources):
                     if child in claimed:
                         raise ValueError("Independent source parts must not overlap")
                     claimed.add(child)
+                attributes = dict(container.attrib)
+                section_type = attributes.get("type")
+                if section_type not in {
+                    kind + "-" + str(n)
+                    for kind in ("open", "closed")
+                    for n in (1, 2, 3)
+                }:
+                    section_type = None
+                else:
+                    attributes.pop("type")
+                if end != len(children):
+                    section_type = None
                 pieces.append(
                     (
                         part["documentary_row"],
@@ -261,8 +288,10 @@ def documentary_views(recipe, sources):
                             if lang in documentary_poetry
                             else container.tag
                         ),
-                        dict(container.attrib),
+                        attributes,
                         [deepcopy(node) for node in children[start:end]],
+                        container,
+                        section_type,
                     )
                 )
                 part["paragraph"] = part["documentary_row"]
@@ -288,7 +317,56 @@ def documentary_views(recipe, sources):
             wrapper = element(section, "div")
             current = None
             seen = set()
-            for row, tag, attributes, children in pieces:
+            if unit.get("documentary_mixed_rows"):
+                # One bilingual occurrence can contain both verse and prose.
+                # Keep every original block instead of turning proof texts into
+                # verse or joining separate source lines into one paragraph.
+                current_row = previous_source = None
+                for (
+                    row,
+                    tag,
+                    attributes,
+                    children,
+                    source_container,
+                    section_type,
+                ) in pieces:
+                    if row != current_row:
+                        if row in seen:
+                            raise ValueError(
+                                "Mixed documentary row members must be contiguous"
+                            )
+                        seen.add(row)
+                        current_row = row
+                        row_holder = element(wrapper, "div", type="documentary-row")
+                        previous_source = line_group = None
+                    if source_container is not previous_source:
+                        attributes.pop("{http://www.w3.org/XML/1998/namespace}id", None)
+                        if tag == T + "l":
+                            if line_group is None:
+                                line_group = element(row_holder, "lg")
+                            destination = etree.SubElement(
+                                line_group, tag, **attributes
+                            )
+                        else:
+                            line_group = None
+                            destination = etree.SubElement(
+                                row_holder, tag, **attributes
+                            )
+                        previous_source = source_container
+                    for child in children:
+                        destination.append(child)
+                    if section_type:
+                        destination.set("type", section_type)
+                views[(lang, unit["stem"])] = root
+                continue
+            for (
+                row,
+                tag,
+                attributes,
+                children,
+                _source_container,
+                section_type,
+            ) in pieces:
                 if row != current:
                     if row in seen:
                         raise ValueError(
@@ -308,6 +386,8 @@ def documentary_views(recipe, sources):
                     )
                 for child in children:
                     destination.append(child)
+                if section_type:
+                    destination.set("type", section_type)
             views[(lang, unit["stem"])] = root
     return selected, views
 
@@ -444,6 +524,7 @@ def validate_output_ownership(documents):
                 )
 
 
+@stage_cli
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)

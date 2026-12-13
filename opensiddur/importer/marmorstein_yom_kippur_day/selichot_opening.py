@@ -16,6 +16,7 @@ from .continuation import main as build_continuation
 from .continuation import service_document
 from .repetition import source_witness
 from .repetition_before_selichot import SERVICE_URN as PREVIOUS_SERVICE
+from .roundtrip import stage_cli
 
 BATCH = "batches/selichot_s206_s261"
 SERVICE_URN = ROOT_URN + "/shacharit/selichot_opening"
@@ -248,6 +249,7 @@ def append_verse_projections(documents, recipe, project_directory):
     return result
 
 
+@stage_cli
 def main(argv=None):
     return build_continuation(
         argv,

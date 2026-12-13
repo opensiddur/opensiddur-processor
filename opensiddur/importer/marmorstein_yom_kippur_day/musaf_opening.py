@@ -7,13 +7,9 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
-)
 from opensiddur.importer.scan.authoring import (
     apply_corrections,
     element,
-    write_documents,
 )
 from opensiddur.importer.util.validation import validate
 
@@ -26,6 +22,8 @@ from .continuation import (
     validate_documentary_recipe,
 )
 from .documentary_rows import documentary_rows
+from .encoding import normalize_document_names
+from .roundtrip import stage_cli, write_documents
 from .shacharit_close import NS, T
 from .shacharit_close import service_document as render_service
 from .shacharit_close import source_witness as literal_source
@@ -384,6 +382,7 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     return root
 
 
+@stage_cli
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)

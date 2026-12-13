@@ -8,22 +8,20 @@ import tempfile
 from copy import copy
 from pathlib import Path
 
-from lxml import etree
-
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.header import source_bibl
 from opensiddur.importer.scan.authoring import (
-    TEI,
     XML,
-    J,
     append_words,
     conditional_scope,
     element,
-    write_documents,
+    page_break,
+    tei_document,
 )
-from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
+from .roundtrip import stage_cli, write_documents
 
 
 def source_lines(parent, lines, indices):
@@ -35,69 +33,35 @@ def source_lines(parent, lines, indices):
 
 def opening_document(lang, pages, layouts):
     project = PROJECTS[lang]
-    root = etree.Element(
-        f"{{{TEI}}}TEI", nsmap={"tei": TEI, "j": J}, attrib={XML + "lang": lang}
-    )
-    desc = element(element(root, "teiHeader"), "fileDesc")
-    title = element(desc, "titleStmt")
-    element(title, "title", "Prayerbook for the Day of Atonement", type="main")
-    for key, description in [
-        ("trc", "AI-assisted image transcription"),
-        ("mrk", "JLPTEI markup"),
-    ]:
-        resp = element(title, "respStmt")
-        element(resp, "resp", description, key=key)
-        element(
-            resp,
-            "name",
-            "Codex",
-            ref="urn:x-opensiddur:contributor:opensiddur.org/codex",
-        )
-    element(
-        element(desc, "editionStmt"),
-        "edition",
+    root, source = tei_document(
+        lang,
+        project,
+        ROOT_URN,
+        "Prayerbook for the Day of Atonement",
         "Opening front matter. Per-scan acceptance and review "
         "evidence are recorded in sources/marmorstein_yom_kippur_day/batches/.",
     )
-    pub = element(desc, "publicationStmt")
-    element(
-        element(pub, "distributor"),
-        "ref",
-        "Open Siddur Project",
-        target="https://opensiddur.org",
-    )
-    element(pub, "idno", ROOT_URN + "@" + project, type="urn")
-    element(
-        element(pub, "availability", status="free"),
-        "licence",
-        "Creative Commons Zero (Public Domain Dedication)",
-        target="http://www.creativecommons.org/publicdomain/zero/1.0",
-    )
-    source = element(desc, "sourceDesc")
-    bibl = element(source, "bibl")
-    bibl.set(XML + "id", "daytime_source_bibl")
-    element(bibl, "title", "Prayerbook for the Day of Atonement")
-    element(bibl, "note", "Arrangement: Wolf Heidenheim.")
-    element(bibl, "note", "English translation: Jenny Marmorstein.")
-    element(bibl, "publisher", "Victor Goldschmidt Publishers")
-    element(bibl, "pubPlace", "Basle")
-    element(bibl, "date", "1965", when="1965")
-    element(bibl, "idno", f"https://archive.org/details/{IDENTIFIER}", type="url")
-    element(bibl, "date", "2026-12-02", type="accessed", when="2026-12-02")
-    element(bibl, "ref", "Open Siddur source record", target=SOURCE_RECORD)
-    element(bibl, "note", "Digital imaging and document preparation: Aharon N. Varady.")
-    element(
-        bibl,
-        "note",
-        "WH transcribes the cover monogram; the adjacent Hebrew text is its legend. "
-        "The website preface from volume one is not part of this source transcription.",
-        type="encoding",
+    source_bibl(
+        source,
+        xml_id="daytime_source_bibl",
+        title="Prayerbook for the Day of Atonement",
+        identifier=IDENTIFIER,
+        accessed="2026-12-02",
+        record=SOURCE_RECORD,
+        notes=[
+            ("Digital imaging and document preparation: Aharon N. Varady.", None),
+            (
+                "WH transcribes the cover monogram; the adjacent Hebrew text is its legend. "
+                "The website preface from volume one is not part of this source transcription.",
+                "encoding",
+            ),
+        ],
     )
     front = element(element(root, "text"), "front")
     for page in pages:
         # Paratext belongs to the physical volume, including its other-language
         # title pages. Parallel assembly does not supply a counterpart's front.
-        element(front, "pb", facs=page_image_url(IDENTIFIER, page["scan_page"] - 1))
+        page_break(front, IDENTIFIER, page["scan_page"])
         gate = f"daytime_front_s{page['scan_page']}"
         conditional_scope(
             front, gate, True, fs_type="opensiddur:paratext", feature="title-page"
@@ -163,6 +127,7 @@ def opening_document(lang, pages, layouts):
     return root
 
 
+@stage_cli
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
@@ -184,17 +149,17 @@ def main(argv=None):
             source / "batches/musaf_continuation_s380_s429/encoding_recipe.json"
         ).exists():
             raise ValueError("Musaf continuation requires the approved opening recipe")
-        return _build(args)
     from .continuation import approved_recipe
 
     # Later receipts must not fail after earlier stages replace a consolidated index.
-    approved_recipe(batch)
+    if (batch / "encoding_recipe.json").exists():
+        approved_recipe(batch)
     continuation = source / "batches/musaf_continuation_s380_s429"
     if (continuation / "encoding_recipe.json").exists():
         approved_recipe(continuation)
     with tempfile.TemporaryDirectory(prefix="opensiddur-daytime-build-") as temporary:
         staged = copy(args)
-        staged.project_directory = Path(temporary)
+        staged.project_directory = Path(temporary) / "project"
         originals = {}
         for project in PROJECTS.values():
             current = args.project_directory / project
@@ -203,6 +168,16 @@ def main(argv=None):
                 shutil.copytree(current, copied)
                 for path in copied.glob("*.xml"):
                     originals[project, path.name] = path.read_bytes()
+        original_settings = {}
+        for project in PROJECTS.values():
+            settings = args.project_directory.parent / "settings" / project
+            if settings.exists():
+                copied_settings = Path(temporary) / "settings" / project
+                shutil.copytree(settings, copied_settings)
+                for path in copied_settings.rglob("*.yaml"):
+                    original_settings[path.relative_to(Path(temporary))] = (
+                        path.read_bytes()
+                    )
         _build(staged)
         # Every generated file was validated in the private build. Promote only
         # after all stages succeed; preserve unrelated files in the destination.
@@ -223,6 +198,18 @@ def main(argv=None):
             current = target.read_bytes() if target.exists() else None
             if current != old:
                 raise ValueError("Project changed during staged build: " + str(target))
+            promotions.append((candidate, target, data))
+        for candidate in (Path(temporary) / "settings").rglob("*.yaml"):
+            target = args.project_directory.parent / candidate.relative_to(
+                Path(temporary)
+            )
+            data = candidate.read_bytes()
+            if target.exists() and target.read_bytes() == data:
+                continue
+            previous = original_settings.get(candidate.relative_to(Path(temporary)))
+            current = target.read_bytes() if target.exists() else None
+            if current != previous:
+                raise ValueError("Settings changed during staged build: " + str(target))
             promotions.append((candidate, target, data))
         for candidate, target, data in promotions:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -379,6 +366,18 @@ def _build(args):
                 str(args.project_directory),
             ]
         )
+    if (source / "batches/musaf_close_minchah_s486_s541/encoding_recipe.json").exists():
+        from .musaf_close_minchah import main as build_close_minchah
+
+        build_close_minchah(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+
     return 0
 
 

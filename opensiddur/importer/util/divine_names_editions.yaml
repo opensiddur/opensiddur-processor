@@ -1,0 +1,25 @@
+# A translated liturgical edition decides by its own translation, not by the
+# Scripture-only verse table. Add another edition only after reviewing its text.
+prayerbook_for_the_day_of_atonement-heidenheim-1965-he: &marmorstein_daytime
+  - pattern: "אין כמוך *באלהים*"
+    reason: >-
+      Marmorstein renders Psalm 86:8 as "among the mighty ones" in
+      torah_ein_kamokha and "among the powers" in uvekhen_ein_kamokha.
+      These are not names of God in this edition. Birnbaum's distinct reading,
+      "There is no God like thee", must not inherit this exclusion.
+  - pattern: "איש אל *אלהיו* ויטלו"
+    reason: >-
+      Jonah 1:5 in this edition says each sailor cried to his own god.
+      This bounded occurrence is not Jonah's God in 1:6 or 2:2;
+      Marmorstein's explicit "a great city to God" in 3:3 remains divine.
+  - pattern: "התועבת *האל* עשו"
+    reason: >-
+      In Leviticus 18:27, האל is the demonstrative modifying abominations,
+      rendered "these abominations" by Marmorstein, not a name of God.
+  - pattern: "גומל חסדים טובים *וקנה* הכל וזוכר חסדי אבות"
+    reason: >-
+      The edition's five Avot translations say "who performs acts of kindness
+      and owns everything and remembers". Here קנה is a coordinated predicate,
+      not a nominal epithet. Keep the distinct קנה שמים וארץ reading and
+      other editions' independently reviewed contexts.
+prayerbook_for_the_day_of_atonement-marmorstein-1965-en: *marmorstein_daytime

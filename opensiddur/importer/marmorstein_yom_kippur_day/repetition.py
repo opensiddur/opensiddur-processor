@@ -2,12 +2,11 @@
 
 import re
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    feature_structures,
+from opensiddur.importer.heidenheim_1965.units import (
     quotation_words,
     words,
 )
-from opensiddur.importer.scan.authoring import XML, element
+from opensiddur.importer.scan.authoring import XML, element, feature_structures
 from opensiddur.importer.util.internet_archive import page_image_url
 
 from . import IDENTIFIER, ROOT_URN
@@ -16,6 +15,7 @@ from .continuation import main as build_continuation
 from .continuation import printing_conditions
 from .continuation import source_witness as render_source
 from .morning import T
+from .roundtrip import stage_cli
 
 BATCH = "batches/repetition_s102_s151"
 SERVICE_URN = ROOT_URN + "/shacharit/repetition_opening"
@@ -270,6 +270,7 @@ def source_witness(unit, lang):
     )
 
 
+@stage_cli
 def main(argv=None):
     return build_continuation(
         argv,

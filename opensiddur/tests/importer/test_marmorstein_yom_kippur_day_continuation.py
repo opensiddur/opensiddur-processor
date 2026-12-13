@@ -1217,6 +1217,33 @@ class TestPresentationEncoding(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly once"):
             source_instruction(root, instruction, "en")
 
+    def test_navigation_clause_language_preserves_its_hebrew_caption(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        root = etree.Element(T + "div")
+        instruction = {
+            "witnesses": ["he"],
+            "language": "he",
+            "text": "תפלה לשליח צבור זיעהע זייטע 164.",
+            "page_navigation": {
+                "phrase": "זיעהע זייטע 164",
+                "prefix": "זיעהע זייטע ",
+                "language": "de-Hebr",
+                "target": "urn:x-opensiddur:text:prayer:synthetic",
+            },
+        }
+        source_instruction(root, instruction, "he")
+        note = root.find(T + "note")
+        clause = note.find(T + "seg")
+        self.assertEqual(note.get("{http://www.w3.org/XML/1998/namespace}lang"), "he")
+        self.assertEqual(
+            clause.get("{http://www.w3.org/XML/1998/namespace}lang"), "de-Hebr"
+        )
+        self.assertEqual("".join(root.itertext()), "תפלה לשליח צבור זיעהע זייטע .")
+        self.assertEqual(clause.find(T + "ref").get("type"), "page")
+
     def test_responsive_row_boundaries_pair_both_languages_in_actual_compilation(self):
         import json
 

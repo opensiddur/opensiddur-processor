@@ -12,31 +12,31 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.validate_names import load_spellings, respell
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+from opensiddur.importer.heidenheim_1965.units import (
     rubric_words,
     unit_document,
     unit_urn,
     words,
 )
+from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.marmorstein_rosh_hashanah_2.morning import conditional
 from opensiddur.importer.marmorstein_rosh_hashanah_2.morning_witnesses import (
     range_source_pages,
-)
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
 )
 from opensiddur.importer.scan.authoring import (
     TEI,
     XML,
     apply_corrections,
     element,
-    write_documents,
+    source_pointer,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
 from .build import opening_document
+from .encoding import normalize_document_names
+from .roundtrip import stage_cli, write_documents, write_settings
 
 T = "{" + TEI + "}"
 MORNING = ROOT_URN + "/shacharit"
@@ -56,9 +56,7 @@ def witness_header(lang, project, title, urn, *, draft=False):
     )
     source = desc.find(T + "sourceDesc")
     source.clear()
-    element(
-        element(source, "bibl"), "ptr", target=f"/{project}/index#daytime_source_bibl"
-    )
+    source_pointer(source, f"/{project}/index#daytime_source_bibl")
     text = root.find(T + "text")
     text.clear()
     return root, element(text, "body")
@@ -86,13 +84,7 @@ def literal_witness(unit, lang):
             part["source_reference"] = part["source"]
             part["chapter_corresp"] = unit_urn(unit) + "/repeat/quote/psalms/17"
             part["source_reference_corresp"] = part["chapter_corresp"] + "/6"
-    root = unit_document(
-        unit,
-        lang,
-        projects=PROJECTS,
-        identifier=IDENTIFIER,
-        document_factory=witness_header,
-    )
+    root = unit_document(unit, lang, Volume(IDENTIFIER, PROJECTS, witness_header))
     sources = range_source_pages(unit, lang)
     for marker in list(root.iter(T + "milestone")):
         source = sources.get(marker.get("corresp"))
@@ -294,6 +286,7 @@ def service_document(plan, units, lang, spellings):
     return root, preface
 
 
+@stage_cli
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
@@ -364,9 +357,8 @@ def main(argv=None):
             profile["annotations"] = [PROJECTS["he"]]
             if variant == "documentary_parallel":
                 profile["annotations"].append(PROJECTS["en"])
-            path.write_text(
-                yaml.safe_dump(profile, allow_unicode=True, sort_keys=False),
-                encoding="utf-8",
+            write_settings(
+                path, yaml.safe_dump(profile, allow_unicode=True, sort_keys=False)
             )
     return 0
 

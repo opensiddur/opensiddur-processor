@@ -182,7 +182,12 @@ def rubric_source_pages(rubric):
         or len(pages) < 2
         or any(
             rubric.get(key)
-            for key in ("language_spans", "abbreviations", "uncertain_characters", "numbers")
+            for key in (
+                "language_spans",
+                "abbreviations",
+                "uncertain_characters",
+                "numbers",
+            )
         )
     ):
         raise ValueError(
@@ -249,7 +254,9 @@ def rubric_words(parent, rubric, lang, *, page_identifier=None):
             rubric.get(k)
             for k in ("language_spans", "abbreviations", "uncertain_characters")
         ):
-            raise ValueError("Source numbers cannot overlap other rubric interpretations")
+            raise ValueError(
+                "Source numbers cannot overlap other rubric interpretations"
+            )
         numbered_words(
             parent,
             text,
@@ -496,7 +503,8 @@ def unit_document(unit, lang, volume):
     active_reference = None
     active_reference_urn = None
     line_group = None
-    poetry = unit.get("poetry", {}).get(lang, False)
+    default_poetry = unit.get("poetry", {}).get(lang, False)
+    poetry = default_poetry
 
     def close_references():
         nonlocal active_reference, active_reference_urn, current_chapter
@@ -562,12 +570,43 @@ def unit_document(unit, lang, volume):
             continue
         identity = segment["fragments"][0].get("line", segment.get("paragraph", 1))
         text_language = segment.get("language", lang)
+        container = segment.get("source_container", "l" if default_poetry else "p")
+        if container not in {"p", "l"}:
+            raise ValueError(
+                "Source container must be a prose paragraph or poetry line"
+            )
+        segment_poetry = container == "l"
+        if (
+            paragraph is not None
+            and identity == current_paragraph
+            and segment_poetry != poetry
+        ):
+            raise ValueError("A source paragraph cannot change its container")
+        paragraph_type = segment.get("source_paragraph_type")
+        if "source_paragraph_type" in segment and (
+            container != "p"
+            or not isinstance(paragraph_type, str)
+            or not re.fullmatch(r"(?:open|closed)-[123]", paragraph_type)
+        ):
+            raise ValueError("Source paragraph type requires open/closed-1..3 on prose")
+        if (
+            paragraph is not None
+            and identity == current_paragraph
+            and paragraph_type
+            and paragraph.get("type") != paragraph_type
+        ):
+            raise ValueError("A source paragraph cannot change its section type")
+        if segment_poetry != poetry:
+            line_group = None
+        poetry = segment_poetry
         if paragraph is None or identity != current_paragraph:
             if poetry and line_group is None:
                 line_group = element(div, "lg")
             paragraph = element(line_group if poetry else div, "l" if poetry else "p")
             if text_language != lang:
                 paragraph.set(XML + "lang", text_language)
+            if paragraph_type:
+                paragraph.set("type", paragraph_type)
             current_paragraph = identity
         if segment.get("canonical"):
             # Its own speaker/condition cannot remain in the preceding literal part.

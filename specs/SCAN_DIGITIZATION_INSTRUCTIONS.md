@@ -22,6 +22,17 @@ witnesses they describe.
 - Persist readings, corrections, alignment decisions, unresolved questions and
   adjudications in versioned source evidence. Keep large image caches outside
   Git. Do not leave decisions solely in chat or temporary QA scripts.
+- Keep physical page readings distinct from rendered prayer fragments. A source
+  extent can include a variant encoded in apparatus; retain its printed words in
+  the page reading and record the disjoint prayer ranges. An empty expansion
+  fragment must not erase its printed repeat cue. Preserve page-break hyphens
+  and graphic note markers as source typography when they are absent from the
+  logical prayer reading.
+- Rebind current source, paratext and apparatus offsets after reading changes,
+  including alternate locator schemas. Mark original-primary and draft offsets
+  as historical. Preserve the original readers' provenance separately from the
+  adjudicated page's review status; verify physical exceptions as well as the
+  text-bearing spans before freezing the batch.
 - Record reusable lessons here, edition rules in the book specification, and
   individual readings in source evidence. Do not generalize a confirmed mark
   from one occurrence to other occurrences of the same word.
@@ -38,8 +49,10 @@ witnesses they describe.
   Keep canonical work/stanza providers in the unchanged pure files; local row
   targets identify only documentary occurrences. Record ordered source-part
   membership, reject omissions/duplicates/reordering, remap local note IDs, and
-  send reprise links to anchors actually displayed by the row rendition. The
-  expanded compilation continues to use canonical edition-independent selectors.
+  send reprise links to anchors actually displayed by the row rendition, including
+  links already embedded in literal source repeat cues. Verify that these become
+  internal PDF/HTML destinations; an unresolved `urn:` URI is not a usable in-book link.
+  The expanded compilation continues to use canonical edition-independent selectors.
 - Check a second build after apparatus transclusions have been written. A
   literal witness can transclude an alternate reading inside `tei:standOff`;
   that does not make it a service spine. Keep identity and ownership checks,
@@ -63,9 +76,12 @@ witnesses they describe.
   documentary rows and verify exact words, canonical ranges and compiled-output
   equivalence after regrouping.
 - A literal printed speaker caption need not define a globally substitutable
-  instruction wording. Keep its exact abbreviation/expansion as a local note and
-  the semantic role on the spoken words. Omit a shared role `@corresp` from the
+  instruction wording. Keep its exact abbreviation/expansion as a local
+  description note. Omit a shared role `@corresp` from the
   caption when different printed forms (such as קו״ח and חו״ק) must remain distinct.
+  The normative speaker convention is the description note in `JLPTEI-3.md`
+  and its role correspondence in `SIDDUR_URN_SCHEME.md`. Do not invent a speaker
+  use of `@ana` on prayer words or give those words an instruction-role `@corresp`.
   Check compiler warnings and the final captions, not only source XML.
 
 ## Inventory and documentary fidelity
@@ -383,8 +399,12 @@ witnesses they describe.
   at the caller; verify that consecutive works remain separate in both monolingual
   and parallel exports. Do not add nested source paragraphs to solve a caller issue.
 - Check the paragraph direction of foreign-language conditional rubrics, not only
-  their inline language spans. A block instruction needs its own paragraph direction;
-  a rubric inside running text remains inline.
+  their inline language spans. A block instruction needs its own paragraph direction.
+  Inside running text, keep phrasing markup so the source paragraph and conditional
+  scopes remain intact. Give an opposite-direction instruction its own wrapping
+  display block when needed to preserve source order, and reset inherited poetry
+  hanging indents. Check adjacent instructions at phone and desktop widths;
+  `dir` on separate inline spans alone can still interleave their words.
 - Check apparent punctuation-spacing defects against the source before normalizing
   them. A gap printed before a period may be documentary typography rather than an
   exporter-inserted space; record the image evidence and preserve the reading.
@@ -613,7 +633,12 @@ Use the current “Special inline tags” instructions in `schema/JLPTEI-3.md` a
 `opensiddur/importer/util/divine_names.py` for every batch, including regenerated
 older material. Mark all names of the God of Israel in each language; keep
 attached prefixes outside, suffixes inside, and use `type="circumlocution"` for
-substitute spellings. Leave pronouns, other gods, human judges, document titles,
+substitute spellings. For translated liturgy, decide ambiguous names from that
+edition’s own translation. Keep edition-specific exceptions scoped to its project;
+do not apply Scripture verse decisions globally to quoted liturgy. Reserve
+`type="interpretation"` for the Scripture ambiguity described in the current
+guidelines; do not use it to override an edition’s clear translation.
+Leave pronouns, other gods, human judges, document titles,
 and numerical abbreviations unmarked. Encode decided letter-numbers as
 `tei:num/@value`; do not rely on the marker’s fallback vocabulary.
 
@@ -634,6 +659,12 @@ word boundaries and exact source vowels. Never infer every occurrence of a bare
 transclusions as well as the complete source modules. Preserve existing inline
 attributes when wrapping names; reject a crossing or conflicting annotation
 rather than silently discarding markup.
+
+Explicit edition and verse exclusions also take precedence over contextual
+positive rules, in both marking and audit. Verify inline splits, neighboring
+verse/project scopes, existing manual attributes and idempotence. When a shared
+rule changes, regenerate earlier occurrences and compare the edition's own
+translations rather than accepting an inherited name wrapper as evidence.
 
 After adding name wrappers, compare the complete exported source-link URL sequence,
 not only the number of links near the changed word. Moving several page markers
@@ -810,8 +841,8 @@ and preserve the occurrence-specific evidence for both decisions.
   valid XML and consecutive note numbering do not establish correct ownership.
 - A source block's speaker metadata can describe a label later inside the block.
   Do not automatically repeat it at the start of every extracted span. Bind
-  printed labels to their actual positions. Carry a continuing semantic speaker
-  scope across an unlabeled continuation without inventing another printed cue.
+  printed labels to their actual positions. An unlabeled continuation does not
+  justify another printed cue or an undocumented speaker analysis attribute.
   Column headings govern their own first utterances, rather than both preceding
   the first column's text. Regional prelude rubrics precede the role and its words.
 - Verify actual compiled bilingual row membership for every shared performance
@@ -936,8 +967,9 @@ and preserve the occurrence-specific evidence for both decisions.
   action into a condition caption. Test both the chosen and undecided routes.
 - A transparent speaker wrapper around an external transclusion can change the
   compiler's parallel-stream boundaries when an untranslated paragraph intervenes.
-  Where the printed paragraph contains one source call, put its semantic role on
-  that paragraph and keep the transclusion directly accessible. Verify every
+  Where the printed paragraph contains one source call, keep its literal speaker
+  description with that paragraph and the transclusion directly accessible. Do
+  not add spoken-role `@ana` metadata. Verify every
   counterpart row through the actual compiler; shared identities alone do not
   prove that a long translated response stays beside its Hebrew counterpart.
 - Evaluate scan-link repetition against the text actually displayed. Keep

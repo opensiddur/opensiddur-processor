@@ -9,10 +9,15 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.validate_names import load_spellings, respell, respell_urns
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import feature_structures
-from opensiddur.importer.scan.authoring import XML, element, normalized_xml
+from opensiddur.importer.scan.authoring import (
+    XML,
+    element,
+    feature_structures,
+    normalized_xml,
+)
 
 from . import PROJECTS
+from .encoding import normalize_document_names
 from .morning import T
 
 NS = {"tei": T[1:-1]}
@@ -21,21 +26,30 @@ J = "{http://jewishliturgy.org/ns/jlptei/2}"
 
 def normalized_snapshot(raw):
     """Apply current markup conventions to a separately hash-verified snapshot."""
-    return normalized_xml(etree.fromstring(raw)).encode("utf-8")
+    [(_, root)] = normalize_document_names(
+        [(Path("snapshot.xml"), etree.fromstring(raw))]
+    )
+    return normalized_xml(root).encode("utf-8")
 
 
 def trusted_printing_bytes(root):
     """Exact historical/current renderings of a trusted tree, never arbitrary disk XML.
 
     The legacy rendering predates shared Divine Name marking and whole-block
-    milestone hoisting. Keeping these two exact forms permits convention updates
-    while still rejecting changed source words, extra trailing bytes or callers.
+    milestone hoisting. Keep only the exact legacy, Name-normalized and current
+    role-free renderings of this trusted tree. Arbitrary disk XML is never
+    normalized here; changed words, extra trailing bytes and callers still fail.
     """
     xml = etree.tostring(root, encoding="unicode", pretty_print=True)
     legacy = "\u00a0".join(
         unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
     ).replace(" ·", "\u00a0·")
-    return {legacy.encode("utf-8"), normalized_xml(root).encode("utf-8")}
+    [(_, current)] = normalize_document_names([(Path("snapshot.xml"), deepcopy(root))])
+    return {
+        legacy.encode("utf-8"),
+        normalized_xml(root).encode("utf-8"),
+        normalized_xml(current).encode("utf-8"),
+    }
 
 
 def _division(root, identity):
@@ -89,10 +103,6 @@ def _initial_printing(prior, entry, project):
 
 def verified_initial_paths(recipe, project_directory, sources):
     """Match surviving initial modules to a byte-identical regenerated earlier source."""
-    from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-        normalize_document_names,
-    )
-
     paths = set()
     spellings = load_spellings()
     normalized_sources = {

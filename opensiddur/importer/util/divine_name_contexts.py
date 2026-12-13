@@ -100,9 +100,10 @@ def compiled_contexts():
     return trie
 
 
-def context_matches(root, *, skipped, language):
+def context_matches(root, *, skipped, language, excluded=None):
     """Return uncovered, nonoverlapping block intervals; make no changes."""
     trie = compiled_contexts()
+    excluded = excluded or {}
     scopes = [
         n
         for n in root.iter(T + "text", T + "standOff")
@@ -151,6 +152,8 @@ def context_matches(root, *, skipped, language):
                     if lang == "en" and not all(v.startswith("en") for v in langs):
                         continue
                     if lang == "he" and any(v.startswith(("yi", "lad")) for v in langs):
+                        continue
+                    if any(lo < b and hi > a for lo, hi in excluded.get(block, ())):
                         continue
                     existing = list(block.iter(NAME))
                     if any(ranges[n][0] <= a and b <= ranges[n][1] for n in existing):
@@ -282,8 +285,10 @@ def wrap_interval(block, a, b, typ):
     return mark
 
 
-def mark_context_names(root, *, skipped, language):
-    matches = list(context_matches(root, skipped=skipped, language=language))
+def mark_context_names(root, *, skipped, language, excluded=None):
+    matches = list(
+        context_matches(root, skipped=skipped, language=language, excluded=excluded)
+    )
     # Reverse offsets within each block, so earlier text positions stay valid.
     for block, a, b, _typ in matches:
         _validate_interval(block, a, b)

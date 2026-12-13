@@ -9,20 +9,18 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import rubric_words, unit_urn
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
-)
+from opensiddur.importer.heidenheim_1965.units import rubric_words, unit_urn
 from opensiddur.importer.scan.authoring import (
     XML,
     apply_corrections,
     element,
-    write_documents,
 )
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, PROJECTS, ROOT_URN
+from .encoding import normalize_document_names
 from .morning import T, literal_witness, witness_header
+from .roundtrip import stage_cli, write_documents
 
 BATCH = "batches/pesuqei_s26_s57"
 SERVICE_URN = ROOT_URN + "/shacharit/pesuqei_dezimrah"
@@ -179,6 +177,7 @@ def append_sequence(root, lang):
     return root
 
 
+@stage_cli
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)

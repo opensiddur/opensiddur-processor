@@ -6,9 +6,6 @@ from functools import partial
 from pathlib import Path
 
 from opensiddur.common.validate_names import load_spellings, respell
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
-)
 from opensiddur.importer.scan.authoring import normalized_xml
 
 from . import PROJECTS, ROOT_URN
@@ -18,6 +15,7 @@ from .continuation import (
     service_document,
 )
 from .continuation import main as build_continuation
+from .encoding import normalize_document_names
 from .printed_reprises import (
     amend_documents,
     normalized_snapshot,
@@ -25,6 +23,7 @@ from .printed_reprises import (
 )
 from .repetition import SERVICE_URN as PREVIOUS_SERVICE
 from .repetition import source_witness
+from .roundtrip import stage_cli
 
 BATCH = "batches/repetition_s152_s205"
 SERVICE_URN = ROOT_URN + "/shacharit/repetition_before_selichot"
@@ -154,6 +153,7 @@ def preflight_existing_printings(source, project_directory):
     amend_documents(documents, recipe, project_directory, service_stem=SERVICE_STEM)
 
 
+@stage_cli
 def main(argv=None):
     return build_continuation(
         argv,

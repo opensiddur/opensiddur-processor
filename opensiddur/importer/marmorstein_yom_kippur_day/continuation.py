@@ -12,28 +12,26 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.validate_names import load_spellings, respell, respell_urns
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    feature_structures,
+from opensiddur.importer.heidenheim_1965.units import (
     rubric_words,
     unit_urn,
     words,
-)
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-    normalize_document_names,
 )
 from opensiddur.importer.scan.authoring import (
     XML,
     _insert_at,
     apply_corrections,
     element,
-    write_documents,
+    feature_structures,
 )
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
+from .encoding import normalize_document_names
 from .morning import T, witness_header
 from .pesuqei import source_witness as plain_witness
+from .roundtrip import stage_cli, write_documents
 
 BATCH = "batches/nishmat_s58_s101"
 SERVICE_URN = ROOT_URN + "/shacharit/nishmat_through_silent_amidah"
@@ -274,7 +272,10 @@ def source_instruction(parent, instruction, lang):
             type="optional-page-reference",
             resp="urn:x-opensiddur:contributor:opensiddur.org/codex",
         )
-        words(clause, navigation["prefix"], instruction["language"])
+        navigation_language = navigation.get("language", instruction["language"])
+        if navigation_language != instruction["language"]:
+            clause.set(XML + "lang", navigation_language)
+        words(clause, navigation["prefix"], navigation_language)
         element(
             clause,
             "ref",
@@ -1030,6 +1031,7 @@ def rendered_sources(recipe, project_directory, renderer):
     return documents, sources
 
 
+@stage_cli
 def main(
     argv=None,
     *,

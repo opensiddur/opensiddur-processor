@@ -6,11 +6,10 @@ from copy import deepcopy
 
 from lxml import etree
 
-from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
-    feature_structures,
+from opensiddur.importer.heidenheim_1965.units import (
     words,
 )
-from opensiddur.importer.marmorstein_yom_kippur_day import IDENTIFIER
+from opensiddur.importer.marmorstein_yom_kippur_day import IDENTIFIER, PROJECTS
 from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
     condition_runs,
     conditional_scope_prefix,
@@ -22,9 +21,12 @@ from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
 from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
     source_witness as base_source,
 )
-from opensiddur.importer.scan.authoring import _insert_at, element
+from opensiddur.importer.scan.authoring import _insert_at, element, feature_structures
 from opensiddur.importer.util.divine_names import mark_divine_names
 from opensiddur.importer.util.internet_archive import page_image_url
+
+from .repetition import citation_punctuation
+from .roundtrip import stage_cli
 
 T = "{http://www.tei-c.org/ns/1.0}"
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
@@ -65,7 +67,7 @@ def structured_fragment(parent, text, events, lang, prefix):
             T + "p", attrib={"{http://www.w3.org/XML/1998/namespace}lang": lang}
         )
         scratch.text = text
-        mark_divine_names(scratch)
+        mark_divine_names(scratch, project=PROJECTS[lang])
         offset = len(scratch.text or "")
         for name in scratch:
             printed = "".join(name.itertext())
@@ -106,6 +108,18 @@ def structured_fragment(parent, text, events, lang, prefix):
                 if e.get("type"):
                     mark.set("type", e["type"])
                 render(mark, lo, hi, nested)
+            elif e["kind"] == "anchor-after":
+                identity = e.get("id", "")
+                if not identity or parent.getroottree().xpath(
+                    "//*[@xml:id=$identity]", identity=identity
+                ):
+                    raise ValueError(
+                        "A source anchor requires a unique nonempty identity"
+                    )
+                render(destination, lo, hi, nested)
+                element(destination, "anchor").set(
+                    "{http://www.w3.org/XML/1998/namespace}id", identity
+                )
             elif e["kind"] == "quote":
                 target = e["source_reference"]
                 q = element(destination, "seg", type="quotation", source=target)
@@ -207,6 +221,37 @@ def source_witness(unit, lang):
                 unit["stem"] + "_" + lang + "_" + str(si) + "_" + str(fi),
             )
             f["text"] = token
+    # The older renderer validates #anchor targets before structured words are
+    # restored. Keep deferred targets on their exact source part until the
+    # anchor-after event has emitted the real anchor with those words.
+    deferred_targets = {}
+    for token, (_, events, _) in substitutions.items():
+        for event in events:
+            if event["kind"] == "anchor-after":
+                identity = event.get("id")
+                if (
+                    not isinstance(identity, str)
+                    or not identity
+                    or "#" + identity in deferred_targets
+                ):
+                    raise ValueError(
+                        "Deferred source anchor ids must be nonempty and unique"
+                    )
+                matches = [
+                    segment
+                    for segment in u["languages"][lang]
+                    if any(
+                        fragment["text"] == token for fragment in segment["fragments"]
+                    )
+                ]
+                if len(matches) != 1 or not matches[0].get("corresp"):
+                    raise ValueError(
+                        "A deferred source anchor needs one identified source part"
+                    )
+                deferred_targets["#" + identity] = matches[0]["corresp"]
+    for citation in u.get("citations", {}).get(lang, []):
+        if citation.get("target") in deferred_targets:
+            citation["target"] = deferred_targets[citation["target"]]
     root = base_source(u, lang)
     for token, (text, events, prefix) in substitutions.items():
         matches = [
@@ -223,6 +268,12 @@ def source_witness(unit, lang):
         span = etree.Element(T + "seg")
         structured_fragment(span, text, events, lang, prefix)
         _insert_at(owner, field, offset, offset + len(token), span)
+    for target in deferred_targets:
+        anchors = root.xpath("//*[@xml:id=$identity]", identity=target[1:])
+        if len(anchors) != 1 or anchors[0].tag != T + "anchor":
+            raise ValueError(
+                "Each deferred source anchor must resolve to exactly one anchor"
+            )
     divisions = root.xpath("//tei:text/tei:body/tei:div/tei:div[@facs]", namespaces=NS)
     if len(divisions) != 1:
         raise ValueError("Expected one literal source division")
@@ -270,6 +321,8 @@ def source_witness(unit, lang):
     if len(notes) != len(citations):
         raise ValueError("Source notes and recipes differ")
     for index, (note, spec) in enumerate(zip(notes, citations)):
+        if spec.get("target") in deferred_targets:
+            note.set("target", spec["target"])
         if spec.get("reference_parts"):
             paragraph = note.find(T + "p")
             paragraph.clear()
@@ -349,7 +402,7 @@ def source_witness(unit, lang):
             else:
                 marker.addnext(anchor)
         note.set("target", "#" + identity)
-    return root
+    return citation_punctuation(root) if deferred_targets else root
 
 
 def service_document(recipe, lang, *, service_urn=SERVICE_URN):
@@ -446,6 +499,10 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
     def instruction_nodes(instruction):
         nonlocal serial
         holder = etree.Element(T + "div")
+        if instruction.get("placement") == "condition" and not instruction.get(
+            "conditions"
+        ):
+            raise ValueError("A condition label requires its selection condition")
         source_instruction(holder, instruction, lang)
         if instruction.get("source_note_markers"):
             holder[0].set("n", instruction["source_note_markers"]["note"])
@@ -455,6 +512,10 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
             opener = etree.Element(J + "conditional")
             opener.set("{http://www.w3.org/XML/1998/namespace}id", identity)
             feature_structures(element(opener, "j:all"), instruction["conditions"])
+            if instruction.get("placement") == "condition":
+                # Selection language is the conditional's label, rather than
+                # an operative direction that survives a decided selection.
+                opener.insert(0, holder[0])
             holder.insert(0, opener)
             element(holder, "j:endConditional", target="#" + identity)
         return list(holder)
@@ -638,6 +699,7 @@ def amend_documents(documents, recipe, project_directory):
     return result
 
 
+@stage_cli
 def main(argv=None):
     from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
         main as build_continuation,

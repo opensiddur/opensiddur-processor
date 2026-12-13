@@ -541,7 +541,7 @@ class TestIndependentDocumentaryRows(unittest.TestCase):
             documentary_views,
         )
 
-        for tag in ["anchor", "pb", "seg"]:
+        for tag in ["anchor", "seg"]:
             with self.subTest(tag=tag):
                 root, recipe = self.fixture()
                 paragraph = root.find(T + "text/" + T + "body/" + T + "div/" + T + "p")
@@ -553,8 +553,6 @@ class TestIndependentDocumentaryRows(unittest.TestCase):
                     root.find(T + "standOff/" + T + "note").set(
                         "target", "#leading_note"
                     )
-                elif tag == "pb":
-                    child.set("facs", "https://example.test/page/n8.jpg")
                 else:
                     child.text = "Unassigned source words"
                 paragraph.insert(0, child)
@@ -638,6 +636,24 @@ class TestIndependentDocumentaryRows(unittest.TestCase):
             "".join(derived[("en", "poem_service_rows")].find(T + "text").itertext()),
         )
 
+    def test_leading_page_marker_is_carried_with_first_documentary_part(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation import (
+            documentary_views,
+        )
+
+        root, recipe = self.fixture()
+        paragraph = root.find(T + "text/" + T + "body/" + T + "div/" + T + "p")
+        page = etree.Element(T + "pb", facs="https://example.test/page/n8.jpg")
+        paragraph.insert(0, page)
+        original = etree.tostring(root)
+        _, views = documentary_views(recipe, {("en", "poem"): root})
+        carried = views[("en", "poem")].xpath(
+            "//tei:pb[@facs='https://example.test/page/n8.jpg']", namespaces=NS
+        )
+        self.assertEqual(len(carried), 1)
+        self.assertEqual(carried[0].getparent().tag, T + "p")
+        self.assertEqual(etree.tostring(root), original)
+
     def test_merging_incompatible_row_container_attributes_is_rejected(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation import (
             documentary_views,
@@ -649,6 +665,7 @@ class TestIndependentDocumentaryRows(unittest.TestCase):
             "tei:milestone[contains(@corresp, '/response')]", namespaces=NS
         )[0]
         second = etree.Element(T + "p", type="open-1")
+        second.set("{http://www.w3.org/XML/1998/namespace}lang", "he")
         for child in list(paragraph)[paragraph.index(response) :]:
             second.append(child)
         paragraph.addnext(second)
