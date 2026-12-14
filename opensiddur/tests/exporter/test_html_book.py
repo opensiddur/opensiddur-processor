@@ -2085,6 +2085,43 @@ class TestScanLinkCss(unittest.TestCase):
 
 
 class TestRunInRubricTextSpace(unittest.TestCase):
+    def test_adjacent_rubrics_use_one_separator(self):
+        for first, second in (
+            ("instruction", "description"),
+            ("description", "instruction"),
+        ):
+            for between in ("", '<tei:pb n="2"/>', "<!-- source boundary -->"):
+                for text in ("Y", "(Y)", "…Y"):
+                    with self.subTest(first=first, between=between, text=text):
+                        main = _render(
+                            f'<tei:p>A<tei:note type="{first}">X</tei:note>{between}'
+                            f'<tei:note type="{second}">{text}</tei:note> end</tei:p>'
+                        )
+                        (paragraph,) = main.xpath("//h:p", namespaces=NS)
+                        self.assertEqual(
+                            f"A X {text} end", "".join(paragraph.itertext())
+                        )
+
+    def test_inline_rubric_keeps_its_leading_word_boundary(self):
+        for kind in ("instruction", "description"):
+            for before, after, expected in (
+                ("Word", "word", "Word Reader word"),
+                ("מֶלֶךְ", "word", "מֶלֶךְ Reader word"),
+                ("Word<!-- source boundary -->", "word", "Word Reader word"),
+                ("<tei:seg>Word:</tei:seg>", "word", "Word: Reader word"),
+                ("Word:", "", "Word: Reader"),
+                ("Word ", " word", "Word Reader word"),
+                ("(", ")", "(Reader)"),
+                ('Word:<tei:pb n="2"/>', "word", "Word: Reader word"),
+            ):
+                with self.subTest(kind=kind, before=before, after=after):
+                    main = _render(
+                        f'<tei:p>{before}<tei:note type="{kind}">Reader</tei:note>'
+                        f"{after}</tei:p>"
+                    )
+                    (paragraph,) = main.xpath("//h:p", namespaces=NS)
+                    self.assertEqual(expected, "".join(paragraph.itertext()))
+
     def test_instruction_and_description_separate_adjacent_text_and_inline_words(self):
         for kind in ("instruction", "description"):
             for word in ("word", "<tei:seg>word</tei:seg>"):

@@ -605,6 +605,17 @@
 
     <xsl:template match="tei:note[@type = ('instruction', 'description')]">
         <xsl:variable name="announced" select="f:announced-scope(.)"/>
+        <!-- Inline instructions are separate words even when their source
+             element follows a quotation without an authored text space. -->
+        <xsl:variable name="previous"
+                      select="preceding-sibling::node()[self::text() or self::*]
+                              [string(.) ne ''][1]"/>
+        <xsl:if test="f:in-text(.) and matches(
+                      string($previous), '[\p{L}\p{M}\p{N}\p{Pe}\p{Po}]$')
+                      and not($previous[self::tei:note[@type = ('instruction', 'description')]]
+                              and matches(string(.), '^[\p{L}\p{N}\p{Ps}]'))">
+            <xsl:text> </xsl:text>
+        </xsl:if>
         <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class" select="f:rubric-classes(.)"/>
@@ -619,7 +630,8 @@
             <!-- This must be a real text space, not a CSS margin: copying or
              reading a run-in rubric must not join it to the following word. -->
         <xsl:if test="f:in-text(.) and matches(
-                      string(following-sibling::node()[string(.) ne ''][1]),
+                      string(following-sibling::node()[self::text() or self::*]
+                             [string(.) ne ''][1]),
                       '^[\p{L}\p{N}\p{Ps}]')">
             <xsl:text> </xsl:text>
         </xsl:if>
