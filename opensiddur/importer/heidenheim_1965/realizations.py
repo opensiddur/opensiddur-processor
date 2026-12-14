@@ -1,6 +1,8 @@
 """Canonical realizations without replacing the literal image evidence."""
 
+import json
 import re
+import unicodedata
 from copy import deepcopy
 
 PLAIN_FRAGMENT_KEYS = {"scan", "printed_page", "text", "page_start", "join_next"}
@@ -152,6 +154,11 @@ def segment_identity(segment):
     )
 
 
+def same_words(text):
+    """Text compared as words: canonically equivalent marks, any spacing."""
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
 def overlays(readings, stem, lang=None):
     return [
         item
@@ -284,6 +291,21 @@ def prepare_unit(unit, readings):
             ):
                 raise ValueError(
                     "Wording options need nonempty words and condition URNs"
+                )
+            words = [
+                same_words(
+                    json.dumps(
+                        {k: v for k, v in reading.items() if k != "corresp"},
+                        sort_keys=True,
+                        ensure_ascii=False,
+                    )
+                )
+                for reading in item["readings"]
+            ]
+            if len(set(words)) != len(words):
+                raise ValueError(
+                    f"{item.get('id', item['identity'])}: wording options must "
+                    "differ in their words; printings that agree need no option"
                 )
             choices = deepcopy(item["readings"])
             if any(
@@ -509,7 +531,7 @@ def validate_occurrences(readings):
             if fs["type"] == "opensiddur:variant"
             for key, value in fs["features"].items()
         }
-        used_features = set()
+        used_features, required_guards = set(), set()
         for lang, segments in effective["languages"].items():
             for segment in segments:
                 if not segment.get("canonical"):
@@ -518,6 +540,16 @@ def validate_occurrences(readings):
                     readings, lang, segment["canonical"], segment.get("canonical_end")
                 )
                 source_ids = {segment_identity(s) for s in source_segments}
+                # A guard on the home's words in this language is the caller's
+                # to decide, like its wording.
+                for fs in (
+                    host.get("canonical_home", {})
+                    .get("language_conditions", {})
+                    .get(lang, [])
+                ):
+                    if fs["type"] == "opensiddur:variant":
+                        used_features.update(fs["features"])
+                        required_guards.update(fs["features"])
                 for item in overlays(readings, host["stem"], lang):
                     if item["identity"] in source_ids:
                         used_features.update(
@@ -529,6 +561,12 @@ def validate_occurrences(readings):
             not isinstance(v, bool) for v in settings.values()
         ):
             raise ValueError("Wording selection contains unused or nonboolean features")
+        if required_guards - set(settings):
+            # Otherwise the guarded words would be left undecided at the caller.
+            raise ValueError(
+                f"{unit['stem']}: a caller of guarded words must decide "
+                + ", ".join(sorted(required_guards - set(settings)))
+            )
         for lang, segments in effective["languages"].items():
             for segment in segments:
                 target = segment.get("canonical")
@@ -562,9 +600,7 @@ def validate_occurrences(readings):
                 actual = canonical_text(
                     readings, lang, target, settings, segment.get("canonical_end")
                 )
-                if " ".join(actual.split()) != " ".join(
-                    occurrence_content(segment).split()
-                ):
+                if same_words(actual) != same_words(occurrence_content(segment)):
                     raise ValueError(
                         "Canonical occurrence differs from its image reading: "
                         + unit["stem"]
@@ -750,9 +786,16 @@ def prepare_documents(unit, readings):
         "context_urn",
         "preserve_intrinsic_optionals",
         "instructions_in_context",
+        "language_conditions",
     }
     if set(home_config) - allowed:
         raise ValueError("Canonical home configuration contains occurrence controls")
+    for lang, conditions in home_config.get("language_conditions", {}).items():
+        if lang not in unit["languages"]:
+            raise ValueError(
+                f"Language condition for a language the home lacks: {lang}"
+            )
+        validate_occurrence_controls({"conditions": conditions})
     if home_config.get("context", "canonical") not in ("canonical", "literal"):
         raise ValueError("Unknown canonical home context mode")
     if home_config.get("context") == "literal" and not all(
@@ -766,9 +809,16 @@ def prepare_documents(unit, readings):
         raise ValueError(
             "Literal home context requires a source page break inside a segment in each language"
         )
-    context_urn = home_config.get("context_urn", unit["urn"])
-    if ":siddur:" not in context_urn or context_urn == home_config["urn"]:
-        raise ValueError("Canonical home needs a distinct structural context URN")
+    if unit.get("in_place"):
+        # Its printing is placed in the spine that prints it (units.placed_content):
+        # it is the home's text, not a structure of its own to name.
+        if "context_urn" in home_config:
+            raise ValueError("An in-place host's context has no URN of its own")
+        context_urn = None
+    else:
+        context_urn = home_config.get("context_urn", unit["urn"])
+        if ":siddur:" not in context_urn or context_urn == home_config["urn"]:
+            raise ValueError("Canonical home needs a distinct structural context URN")
     home.update(
         {
             k: deepcopy(v)
@@ -793,7 +843,8 @@ def prepare_documents(unit, readings):
     context = deepcopy(unit)
     context.pop("additional_printings", None)
     context["map_root"] = False
-    context["publication_context"] = context_urn
+    if context_urn:
+        context["publication_context"] = context_urn
     if home_config.get("context") == "literal":
         context["wording_selection"] = []
         for segments in context["languages"].values():
@@ -818,6 +869,25 @@ def prepare_documents(unit, readings):
                     segment["source"] = identity
         return context, home
     context["wording_selection"] = selection(readings, unit["stem"])
+    # The host prints its words in each of its languages, so its context meets
+    # the home's language guards (language_conditions) for them.
+    guards = {}
+    for lang, conditions in home_config.get("language_conditions", {}).items():
+        if lang in unit["languages"]:
+            for fs in conditions:
+                if fs["type"] != "opensiddur:variant":
+                    raise ValueError("A home's language guard is a variant feature")
+                guards.update(fs["features"])
+    if guards:
+        if context["wording_selection"]:
+            features = context["wording_selection"][0]["features"]
+            if set(features) & set(guards):
+                raise ValueError("A language guard is also a wording option")
+            features.update(guards)
+        else:
+            context["wording_selection"] = [
+                {"type": "opensiddur:variant", "features": guards}
+            ]
     if home_config.get("text_corresp"):
         context["canonical_whole"] = home_config["text_corresp"]
         context = prepare_unit(context, dict(readings, wording_variants=[]))

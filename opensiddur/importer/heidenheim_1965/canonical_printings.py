@@ -57,6 +57,13 @@ def bindings(readings):
         caller = units.get(item["caller"])
         if caller is None:
             raise ValueError("Canonical printing has no caller")
+        if caller.get("in_place"):
+            # Its page breaks are the spine's, and its printing guard is keyed on
+            # a caller's own file: neither exists for an in-place occurrence.
+            raise ValueError(
+                f"{item['caller']}: an in-place occurrence cannot have canonical "
+                "printings; give it a module"
+            )
         matching = [
             s
             for s in caller["languages"].get(item["lang"], [])
