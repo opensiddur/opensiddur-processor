@@ -390,6 +390,10 @@
 // markers.section_separator, between unheaded sections.
 #let sectionsep() = { let t = get("section_separator", "* * * *"); styled-block("section_separator", t, above: 0.8em, below: 0.8em) }
 #let rubric(t) = styled("instruction", t)
+// Labelled lists: the label on a line of its own, kept with its item (styles.list_label);
+// the item's paragraphs indented on both sides by lists.item_indent (styles.list_item).
+#let listlabel(t) = styled-block("list_label", t, above: 0.5em, below: 0.2em, sticky: true)
+#let listitem(body) = { let i = get("list_indent_pt", 21.8) * 1pt; pad(left: i, right: i, styled("list_item", body)) }
 #let blk(i) = [#metadata(i)<blk>]
 #let blkpos(i) = context [#metadata((i, here().page(), here().position().y.pt()))<blk>]
 

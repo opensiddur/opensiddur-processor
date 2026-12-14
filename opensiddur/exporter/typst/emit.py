@@ -422,6 +422,27 @@ class Emitter:
             return
         elif tag.namespace == TEI and name in ("p", "ab", "lg"):
             self.full(child, clang)
+        elif (
+            tag.namespace == TEI
+            and name == "label"
+            and etree.QName(child.getparent()).localname == "list"
+        ):
+            # A list item's label, on a line of its own above the item (styles.list_label).
+            # Its notes are not set from where it stands, as the stylesheet has it.
+            label = copy.deepcopy(child)
+            for n in label.findall(q(TEI, "note")):
+                n.getparent().remove(n)
+            body = self.inline(label, clang).strip()
+            if body:
+                wrap = "he" if is_rtl(clang) else "en"
+                self.units.append(Unit("full", f"#{wrap}[#listlabel[{body}]]\n"))
+        elif tag.namespace == TEI and name == "item":
+            # Its paragraphs indented on both sides by lists.item_indent, in styles.list_item.
+            n = len(self.units)
+            self.walk(child, clang)
+            for u in self.units[n:]:
+                if u.kind == "full":
+                    u.src = f"#listitem[{u.src.rstrip(chr(10))}]\n"
         elif tag.namespace == TEI and name == "milestone":
             src = self.node(child, clang)
             if src and child.get("unit") in ("verse", "chapter"):

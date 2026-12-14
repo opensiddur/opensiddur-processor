@@ -97,6 +97,7 @@ SUPPORTED = (
     "paragraphs.line_spacing",
     "notes",
     "line_numbers",
+    "lists",
     "parallel.layout",
     "parallel.column_width",
     "parallel.interleaved.translation_indent",
@@ -309,6 +310,9 @@ def layout_config(t: TypographyConfig | None) -> dict:
             "baseline_em": CLASS_BASELINE[base] / normal,
             "size_em": size_em(base),
             "one_sided": t.page.sides.value == "one",
+            "list_indent_pt": round(
+                length_bp(str(t.lists.item_indent), normal / TEX_PT), 3
+            ),
             "ln_separation_pt": round(
                 length_bp(str(t.line_numbers.separation), normal / TEX_PT), 3
             ),
