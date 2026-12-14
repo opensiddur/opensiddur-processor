@@ -1,0 +1,485 @@
+// Typst spike for opensiddur-processor#86: the layout library a converted book imports.
+// Everything a book sets is read from `cfg`, built by emit.py from the settings file.
+
+#let cfg = json(bytes(sys.inputs.at("cfg", default: "{}")))
+#let get(k, d) = { let v = cfg.at(k, default: d); if v == none { d } else { v } }
+
+// Per-column line numbers: the "lines" pass numbers one side natively and records where each
+// number fell; the final pass numbers the right side natively and places the left side's
+// numbers from the recorded positions (see README).
+#let ln-pass = sys.inputs.at("ln-pass", default: "final")   // "L" | "final"
+#let ln-data = if "ln-file" in sys.inputs { json(sys.inputs.at("ln-file")) } else { (:) }
+#let ln-first = get("ln_first", 5)
+#let ln-inc = get("ln_increment", 5)
+#let ln-shown(n) = n >= ln-first and calc.rem(n - ln-first, ln-inc) == 0
+#let start-page = int(sys.inputs.at("page", default: "1"))
+#let start-fn = int(sys.inputs.at("fn", default: "0"))
+#let carried = json(bytes(sys.inputs.at("carry", default: "{}")))
+
+// fonts.<script>: the face chain, and the first face's normal_size (a face's own normal
+// size scales it as LuaLaTeX does: \\normalsize text in it is set at normal_size points,
+// so every size is multiplied by normal_size / 10.95). Typst takes one size
+// for a whole fallback chain, so the fallbacks cannot each get their own.
+#let chain(key, d) = { let c = get(key + "_fonts", none); if c == none { d } else { c.map(e => e.at(0)) } }
+#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / 10.95 } }
+#let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
+#let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
+#let he-scale = scale-of("hebrew")
+#let en-scale = scale-of("latin")
+#let base = get("base_size", 10.91) * 1pt
+// The book class sets its text block nearer the binding: the inner margin is the narrow one.
+#let margins = get("margins_pt", (top: 95.0, bottom: 142.6, inside: 73.4, outside: 110.2))
+
+#let he(body) = align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
+#let en-i(body) = { set text(font: latin + hebrew, lang: "en", dir: ltr); body }
+#let en(body) = align(left, { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body })
+
+#let page-he(n) = numbering("א", n)
+// Headings of the second text of a pair carry <head-R>; everything else is the first text's.
+#let is-alt(h) = h.has("label") and h.label == <head-R>
+#let heads-before(alt) = query(heading).filter(h => h.location().page() <= here().page() and is-alt(h) == alt)
+#let head-at(level) = {
+  let hs = heads-before(false).filter(h => h.level == level)
+  if hs.len() > 0 { hs.last().body } else { carried.at("head" + str(level), default: "") }
+}
+#let section-title(alt) = {
+  let hs = heads-before(alt)
+  if hs.len() > 0 { hs.last().body } else { carried.at(if alt { "section-alt" } else { "section" }, default: "") }
+}
+// The printed page number: the physical page in this window, shifted to where the window
+// starts in the book (less the parity blank a window may open with).
+// Facing pages are set as two documents, one per side ("L": versos, "R": rectos), whose
+// pages are interleaved afterwards; page n of a side is spread n.
+#let fside = sys.inputs.at("fside", default: "")
+#let pageno() = if fside != "" { start-page + 2 * (here().page() - 1) + (if fside == "R" { 1 } else { 0 }) } else { here().page() - (if calc.even(start-page) { 1 } else { 0 }) + start-page - 1 }
+
+// Front matter's folio: roman, counted again from i after each title page, as the book
+// class's titlepage environment does.
+#let front-folio() = {
+  let ts = query(<osd-title>).map(m => m.location().page()).filter(p => p < here().page())
+  if ts.len() > 0 { here().page() - ts.last() } else { here().page() }
+}
+#let code-value(c) = {
+  if c == "page" { str(pageno()) }
+  else if c == "page-roman" { numbering("i", front-folio()) }
+  else if c == "page-hebrew" { page-he(pageno()) }
+  else if c.starts-with("head") and c.len() == 5 { head-at(int(c.slice(4))) }
+  else if c == "section-title" { section-title(false) }
+  else if c == "section-title-alt" { section-title(true) }
+  else { "" }
+}
+#let slot(spec) = {
+  if spec == none { return [] }
+  let body = spec.parts.map(((kind, v)) => if kind == "code" { code-value(v) } else { v }).join()
+  if spec.at("lang", default: "he") == "en" { en-i(body) } else { text(font: hebrew + latin, lang: "he", dir: rtl, body) }
+}
+// A running head or foot: `all`, or `odd`/`even` (odd = recto), each with left/center/right.
+#let running(spec) = {
+  let side = if spec.keys().contains("all") { spec.all } else if calc.odd(pageno()) { spec.at("odd", default: (:)) } else { spec.at("even", default: (:)) }
+  set text(size: 0.9em)
+  set text(dir: ltr)
+  grid(columns: (1fr, auto, 1fr), column-gutter: 1em, align: (left, center, right),
+    slot(side.at("left", default: none)), slot(side.at("center", default: none)), slot(side.at("right", default: none)))
+}
+// Page references and links. A label's page comes from this document when the label is in
+// it, otherwise from the map the build made of the whole book (`labels`: label -> page).
+// Links point at "osd-label:<label>"; the build turns them into named destinations.
+#let labels-map = get("labels", (:))
+#let anchor-label(l) = context [#metadata((l, pageno(), here().page(), here().position().y.pt()))<osd-anchor>]
+#let page-ref(l) = context {
+  let found = query(<osd-anchor>).filter(m => m.value.at(0) == l)
+  let n = if found.len() > 0 { found.first().value.at(1) } else { labels-map.at(l, default: none) }
+  // Digits in reading order even inside a Hebrew rubric.
+  link("osd-label:" + l, en-i(if n == none { "??" } else { str(n) }))
+}
+#let ref-link(l, body) = link("osd-label:" + l, body)
+// A bookmark: the build makes the PDF outline of the whole book from these.
+#let bm(level, t) = context [#metadata((level, t, here().page(), here().position().y.pt(), pageno()))<osd-bm>]
+// The table of contents, from the build's list of the book's headings (`toc`: level, title,
+// page, bookmark number). It is set as its own front-matter document, so its length moves
+// no page of the book. Each line runs left to right: title, leaders, page number.
+#let osd-toc() = {
+  let depth = get("toc_depth", 4)
+  // Set outside the lines' blocks: a block takes its direction from where it is made.
+  set text(dir: ltr)
+  set align(left)
+  align(center, text(weight: "bold", size: 1.44em, en-i[Contents]))
+  v(1em)
+  for (lv, t, pg, n) in get("toc", ()) {
+    if lv > depth { continue }
+    link("osd-label:osd-bm-" + str(n), block(below: 0.4em, {
+      set text(dir: ltr, font: latin + hebrew)
+      set par(justify: false)
+      h((lv - 1) * 1.5em)
+      // Left-to-right marks keep a Hebrew title from carrying the leaders and the number
+      // into its right-to-left run.
+      if lv == 1 { strong(t) } else { t }
+      "\u{200E}"
+      box(width: 1fr, repeat(gap: 0.3em)[.])
+      "\u{200E}" + str(pg)
+    }))
+  }
+}
+#let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else [#heading(level: level, body)]
+#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { str(n) }]
+#let ln-native(n) = if ln-shown(n) { str(n) }
+
+#let setup(body) = {
+  set document(title: get("title", ""))
+  set page(
+    paper: get("paper", "us-letter"),
+    binding: if get("binding", "right") == "right" { right } else { left },
+    // The book class's letterpaper 11pt text block, as the LuaLaTeX backend sets it.
+    margin: {
+      let m = margins
+      if fside == "" { (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
+      else {
+        // Every page of a side document is a verso (L) or a recto (R) of the book.
+        let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
+        let bind-left = (get("binding", "right") == "right") == even
+        let (l, r) = if bind-left { (m.inside, m.outside) } else { (m.outside, m.inside) }
+        (left: l * 1pt, right: r * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt)
+      }
+    },
+    header: context {
+      if here().page() == 1 and start-page == 1 and fside == "" { return }
+      // A page with nothing on it (the blank before a spread) has no running head.
+      let p = here().page()
+      if get("layout", "pairs") == "pages" and fside == "" and query(<inked>).all(m => m.location().page() != p) and query(heading).all(h => h.location().page() != p) { return }
+      running(get("header", (:)))
+    },
+    footer: context {
+      let p = here().page()
+      if get("layout", "pairs") == "pages" and fside == "" and query(<inked>).all(m => m.location().page() != p) and query(heading).all(h => h.location().page() != p) { return }
+      running(get("footer", (all: (center: (lang: "en", parts: (("code", "page"),))))))
+    },
+    foreground: context {
+      if ln-pass != "final" { return }
+      let rows = ln-data.at(str(here().page()), default: ())
+      for (y, x, n) in rows {
+        if ln-shown(n) { place(top + left, dx: x * 1pt, dy: y * 1pt, text(size: 0.8em, str(n))) }
+      }
+    },
+  )
+  set text(size: base, font: hebrew + latin, lang: "he")
+  // TeX's \parskip is added to the line spacing; Typst's spacing replaces it, so a
+  // paragraph's spacing is the leading plus typography.paragraphs.spacing.
+  set par(justify: true, spacing: 0.6em + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: 0.6em)
+  set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
+  show footnote.entry: set par.line(numbering: none)
+  show footnote.entry: it => {
+    if it.note.has("label") and it.note.label == <en-note> { set text(dir: ltr, lang: "en"); it } else { it }
+  }
+  set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
+  show heading: it => block(width: 100%, below: 0.6em, sticky: true, align(center, { set par(justify: false); text(weight: "bold",
+    size: (17.28em / 10.95, 14.4em / 10.95, 12em / 10.95, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
+  if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
+  counter(footnote).update(start-fn)
+  body
+}
+
+// A column's own line numbers: the left column is numbered in the lines pass, the right
+// one in the final pass; both in their own outer margin.
+#let col(side, body) = {
+  if side == "L" and ln-pass == "L" { set par.line(numbering: ln-record, number-margin: left); body }
+  else if side == "R" and ln-pass == "final" { set par.line(numbering: ln-native, number-margin: right); body }
+  else { body }
+}
+#let colw = { let c = get("column_width", "43%"); if type(c) == str { float(c.trim("%")) * 1% } else { c } }
+// parallel.layout: interleaved — each translation block after its block, smaller and
+// indented on both sides, numbered in one series in one margin (primary only by default).
+#let interleave(l, r) = {
+  let num = if ln-pass == "final" { ln-native } else { none }
+  let both = get("il_line_numbers", "primary") == "both"
+  // The indent is in the body's em, not the smaller translation's.
+  let ind = get("il_indent_em", 1) * base
+  // Not wrapped in a block: a block made in a right-to-left context sets its lines short.
+  { set par.line(numbering: num, number-margin: left); l }
+  v(get("il_spacing_em", 0.25) * 1em)
+  { set par.line(numbering: if both { num } else { none }, number-margin: left)
+    set text(size: 0.913em)
+    pad(left: ind, right: ind, r) }
+}
+#let pair-cols(l, r) = context {
+  let w = colw
+  // As the LuaLaTeX output sets them: the primary text in the left column, the parallel
+  // text in the right, whatever the book's direction (the grid is laid out left to right).
+  set text(dir: ltr)
+  grid(columns: (w, 1fr, w), [#col("L", l)], [], [#col("R", r)])
+}
+// Rubrics ending a pair, set as a row of their own that stays with the next block.
+// The interleaved layout, block by block: a primary block, then a translation block.
+#let ilp(body) = { set par.line(numbering: if ln-pass == "final" { ln-native } else { none }, number-margin: left); body }
+#let ilt(body) = {
+  set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "final" { ln-native } else { none }, number-margin: left)
+  let ind = get("il_indent_em", 1) * base
+  // Set off from its original above, and from the next block below as paragraphs are.
+  block(above: 0.6em + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
+    { set text(size: 0.913em); pad(left: ind, right: ind, body) })
+}
+#let pair(l, r) = if get("layout", "pairs") == "interleaved" { interleave(l, r) } else { pair-cols(l, r) }
+#let pair-sticky(l, r) = block(sticky: true, pair(l, r))
+#let full(body) = body
+#let vno(n) = [#super(en-i[#n])#h(0.15em)]
+#let chmark(n) = [#metadata(n)<osd-chapter>]
+#let chno(n) = text(size: 1.2em, weight: "bold", en-i[#n]) + h(0.2em)
+#let aliyah(t) = [*\[#t\]*#h(0.2em)]
+#let rubric(t) = text(weight: "bold", t)
+#let blk(i) = [#metadata(i)<blk>]
+#let blkpos(i) = context [#metadata((i, here().page(), here().position().y.pt()))<blk>]
+
+// ---- Facing pages (parallel.layout: pages) ------------------------------------------------
+// The footnotes a piece of content holds, so their space can be reserved when packing.
+#let notes-of(c) = {
+  if type(c) != content { return () }
+  if c.func() == footnote { return (c.body,) }
+  let found = ()
+  for (k, v) in c.fields() {
+    if type(v) == content { found += notes-of(v) }
+    else if type(v) == array { for x in v { found += notes-of(x) } }
+  }
+  found
+}
+#let facing-gap = 0.5em
+// Where each long block (one longer than a page) ends on each side, from the measuring
+// pass: key "<i>" -> {"L": [pages, y], "R": [pages, y]} (pages after its first; y below the top).
+#let lf-data = if "lf-file" in sys.inputs { json(sys.inputs.at("lf-file")) } else { (:) }
+// Units that must start a spread: where the build found a spread that overflowed its page.
+#let fbreaks = json(bytes(sys.inputs.at("fbreaks", default: "[]")))
+#let later(a, b) = if a.at(0) > b.at(0) or (a.at(0) == b.at(0) and a.at(1) > b.at(1)) { a } else { b }
+// One run of aligned pairs on facing pages: the first text on versos, the second on rectos.
+// Each pair starts level on both pages; a page holds as many pairs as fit with their notes.
+// A block longer than a page starts a spread and flows over as many as it needs; the side
+// that ends first is padded to where the other ends, so the next block starts level.
+#let facing(pairs) = context {
+  let m = margins
+  let w = page.width - (m.inside + m.outside) * 1pt
+  let avail = page.height - (m.top + m.bottom) * 1pt
+  let gap = facing-gap.to-absolute()
+  let note-h(c) = {
+    let ns = notes-of(c)
+    if ns.len() == 0 { 0pt } else {
+      // As footnote entries are set: smaller, indented, numbered, with a gap between.
+      measure(block(width: w - 1em, { set text(size: 0.85em); for n in ns { par([#super[00] #n]) } })).height + ns.len() * 0.6em.to-absolute()
+    }
+  }
+  let sep = 1.5em.to-absolute()
+  // A spread: a list of items (l, r, h, notes-l, notes-r, sticky, long-key).
+  let spreads = ((),)
+  let (ul, ur, nl, nr) = (0pt, 0pt, 0pt, 0pt)
+  for p in pairs {
+    let (l, r) = (p.at(0), p.at(1))
+    // A sticky pair (rubrics introducing what follows) does not end a spread.
+    let sticky = p.len() > 2 and p.at(2)
+    let idx = if p.len() > 3 { p.at(3) } else { none }
+    let hl = measure(block(width: w, l)).height
+    let hr = measure(block(width: w, r)).height
+    let h = calc.max(hl, hr)
+    let (dl, dr) = (note-h(l), note-h(r))
+    if h > avail and idx != none and fside != "" {
+      if spreads.last().len() > 0 { spreads.push(()) }
+      let d = lf-data.at(str(idx), default: none)
+      spreads.last().push((l, r, h, 0pt, 0pt, false, str(idx), idx, p.at(4, default: ())))
+      if d == none { spreads.push(()); (ul, ur, nl, nr) = (0pt, 0pt, 0pt, 0pt); continue }
+      let t = later(d.L, d.R)
+      // The spreads it fills after its first are already on the pages; the last one holds
+      // what follows from where the longer side ends.
+      for _ in range(t.at(0)) { spreads.push(()) }
+      ul = t.at(1) * 1pt + gap; ur = ul; nl = 0pt; nr = 0pt
+      continue
+    }
+    let need-l = ul + h + nl + dl + (if nl + dl > 0pt { sep } else { 0pt })
+    let need-r = ur + h + nr + dr + (if nr + dr > 0pt { sep } else { 0pt })
+    let forced = idx != none and fbreaks.contains(idx)
+    if (forced or need-l > avail or need-r > avail) and spreads.last().len() > 0 {
+      let carried = ()
+      while spreads.last().len() > 1 and spreads.last().last().at(5) {
+        carried.insert(0, spreads.last().pop())
+      }
+      spreads.push(carried); (ul, ur, nl, nr) = (0pt, 0pt, 0pt, 0pt)
+      for c in carried { ul += c.at(2) + gap; ur += c.at(2) + gap; nl += c.at(3); nr += c.at(4) }
+    }
+    spreads.last().push((l, r, h, dl, dr, sticky, none, idx, p.at(4, default: ())))
+    ul += h + gap; ur += h + gap; nl += dl; nr += dr
+  }
+  if spreads.last().len() == 0 { let _ = spreads.pop() }
+  if fside != "" {
+    // One side of every spread, a page each.
+    let first = fside == "L"
+    set par.line(numbering: ln-native, number-margin: if first { left } else { right })
+    set text(dir: if get(if first { "first_dir" } else { "second_dir" }, if first { "rtl" } else { "ltr" }) == "ltr" { ltr } else { rtl })
+    // Spreads that a long block fills after its first are already on its pages.
+    let skip = 0
+    for (k, s) in spreads.enumerate() {
+      if skip > 0 { skip -= 1 } else if k > 0 { pagebreak() }
+      if s.len() == 0 { continue }
+      context [#metadata((k, here().page(), s.map(it => it.at(7, default: none)).filter(x => x != none)))<spread>]
+      for (l, r, h, dl, dr, sticky, key, idx, heads) in s {
+        // The other side's headings, invisible, so that this side's running heads know them.
+        for (sd, lv, t) in heads {
+          if sd != fside {
+            place(hide(if sd == "R" [#heading(level: lv, outlined: false, bookmarked: false, t) <head-R>] else { heading(level: lv, outlined: false, bookmarked: false, t) }))
+          }
+        }
+        let body = if first { l } else { r }
+        if key == none { block(height: h, below: gap, body); continue }
+        // A long block, set in the flow so that it breaks across pages like any text.
+        block(height: 0pt, above: 0pt, below: 0pt, context [#metadata((key, fside, "start", here().page(), here().position().y.pt()))<lf>])
+        block(breakable: true, above: 0pt, below: 0pt, body)
+        block(height: 0pt, above: 0pt, below: 0pt, context [#metadata((key, fside, "end", here().page(), here().position().y.pt()))<lf>])
+        let d = lf-data.at(key, default: none)
+        if d != none {
+          let mine = d.at(fside)
+          let t = later(d.L, d.R)
+          if t.at(0) > mine.at(0) {
+            for _ in range(t.at(0) - mine.at(0)) { pagebreak() }
+            v(t.at(1) * 1pt)
+          } else { v(t.at(1) * 1pt - mine.at(1) * 1pt) }
+          skip = t.at(0)
+        }
+        v(gap)
+      }
+    }
+    return
+  }
+  // As in the LuaLaTeX output, the first text is on the even page, the left of the spread,
+  // numbered at its left; the second on the odd page, numbered at its right.
+  pagebreak(to: "even", weak: true)
+  for (k, s) in spreads.enumerate() {
+    if k > 0 { pagebreak() }
+    { set par.line(numbering: ln-native, number-margin: left)
+      [#metadata(none)<inked>]
+      set text(dir: if get("first_dir", "rtl") == "ltr" { ltr } else { rtl })
+      for (l, r, h, ..rest) in s { block(height: h, below: gap, l) } }
+    pagebreak()
+    { set par.line(numbering: ln-native, number-margin: right)
+      [#metadata(none)<inked>]
+      // A block's alignment follows the direction in force where the block is made, not
+      // the direction set inside it, so the side's direction is set outside its blocks.
+      set text(dir: if get("second_dir", "ltr") == "ltr" { ltr } else { rtl })
+      for (l, r, h, ..rest) in s { block(height: h, below: gap, r) } }
+  }
+  pagebreak()
+}
+
+// One part of a title page, in its typography.styles role.
+#let tp(role, body) = {
+  let st = get("title_styles", (:)).at(role, default: (size: 1.0, bold: false, italic: false, before: 0, after: 0))
+  block(above: st.before * 1em + 0.3em, below: st.after * 1em + 0.3em, width: 100%, {
+    set par(justify: false)
+    align(center, text(size: st.size * 1em, weight: if st.bold { "bold" } else { "regular" },
+      style: if st.italic { "italic" } else { "normal" }, body))
+  })
+}
+// A title page: its own page, with no running head or folio, its lines centred.
+#let titlepage(lang, body) = page(header: none, footer: none, {
+  context [#metadata(here().page())<osd-title>]
+  v(1fr)
+  align(center, {
+    if lang.starts-with("he") or lang.starts-with("arc") { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body }
+    else { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body }
+  })
+  v(1fr)
+})
+
+// A link to the scan of a page (typography.markers.scan_links): an arrow in the line, or
+// out in the margin beside it. In the margin it goes to the page's outer side, or for a
+// column of a pair to that column's outer side, past its line numbers.
+#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, size: 0.8em, "↗"))
+#let scan-link(url, side) = {
+  let how = get("scan_links", "inline")
+  if how == "none" { return }
+  if how == "inline" { return scan-arrow(url) }
+  box(width: 0pt, context {
+    let m = margins
+    let recto = calc.odd(pageno())
+    let bind-right = get("binding", "right") == "right"
+    let left-m = if fside != "" or bind-right == recto { m.outside } else { m.inside }
+    let right-m = if fside != "" or bind-right == recto { m.inside } else { m.outside }
+    if fside != "" {
+      // A side document sets its own left and right margins (see setup).
+      let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
+      let bind-left = bind-right == even
+      (left-m, right-m) = if bind-left { (m.inside, m.outside) } else { (m.outside, m.inside) }
+    }
+    let width = page.width.pt()
+    let to-left = if side == "L" and get("layout", "pairs") == "pairs" { true }
+      else if side == "R" and get("layout", "pairs") == "pairs" { false }
+      else { left-m == m.outside }
+    let numbered = side != "" and get("layout", "pairs") == "pairs" and get("ln_enabled", true)
+    let gap = 4 + (if numbered { 24 } else { 0 })
+    let arrow-w = 8
+    let x = if to-left { left-m - gap - arrow-w } else { width - right-m + gap }
+    let dx = x * 1pt - here().position().x
+    place(bottom + left, dx: dx, scan-arrow(url))
+  })
+}
+
+// The rule set around a conditional passage of whole blocks (markers.conditional.block).
+#let condrule() = block(width: 100%, above: 0.9em, below: 0.9em,
+  align(center, line(length: get("cond_rule_width", 25%), stroke: 0.4pt)))
+
+// A notice line: a URL is a link; _words_ are emphasised.
+#let notice-line(l) = if l.starts-with("http") { link(l) } else {
+  l.split("_").enumerate().map(((i, x)) => if calc.odd(i) { emph(x) } else { x }).join()
+}
+// The distribution notice (distribution.notice): a page of its own, no running head or
+// folio, on the verso of the title page.
+#let distnotice() = {
+  let n = get("dist_notice", none)
+  if n == none { return }
+  page(header: none, footer: none, {
+    set text(font: latin + hebrew, lang: "en", dir: ltr, size: 10em / 10.95)
+    set par(justify: false)
+    if n.position != "top" { v(1fr) }
+    align(center, {
+      if n.logo != none {
+        let w = n.logo_width
+        image(n.logo, width: if w.ends-with("in") { float(w.slice(0, -2)) * 1in } else if w.ends-with("pt") { float(w.slice(0, -2)) * 1pt } else { 1.25in })
+        v(1em)
+      }
+      for l in n.text { notice-line(l); linebreak() }
+    })
+    if n.position != "bottom" { v(1fr) }
+  })
+}
+// After the text: the metadata appendix (licences, credits, sources), then the back notice
+// on a page of its own, at its foot.
+#let backmatter() = {
+  set text(font: latin + hebrew, lang: "en", dir: ltr)
+  set par(justify: false)
+  let c = get("colophon", none)
+  let sect(t) = block(above: 1.4em, below: 0.7em, text(weight: "bold", size: 14.4em / 10.95, t))
+  let sub(t) = block(above: 1em, below: 0.5em, text(weight: "bold", size: 12em / 10.95, t))
+  if c != none {
+    line(length: 100%, stroke: 0.4pt)
+    block(below: 1em, text(weight: "bold", size: 17.28em / 10.95, "Metadata"))
+    if c.licenses.len() > 0 {
+      sect("Legal")
+      [This document includes copyrighted texts licensed under the following licenses. The full text of the licenses can be found at the given URLs:]
+      list(..c.licenses.map(((name, url)) => [#name (#link(url))]))
+    }
+    if c.credits.len() > 0 {
+      sect("Contributor credits")
+      for (heading, groups) in c.credits {
+        sub(heading)
+        for (ns, names) in groups {
+          if ns != "" { block(above: 0.6em, below: 0.3em, emph("From " + ns)) }
+          list(..names.map(x => [#x]))
+        }
+      }
+    }
+    if c.sources.len() > 0 {
+      sect("Sources")
+      for x in c.sources { block(above: 0.5em, x) }
+    }
+  }
+  let items = get("back_notice", ())
+  if items != none and items.len() > 0 {
+    page(header: none, footer: none, {
+      v(1fr)
+      set text(size: 10em / 10.95)
+      list(..items.map(x => notice-line(x)))
+    })
+  }
+}
