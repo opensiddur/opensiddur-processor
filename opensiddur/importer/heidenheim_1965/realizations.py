@@ -518,6 +518,15 @@ def validate_occurrences(readings):
                     readings, lang, segment["canonical"], segment.get("canonical_end")
                 )
                 source_ids = {segment_identity(s) for s in source_segments}
+                # A guard on the home's words in this language is the caller's
+                # to decide, like its wording.
+                for fs in (
+                    host.get("canonical_home", {})
+                    .get("language_conditions", {})
+                    .get(lang, [])
+                ):
+                    if fs["type"] == "opensiddur:variant":
+                        used_features.update(fs["features"])
                 for item in overlays(readings, host["stem"], lang):
                     if item["identity"] in source_ids:
                         used_features.update(
@@ -750,9 +759,16 @@ def prepare_documents(unit, readings):
         "context_urn",
         "preserve_intrinsic_optionals",
         "instructions_in_context",
+        "language_conditions",
     }
     if set(home_config) - allowed:
         raise ValueError("Canonical home configuration contains occurrence controls")
+    for lang, conditions in home_config.get("language_conditions", {}).items():
+        if lang not in unit["languages"]:
+            raise ValueError(
+                f"Language condition for a language the home lacks: {lang}"
+            )
+        validate_occurrence_controls({"conditions": conditions})
     if home_config.get("context", "canonical") not in ("canonical", "literal"):
         raise ValueError("Unknown canonical home context mode")
     if home_config.get("context") == "literal" and not all(
@@ -818,6 +834,25 @@ def prepare_documents(unit, readings):
                     segment["source"] = identity
         return context, home
     context["wording_selection"] = selection(readings, unit["stem"])
+    # The host prints its words in each of its languages, so its context meets
+    # the home's language guards (language_conditions) for them.
+    guards = {}
+    for lang, conditions in home_config.get("language_conditions", {}).items():
+        if lang in unit["languages"]:
+            for fs in conditions:
+                if fs["type"] != "opensiddur:variant":
+                    raise ValueError("A home's language guard is a variant feature")
+                guards.update(fs["features"])
+    if guards:
+        if context["wording_selection"]:
+            features = context["wording_selection"][0]["features"]
+            if set(features) & set(guards):
+                raise ValueError("A language guard is also a wording option")
+            features.update(guards)
+        else:
+            context["wording_selection"] = [
+                {"type": "opensiddur:variant", "features": guards}
+            ]
     if home_config.get("text_corresp"):
         context["canonical_whole"] = home_config["text_corresp"]
         context = prepare_unit(context, dict(readings, wording_variants=[]))

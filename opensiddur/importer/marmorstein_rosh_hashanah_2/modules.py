@@ -1215,8 +1215,47 @@ def unbuilt_callers(readings, source, project_directory, generated):
                 projects=frozenset(PROJECTS.values()),
                 guarded=guarded,
             ):
+                if project == EXPANDED and resolves_elsewhere(
+                    path, target, project_directory
+                ):
+                    continue
                 stray.append(f"{path.relative_to(project_directory)} ({target})")
     return stray
+
+
+def resolves_elsewhere(path, target, project_directory):
+    """Whether every book that compiles the expanded file ``path`` resolves the
+    unbound ``target`` to another volume.
+
+    So it does when the book lists none of this volume's projects among its
+    transclusion priorities and one it lists publishes ``target``. A file no
+    book compiles is not known to resolve elsewhere.
+    """
+    settings = project_directory.parent / "settings" / EXPANDED
+    books = []
+    for book in sorted(settings.glob("*.yaml")) if settings.is_dir() else []:
+        values = yaml.safe_load(book.read_text(encoding="utf-8")) or {}
+        about = values.get("book", {})
+        if (
+            about.get("project", EXPANDED) == EXPANDED
+            and about.get("file_name", "index.xml") == path.name
+        ):
+            books.append(values.get("priority", {}).get("transclusion", []))
+    if not books:
+        return False
+
+    def publishes(project):
+        marks = (f'corresp="{target}"', f">{target}@{project}<")
+        return any(
+            any(mark in candidate.read_text(encoding="utf-8") for mark in marks)
+            for candidate in (project_directory / project).glob("*.xml")
+        )
+
+    return all(
+        not set(priorities) & set(PROJECTS.values())
+        and any(publishes(project) for project in priorities)
+        for priorities in books
+    )
 
 
 def check(source, project_directory, *, show_diff=False):

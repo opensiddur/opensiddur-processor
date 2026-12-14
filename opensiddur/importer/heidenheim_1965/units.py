@@ -444,7 +444,11 @@ def unit_document(unit, lang, volume):
     wording = unit.get("wording_selection", [])
     if wording:
         declaration(div, unit["stem"] + "_wording", wording)
-    conditions = unit.get("conditions", [])
+    # A canonical home may guard one language's words (language_conditions):
+    # a translation that not every printing of the home carries.
+    conditions = unit.get("conditions", []) + unit.get("language_conditions", {}).get(
+        lang, []
+    )
     if unit.get("marked") and not conditions:
         raise ValueError("Marked source unit requires a condition")
     if conditions:

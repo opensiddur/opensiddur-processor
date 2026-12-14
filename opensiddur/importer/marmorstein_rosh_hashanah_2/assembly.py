@@ -406,6 +406,9 @@ def documents(source, project_directory):
         built,
         readings,
         volume(),
+        # A transclusion pinned to another edition (Shabbat Shuvah's Birnbaum
+        # Barukh Shem) does not call this volume's homes.
+        projects=frozenset(PROJECTS.values()),
         guarded=printing_guards(homes, readings, volume()) if homes else [],
     )
     return built

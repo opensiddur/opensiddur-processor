@@ -54,6 +54,14 @@ bound to a wording and its attesting callers, as day one's `corrections.json` do
 reads the canonical printings' guards from the committed homes, so run `modules`
 before it.
 
+A home may guard one language's words with `canonical_home.language_conditions`
+(`{lang: [feature structures]}`): a translation that not every printing carries. The
+home's words in that language are set only where the conditions hold; a caller decides
+the guard's features in its `wording_selection`, and the host's context declares them
+met, since the host prints those words. A call from the expanded mahzor is a caller
+only if a book compiling it could resolve it to this volume: one that lists no day-two
+project but lists a project publishing the target resolves elsewhere.
+
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
   --source-root /path/to/sourcetexts/sources \
@@ -238,7 +246,17 @@ joined chapters. `morning_witnesses` only re-exports these names for #366.
 
 `morning_shared` selects shared
 printings without replacing canonical identities or filling earlier translation
-gaps. It reads the batch's `working/readings.json`. The retired `morning` stage built
+gaps. Its texts move one by one into `readings.json` as canonical homes whose
+wording options are the night, morning and other printings, keeping its condition
+URNs (`…/second_day_night_printing` and so on), which the `assembly` spines declare.
+Barukh Shem has moved: the night unit `barukh_shem` is the host, its home
+`barukh_shem_words` holds the night, morning and qorbanot printings, its night module
+is published as `siddur:rosh_hashanah/day_two/maariv/barukh_shem` (which the Maariv
+spines transclude), and `morning_barukh_shem` and `qorbanot_barukh_shem` are callers
+declaring their printing. The qorbanot printing has no English, so the English home is
+guarded (`canonical_home.language_conditions`) on
+`…/barukh_shem/second_day_printed_translation`, which a caller decides and the host's
+context declares met. It reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe
 (`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only

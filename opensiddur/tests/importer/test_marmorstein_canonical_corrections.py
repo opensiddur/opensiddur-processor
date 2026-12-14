@@ -442,3 +442,61 @@ class CanonicalCorrectionTest(unittest.TestCase):
             bind_corrections(r, c, DAY_ONE)
         r["expanded_order"][0]["source_witness"] = "old"
         self.assertEqual(len(bind_corrections(r, c, DAY_ONE)), 1)
+
+
+GUARD = "urn:x-opensiddur:condition:prayer:example/printed_translation"
+
+
+def guarded():
+    """The fixture with its home's English guarded on GUARD."""
+    readings, _ = fixture()
+    readings["units"][0]["canonical_home"]["language_conditions"] = {
+        "en": [{"type": "opensiddur:variant", "features": {GUARD: True}}]
+    }
+    return readings
+
+
+class LanguageConditionTest(unittest.TestCase):
+    """A canonical home may guard one language's words (language_conditions)."""
+
+    def test_the_home_is_guarded_and_its_context_meets_the_guard(self):
+        context, home, _ = (d for _, d in documents(guarded()))
+        scope = home.find(".//{http://jewishliturgy.org/ns/jlptei/2}conditional")
+        self.assertIsNotNone(scope)
+        self.assertIn(GUARD, etree_text(scope))
+        declared = context.find(".//{http://jewishliturgy.org/ns/jlptei/2}declare")
+        self.assertIn(GUARD, etree_text(declared))
+
+    def test_an_unguarded_home_has_no_condition(self):
+        _, home, _ = (d for _, d in documents(fixture()[0]))
+        self.assertIsNone(
+            home.find(".//{http://jewishliturgy.org/ns/jlptei/2}conditional")
+        )
+
+    def test_a_guard_names_a_language_of_the_home(self):
+        readings = guarded()
+        config = readings["units"][0]["canonical_home"]
+        config["language_conditions"]["he"] = config["language_conditions"].pop("en")
+        with self.assertRaisesRegex(ValueError, "language the home lacks"):
+            prepare_documents(readings["units"][0], readings)
+
+    def test_a_caller_may_decide_the_guard_but_no_other_feature(self):
+        from opensiddur.importer.heidenheim_1965.realizations import (
+            validate_occurrences,
+        )
+
+        readings = guarded()
+        caller = readings["units"][1]
+        caller["wording_selection"] = [
+            {"type": "opensiddur:variant", "features": {GUARD: True}}
+        ]
+        validate_occurrences(readings)
+        caller["wording_selection"][0]["features"][GUARD + "_other"] = True
+        with self.assertRaisesRegex(ValueError, "unused or nonboolean"):
+            validate_occurrences(readings)
+
+
+def etree_text(node):
+    from lxml import etree
+
+    return etree.tostring(node, encoding="unicode")
