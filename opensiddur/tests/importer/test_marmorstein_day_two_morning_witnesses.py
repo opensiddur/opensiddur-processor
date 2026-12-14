@@ -1,17 +1,12 @@
 """Synthetic tests for independent source ranges in a new physical volume."""
 
 import copy
-import json
-import tempfile
 import unittest
-from pathlib import Path
-from unittest.mock import patch
 
 from lxml import etree
 
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import IDENTIFIER, PROJECTS
-from opensiddur.importer.marmorstein_rosh_hashanah_2.morning_witnesses import (
-    main,
+from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import (
     retain_range_provenance,
     witness_document,
 )
@@ -234,31 +229,3 @@ class MorningWitnessTests(unittest.TestCase):
         half = root.find(".//" + T + 'milestone[@corresp="' + verse + '/a"]')
         self.assertTrue(half.getnext().get("facs").endswith("/page/n7.jpg"))
         self.assertTrue(whole.getnext().get("facs").endswith("/page/n8.jpg"))
-
-    def test_recipe_cannot_overwrite_a_protected_file(self):
-        from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK
-
-        with tempfile.TemporaryDirectory() as tmp:
-            source = Path(tmp) / BOOK
-            source.mkdir()
-            recipe = {
-                "units": [{"stem": "kept_prayer", "languages": {"he": []}}],
-                "protected_files": [PROJECTS["he"] + "/kept_prayer.xml"],
-            }
-            (source / "recipe.json").write_text(json.dumps(recipe))
-            with patch(
-                "opensiddur.importer.marmorstein_rosh_hashanah_2."
-                "morning_witnesses.write_documents"
-            ) as write:
-                with self.assertRaisesRegex(ValueError, "protected file"):
-                    main(
-                        [
-                            "--source-root",
-                            tmp,
-                            "--recipe",
-                            "recipe.json",
-                            "--project-directory",
-                            str(Path(tmp) / "projects"),
-                        ]
-                    )
-                write.assert_not_called()

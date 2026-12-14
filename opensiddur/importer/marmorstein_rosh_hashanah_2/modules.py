@@ -1,5 +1,6 @@
-"""Build the modules of readings.json: the evening excerpts of scans 5–24 and the
-modules of scans 82–312.
+"""Build the modules of readings.json: the evening excerpts of scans 5–24, the
+morning witnesses and Pesuqei deZimrah of scans 25–81 and the modules of scans
+82–312.
 
 readings.json uses the first-day readings schema (units → segments →
 fragments). Each unit goes through the shared unit pipeline
@@ -25,6 +26,7 @@ import sys
 from copy import deepcopy
 from pathlib import Path
 
+import yaml
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
@@ -53,7 +55,9 @@ from opensiddur.importer.scan.authoring import (
     J,
     WouldChangeExisting,
     apply_corrections,
+    conditional,
     element,
+    page_break,
     source_pointer,
     tei_document,
     write_documents,
@@ -80,6 +84,10 @@ EDITION = (
 #:   seg[@type="quotation"];
 #: - ``excerpt_witness``: present the module as the evening excerpts of scans 5–24 are
 #:   presented (`excerpt_presentation`), without this volume's repeated page
+#:   context or joined chapters;
+#: - ``source_witness``: present the module as the morning witnesses of scans 25–45
+#:   are presented (`witness_document`): an opening page, and the page a selectable
+#:   range begins on after its milestone, without this volume's repeated page
 #:   context or joined chapters.
 #: Unit-level module features that find their places in a unit's words, so that a
 #: unit with a canonical home (whose words are in the home) cannot use them.
@@ -97,6 +105,7 @@ MODULE_CONVENTIONS = (
     "notes_after_reference",
     "subverse_quotation_scope",
     "excerpt_witness",
+    "source_witness",
 )
 
 #: The edition statement of an ``excerpt_witness`` module.
@@ -741,6 +750,279 @@ def module_document(
     return root
 
 
+def witness_header(lang, project, title, urn):
+    """Use this physical volume's credits and index, never a donor's header."""
+    if project != PROJECTS[lang]:
+        raise ValueError("Morning witness project disagrees with its language")
+    # Every scan is accepted: the same header as the later batches' modules.
+    return header_factory()(lang, project, title, urn)
+
+
+def range_source_pages(unit, lang):
+    """Bind each independently selectable identity to its first actual fragment."""
+    pages = {}
+
+    def bind(value, page, *, segment=False):
+        for key in ("corresp", "chapter_corresp", "source_reference_corresp"):
+            if value.get(key):
+                pages.setdefault(value[key], page)
+        # Top-level segment rendering emits this fallback. Nested quotation
+        # rendering never does: a half-verse's parent verse is context only.
+        if (
+            segment
+            and value.get("source_reference")
+            and not value.get("source_reference_corresp")
+        ):
+            pages.setdefault(value["source_reference"], page)
+        part = value.get("source_reference_part")
+        if part:
+            pages.setdefault(part["corresp"], page)
+
+    def visit(value, page):
+        if isinstance(value, dict):
+            if value.get("scan"):
+                page = value
+            for key, child in value.items():
+                if key == "quotations":
+                    for quotation in child:
+                        bind(quotation, page)
+                visit(child, page)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child, page)
+
+    for segment in unit["languages"][lang]:
+        page = segment["fragments"][0]
+        bind(segment, page, segment=True)
+        visit(segment, page)
+    for instruction in unit.get("instructions", []):
+        if lang in instruction.get("witnesses", [lang]):
+            visit(instruction, unit["languages"][lang][0]["fragments"][0])
+    return pages
+
+
+def retain_range_provenance(root, pages):
+    """Keep provenance inside a selected milestone range, preserving text tails."""
+    for marker in list(root.iter(f"{{{TEI}}}milestone")):
+        if marker.get("corresp") not in pages:
+            continue
+        source = pages[marker.get("corresp")]
+        facs = page_image_url(IDENTIFIER, int(source["scan"][1:]) - 1, size="")
+        following = marker.getnext()
+        if (
+            following is not None
+            and following.tag == f"{{{TEI}}}pb"
+            and following.get("facs") == facs
+            and not (marker.tail or "").strip()
+        ):
+            continue
+        page = page_break(
+            marker.getparent(),
+            IDENTIFIER,
+            int(source["scan"][1:]),
+            printed=source.get("printed_page"),
+            ed="1965",
+            size="",
+        )
+        marker.addnext(page)
+        page.tail, marker.tail = marker.tail, None
+    return root
+
+
+def witness_document(unit, lang):
+    """Render actual words; explicit recipes decide reuse, scopes and variants."""
+    if unit.get("reuse", {}).get(lang) or any(
+        segment.get(key)
+        for segment in unit["languages"][lang]
+        for key in ("canonical", "transclude", "repeat")
+    ):
+        raise ValueError("Literal morning witnesses must retain their own source words")
+    unit = deepcopy(unit)
+    unit.setdefault("opening_page", {})[lang] = True
+    root = unit_document(unit, lang, Volume(IDENTIFIER, PROJECTS, witness_header))
+    return retain_range_provenance(root, range_source_pages(unit, lang))
+
+
+def translation_feature(target):
+    """The variant feature that guards the English of one repeated verse."""
+    if not re.fullmatch(r"urn:x-opensiddur:text:bible:[a-z_]+/\d+/\d+", target):
+        raise ValueError(f"Not a single canonical verse: {target}")
+    return (
+        target.replace(":text:", ":condition:", 1)
+        + "/second_day_repetition_translation"
+    )
+
+
+def guard_translation(root, correspondence):
+    """Guard one explicitly terminated verse, retaining its mapping and source.
+
+    The book prints the verse a second time in Hebrew only; where the expanded
+    entry repeats it, the guard keeps its English from being said again.
+    """
+    matches = root.xpath(
+        ".//tei:milestone[@corresp=$urn]", namespaces={"tei": TEI}, urn=correspondence
+    )
+    if len(matches) != 1:
+        raise ValueError("Translation guard needs one canonical verse boundary")
+    marker = matches[0]
+    if marker.get("unit") != "verse":
+        raise ValueError("Translation availability must wrap a canonical verse")
+    parent = marker.getparent()
+    following = list(parent)[parent.index(marker) + 1 :]
+    # The importer emits a same-unit terminator. Never mistake a bare chapter
+    # terminator for a verse endpoint or silently span another parent element.
+    boundary = None
+    for node in following:
+        if node.tag != _MILESTONE:
+            continue
+        if node.get("unit") in ("chapter", "book") and node.get("corresp"):
+            raise ValueError("Containing reference opens before the same-unit endpoint")
+        if node.get("unit") == marker.get("unit"):
+            boundary = node
+            break
+    if boundary is None:
+        raise ValueError("Translation guard needs an explicit same-unit endpoint")
+    identifier = (
+        "second_day_"
+        + correspondence.rsplit(":", 1)[-1].replace("/", "_")
+        + "_translation"
+    )
+    variant = {
+        "type": "opensiddur:variant",
+        "features": {translation_feature(correspondence): True},
+    }
+    scope = conditional(
+        parent, identifier, [{"operator": "all", "conditions": [variant]}]
+    )
+    scope.tail, marker.tail = marker.tail, None
+    marker.addnext(scope)
+    boundary.addprevious(element(parent, "j:endConditional", target="#" + identifier))
+    return root
+
+
+def translation_scopes(built, readings, project_directory):
+    """Guard the English of each verse in ``translation_guards``, and keep the
+    verses in ``untranslated_targets`` without English.
+
+    A guarded verse has exactly one English provider, among the modules built
+    here; an untranslated one has none. No other committed English file of the
+    volume may provide either, or it would bypass the guard or fill the gap.
+    """
+    guards = readings.get("translation_guards", [])
+    untranslated = readings.get("untranslated_targets", [])
+    if not guards and not untranslated:
+        return
+    for target in guards + untranslated:
+        translation_feature(target)
+    # A parallel profile that may take English from another edition would fill
+    # the gaps these lists keep.
+    for relative in (
+        PROJECTS["he"] + "/documentary_parallel.yaml",
+        EXPANDED + "/second_day_morning.yaml",
+    ):
+        path = project_directory.parent / "settings" / relative
+        values = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        if values.get("parallel", {}).get("projects") != [PROJECTS["en"]]:
+            raise ValueError(
+                f"settings/{relative} must take its English only from {PROJECTS['en']}"
+            )
+    english = [
+        (key, root)
+        for key, (_, root) in built.items()
+        if key.startswith(PROJECTS["en"] + "/")
+    ]
+
+    def providers(target):
+        return [
+            (key, root, node)
+            for key, root in english
+            for node in root.iter()
+            if node.get("corresp") == target
+        ]
+
+    for target in untranslated:
+        if providers(target):
+            raise ValueError(f"An English module would translate {target}")
+    for target in guards:
+        found = providers(target)
+        if len(found) != 1 or found[0][2].tag != _MILESTONE:
+            raise ValueError(
+                f"Repeated verse {target} needs exactly one guardable English provider"
+            )
+        guard_translation(found[0][1], target)
+    paths = {path.resolve() for path, _ in built.values()}
+    watched = set(guards) | set(untranslated)
+    for path in sorted((project_directory / PROJECTS["en"]).glob("*.xml")):
+        if path.resolve() in paths:
+            continue
+        found = {n.get("corresp") for n in etree.parse(str(path)).iter()} & watched
+        if found:
+            raise ValueError(
+                f"{path.name} provides English for {sorted(found)}, which "
+                "translation_guards or untranslated_targets keep from it"
+            )
+
+
+def _text_identities(root):
+    return {
+        node.get("corresp")
+        for node in root.iter()
+        if (node.get("corresp") or "").startswith("urn:x-opensiddur:text:")
+    }
+
+
+def witness_providers(built, readings, project_directory):
+    """A source witness provides only identities no other file of its project does.
+
+    In each project, two source witnesses may not provide one text identity, nor
+    may a source witness provide one that another module or committed file
+    provides; and an English source witness may not translate an identity the
+    volume provides only in Hebrew. (A source witness of a text printed twice
+    maps its second printing to its own quotation URN.)
+    """
+    witnesses = frozenset(
+        readings.get("module_conventions", {}).get("source_witness", [])
+    )
+    if not witnesses:
+        return
+    paths = {path.resolve() for path, _ in built.values()}
+    owners, others = {}, {}
+    for lang, project in PROJECTS.items():
+        owners[lang], others[lang] = {}, {}
+        for key, (_, root) in sorted(built.items()):
+            if not key.startswith(project + "/"):
+                continue
+            if key.split("/", 1)[1].removesuffix(".xml") not in witnesses:
+                others[lang][key] = _text_identities(root)
+                continue
+            for urn in _text_identities(root):
+                if urn in owners[lang]:
+                    raise ValueError(
+                        f"Two source witnesses provide {urn}: "
+                        f"{owners[lang][urn]} and {key}"
+                    )
+                owners[lang][urn] = key
+        directory = project_directory / project
+        for path in sorted(directory.glob("*.xml")) if directory.is_dir() else []:
+            if path.resolve() not in paths:
+                others[lang][f"{project}/{path.name}"] = _text_identities(
+                    etree.parse(str(path))
+                )
+    for lang in PROJECTS:
+        for key, urns in others[lang].items():
+            for urn in sorted(urns & owners[lang].keys()):
+                raise ValueError(
+                    f"{owners[lang][urn]} provides {urn}, which {key} provides"
+                )
+    hebrew_only = set().union(set(), *others["he"].values()) - set().union(
+        set(), *others["en"].values()
+    )
+    for urn in sorted(hebrew_only & owners["en"].keys()):
+        raise ValueError(
+            f"{owners['en'][urn]} translates {urn}, which the volume prints only in Hebrew"
+        )
+
+
 def load_readings(source):
     """The volume's readings.json: its units, corrections and module conventions."""
     return json.loads((source / "readings.json").read_text(encoding="utf-8"))
@@ -786,6 +1068,31 @@ def documents(source, project_directory):
     for name, listed in conventions.items():
         if listed - stems:
             raise ValueError(f"{name} names no unit: {sorted(listed - stems)}")
+    # A source witness is presented by witness_document alone, which applies
+    # none of the other conventions.
+    for name, listed in conventions.items():
+        both = listed & conventions["source_witness"]
+        if name != "source_witness" and both:
+            raise ValueError(
+                f"source_witness and {name} cannot both name {sorted(both)}"
+            )
+    # ... nor any of module_document's post-processors, which would be ignored.
+    annotated = {item["stem"] for item in readings.get("variant_annotations", [])}
+    for unit in readings["units"]:
+        if unit["stem"] not in conventions["source_witness"]:
+            continue
+        features = [k for k in HOMELESS_FEATURES if unit.get(k)]
+        if unit["stem"] in annotated:
+            features.append("variant_annotations")
+        if features:
+            raise ValueError(
+                f"{unit['stem']}: a source witness cannot use " + ", ".join(features)
+            )
+    # A stem is a file name in this volume's projects: a safe one, and never a
+    # file another stage owns (the index, the spines, the expanded entries).
+    for stem in stems:
+        if not re.fullmatch(r"[a-z]+(?:_[a-z0-9]+)*", stem) or stem == "index":
+            raise ValueError(f"Unsafe module stem: {stem!r}")
     volume_ = volume()
     built = {}
     for unit in readings["units"]:
@@ -798,22 +1105,21 @@ def documents(source, project_directory):
         for lang, project in PROJECTS.items():
             if not unit.get("languages", {}).get(lang):
                 continue
-            files = [
-                (
-                    unit["stem"],
-                    module_document(
-                        context,
-                        lang,
-                        role_gates=unit["stem"] in conventions["gate_role_notes"],
-                        reference_first=unit["stem"]
-                        in conventions["notes_after_reference"],
-                        subverse_scope=unit["stem"]
-                        in conventions["subverse_quotation_scope"],
-                        excerpt=unit["stem"] in conventions["excerpt_witness"],
-                        variant_annotations=readings.get("variant_annotations", []),
-                    ),
+            if unit["stem"] in conventions["source_witness"]:
+                document = witness_document(context, lang)
+            else:
+                document = module_document(
+                    context,
+                    lang,
+                    role_gates=unit["stem"] in conventions["gate_role_notes"],
+                    reference_first=unit["stem"]
+                    in conventions["notes_after_reference"],
+                    subverse_scope=unit["stem"]
+                    in conventions["subverse_quotation_scope"],
+                    excerpt=unit["stem"] in conventions["excerpt_witness"],
+                    variant_annotations=readings.get("variant_annotations", []),
                 )
-            ]
+            files = [(unit["stem"], document)]
             if home is not None:
                 files.append(
                     (
@@ -826,6 +1132,15 @@ def documents(source, project_directory):
                 if key in built:
                     raise ValueError(f"Two units write {key}")
                 built[key] = (project_directory / key, root)
+    from .assembly import owned_paths
+
+    owned = owned_paths(source, project_directory)
+    clashes = sorted(k for k, (path, _) in built.items() if path.resolve() in owned)
+    if clashes:
+        raise ValueError(
+            "These modules would overwrite files the assembly stage writes: "
+            + ", ".join(clashes)
+        )
     apply_corrections(
         {key: root for key, (_, root) in built.items()},
         readings.get("corrections", [])
@@ -833,6 +1148,8 @@ def documents(source, project_directory):
             built, readings["units"], readings.get("source_corrections", [])
         ),
     )
+    translation_scopes(built, readings, project_directory)
+    witness_providers(built, readings, project_directory)
     generated = list(built.values())
     # Canonical words are corrected as on day one: bound to a wording and its
     # attesting callers.

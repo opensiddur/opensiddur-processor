@@ -219,12 +219,9 @@ selects its own entry in that project. Documentary `maariv_service.xml` is a sha
 structural boundary after the untranslated entrance, keeping facing headings and
 speaker descriptions beside their proper section.
 
-Generate the morning installment after the evening generation stages above:
+Generate the morning installment after `modules` and the evening generation stages above:
 
 ```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_witnesses \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared \
   --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
@@ -233,9 +230,18 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning \
   --project-directory /path/to/opensiddur-projects/project
 ```
 
-The first stage writes literal units; the second selects shared
+The morning witnesses of scans 25–45 (55 units, 90 modules) are units of
+`readings.json`, built by the `modules` stage; the recipe of the retired
+`morning_witnesses` stage (`batches/morning_s25_s45/morning_units.json`) keeps its
+review metadata under `history.morning_units`. They are listed under the
+`source_witness` module convention, which presents them as that stage did
+(`modules.witness_document`): an opening page, and the page a selectable range
+begins on after its milestone, without this volume's repeated page context or
+joined chapters. `morning_witnesses` only re-exports these names for #366.
+
+`morning_shared` selects shared
 printings without replacing canonical identities or filling earlier translation
-gaps; the final stage restores the complete documentary indexes and release
+gaps; `morning` restores the complete documentary indexes and release
 profiles after evening regeneration, and builds the expanded morning entry.
 The five-unit Torah-study block moves with the German-rite setting, and the
 Shabbat offering remains conditional. The source preserves both printed page
@@ -243,32 +249,30 @@ directions; the expanded entry inserts the prayers in recitation order.
 The morning stages read the batch's `working/readings.json`.
 
 
-The scans 46–63 continuation has its own recipe. Append it below Shacharit:
+Pesuqei deZimrah (scans 46–63) and its closing (scans 64–81) are units of
+`readings.json` too (15 and 21 units, 29 and 40 modules), built by the `modules`
+stage under the `source_witness` convention, after the morning witnesses. The
+retired `pesuqei` and `pesuqei_close` stages' recipes (each batch's
+`working/readings.json` and `pesuqei_units.json`) keep their review metadata under
+`history.pesuqei_s46_s63` and `history.pesuqei_close_s64_s81`; their spines are the
+`assembly` stage's.
 
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
-```
+What those stages enforced is kept in `modules`. Every source witness provides only
+text identities no other file of its project provides: two source witnesses may not
+provide one, nor may a source witness provide one another module or committed file
+provides, and an English source witness may not translate one the volume prints only
+in Hebrew (`witness_providers`). Two lists of `readings.json` add the verses those
+stages singled out (`translation_scopes`):
 
-This stage follows `morning`; rerun it after regenerating the earlier service.
-It preserves earlier canonical providers and literal repeated quotations, and
-keeps the Hebrew-only Psalm 91 ending separate from its first bilingual recitation.
-The repeated canonical call has a dedicated translation-availability setting.
-The parallel profiles must select only this volume's translator, preserving the
-missing English Psalm 136:25 and earlier translation gaps.
+- `translation_guards`: verses the book prints a second time in Hebrew only (the
+  ends of Psalms 91 and 150). Each has exactly one English provider among the
+  modules, which `modules` wraps in a guard on the verse's
+  `…/second_day_repetition_translation` feature, so that the expanded entry's
+  repetition does not say the English again.
+- `untranslated_targets`: verses the book leaves without English (Psalm 136:25,
+  Exodus 15:19). No English module may provide them.
 
-The stage also computes the spines it extends (`morning_prayers_service.xml` in
-each project and the expanded `second_day_morning.xml`) from the recipe's
-`spine_templates`, but no longer writes them: they belong to the `assembly` stage.
-The project files listed in `protected_files` are never written.
-
-The scans 64–81 closing continuation follows in the same way (its
-`pesuqei_service.xml` spines and expanded entry are likewise the `assembly`
-stage's):
-
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.pesuqei_close \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
-```
+No other committed English file of the volume may provide a verse on either list.
+The parallel profiles must select only this volume's translator, so that these gaps
+are not filled from another edition. The checks that tied each stage's order to its
+spines went with the spines to the `assembly` stage.

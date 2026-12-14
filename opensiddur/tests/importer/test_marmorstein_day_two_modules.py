@@ -634,6 +634,78 @@ class SharedPipelineTests(unittest.TestCase):
         self.assertTrue(gated.findall(".//j:conditional", NS))
         self.assertFalse(plain.findall(".//j:conditional", NS))
 
+    def test_a_source_witness_is_presented_as_the_morning_witnesses(self):
+        from unittest.mock import patch
+
+        from opensiddur.importer.marmorstein_rosh_hashanah_2 import modules
+
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "module_conventions": {"source_witness": ["invented"]},
+        }
+        with (
+            patch.object(
+                modules, "witness_document", wraps=modules.witness_document
+            ) as witness,
+            patch.object(
+                modules, "module_document", wraps=modules.module_document
+            ) as module,
+        ):
+            [(_, root)] = self.build(readings)
+        witness.assert_called_once()
+        module.assert_not_called()
+        expected = modules.witness_document(unit(part(1, "a", "אב")), "he")
+        self.assertEqual(normalized_xml(root), normalized_xml(expected))
+
+    def test_a_source_witness_takes_no_other_convention(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "module_conventions": {
+                "source_witness": ["invented"],
+                "gate_role_notes": ["invented"],
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "cannot both name"):
+            self.build(readings)
+
+    def test_a_source_witness_refuses_features_it_would_ignore(self):
+        readings = {
+            "units": [dict(unit(part(1, "a", "אב")), apparatus_note={"he": "x"})],
+            "module_conventions": {"source_witness": ["invented"]},
+        }
+        with self.assertRaisesRegex(ValueError, "source witness cannot use"):
+            self.build(readings)
+        readings["units"] = [unit(part(1, "a", "אב"))]
+        readings["variant_annotations"] = [
+            {"stem": "invented", "language": "he", "variant_id": "v"}
+        ]
+        with self.assertRaisesRegex(ValueError, "variant_annotations"):
+            self.build(readings)
+
+    def test_a_stem_must_be_a_safe_file_name_and_not_the_index(self):
+        for stem in ["index", "Bad-Stem", "../escape"]:
+            with self.subTest(stem=stem):
+                readings = {"units": [dict(unit(part(1, "a", "אב")), stem=stem)]}
+                with self.assertRaisesRegex(ValueError, "Unsafe module stem"):
+                    self.build(readings)
+
+    def test_a_module_cannot_overwrite_a_file_the_assembly_stage_writes(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        (source / "readings.json").write_text(
+            json.dumps({"units": [unit(part(1, "a", "אב"))]}), encoding="utf-8"
+        )
+        (source / "assembly.json").write_text(
+            json.dumps(
+                {"spines": [{"file": "invented", "title": {"he": "x"}, "urn": "u"}]}
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "assembly stage writes"):
+            documents(source, Path(directory.name) / "projects")
+
     def test_a_convention_must_name_a_unit_and_be_known(self):
         readings = {
             "units": [unit(part(1, "a", "אב"))],
@@ -1148,6 +1220,193 @@ class DocumentsTests(unittest.TestCase):
     def test_two_modules_may_not_publish_one_urn(self):
         with self.assertRaisesRegex(ValueError, "Duplicate generated publication URN"):
             self.build({"units": self.two_units()})
+
+
+class TranslationScopeTests(unittest.TestCase):
+    """translation_guards and untranslated_targets of readings.json."""
+
+    VERSE = "urn:x-opensiddur:text:bible:psalms/91/16"
+    OTHER = "urn:x-opensiddur:text:bible:psalms/136/25"
+
+    def module(self, *verses, tail=None):
+        """An English module with each verse terminated by a same-unit milestone."""
+        tei = "http://www.tei-c.org/ns/1.0"
+        root = etree.Element(f"{{{tei}}}TEI", nsmap={"tei": tei, "j": NS["j"]})
+        p = etree.SubElement(
+            etree.SubElement(
+                etree.SubElement(root, f"{{{tei}}}text"), f"{{{tei}}}body"
+            ),
+            f"{{{tei}}}p",
+        )
+        for verse in verses:
+            etree.SubElement(
+                p, f"{{{tei}}}milestone", unit="verse", corresp=verse
+            ).tail = "With long life will I satisfy him. "
+        etree.SubElement(p, f"{{{tei}}}milestone", unit=tail or "verse")
+        return root
+
+    def project(self, *, parallel=None):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        projects = base / "project"
+        (projects / PROJECTS["en"]).mkdir(parents=True)
+        for relative in (
+            PROJECTS["he"] + "/documentary_parallel.yaml",
+            modules.EXPANDED + "/second_day_morning.yaml",
+        ):
+            path = base / "settings" / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps({"parallel": {"projects": parallel or [PROJECTS["en"]]}})
+            )
+        return projects
+
+    def built(self, projects, **documents):
+        return {
+            f"{PROJECTS['en']}/{stem}.xml": (
+                projects / PROJECTS["en"] / f"{stem}.xml",
+                root,
+            )
+            for stem, root in documents.items()
+        }
+
+    def test_a_guard_wraps_the_one_english_verse_and_keeps_its_words(self):
+        projects = self.project()
+        root = self.module(self.VERSE)
+        modules.translation_scopes(
+            self.built(projects, psalm=root),
+            {"translation_guards": [self.VERSE]},
+            projects,
+        )
+        scope = root.find(".//j:conditional", NS)
+        self.assertEqual(
+            scope.get("{" + NS["xml"] + "}id"), "second_day_psalms_91_16_translation"
+        )
+        self.assertIn(
+            self.VERSE.replace(":text:", ":condition:")
+            + "/second_day_repetition_translation",
+            etree.tostring(scope, encoding="unicode"),
+        )
+        self.assertEqual(scope.tail, "With long life will I satisfy him. ")
+        end = root.find(".//j:endConditional", NS)
+        self.assertEqual(end.get("target"), "#second_day_psalms_91_16_translation")
+        self.assertEqual(end.getnext().get("unit"), "verse")
+
+    def test_a_guard_needs_exactly_one_english_verse_provider(self):
+        projects = self.project()
+        for providers in (
+            {},
+            {"a": self.module(self.VERSE), "b": self.module(self.VERSE)},
+        ):
+            with self.subTest(count=len(providers)):
+                with self.assertRaisesRegex(ValueError, "exactly one guardable"):
+                    modules.translation_scopes(
+                        self.built(projects, **providers),
+                        {"translation_guards": [self.VERSE]},
+                        projects,
+                    )
+
+    def test_a_chapter_terminator_is_not_a_verse_endpoint(self):
+        root = self.module(self.VERSE, tail="chapter")
+        with self.assertRaisesRegex(ValueError, "same-unit endpoint"):
+            modules.guard_translation(root, self.VERSE)
+
+    def test_an_untranslated_verse_has_no_english_module(self):
+        projects = self.project()
+        with self.assertRaisesRegex(ValueError, "would translate"):
+            modules.translation_scopes(
+                self.built(projects, psalm=self.module(self.OTHER)),
+                {"untranslated_targets": [self.OTHER]},
+                projects,
+            )
+
+    def test_no_other_committed_english_file_may_provide_a_listed_verse(self):
+        projects = self.project()
+        (projects / PROJECTS["en"] / "older.xml").write_bytes(
+            etree.tostring(self.module(self.OTHER))
+        )
+        with self.assertRaisesRegex(ValueError, "older.xml provides English"):
+            modules.translation_scopes(
+                self.built(projects, psalm=self.module(self.VERSE)),
+                {
+                    "translation_guards": [self.VERSE],
+                    "untranslated_targets": [self.OTHER],
+                },
+                projects,
+            )
+
+    def test_the_parallel_profiles_take_only_this_volumes_english(self):
+        projects = self.project(parallel=[PROJECTS["en"], "another-edition-en"])
+        with self.assertRaisesRegex(ValueError, "English only from"):
+            modules.translation_scopes(
+                self.built(projects, psalm=self.module(self.VERSE)),
+                {"translation_guards": [self.VERSE]},
+                projects,
+            )
+
+    def test_a_listed_target_is_one_verse(self):
+        projects = self.project()
+        with self.assertRaisesRegex(ValueError, "single canonical verse"):
+            modules.translation_scopes(
+                {},
+                {"untranslated_targets": ["urn:x-opensiddur:text:bible:psalms/91"]},
+                projects,
+            )
+
+
+class WitnessProviderTests(unittest.TestCase):
+    """A source witness provides only identities no other file of its project does."""
+
+    def build(self, units_, committed=()):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        readings = {
+            "units": units_,
+            "module_conventions": {"source_witness": [u["stem"] for u in units_]},
+        }
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        projects = Path(directory.name) / "projects"
+        for lang, stem, root in committed:
+            path = projects / PROJECTS[lang] / f"{stem}.xml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(etree.tostring(root))
+        return documents(source, projects)
+
+    def witness(self, stem, name, *, lang="he", urn=URN):
+        return dict(
+            unit(part(1, name, "אב" if lang == "he" else "Ab"), lang=lang),
+            stem=stem,
+            urn=f"{urn}_{stem}",
+        )
+
+    def provider(self, corresp):
+        tei = NS["t"]
+        root = etree.Element(f"{{{tei}}}TEI", nsmap={"tei": tei})
+        etree.SubElement(root, f"{{{tei}}}milestone", unit="verse", corresp=corresp)
+        return root
+
+    def test_distinct_witnesses_build(self):
+        self.assertEqual(
+            len(self.build([self.witness("first", "a"), self.witness("second", "b")])),
+            2,
+        )
+
+    def test_two_witnesses_cannot_provide_one_identity(self):
+        with self.assertRaisesRegex(ValueError, "Two source witnesses provide"):
+            self.build([self.witness("first", "a"), self.witness("second", "a")])
+
+    def test_a_witness_cannot_provide_what_another_file_provides(self):
+        committed = [("he", "older", self.provider(URN + "/a"))]
+        with self.assertRaisesRegex(ValueError, "which .*older.xml provides"):
+            self.build([self.witness("first", "a")], committed)
+
+    def test_english_cannot_translate_what_the_volume_prints_only_in_hebrew(self):
+        committed = [("he", "older", self.provider(URN + "/a"))]
+        with self.assertRaisesRegex(ValueError, "prints only in Hebrew"):
+            self.build([self.witness("first", "a", lang="en")], committed)
 
 
 if __name__ == "__main__":
