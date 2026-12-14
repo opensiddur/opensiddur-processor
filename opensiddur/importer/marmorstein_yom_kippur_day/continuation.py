@@ -494,7 +494,8 @@ def _target_ranges(item, unit, lang):
             instructions += [
                 instruction
                 for part in span.get("parts", [])
-                for instruction in part.get("instructions", [])
+                for field in ("instructions", "instructions_after")
+                for instruction in part.get(field, [])
             ]
             if any(lang in instruction["witnesses"] for instruction in instructions):
                 raise ValueError(
@@ -795,7 +796,9 @@ def validate_documentary_recipe(recipe, sources):
             owners[key] = stem
     for (lang, stem), root in sources.items():
         for note in root.findall(T + "standOff/" + T + "note"):
-            for target in note.get("target", "").split():
+            for target in (
+                note.get("target", "") + " " + note.get("targetEnd", "")
+            ).split():
                 local = target.startswith("#") and bool(
                     root.xpath("//*[@xml:id=$identity]", identity=target[1:])
                 )
@@ -1009,8 +1012,9 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
 
 def validate_amended_batch_isolation(recipe, batch, project_directory, documents):
     """Check providers introduced by amendments as well as the literal sources."""
+    spellings = load_spellings()
     stems = {
-        unit["stem"]
+        respell(unit["stem"], spellings)
         for collection in ("units", "canonical_wrappers", "canonical_verse_projections")
         for unit in recipe.get(collection, [])
     }
@@ -1018,7 +1022,7 @@ def validate_amended_batch_isolation(recipe, batch, project_directory, documents
     sources = {
         (languages[path.parent.name], path.stem): root
         for path, root in documents
-        if path.parent.name in languages and path.stem in stems
+        if path.parent.name in languages and respell(path.stem, spellings) in stems
     }
     validate_batch_isolation(recipe, batch, project_directory, sources)
 
@@ -1089,7 +1093,7 @@ def literal_speaker_captions(documents):
     return documents
 
 
-def append_service(root, lang, expected_root, target):
+def append_service(root, lang, expected_root, target, *, following_targets=()):
     """Append one edition-qualified call, preserving existing words and scope."""
     from .musaf_continuation import check_service_provider
     from .shacharit_close import NS
@@ -1102,18 +1106,54 @@ def append_service(root, lang, expected_root, target):
     if section is None or section.get("corresp") != expected_root:
         raise ValueError("Service append requires its exact structural provider")
     destination = target + "@" + PROJECTS[lang]
+    structural_targets = {target, *following_targets}
+    for call in section.iter("{" + NS["j"] + "}transclude"):
+        selected = call.get("target", "")
+        identity = selected.partition("@")[0]
+        if identity in structural_targets and call.get("targetEnd") is not None:
+            raise ValueError("Appended service must have whole-service scope")
+        if (
+            identity in structural_targets
+            and selected != identity + "@" + PROJECTS[lang]
+        ):
+            raise ValueError(
+                "Appended service must occur exactly once at the end with its own edition"
+            )
     calls = root.xpath(
         ".//j:transclude[@target=$target]", namespaces=NS, target=destination
     )
     if calls:
+        if len(calls) != 1 or calls[0].getparent() is not section:
+            raise ValueError("Appended service must occur exactly once at the end")
+        following = list(section)[section.index(calls[0]) + 1 :]
+        retained_following = [
+            node
+            for node in section.iter("{" + NS["j"] + "}transclude")
+            if node.get("target", "").partition("@")[0] in following_targets
+        ]
+        expected = [urn + "@" + PROJECTS[lang] for urn in following_targets]
+        actual = [node.get("target") for node in following]
         if (
-            len(calls) != 1
-            or calls[0].getparent() is not section
-            or calls[0] is not section[-1]
-            or calls[0].get("type", "external") != "external"
+            calls[0].get("type", "external") != "external"
+            or retained_following != following
+            or any(
+                node.tag != "{" + NS["j"] + "}transclude"
+                or node.get("type", "external") != "external"
+                for node in following
+            )
+            or actual not in ([], expected)
+            or len(expected) != len(set(expected))
+            or destination in expected
         ):
             raise ValueError("Appended service must occur exactly once at the end")
         return root
+    if any(
+        node.get("target") in {urn + "@" + PROJECTS[lang] for urn in following_targets}
+        for node in section.iter("{" + NS["j"] + "}transclude")
+    ):
+        raise ValueError(
+            "Cannot append an earlier service after a retained later service"
+        )
     etree.SubElement(
         section, "{" + NS["j"] + "}transclude", target=destination, type="external"
     )
@@ -1147,10 +1187,170 @@ def load_documentary_recipe(
             + " recipe fields: "
             + ", ".join(sorted(set(recipe) - allowed))
         )
-    stems = [unit["stem"] for unit in recipe["units"]]
-    if len(stems) != len(set(stems)):
-        raise ValueError("Duplicate source filename in " + label + " recipe")
+    documentary_units(recipe, label=label)
     return recipe
+
+
+def documentary_units(recipe, *, label="Documentary continuation"):
+    """Read one unambiguous source filename for every authoring unit."""
+    source_units = recipe.get("units")
+    if not isinstance(source_units, list) or any(
+        not isinstance(unit, dict)
+        or not isinstance(unit.get("stem"), str)
+        or not unit["stem"].strip()
+        for unit in source_units
+    ):
+        raise ValueError(label + " requires named source units")
+    units = {unit["stem"]: unit for unit in source_units}
+    if len(units) != len(source_units):
+        raise ValueError("Duplicate source filename in " + label + " recipe")
+    return units
+
+
+def validate_service_groups(recipe, services, *, label="Documentary services"):
+    """Require complete, consecutive service groups in their declared order."""
+    titles = recipe.get("service_titles", {})
+    if (
+        not isinstance(titles, dict)
+        or set(titles) != set(services)
+        or any(
+            not isinstance(title, dict)
+            or set(title) != set(PROJECTS)
+            or any(
+                not isinstance(value, str) or not value.strip()
+                for value in title.values()
+            )
+            for title in titles.values()
+        )
+    ):
+        raise ValueError(label + " requires a title in each language for every service")
+    units = documentary_units(recipe, label=label)
+    if not isinstance(recipe.get("order"), list):
+        raise ValueError(label + " requires an ordered service list")
+    phases = {}
+    sequence = []
+    for item in recipe["order"]:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("service"), str)
+            or not item["service"].strip()
+        ):
+            raise ValueError(label + " order item requires a service")
+        if not isinstance(item.get("key"), str) or not item["key"].strip():
+            raise ValueError(label + " order item requires a source key")
+        phase = item["service"]
+        if phase not in services or item["key"] not in units:
+            raise ValueError("Unknown service or source in " + label + " order")
+        if phases.setdefault(item["key"], phase) != phase:
+            raise ValueError("A documentary source occurrence belongs to one service")
+        if not sequence or sequence[-1] != phase:
+            sequence.append(phase)
+    if set(phases) != set(units) or set(phases.values()) != set(services):
+        raise ValueError(label + " must account for every source in every service")
+    if sequence != list(services):
+        raise ValueError(label + " services must follow their declared order")
+
+
+def service_recipe(recipe, phase):
+    """Select a structural service without changing source or recitation order."""
+    selected = deepcopy(recipe)
+    selected["title"] = selected["service_titles"][phase]
+    selected["order"] = [item for item in selected["order"] if item["service"] == phase]
+    stems = {item["key"] for item in selected["order"]}
+    selected["units"] = [unit for unit in selected["units"] if unit["stem"] in stems]
+    return selected
+
+
+def documentary_grouped_documents(
+    recipe,
+    batch,
+    project_directory,
+    *,
+    services,
+    predecessors,
+    source_root,
+    preserve_services=None,
+    following_services=None,
+    label="Documentary services",
+):
+    """Render a batch spanning service boundaries through one shared pipeline."""
+    from .musaf_continuation import (
+        documentary_rows,
+        documentary_views,
+        service_document,
+        source_witness,
+    )
+    from .musaf_selichot import tighten_variant_punctuation
+
+    validate_service_groups(recipe, services, label=label)
+    if set(predecessors) != set(services):
+        raise ValueError(label + " requires one predecessor for each service")
+    preserve_services = preserve_services or {}
+    following_services = following_services or {}
+    if set(following_services) - set(services):
+        raise ValueError("Unknown following service configuration")
+    if set(preserve_services) - set(services):
+        raise ValueError("Unknown service preservation callback")
+    documents, sources = rendered_sources(recipe, project_directory, source_witness)
+    for root in sources.values():
+        tighten_variant_punctuation(root)
+    if recipe.get("canonical_wrappers") or recipe.get("canonical_verse_projections"):
+        from .selichot_opening import canonical_documents
+
+        documents = canonical_documents(documents, recipe, project_directory)
+    validate_documentary_recipe(recipe, sources)
+    validate_batch_isolation(recipe, batch, project_directory, sources)
+    previous_documents = []
+    for phase, (urn, stem) in services.items():
+        selected = service_recipe(recipe, phase)
+        for unit in selected["units"]:
+            unit["documentary_preserve_source_rows"] = True
+        views_recipe, views = documentary_views(selected, sources)
+        row_documents, rows, order, _ = documentary_rows(
+            views_recipe, views, project_directory, service_urn=urn
+        )
+        documents.extend(row_documents)
+        validate_documentary_recipe(order, {**sources, **rows})
+        for lang, project in PROJECTS.items():
+            directory = project_directory / project
+            service_root = service_document(order, lang, service_urn=urn)
+            if preserve := preserve_services.get(phase):
+                service_root = preserve(
+                    service_root, lang, source_root, project_directory
+                )
+            documents.append((directory / (stem + ".xml"), service_root))
+            previous_urn, previous_stem = predecessors[phase]
+            path = directory / (previous_stem + ".xml")
+            if not path.is_file():
+                raise ValueError("Missing preceding structural provider: " + str(path))
+            previous_documents.append(
+                (
+                    path,
+                    append_service(
+                        etree.parse(str(path)).getroot(),
+                        lang,
+                        previous_urn,
+                        urn,
+                        following_targets=following_services.get(phase, ()),
+                    ),
+                )
+            )
+    documents = normalize_document_names(
+        literal_speaker_captions(documents) + previous_documents
+    )
+    if recipe.get("canonical_wrappers") or recipe.get("canonical_verse_projections"):
+        validate_amended_batch_isolation(recipe, batch, project_directory, documents)
+    structural = {stem: urn for urn, stem in services.values()}
+    spellings = load_spellings()
+    structural.update(
+        {
+            respell(wrapper["stem"], spellings): respell_urns(wrapper["urn"], spellings)
+            for wrapper in recipe.get("canonical_wrappers", [])
+        }
+    )
+    structural.update({stem: urn for urn, stem in predecessors.values()})
+    validate_documentary_destinations(documents, structural, label=label)
+    return documents
 
 
 def validate_documentary_destinations(
@@ -1202,9 +1402,9 @@ def preserve_documentary_continuation(
     if not previous.is_file():
         return root
     existing = etree.parse(str(previous)).getroot()
-    target = service_urn + "@" + PROJECTS[lang]
-    if not existing.xpath(
-        ".//j:transclude[@target=$target]", namespaces=NS, target=target
+    if not any(
+        node.get("target", "").partition("@")[0] == service_urn
+        for node in existing.iter("{" + NS["j"] + "}transclude")
     ):
         return root
     append_service(existing, lang, previous_urn, service_urn)
@@ -1226,8 +1426,12 @@ def documentary_continuation_documents(
     previous_urn,
     previous_stem,
     source_renderer=None,
+    preserve_service=None,
+    source_root=None,
 ):
     """Shared source, row, service and ownership pipeline for later batches."""
+    if preserve_service is not None and source_root is None:
+        raise ValueError("Service preservation requires an explicit source root")
     from .musaf_continuation import (
         documentary_rows,
         documentary_views,
@@ -1264,12 +1468,12 @@ def documentary_continuation_documents(
         previous = directory / (previous_stem + ".xml")
         if not previous.is_file():
             raise ValueError("Missing preceding service provider: " + str(previous))
-        documents.append(
-            (
-                directory / (service_stem + ".xml"),
-                service_document(order, lang, service_urn=service_urn),
+        service_root = service_document(order, lang, service_urn=service_urn)
+        if preserve_service is not None:
+            service_root = preserve_service(
+                service_root, lang, source_root, project_directory
             )
-        )
+        documents.append((directory / (service_stem + ".xml"), service_root))
         previous_documents.append(
             (
                 previous,
@@ -1307,6 +1511,7 @@ def main(
     documentary=False,
     previous_urn=None,
     previous_stem=None,
+    preserve_service=None,
     validator=None,
 ):
     renderer = source_renderer or source_witness
@@ -1330,6 +1535,8 @@ def main(
             previous_urn=previous_urn,
             previous_stem=previous_stem,
             source_renderer=source_renderer,
+            preserve_service=preserve_service,
+            source_root=args.source_root,
         )
         for path in write_documents(documents, validator=validator or validate):
             print(path)

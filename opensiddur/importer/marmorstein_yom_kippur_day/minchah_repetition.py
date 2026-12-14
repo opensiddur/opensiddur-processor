@@ -33,10 +33,21 @@ def preserve_repetition(root, lang, source_root, project_directory):
     )
 
 
+def preserve_conclusion(root, lang, source_root, project_directory):
+    from .minchah_close_neilah import preserve_conclusion as preserve
+
+    return preserve(root, lang, source_root, project_directory)
+
+
 @stage_cli
 def main(argv=None):
     return continuation.main(
-        argv, **CONFIG, documentary=True, recipe_loader=load_recipe, validator=validate
+        argv,
+        **CONFIG,
+        documentary=True,
+        recipe_loader=load_recipe,
+        preserve_service=preserve_conclusion,
+        validator=validate,
     )
 
 

@@ -23,7 +23,7 @@ SERVICE_URN = ROOT_URN + "/shacharit/selichot_opening"
 SERVICE_STEM = "selichot_opening_service"
 
 
-def append_canonical_wrappers(documents, recipe, project_directory):
+def canonical_documents(documents, recipe, project_directory):
     """Select a compound prayer's regional wording without gating its sources."""
     result = list(documents)
     units = {unit["stem"]: unit for unit in recipe["units"]}
@@ -79,7 +79,12 @@ def append_canonical_wrappers(documents, recipe, project_directory):
             result.append(
                 (path, service_document(composition, lang, service_urn=identity))
             )
-    result = append_verse_projections(result, recipe, project_directory)
+    return append_verse_projections(result, recipe, project_directory)
+
+
+def append_canonical_wrappers(documents, recipe, project_directory):
+    """Build reusable providers, then apply this service's documentary annotations."""
+    result = canonical_documents(documents, recipe, project_directory)
     attribute_source_suffixes(result, recipe, project_directory)
     mark_source_acrostics(result, recipe, project_directory)
     attach_performance_labels(result, recipe, project_directory)

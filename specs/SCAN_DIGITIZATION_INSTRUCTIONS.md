@@ -68,6 +68,12 @@ witnesses they describe.
   retaining punctuation and case, and repack only the documentary copy. Preserve
   quotations, conditional words, note anchors and page markers with their exact
   source parts; reject outer setting scopes that cannot safely be split.
+- Before selecting or regrouping documentary rows, account for headings and
+  annotations outside the prayer-word containers. Keep a place-specific heading
+  at its actual service boundary, and retain biblical source captions as notes.
+  Resolve both endpoints of a note against the original source extent before
+  omitting rows; two surviving endpoints alone do not prove its interior survives.
+  Preserve unrelated analysis and source attributes, or reject an unsafe regrouping.
 - Determine prose or verse independently for each printed language. A prose
   translation of Hebrew poetry uses source paragraphs, even when its documentary
   rendition uses verse rows for bilingual alignment. Preserve continuous source
@@ -1065,3 +1071,14 @@ Do not repair reflow with page-specific breaks or by changing source words.
   Recheck a failed first hit after layout and paint settle, without changing CSS.
   Preserve the initial observation and the stable result so a premature QA probe
   is not reported as a product regression.
+
+- Search shorter incipits as well as complete normalized strings. A full-string
+  search can miss an existing prayer because one witness prints a mater lectionis
+  that another omits. Inspect the complete existing milestone extent, including
+  its translations, before deciding that a hit is merely a shared phrase. Keep
+  provisional registry additions out of an independent review's preexisting
+  registry evidence; otherwise the review can circularly approve the proposal.
+- A page marker's XML tail can contain prayer words. When copying a marker only
+  to resume verified page context, clear the copy's tail and retain the original
+  words in place. Verify exact word order and occurrence counts after adding
+  captions, on every route that displays those captions and their prayer words.

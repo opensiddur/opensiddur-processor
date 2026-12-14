@@ -24,7 +24,7 @@ supplies a CC0 dedication; do not import its first-volume preface as source text
 Current authoritative state: `sources/marmorstein_yom_kippur_day/progress.json`
 and per-batch checklists; no historical plan grants acceptance.
 
-Current accepted coverage: scans 1–601 of 703. 102 remain; continue at scan 602.
+Current accepted coverage: scans 1–659 of 703. 44 remain; continue at scan 660.
 
 - [x] Create coordinated worktrees on feat/marmorstein-yom-kippur-day.
 - [x] Initialize processor submodules, own dependencies and compiled schema.
@@ -51,19 +51,22 @@ Current accepted coverage: scans 1–601 of 703. 102 remain; continue at scan 60
 
 - [x] Accept Musaf conclusion and Minḥah opening, scans486–541, with independent
   final Hebrew/parallel PDF and HTML review.
-- [ ] Accept the Minḥah repetition and Selichot, scans542–601 (60 scans), ending
-  after the standard martyr excerpt and before scan602's alternative sequence.
-  Source collation, conditional scope, encoding and final presentation gates
-  remain open. Scans554–555 are Hebrew-only printed pages285–286; no English
-  counterpart is to be supplied from an earlier occurrence.
+- [x] Accept the Minḥah repetition and Selichot, scans542–601 (60 scans), ending
+  after the standard martyr excerpt and before scan602’s alternative sequence.
+  Source, encoding and independent final PDF/HTML gates are complete.
+  Scans554–555 are Hebrew-only printed pages285–286; no English
+  counterpart is supplied from an earlier occurrence.
   In the Metz route, retain the first מיכאל מימין reprise, then omit ובכן שרפים,
   the complete אראלי הוד poem and its closing מיכאל reprise as one continuous
   scope. Resume at ובכן לך תעלה קדשה. The user confirmed the endpoint so that
   Metz does not repeat מיכאל twice consecutively; both occurrences remain in
   the other route. Preserve the adjudication in this batch's source evidence.
 
-- [x] Accept Minḥah repetition and Selichot, scans542–601, with independent
-  final Hebrew/parallel PDF and HTML review.
+
+- [x] Accept Minḥah conclusion and Neʿilah opening, scans602–659 (58 scans).
+  Minḥah ends at622; Neʿilah starts at623. End after the complete regional poem אדון כתקח מועד
+  and its translation, retaining scan658’s forward regional directions.
+  Full expanded Neʿilah is not claimed at this boundary.
 
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
@@ -87,7 +90,8 @@ Do not count partial excerpts or drafts as accepted scans. Do not fill translati
 gaps from other witnesses. Merge processor dependencies before companion projects.
 Keep exporter fixes in separate focused PRs and release submodule pins unchanged.
 
-Current accepted coverage: physical scans1–541 of703;162 remain. Continue at scan542.
+Historical checkpoint: physical scans1–541 of703 were then accepted; scan542 was next.
+The authoritative accepted coverage is recorded above and in source progress.
 Scans 26–57 have completed primary and blind reading, independent fine-mark
 comparison, human adjudication, guideline/alignment/order review, and independent
 final PDF/HTML review. All gates and hashes are in `batches/pesuqei_s26_s57`.
@@ -452,3 +456,50 @@ The complete test run passes 6,593 tests and 8,678 subtests, with 11 skips.
 Consolidated recipe replay reproduces all 2,341 XML files and both settings files.
 Coverage is 601/703; 102 scans remain, next scan602. Exporter dependency PR444
 precedes processor PR366 and its source/project companions.
+
+
+## Accepted Minḥah conclusion and Neʿilah opening, scans 602–659
+
+All 58 scans are accepted. Minḥah ends at 622, and Neʿilah begins at 623;
+this boundary ends after the complete Adon poem and translation on 658–659.
+The accepted prefix is now 1–659 of 703; 44 scans remain, next 660. This is a
+documentary checkpoint and does not claim a complete expanded daytime sequence.
+
+Primary and blind independent full-page readings, individual close readers and
+all 11 human adjudications are closed. The final recipe preserves 525 new literal
+spans, Hebrew-only material, source pointing and the original regional choices.
+The complete canonical Elekha contains 26 stanzas; its documentary sequence keeps
+the earlier opening, interposed Eleh Ezkerah and required continuation. Existing
+`prayer:vor_neila_miro/2` identifies Hayom. The two literal Hayom/Anna printings
+are selected with the optional Az poem. No missing English is supplied.
+
+The shared grouped importer preserves prayer and Scripture scopes, annotations,
+page context and language-specific directions during documentary row construction.
+Four copied edition-local Bible contexts were moved into the complete provider's
+publication context; canonical identities and words are unchanged, and the final
+reference database drops no URNs. The new arrangement and alignment contexts are
+registered separately from canonical prayers and poems.
+
+The earlier scan 324 caption is corrected to `תפלה אחרת לחזן.`. The printed
+scan 511 `Haphtorah` heading is restored after its blessing and before Jonah;
+`The Book of Jonah.` remains its existing citation note. Source 658's removable
+page-reference clause includes its separating space, so suppressing the unavailable
+destination leaves normal punctuation. The source words and complete regional
+instruction remain intact.
+
+All 2,745 XML files pass schema, feature, naming, registry and reference checks.
+The importer tests pass 300 tests and 307 subtests. Independent encoding/alignment/
+order review covers five routes and all final frozen artifacts. Browser checks
+also verify actual Shabbat false/true/undecided behavior, Az printing selection
+and Frankfurt omission. Final Hebrew and parallel PDFs have 224 and 521 pages.
+All 20 Hebrew and 61 parallel changed/new full pages were independently inspected;
+204 and 460 earlier pages respectively are pixel-identical to accepted proofs.
+Final desktop/mobile HTML visual reviews and source-link/Contents checks pass.
+Inherited link borders remain documented against the exact baseline.
+
+Current acceptance and all exact hashes are in
+`sources/marmorstein_yom_kippur_day/batches/minchah_close_neilah_s602_s659/acceptance.json`.
+Images, PDFs and browser captures remain outside Git; their hashes and review
+records are committed. Merge [processor #366](https://github.com/opensiddur/opensiddur-processor/pull/366)
+before [projects #122](https://github.com/opensiddur/opensiddur-projects/pull/122);
+source evidence is in [sources #62](https://github.com/opensiddur/sourcetexts/pull/62).

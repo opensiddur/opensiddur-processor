@@ -15,19 +15,25 @@ def normalize_document_names(documents):
     """
     documents = normalize_names(documents)
     for _, root in documents:
-        for node in root.iter():
-            analyses = node.get("ana", "").split()
-            roles = [value for value in analyses if value.startswith(ROLE)]
-            if not roles:
-                continue
-            if node.tag == "{" + TEI + "}note":
-                if node.get("type") != "description" or len(set(roles)) != 1:
-                    raise ValueError("Ambiguous legacy speaker caption")
-                if node.get("corresp") not in (None, roles[0]):
-                    raise ValueError("Conflicting speaker caption correspondence")
-            retained = [value for value in analyses if value not in roles]
-            if retained:
-                node.set("ana", " ".join(retained))
-            else:
-                del node.attrib["ana"]
+        omit_spoken_roles(root)
     return documents
+
+
+def omit_spoken_roles(root):
+    """Omit this edition's spoken-role analyses without altering other tokens."""
+    for node in root.iter():
+        analyses = node.get("ana", "").split()
+        roles = [value for value in analyses if value.startswith(ROLE)]
+        if not roles:
+            continue
+        if node.tag == "{" + TEI + "}note":
+            if node.get("type") != "description" or len(set(roles)) != 1:
+                raise ValueError("Ambiguous legacy speaker caption")
+            if node.get("corresp") not in (None, roles[0]):
+                raise ValueError("Conflicting speaker caption correspondence")
+        retained = [value for value in analyses if value not in roles]
+        if retained:
+            node.set("ana", " ".join(retained))
+        else:
+            del node.attrib["ana"]
+    return root

@@ -390,6 +390,20 @@ def _build(args):
             ]
         )
 
+    if (
+        source / "batches/minchah_close_neilah_s602_s659/encoding_recipe.json"
+    ).exists():
+        from .minchah_close_neilah import main as build_minchah_close_neilah
+
+        build_minchah_close_neilah(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+
     return 0
 
 

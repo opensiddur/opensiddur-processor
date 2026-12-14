@@ -367,7 +367,7 @@ class TestMusafCloseMinchah(unittest.TestCase):
             before, {str(path): path.read_bytes() for path in projects.rglob("*.xml")}
         )
 
-    def test_full_recipe_chain_reaches_the_new_final_stage(self):
+    def test_full_recipe_chain_dispatches_musaf_close_minchah(self):
         tmp_path = self.tmp_path
         from opensiddur.importer.marmorstein_yom_kippur_day import (
             build,

@@ -91,16 +91,23 @@ def source_witness(unit, lang):
 
 
 def validate_part_instructions(recipe):
-    """Reject a local direction that would disappear in every part witness."""
+    """Reject a local direction whose declared witness would disappear."""
     for item in recipe["order"]:
         for row in item.get("ranges", []):
             for part in row["parts"]:
-                witnesses = set(part.get("witnesses", row["witnesses"]))
+                witnesses = set(part.get("witnesses", row["witnesses"])) & set(
+                    row["witnesses"]
+                )
                 for field in ("instructions", "instructions_after"):
                     for instruction in part.get(field, []):
                         if not witnesses.intersection(instruction["witnesses"]):
                             raise ValueError(
                                 "Local instruction has no matching part witness: "
+                                + part["target"]
+                            )
+                        if not set(instruction["witnesses"]).issubset(witnesses):
+                            raise ValueError(
+                                "Local instruction names an excluded part witness: "
                                 + part["target"]
                             )
 
@@ -168,6 +175,8 @@ def documentary_views(recipe, sources):
     untouched. All selected source children, including anchors and quotations,
     move together with their exact prayer-part marker.
     """
+    from .documentary_rows import validate_partial_source_shape
+
     validate_part_instructions(recipe)
     selected = deepcopy(recipe)
     views = dict(sources)
@@ -201,6 +210,46 @@ def documentary_views(recipe, sources):
             ):
                 continue
             source = sources[(lang, unit["stem"])]
+            validate_partial_source_shape(unit, source, lang, repacking=True)
+            section = source.find(T + "text/" + T + "body/" + T + "div")
+            container_ids = {
+                node.get("{http://www.w3.org/XML/1998/namespace}id")
+                for node in section.iter()
+                if node.tag in {T + "p", T + "l", T + "lg", T + "div"}
+                and node is not section
+                and not any(parent.tag == T + "seg" for parent in node.iterancestors())
+                and node.get("{http://www.w3.org/XML/1998/namespace}id")
+            }
+            for group in section.iter():
+                if (
+                    group.tag in {T + "lg", T + "div"}
+                    and group is not section
+                    and not any(
+                        parent.tag == T + "seg" for parent in group.iterancestors()
+                    )
+                ):
+                    analyses = [
+                        token
+                        for token in group.get("ana", "").split()
+                        if not token.startswith("urn:x-opensiddur:instruction:role/")
+                    ]
+                    if (
+                        analyses
+                        or group.get("source")
+                        or group.get("{http://www.w3.org/XML/1998/namespace}lang")
+                    ):
+                        raise ValueError(
+                            "Partial row repacking cannot discard a source group's analysis or provenance scope"
+                        )
+            if any(
+                token.startswith("#") and token[1:] in container_ids
+                for node in source.iter()
+                for attribute in ("target", "targetEnd")
+                for token in node.get(attribute, "").split()
+            ):
+                raise ValueError(
+                    "Partial row repacking cannot discard a referenced source container"
+                )
             for scope in source.xpath(
                 "//j:declare | //j:endDeclare | //j:conditional | //j:endConditional",
                 namespaces=NS,
