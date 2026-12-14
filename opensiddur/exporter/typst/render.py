@@ -37,7 +37,9 @@ def typst_version() -> str | None:
     command = typst_command()
     if shutil.which(command) is None:
         return None
-    out = subprocess.run([command, "--version"], capture_output=True, text=True).stdout
+    out = subprocess.run(
+        [command, "--version"], capture_output=True, encoding="utf-8"
+    ).stdout
     m = re.search(r"(\d+\.\d+\.\d+)", out)
     return m.group(1) if m else ""
 

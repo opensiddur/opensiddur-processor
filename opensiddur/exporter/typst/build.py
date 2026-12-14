@@ -85,13 +85,17 @@ def write_doc(
             src.append(f"#blkpos({i})\n" + u.src)
     flush()
     path = work / f"{name}.typ"
-    path.write_text("".join(src))
+    path.write_text("".join(src), encoding="utf-8")
     return path
 
 
 def run(args: list[str], **kw) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [typst_command(), *args], check=True, capture_output=True, text=True, **kw
+        [typst_command(), *args],
+        check=True,
+        capture_output=True,
+        encoding="utf-8",
+        **kw,
     )
 
 
@@ -130,7 +134,7 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
             if len(r) == 2 and r[0] in tops:
                 lines.setdefault(r[0], []).append(r[1] - tops[r[0]])
         lf = work / f"{name}-lf.json"
-        lf.write_text(json.dumps(lines))
+        lf.write_text(json.dumps(lines), encoding="utf-8")
         base["lf-file"] = lf.name
         run(
             [
@@ -175,7 +179,7 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
             lines.setdefault(str(m[0]), []).append([m[1], m[2], m[3]])
         else:  # (i, page, y): a block start
             blocks.append(m)
-    (work / f"{name}-ln.json").write_text(json.dumps(lines))
+    (work / f"{name}-ln.json").write_text(json.dumps(lines), encoding="utf-8")
     # Pass 2: the right column numbered natively, the left column's numbers placed.
     run(
         [
@@ -211,7 +215,9 @@ def save_marks(work: Path, root: list, inp: dict, doc: Path, key: str) -> None:
             ]
         ).stdout
     )
-    (work / f"{key}-marks.json").write_text(json.dumps(marks, ensure_ascii=False))
+    (work / f"{key}-marks.json").write_text(
+        json.dumps(marks, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 def finish(out: PdfWriter, page_src: list, work: Path) -> dict:
@@ -238,7 +244,7 @@ def finish(out: PdfWriter, page_src: list, work: Path) -> dict:
         f = work / f"{key}-marks.json"
         if not f.exists():
             continue
-        for m in json.loads(f.read_text()):
+        for m in json.loads(f.read_text(encoding="utf-8")):
             idx = where.get((key, m[2]))
             if idx is None:  # on a page beyond this window's cut
                 continue
@@ -313,7 +319,7 @@ def page_text(pdf: Path, p: int) -> str:
     return subprocess.run(
         ["pdftotext", "-f", str(p), "-l", str(p), "-layout", str(pdf), "-"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     ).stdout
 
 
@@ -368,7 +374,9 @@ def add_back(matter: dict, cfg: dict, work: Path, output: str) -> None:
     body = PdfReader(output)
     n = len(body.pages)
     doc = work / "back.typ"
-    doc.write_text('#import "osd.typ": *\n#show: setup\n#backmatter()\n')
+    doc.write_text(
+        '#import "osd.typ": *\n#show: setup\n#backmatter()\n', encoding="utf-8"
+    )
     bcfg = json.dumps({**cfg, **matter, "header": {}}, ensure_ascii=False)
     root = ["--root", str(work)]
     run(
@@ -406,7 +414,9 @@ def add_front(front: list, toc: list, cfg: dict, work: Path, output: str) -> Non
     parts = []  # (reader, title-page physical pages)
     if front:
         doc = work / "front.typ"
-        doc.write_text('#import "osd.typ": *\n#show: setup\n' + "".join(front))
+        doc.write_text(
+            '#import "osd.typ": *\n#show: setup\n' + "".join(front), encoding="utf-8"
+        )
         fcfg = json.dumps({**cfg, "header": {}, "footer": roman}, ensure_ascii=False)
         run(
             [
@@ -433,7 +443,9 @@ def add_front(front: list, toc: list, cfg: dict, work: Path, output: str) -> Non
         parts.append((PdfReader(work / "front.pdf"), set(titles)))
     if cfg.get("toc_enabled"):
         doc = work / "toc.typ"
-        doc.write_text('#import "osd.typ": *\n#show: setup\n#osd-toc()\n')
+        doc.write_text(
+            '#import "osd.typ": *\n#show: setup\n#osd-toc()\n', encoding="utf-8"
+        )
         tcfg = {**cfg, "toc": toc, "header": {}, "footer": roman}
         run(
             [
@@ -537,7 +549,8 @@ def build(
                         f"w{k} p{p}",
                         f"w{k + 1} p{1 + nblank}",
                     )
-                )
+                ),
+                encoding="utf-8",
             )
         else:
             raise NoCleanSeam(f"no clean seam between blocks {a0} and {a0 + window}")
@@ -716,7 +729,7 @@ def facing_window(work, name, doc, root, base, cfg):
         if what == "end":
             st = starts[(key, side)]
             lf.setdefault(key, {})[side] = [pg - st[3], y - cfg_top(cfg)]
-    (work / f"{name}-lf.json").write_text(json.dumps(lf))
+    (work / f"{name}-lf.json").write_text(json.dumps(lf), encoding="utf-8")
     # A spread whose text (or notes) overflowed its page on either side would put the two
     # documents out of step: find the first, make its last block start the next spread, and
     # set it again.
