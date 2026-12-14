@@ -294,7 +294,16 @@ class Emitter:
                     # A note anchored before the run's first word opens it.
                     self.pending += self.node(child, clang)
                 elif name in RUN_INLINE or (
-                    texty and name in ("milestone", "note", "anchor", "pb")
+                    texty
+                    and name
+                    in (
+                        "milestone",
+                        "note",
+                        "anchor",
+                        "pb",
+                        "conditional",
+                        "endConditional",
+                    )
                 ):
                     run.append(self.node(child, clang))
                     texty = True
@@ -369,6 +378,21 @@ class Emitter:
         elif tag.namespace == TEI and name == "note":
             src = self.node(child, clang)
             self.units.append(Unit("full", f"#he[{src}]\n"))
+        elif tag.namespace == TEI and name == "fs":
+            # A condition's feature values are data, never text.
+            return
+        elif tag.namespace == J and name in ("any", "all", "none", "one"):
+            return
+        elif tag.namespace == J and name == "conditional":
+            # Between blocks: its marker (none for a silent scope) opens the next block.
+            self.pending += self.node(child, clang)
+        elif tag.namespace == J and name == "endConditional":
+            src = self.node(child, clang)
+            prev = self.units[-1] if self.units else None
+            if src and prev is not None and prev.src.endswith("]\n"):
+                prev.src = prev.src[:-2] + src + "]\n"
+            elif src:
+                self.pending += src
         else:
             self.walk(child, clang)
 
