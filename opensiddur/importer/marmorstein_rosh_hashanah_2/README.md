@@ -219,12 +219,9 @@ selects its own entry in that project. Documentary `maariv_service.xml` is a sha
 structural boundary after the untranslated entrance, keeping facing headings and
 speaker descriptions beside their proper section.
 
-Generate the morning installment after the evening generation stages above:
+Generate the morning installment after `modules` and the evening generation stages above:
 
 ```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_witnesses \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared \
   --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
@@ -233,9 +230,18 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning \
   --project-directory /path/to/opensiddur-projects/project
 ```
 
-The first stage writes literal units; the second selects shared
+The morning witnesses of scans 25–45 (55 units, 90 modules) are units of
+`readings.json`, built by the `modules` stage; the recipe of the retired
+`morning_witnesses` stage (`batches/morning_s25_s45/morning_units.json`) keeps its
+review metadata under `history.morning_units`. They are listed under the
+`source_witness` module convention, which presents them as that stage did
+(`modules.witness_document`): an opening page, and the page a selectable range
+begins on after its milestone, without this volume's repeated page context or
+joined chapters. `morning_witnesses` only re-exports these names for #366.
+
+`morning_shared` selects shared
 printings without replacing canonical identities or filling earlier translation
-gaps; the final stage restores the complete documentary indexes and release
+gaps; `morning` restores the complete documentary indexes and release
 profiles after evening regeneration, and builds the expanded morning entry.
 The five-unit Torah-study block moves with the German-rite setting, and the
 Shabbat offering remains conditional. The source preserves both printed page

@@ -30,6 +30,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
 from .assembly import without_owned
+from .modules import witness_header
 from .morning_shared import (
     BARUKH_TRANSLATION,
     batch_readings,
@@ -37,7 +38,6 @@ from .morning_shared import (
     expressions,
     feature,
 )
-from .morning_witnesses import witness_header
 
 T = "{" + TEI + "}"
 EXPANDED = "machzor_expanded-opensiddur-he"

@@ -32,7 +32,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
 from .assembly import without_owned
-from .morning_witnesses import witness_document, witness_header
+from .modules import witness_document, witness_header
 
 T = "{" + TEI + "}"
 N = {"tei": TEI, "j": J}

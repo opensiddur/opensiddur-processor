@@ -26,8 +26,8 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, PROJECTS
 from .assembly import without_owned
+from .modules import witness_document
 from .morning_shared import batch_readings, declaration, safe_stem
-from .morning_witnesses import witness_document
 from .pesuqei import (
     SERVICE_URN,
     call,

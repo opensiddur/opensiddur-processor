@@ -28,8 +28,8 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, PROJECTS, ROOT_URN
 from .assembly import without_owned
+from .modules import witness_document, witness_header
 from .morning_shared import batch_readings, declaration, guard, safe_stem
-from .morning_witnesses import witness_document, witness_header
 
 T = "{" + TEI + "}"
 SERVICE_URN = ROOT_URN + "/shacharit/pesuqei_dezimrah"
