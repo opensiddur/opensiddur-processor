@@ -1222,5 +1222,138 @@ class DocumentsTests(unittest.TestCase):
             self.build({"units": self.two_units()})
 
 
+class TranslationScopeTests(unittest.TestCase):
+    """translation_guards and untranslated_targets of readings.json."""
+
+    VERSE = "urn:x-opensiddur:text:bible:psalms/91/16"
+    OTHER = "urn:x-opensiddur:text:bible:psalms/136/25"
+
+    def module(self, *verses, tail=None):
+        """An English module with each verse terminated by a same-unit milestone."""
+        tei = "http://www.tei-c.org/ns/1.0"
+        root = etree.Element(f"{{{tei}}}TEI", nsmap={"tei": tei, "j": NS["j"]})
+        p = etree.SubElement(
+            etree.SubElement(
+                etree.SubElement(root, f"{{{tei}}}text"), f"{{{tei}}}body"
+            ),
+            f"{{{tei}}}p",
+        )
+        for verse in verses:
+            etree.SubElement(
+                p, f"{{{tei}}}milestone", unit="verse", corresp=verse
+            ).tail = "With long life will I satisfy him. "
+        etree.SubElement(p, f"{{{tei}}}milestone", unit=tail or "verse")
+        return root
+
+    def project(self, *, parallel=None):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        projects = base / "project"
+        (projects / PROJECTS["en"]).mkdir(parents=True)
+        for relative in (
+            PROJECTS["he"] + "/documentary_parallel.yaml",
+            modules.EXPANDED + "/second_day_morning.yaml",
+        ):
+            path = base / "settings" / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps({"parallel": {"projects": parallel or [PROJECTS["en"]]}})
+            )
+        return projects
+
+    def built(self, projects, **documents):
+        return {
+            f"{PROJECTS['en']}/{stem}.xml": (
+                projects / PROJECTS["en"] / f"{stem}.xml",
+                root,
+            )
+            for stem, root in documents.items()
+        }
+
+    def test_a_guard_wraps_the_one_english_verse_and_keeps_its_words(self):
+        projects = self.project()
+        root = self.module(self.VERSE)
+        modules.translation_scopes(
+            self.built(projects, psalm=root),
+            {"translation_guards": [self.VERSE]},
+            projects,
+        )
+        scope = root.find(".//j:conditional", NS)
+        self.assertEqual(
+            scope.get("{" + NS["xml"] + "}id"), "second_day_psalms_91_16_translation"
+        )
+        self.assertIn(
+            self.VERSE.replace(":text:", ":condition:")
+            + "/second_day_repetition_translation",
+            etree.tostring(scope, encoding="unicode"),
+        )
+        self.assertEqual(scope.tail, "With long life will I satisfy him. ")
+        end = root.find(".//j:endConditional", NS)
+        self.assertEqual(end.get("target"), "#second_day_psalms_91_16_translation")
+        self.assertEqual(end.getnext().get("unit"), "verse")
+
+    def test_a_guard_needs_exactly_one_english_verse_provider(self):
+        projects = self.project()
+        for providers in (
+            {},
+            {"a": self.module(self.VERSE), "b": self.module(self.VERSE)},
+        ):
+            with self.subTest(count=len(providers)):
+                with self.assertRaisesRegex(ValueError, "exactly one guardable"):
+                    modules.translation_scopes(
+                        self.built(projects, **providers),
+                        {"translation_guards": [self.VERSE]},
+                        projects,
+                    )
+
+    def test_a_chapter_terminator_is_not_a_verse_endpoint(self):
+        root = self.module(self.VERSE, tail="chapter")
+        with self.assertRaisesRegex(ValueError, "same-unit endpoint"):
+            modules.guard_translation(root, self.VERSE)
+
+    def test_an_untranslated_verse_has_no_english_module(self):
+        projects = self.project()
+        with self.assertRaisesRegex(ValueError, "would translate"):
+            modules.translation_scopes(
+                self.built(projects, psalm=self.module(self.OTHER)),
+                {"untranslated_targets": [self.OTHER]},
+                projects,
+            )
+
+    def test_no_other_committed_english_file_may_provide_a_listed_verse(self):
+        projects = self.project()
+        (projects / PROJECTS["en"] / "older.xml").write_bytes(
+            etree.tostring(self.module(self.OTHER))
+        )
+        with self.assertRaisesRegex(ValueError, "older.xml provides English"):
+            modules.translation_scopes(
+                self.built(projects, psalm=self.module(self.VERSE)),
+                {
+                    "translation_guards": [self.VERSE],
+                    "untranslated_targets": [self.OTHER],
+                },
+                projects,
+            )
+
+    def test_the_parallel_profiles_take_only_this_volumes_english(self):
+        projects = self.project(parallel=[PROJECTS["en"], "another-edition-en"])
+        with self.assertRaisesRegex(ValueError, "English only from"):
+            modules.translation_scopes(
+                self.built(projects, psalm=self.module(self.VERSE)),
+                {"translation_guards": [self.VERSE]},
+                projects,
+            )
+
+    def test_a_listed_target_is_one_verse(self):
+        projects = self.project()
+        with self.assertRaisesRegex(ValueError, "single canonical verse"):
+            modules.translation_scopes(
+                {},
+                {"untranslated_targets": ["urn:x-opensiddur:text:bible:psalms/91"]},
+                projects,
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
