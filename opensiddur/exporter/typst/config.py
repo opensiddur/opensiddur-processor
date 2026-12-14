@@ -92,6 +92,8 @@ SUPPORTED = (
     "fonts.latin",
     "page",
     "paragraphs.spacing",
+    "paragraphs.indent",
+    "paragraphs.alignment",
     "paragraphs.line_spacing",
     "notes.anchor",
     "line_numbers.enabled",
@@ -304,6 +306,10 @@ def layout_config(t: TypographyConfig | None) -> dict:
             "baseline_em": CLASS_BASELINE[base] / normal,
             "size_em": size_em(base),
             "one_sided": t.page.sides.value == "one",
+            "par_indent_pt": round(
+                length_bp(str(t.paragraphs.indent), normal / TEX_PT), 3
+            ),
+            "par_align": t.paragraphs.alignment.value,
         }
     )
     for key in ("page_header", "page_footer"):

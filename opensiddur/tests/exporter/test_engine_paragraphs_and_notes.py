@@ -82,5 +82,65 @@ class TestNoteAnchor(EngineTestCase):
                 self.assertGreater(beta.x0 - alpha.x1, space + 2)
 
 
+_TWO_PARAGRAPHS = document(
+    f"<tei:div><tei:p>{words_text('a', 60)}</tei:p>"
+    f"<tei:p>{words_text('b', 60)}</tei:p></tei:div>"
+)
+
+
+class TestParagraphIndentAndAlignment(EngineTestCase):
+    def _lines(self, words, prefix):
+        """The left and right ends of each line of the words starting with prefix."""
+        lines = {}
+        for w in words:
+            if w.text.startswith(prefix) and w.text[len(prefix) :].isdigit():
+                key = (w.page, round(w.y1))
+                x0, x1 = lines.get(key, (w.x0, w.x1))
+                lines[key] = (min(x0, w.x0), max(x1, w.x1))
+        return [lines[k] for k in sorted(lines)]
+
+    def test_indent_moves_each_paragraphs_first_line(self):
+        for engine in self.engines():
+            with self.subTest(engine=engine):
+                words = self.render(
+                    _TWO_PARAGRAPHS, {"paragraphs": {"indent": "2em"}}, engine
+                )
+                for prefix in ("a", "b"):
+                    lines = self._lines(words, prefix)
+                    # 2em at 10.95pt, in PDF points.
+                    self.assertAlmostEqual(
+                        lines[0][0] - lines[1][0], 2 * 10.95 * 72 / 72.27, delta=1.0
+                    )
+
+    def test_justified_lines_fill_the_measure_and_ragged_ones_do_not(self):
+        for engine in self.engines():
+            with self.subTest(engine=engine):
+                justified = self._lines(self.render(_PARAGRAPH, None, engine), "w")
+                right = max(x1 for _, x1 in justified[:-1])
+                self.assertTrue(all(abs(x1 - right) < 1 for _, x1 in justified[:-1]))
+                for alignment in ("left", "right", "center"):
+                    lines = self._lines(
+                        self.render(
+                            _PARAGRAPH,
+                            {"paragraphs": {"alignment": alignment}},
+                            engine,
+                        ),
+                        "w",
+                    )[:-1]
+                    lefts = {round(x0) for x0, _ in lines}
+                    rights = {round(x1) for _, x1 in lines}
+                    centres = {round((x0 + x1) / 2) for x0, x1 in lines}
+                    with self.subTest(alignment=alignment):
+                        if alignment == "left":
+                            self.assertEqual(len(lefts), 1)
+                            self.assertGreater(len(rights), 1)
+                        elif alignment == "right":
+                            self.assertEqual(len(rights), 1)
+                            self.assertGreater(len(lefts), 1)
+                        else:
+                            self.assertLessEqual(max(centres) - min(centres), 1)
+                            self.assertGreater(len(lefts), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

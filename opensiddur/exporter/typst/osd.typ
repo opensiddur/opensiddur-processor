@@ -66,7 +66,7 @@
   let s = style-of(role)
   block(width: 100%, sticky: sticky, above: s.at("space_before", default: 0) * 1pt + above,
     below: s.at("space_after", default: 0) * 1pt + below, {
-      set par(justify: s.at("align", default: none) == "justify")
+      set par(justify: s.at("align", default: none) == "justify", first-line-indent: 0pt)
       align(align-of(role, d-align), styled(role, body))
     })
 }
@@ -76,9 +76,13 @@
   text(baseline: -0.35em, styled("highlight_superscript", body))
 } else { super(styled("highlight_superscript", body)) }
 
-#let he(body) = align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
+// typography.paragraphs.alignment: justified text keeps to its script's side; left, right
+// and center are physical, whatever the script.
+#let par-align = get("par_align", "justify")
+#let text-side(d) = if par-align == "justify" { d } else { (left: left, right: right, center: center).at(par-align) }
+#let he(body) = align(text-side(right), { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
 #let en-i(body) = { set text(font: latin + hebrew, lang: "en", dir: ltr); body }
-#let en(body) = align(left, { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body })
+#let en(body) = align(text-side(left), { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body })
 
 #let page-he(n) = numbering("א", n)
 // Headings of the second text of a pair carry <head-R>; everything else is the first text's.
@@ -216,7 +220,9 @@
   set text(size: base, font: hebrew + latin, lang: "he", top-edge: 0.8em, bottom-edge: 0pt)
   // TeX's \parskip is added to the line spacing; Typst's spacing replaces it, so a
   // paragraph's spacing is the leading plus typography.paragraphs.spacing.
-  set par(justify: true, spacing: leading + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: leading)
+  // typography.paragraphs.indent: every paragraph's first line, as TeX's \parindent.
+  set par(first-line-indent: (amount: get("par_indent_pt", 0) * 1pt, all: true))
+  set par(justify: par-align == "justify", spacing: leading + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: leading)
   // typography.notes.anchor: the mark in the text. interlinear: raised above the line and
   // taking no width, so the text it marks is not respaced; superscript; inline, on the
   // baseline at the mark's own size. Set in a sans face, as editorial apparatus.
@@ -244,7 +250,7 @@
       // Typst sets a heading larger and bold itself; undone, so that only the role's
       // size and weight count (a named size is the script's normal size times its ratio).
       set text(size: base * (if text.lang == "he" { he-scale } else { en-scale }), weight: "regular")
-      set par(justify: style-of(role).at("align", default: none) == "justify")
+      set par(justify: style-of(role).at("align", default: none) == "justify", first-line-indent: 0pt)
       align(align-of(role, start), styled(role, it.body))
     })
   }

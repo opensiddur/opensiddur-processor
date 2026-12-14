@@ -667,6 +667,10 @@ class Emitter:
         if empty(left) or empty(right):
             # A passage with no counterpart is set across the page (#194).
             text, other = (left, right) if not empty(left) else (right, left)
+            if self.interleaved and empty(left):
+                # In the interleaved layout a translation with no original is still the
+                # translation: smaller and indented, as the stylesheet sets it.
+                text = f"#ilt[{text}]"
             # Its notes are set once, with the passage.
             notes = "".join(calls(other, "#footnote["))
             if notes:
