@@ -1,5 +1,5 @@
-"""Build the modules of readings.json: the evening excerpts of scans 5–24 and the
-modules of scans 82–312.
+"""Build the modules of readings.json: the evening excerpts of scans 5–24, the
+morning witnesses of scans 25–45 and the modules of scans 82–312.
 
 readings.json uses the first-day readings schema (units → segments →
 fragments). Each unit goes through the shared unit pipeline
@@ -54,6 +54,7 @@ from opensiddur.importer.scan.authoring import (
     WouldChangeExisting,
     apply_corrections,
     element,
+    page_break,
     source_pointer,
     tei_document,
     write_documents,
@@ -80,6 +81,10 @@ EDITION = (
 #:   seg[@type="quotation"];
 #: - ``excerpt_witness``: present the module as the evening excerpts of scans 5–24 are
 #:   presented (`excerpt_presentation`), without this volume's repeated page
+#:   context or joined chapters;
+#: - ``source_witness``: present the module as the morning witnesses of scans 25–45
+#:   are presented (`witness_document`): an opening page, and the page a selectable
+#:   range begins on after its milestone, without this volume's repeated page
 #:   context or joined chapters.
 #: Unit-level module features that find their places in a unit's words, so that a
 #: unit with a canonical home (whose words are in the home) cannot use them.
@@ -97,6 +102,7 @@ MODULE_CONVENTIONS = (
     "notes_after_reference",
     "subverse_quotation_scope",
     "excerpt_witness",
+    "source_witness",
 )
 
 #: The edition statement of an ``excerpt_witness`` module.
@@ -741,6 +747,99 @@ def module_document(
     return root
 
 
+def witness_header(lang, project, title, urn):
+    """Use this physical volume's credits and index, never a donor's header."""
+    if project != PROJECTS[lang]:
+        raise ValueError("Morning witness project disagrees with its language")
+    # Every scan is accepted: the same header as the later batches' modules.
+    return header_factory()(lang, project, title, urn)
+
+
+def range_source_pages(unit, lang):
+    """Bind each independently selectable identity to its first actual fragment."""
+    pages = {}
+
+    def bind(value, page, *, segment=False):
+        for key in ("corresp", "chapter_corresp", "source_reference_corresp"):
+            if value.get(key):
+                pages.setdefault(value[key], page)
+        # Top-level segment rendering emits this fallback. Nested quotation
+        # rendering never does: a half-verse's parent verse is context only.
+        if (
+            segment
+            and value.get("source_reference")
+            and not value.get("source_reference_corresp")
+        ):
+            pages.setdefault(value["source_reference"], page)
+        part = value.get("source_reference_part")
+        if part:
+            pages.setdefault(part["corresp"], page)
+
+    def visit(value, page):
+        if isinstance(value, dict):
+            if value.get("scan"):
+                page = value
+            for key, child in value.items():
+                if key == "quotations":
+                    for quotation in child:
+                        bind(quotation, page)
+                visit(child, page)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child, page)
+
+    for segment in unit["languages"][lang]:
+        page = segment["fragments"][0]
+        bind(segment, page, segment=True)
+        visit(segment, page)
+    for instruction in unit.get("instructions", []):
+        if lang in instruction.get("witnesses", [lang]):
+            visit(instruction, unit["languages"][lang][0]["fragments"][0])
+    return pages
+
+
+def retain_range_provenance(root, pages):
+    """Keep provenance inside a selected milestone range, preserving text tails."""
+    for marker in list(root.iter(f"{{{TEI}}}milestone")):
+        if marker.get("corresp") not in pages:
+            continue
+        source = pages[marker.get("corresp")]
+        facs = page_image_url(IDENTIFIER, int(source["scan"][1:]) - 1, size="")
+        following = marker.getnext()
+        if (
+            following is not None
+            and following.tag == f"{{{TEI}}}pb"
+            and following.get("facs") == facs
+            and not (marker.tail or "").strip()
+        ):
+            continue
+        page = page_break(
+            marker.getparent(),
+            IDENTIFIER,
+            int(source["scan"][1:]),
+            printed=source.get("printed_page"),
+            ed="1965",
+            size="",
+        )
+        marker.addnext(page)
+        page.tail, marker.tail = marker.tail, None
+    return root
+
+
+def witness_document(unit, lang):
+    """Render actual words; explicit recipes decide reuse, scopes and variants."""
+    if unit.get("reuse", {}).get(lang) or any(
+        segment.get(key)
+        for segment in unit["languages"][lang]
+        for key in ("canonical", "transclude", "repeat")
+    ):
+        raise ValueError("Literal morning witnesses must retain their own source words")
+    unit = deepcopy(unit)
+    unit.setdefault("opening_page", {})[lang] = True
+    root = unit_document(unit, lang, Volume(IDENTIFIER, PROJECTS, witness_header))
+    return retain_range_provenance(root, range_source_pages(unit, lang))
+
+
 def load_readings(source):
     """The volume's readings.json: its units, corrections and module conventions."""
     return json.loads((source / "readings.json").read_text(encoding="utf-8"))
@@ -786,6 +885,14 @@ def documents(source, project_directory):
     for name, listed in conventions.items():
         if listed - stems:
             raise ValueError(f"{name} names no unit: {sorted(listed - stems)}")
+    # A source witness is presented by witness_document alone, which applies
+    # none of the other conventions.
+    for name, listed in conventions.items():
+        both = listed & conventions["source_witness"]
+        if name != "source_witness" and both:
+            raise ValueError(
+                f"source_witness and {name} cannot both name {sorted(both)}"
+            )
     volume_ = volume()
     built = {}
     for unit in readings["units"]:
@@ -798,22 +905,21 @@ def documents(source, project_directory):
         for lang, project in PROJECTS.items():
             if not unit.get("languages", {}).get(lang):
                 continue
-            files = [
-                (
-                    unit["stem"],
-                    module_document(
-                        context,
-                        lang,
-                        role_gates=unit["stem"] in conventions["gate_role_notes"],
-                        reference_first=unit["stem"]
-                        in conventions["notes_after_reference"],
-                        subverse_scope=unit["stem"]
-                        in conventions["subverse_quotation_scope"],
-                        excerpt=unit["stem"] in conventions["excerpt_witness"],
-                        variant_annotations=readings.get("variant_annotations", []),
-                    ),
+            if unit["stem"] in conventions["source_witness"]:
+                document = witness_document(context, lang)
+            else:
+                document = module_document(
+                    context,
+                    lang,
+                    role_gates=unit["stem"] in conventions["gate_role_notes"],
+                    reference_first=unit["stem"]
+                    in conventions["notes_after_reference"],
+                    subverse_scope=unit["stem"]
+                    in conventions["subverse_quotation_scope"],
+                    excerpt=unit["stem"] in conventions["excerpt_witness"],
+                    variant_annotations=readings.get("variant_annotations", []),
                 )
-            ]
+            files = [(unit["stem"], document)]
             if home is not None:
                 files.append(
                     (

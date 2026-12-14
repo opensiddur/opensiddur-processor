@@ -634,6 +634,40 @@ class SharedPipelineTests(unittest.TestCase):
         self.assertTrue(gated.findall(".//j:conditional", NS))
         self.assertFalse(plain.findall(".//j:conditional", NS))
 
+    def test_a_source_witness_is_presented_as_the_morning_witnesses(self):
+        from unittest.mock import patch
+
+        from opensiddur.importer.marmorstein_rosh_hashanah_2 import modules
+
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "module_conventions": {"source_witness": ["invented"]},
+        }
+        with (
+            patch.object(
+                modules, "witness_document", wraps=modules.witness_document
+            ) as witness,
+            patch.object(
+                modules, "module_document", wraps=modules.module_document
+            ) as module,
+        ):
+            [(_, root)] = self.build(readings)
+        witness.assert_called_once()
+        module.assert_not_called()
+        expected = modules.witness_document(unit(part(1, "a", "אב")), "he")
+        self.assertEqual(normalized_xml(root), normalized_xml(expected))
+
+    def test_a_source_witness_takes_no_other_convention(self):
+        readings = {
+            "units": [unit(part(1, "a", "אב"))],
+            "module_conventions": {
+                "source_witness": ["invented"],
+                "gate_role_notes": ["invented"],
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "cannot both name"):
+            self.build(readings)
+
     def test_a_convention_must_name_a_unit_and_be_known(self):
         readings = {
             "units": [unit(part(1, "a", "אב"))],
