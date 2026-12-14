@@ -31,7 +31,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
-from .assembly import without_owned
+from .assembly import place_nodes, without_owned
 from .build import opening_document
 from .modules import EXCERPT_EDITION, load_readings, placed
 
@@ -181,8 +181,7 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
                     }
             elif unit.get("in_place"):
                 # A printing of other texts, with no module of its own.
-                for node in unit["placed"][lang]:
-                    parent.append(copy.deepcopy(node))
+                place_nodes(parent, [copy.deepcopy(n) for n in unit["placed"][lang]])
                 continue
             else:
                 suffix = "@" + PROJECTS[lang]

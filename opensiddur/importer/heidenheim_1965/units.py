@@ -1322,7 +1322,7 @@ def unit_document(unit, lang, volume):
 PLACED_TAGS = frozenset(
     f"{{{ns}}}{name}"
     for ns, names in (
-        (TEI, ("div", "p", "pb", "fs", "f", "binary")),
+        (TEI, ("p", "pb", "fs", "f", "binary")),
         (
             "http://jewishliturgy.org/ns/jlptei/2",
             ("transclude", "declare", "endDeclare"),
@@ -1361,9 +1361,10 @@ def in_place_unit(unit):
 def placed_content(root, stem):
     """The content of an in-place occurrence's rendered `root`, to place in a spine.
 
-    The occurrence's division (and any division inside it) is dropped; what is
-    left must be only page breaks, declarations and transclusions. Its page breaks
-    become the spine's own: they are not a printing inside a shared text.
+    The occurrence's division (and a lone division inside it) is dropped; what is
+    left must be only page breaks, declarations and transclusions, naming no
+    structure (``corresp``). Its page breaks become the spine's own: they are not
+    a printing inside a shared text.
     """
     body = root.find(f"{{{TEI}}}text/{{{TEI}}}body")
     divisions = body.findall(f"{{{TEI}}}div")
@@ -1377,6 +1378,7 @@ def placed_content(root, stem):
             continue
         if (
             node.tag not in PLACED_TAGS
+            or "corresp" in node.attrib
             or (node.text or "").strip()
             or (node.tail or "").strip()
         ):
@@ -1385,9 +1387,10 @@ def placed_content(root, stem):
                 "declarations and transclusions, not "
                 + (
                     etree.QName(node).localname
-                    if node.tag in PLACED_TAGS
-                    else str(node.tag)
+                    if isinstance(node.tag, str)
+                    else "a comment"
                 )
+                + (" naming a structure" if "corresp" in node.attrib else "")
             )
     for page in content.iter(f"{{{TEI}}}pb"):
         page.set("ed", "1965")

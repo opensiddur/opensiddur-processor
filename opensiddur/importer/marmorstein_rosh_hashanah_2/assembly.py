@@ -78,6 +78,33 @@ def scan_page(page):
     return re.sub(r"_[a-z]+(\.jpg)$", r"\1", page.get("facs", "")) or None
 
 
+def place_nodes(parent, nodes):
+    """Append an in-place occurrence's content to `parent`, in a spine.
+
+    Its page break marks a new page: one on the page the spine is already on is
+    left out. Returns the scan of the last page break placed, or None.
+    """
+    pages = list(parent.getroottree().getroot().iter(f"{{{TEI}}}pb"))
+    current = scan_page(pages[-1]) if pages else None
+    started = None
+    for node in nodes:
+        if node.tag == f"{{{TEI}}}pb":
+            if scan_page(node) == current:
+                continue
+            current = scan_page(node)
+            started = scan_number(node)
+        parent.append(node)
+    return started
+
+
+def scan_number(page):
+    """The scan (1-based) of a page break's image: Archive leaf ``n`` is scan n+1."""
+    match = re.search(r"/n(\d+)(?:_[a-z]+)?\.jpg$", page.get("facs", ""))
+    if not match:
+        raise ValueError(f"A placed page break needs a scan image: {page.get('facs')}")
+    return int(match.group(1)) + 1
+
+
 def fragment(parent, xml):
     """Append the TEI fragment ``xml`` (text and elements) to ``parent``."""
     holder = etree.fromstring(FRAGMENT.format(xml))
@@ -114,16 +141,11 @@ class Spine:
         element(parent, "j:transclude", **attributes)
 
     def place(self, parent, nodes):
-        """Append an in-place occurrence's content. Its page break marks a new
-        page: one on the page the spine is already on is left out."""
-        pages = list(parent.getroottree().getroot().iter(f"{{{TEI}}}pb"))
-        current = scan_page(pages[-1]) if pages else None
-        for node in nodes:
-            if node.tag == f"{{{TEI}}}pb":
-                if scan_page(node) == current:
-                    continue
-                current = scan_page(node)
-            parent.append(node)
+        """Append an in-place occurrence's content (`place_nodes`); a page it
+        starts is the spine's current page."""
+        scan = place_nodes(parent, nodes)
+        if scan is not None:
+            self.page = scan
 
     def page_break(self, parent, scan):
         page_break(

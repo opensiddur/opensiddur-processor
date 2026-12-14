@@ -8,6 +8,7 @@ import unittest
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965.canonical_printings import bindings
 from opensiddur.importer.heidenheim_1965.realizations import prepare_documents
 from opensiddur.importer.heidenheim_1965.units import in_place_unit, placed_content
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import PROJECTS
@@ -134,6 +135,8 @@ class PlacedContentTests(unittest.TestCase):
             "<p>Words of the place</p>",
             '<note type="instruction">Say quietly</note>',
             '<head>A heading</head><j:transclude target="x"/>',
+            '<div corresp="urn:x-opensiddur:text:siddur:x/y"/><pb n="1"/>',
+            '<p corresp="urn:x-opensiddur:text:siddur:x/y"><j:transclude target="x"/></p>',
         ]:
             with self.subTest(content=content):
                 with self.assertRaisesRegex(ValueError, "holds only"):
@@ -166,6 +169,35 @@ class DayTwoPlacementTests(unittest.TestCase):
         spine.place(body, [same, etree.Element(T + "p"), new])
         self.assertEqual([etree.QName(n).localname for n in body], ["pb", "p", "pb"])
         self.assertIs(body[2], new)
+
+
+class InPlaceLimitTests(unittest.TestCase):
+    def test_a_caller_with_a_page_turn_inside_the_text_keeps_a_module(self):
+        r = readings()
+        r["canonical_printings"] = [
+            {
+                "id": "turn",
+                "host": "night_example",
+                "lang": "en",
+                "identity": P + "/part",
+                "caller": "morning_example",
+                "fragment": 1,
+                "scan": "s10",
+                "printed_page": "9",
+                "before": "be.",
+            }
+        ]
+        with self.assertRaisesRegex(ValueError, "cannot have canonical printings"):
+            bindings(r)
+
+    def test_a_placed_page_is_the_spines_current_page(self):
+        spine = Spine("en", {}, {}, {})
+        body = etree.SubElement(etree.Element(T + "TEI"), T + "body")
+        spine.page = 8
+        spine.place(body, [etree.Element(T + "pb", facs=PAGE.format(9))])
+        self.assertEqual(spine.page, 10)
+        spine.place(body, [etree.Element(T + "p")])
+        self.assertEqual(spine.page, 10)
 
 
 if __name__ == "__main__":
