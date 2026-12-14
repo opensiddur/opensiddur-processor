@@ -12,9 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   typst` on the PDF stage) typesets the PDF with Typst instead of LuaLaTeX, which stays the
   default (#86). A backup backend for now: it honours every typography setting, though its
   pages are not LuaLaTeX's page for page. A long book is set in windows of
-  `print.typst.window` blocks, so the Hebrew humash builds in about 70 s at about 420 MB per
-  Typst run. `opensiddur/exporter/typst/install-typst.sh` installs Typst 0.15.1; the release
-  and test workflows run it. Tests in `test_engine_*.py` check the flow of text and each
+  `print.typst.window` blocks, so the Hebrew humash builds in about 50 s at about 470 MB per
+  Typst run (the facing-pages humash, 1,791 pages, in about 4.5 minutes). Typst is pinned
+  in `opensiddur/exporter/typst/typst-version.txt` (0.15.1), which `install-typst.sh`
+  installs; the release and test workflows run it, and the weekly "Next Typst release"
+  workflow runs the engine tests on Typst's newest release before the pin moves. Tests in `test_engine_*.py` check the flow of text and each
   typography setting in both engines (page geometry, styles, fonts, paragraphs, notes and
   endnotes, line numbers, lists, headings/instructions/bookmarks `from`, column position,
   the interleaved translation, markers, scan and skip links).

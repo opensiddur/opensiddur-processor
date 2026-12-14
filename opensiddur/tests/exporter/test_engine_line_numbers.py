@@ -7,6 +7,7 @@ on through the book (`unit: section`).
 """
 
 import unittest
+from unittest.mock import patch
 
 from opensiddur.tests.exporter.engine_helpers import (
     EngineTestCase,
@@ -97,6 +98,43 @@ class TestLineNumbers(EngineTestCase):
                 first = [w.text for w in _numbers(words, 1, _text_edges(words, 1))]
                 second = [w.text for w in _numbers(words, 2, _text_edges(words, 2))]
                 self.assertEqual(int(second[0]), int(first[-1]) + 5)
+
+    def test_section_counts_on_across_typst_windows(self):
+        # A long Typst book is set in windows of print.typst.window blocks, cut where a
+        # block starts a page; a section's count carries from one window into the next.
+        if "typst" not in self.engines():
+            self.skipTest("requires typst")
+        from opensiddur.exporter.typst import build
+
+        book = document(
+            "<tei:div>"
+            + "".join(f"<tei:p>{words_text('w', 25)}</tei:p>" for _ in range(160))
+            + "</tei:div>"
+        )
+        windows = set()
+        compile_window = build.compile_window
+
+        def counted(work, name, *args, **kwargs):
+            windows.add(name)
+            return compile_window(work, name, *args, **kwargs)
+
+        with patch.object(build, "compile_window", counted):
+            words = self.render(
+                book,
+                {"line_numbers": {"unit": "section"}},
+                "typst",
+                settings={"print": {"engine": "typst", "typst": {"window": 20}}},
+            )
+        self.assertGreater(len(windows), 2)
+        pages = sorted({w.page for w in words if w.text.startswith("w")})
+        shown = []
+        for page in pages:
+            shown += [
+                int(w.text)
+                for w in _numbers(words, page, _text_edges(words, page))
+                if w.text.isdigit()
+            ]
+        self.assertEqual(shown, list(range(5, 5 * len(shown) + 1, 5)))
 
     def test_hebrew_numerals(self):
         for engine in self.engines():
