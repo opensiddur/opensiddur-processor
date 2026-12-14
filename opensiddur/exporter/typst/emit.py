@@ -63,7 +63,19 @@ class Unit:
     )  # (side, level, text) of the headings it sets
 
 
-SHOWN_MILESTONES = ("aliyah", "maftir", "parsha")
+SHOWN_MILESTONES = ("aliyah", "maftir")
+
+#: tei:hi rend tokens and the typography.styles role each is set in, as the stylesheet
+#: maps them; a hi with several tokens nests them in order.
+HI_ROLES = {
+    "small-caps": "highlight_small_caps",
+    "smallcaps": "highlight_small_caps",
+    "italic": "highlight_italic",
+    "bold": "highlight_bold",
+    "large": "highlight_large",
+    "small": "highlight_small",
+}
+RAISED = ("sup", "superscript", "suspended", "raised")
 
 
 RUN_INLINE = {
@@ -126,7 +138,7 @@ class Emitter:
         # A closing bracket follows the bracketed word, not the space after it.
         # So does one that would otherwise open the next paragraph.
         return re.sub(
-            r"((?:\s|#parbreak\(\);)+)(#strong\[\\\]\];)", r"\2\1", "".join(out)
+            r"((?:\s|#parbreak\(\);)+)(#condclose\(\);)", r"\2\1", "".join(out)
         )
 
     def node(self, el, lang: str) -> str:
@@ -152,20 +164,25 @@ class Emitter:
                     return f"#chmark({lit(n)});"
                 if unit.split(".")[0] in SHOWN_MILESTONES and n:
                     return f"#aliyah[{esc(n)}];"
+                if unit == "parsha" and n:
+                    return f"#parsha[{esc(n)}];"
+                if unit == "citation" and n:
+                    # A reading's source, on a line of its own (styles.citation).
+                    return f" #parbreak(); #citation[{esc(n)}]; "
+                if el.get("rend") == "****":
+                    return " #parbreak(); #sectionsep(); "
                 return ""
             if name == "hi":
                 body = self.inline(el, lang)
                 rend = el.get("rend", "")
                 for token in rend.split():
-                    if token == "small-caps":
-                        body = f"#smallcaps[{body}];"
-                    elif token in ("sup", "superscript", "raised"):
-                        body = f"#super[{body}];"
-                    elif token == "italic":
-                        body = f"#emph[{body}];"
-                    elif token == "bold":
-                        body = f"#strong[{body}];"
+                    if token in RAISED:
+                        body = f"#raised[{body}];"
+                    elif token in HI_ROLES:
+                        body = f"#styled({lit(HI_ROLES[token])})[{body}];"
                 return body
+            if name == "foreign":
+                return f'#styled("foreign")[{self.inline(el, lang)}];'
             if name == "note":
                 if el.get("type") in ("instruction", "description"):
                     parent = el.getparent()
@@ -205,12 +222,37 @@ class Emitter:
                 opts = el.findall(q(J, "option"))
                 if opts:
                     first = self.inline(opts[0], lang)
-                    rest = " ".join(f"({self.inline(o, lang)})" for o in opts[1:])
+                    rest = " ".join(
+                        f'(#styled("alternative_reading")[{self.inline(o, lang)}];)'
+                        for o in opts[1:]
+                    )
                     return f"{first} {rest}"
+
+                def form(f, role):
+                    return f"#styled({lit(role)})[{self.inline(f, lang)}];"
+
+                # As the stylesheet: one form of an abbreviation or an edition error
+                # (the compiled choice holds the one the book reads), each in its role.
+                for first, second in (("abbr", "expan"), ("corr", "sic")):
+                    roles = {
+                        "abbr": "abbreviation",
+                        "expan": "expansion",
+                        "corr": "correction",
+                        "sic": "printed_error",
+                    }
+                    f = el.find(q(TEI, first))
+                    if f is None:
+                        f = el.find(q(TEI, second))
+                    if f is not None:
+                        return form(f, roles[etree.QName(f).localname])
                 read = el.find(q(J, "read"))
                 written = el.find(q(J, "written"))
                 if read is not None and written is not None:
-                    return f"#emph[{self.inline(read, lang)}]; ({self.inline(written, lang)})"
+                    return f"{form(read, 'qere')} ({form(written, 'ketiv')})"
+                if read is not None:
+                    return form(read, "qere")
+                if written is not None:
+                    return form(written, "ketiv")
                 return self.inline(el, lang)
             if name == "anchor" and el.get("type") == "page-label":
                 # A page reference's destination; the build maps labels to pages.
@@ -220,7 +262,7 @@ class Emitter:
             if name == "ref" and el.get("type") == "page":
                 return f"#page-ref({sstr(el.get('target', ''))});"
             if name == "ref" and el.get(q(P, "local-target")):
-                return f"#ref-link({sstr(el.get(q(P, 'local-target')))})[{self.inline(el, lang)}];"
+                return f'#ref-link({sstr(el.get(q(P, "local-target")))})[#styled("reference")[{self.inline(el, lang)}]];'
             if name == "anchor":
                 return self.inline(el, lang)  # a note may hang on it
             if name == "pb" and el.get(q(P, "scan-link")) == "true" and el.get("facs"):
@@ -231,13 +273,19 @@ class Emitter:
                 return ""
             if name == "l" and etree.QName(el.getparent()).localname == "lg":
                 # The lines of a stanza are lines of one paragraph; stanzas are paragraphs.
-                return self.inline(el, lang) + " #linebreak(); "
+                return (
+                    f'#styled("poetry_line")[{self.inline(el, lang)}]; #linebreak(); '
+                )
             if name == "lg":
                 body = re.sub(
                     r"\s*#linebreak\(\);\s*$", "", self.inline(el, lang).strip()
                 )
                 return body + " #parbreak(); "
-            if name in ("p", "ab", "l"):
+            if name == "l":
+                return f'#styled("poetry_line")[{self.inline(el, lang)}]; #parbreak(); '
+            if name == "item":
+                return f'#styled("list_item")[{self.inline(el, lang)}]; #parbreak(); '
+            if name in ("p", "ab"):
                 return self.inline(el, lang) + " #parbreak(); "
             if name == "head":
                 level = int(el.get(q(P, "heading-level"), "1"))
@@ -264,10 +312,10 @@ class Emitter:
                     return "#condrule();" + lead
                 if kind == "note":
                     return lead
-                return (lead + " " if lead else "") + "#strong[\\[];"
+                return (lead + " " if lead else "") + "#condopen();"
             if name == "endConditional":
                 kind = el.get(CLOSE, "bracket")
-                return {"none": "", "rule": "#condrule();"}.get(kind, "#strong[\\]];")
+                return {"none": "", "rule": "#condrule();"}.get(kind, "#condclose();")
             if name in ("any", "all", "none", "one"):
                 return ""
             return self.inline(el, lang)
@@ -350,7 +398,8 @@ class Emitter:
                         if a.get("type") == "page-label"
                     )
                     + f"#bm({min(level, 6)}, {sstr(text)});"
-                    + f"#heading(level: {min(level, 6)})[{esc(text)}]\n",
+                    # In its own script's font and direction, as a heading in a pair is.
+                    + f"#{'he' if is_rtl(clang) else 'en'}[#heading(level: {min(level, 6)})[{esc(text)}]]\n",
                     {level: text},
                 )
             )

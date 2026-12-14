@@ -53,9 +53,6 @@ def size_em(base_font_size: str) -> dict[str, float]:
     return {name: size / normal for name, size in zip(NAMED_SIZES, sizes)}
 
 
-# The 11pt class's, which the title-page styles were written against.
-SIZE_EM = size_em("11pt")
-
 #: Paper sizes, width by height, in inches.
 PAPER_IN = {
     "letterpaper": (8.5, 11),
@@ -107,14 +104,13 @@ SUPPORTED = (
     "parallel.interleaved.line_numbers",
     "table_of_contents",
     "markers.scan_links.placement",
-    "markers.conditional.block",
+    "markers.conditional",
+    "markers.verse_numbers",
+    "markers.chapter_numbers",
+    "markers.section_separator",
     "page_header",
     "page_footer",
-    *(
-        f"styles.{role}.{attribute}"
-        for role in TITLE_ROLES
-        for attribute in ("size", "weight", "style", "space_before", "space_after")
-    ),
+    "styles",
 )
 
 
@@ -127,31 +123,27 @@ def _em(length) -> float | None:
     return float(m.group(1)) if m else None
 
 
-def _len_em(v) -> float:
-    """A TeX length in em (1ex taken as 0.43em); 0 when it is unset or unreadable."""
-    m = re.fullmatch(r"([\d.]+)(em|ex|pt)", str(v or "").strip())
-    if not m:
-        return 0.0
-    n = float(m.group(1))
-    return n * {"em": 1, "ex": 0.43, "pt": 1 / 10.95}[m.group(2)]
-
-
 def length_bp(length: str, em_bp: float) -> float:
     """A length in PDF points; em and ex are the base font's (1ex taken as 0.43em)."""
-    m = re.fullmatch(r"(-?(?:\d+(?:\.\d+)?|\.\d+))(pt|bp|mm|cm|in|pc|em|ex)", length.strip())
+    m = re.fullmatch(
+        r"(-?(?:\d+(?:\.\d+)?|\.\d+))(pt|bp|mm|cm|in|pc|em|ex)", length.strip()
+    )
     if not m:
         raise ValueError(f"not a length: {length!r}")
     n, unit = float(m.group(1)), m.group(2)
-    return n * {
-        "pt": 1 / TEX_PT,
-        "bp": 1.0,
-        "mm": 72 / 25.4,
-        "cm": 720 / 25.4,
-        "in": 72.0,
-        "pc": 12 / TEX_PT,
-        "em": em_bp,
-        "ex": 0.43 * em_bp,
-    }[unit]
+    return (
+        n
+        * {
+            "pt": 1 / TEX_PT,
+            "bp": 1.0,
+            "mm": 72 / 25.4,
+            "cm": 720 / 25.4,
+            "in": 72.0,
+            "pc": 12 / TEX_PT,
+            "em": em_bp,
+            "ex": 0.43 * em_bp,
+        }[unit]
+    )
 
 
 def page_geometry(t: TypographyConfig) -> dict:
@@ -209,20 +201,43 @@ def page_geometry(t: TypographyConfig) -> dict:
     }
 
 
-def title_styles(t: TypographyConfig) -> dict:
-    sizes = size_em(t.page.base_font_size.value)
+def role_styles(t: TypographyConfig) -> dict:
+    """Every ``typography.styles.<role>``, as osd.typ's ``styled`` reads it.
+
+    Only what a role sets is given; a role that sets nothing keeps the look of the text
+    around it. A named size is a fraction of the normal size (the book class's size
+    commands for page.base_font_size); an absolute size and the vertical spaces are PDF
+    points. A font names a family of ``typography.fonts``, given as its face chain.
+    """
+    base = t.page.base_font_size.value
+    sizes = size_em(base)
+    em_bp = CLASS_SIZES[base][NAMED_SIZES.index("normal")] / TEX_PT
     out = {}
-    for role in TITLE_ROLES:
+    for role in type(t.styles).model_fields:
         st = getattr(t.styles, role)
-        out[role] = {
-            "size": sizes.get(str(_value(st.size)), 1.0)
-            if st.size is not None
-            else 1.0,
-            "bold": str(_value(st.weight)) == "bold",
-            "italic": str(_value(st.style)) == "italic",
-            "before": _len_em(st.space_before),
-            "after": _len_em(st.space_after),
-        }
+        d: dict = {}
+        if st.font is not None:
+            family = t.fonts.get(st.font)
+            d["font"] = family.names if family is not None else [st.font]
+        if st.size is not None:
+            size = str(_value(st.size))
+            if size in sizes:
+                d["size_em"] = sizes[size]
+            else:
+                d["size_pt"] = round(length_bp(size, em_bp), 3)
+        if st.weight is not None:
+            d["weight"] = "bold" if str(_value(st.weight)) == "bold" else "regular"
+        if st.style is not None:
+            d["style"] = str(_value(st.style))
+        if st.variant is not None:
+            d["smallcaps"] = str(_value(st.variant)) == "small-caps"
+        if st.align is not None:
+            d["align"] = str(_value(st.align))
+        for key in ("space_before", "space_after"):
+            v = getattr(st, key)
+            if v is not None:
+                d[key] = round(length_bp(str(v), em_bp), 3)
+        out[role] = d
     return out
 
 
@@ -265,8 +280,17 @@ def layout_config(t: TypographyConfig | None) -> dict:
         "ln_increment": t.line_numbers.increment,
         "ln_enabled": t.line_numbers.enabled,
         "scan_links": t.markers.scan_links.placement.value,
-        "title_styles": title_styles(t),
+        "styles": role_styles(t),
+        "verse_numbers": t.markers.verse_numbers.value == "shown",
+        "chapter_numbers": t.markers.chapter_numbers.value == "shown",
+        "section_separator": t.markers.section_separator,
         "cond_block": t.markers.conditional.block.value,
+        "cond_open": t.markers.conditional.inline_open,
+        "cond_close": t.markers.conditional.inline_close,
+        "cond_rule_width": float(str(t.markers.conditional.rule_width).rstrip("%")),
+        "cond_rule_thickness": round(
+            length_bp(str(t.markers.conditional.rule_thickness), 10.95 / TEX_PT), 3
+        ),
         "paper": PAPER.get(t.page.paper.value, "us-letter"),
     }
     geometry = page_geometry(t)

@@ -95,7 +95,7 @@ class TestUnsupportedSettings(unittest.TestCase):
         cfg = layout_config(t)
         self.assertEqual(cfg["paper"], "a4")
         self.assertEqual(cfg["layout"], "pages")
-        self.assertIn("title_main", cfg["title_styles"])
+        self.assertEqual(cfg["styles"]["title_main"]["weight"], "bold")
 
 
 class TestConvert(unittest.TestCase):
