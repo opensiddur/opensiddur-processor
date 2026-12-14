@@ -75,12 +75,20 @@ only `remapped_modules`: each appendix module is the first-day module as the
 first-day importer builds it now. A correction to a first-day appendix module
 therefore reaches this volume when the stage is run again. A transclusion pinned to
 a URN that a reprinted module defines points at the reprint; one pinned to a
-first-day canonical printing stays pinned there. `kohanim_appendix_yehi_ratzon` is not
-a reprint but a unit of `readings.json`, built by the `modules` stage as a canonical
-printing of this volume's own יהי רצון (its home `kohanim_yehi_ratzon_words`, with the
-appendix wording, page and correction), as day one builds its own. One appendix module
-is not yet reprinted and stays as committed: `kohanim_appendix_modim`, whose day-two
+first-day canonical printing stays pinned there. Two appendix modules are not
+reprints but units of `readings.json`, built by the `modules` stage as canonical
+printings of this volume's own texts, as day one builds its own:
+`kohanim_appendix_yehi_ratzon` prints the יהי רצון (its home `kohanim_yehi_ratzon_words`,
+with the appendix wording, page and correction), and `kohanim_appendix_modim` prints the
+Maariv מודים (its home `amidah_hodaah_words`, with the appendix wording and page). Their
 pages would otherwise be marked only in first-day canonical printings.
+
+The Maariv הודאה (`amidah_hodaah`) keeps its words in a home with a literal context, as
+day one's `rh_hodaah` does: a page of this volume turns inside its מודים, and only a
+literal context can carry a wording overlay across a page turn. The context module
+keeps the printed text and pages, quoting the home's parts; it is published as
+`siddur:rosh_hashanah/minchah_maariv/amidah/hodaah`, which the Maariv spines and the
+expanded second night transclude.
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.rows \
