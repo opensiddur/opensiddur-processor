@@ -157,6 +157,64 @@ class TestExtractSources(_Projects):
             [],
         )
 
+    def test_a_link_to_a_text_of_the_collection_is_not_a_source(self):
+        self.assertEqual(
+            self._sources(
+                "<tei:bibl>Arranged from other projects. See "
+                '<tei:ref target="urn:x-opensiddur:text:siddur:a@p">the index</tei:ref>.'
+                "</tei:bibl>"
+            ),
+            [],
+        )
+
+    def test_a_web_pointer_is_the_sources_link(self):
+        (source,) = self._sources(
+            "<tei:bibl><tei:title>hebcal leyning</tei:title>"
+            '<tei:ptr target="https://github.com/hebcal/hebcal-leyning"/></tei:bibl>'
+        )
+        self.assertEqual(
+            (source.entry_type, source.url),
+            ("online", "https://github.com/hebcal/hebcal-leyning"),
+        )
+
+    def test_a_pointer_to_another_project_cites_that_projects_sources(self):
+        book = (
+            "<tei:bibl><tei:author>Philip Birnbaum</tei:author>"
+            "<tei:title>ha-Siddur ha-Shalem</tei:title><tei:date>1949</tei:date>"
+            "<tei:note>{}</tei:note></tei:bibl>"
+        )
+        self._create(
+            "bible",
+            "index.xml",
+            _index(
+                "<tei:bibl><tei:title>Masorah</tei:title><tei:date>2020</tei:date></tei:bibl>"
+            ),
+        )
+        self._create(
+            "readings",
+            "index.xml",
+            _index(
+                "<tei:bibl><tei:title>Masorah divisions</tei:title>"
+                '<tei:ptr target="urn:x-opensiddur:text:bible:tanakh@bible"/>'
+                "<tei:note>Source of the divisions.</tei:note></tei:bibl>"
+            ),
+        )
+        siddur = self._create("siddur", "index.xml", _index(book.format("Hebrew")))
+        arranged = self._create(
+            "arranged",
+            "index.xml",
+            _index(
+                "<tei:bibl><tei:title>Birnbaum</tei:title>"
+                '<tei:ptr target="urn:x-opensiddur:text:siddur:siddur@siddur"/></tei:bibl>'
+                "<tei:bibl><tei:title>Readings</tei:title>"
+                '<tei:ptr target="urn:x-opensiddur:text:bible:chumash@readings"/></tei:bibl>'
+                '<tei:bibl><tei:title>Gone</tei:title><tei:ptr target="urn:x-opensiddur:x@gone"/>'
+                "</tei:bibl>"
+            ),
+        )
+        sources = extract_sources([arranged, siddur])
+        self.assertEqual([s.title for s in sources], ["ha-Siddur ha-Shalem", "Masorah"])
+
     def test_keys_that_collide_in_one_index_are_told_apart(self):
         sources = self._sources(
             '<tei:bibl xml:id="facsimile_bibl"><tei:title>Scan</tei:title></tei:bibl>'

@@ -23,6 +23,12 @@ name: Release projects
 # opensiddur-projects main takes changes only by pull request, so the list is committed on a
 # downloads/<tag> branch and its pull request merged here. A change to DOWNLOADS.md alone is not
 # something new to build.
+#
+# The books whose settings say electronic.pwa are attached as <book>-<tag>.site.zip too, and the
+# newest published release's are deployed to the repository's GitHub Pages site, with a landing
+# page (opensiddur-processor#423). The calling workflow must grant `pages: write` and
+# `id-token: write`, and Pages must be set to deploy from GitHub Actions; while it is not, the
+# site job says so and deploys nothing.
 
 on:
   workflow_call:
@@ -361,3 +367,96 @@ jobs:
           done
           echo "::error::Could not merge the pull request for ${branch}; merge it by hand."
           exit 1
+
+  # The web apps of the newest published release, deployed to GitHub Pages: every
+  # <book>-<tag>.site.zip on the release, unpacked into one site, with a landing page. A
+  # rebuild of one book redeploys them all, from the release's attachments.
+  site:
+    needs: [plan, build, publish]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true'
+      && needs.publish.result != 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - name: Gather the web apps of the newest published release
+        id: gather
+        run: |
+          set -euo pipefail
+          newest=$(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' \
+            | grep -E '^v[0-9]{8}$' | sort | tail -1 || true)
+          if [ "${newest}" != "${TAG}" ]; then
+            echo "::notice title=Site unchanged::${TAG} is not the newest published release (${newest:-none})."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! gh api "repos/${GH_REPO}/pages" > /dev/null 2>&1; then
+            echo "::notice title=Site not deployed::GitHub Pages is off in ${GH_REPO}; turn it on (Settings, Pages, Source: GitHub Actions) to publish the web apps."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p "${RUNNER_TEMP}/zips" "${RUNNER_TEMP}/site"
+          gh release download "${TAG}" --pattern '*.site.zip' --dir "${RUNNER_TEMP}/zips" || true
+          shopt -s nullglob
+          zips=("${RUNNER_TEMP}"/zips/*.site.zip)
+          if [ "${#zips[@]}" -eq 0 ]; then
+            echo "::notice title=Site unchanged::No book in ${TAG} is published as a web app."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for zip_file in "${zips[@]}"; do
+            unzip -q -o "${zip_file}" -d "${RUNNER_TEMP}/site"
+          done
+
+      - name: Checkout opensiddur-processor main
+        if: steps.gather.outputs.skip != 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: opensiddur/opensiddur-processor
+          ref: main
+          path: opensiddur-processor
+
+      - name: Set up Python
+        if: steps.gather.outputs.skip != 'true'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install uv
+        if: steps.gather.outputs.skip != 'true'
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: opensiddur-processor/uv.lock
+
+      - name: Write the landing page
+        if: steps.gather.outputs.skip != 'true'
+        working-directory: opensiddur-processor
+        run: |
+          uv sync
+          uv run python -m opensiddur.exporter.html.pwa --index "${RUNNER_TEMP}/site"
+
+      - name: Configure Pages
+        if: steps.gather.outputs.skip != 'true'
+        uses: actions/configure-pages@v6
+
+      - name: Upload the site
+        if: steps.gather.outputs.skip != 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+      - name: Deploy the site
+        id: deploy
+        if: steps.gather.outputs.skip != 'true'
+        uses: actions/deploy-pages@v5

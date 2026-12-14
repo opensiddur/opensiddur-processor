@@ -186,6 +186,15 @@ class ElectronicSettings(BaseModel):
     #: "Psalm 23" / "תהלים כג" heading per psalm, replacing the edition's own -- for a book
     #: compiled from editions that title their psalms differently.
     psalm_titles: Literal["printed", "uniform"] = "printed"
+    #: How the book is laid out in its file: `whole`, every passage in the page, which reads
+    #: without scripts and prints whole; or `parts`, the text stored compressed and built on
+    #: the device as it is read, for a book too large for a low-memory phone or tablet to
+    #: open whole (opensiddur-processor#423). A book in parts needs scripts.
+    layout: Literal["whole", "parts"] = "whole"
+    #: Whether the release also publishes the book as an installable offline web app, a
+    #: folder on the project's web site that a reader opens from a link (html/pwa.py). Meant
+    #: for a book in parts: a whole book of a million elements makes a poor offline app.
+    pwa: bool = False
     scan_viewer: Literal["off", "full", "vertical", "horizontal"] = Field(
         default="off",
         description=(

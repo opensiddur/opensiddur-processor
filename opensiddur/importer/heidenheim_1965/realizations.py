@@ -1,5 +1,6 @@
 """Canonical realizations without replacing the literal image evidence."""
 
+import re
 from copy import deepcopy
 
 PLAIN_FRAGMENT_KEYS = {"scan", "printed_page", "text", "page_start", "join_next"}
@@ -970,7 +971,12 @@ def validate_generated(documents, readings, volume):
                             actual_pbs.append(
                                 (
                                     node.get("n"),
-                                    node.get("facs"),
+                                    # The page, whatever size of its image a
+                                    # volume's presentation links (day two's
+                                    # evening excerpts link medium images).
+                                    re.sub(
+                                        r"_[a-z]+(\.jpg)$", r"\1", node.get("facs", "")
+                                    ),
                                     " ".join("".join(prefix).split()),
                                 )
                             )

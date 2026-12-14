@@ -93,6 +93,29 @@ one bilingual heading in place of its edition's (`html/psalms.py`), for a book c
 editions that title psalms differently. The reader's own choices, once made, are
 remembered and win; Clear all goes back to the book's.
 
+**A book in parts** (`layout: parts`, opensiddur-processor#423) keeps its text out of the page.
+A browser builds every element of a page before its scripts run, and a low-memory device runs
+out of memory doing it: the expanded siddur's 1.1 million elements crash a Kindle Fire HD 8.
+`html/parts.py` cuts the rendered text into parts of about 5,000 elements, at headings, never
+inside a row, a table or a list; the wrappers a part's blocks stand in are rebuilt around them,
+with their classes, so the condition rules apply unchanged. Each part is stored as its own
+gzip stream, base64-encoded, in `<script id="os-parts">`, with an outline (each part's
+headings, for the contents) and a packed index of which part holds each id (for links).
+A run of at least 200 characters that an earlier part already holds (the same Torah reading on
+another occasion, under that occasion's own heading and rows) is stored as a reference to it,
+`U+E000part,start,lengthU+E001`; a part refers to at most four earlier parts, and only to their
+plain text, so rebuilding it unpacks those parts but never rebuilds them in turn.
+`html/assets/parts.js` builds the parts around the reader's place, at most three at a time,
+and keeps the place still on screen as parts are added and removed above it. The first part is
+written into the page, so a reader without scripts sees the beginning and a notice.
+
+**A book as a web app** (`electronic.pwa: true`, `html/pwa.py`): the release also publishes the
+book on the project's GitHub Pages site, where a reader opens it from a link, installs it and
+reads it offline. The folder holds the one-file book as `index.html`, with a manifest, icons and a
+service worker (`sw.js`) that keeps the files in a cache named for the release tag. A new edition
+waits for the reader: the page offers "A new edition is available: Reload" and never reloads by
+itself. `books` writes the folder to `site/<book>/<variant>/` beside the book.
+
 The place is the reader's: a city from `html/places.yaml`, the device's location, or
 coordinates with a time zone. The device reads the clock in that zone, and decides Israel by
 it. The compiler decides Israel by looking the zone up from the coordinates, so the two agree

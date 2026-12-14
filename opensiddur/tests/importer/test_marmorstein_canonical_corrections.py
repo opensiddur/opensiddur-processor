@@ -288,6 +288,29 @@ class CanonicalCorrectionTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "raw source page breaks"):
                     validate_generated(docs, r, DAY_ONE)
 
+    def test_literal_context_pages_may_link_another_image_size(self):
+        # Day two's evening excerpts link medium page images; the check is of
+        # the page, not of the size of its image.
+        r, _ = fixture()
+        host = r["units"][0]
+        old = deepcopy(host["languages"]["en"][0]["fragments"][0])
+        host["languages"]["en"][0]["fragments"] = [
+            dict(old, text="prefix"),
+            dict(old, scan="s3", printed_page="2"),
+        ]
+        host["canonical_home"]["context"] = "literal"
+        r["units"][1]["languages"]["en"][0]["fragments"][0]["text"] = (
+            "prefix Thou has created it."
+        )
+        docs = documents(r)
+        for pb in docs[0][1].xpath("//t:pb", namespaces=NS):
+            pb.set("facs", pb.get("facs").replace(".jpg", "_medium.jpg"))
+        validate_generated(docs, r, DAY_ONE)
+        pb = docs[0][1].xpath("//t:pb", namespaces=NS)[-1]
+        pb.set("facs", pb.get("facs").replace("/n2_medium.jpg", "/n3_medium.jpg"))
+        with self.assertRaisesRegex(ValueError, "raw source page breaks"):
+            validate_generated(docs, r, DAY_ONE)
+
     def test_context_overlaps_with_either_kind_of_wording_are_rejected(self):
         for optional in [False, True]:
             for side in ["before", "after"]:

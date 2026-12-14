@@ -309,6 +309,12 @@
     return near;
   }
 
+  // A book in parts (parts.js) adds and removes rows as it is read.
+  document.addEventListener("os-parts-change", function () {
+    allRows = null;
+    if (window.OSScanLinks) window.OSScanLinks.refresh(document);
+  });
+
   function releaseRows(rows) {
     (rows || []).forEach(function (row) { row.classList.remove("os-near"); });
   }
@@ -1103,6 +1109,61 @@
   function contentsDialog() {
     var frame = dialogFrame("os-contents", "Contents", "Close");
     var list = el("ol", { class: "os-contents" });
+    if (window.OSParts) {
+      partsContents(frame, list);
+    } else {
+      pageContents(frame, list);
+    }
+    frame.body.appendChild(list);
+    frame.footer.appendChild(el("span", { class: "os-spacer" }));
+    frame.footer.appendChild(button("Close", "os-primary", function () { frame.dialog.close(); }));
+    return frame;
+  }
+
+  // The classes the condition rules hide outright: a heading in a part not yet built is
+  // hidden if it, or anything around it, has one of them.
+  function hiddenClasses() {
+    var css = defaultStyle.disabled ? liveStyle.textContent : defaultStyle.textContent;
+    var hidden = new Set();
+    css.split("}").forEach(function (rule) {
+      var at = rule.indexOf("{");
+      if (at < 0 || !/display\s*:\s*none/.test(rule.slice(at))) return;
+      rule.slice(0, at).split(",").forEach(function (selector) {
+        selector = selector.trim();
+        if (/^\.[\w-]+$/.test(selector)) hidden.add(selector.slice(1));
+      });
+    });
+    return hidden;
+  }
+
+  // A book in parts: the contents come from its outline, since most of it is not built.
+  function partsContents(frame, list) {
+    var hidden = hiddenClasses();
+    var shown = OSCond.sectionsShown(book, resolveAll().states);
+    var columns = shownColumns();
+    OSParts.outline.forEach(function (part, number) {
+      part.headings.forEach(function (heading) {
+        if (heading.level > book.contentsDepth) return;
+        var classes = heading.classes;
+        if (classes.indexOf("col-parallel") >= 0 && columns !== "parallel") return;
+        if (classes.indexOf("col-primary") >= 0 && columns === "parallel") return;
+        if (classes.some(function (name) { return hidden.has(name); })) return;
+        if (heading.section !== null && !shown[heading.section]) return;
+        var link = el("a", { href: "#" + heading.id, text: heading.text });
+        link.addEventListener("click", function (event) {
+          event.preventDefault();
+          frame.dialog.close();
+          OSParts.goTo(number).then(function () {
+            history.replaceState(null, "", "#" + heading.id);
+            settleOn("#" + heading.id);
+          });
+        });
+        list.appendChild(el("li", { class: "os-contents-h" + heading.level }, [link]));
+      });
+    });
+  }
+
+  function pageContents(frame, list) {
     var headings = document.querySelectorAll(".os-book :is(h1, h2, h3, h4)");
     var shown = OSCond.sectionsShown(book, resolveAll().states);
     Array.prototype.forEach.call(headings, function (heading, index) {
@@ -1117,10 +1178,6 @@
       link.addEventListener("click", function () { frame.dialog.close(); });
       list.appendChild(el("li", { class: "os-contents-" + heading.tagName.toLowerCase() }, [link]));
     });
-    frame.body.appendChild(list);
-    frame.footer.appendChild(el("span", { class: "os-spacer" }));
-    frame.footer.appendChild(button("Close", "os-primary", function () { frame.dialog.close(); }));
-    return frame;
   }
 
   // ── Start ──────────────────────────────────────────────────────────────
@@ -1208,6 +1265,16 @@
   var settling = 0;
   function settleOn(hash) {
     var target = destination(hash);
+    if (!target && window.OSParts) {
+      // In a part not yet built: build it, then go.
+      var id = hash.slice(1);
+      try { id = decodeURIComponent(id); } catch (e) { /* use it as it is */ }
+      OSParts.partOf(id).then(function (number) {
+        if (number === null) return;
+        OSParts.goTo(number).then(function () { if (destination(hash)) settleOn(hash); });
+      });
+      return;
+    }
     if (!target) return;
     // Opening counterparts can have different top edges. Keep their shared row
     // below the toolbar; later headings and word anchors still use their own position.

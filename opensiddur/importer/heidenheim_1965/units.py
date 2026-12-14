@@ -59,6 +59,19 @@ def optional_words(parent, text, spans, lang, identifier, *, strict=False):
         if not found:
             raise ValueError("Optional word not found in its source fragment")
         words(parent, before, lang)
+        if span.get("marked_variant_id"):
+            # Opt-in: a marked variant with its own identity, scoped by its one
+            # feature structure.
+            scope = element(parent, "j:conditional")
+            scope.set(XML + "id", span["marked_variant_id"])
+            scope.set("type", "marked")
+            feature_structures(
+                scope,
+                [{"type": "opensiddur:variant", "features": {span["condition"]: True}}],
+            )
+            words(parent, span["text"], lang)
+            element(parent, "j:endConditional", target="#" + span["marked_variant_id"])
+            continue
         key = identifier + "_" + str(number)
         conditional(
             parent,
@@ -83,13 +96,19 @@ def optional_words(parent, text, spans, lang, identifier, *, strict=False):
 
 def quotation_words(parent, text, quotations, lang):
     """Bound excerpts inside a fragment without splitting its source condition."""
+    # Exact-unit quotations leave no empty text before or after them.
+    exact = any(quotation.get("exact_unit") for quotation in quotations)
     for quotation in quotations:
         quoted = quotation["text"]
         if not quoted or text.count(quoted) != 1:
             raise ValueError("Quotation must identify one remaining source span")
         before, _, text = text.partition(quoted)
-        words(parent, before, lang)
+        if before or not exact:
+            words(parent, before, lang)
         source = quotation["source_reference"]
+        if quotation.get("exact_unit"):
+            exact_unit_words(parent, quotation, lang)
+            continue
         book, chapter, verse = source.rsplit(":", 1)[-1].split("/")
         part = quotation.get("source_reference_part")
         inline_scope = quotation.get("inline_scope", False)
@@ -169,7 +188,38 @@ def quotation_words(parent, text, quotations, lang):
             element(scope, "milestone", unit=part["unit"])
         element(scope, "milestone", unit="verse")
         element(scope, "milestone", unit="chapter")
-    words(parent, text, lang)
+    if text or not exact:
+        words(parent, text, lang)
+
+
+EXACT_UNIT_KEYS = {"text", "source_reference", "exact_unit"}
+
+
+def exact_unit_words(parent, quotation, lang):
+    """Opt-in (``exact_unit``): words that are exactly one Biblical unit.
+
+    ``source_reference`` names a verse, half-verse (``/a``, ``/b``) or named verse
+    part. The chapter milestone gives context only; the unit's own milestone carries
+    the correspondence and the words' source is the unit.
+    """
+    if quotation["exact_unit"] is not True or set(quotation) - EXACT_UNIT_KEYS:
+        raise ValueError("An exact-unit quotation takes only its text and source")
+    source = quotation["source_reference"]
+    path = source.rsplit(":", 1)[-1].split("/")
+    if ":bible:" not in source or len(path) not in (3, 4):
+        raise ValueError("An exact-unit quotation needs a verse or verse-part source")
+    unit = (
+        "verse"
+        if len(path) == 3
+        else "half-verse"
+        if path[3] in ("a", "b")
+        else "verse-part"
+    )
+    element(parent, "milestone", unit="chapter", n=path[1])
+    element(parent, "milestone", unit=unit, n=path[-1], corresp=source)
+    words(element(parent, "seg", source=source), quotation["text"], lang)
+    element(parent, "milestone", unit=unit)
+    element(parent, "milestone", unit="chapter")
 
 
 def rubric_source_pages(rubric):
@@ -758,6 +808,19 @@ def unit_document(unit, lang, volume):
             and len(fragments) > 1
             and not any(f.get("line") or f.get("instructions") for f in fragments)
         )
+        if segment.get("continuous_source"):
+            # Opt-in: one source span across the segment's fragments (and the page
+            # breaks between them), whether or not it is a quotation.
+            if (
+                not segment.get("source")
+                or poetry
+                or len(fragments) < 2
+                or any(f.get("line") or f.get("instructions") for f in fragments)
+            ):
+                raise ValueError(
+                    "A continuous source needs a source and several prose fragments"
+                )
+            continuous_source = True
         source_span = None
         # Opt-in: a quotation segment's milestones and words inside one
         # seg[@type="quotation"] (the second-day volume's convention).

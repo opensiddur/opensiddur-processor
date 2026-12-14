@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Electronic books in parts.** `electronic.layout: parts` stores a book's text compressed,
+  in parts of about 5,000 elements, and builds only the parts around the reader's place, at
+  most three at a time. The expanded siddur opens with 17,838 DOM nodes in Chromium instead of
+  1,648,123, in a 16 MB file instead of 77 MB, so that a low-memory tablet can open it (#423).
+  A long run of text an earlier part holds, such as a Torah reading said on several
+  occasions, is stored once.
+  The contents and links come from an outline, and go to parts not yet built. A book in parts
+  needs scripts; `layout: whole`, the default, is the book as before.
+- **`measure` weighs a book in parts by what reading it costs:** the page without its parts,
+  plus the heaviest run of parts the device keeps built (three) and the most it ever holds
+  (six); `--max-elements` applies to the heavier of loading and reading (#423).
+- **A book as an installable offline web app.** `electronic.pwa: true` also publishes the
+  electronic book on opensiddur-projects' GitHub Pages site (`html/pwa.py`): the one-file book
+  with a manifest, icons and a service worker, which keeps it offline under the release tag and
+  offers a new edition without reloading by itself. The release attaches each such book's
+  folder as `<book>-<tag>.site.zip`, deploys them with a landing page, and the downloads list
+  links to each (#423).
 - **A siddur can leave its readings to a humash.** The new `opensiddur:volume/readings`
   setting (default true) gates the Torah, maftir and haftarah readings; a volume that declares
   it false says where to read them instead. Unlike the reader's settings, an electronic book
@@ -124,6 +141,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Fixed
+- **A colophon lists only real sources, each once.** A project arranged from other projects
+  (the expanded siddur, the humash readings) points to them in its index with a
+  `urn:x-opensiddur:` link. Those pointers were printed as sources of their own: the project's
+  URN, a title-only second Birnbaum, "Humash reading divisions" and a second Miqra al pi
+  ha-Masorah. Now a pointer is followed to the project it names, whose index cites the real
+  sources, and a web `tei:ptr` gives its source a link.
 - **URN reference check: an unbound range from another project.** The check now starts such a
   range in a project where its end also resolves. Before, it started in whichever candidate the
   reference database returned first, and that depends on the order projects were indexed. So a

@@ -139,6 +139,25 @@ Both forms.
 """,
         )
 
+    def test_a_book_published_as_a_web_app(self):
+        text = render_downloads(
+            release(
+                [
+                    asset(f"e_book-only-{TAG}.html", 100),
+                    asset(f"e_book-only-{TAG}.site.zip", 50),
+                ]
+            ),
+            self.BOOKS[1:2],
+        )
+        self.assertIn(
+            f"- Web app files, to host elsewhere: [e_book-only-{TAG}.site.zip]"
+            f"({RELEASES}/download/{TAG}/e_book-only-{TAG}.site.zip) (50 bytes)\n"
+            "- Read online, or install to read offline: "
+            "<https://example.github.io/projects/e_book/only/>\n",
+            text,
+        )
+        self.assertNotIn("Other files", text)
+
     def test_other_files(self):
         text = render_downloads(
             release(

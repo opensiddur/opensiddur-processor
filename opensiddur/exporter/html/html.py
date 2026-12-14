@@ -60,6 +60,7 @@ from opensiddur.exporter.constants import PROCESSING_NAMESPACE, TEI_NS
 from opensiddur.exporter.derived_settings import STATIC_DEFAULTS
 from opensiddur.exporter.html.css import css_length, typography_css, xslt_parameters
 from opensiddur.exporter.html.markers import BookConditions, prepare
+from opensiddur.exporter.html.parts import cut, layout_main, parts_json
 from opensiddur.exporter.html.psalms import normalize as normalize_psalm_titles
 from opensiddur.exporter.metadata import (
     ISBN_TYPES,
@@ -886,6 +887,17 @@ def build_book(
     title = book_title(root, settings)
     default_conditions = scope_css(book, expression_states(book, defaults))
     main = default_scan_links(main, default_conditions)
+    parts_data = ""
+    if settings.electronic.layout == "parts":
+        shell, parts = cut(main, depth=typography.table_of_contents.depth)
+        main = layout_main(shell, parts)
+        parts_data = (
+            '<script type="application/json" id="os-parts">'
+            + json.dumps(
+                parts_json(parts), ensure_ascii=False, separators=(",", ":")
+            ).replace("<", "\\u003c")
+            + "</script>"
+        )
 
     replacements = {
         "@@GENERATOR@@": html.escape(generator()),
@@ -910,6 +922,12 @@ def build_book(
             settings.electronic.model_dump(include={"day", "columns", "scan_viewer"}),
             contents_depth=typography.table_of_contents.depth,
         ),
+        "@@PARTS@@": parts_data,
+        "@@PARTS_JS@@": _inline(
+            (ASSETS / "parts.js").read_text(encoding="utf-8"), "</script"
+        )
+        if parts_data
+        else "",
         "@@CALENDAR_JS@@": _inline(
             (ASSETS / "calendar.js").read_text(encoding="utf-8"), "</script"
         ),
