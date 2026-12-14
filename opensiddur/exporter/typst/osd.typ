@@ -24,10 +24,15 @@
 #let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / 10.95 } }
 #let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
 #let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
+#let sans = ("FreeSans", "DejaVu Sans", "Liberation Sans")
 #let he-scale = scale-of("hebrew")
 #let en-scale = scale-of("latin")
 #let base = get("base_size", 10.91) * 1pt
 // The book class sets its text block nearer the binding: the inner margin is the narrow one.
+// Baseline to baseline: the book class's \baselineskip at 11pt (13.6pt / 10.95pt), times
+// typography.paragraphs.line_spacing (see setup).
+#let baseline = 13.6em / 10.95
+#let leading = baseline * get("line_spacing", 1.0) - 0.8em
 #let margins = get("margins_pt", (top: 95.0, bottom: 142.6, inside: 73.4, outside: 110.2))
 
 #let he(body) = align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
@@ -161,10 +166,25 @@
       }
     },
   )
-  set text(size: base, font: hebrew + latin, lang: "he")
+  // A line is 0.8em tall whatever its glyphs, and lines are `baseline` apart, times
+  // typography.paragraphs.line_spacing, as \linespread multiplies TeX's
+  // \baselineskip; a line that holds taller glyphs (pointed Hebrew) does not move its
+  // neighbours, as TeX's fixed baselineskip does not.
+  set text(size: base, font: hebrew + latin, lang: "he", top-edge: 0.8em, bottom-edge: 0pt)
   // TeX's \parskip is added to the line spacing; Typst's spacing replaces it, so a
   // paragraph's spacing is the leading plus typography.paragraphs.spacing.
-  set par(justify: true, spacing: 0.6em + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: 0.6em)
+  set par(justify: true, spacing: leading + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: leading)
+  // typography.notes.anchor: the mark in the text. interlinear: raised above the line and
+  // taking no width, so the text it marks is not respaced; superscript; inline, on the
+  // baseline at the mark's own size. Set in a sans face, as editorial apparatus.
+  show footnote: it => {
+    let m = en-i(text(size: 8em / 10.95, font: sans + latin, context counter(footnote).display(it.numbering)))
+    let how = get("note_anchor", "interlinear")
+    // A word joiner keeps the mark on its word's line: a break may otherwise fall before it.
+    if how == "interlinear" { sym.wj + box(width: 0pt, place(center + bottom, dy: -0.75em, m)) }
+    else if how == "superscript" { sym.wj + text(baseline: -0.35em, m) }
+    else { sym.wj + m }
+  }
   set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
   show footnote.entry: set par.line(numbering: none)
   show footnote.entry: it => {
@@ -214,7 +234,7 @@
   set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "final" { ln-native } else { none }, number-margin: left)
   let ind = get("il_indent_em", 1) * base
   // Set off from its original above, and from the next block below as paragraphs are.
-  block(above: 0.6em + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
+  block(above: leading + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
     { set text(size: 0.913em); pad(left: ind, right: ind, body) })
 }
 #let pair(l, r) = if get("layout", "pairs") == "interleaved" { interleave(l, r) } else { pair-cols(l, r) }
