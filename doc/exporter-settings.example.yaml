@@ -133,6 +133,16 @@ electronic:
                          # than in a new tab. The reader can change the layout; the book
                          # remembers it. The scan is loaded from its site when opened.
 
+# How the printed book (the PDF) is made. Read only by the PDF stage.
+print:
+  engine: latex   # latex: LuaLaTeX with reledmac/reledpar | typst: the Typst engine, a second
+                  # backend that does not yet do everything LuaLaTeX does; a typography
+                  # setting it does not honour is a warning, and the book is built without it.
+                  # The PDF stage's --engine overrides this.
+  typst:          # read only by the Typst engine
+    window: 800   # blocks (headings, paragraphs, parallel rows) set in one Typst run; a long
+                  # book is set in windows and joined. 0: the whole book in one run
+
 # Who distributes the book, and how to treat it once read. Every book carries the Open Siddur
 # Project's notice and statement unless its settings say otherwise; either part is `none` to
 # leave it out. A line that is a URL is a link, and `_words_` are emphasised.

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """
-JLPTEI to PDF Exporter (LuaLaTeX + reledmac/reledpar pipeline).
+JLPTEI to PDF Exporter (LuaLaTeX + reledmac/reledpar pipeline, or Typst).
+
+The settings file's ``print.engine`` (or ``--engine``) chooses the typesetter: ``latex``, the
+default, described here; or ``typst``, a second backend (``opensiddur/exporter/typst``).
 
 Compilation strategy
 ====================
@@ -22,6 +25,7 @@ import sys
 import tempfile
 from contextlib import nullcontext
 from pathlib import Path
+from typing import Literal
 
 # Add the project root to the Python path
 project_root = Path(__file__).resolve().parent.parent.parent.parent
@@ -347,6 +351,7 @@ def export_to_pdf(
     tex_output: Path | None = None,
     build_dir: Path | None = None,
     project_directory: Path = PROJECT_DIRECTORY,
+    engine: Literal["latex", "typst"] | None = None,
 ) -> bool:
     """Convert a compiled JLPTEI XML file to PDF.
 
@@ -354,7 +359,9 @@ def export_to_pdf(
         input_file: Path to the input compiled JLPTEI XML file.
         output_pdf: Path to the output PDF file.
         settings_file: Optional settings.yaml whose ``typography`` section
-            drives the LuaLaTeX preamble.
+            drives the LuaLaTeX preamble, and whose ``print.engine`` chooses the
+            typesetter.
+        engine: The typesetter, overriding the settings' ``print.engine``.
 
     Returns:
         True on success, False otherwise.
@@ -362,6 +369,33 @@ def export_to_pdf(
     if not input_file.exists():
         print(f"Error: Input file '{input_file}' does not exist", file=sys.stderr)
         return False
+
+    try:
+        settings = load_output_settings(settings_file, resolve_fonts=True)
+    except (SettingsError, ValidationError) as e:
+        print(f"Settings error: {e}", file=sys.stderr)
+        return False
+    if (engine or settings.print.engine) == "typst":
+        if tex_output is not None:
+            print(
+                "Error: the Typst engine writes no TeX (--keep-tex, --tex-output)",
+                file=sys.stderr,
+            )
+            return False
+        from opensiddur.exporter.typst.render import export_to_pdf as typst_export
+
+        print(f"Typesetting {input_file} with Typst...", file=sys.stderr)
+        if not typst_export(
+            input_file,
+            output_pdf,
+            settings,
+            settings_file,
+            project_directory,
+            build_dir=build_dir,
+        ):
+            return False
+        print(f"Successfully generated PDF: {output_pdf}", file=sys.stderr)
+        return True
 
     with tempfile.TemporaryDirectory() as temp_dir:
         temp_tex_file = tex_output or (Path(temp_dir) / "output.tex")
@@ -403,6 +437,15 @@ Examples:
     parser.add_argument("output_pdf", type=Path, help="Path to the output PDF file")
     add_settings_arguments(parser, TYPOGRAPHY_SETTINGS_HELP)
     parser.add_argument(
+        "--engine",
+        choices=("latex", "typst"),
+        default=None,
+        help=(
+            "The typesetter, overriding the settings file's print.engine "
+            "(default: latex)."
+        ),
+    )
+    parser.add_argument(
         "--keep-tex",
         action="store_true",
         help=("Save the intermediate TeX file next to the output PDF as <output>.tex."),
@@ -417,7 +460,10 @@ Examples:
         "--build-dir",
         type=Path,
         default=None,
-        help="Directory to keep LaTeX build artifacts (.log, .aux, etc.) for debugging.",
+        help=(
+            "Directory to keep build artifacts (LaTeX's .log, .aux, etc.; Typst's "
+            "documents and windows) for debugging."
+        ),
     )
 
     args = parser.parse_args()
@@ -442,6 +488,7 @@ Examples:
         tex_output=tex_output,
         build_dir=args.build_dir,
         project_directory=args.project_directory,
+        engine=args.engine,
     ):
         sys.exit(1)
 

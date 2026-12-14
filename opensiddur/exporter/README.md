@@ -7,7 +7,7 @@ The exporter operates in two stages:
 1. **Compilation**: Given a starting file and a settings file, generate a compiled pseudo-TEI file that includes all of the data needed to convert into a final format in a linear form. The compilation step is common to all output formats.
 2. **Output format**: Given the compiled file, output to the consumable format. The current output formats are:
     1. TeX typesetting system (LuaLaTeX, via [`reledmac`](https://ctan.org/pkg/reledmac) + [`reledpar`](https://ctan.org/pkg/reledpar) for critical-edition apparatus and parallel-text alignment)
-    2. PDF, via the same LuaLaTeX pipeline
+    2. PDF, via the same LuaLaTeX pipeline, or via Typst (`print.engine: typst`, a second backend)
     3. An electronic book: one self-contained HTML file whose undecided passages are resolved on the reader's device
 
 ## Run the compiler
@@ -40,6 +40,39 @@ requires the default folio-based destination names.
 Generated destination names are internal to each PDF build; external links to old
 named destinations need updating after regeneration. Viewer links using `#page=N`
 continue to select physical PDF page N.
+
+### The Typst engine
+
+A settings file chooses the PDF's typesetter in its `print` section; `--engine` on the PDF
+stage overrides it:
+
+```yaml
+print:
+  engine: typst    # latex (the default) | typst
+  typst:
+    window: 800    # blocks set per Typst run; 0: the whole book in one run
+```
+
+The Typst engine (`typst/`, opensiddur-processor#86) is a backup backend for now. It honours
+every typography setting, but it is not page-for-page LuaLaTeX: hyphenation, justification
+and page breaks are Typst's own. A new typography setting needs both engines (in
+`typst/config.py`'s `layout_config` and `osd.typ` or `emit.py`). The tests in
+`opensiddur/tests/exporter/test_engine_*.py` typeset small documents with every engine
+installed and measure the PDF (`engine_helpers.EngineTestCase`), so one assertion checks
+both: write a new setting's test there. It needs the `typst` command-line tool at the version in `typst/render.py`
+(`$OPENSIDDUR_TYPST`, or `typst` on the PATH) and `pdftotext`:
+
+```bash
+sudo bash opensiddur/exporter/typst/install-typst.sh
+```
+
+`typst/emit.py` turns the compiled file into Typst units (a heading, a block, or a parallel
+pair); `typst/osd.typ` lays them out (the book class's page geometry, running heads, footnotes,
+parallel columns with a line-number series each, interleaved text, facing pages); `typst/build.py`
+sets a long book in windows cut where a block starts a page, checks each seam by comparing the
+page's text in both windows, and joins the windows, front matter, table of contents and back
+matter with pypdf, adding the destinations, links and outline. When no clean cut is found
+the book is set in one run.
 
 ## Electronic books
 

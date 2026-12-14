@@ -458,6 +458,7 @@ class TestExportToPdf(unittest.TestCase):
         input_file = self.test_dir / "input.xml"
         output_pdf = self.test_dir / "out.pdf"
         settings_file = self.test_dir / "settings.yaml"
+        settings_file.write_text("description: a book\n")
         input_file.write_text("<tei:TEI xmlns:tei='http://www.tei-c.org/ns/1.0'/>")
 
         with patch(
