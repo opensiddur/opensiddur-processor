@@ -14,7 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a warning and the book is built without it. A long book is set in windows of
   `print.typst.window` blocks, so the Hebrew humash builds in about 70 s at about 420 MB per
   Typst run. `opensiddur/exporter/typst/install-typst.sh` installs Typst 0.15.1; the release
-  and test workflows run it.
+  and test workflows run it. It honours the page geometry, every `typography.styles` role,
+  line spacing, paragraph indent and alignment, note anchors and the verse, chapter, section
+  and conditional markers; tests in `test_engine_*.py` check the flow of text and each of
+  these settings in both engines.
 - **Electronic books in parts.** `electronic.layout: parts` stores a book's text compressed,
   in parts of about 5,000 elements, and builds only the parts around the reader's place, at
   most three at a time. The expanded siddur opens with 17,838 DOM nodes in Chromium instead of

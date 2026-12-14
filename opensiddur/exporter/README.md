@@ -56,7 +56,10 @@ print:
 The Typst engine (`typst/`, opensiddur-processor#86) is a backup backend for now: it does not
 do everything LuaLaTeX does. Each typography setting a book changes that it does not honour
 is reported as a warning (`typst.config.unsupported_settings`), and the book is built without
-it. It needs the `typst` command-line tool at the version in `typst/render.py`
+it. The settings it honours are listed in `typst.config.SUPPORTED`. The tests in
+`opensiddur/tests/exporter/test_engine_*.py` typeset small documents with every engine
+installed and measure the PDF (`engine_helpers.EngineTestCase`), so one assertion checks
+both: write a new setting's test there. It needs the `typst` command-line tool at the version in `typst/render.py`
 (`$OPENSIDDUR_TYPST`, or `typst` on the PATH) and `pdftotext`:
 
 ```bash
