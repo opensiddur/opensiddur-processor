@@ -322,7 +322,7 @@ class Emitter:
             if name in ("p", "ab"):
                 return self.inline(el, lang) + " #parbreak(); "
             if name == "head":
-                level = int(el.get(q(P, "heading-level"), "1"))
+                level = head_level(el)
                 text = "".join(el.itertext()).strip()
                 key = "section-alt" if self.side == "R" else "section"
                 self.item_heads[key] = text
@@ -450,22 +450,40 @@ class Emitter:
         if tag.namespace == P and name == "parallel":
             self.pair(child)
         elif tag.namespace == TEI and name == "head":
-            level = int(child.get(q(P, "heading-level"), "1"))
-            text = "".join(child.itertext()).strip()
-            self.units.append(
-                Unit(
-                    "head",
-                    "".join(
-                        f"#anchor-label({sstr(a.get('n', ''))});"
-                        for a in child.iter(q(TEI, "anchor"))
-                        if a.get("type") == "page-label"
-                    )
-                    + f"#bm({min(level, 6)}, {sstr(text)});"
-                    # In its own script's font and direction, as a heading in a pair is.
-                    + f"#{'he' if is_rtl(clang) else 'en'}[#heading(level: {min(level, 6)})[{esc(text)}]]\n",
-                    {level: text},
-                )
+            parent = child.getparent()
+            heads = (
+                parent.findall(q(TEI, "head"))
+                if parent is not None and etree.QName(parent).localname == "div"
+                else [child]
             )
+            if child is not heads[0]:
+                # A division's second head is set with its first (below), as reledmac.xslt
+                # sets it; it reads only the first two.
+                return
+            level = head_level(child)
+            text = "".join(child.itertext()).strip()
+            src = "".join(
+                f"#anchor-label({sstr(a.get('n', ''))});"
+                for a in child.iter(q(TEI, "anchor"))
+                if a.get("type") == "page-label"
+            )
+            alt = heads[1] if len(heads) > 1 else None
+            alt_text = "".join(alt.itertext()).strip() if alt is not None else ""
+            src += f"#bm({min(level, 6)}, {sstr(self.bookmark(text, alt_text))});"
+            # In its own script's font and direction, as a heading in a pair is.
+            src += f"#{'he' if is_rtl(clang) else 'en'}[#heading(level: {min(level, 6)})[{esc(text)}]]"
+            if alt is not None:
+                # The same division titled again, in the other language: the translated
+                # title, set under the first (styles.heading_translation).
+                alang = alt.get(q(XML, "lang"), clang)
+                src += (
+                    f"#{'he' if is_rtl(alang) else 'en'}"
+                    f'[#sidehead("T", {min(level, 6)}, [{esc(alt_text)}])]'
+                )
+            heads_meta = {level: text}
+            if alt is not None:
+                heads_meta["section-alt"] = alt_text
+            self.units.append(Unit("head", src + "\n", heads_meta))
         elif tag.namespace == TEI and name == "front":
             self.walk_front(child, clang)
         elif tag.namespace == TEI and name in ("teiHeader", "standOff"):
@@ -965,6 +983,21 @@ SKIP = f"{{{P}}}osd-skip"  # on a rubric: the label past the scope it announces
 SKIP_TARGET = f"{{{P}}}osd-skip-target"  # on an endConditional: that label
 BLOCKS = {"p", "ab", "l", "lg", "div", "head"}
 RUBRIC_TYPES = ("instruction", "description")
+
+
+def head_level(head) -> int:
+    """A heading's level: the compiler's p:heading-level, or else, as reledmac.xslt counts
+    it, one more than the headed divisions around its own (at most 4)."""
+    given = head.get(q(P, "heading-level"))
+    if given:
+        return int(given)
+    div = head.getparent()
+    outer = [
+        a
+        for a in (div.iterancestors() if div is not None else [])
+        if etree.QName(a).localname == "div" and a.find(q(TEI, "head")) is not None
+    ]
+    return min(len(outer) + 1, 4)
 
 
 def bookmarks_of(src: str) -> str:

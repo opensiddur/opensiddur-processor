@@ -364,7 +364,12 @@ def build_book(
     lookahead: int = 300,
 ) -> dict:
     """Build, then build again while page references point at labels whose pages a window
-    could not see, or whose pages moved: each pass feeds the last one's map of the book."""
+    could not see, or whose pages moved: each pass feeds the last one's map of the book.
+
+    A window is set with up to ``lookahead`` blocks after it, for a cut when no block in the
+    window starts a page; never more than the window itself, so that a small window cuts."""
+    if window:
+        lookahead = min(lookahead, window)
     front = list(cfg.get("front") or [])
     matter = {
         k: cfg.get(k) for k in ("dist_notice", "back_notice", "colophon", "endnotes")

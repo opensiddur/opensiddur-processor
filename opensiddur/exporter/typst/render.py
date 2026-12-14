@@ -24,8 +24,10 @@ from opensiddur.exporter.typst.build import build_book, typst_command, warn
 from opensiddur.exporter.typst.config import book_matter, layout_config
 from opensiddur.exporter.typst.emit import convert
 
-#: The Typst release the engine is written and tested against.
-TYPST_VERSION = "0.15.1"
+#: The Typst release the engine is written and tested against. Pinned in one place,
+#: ``typst-version.txt``, which ``install-typst.sh`` reads too; the "Next Typst release"
+#: workflow runs the engine's tests on a newer release before the pin moves.
+TYPST_VERSION = (Path(__file__).parent / "typst-version.txt").read_text().strip()
 
 
 def typst_version() -> str | None:

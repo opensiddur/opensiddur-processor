@@ -160,5 +160,77 @@ class TestHeadingSources(EngineTestCase):
                     self.assertEqual(" ".join(line_words), title)
 
 
+_TWO_HEADS = document(
+    "<tei:div><tei:head>Firsthead</tei:head><tei:head>Secondhead</tei:head>"
+    f"<tei:p>{words_text('w', 60)}</tei:p></tei:div>"
+)
+_NESTED = document(
+    f"<tei:div><tei:head>Outerhead</tei:head><tei:p>{words_text('a', 30)}</tei:p>"
+    f"<tei:div><tei:head>Innerhead</tei:head><tei:p>{words_text('w', 60)}</tei:p>"
+    "</tei:div></tei:div>"
+)
+
+
+def _clean(text: str) -> str:
+    return text.replace("\u200e", "").rstrip(".")
+
+
+class TestHeadingsInOneText(EngineTestCase):
+    def test_a_second_head_is_the_translated_title_under_the_first(self):
+        for engine in self.engines():
+            with self.subTest(engine=engine):
+                words = self.render(
+                    _TWO_HEADS, {"table_of_contents": {"enabled": True}}, engine
+                )
+                body = max(w.page for w in words if w.text == "w0")
+                # The heading, not the running head that repeats it.
+                first = max(
+                    (w for w in words if w.page == body and w.text == "Firsthead"),
+                    key=lambda w: w.height,
+                )
+                second = next(
+                    w
+                    for w in words
+                    if w.page == body and w.text == "Secondhead" and w.y1 > first.y1
+                )
+                w0 = next(w for w in words if w.text == "w0")
+                self.assertLess(first.y1, second.y1)
+                self.assertLess(second.y1, w0.y1)
+                self.assertLess(second.height, first.height * 0.8)
+                # One entry in the contents, naming the section in both languages.
+                toc = [
+                    w
+                    for w in words
+                    if w.page < body and _clean(w.text) in ("Firsthead", "Secondhead")
+                ]
+                self.assertEqual(
+                    [_clean(w.text) for w in toc], ["Firsthead", "Secondhead"]
+                )
+                self.assertAlmostEqual(toc[0].y1, toc[1].y1, delta=1)
+
+    def test_a_nested_division_without_a_level_is_a_level_down(self):
+        for engine in self.engines():
+            with self.subTest(engine=engine):
+                words = self.render(
+                    _NESTED, {"table_of_contents": {"enabled": True}}, engine
+                )
+                body = max(w.page for w in words if w.text == "w0")
+                outer = max(
+                    (w for w in words if w.page == body and w.text == "Outerhead"),
+                    key=lambda w: w.height,
+                )
+                inner = max(
+                    (w for w in words if w.page == body and w.text == "Innerhead"),
+                    key=lambda w: w.height,
+                )
+                self.assertLess(inner.height, outer.height * 0.95)
+                toc = {
+                    _clean(w.text): w
+                    for w in words
+                    if w.page < body and _clean(w.text) in ("Outerhead", "Innerhead")
+                }
+                self.assertGreater(toc["Innerhead"].x0, toc["Outerhead"].x0 + 5)
+
+
 if __name__ == "__main__":
     unittest.main()
