@@ -24,10 +24,10 @@
 
 // fonts.<script>: the face chain, and the first face's normal_size (a face's own normal
 // size scales it as LuaLaTeX does: \\normalsize text in it is set at normal_size points,
-// so every size is multiplied by normal_size / 10.95). Typst takes one size
+// so every size is multiplied by normal_size / the class's normal size). Typst takes one size
 // for a whole fallback chain, so the fallbacks cannot each get their own.
 #let chain(key, d) = { let c = get(key + "_fonts", none); if c == none { d } else { c.map(e => e.at(0)) } }
-#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / 10.95 } }
+#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / (get("base_size", 10.91) * 72.27 / 72) } }
 #let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
 #let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
 #let sans = ("FreeSans", "DejaVu Sans", "Liberation Sans")
@@ -52,7 +52,9 @@
 #let text-args(s) = {
   let a = (:)
   if "font" in s { a.insert("font", s.font + latin + hebrew) }
-  if "size_em" in s { a.insert("size", s.size_em * 1em) } else if "size_pt" in s { a.insert("size", s.size_pt * 1pt) }
+  if "size_pt" in s { a.insert("size", s.size_pt * 1pt) }
+  else if "font_normal_pt" in s { a.insert("size", s.at("size_em", default: 1) * s.font_normal_pt * 1pt) }
+  else if "size_em" in s { a.insert("size", s.size_em * 1em) }
   if "weight" in s { a.insert("weight", s.weight) }
   if "style" in s { a.insert("style", s.style) }
   a
@@ -348,6 +350,8 @@
 #let colw = { let c = get("column_width", "43%"); if type(c) == str { float(c.trim("%")) * 1% } else { c } }
 // parallel.layout: interleaved — each translation block after its block, smaller and
 // indented on both sides, numbered in one series in one margin (primary only by default).
+// parallel.interleaved.translation_size: a named size is relative to the body's size.
+#let il-size = { let s = get("il_size", (em: 0.913)); if "pt" in s { s.pt * 1pt } else { s.em * 1em } }
 #let interleave(l, r) = {
   let num = if ln-pass == "L" { ln-record-s } else { none }
   let both = get("il_line_numbers", "primary") == "both"
@@ -357,7 +361,7 @@
   { set par.line(numbering: num, number-margin: left); l }
   v(get("il_spacing_em", 0.25) * 1em)
   { set par.line(numbering: if both { num } else { none }, number-margin: left)
-    set text(size: 0.913em)
+    set text(size: il-size)
     pad(left: ind, right: ind, r) }
 }
 #let pair-cols(l, r) = context {
@@ -365,7 +369,10 @@
   // As the LuaLaTeX output sets them: the primary text in the left column, the parallel
   // text in the right, whatever the book's direction (the grid is laid out left to right).
   set text(dir: ltr)
-  grid(columns: (w, 1fr, w), [#col("L", l)], [], [#col("R", r)])
+  // parallel.column_position: the width the columns leave is shared out as reledpar
+  // shares it (measured): left 0 : 2/3 : 1/3, center 1/4 : 1/2 : 1/4, right 1/3 : 2/3 : 0.
+  let (a, c) = (left: (0fr, 1fr), center: (1fr, 1fr), right: (1fr, 0fr)).at(get("column_position", "center"))
+  grid(columns: (a, w, 2fr, w, c), [], [#col("L", l)], [], [#col("R", r)], [])
 }
 // Rubrics ending a pair, set as a row of their own that stays with the next block.
 // The interleaved layout, block by block: a primary block, then a translation block.
@@ -375,7 +382,7 @@
   let ind = get("il_indent_em", 1) * base
   // Set off from its original above, and from the next block below as paragraphs are.
   block(above: leading + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
-    { set text(size: 0.913em); pad(left: ind, right: ind, body) })
+    { set text(size: il-size); pad(left: ind, right: ind, body) })
 }
 #let pair(l, r) = if get("layout", "pairs") == "interleaved" { interleave(l, r) } else { pair-cols(l, r) }
 #let pair-sticky(l, r) = block(sticky: true, pair(l, r))
@@ -549,7 +556,10 @@
 // A link to the scan of a page (typography.markers.scan_links): an arrow in the line, or
 // out in the margin beside it. In the margin it goes to the page's outer side, or for a
 // column of a pair to that column's outer side, past its line numbers.
-#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, styled("scan_link", "↗")))
+#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, styled("scan_link", get("scan_link_symbol", "↗"))))
+// typography.markers.skip_link: after the rubric that announces an undecided passage, a
+// link past it (to the label after its closing marker), in the Latin family.
+#let skiplink(l) = [#h(0.25em, weak: false)#box(ref-link(l, text(font: ("FreeSerif",) + latin, dir: ltr, get("skip_link_symbol", "↓"))))]
 #let scan-link(url, side) = {
   let how = get("scan_links", "inline")
   if how == "none" { return }

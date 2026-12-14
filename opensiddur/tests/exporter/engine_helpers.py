@@ -96,6 +96,68 @@ def pdf_words(pdf: Path) -> list[Word]:
     return words
 
 
+@dataclass(frozen=True)
+class Link:
+    """A link annotation: its page (from 1) and box in points (from the top, as pdftotext
+    measures), and where it goes: a URI, or the page (from 1) and height of a destination
+    inside the document."""
+
+    page: int
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+    uri: str | None = None
+    dest_page: int | None = None
+    dest_y: float | None = None
+
+
+def pdf_links(pdf: Path) -> list[Link]:
+    """Every link annotation in the PDF."""
+    from pypdf import PdfReader
+    from pypdf.generic import Destination
+
+    reader = PdfReader(str(pdf))
+    named = reader.named_destinations
+
+    def resolve(d):
+        if isinstance(d, (str, bytes)) or hasattr(d, "decode"):
+            d = named.get(str(d))
+        if isinstance(d, Destination):
+            n = reader.get_destination_page_number(d) + 1
+            top = d.top if d.top is not None else None
+            h = float(reader.pages[n - 1].mediabox.height)
+            return n, (h - float(top)) if top is not None else None
+        if isinstance(d, list) and d:
+            n = reader.get_page_number(d[0].get_object()) + 1
+            h = float(reader.pages[n - 1].mediabox.height)
+            top = d[3] if len(d) > 3 and str(d[1]) == "/XYZ" else None
+            return n, (h - float(top)) if top is not None else None
+        return None, None
+
+    links = []
+    for n, page in enumerate(reader.pages, 1):
+        h = float(page.mediabox.height)
+        for ref in page.get("/Annots") or []:
+            a = ref.get_object()
+            if a.get("/Subtype") != "/Link":
+                continue
+            x0, y0, x1, y1 = (float(v) for v in a["/Rect"])
+            action = a.get("/A")
+            uri = dest_page = dest_y = None
+            if action is not None and action.get("/S") == "/URI":
+                uri = str(action["/URI"])
+            else:
+                d = action.get("/D") if action is not None else a.get("/Dest")
+                dest_page, dest_y = resolve(d)
+            links.append(
+                Link(
+                    n, x0, h - max(y0, y1), x1, h - min(y0, y1), uri, dest_page, dest_y
+                )
+            )
+    return links
+
+
 def baseline_gaps(words: list[Word], prefix: str) -> list[float]:
     """The distances between successive lines of the words starting with ``prefix`` on
     their first page, measured between the bottoms of their boxes."""
@@ -126,9 +188,10 @@ class EngineTestCase(unittest.TestCase):
         typography: dict | None,
         engine: str,
         settings: dict | None = None,
-    ) -> list[Word]:
+        links: bool = False,
+    ) -> list[Word] | tuple[list[Word], list[Link]]:
         """Typeset ``xml`` (a whole compiled document) with ``engine`` under ``typography``,
-        and return its words."""
+        and return its words (and, with ``links``, its link annotations)."""
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "in.xml").write_text(xml, encoding="utf-8")
@@ -150,4 +213,6 @@ class EngineTestCase(unittest.TestCase):
                     project_directory=work,
                 )
             self.assertTrue(ok, f"{engine} could not typeset the document")
+            if links:
+                return pdf_words(work / "out.pdf"), pdf_links(work / "out.pdf")
             return pdf_words(work / "out.pdf")

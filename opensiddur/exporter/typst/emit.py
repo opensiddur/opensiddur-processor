@@ -3,8 +3,7 @@
 Turns compiled linear XML (``python -m opensiddur.exporter.compiler``) into a sequence of
 Typst *units*: a heading, a full-width block or an aligned pair. ``build.py`` writes the units
 into one document or into windows, and ``osd.typ`` lays them out. It covers what the humash,
-the siddurs and the haggadot use; what it does not do yet is listed by
-``config.unsupported_settings``.
+the siddurs and the haggadot use, under every typography setting.
 """
 
 from __future__ import annotations
@@ -204,7 +203,17 @@ class Emitter:
                     parent = el.getparent()
                     pname = etree.QName(parent).localname if parent is not None else ""
                     body = self.inline(el, lang)
-                    if pname not in INLINE_PARENTS:
+                    if el.get(SKIP):
+                        # The link past the scope it announces, on the rubric's own line.
+                        body += f"#skiplink({sstr(el.get(SKIP))});"
+                    # A rubric announcing a passage of whole blocks (its scope opener
+                    # stands between blocks) is set on lines of its own, as reledmac.xslt
+                    # sets it (OSInstructionBlock).
+                    between_blocks = pname == "conditional" and not parent.xpath(
+                        "ancestor::tei:p or ancestor::tei:l or ancestor::tei:ab",
+                        namespaces={"tei": TEI},
+                    )
+                    if pname not in INLINE_PARENTS or between_blocks:
                         # A rubric on lines of its own stays with what it introduces, and is
                         # set in its own direction (the block's direction is set outside it).
                         d = "rtl" if is_rtl(lang) else "ltr"
@@ -348,7 +357,10 @@ class Emitter:
                 return (lead + " " if lead else "") + "#condopen();"
             if name == "endConditional":
                 kind = el.get(CLOSE, "bracket")
-                return {"none": "", "rule": "#condrule();"}.get(kind, "#condclose();")
+                src = {"none": "", "rule": "#condrule();"}.get(kind, "#condclose();")
+                if el.get(SKIP_TARGET):
+                    src += f"#anchor-label({sstr(el.get(SKIP_TARGET))});"
+                return src
             if name in ("any", "all", "none", "one"):
                 return ""
             return self.inline(el, lang)
@@ -949,6 +961,8 @@ TITLE_BLOCKS = {
 HOISTED = f"{{{P}}}osd-hoisted"
 OPEN = f"{{{P}}}osd-open"
 CLOSE = f"{{{P}}}osd-close"
+SKIP = f"{{{P}}}osd-skip"  # on a rubric: the label past the scope it announces
+SKIP_TARGET = f"{{{P}}}osd-skip-target"  # on an endConditional: that label
 BLOCKS = {"p", "ab", "l", "lg", "div", "head"}
 RUBRIC_TYPES = ("instruction", "description")
 
@@ -959,12 +973,18 @@ def bookmarks_of(src: str) -> str:
     return m.group(0) if m else ""
 
 
-def classify_conditionals(root, block_style: str = "rule") -> None:
+def classify_conditionals(
+    root, block_style: str = "rule", skip_link: bool = False
+) -> None:
     """Decide each undecided scope's markers as reledmac.xslt does (j:conditional and
     end-conditional-marker): a silent scope (no rubric, not marked) none; a scope inside
     running text, or governing no block, brackets, unless it is announced by its rubric
     outside a paragraph; around blocks a rule (typography.markers.conditional.block), with
-    no opening rule where a rubric announces it."""
+    no opening rule where a rubric announces it.
+
+    With ``skip_link`` (typography.markers.skip_link), the rubric that announces a scope
+    whose markers are set (its own last rubric, or the rubric it opens with) links past
+    the scope, as reledmac.xslt's f:skips and f:skipped-scope decide."""
     order = {}
     blocks = []
     for i, el in enumerate(root.iter()):
@@ -1037,6 +1057,16 @@ def classify_conditionals(root, block_style: str = "rule") -> None:
         start.set(OPEN, o)
         if end is not None:
             end.set(CLOSE, c)
+        if (
+            skip_link
+            and (notes or opens_rubric)
+            and not silent
+            and end is not None
+            and start.get(q(P, "separator")) != "true"
+        ):
+            label = f"oscskip-{cid}"
+            (notes[-1] if notes else first).set(SKIP, label)
+            end.set(SKIP_TARGET, label)
 
 
 def instructions(el) -> list:
@@ -1135,13 +1165,15 @@ def convert(
     conditional_block: str = "rule",
     note_placement: str = "footnote",
     sources: dict | None = None,
+    skip_link: bool = False,
+    scan_links: bool = False,
 ) -> tuple[list[Unit], dict]:
     root = etree.parse(path).getroot()
     # As every output stage does first: page references become labels, and so on. A tree
     # whose references are labels already (the stylesheet tests write them) is left as it is.
     if not root.xpath("//tei:anchor[@type='page-label']", namespaces={"tei": TEI}):
-        prepare_compiled_tree(root)
-    classify_conditionals(root, conditional_block)
+        prepare_compiled_tree(root, scan_links=scan_links)
+    classify_conditionals(root, conditional_block, skip_link)
     em = Emitter()
     em.interleaved = layout == "interleaved"
     em.facing = layout == "pages"

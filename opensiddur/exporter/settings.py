@@ -233,8 +233,8 @@ class PrintSettings(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     #: Which typesetter makes the PDF: `latex`, LuaLaTeX with reledmac and reledpar; or
-    #: `typst`, a second backend that does not yet do everything LuaLaTeX does (a setting it
-    #: cannot honour is reported as a warning, and the book is built without it).
+    #: `typst`, a second backend, for now a backup; it honours the same typography settings,
+    #: though its pages are not LuaLaTeX's page for page.
     engine: Literal["latex", "typst"] = "latex"
     typst: TypstSettings = Field(default_factory=TypstSettings)
 

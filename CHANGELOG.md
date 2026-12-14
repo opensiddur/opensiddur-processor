@@ -10,14 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Typst as a second PDF engine.** `print.engine: typst` in a settings file (or `--engine
   typst` on the PDF stage) typesets the PDF with Typst instead of LuaLaTeX, which stays the
-  default (#86). A backup backend for now: a typography setting it does not honour is reported
-  as a warning and the book is built without it. A long book is set in windows of
+  default (#86). A backup backend for now: it honours every typography setting, though its
+  pages are not LuaLaTeX's page for page. A long book is set in windows of
   `print.typst.window` blocks, so the Hebrew humash builds in about 70 s at about 420 MB per
   Typst run. `opensiddur/exporter/typst/install-typst.sh` installs Typst 0.15.1; the release
-  and test workflows run it. It honours the page geometry, every `typography.styles` role,
-  line spacing, paragraph indent and alignment, note anchors and the verse, chapter, section
-  and conditional markers; tests in `test_engine_*.py` check the flow of text and each of
-  these settings in both engines.
+  and test workflows run it. Tests in `test_engine_*.py` check the flow of text and each
+  typography setting in both engines (page geometry, styles, fonts, paragraphs, notes and
+  endnotes, line numbers, lists, headings/instructions/bookmarks `from`, column position,
+  the interleaved translation, markers, scan and skip links).
 - **Electronic books in parts.** `electronic.layout: parts` stores a book's text compressed,
   in parts of about 5,000 elements, and builds only the parts around the reader's place, at
   most three at a time. The expanded siddur opens with 17,838 DOM nodes in Chromium instead of

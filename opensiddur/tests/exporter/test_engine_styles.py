@@ -99,6 +99,33 @@ class TestHighlightStyle(EngineTestCase):
                 )
 
 
+class TestStyleFontFamily(EngineTestCase):
+    def test_a_role_set_in_a_family_takes_its_normal_size(self):
+        # A family's own normal_size: normal-size text in its face is set at that size.
+        for engine in self.engines():
+            for normal, ratio in ((10.95, 1.0), (16.4, 16.4 / 10.95)):
+                with self.subTest(engine=engine, normal_size=normal):
+                    words = self.render(
+                        _HIGHLIGHTED,
+                        {
+                            "fonts": {
+                                "display": [
+                                    {"name": "Linux Libertine O", "normal_size": normal}
+                                ]
+                            },
+                            "styles": {
+                                "highlight_large": {"font": "display", "size": "normal"}
+                            },
+                        },
+                        engine,
+                    )
+                    self.assertAlmostEqual(
+                        _one(words, "Bigword").height / _body_height(words),
+                        ratio,
+                        delta=0.06,
+                    )
+
+
 class TestVerseAndChapterNumbers(EngineTestCase):
     def test_hidden_numbers_print_nothing(self):
         for engine in self.engines():
