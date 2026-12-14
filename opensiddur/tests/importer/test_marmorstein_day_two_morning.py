@@ -23,6 +23,14 @@ class TestMorningConditional(unittest.TestCase):
         node = conditional(etree.Element(T + "div"), "rite", "not_german")
         self.assertEqual(etree.QName(node[0]).localname, "none")
 
+    def test_gender_is_a_symbol_of_the_person(self):
+        node = conditional(etree.Element(T + "div"), "person", "female")
+        fs = node[0][0]
+        self.assertEqual(fs.get("type"), "opensiddur:person")
+        self.assertEqual(fs[0].get("name"), "gender")
+        self.assertEqual(etree.QName(fs[0][0]).localname, "symbol")
+        self.assertEqual(fs[0][0].get("value"), "female")
+
 
 if __name__ == "__main__":
     unittest.main()
