@@ -963,6 +963,66 @@ def translation_scopes(built, readings, project_directory):
             )
 
 
+def _text_identities(root):
+    return {
+        node.get("corresp")
+        for node in root.iter()
+        if (node.get("corresp") or "").startswith("urn:x-opensiddur:text:")
+    }
+
+
+def witness_providers(built, readings, project_directory):
+    """A source witness provides only identities no other file of its project does.
+
+    In each project, two source witnesses may not provide one text identity, nor
+    may a source witness provide one that another module or committed file
+    provides; and an English source witness may not translate an identity the
+    volume provides only in Hebrew. (A source witness of a text printed twice
+    maps its second printing to its own quotation URN.)
+    """
+    witnesses = frozenset(
+        readings.get("module_conventions", {}).get("source_witness", [])
+    )
+    if not witnesses:
+        return
+    paths = {path.resolve() for path, _ in built.values()}
+    owners, others = {}, {}
+    for lang, project in PROJECTS.items():
+        owners[lang], others[lang] = {}, {}
+        for key, (_, root) in sorted(built.items()):
+            if not key.startswith(project + "/"):
+                continue
+            if key.split("/", 1)[1].removesuffix(".xml") not in witnesses:
+                others[lang][key] = _text_identities(root)
+                continue
+            for urn in _text_identities(root):
+                if urn in owners[lang]:
+                    raise ValueError(
+                        f"Two source witnesses provide {urn}: "
+                        f"{owners[lang][urn]} and {key}"
+                    )
+                owners[lang][urn] = key
+        directory = project_directory / project
+        for path in sorted(directory.glob("*.xml")) if directory.is_dir() else []:
+            if path.resolve() not in paths:
+                others[lang][f"{project}/{path.name}"] = _text_identities(
+                    etree.parse(str(path))
+                )
+    for lang in PROJECTS:
+        for key, urns in others[lang].items():
+            for urn in sorted(urns & owners[lang].keys()):
+                raise ValueError(
+                    f"{owners[lang][urn]} provides {urn}, which {key} provides"
+                )
+    hebrew_only = set().union(set(), *others["he"].values()) - set().union(
+        set(), *others["en"].values()
+    )
+    for urn in sorted(hebrew_only & owners["en"].keys()):
+        raise ValueError(
+            f"{owners['en'][urn]} translates {urn}, which the volume prints only in Hebrew"
+        )
+
+
 def load_readings(source):
     """The volume's readings.json: its units, corrections and module conventions."""
     return json.loads((source / "readings.json").read_text(encoding="utf-8"))
@@ -1089,6 +1149,7 @@ def documents(source, project_directory):
         ),
     )
     translation_scopes(built, readings, project_directory)
+    witness_providers(built, readings, project_directory)
     generated = list(built.values())
     # Canonical words are corrected as on day one: bound to a wording and its
     # attesting callers.

@@ -1355,5 +1355,59 @@ class TranslationScopeTests(unittest.TestCase):
             )
 
 
+class WitnessProviderTests(unittest.TestCase):
+    """A source witness provides only identities no other file of its project does."""
+
+    def build(self, units_, committed=()):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        readings = {
+            "units": units_,
+            "module_conventions": {"source_witness": [u["stem"] for u in units_]},
+        }
+        (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
+        projects = Path(directory.name) / "projects"
+        for lang, stem, root in committed:
+            path = projects / PROJECTS[lang] / f"{stem}.xml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(etree.tostring(root))
+        return documents(source, projects)
+
+    def witness(self, stem, name, *, lang="he", urn=URN):
+        return dict(
+            unit(part(1, name, "אב" if lang == "he" else "Ab"), lang=lang),
+            stem=stem,
+            urn=f"{urn}_{stem}",
+        )
+
+    def provider(self, corresp):
+        tei = NS["t"]
+        root = etree.Element(f"{{{tei}}}TEI", nsmap={"tei": tei})
+        etree.SubElement(root, f"{{{tei}}}milestone", unit="verse", corresp=corresp)
+        return root
+
+    def test_distinct_witnesses_build(self):
+        self.assertEqual(
+            len(self.build([self.witness("first", "a"), self.witness("second", "b")])),
+            2,
+        )
+
+    def test_two_witnesses_cannot_provide_one_identity(self):
+        with self.assertRaisesRegex(ValueError, "Two source witnesses provide"):
+            self.build([self.witness("first", "a"), self.witness("second", "a")])
+
+    def test_a_witness_cannot_provide_what_another_file_provides(self):
+        committed = [("he", "older", self.provider(URN + "/a"))]
+        with self.assertRaisesRegex(ValueError, "which .*older.xml provides"):
+            self.build([self.witness("first", "a")], committed)
+
+    def test_english_cannot_translate_what_the_volume_prints_only_in_hebrew(self):
+        committed = [("he", "older", self.provider(URN + "/a"))]
+        with self.assertRaisesRegex(ValueError, "prints only in Hebrew"):
+            self.build([self.witness("first", "a", lang="en")], committed)
+
+
 if __name__ == "__main__":
     unittest.main()

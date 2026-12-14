@@ -257,7 +257,12 @@ retired `pesuqei` and `pesuqei_close` stages' recipes (each batch's
 `history.pesuqei_s46_s63` and `history.pesuqei_close_s64_s81`; their spines are the
 `assembly` stage's.
 
-Two lists of `readings.json` keep what those stages enforced:
+What those stages enforced is kept in `modules`. Every source witness provides only
+text identities no other file of its project provides: two source witnesses may not
+provide one, nor may a source witness provide one another module or committed file
+provides, and an English source witness may not translate one the volume prints only
+in Hebrew (`witness_providers`). Two lists of `readings.json` add the verses those
+stages singled out (`translation_scopes`):
 
 - `translation_guards`: verses the book prints a second time in Hebrew only (the
   ends of Psalms 91 and 150). Each has exactly one English provider among the
@@ -269,4 +274,5 @@ Two lists of `readings.json` keep what those stages enforced:
 
 No other committed English file of the volume may provide a verse on either list.
 The parallel profiles must select only this volume's translator, so that these gaps
-are not filled from another edition.
+are not filled from another edition. The checks that tied each stage's order to its
+spines went with the spines to the `assembly` stage.
