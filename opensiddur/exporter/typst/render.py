@@ -82,10 +82,13 @@ def export_to_pdf(
     t0 = time.time()
     print(f"Converting {input_file} to Typst...", file=sys.stderr)
     cfg = layout_config(typography)
-    units, meta = convert(str(input_file), cfg["layout"], cfg["cond_block"])
+    units, meta = convert(
+        str(input_file), cfg["layout"], cfg["cond_block"], cfg["note_placement"]
+    )
     cfg = {
         "title": meta["title"],
         "front": meta["front"],
+        "endnotes": meta["endnotes"],
         **cfg,
         **book_matter(
             settings.distribution, settings_file, input_file, project_directory

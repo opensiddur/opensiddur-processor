@@ -174,6 +174,39 @@
 #let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { styled("line_number", str(n)) }]
 #let ln-native(n) = if ln-shown(n) { styled("line_number", str(n)) }
 
+// typography.notes.mark: the series a note's mark is drawn from. The symbols are the
+// traditional six, doubled, tripled... past the sixth, as the stylesheet sets them.
+#let note-symbols = ("∗", "†", "‡", "§", "‖", "¶")
+#let note-numbering = {
+  let m = get("note_mark_series", "numeric")
+  if m == "alpha" { "a" } else if m == "roman" { "i" }
+  else if m == "symbol" { n => note-symbols.at(calc.rem(n - 1, 6)) * (calc.quo(n - 1, 6) + 1) }
+  else { "1" }
+}
+// typography.notes.anchor: the mark in the text. interlinear: raised above the line and
+// taking no width, so the text it marks is not respaced; superscript; inline, on the
+// baseline at the mark's own size. In styles.note_mark, in a sans face unless it names a
+// font.
+#let anchor-mark(body) = {
+  let m = en-i(text(font: sans + latin, styled("note_mark", body)))
+  let how = get("note_anchor", "interlinear")
+  // A word joiner keeps the mark on its word's line: a break may otherwise fall before it.
+  if how == "interlinear" { sym.wj + box(width: 0pt, place(center + bottom, dy: -0.75em, m)) }
+  else if how == "superscript" { sym.wj + text(baseline: -0.35em, m) }
+  else { sym.wj + m }
+}
+// notes.placement: endnote. The mark in the text, numbered by the converter; the notes are
+// printed after the text (endnotes), before the metadata appendix.
+#let endmark(n) = anchor-mark(numbering(note-numbering, n))
+#let endnotes-head() = block(above: 1.4em, below: 0.7em, en-i(text(weight: "bold", size: named-size("x-large", 14.4 / 10.95), "Notes")))
+#let endnote(n, is-rtl, body) = block(width: 100%, above: 0.5em, below: 0.5em, {
+  set text(size: named-size("small", 10 / 10.95))
+  set par(first-line-indent: 0pt)
+  let mark = en-i(text(font: sans + latin, styled("note_mark", numbering(note-numbering, n))))
+  if is-rtl { align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl); mark + h(0.3em) + styled("note", body) }) }
+  else { align(left, { set text(font: latin + hebrew, lang: "en", dir: ltr); mark + h(0.3em) + styled("note", body) }) }
+})
+
 #let setup(body) = {
   set document(title: get("title", ""))
   let size = get("page_size", none)
@@ -229,15 +262,8 @@
   // typography.notes.anchor: the mark in the text. interlinear: raised above the line and
   // taking no width, so the text it marks is not respaced; superscript; inline, on the
   // baseline at the mark's own size. Set in a sans face, as editorial apparatus.
-  show footnote: it => {
-    // styles.note_mark, in a sans face unless it names a font.
-    let m = en-i(text(font: sans + latin, styled("note_mark", context counter(footnote).display(it.numbering))))
-    let how = get("note_anchor", "interlinear")
-    // A word joiner keeps the mark on its word's line: a break may otherwise fall before it.
-    if how == "interlinear" { sym.wj + box(width: 0pt, place(center + bottom, dy: -0.75em, m)) }
-    else if how == "superscript" { sym.wj + text(baseline: -0.35em, m) }
-    else { sym.wj + m }
-  }
+  set footnote(numbering: note-numbering)
+  show footnote: it => anchor-mark(context counter(footnote).display(it.numbering))
   set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
   show footnote.entry: set par.line(numbering: none)
   show footnote.entry: it => {

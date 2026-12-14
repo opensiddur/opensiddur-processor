@@ -334,7 +334,9 @@ def build_book(
     """Build, then build again while page references point at labels whose pages a window
     could not see, or whose pages moved: each pass feeds the last one's map of the book."""
     front = list(cfg.get("front") or [])
-    matter = {k: cfg.get(k) for k in ("dist_notice", "back_notice", "colophon")}
+    matter = {
+        k: cfg.get(k) for k in ("dist_notice", "back_notice", "colophon", "endnotes")
+    }
     cfg = {k: v for k, v in cfg.items() if k not in ("front", *matter)}
     if matter["dist_notice"]:
         # On the verso of the first title page; a book with none has it first.
@@ -360,10 +362,11 @@ def build_book(
         r = build(units, cfg, work, output, window, lookahead)
         passes += 1
     r["passes"] = passes
-    if matter["colophon"] or matter["back_notice"]:
+    if matter["colophon"] or matter["back_notice"] or matter["endnotes"]:
         add_back(matter, cfg, work, output)
     if front or cfg.get("toc_enabled"):
-        add_front(front, r["toc"], {**cfg, **matter}, work, output)
+        shown = {k: v for k, v in matter.items() if k != "endnotes"}
+        add_front(front, r["toc"], {**cfg, **shown}, work, output)
         r["pages"] = len(PdfReader(output).pages)
     return r
 
@@ -374,9 +377,23 @@ def add_back(matter: dict, cfg: dict, work: Path, output: str) -> None:
     body = PdfReader(output)
     n = len(body.pages)
     doc = work / "back.typ"
-    doc.write_text(
-        '#import "osd.typ": *\n#show: setup\n#backmatter()\n', encoding="utf-8"
+    # Endnotes (notes.placement: endnote) first, as the stylesheet prints them: their
+    # sources are Typst markup, so they are written into the document, not the settings.
+    notes = matter.get("endnotes") or []
+    endnotes = (
+        "#endnotes-head()\n"
+        + "".join(
+            f"#endnote({n}, {'true' if rtl else 'false'})[{src}]\n"
+            for n, rtl, src in notes
+        )
+        if notes
+        else ""
     )
+    doc.write_text(
+        '#import "osd.typ": *\n#show: setup\n' + endnotes + "#backmatter()\n",
+        encoding="utf-8",
+    )
+    matter = {k: v for k, v in matter.items() if k != "endnotes"}
     bcfg = json.dumps({**cfg, **matter, "header": {}}, ensure_ascii=False)
     root = ["--root", str(work)]
     run(

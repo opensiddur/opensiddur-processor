@@ -127,6 +127,10 @@ class Emitter:
         self.in_pair = False
         self.pending = ""
         self.interleaved = False
+        # notes.placement: footnote, endnote (marks numbered here, the notes collected in
+        # `endnotes` as (serial, right-to-left, source) and set after the text) or none.
+        self.note_placement = "footnote"
+        self.endnotes: list[tuple[int, bool, str]] = []
 
     # ---- inline content -------------------------------------------------------------
     def inline(self, el, lang: str) -> str:
@@ -211,6 +215,15 @@ class Emitter:
                             # line, so it reads as one phrase beside what it governs.
                             body = f"#box[{body}]"
                     return f" #rubric[{body}]; "
+                if self.note_placement == "none":
+                    # Dropped, anchor and all.
+                    return ""
+                if self.note_placement == "endnote" and not any(
+                    etree.QName(a).localname == "titlePage" for a in el.iterancestors()
+                ):
+                    serial = len(self.endnotes) + 1
+                    self.endnotes.append((serial, is_rtl(lang), self.inline(el, lang)))
+                    return f"#endmark({serial});"
                 self.notes += 1
                 body = self.inline(el, lang)
                 if is_rtl(lang):
@@ -893,7 +906,10 @@ def sstr(v: str) -> str:
 
 
 def convert(
-    path: str, layout: str = "pairs", conditional_block: str = "rule"
+    path: str,
+    layout: str = "pairs",
+    conditional_block: str = "rule",
+    note_placement: str = "footnote",
 ) -> tuple[list[Unit], dict]:
     root = etree.parse(path).getroot()
     # As every output stage does first: page references become labels, and so on. A tree
@@ -903,10 +919,12 @@ def convert(
     classify_conditionals(root, conditional_block)
     em = Emitter()
     em.interleaved = layout == "interleaved"
+    em.note_placement = note_placement
     title = root.find(f".//{{{TEI}}}titleStmt/{{{TEI}}}title")
     body = root.find(f".//{{{TEI}}}text")
     em.walk(body, root.get(q(XML, "lang"), "he"))
     return em.units, {
         "title": "".join(title.itertext()).strip() if title is not None else "",
         "front": em.front,
+        "endnotes": em.endnotes,
     }
