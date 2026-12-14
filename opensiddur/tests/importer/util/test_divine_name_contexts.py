@@ -296,3 +296,76 @@ class TestEditionHatovReadings(unittest.TestCase):
                 )
                 self.assertEqual(marked, expected)
                 self.assertEqual("".join(root.itertext()), text)
+
+
+class TestEditionContextNames(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+
+        self.row = (
+            "en",
+            "A bounded",
+            "Watchkeeper",
+            "hears us.",
+            None,
+            True,
+            True,
+            False,
+            False,
+        )
+        self.patch = patch.object(
+            c, "EDITION_CONTEXT_NAMES", {"edition_one": (self.row,)}
+        )
+        self.patch.start()
+        c.compiled_contexts.cache_clear()
+
+    def tearDown(self):
+        self.patch.stop()
+        c.compiled_contexts.cache_clear()
+
+    def document(self, text, project="edition_one"):
+        return etree.fromstring(
+            f'<TEI xmlns="{T}" xmlns:j="{J}" '
+            'xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="en">'
+            '<teiHeader><fileDesc><publicationStmt><idno type="urn">'
+            f"urn:x-opensiddur:text:prayer:synthetic@{project}"
+            "</idno></publicationStmt></fileDesc></teiHeader>"
+            f"<text><body><p>{text}</p></body></text></TEI>"
+        )
+
+    def test_header_and_explicit_project_select_marking_and_audit(self):
+        for project in ("edition_one", "edition_two"):
+            with self.subTest(project=project):
+                root = self.document("A bounded Watchkeeper hears us.", project)
+                expected = 1 if project == "edition_one" else 0
+                self.assertEqual(expected, len(check(root)))
+                self.assertEqual(expected, mark_divine_names(root))
+                self.assertEqual(0, mark_divine_names(root))
+                self.assertEqual([], check(root))
+                self.assertEqual(
+                    "A bounded Watchkeeper hears us.",
+                    "".join(root.find(f"{{{T}}}text").itertext()),
+                )
+        detached = paragraph("A bounded Watchkeeper hears us.")
+        self.assertEqual(0, mark_divine_names(detached))
+        self.assertEqual(1, mark_divine_names(detached, project="edition_one"))
+
+    def test_nested_project_and_tail_ownership_do_not_leak(self):
+        root = self.document(
+            '<seg p:project="edition_two">A bounded Watchkeeper hears us.</seg>'
+        )
+        self.assertEqual([], check(root))
+        self.assertEqual(0, mark_divine_names(root))
+        root = self.document(
+            'A bounded <seg p:project="edition_two">Watch</seg>keeper hears us.'
+        )
+        self.assertEqual(0, mark_divine_names(root))
+        # An explicit fragment owner overrides inherited processing metadata,
+        # just as it does for edition-specific negative vocabulary rules.
+        self.assertEqual(1, mark_divine_names(root, project="edition_one"))
+
+    def test_explicit_negative_wins_over_edition_positive(self):
+        root = self.document("A bounded Watchkeeper hears us.")
+        exceptions = ["A bounded *Watchkeeper* hears us"]
+        self.assertEqual(0, mark_divine_names(root, exceptions=exceptions))
+        self.assertEqual([], check(root, exceptions=exceptions))

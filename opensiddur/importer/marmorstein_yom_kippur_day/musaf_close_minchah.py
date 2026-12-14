@@ -5,35 +5,34 @@ outputs; it does not require an approval status or hash-bound review receipt.
 """
 
 import argparse
-import json
 from copy import deepcopy
 from pathlib import Path
 
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
-from opensiddur.importer.scan.authoring import normalized_xml
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, PROJECTS, ROOT_URN
 from .continuation import (
+    append_service,
+    literal_speaker_captions,
+    load_documentary_recipe,
     rendered_sources,
     validate_batch_isolation,
+    validate_documentary_destinations,
     validate_documentary_recipe,
 )
 from .encoding import normalize_document_names
 from .musaf_continuation import (
-    check_service_provider,
     documentary_rows,
     documentary_views,
     service_document,
     source_witness,
 )
-from .musaf_opening import validate_destinations
 from .musaf_selichot import SERVICE_STEM as MUSAF_PREVIOUS_STEM
 from .musaf_selichot import SERVICE_URN as MUSAF_PREVIOUS_URN
 from .roundtrip import stage_cli, write_documents
-from .shacharit_close import NS, T
 
 BATCH = "batches/musaf_close_minchah_s486_s541"
 SERVICES = {
@@ -44,29 +43,11 @@ SERVICES = {
 
 def load_recipe(batch):
     """Read authoring data without consulting historical review records."""
-    recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
-    allowed = {
-        "status",
-        "scope",
-        "title",
-        "service_titles",
-        "units",
-        "order",
-        "corrections",
-        "draft_pending",
-        "draft_requirements",
-        "inputs",
-        "guidelines",
-        "source_model",
-        "source_span_ledger",
-        "identity_evidence",
-        "authoring_notes",
-    }
-    if set(recipe) - allowed:
-        raise ValueError(
-            "Unsupported Musaf/Minchah recipe fields: "
-            + ", ".join(sorted(set(recipe) - allowed))
-        )
+    recipe = load_documentary_recipe(
+        batch,
+        extra_fields={"service_titles", "draft_pending", "draft_requirements"},
+        label="Musaf/Minchah",
+    )
     titles = recipe.get("service_titles", {})
     if set(titles) != set(SERVICES) or any(
         set(title) != set(PROJECTS)
@@ -107,74 +88,11 @@ def service_recipe(recipe, phase):
     return selected
 
 
-def literal_speaker_captions(documents):
-    """Keep this batch's printed captions local rather than substitutable roles."""
-    for _, root in documents:
-        for note in root.xpath(
-            "//tei:note[@type='description'][@corresp]", namespaces=NS
-        ):
-            identities = [
-                identity
-                for identity in note.get("corresp").split()
-                if not identity.startswith("urn:x-opensiddur:instruction:role/")
-            ]
-            if identities:
-                note.set("corresp", " ".join(identities))
-            else:
-                note.attrib.pop("corresp")
-    return documents
-
-
-def append_service(root, lang, expected_root, target):
-    """Append one edition-qualified call, preserving existing words and scope."""
-    check_service_provider(root, lang, expected_root)
-    root = etree.fromstring(normalized_xml(deepcopy(root)).encode("utf-8"))
-    section = root.find(T + "text/" + T + "body/" + T + "div")
-    if section is None or section.get("corresp") != expected_root:
-        raise ValueError("Service append requires its exact structural provider")
-    destination = target + "@" + PROJECTS[lang]
-    calls = root.xpath(
-        ".//j:transclude[@target=$target]", namespaces=NS, target=destination
-    )
-    if calls:
-        if (
-            len(calls) != 1
-            or calls[0].getparent() is not section
-            or calls[0] is not section[-1]
-            or calls[0].get("type", "external") != "external"
-        ):
-            raise ValueError("Appended service must occur exactly once at the end")
-        return root
-    etree.SubElement(
-        section, "{" + NS["j"] + "}transclude", target=destination, type="external"
-    )
-    return root
-
-
 def validate_output_ownership(documents):
     """Check exact source/structural identities before overwriting any file."""
-    paths = [path for path, _ in documents]
-    if len(paths) != len(set(paths)):
-        raise ValueError("Duplicate Musaf/Minchah output path")
     structural = {stem: urn for urn, stem in SERVICES.values()}
     structural.update({MUSAF_PREVIOUS_STEM: MUSAF_PREVIOUS_URN, "index": ROOT_URN})
-    validate_destinations(
-        [(path, root) for path, root in documents if path.stem not in structural],
-        allow_apparatus=True,
-    )
-    for path, root in documents:
-        if path.stem not in structural:
-            continue
-        lang = next(
-            (lang for lang, project in PROJECTS.items() if project == path.parent.name),
-            None,
-        )
-        if lang is None:
-            raise ValueError("Unknown Musaf/Minchah destination project")
-        expected = structural[path.stem]
-        check_service_provider(root, lang, expected)
-        if path.exists():
-            check_service_provider(etree.parse(str(path)).getroot(), lang, expected)
+    validate_documentary_destinations(documents, structural, label="Musaf/Minchah")
 
 
 @stage_cli
@@ -203,10 +121,17 @@ def main(argv=None):
         validate_documentary_recipe(order, {**sources, **rows})
         for lang, project in PROJECTS.items():
             directory = args.project_directory / project
+            service_root = service_document(order, lang, service_urn=urn)
+            if phase == "minchah":
+                from .minchah_repetition import preserve_repetition
+
+                service_root = preserve_repetition(
+                    service_root, lang, args.source_root, args.project_directory
+                )
             documents.append(
                 (
                     directory / (stem + ".xml"),
-                    service_document(order, lang, service_urn=urn),
+                    service_root,
                 )
             )
             previous_stem, previous_urn = (

@@ -24,6 +24,8 @@ supplies a CC0 dedication; do not import its first-volume preface as source text
 Current authoritative state: `sources/marmorstein_yom_kippur_day/progress.json`
 and per-batch checklists; no historical plan grants acceptance.
 
+Current accepted coverage: scans 1–601 of 703. 102 remain; continue at scan 602.
+
 - [x] Create coordinated worktrees on feat/marmorstein-yom-kippur-day.
 - [x] Initialize processor submodules, own dependencies and compiled schema.
 - [x] Inventory all 703 scans with shared scan/Archive utilities.
@@ -48,6 +50,19 @@ and per-batch checklists; no historical plan grants acceptance.
   independent final Hebrew/parallel PDF and HTML review.
 
 - [x] Accept Musaf conclusion and Minḥah opening, scans486–541, with independent
+  final Hebrew/parallel PDF and HTML review.
+- [ ] Accept the Minḥah repetition and Selichot, scans542–601 (60 scans), ending
+  after the standard martyr excerpt and before scan602's alternative sequence.
+  Source collation, conditional scope, encoding and final presentation gates
+  remain open. Scans554–555 are Hebrew-only printed pages285–286; no English
+  counterpart is to be supplied from an earlier occurrence.
+  In the Metz route, retain the first מיכאל מימין reprise, then omit ובכן שרפים,
+  the complete אראלי הוד poem and its closing מיכאל reprise as one continuous
+  scope. Resume at ובכן לך תעלה קדשה. The user confirmed the endpoint so that
+  Metz does not repeat מיכאל twice consecutively; both occurrences remain in
+  the other route. Preserve the adjudication in this batch's source evidence.
+
+- [x] Accept Minḥah repetition and Selichot, scans542–601, with independent
   final Hebrew/parallel PDF and HTML review.
 
 For every batch, complete and record:
@@ -397,3 +412,43 @@ Hebrew PDF has 190 pages; the parallel PDF has 437 pages.
 Desktop/mobile HTML, true/false/undecided conditions and note/navigation
 interactions pass. Independent exact-artifact reviews and consolidated recipe
 replay are recorded in the source batch acceptance. Coverage is541/703;162remain.
+
+
+## Minḥah repetition and Selichot, scans 542–601
+
+The next 60-scan batch extends the documentary Minḥah service through the
+printed repetition and its Selichot. Coherent piyyutim remain reusable units;
+source-line alignment, speaker captions and page boundaries remain independent
+of their canonical stanza and biblical scopes. The Metz omission retains the
+opening Michael reprise and omits the poem with its closing reprise. Regional
+shortened sequences and the Tiher/Hayyom Kammah choice use locally scoped
+conditions without claiming an unencoded future destination.
+
+All 60 pages have independent image readings, collation and source adjudication.
+The 22 human questions and 819 dedicated reading cases are closed. Physical
+coverage accounts for 94,412 nonspace characters in 566 blocks; printed variants,
+attributions, linkage cues and graphic artifacts have explicit dispositions.
+The source and encoding closures bind the C13 recipe, 2,341 XML files, 1,312
+prayer-part ranges, 386 stanza ranges, 53 biblical witnesses and 40 whole works.
+Absent English remains absent.
+
+The batch extends shared continuation and projection code rather than adding a
+second rendering implementation. Edition-scoped Divine Name contexts are
+reviewed across the entire encoded prefix; predicate adjectives and explicit
+non-God readings remain unmarked. Signed-variant separators before punctuation
+use the existing shared cleanup helper. Source approval and final presentation
+acceptance are recorded separately.
+
+Final batch acceptance is recorded in
+`sources/marmorstein_yom_kippur_day/batches/minchah_repetition_s542_s601/acceptance.json`.
+All 60 scans are accepted. Final documentary PDFs have 208 Hebrew and 483 parallel
+pages; both HTML editions pass desktop/mobile and conditional/navigation review.
+All 49 changed/new parallel pages and 21 Hebrew pages have independent visual
+coverage, with exact-image reuse bound to prior approvals. The final source
+amendment records printed `.foe` with `sic`/`corr` and omits a verified printing
+blemish from logical Hebrew while preserving physical evidence.
+
+The complete test run passes 6,593 tests and 8,678 subtests, with 11 skips.
+Consolidated recipe replay reproduces all 2,341 XML files and both settings files.
+Coverage is 601/703; 102 scans remain, next scan602. Exporter dependency PR444
+precedes processor PR366 and its source/project companions.

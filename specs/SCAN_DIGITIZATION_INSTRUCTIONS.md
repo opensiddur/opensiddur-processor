@@ -262,6 +262,11 @@ witnesses they describe.
   Preserve standalone and multiple-paragraph boundaries when fixing this case.
   After removing inline apparatus from spoken words, remove its separator gap
   before punctuation without normalizing unrelated source spacing.
+- Distinguish confirming a visible mark from deciding its editorial treatment.
+  Before export, classify anomalous punctuation as intentional text, an obvious
+  source error requiring `sic`/`corr`, or a printing blemish omitted from logical
+  text. Preserve its physical evidence and the reason; a literal reading alone
+  does not settle that classification.
 - Put a condition's printed label inside its `j:conditional` note, so a decided
   condition suppresses the label. Combine bilingual labels in that one note.
   Keep speaker/how descriptions distinct from directives. In a shared expanded
@@ -368,6 +373,9 @@ witnesses they describe.
   or qamatz, then meteg U+05BD, CGJ U+034F, hiriq U+05B4. If a printed yod carries
   the hiriq, encode lamed + its vowel/meteg, then yod + hiriq, without that CGJ.
   Read patah versus qamatz from each occurrence.
+  Keep physical readings distinct from logical normalization: if the source has
+  no visible meteg but the required encoding convention supplies one, record that
+  addition as normalization rather than claiming the readers saw a printed mark.
 - Choose cantillation codepoints by the printed sign and placement, not only
   Unicode character names. Postpositive zarqa uses U+05AE (named ZINOR);
   U+0598 (named ZARQA) is used for above-letter tsinnorit. See
@@ -578,6 +586,11 @@ specification and source records retain their detailed evidence and exceptions.
 
 - Reuse the shared scan utilities and Archive client. Keep reusable algorithms
   tested separately from edition recipes and data. Read/write text as UTF-8.
+- Keep batch-specific material in source data and configuration. Extend the
+  existing shared authoring, rendering, continuation and validation code when
+  another batch needs a capability; do not copy these into competing batch
+  implementations. Check earlier batch output equivalence when extracting a
+  shared helper, as well as the new batch's behavior.
 - Keep exporter fixes in separate focused PRs. For dependent registry/schema
   and project changes, follow the paired-branch merge order in AGENTS.md and
   rerun project validation after the processor dependency reaches main.
@@ -659,6 +672,10 @@ word boundaries and exact source vowels. Never infer every occurrence of a bare
 transclusions as well as the complete source modules. Preserve existing inline
 attributes when wrapping names; reject a crossing or conflicting annotation
 rather than silently discarding markup.
+Keep positive readings that depend on an edition's translation in the shared
+catalog's `EDITION_CONTEXT_NAMES`, scoped to that project. Verify marking and
+audit with inherited publication metadata, explicit fragment ownership and
+nested processing-project changes; an edition exclusion still takes precedence.
 
 Explicit edition and verse exclusions also take precedence over contextual
 positive rules, in both marking and audit. Verify inline splits, neighboring
@@ -1027,3 +1044,24 @@ segment. Preserve both the source group boundary and the caller's authored row,
 including its cues and attachments. Compare actual paragraph counts and group
 spacing after upstream changes, then inspect page boundaries for stranded lines.
 Do not repair reflow with page-specific breaks or by changing source words.
+
+- Revisit paratext classification after source adjudication. A block originally read
+  as a translation cue can turn out to be part of a performance caption. Bind all
+  of its physical pieces to that caption and remove it from metadata-only coverage;
+  a character ledger must verify the kind of coverage as well as its count.
+- A narrowed projection bibliography must establish the opening page before the
+  first selected word. A later page change cannot supply that opening page;
+  preserve an evidenced leading marker or reject the projection until supplied.
+- Audit new edition-wide Name contexts against every earlier occurrence in that
+  edition. Identical Hebrew can have different grammatical readings in its own
+  translations. Narrow a literal context to the evidenced nominal reading rather
+  than extending it to predicate attributes in another occurrence.
+
+- Verify real word spaces on both sides of run-in instruction and description
+  notes, including a cue immediately after a closing quotation or colon. Adjacent
+  rubrics need one separator. Test copied text as well as CSS appearance, and keep
+  opening punctuation attached; do not change prayer words to repair export layout.
+- Let virtualized browser rows finish painting before hit-testing source links.
+  Recheck a failed first hit after layout and paint settle, without changing CSS.
+  Preserve the initial observation and the stable result so a premature QA probe
+  is not reported as a product regression.

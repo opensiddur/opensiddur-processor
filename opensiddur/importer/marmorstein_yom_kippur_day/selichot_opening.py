@@ -160,7 +160,12 @@ def append_verse_projections(documents, recipe, project_directory):
     result = list(documents)
     roots = {path: root for path, root in result}
     for spec in recipe.get("canonical_verse_projections", []):
+        languages = spec.get("languages", list(PROJECTS))
+        if not languages or set(languages) - PROJECTS.keys():
+            raise ValueError("Verse projection requires known source languages")
         for lang, project in PROJECTS.items():
+            if lang not in languages:
+                continue
             path = project_directory / project / (spec["stem"] + ".xml")
             if path in roots:
                 raise ValueError("Verse projection would overwrite a source file")
@@ -181,13 +186,71 @@ def append_verse_projections(documents, recipe, project_directory):
             root.find(
                 t + "teiHeader/" + t + "fileDesc/" + t + "publicationStmt/" + t + "idno"
             ).text = spec["context"] + "@" + project
+            if spec.get("bound_bibliography"):
+                # A later page change cannot establish the opening page. The
+                # selected source must carry it before its first actual word.
+                opening_page = None
+                for event, node in etree.iterwalk(pieces[0], events=("start", "end")):
+                    if event == "start" and node.tag == t + "pb":
+                        opening_page = node.get("n")
+                        break
+                    text = node.text if event == "start" else node.tail
+                    if (node is not pieces[0] or event == "start") and (
+                        text or ""
+                    ).strip():
+                        break
+                if not opening_page:
+                    raise ValueError(
+                        "Projection bibliography needs an opening page before its words"
+                    )
+                labels = [
+                    marker.get("n")
+                    for piece in pieces
+                    for marker in piece.iter(t + "pb")
+                    if marker.get("n")
+                ]
+                scopes = root.findall(
+                    ".//"
+                    + t
+                    + "sourceDesc/"
+                    + t
+                    + "bibl/"
+                    + t
+                    + "biblScope[@unit='pages']"
+                )
+                if not labels or len(scopes) != 1:
+                    raise ValueError(
+                        "Projection bibliography needs source pages and one scope"
+                    )
+                scopes[0].set("from", labels[0])
+                scopes[0].set("to", labels[-1])
+            if title := spec.get("title", {}).get(lang):
+                root.find(
+                    t + "teiHeader/" + t + "fileDesc/" + t + "titleStmt/" + t + "title"
+                ).text = title
+            poetry = spec.get("preserve_poetry", False)
+            if poetry:
+                for piece in pieces:
+                    block = next(
+                        (
+                            node
+                            for node in piece.iterancestors()
+                            if node.tag in (t + "p", t + "l", t + "ab")
+                        ),
+                        None,
+                    )
+                    if block is None or block.tag != t + "l":
+                        raise ValueError(
+                            "Poetic verse projection requires source lines"
+                        )
+            container = etree.SubElement(division, t + "lg") if poetry else division
             quotes, paragraphs = [], []
             for piece in pieces:
                 quote = deepcopy(piece)
                 quote.tail = " "
                 for marker in list(quote.iter(t + "milestone")):
                     _remove_preserving_tail(marker)
-                paragraph = etree.SubElement(division, t + "p")
+                paragraph = etree.SubElement(container, t + ("l" if poetry else "p"))
                 paragraph.append(quote)
                 quotes.append(quote)
                 paragraphs.append(paragraph)
@@ -199,25 +262,34 @@ def append_verse_projections(documents, recipe, project_directory):
             paragraphs[0].insert(
                 1, etree.Element(t + "milestone", unit="verse", corresp=spec["verse"])
             )
-            paragraphs[0].insert(
-                2,
-                etree.Element(
-                    t + "milestone",
-                    unit="half-verse",
-                    n="a",
-                    corresp=spec["verse"] + "/a",
-                ),
-            )
-            text = "".join(value for _, _, value in _inline_text_fields(quotes[1]))
-            cut = text.find(spec["second_half_starts"][lang])
-            if cut <= 0 or text.find(spec["second_half_starts"][lang], cut + 1) >= 0:
-                raise ValueError(
-                    "Verse projection needs one evidenced half-verse boundary"
+            if "second_half_starts" in spec:
+                paragraphs[0].insert(
+                    2,
+                    etree.Element(
+                        t + "milestone",
+                        unit="half-verse",
+                        n="a",
+                        corresp=spec["verse"] + "/a",
+                    ),
                 )
-            _marker_at(quotes[1], cut, "half-verse", spec["verse"] + "/b")
-            _marker_at(quotes[1], cut, "verse-part")
-            _marker_at(quotes[1], 0, "verse-part", spec["verse"] + "/adonai_adonai")
-            for unit in ("half-verse", "verse", "chapter"):
+                text = "".join(value for _, _, value in _inline_text_fields(quotes[1]))
+                cut = text.find(spec["second_half_starts"][lang])
+                if (
+                    cut <= 0
+                    or text.find(spec["second_half_starts"][lang], cut + 1) >= 0
+                ):
+                    raise ValueError(
+                        "Verse projection needs one evidenced half-verse boundary"
+                    )
+                _marker_at(quotes[1], cut, "half-verse", spec["verse"] + "/b")
+                _marker_at(quotes[1], cut, "verse-part")
+                _marker_at(quotes[1], 0, "verse-part", spec["verse"] + "/adonai_adonai")
+            endings = (
+                ("half-verse", "verse", "chapter")
+                if "second_half_starts" in spec
+                else ("verse", "chapter")
+            )
+            for unit in endings:
                 etree.SubElement(paragraphs[-1], t + "milestone", unit=unit)
             result.append((path, root))
             roots[path] = root

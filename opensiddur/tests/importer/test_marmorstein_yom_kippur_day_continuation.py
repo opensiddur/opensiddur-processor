@@ -1217,6 +1217,75 @@ class TestPresentationEncoding(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly once"):
             source_instruction(root, instruction, "en")
 
+    def test_source_scan_link_is_not_qualified_as_an_internal_publication(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        for target in (
+            "https://archive.example/item/page/n20.jpg",
+            "HTTPS://archive.example/item/page/n20.jpg",
+            "urn:x-opensiddur:text:prayer:synthetic",
+        ):
+            with self.subTest(target=target):
+                root = etree.Element(T + "div")
+                source_instruction(
+                    root,
+                    {
+                        "witnesses": ["en"],
+                        "language": "en",
+                        "text": "Read the alternative.",
+                        "reference": target,
+                        "resp": "urn:x-opensiddur:contributor:opensiddur.org/codex",
+                    },
+                    "en",
+                )
+                reference = root.find(T + "note").find(T + "ref")
+                expected = (
+                    target
+                    if target.lower().startswith("https://")
+                    else target + "@" + PROJECTS["en"]
+                )
+                self.assertEqual(expected, reference.get("target"))
+                self.assertEqual("Read the alternative.", reference.text)
+                self.assertEqual(
+                    "urn:x-opensiddur:contributor:opensiddur.org/codex",
+                    reference.getparent().get("resp"),
+                )
+
+    def test_navigation_preserves_foreign_titles_on_each_side(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        instruction = {
+            "witnesses": ["en"],
+            "language": "en",
+            "text": "Read שלום on the old page before אור.",
+            "language_spans": [
+                {"text": "שלום", "language": "he"},
+                {"text": "אור", "language": "he"},
+            ],
+            "page_navigation": {
+                "phrase": "on the old page",
+                "prefix": "on page ",
+                "target": "urn:x-opensiddur:text:prayer:synthetic",
+            },
+        }
+        root = etree.Element(T + "div")
+        source_instruction(root, instruction, "en")
+        self.assertEqual("Read שלום on page  before אור.", "".join(root.itertext()))
+        self.assertEqual(
+            ["שלום", "אור"],
+            [x.text for x in root.xpath("//tei:foreign[@xml:lang='he']", namespaces=N)],
+        )
+        instruction["language_spans"] = [{"text": "שלום on", "language": "he"}]
+        with self.assertRaisesRegex(ValueError, "overlaps navigation"):
+            source_instruction(etree.Element(T + "div"), instruction, "en")
+        instruction["text"] = "שלום on the old page; שלום on the way."
+        with self.assertRaisesRegex(ValueError, "overlaps navigation"):
+            source_instruction(etree.Element(T + "div"), instruction, "en")
+
     def test_navigation_clause_language_preserves_its_hebrew_caption(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
             source_instruction,

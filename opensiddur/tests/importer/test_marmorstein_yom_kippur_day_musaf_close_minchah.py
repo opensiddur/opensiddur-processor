@@ -25,6 +25,9 @@ T = "{http://www.tei-c.org/ns/1.0}"
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
 
 
+NS = {"tei": T[1:-1], "j": J[1:-1]}
+
+
 def recipe():
     return {
         "service_titles": {
@@ -323,9 +326,7 @@ class TestMusafCloseMinchah(unittest.TestCase):
         for project in PROJECTS.values():
             for path in (projects / project).glob("*.xml"):
                 root = etree.parse(str(path))
-                notes = root.xpath(
-                    "//tei:note[@type='description']", namespaces=stage.NS
-                )
+                notes = root.xpath("//tei:note[@type='description']", namespaces=NS)
                 if path.stem in {"index", stage.MUSAF_PREVIOUS_STEM}:
                     self.assertEqual(
                         notes[0].get("corresp"),
@@ -346,11 +347,9 @@ class TestMusafCloseMinchah(unittest.TestCase):
             root = etree.parse(
                 str(projects / PROJECTS["he"] / "afternoon_service_rows.xml")
             )
+            self.assertEqual(root.xpath("//tei:abbr/text()", namespaces=NS), ["קו״ח"])
             self.assertEqual(
-                root.xpath("//tei:abbr/text()", namespaces=stage.NS), ["קו״ח"]
-            )
-            self.assertEqual(
-                root.xpath("//tei:expan/text()", namespaces=stage.NS), ["קהל וחזן"]
+                root.xpath("//tei:expan/text()", namespaces=NS), ["קהל וחזן"]
             )
 
     def test_stage_refuses_foreign_existing_service_before_writing_anything(self):

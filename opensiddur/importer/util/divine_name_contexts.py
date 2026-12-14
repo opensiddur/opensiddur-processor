@@ -9,7 +9,7 @@ from functools import lru_cache
 
 from lxml import etree
 
-from .divine_name_context_data import CONTEXT_NAMES
+from .divine_name_context_data import CONTEXT_NAMES, EDITION_CONTEXT_NAMES
 
 T = "{http://www.tei-c.org/ns/1.0}"
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
@@ -91,16 +91,22 @@ def block_view(block):
 @lru_cache(maxsize=1)
 def compiled_contexts():
     trie = {}
-    for row in CONTEXT_NAMES:
+    rows = [(row, None) for row in CONTEXT_NAMES]
+    rows.extend(
+        (row, project)
+        for project, contexts in EDITION_CONTEXT_NAMES.items()
+        for row in contexts
+    )
+    for row, project in rows:
         language, before, name, after, typ, left, right = row[:7]
         branch = trie
         for character in name:
             branch = branch.setdefault(character, {})
-        branch.setdefault(None, []).append(row)
+        branch.setdefault(None, []).append((row, project))
     return trie
 
 
-def context_matches(root, *, skipped, language, excluded=None):
+def context_matches(root, *, skipped, language, excluded=None, project_for_field=None):
     """Return uncovered, nonoverlapping block intervals; make no changes."""
     trie = compiled_contexts()
     excluded = excluded or {}
@@ -120,7 +126,7 @@ def context_matches(root, *, skipped, language, excluded=None):
             while end < len(text) and text[end] in branch:
                 branch = branch[text[end]]
                 end += 1
-                for row in branch.get(None, ()):
+                for row, project in branch.get(None, ()):
                     lang, before, _name, after, typ, left, right = row[:7]
                     joined_left, joined_right = (
                         row[7:] if len(row) == 9 else (False, False)
@@ -143,6 +149,13 @@ def context_matches(root, *, skipped, language, excluded=None):
                     touched = [
                         (n, attr) for n, attr, lo, hi in fields if lo < b and hi > a
                     ]
+                    if project is not None and (
+                        project_for_field is None
+                        or any(
+                            project_for_field(n, attr) != project for n, attr in touched
+                        )
+                    ):
+                        continue
                     owners = [
                         n if attr == "text" else n.getparent() for n, attr in touched
                     ]
@@ -285,9 +298,17 @@ def wrap_interval(block, a, b, typ):
     return mark
 
 
-def mark_context_names(root, *, skipped, language, excluded=None):
+def mark_context_names(
+    root, *, skipped, language, excluded=None, project_for_field=None
+):
     matches = list(
-        context_matches(root, skipped=skipped, language=language, excluded=excluded)
+        context_matches(
+            root,
+            skipped=skipped,
+            language=language,
+            excluded=excluded,
+            project_for_field=project_for_field,
+        )
     )
     # Reverse offsets within each block, so earlier text positions stay valid.
     for block, a, b, _typ in matches:

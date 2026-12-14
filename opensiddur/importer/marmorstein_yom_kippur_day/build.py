@@ -378,6 +378,18 @@ def _build(args):
             ]
         )
 
+    if (source / "batches/minchah_repetition_s542_s601/encoding_recipe.json").exists():
+        from .minchah_repetition import main as build_minchah_repetition
+
+        build_minchah_repetition(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+
     return 0
 
 

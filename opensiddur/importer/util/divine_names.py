@@ -1668,6 +1668,26 @@ def _document_project(root) -> str | None:
     return None
 
 
+def _project_for_field(root, project=None):
+    """Resolve edition ownership identically for vocabulary and bounded contexts."""
+    default = _document_project(root)
+
+    def resolve(node, attribute):
+        if project is not None:
+            return project
+        owner = node if attribute == "text" else node.getparent()
+        return next(
+            (
+                ancestor.get(f"{{{PROCESSING_NS}}}project")
+                for ancestor in [owner, *owner.iterancestors()]
+                if ancestor.get(f"{{{PROCESSING_NS}}}project")
+            ),
+            default,
+        )
+
+    return resolve
+
+
 def _scoped(
     root,
     exceptions,
@@ -1681,21 +1701,9 @@ def _scoped(
     by_verse = by_verse or {}
     verses = _verses(root) if by_verse else {}
     by_edition = edition_exceptions()
-    default_project = project if project is not None else _document_project(root)
+    resolve_project = _project_for_field(root, project)
     for slot in list(_slots(root, include_marked=include_marked)):
-        owner = slot.element if slot.attribute == "text" else slot.element.getparent()
-        nearest = (
-            next(
-                (
-                    node.get(f"{{{PROCESSING_NS}}}project")
-                    for node in [owner, *owner.iterancestors()]
-                    if node.get(f"{{{PROCESSING_NS}}}project")
-                ),
-                default_project,
-            )
-            if project is None
-            else project
-        )
+        nearest = resolve_project(slot.element, slot.attribute)
         verse = verses.get((slot.element, slot.attribute), "")
         yield slot, exceptions + by_edition.get(nearest, []) + by_verse.get(verse, [])
 
@@ -1797,7 +1805,11 @@ def mark_divine_names(
     # General whole-name vocabulary wins over a shorter reviewed contextual core.
     # Contexts can enlarge a whole mark but may never narrow it.
     added += mark_context_names(
-        root, skipped=_context_skipped, language=_language, excluded=excluded
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        excluded=excluded,
+        project_for_field=_project_for_field(root, project),
     )
     return added
 
@@ -1935,7 +1947,11 @@ def check(
     excluded = _explicit_context_exclusions(root, exceptions, verse_exceptions, project)
     findings = []
     for block, a, b, typ in context_matches(
-        root, skipped=_context_skipped, language=_language, excluded=excluded
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        excluded=excluded,
+        project_for_field=_project_for_field(root, project),
     ):
         text = "".join(block.itertext())
         findings.append(

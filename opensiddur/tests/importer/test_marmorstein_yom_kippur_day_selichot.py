@@ -1188,3 +1188,142 @@ class TestConditionCaptionAlignment(unittest.TestCase):
                         else:
                             self.assertFalse(rows)
                             self.assertNotIn("On Sabbath.", text)
+
+
+class TestPoeticVerseProjection(unittest.TestCase):
+    def test_bibliography_rejects_later_page_as_the_opening_page(self):
+        verse = "urn:x-opensiddur:text:bible:psalms/1/1"
+        project = PROJECTS["he"]
+        source = etree.fromstring(
+            f'<TEI xmlns="{T[1:-1]}" xml:lang="he"><teiHeader><fileDesc>'
+            "<publicationStmt><idno>source</idno></publicationStmt>"
+            '<sourceDesc><bibl><biblScope unit="pages" from="10" to="11"/>'
+            "</bibl></sourceDesc></fileDesc></teiHeader><text><body><div><lg>"
+            '<pb n="10"/>'
+            f'<l><seg type="quotation" source="{verse}">First half.</seg></l>'
+            f'<l><seg type="quotation" source="{verse}">'
+            '<pb n="11"/>Second half.</seg></l>'
+            "</lg></div></body></text></TEI>"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            with self.assertRaisesRegex(ValueError, "opening page"):
+                append_verse_projections(
+                    [(directory / project / "source.xml", source)],
+                    {
+                        "canonical_verse_projections": [
+                            {
+                                "stem": "projection",
+                                "source_key": "source",
+                                "verse": verse,
+                                "context": ROOT_URN + "/projection",
+                                "languages": ["he"],
+                                "bound_bibliography": True,
+                            }
+                        ]
+                    },
+                    directory,
+                )
+
+    def test_one_language_projection_retains_lines_and_exact_resolved_extent(self):
+        verse = "urn:x-opensiddur:text:bible:psalms/1/1"
+        context = ROOT_URN + "/synthetic_poetic_projection"
+        project = PROJECTS["he"]
+        source = etree.fromstring(
+            f'<TEI xmlns="{T[1:-1]}" xmlns:j="{J[1:-1]}" xml:lang="he">'
+            "<teiHeader><fileDesc><publicationStmt><idno>source</idno>"
+            "</publicationStmt></fileDesc></teiHeader><text><body><div><lg>"
+            "<l>Unrelated opening.</l>"
+            f'<l><seg type="quotation" source="{verse}">'
+            '<pb n="10" facs="https://example.org/scan10"/>'
+            "<j:divineName>Name</j:divineName> first half.</seg></l>"
+            f'<l><seg type="quotation" source="{verse}">'
+            '<pb n="11" facs="https://example.org/scan11"/>Second half.</seg></l>'
+            "<l>Unrelated conclusion.</l></lg></div></body></text></TEI>"
+        )
+        description = etree.SubElement(
+            source.find(T + "teiHeader/" + T + "fileDesc"), T + "sourceDesc"
+        )
+        bibliography = etree.SubElement(description, T + "bibl")
+        etree.SubElement(
+            bibliography,
+            T + "biblScope",
+            unit="pages",
+            attrib={"from": "10", "to": "99"},
+        )
+        original = etree.tostring(source)
+        spec = {
+            "stem": "projection",
+            "source_key": "source",
+            "verse": verse,
+            "context": context,
+            "languages": ["he"],
+            "preserve_poetry": True,
+            "bound_bibliography": True,
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            rendered = append_verse_projections(
+                [(directory / project / "source.xml", source)],
+                {"canonical_verse_projections": [spec]},
+                directory,
+            )
+            self.assertEqual(original, etree.tostring(source))
+            self.assertEqual(2, len(rendered))
+            projection = rendered[-1][1]
+            namespace = {"tei": T[1:-1], "j": J[1:-1]}
+            (scope,) = projection.xpath(
+                "//tei:sourceDesc/tei:bibl/tei:biblScope", namespaces=namespace
+            )
+            self.assertEqual(("10", "11"), (scope.get("from"), scope.get("to")))
+            self.assertEqual(
+                2,
+                len(
+                    projection.xpath(
+                        "//tei:body/tei:div/tei:lg/tei:l", namespaces=namespace
+                    )
+                ),
+            )
+            self.assertEqual(
+                [],
+                projection.xpath(
+                    "//tei:milestone[@unit='half-verse' or @unit='verse-part']",
+                    namespaces=namespace,
+                ),
+            )
+            with ReferenceDatabase(directory / "private.sqlite") as database:
+                for path, root in rendered:
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_bytes(etree.tostring(root))
+                    database.index_file(path, project, path.name)
+                (mapping,) = UrnResolver(database).resolve(verse + "@" + project)
+                state = load_default_settings(
+                    project,
+                    mapping.file_name,
+                    linear_data=LinearData(xml_cache=XMLCache(directory)),
+                    project_directory=directory,
+                )
+                state.annotation_projects = []
+                result = ExternalCompilerProcessor(
+                    project,
+                    mapping.file_name,
+                    mapping.element_path,
+                    mapping.end_element_path or mapping.element_path,
+                    include_tail_after_end=mapping.end_includes_tail,
+                    linear_data=state,
+                    reference_database=database,
+                ).process()
+                output = etree.Element("output")
+                output.extend(result)
+                self.assertEqual(
+                    "Name first half. Second half.",
+                    " ".join("".join(output.itertext()).split()),
+                )
+                self.assertEqual(
+                    ["https://example.org/scan10", "https://example.org/scan11"],
+                    output.xpath(".//tei:pb/@facs", namespaces=namespace),
+                )
+                self.assertEqual(
+                    ["Name"],
+                    output.xpath(".//j:divineName/text()", namespaces=namespace),
+                )

@@ -255,17 +255,43 @@ def source_instruction(parent, instruction, lang):
     if instruction.get("facs"):
         note.set("facs", instruction["facs"])
     if navigation := instruction.get("page_navigation"):
-        if instruction.get("language_spans") or instruction.get("abbreviations"):
+        if any(
+            instruction.get(key)
+            for key in (
+                "abbreviations",
+                "numbers",
+                "uncertain_characters",
+                "source_pages",
+            )
+        ):
             raise ValueError(
                 "Page-navigation conversion cannot overlap other rubric spans"
             )
         if instruction["text"].count(navigation["phrase"]) != 1:
             raise ValueError("Page-navigation phrase must occur exactly once")
         before, _, after = instruction["text"].partition(navigation["phrase"])
+        language_spans = instruction.get("language_spans", [])
+        for span in language_spans:
+            if (
+                instruction["text"].count(span["text"]) != 1
+                or before.count(span["text"]) + after.count(span["text"]) != 1
+            ):
+                raise ValueError("Language span overlaps navigation or is ambiguous")
+
+        def surrounding_words(text):
+            rubric_words(
+                note,
+                {
+                    "text": text,
+                    "language_spans": [s for s in language_spans if s["text"] in text],
+                },
+                instruction["language"],
+            )
+
         for name in ("resp", "corresp"):
             if instruction.get(name):
                 note.set(name, instruction[name])
-        words(note, before, instruction["language"])
+        surrounding_words(before)
         clause = element(
             note,
             "seg",
@@ -282,12 +308,16 @@ def source_instruction(parent, instruction, lang):
             type="page",
             target=navigation["target"] + "@" + PROJECTS[lang],
         )
-        words(note, after, instruction["language"])
+        surrounding_words(after)
     elif target := instruction.get("reference"):
         destination = instruction.get("reference_occurrence", target)
-        element(
-            note, "ref", instruction["text"], target=destination + "@" + PROJECTS[lang]
-        )
+        # An unencoded destination may honestly link to its source scan.
+        # Publication qualifiers select internal witnesses, not web resources.
+        if not destination.lower().startswith(("https://", "http://")):
+            destination += "@" + PROJECTS[lang]
+        if instruction.get("resp"):
+            note.set("resp", instruction["resp"])
+        element(note, "ref", instruction["text"], target=destination)
     else:
         content = element(note, "p") if instruction.get("paragraph") else note
         if content is not note:
@@ -346,6 +376,14 @@ def validate_printing_selections(recipe):
             flags_by_unit[unit["stem"]] = flags
             claimed.update(flags)
     for item in recipe["order"]:
+        if item.get("instructions_only"):
+            if item.get("ranges") != [] or not item.get("instructions"):
+                raise ValueError(
+                    "An instructions-only item requires notes and no ranges"
+                )
+            if any(note.get("before_target") for note in item["instructions"]):
+                raise ValueError("Instructions-only notes cannot name a text target")
+            continue
         if "ranges" in item and not item["ranges"]:
             raise ValueError("An explicit service range list must contain a range")
         flags = flags_by_unit.get(item["key"])
@@ -1031,6 +1069,230 @@ def rendered_sources(recipe, project_directory, renderer):
     return documents, sources
 
 
+def literal_speaker_captions(documents):
+    """Keep this batch's printed captions local rather than substitutable roles."""
+    from .shacharit_close import NS
+
+    for _, root in documents:
+        for note in root.xpath(
+            "//tei:note[@type='description'][@corresp]", namespaces=NS
+        ):
+            identities = [
+                identity
+                for identity in note.get("corresp").split()
+                if not identity.startswith("urn:x-opensiddur:instruction:role/")
+            ]
+            if identities:
+                note.set("corresp", " ".join(identities))
+            else:
+                note.attrib.pop("corresp")
+    return documents
+
+
+def append_service(root, lang, expected_root, target):
+    """Append one edition-qualified call, preserving existing words and scope."""
+    from .musaf_continuation import check_service_provider
+    from .shacharit_close import NS
+
+    check_service_provider(root, lang, expected_root)
+    from opensiddur.importer.scan.authoring import normalized_xml
+
+    root = etree.fromstring(normalized_xml(deepcopy(root)).encode("utf-8"))
+    section = root.find(T + "text/" + T + "body/" + T + "div")
+    if section is None or section.get("corresp") != expected_root:
+        raise ValueError("Service append requires its exact structural provider")
+    destination = target + "@" + PROJECTS[lang]
+    calls = root.xpath(
+        ".//j:transclude[@target=$target]", namespaces=NS, target=destination
+    )
+    if calls:
+        if (
+            len(calls) != 1
+            or calls[0].getparent() is not section
+            or calls[0] is not section[-1]
+            or calls[0].get("type", "external") != "external"
+        ):
+            raise ValueError("Appended service must occur exactly once at the end")
+        return root
+    etree.SubElement(
+        section, "{" + NS["j"] + "}transclude", target=destination, type="external"
+    )
+    return root
+
+
+def load_documentary_recipe(
+    batch, *, extra_fields=(), label="Documentary continuation"
+):
+    """Read authoring data; historical review status and hashes are not build gates."""
+    recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
+    allowed = {
+        "status",
+        "scope",
+        "title",
+        "title_resp",
+        "units",
+        "order",
+        "corrections",
+        "inputs",
+        "guidelines",
+        "source_model",
+        "source_span_ledger",
+        "identity_evidence",
+        "authoring_notes",
+    } | set(extra_fields)
+    if set(recipe) - allowed:
+        raise ValueError(
+            "Unsupported "
+            + label
+            + " recipe fields: "
+            + ", ".join(sorted(set(recipe) - allowed))
+        )
+    stems = [unit["stem"] for unit in recipe["units"]]
+    if len(stems) != len(set(stems)):
+        raise ValueError("Duplicate source filename in " + label + " recipe")
+    return recipe
+
+
+def validate_documentary_destinations(
+    documents, structural, *, label="Documentary continuation"
+):
+    """Reject foreign providers and duplicate paths before any output is written."""
+    from .musaf_continuation import check_service_provider
+    from .musaf_opening import validate_destinations
+
+    paths = [path for path, _ in documents]
+    if len(paths) != len(set(paths)):
+        raise ValueError("Duplicate " + label + " output path")
+    validate_destinations(
+        [(path, root) for path, root in documents if path.stem not in structural],
+        allow_apparatus=True,
+    )
+    for path, root in documents:
+        if path.stem not in structural:
+            continue
+        lang = next((k for k, v in PROJECTS.items() if v == path.parent.name), None)
+        if lang is None:
+            raise ValueError("Unknown " + label + " destination project")
+        check_service_provider(root, lang, structural[path.stem])
+        if path.exists():
+            check_service_provider(
+                etree.parse(str(path)).getroot(), lang, structural[path.stem]
+            )
+
+
+def preserve_documentary_continuation(
+    root,
+    lang,
+    source_root,
+    project_directory,
+    *,
+    batch_name,
+    service_urn,
+    service_stem,
+    previous_urn,
+    previous_stem,
+    recipe_loader=load_documentary_recipe,
+):
+    """Retain a later service when an earlier stage alone is regenerated."""
+    from .musaf_continuation import check_service_provider
+    from .shacharit_close import NS
+
+    directory = Path(project_directory) / PROJECTS[lang]
+    previous = directory / (previous_stem + ".xml")
+    if not previous.is_file():
+        return root
+    existing = etree.parse(str(previous)).getroot()
+    target = service_urn + "@" + PROJECTS[lang]
+    if not existing.xpath(
+        ".//j:transclude[@target=$target]", namespaces=NS, target=target
+    ):
+        return root
+    append_service(existing, lang, previous_urn, service_urn)
+    recipe_loader(Path(source_root) / BOOK / batch_name)
+    provider = directory / (service_stem + ".xml")
+    if not provider.is_file():
+        raise ValueError("Existing documentary continuation provider is missing")
+    check_service_provider(etree.parse(str(provider)).getroot(), lang, service_urn)
+    return append_service(root, lang, previous_urn, service_urn)
+
+
+def documentary_continuation_documents(
+    recipe,
+    batch,
+    project_directory,
+    *,
+    service_urn,
+    service_stem,
+    previous_urn,
+    previous_stem,
+    source_renderer=None,
+):
+    """Shared source, row, service and ownership pipeline for later batches."""
+    from .musaf_continuation import (
+        documentary_rows,
+        documentary_views,
+        service_document,
+    )
+    from .musaf_continuation import source_witness as default_source
+    from .musaf_selichot import tighten_variant_punctuation
+
+    documents, sources = rendered_sources(
+        recipe, project_directory, source_renderer or default_source
+    )
+    # Reuse the apparatus cleanup before deriving documentary copies. A
+    # removed parenthetical reading must not leave its separator before a colon.
+    for root in sources.values():
+        tighten_variant_punctuation(root)
+    if recipe.get("canonical_verse_projections"):
+        from .selichot_opening import append_verse_projections
+
+        documents = append_verse_projections(documents, recipe, project_directory)
+    validate_documentary_recipe(recipe, sources)
+    validate_batch_isolation(recipe, batch, project_directory, sources)
+    selected = deepcopy(recipe)
+    for unit in selected["units"]:
+        unit["documentary_preserve_source_rows"] = True
+    view_recipe, views = documentary_views(selected, sources)
+    row_documents, rows, order, _ = documentary_rows(
+        view_recipe, views, project_directory, service_urn=service_urn
+    )
+    documents.extend(row_documents)
+    validate_documentary_recipe(order, {**sources, **rows})
+    previous_documents = []
+    for lang, project in PROJECTS.items():
+        directory = project_directory / project
+        previous = directory / (previous_stem + ".xml")
+        if not previous.is_file():
+            raise ValueError("Missing preceding service provider: " + str(previous))
+        documents.append(
+            (
+                directory / (service_stem + ".xml"),
+                service_document(order, lang, service_urn=service_urn),
+            )
+        )
+        previous_documents.append(
+            (
+                previous,
+                append_service(
+                    etree.parse(str(previous)).getroot(),
+                    lang,
+                    previous_urn,
+                    service_urn,
+                ),
+            )
+        )
+    # Clean only the new printed captions, preserving earlier accepted labels.
+    documents = normalize_document_names(
+        literal_speaker_captions(documents) + previous_documents
+    )
+    if recipe.get("canonical_verse_projections"):
+        validate_amended_batch_isolation(recipe, batch, project_directory, documents)
+    validate_documentary_destinations(
+        documents, {service_stem: service_urn, previous_stem: previous_urn}
+    )
+    return documents
+
+
 @stage_cli
 def main(
     argv=None,
@@ -1041,6 +1303,11 @@ def main(
     after=None,
     source_renderer=None,
     document_amender=None,
+    recipe_loader=None,
+    documentary=False,
+    previous_urn=None,
+    previous_stem=None,
+    validator=None,
 ):
     renderer = source_renderer or source_witness
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1048,7 +1315,25 @@ def main(
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / batch_name
-    recipe = approved_recipe(batch)
+    recipe = (recipe_loader or approved_recipe)(batch)
+    if documentary:
+        if not previous_urn or not previous_stem:
+            raise ValueError(
+                "A documentary continuation requires its preceding service"
+            )
+        documents = documentary_continuation_documents(
+            recipe,
+            batch,
+            args.project_directory,
+            service_urn=service_urn,
+            service_stem=service_stem,
+            previous_urn=previous_urn,
+            previous_stem=previous_stem,
+            source_renderer=source_renderer,
+        )
+        for path in write_documents(documents, validator=validator or validate):
+            print(path)
+        return 0
     documents, sources = rendered_sources(recipe, args.project_directory, renderer)
     validate_documentary_recipe(recipe, sources)
     validate_batch_isolation(recipe, batch, args.project_directory, sources)
