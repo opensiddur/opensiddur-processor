@@ -31,7 +31,11 @@
 // The book class sets its text block nearer the binding: the inner margin is the narrow one.
 // Baseline to baseline: the book class's \baselineskip at 11pt (13.6pt / 10.95pt), times
 // typography.paragraphs.line_spacing (see setup).
-#let baseline = 13.6em / 10.95
+#let baseline = get("baseline_em", 13.6 / 10.95) * 1em
+// The named sizes (typography NamedSize) as fractions of the normal size, from the book
+// class's ladder for page.base_font_size.
+#let size-em = get("size_em", (:))
+#let named-size(name, d) = size-em.at(name, default: d) * 1em
 #let leading = baseline * get("line_spacing", 1.0) - 0.8em
 #let margins = get("margins_pt", (top: 95.0, bottom: 142.6, inside: 73.4, outside: 110.2))
 
@@ -131,13 +135,15 @@
 
 #let setup(body) = {
   set document(title: get("title", ""))
+  let size = get("page_size", none)
   set page(
-    paper: get("paper", "us-letter"),
+    ..if size == none { (paper: get("paper", "us-letter")) } else { (width: size.at(0) * 1pt, height: size.at(1) * 1pt) },
     binding: if get("binding", "right") == "right" { right } else { left },
     // The book class's letterpaper 11pt text block, as the LuaLaTeX backend sets it.
     margin: {
       let m = margins
-      if fside == "" { (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
+      if fside == "" and get("one_sided", false) { (left: m.inside * 1pt, right: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
+      else if fside == "" { (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
       else {
         // Every page of a side document is a verso (L) or a recto (R) of the book.
         let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
@@ -192,7 +198,7 @@
   }
   set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
   show heading: it => block(width: 100%, below: 0.6em, sticky: true, align(center, { set par(justify: false); text(weight: "bold",
-    size: (17.28em / 10.95, 14.4em / 10.95, 12em / 10.95, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
+    size: (named-size("xx-large", 17.28 / 10.95), named-size("x-large", 14.4 / 10.95), named-size("large", 12 / 10.95), 1em).at(calc.min(it.level, 4) - 1), it.body) }))
   if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
   counter(footnote).update(start-fn)
   body
