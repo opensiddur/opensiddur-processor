@@ -6,7 +6,9 @@ nothing printed, a marker's text is the text printed.
 """
 
 import unittest
+from unittest.mock import patch
 
+from opensiddur.exporter import typography
 from opensiddur.tests.exporter.engine_helpers import (
     EngineTestCase,
     document,
@@ -102,6 +104,13 @@ class TestHighlightStyle(EngineTestCase):
 class TestStyleFontFamily(EngineTestCase):
     def test_a_role_set_in_a_family_takes_its_normal_size(self):
         # A family's own normal_size: normal-size text in its face is set at that size.
+        # The face need not be installed (CI's test job has no fonts): the settings
+        # check against fontconfig is switched off, and Typst falls back to its own.
+        patcher = patch.object(
+            typography, "_installed_font_families", return_value=None
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         for engine in self.engines():
             for normal, ratio in ((10.95, 1.0), (16.4, 16.4 / 10.95)):
                 with self.subTest(engine=engine, normal_size=normal):
