@@ -167,7 +167,7 @@ The builder reads the resolved front matter and explicit title layouts.
 It validates both documents before writing `index.xml` in the separate `prayerbook_for_the_new_year_second_day` Hebrew
 and English projects. Each entry point contains the volume-two bibliography. It never writes
 first-day projects or supplies absent English from the first volume. The
-evening and morning stages rewrite the index with the services they add.
+`assembly` stage writes both index files.
 
 The evening excerpts of scans 5–24 (47 units) are units of `readings.json`, ahead
 of the scans 82–312 units in the evening sequence's order; each recipe of the
@@ -225,9 +225,6 @@ Generate the morning installment after `modules` and the evening generation stag
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared \
   --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
 ```
 
 The morning witnesses of scans 25–45 (55 units, 90 modules) are units of
@@ -241,12 +238,13 @@ joined chapters. `morning_witnesses` only re-exports these names for #366.
 
 `morning_shared` selects shared
 printings without replacing canonical identities or filling earlier translation
-gaps; `morning` restores the complete documentary indexes and release
-profiles after evening regeneration, and builds the expanded morning entry.
-The five-unit Torah-study block moves with the German-rite setting, and the
-Shabbat offering remains conditional. The source preserves both printed page
-directions; the expanded entry inserts the prayers in recitation order.
-The morning stages read the batch's `working/readings.json`.
+gaps. It reads the batch's `working/readings.json`. The retired `morning` stage built
+the morning spines, the expanded morning entry, both indexes and the book settings,
+which are now the `assembly` stage's; its order recipe
+(`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only
+`conditional`, which #366 imports. In the expanded entry, the five-unit Torah-study
+block moves with the German-rite setting, and the Shabbat offering remains
+conditional.
 
 
 Pesuqei deZimrah (scans 46–63) and its closing (scans 64–81) are units of
