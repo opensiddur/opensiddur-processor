@@ -13,6 +13,7 @@ from opensiddur.importer.heidenheim_1965.canonical_corrections import (
 from opensiddur.importer.heidenheim_1965.realizations import (
     prepare_documents,
     prepare_unit,
+    same_words,
     validate_generated,
 )
 from opensiddur.importer.heidenheim_1965.units import transclude_unit
@@ -554,3 +555,60 @@ def etree_text(node):
     from lxml import etree
 
     return etree.tostring(node, encoding="unicode")
+
+
+class AgreeingPrintingsTest(unittest.TestCase):
+    """Wording options exist only where the printings' words differ."""
+
+    def variants(self, *texts):
+        r, _ = fixture()
+        r["wording_variants"] = [
+            dict(
+                id="word",
+                host="old",
+                lang="en",
+                identity=P + "/part",
+                printed="has",
+                readings=[
+                    dict(
+                        text=text,
+                        corresp=f"urn:x-opensiddur:condition:prayer:example/p{i}",
+                    )
+                    for i, text in enumerate(texts)
+                ],
+            )
+        ]
+        return r
+
+    def test_options_with_the_same_words_are_rejected(self):
+        for texts in [
+            ("has", "has"),
+            ("has", "hath", "has"),
+            ("has", "hath", "hath"),
+            # Canonically equivalent: the same words in another mark order.
+            ("has", "hat\u00e9", "hate\u0301"),
+        ]:
+            with self.subTest(texts=texts):
+                r = self.variants(*texts)
+                with self.assertRaisesRegex(ValueError, "must differ in their words"):
+                    prepare_unit(r["units"][0], r)
+
+    def test_words_compare_under_canonical_equivalence(self):
+        # Dagesh before qamats and qamats before dagesh are the same word.
+        self.assertEqual(
+            same_words("\u05d1\u05bc\u05b8 x"), same_words("\u05d1\u05b8\u05bc  x")
+        )
+        self.assertNotEqual(same_words("\u05d1\u05b8"), same_words("\u05d1\u05b7"))
+
+    def test_options_that_differ_are_kept(self):
+        r = self.variants("has", "hath")
+        unit = prepare_unit(r["units"][0], r)
+        self.assertEqual(
+            [
+                v["text"]
+                for v in unit["languages"]["en"][0]["fragments"][0]["alternatives"][0][
+                    "readings"
+                ]
+            ],
+            ["has", "hath"],
+        )

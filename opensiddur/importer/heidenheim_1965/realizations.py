@@ -1,6 +1,8 @@
 """Canonical realizations without replacing the literal image evidence."""
 
+import json
 import re
+import unicodedata
 from copy import deepcopy
 
 PLAIN_FRAGMENT_KEYS = {"scan", "printed_page", "text", "page_start", "join_next"}
@@ -152,6 +154,11 @@ def segment_identity(segment):
     )
 
 
+def same_words(text):
+    """Text compared as words: canonically equivalent marks, any spacing."""
+    return " ".join(unicodedata.normalize("NFC", text).split())
+
+
 def overlays(readings, stem, lang=None):
     return [
         item
@@ -284,6 +291,21 @@ def prepare_unit(unit, readings):
             ):
                 raise ValueError(
                     "Wording options need nonempty words and condition URNs"
+                )
+            words = [
+                same_words(
+                    json.dumps(
+                        {k: v for k, v in reading.items() if k != "corresp"},
+                        sort_keys=True,
+                        ensure_ascii=False,
+                    )
+                )
+                for reading in item["readings"]
+            ]
+            if len(set(words)) != len(words):
+                raise ValueError(
+                    f"{item.get('id', item['identity'])}: wording options must "
+                    "differ in their words; printings that agree need no option"
                 )
             choices = deepcopy(item["readings"])
             if any(
@@ -578,9 +600,7 @@ def validate_occurrences(readings):
                 actual = canonical_text(
                     readings, lang, target, settings, segment.get("canonical_end")
                 )
-                if " ".join(actual.split()) != " ".join(
-                    occurrence_content(segment).split()
-                ):
+                if same_words(actual) != same_words(occurrence_content(segment)):
                     raise ValueError(
                         "Canonical occurrence differs from its image reading: "
                         + unit["stem"]

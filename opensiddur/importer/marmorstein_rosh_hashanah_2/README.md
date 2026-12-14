@@ -246,15 +246,18 @@ joined chapters. `morning_witnesses` only re-exports these names for #366.
 
 `morning_shared` selects shared
 printings without replacing canonical identities or filling earlier translation
-gaps. Its texts move one by one into `readings.json` as canonical homes whose
-wording options are the night, morning and other printings, keeping its condition
-URNs (`…/second_day_night_printing` and so on), which the `assembly` spines declare.
-Barukh Shem has moved: the night unit `barukh_shem` is the host, its home
-`barukh_shem_words` holds the night, morning and qorbanot printings, its night module
-is published as `siddur:rosh_hashanah/day_two/maariv/barukh_shem` (which the Maariv
-spines transclude), and `morning_barukh_shem` and `qorbanot_barukh_shem` are callers
-declaring their printing. The qorbanot printing has no English, so the English home is
-guarded (`canonical_home.language_conditions`) on
+gaps. Its texts move one by one into `readings.json` as canonical homes. Where the
+night, morning and other printings differ in their words, the home holds them as
+wording options, keeping its condition URNs (`…/second_day_night_printing` and so on),
+which the `assembly` spines declare. Where they agree, the home holds the words once:
+each caller already records its own page, and options that agree would select nothing
+(the pipeline refuses wording options with the same words).
+Barukh Shem has moved: the night unit `barukh_shem` is the host and its home
+`barukh_shem_words` holds its words, printed the same at night, in the morning and in
+the qorbanot; its night module is published as
+`siddur:rosh_hashanah/day_two/maariv/barukh_shem` (which the Maariv spines transclude),
+and `morning_barukh_shem` and `qorbanot_barukh_shem` are callers. The qorbanot printing
+has no English, so the English home is guarded (`canonical_home.language_conditions`) on
 `…/barukh_shem/second_day_printed_translation`, which a caller decides and the host's
 context declares met. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
