@@ -217,7 +217,10 @@
   // typography.paragraphs.line_spacing, as \linespread multiplies TeX's
   // \baselineskip; a line that holds taller glyphs (pointed Hebrew) does not move its
   // neighbours, as TeX's fixed baselineskip does not.
-  set text(size: base, font: hebrew + latin, lang: "he", top-edge: 0.8em, bottom-edge: 0pt)
+  // No widow control: Typst 0.15 moves a paragraph's next-to-last line over the page to
+  // avoid a widow after it has placed that line's footnotes, leaving a note on the page
+  // before its mark (test_engine_flow).
+  set text(size: base, font: hebrew + latin, lang: "he", top-edge: 0.8em, bottom-edge: 0pt, costs: (widow: 0%))
   // TeX's \parskip is added to the line spacing; Typst's spacing replaces it, so a
   // paragraph's spacing is the leading plus typography.paragraphs.spacing.
   // typography.paragraphs.indent: every paragraph's first line, as TeX's \parindent.
