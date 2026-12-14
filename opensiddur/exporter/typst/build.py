@@ -160,28 +160,35 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
                 ]
             ).stdout
         )
-    # Pass 1: the left column numbered natively; record where its numbers and the blocks fell.
-    marks = json.loads(
+    # Pass 1: the left column numbered natively; record where its numbers, the blocks, the
+    # page labels and the bookmarks fell. The line numbers the final pass adds are set in
+    # the margins and move nothing, so the labels and bookmarks are where they will be.
+    found = json.loads(
         run(
             [
                 "query",
                 *root,
                 *inputs({**base, "ln-pass": "L"}),
                 str(doc),
-                "selector(<ln>).or(<blk>)",
-                "--field",
-                "value",
+                "selector(<ln>).or(<blk>).or(<osd-anchor>).or(<osd-bm>)",
             ]
         ).stdout
     )
     lines: dict[str, list] = {}
     blocks = []
-    for m in marks:
-        if len(m) == 5:  # (page, y, x, n, kind): a line of the first text
+    marks = []
+    for el in found:
+        m, label = el["value"], el.get("label")
+        if label == "<ln>":  # (page, y, x, n, kind): a line of the first text
             lines.setdefault(str(m[0]), []).append([m[1], m[2], m[3], m[4]])
-        else:  # (i, page, y): a block start
+        elif label == "<blk>":  # (i, page, y): a block start
             blocks.append(m)
+        else:
+            marks.append(m)
     (work / f"{name}-ln.json").write_text(json.dumps(lines), encoding="utf-8")
+    (work / f"{name}-marks.json").write_text(
+        json.dumps(marks, ensure_ascii=False), encoding="utf-8"
+    )
     # Pass 2: the right column numbered natively, the left column's numbers placed.
     run(
         [
@@ -191,13 +198,6 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
             str(doc),
             str(work / f"{name}.pdf"),
         ]
-    )
-    save_marks(
-        work,
-        root,
-        {**base, "ln-pass": "final", "ln-file": f"{name}-ln.json"},
-        doc,
-        name,
     )
     if cfg.get("ln_unit") == "section":
         # The second column's lines, (page, n), so the next window can count on.
@@ -797,11 +797,16 @@ def facing_window(work, name, doc, root, base, cfg):
     # documents out of step: find the first, make its last block start the next spread, and
     # set it again.
     fbreaks: list[int] = []
-    for _ in range(50):
-        extra = {"lf-file": f"{name}-lf.json", "fbreaks": json.dumps(fbreaks)}
-        bad = None
-        for side in "LR":
-            sp = json.loads(
+    # The final layout of each side, by its inputs: the spreads, and where the page labels,
+    # bookmarks and blocks fell. The last round of the check below is the final layout, so
+    # its query serves the rest, and the compile is the only other run.
+    found: dict[tuple[str, str], dict] = {}
+
+    def final(side: str, extra: dict) -> dict:
+        key = (side, json.dumps(extra))
+        if key not in found:
+            got: dict = {"<spread>": [], "<blk>": [], "marks": []}
+            for el in json.loads(
                 run(
                     [
                         "query",
@@ -815,12 +820,22 @@ def facing_window(work, name, doc, root, base, cfg):
                             }
                         ),
                         str(doc),
-                        "<spread>",
-                        "--field",
-                        "value",
+                        "selector(<spread>).or(<blk>).or(<osd-anchor>).or(<osd-bm>)",
                     ]
                 ).stdout
-            )
+            ):
+                label = el.get("label")
+                got[label if label in ("<spread>", "<blk>") else "marks"].append(
+                    el["value"]
+                )
+            found[key] = got
+        return found[key]
+
+    for _ in range(50):
+        extra = {"lf-file": f"{name}-lf.json", "fbreaks": json.dumps(fbreaks)}
+        bad = None
+        for side in "LR":
+            sp = final(side, extra)["<spread>"]
             for (k0, p0, _), (k1, p1, _) in zip(sp, sp[1:]):
                 if p1 - k1 != p0 - k0:
                     bad = (k0, [e for e in sp if e[0] == k0][0][2])
@@ -837,27 +852,12 @@ def facing_window(work, name, doc, root, base, cfg):
             {**base, "fside": side, "fn": base.get(f"fn{side}", base["fn"]), **extra}
         )
         run(["compile", *root, *args, str(doc), str(pdf)])
-        save_marks(
-            work,
-            root,
-            {**base, "fside": side, "fn": base.get(f"fn{side}", base["fn"]), **extra},
-            doc,
-            f"{name}{side}",
+        (work / f"{name}{side}-marks.json").write_text(
+            json.dumps(final(side, extra)["marks"], ensure_ascii=False),
+            encoding="utf-8",
         )
         pdfs.append(PdfReader(pdf))
-    blocks = json.loads(
-        run(
-            [
-                "query",
-                *root,
-                *inputs({**base, "fside": "L", **extra}),
-                str(doc),
-                "<blk>",
-                "--field",
-                "value",
-            ]
-        ).stdout
-    )
+    blocks = final("L", extra)["<blk>"]
     return pdfs, blocks
 
 
