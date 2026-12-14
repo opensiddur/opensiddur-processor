@@ -67,7 +67,9 @@ class TestDocumentaryRows(unittest.TestCase):
         }
         return recipe, sources
 
-    def test_complete_parallel_row_keeps_words_roles_anchors_and_sources(self):
+    def test_complete_parallel_row_keeps_words_anchors_and_sources_without_role_analysis(
+        self,
+    ):
         recipe, sources = self.fixture()
         before = {key: etree.tostring(root) for key, root in sources.items()}
         docs, derived, service, records = documentary_rows(
@@ -96,8 +98,9 @@ class TestDocumentaryRows(unittest.TestCase):
             )
             self.assertEqual(
                 len(expected),
-                len(root.xpath("//tei:seg[@ana][@source]", namespaces=NS)),
+                len(root.xpath("//tei:seg[@source]", namespaces=NS)),
             )
+            self.assertFalse(root.xpath("//*[@ana]"))
             self.assertEqual(
                 ["#documentary_row_anchor"],
                 root.xpath("//tei:note/@target", namespaces=NS),
