@@ -276,7 +276,7 @@ class Emitter:
     def item(self, item) -> str:
         lang = item.get(q(XML, "lang"), "he")
         body = self.inline(item, lang).strip()
-        body = re.sub(r"(\s*#parbreak\(\);\s*)+$", "", body)
+        body = strip_trailing_parbreaks(body)
         wrap = "he" if is_rtl(lang) else "en"
         return f"#{wrap}[{body}]"
 
@@ -496,7 +496,7 @@ class Emitter:
         lead = []
 
         def add(kind, src, text=""):
-            src = re.sub(r"(\s*#parbreak\(\);\s*)+$", "", src.strip())
+            src = strip_trailing_parbreaks(src)
             segs.append(Seg(kind, "".join(lead) + src, text))
             lead.clear()
 
@@ -734,8 +734,7 @@ def classify_conditionals(root, block_style: str = "rule") -> None:
         if silent:
             o = c = "none"
         elif inline and announced and not inside:
-            o = c = "note"
-            c = "none"
+            o, c = "note", "none"
         elif inline:
             o = c = "bracket"
         else:
@@ -824,6 +823,14 @@ def calls(src: str, head: str) -> list[str]:
 def strip_calls(src: str, head: str) -> str:
     for c in calls(src, head):
         src = src.replace(c, "", 1)
+    return src
+
+
+def strip_trailing_parbreaks(src: str) -> str:
+    """``src`` without the paragraph breaks (and spaces) it ends with."""
+    src = src.strip()
+    while src.endswith("#parbreak();"):
+        src = src[: -len("#parbreak();")].rstrip()
     return src
 
 
