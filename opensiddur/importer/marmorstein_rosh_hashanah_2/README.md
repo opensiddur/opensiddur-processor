@@ -57,7 +57,7 @@ before it.
 A home may guard one language's words with `canonical_home.language_conditions`
 (`{lang: [feature structures]}`): a translation that not every printing carries. The
 home's words in that language are set only where the conditions hold; a caller decides
-the guard's features in its `wording_selection`, and the host's context declares them
+the guard's features in its `wording_selection` (a caller of guarded words must), and the host's context declares them
 met, since the host prints those words. A call from the expanded mahzor is a caller
 only if a book compiling it could resolve it to this volume: one that lists no day-two
 project but lists a project publishing the target resolves elsewhere.
@@ -256,7 +256,7 @@ spines transclude), and `morning_barukh_shem` and `qorbanot_barukh_shem` are cal
 declaring their printing. The qorbanot printing has no English, so the English home is
 guarded (`canonical_home.language_conditions`) on
 `…/barukh_shem/second_day_printed_translation`, which a caller decides and the host's
-context declares met. It reads the batch's `working/readings.json`. The retired `morning` stage built
+context declares met. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe
 (`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only

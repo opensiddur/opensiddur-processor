@@ -509,7 +509,7 @@ def validate_occurrences(readings):
             if fs["type"] == "opensiddur:variant"
             for key, value in fs["features"].items()
         }
-        used_features = set()
+        used_features, required_guards = set(), set()
         for lang, segments in effective["languages"].items():
             for segment in segments:
                 if not segment.get("canonical"):
@@ -527,6 +527,7 @@ def validate_occurrences(readings):
                 ):
                     if fs["type"] == "opensiddur:variant":
                         used_features.update(fs["features"])
+                        required_guards.update(fs["features"])
                 for item in overlays(readings, host["stem"], lang):
                     if item["identity"] in source_ids:
                         used_features.update(
@@ -538,6 +539,12 @@ def validate_occurrences(readings):
             not isinstance(v, bool) for v in settings.values()
         ):
             raise ValueError("Wording selection contains unused or nonboolean features")
+        if required_guards - set(settings):
+            # Otherwise the guarded words would be left undecided at the caller.
+            raise ValueError(
+                f"{unit['stem']}: a caller of guarded words must decide "
+                + ", ".join(sorted(required_guards - set(settings)))
+            )
         for lang, segments in effective["languages"].items():
             for segment in segments:
                 target = segment.get("canonical")

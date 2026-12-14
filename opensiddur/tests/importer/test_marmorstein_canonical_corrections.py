@@ -496,6 +496,60 @@ class LanguageConditionTest(unittest.TestCase):
             validate_occurrences(readings)
 
 
+class LanguageConditionWithOverlaysTest(unittest.TestCase):
+    """The guard joins a host's printed wording, as Barukh Shem's does."""
+
+    A = "urn:x-opensiddur:condition:prayer:example/first_printing"
+    B = "urn:x-opensiddur:condition:prayer:example/second_printing"
+
+    def readings(self):
+        readings = guarded()
+        text = readings["units"][0]["languages"]["en"][0]["fragments"][0]["text"]
+        readings["wording_variants"] = [
+            {
+                "id": "printings",
+                "host": "old",
+                "lang": "en",
+                "identity": P + "/part",
+                "printed": text,
+                "readings": [
+                    {"text": text, "corresp": self.A},
+                    {"text": "Thou hast created it.", "corresp": self.B},
+                ],
+            }
+        ]
+        return readings
+
+    def test_the_context_declares_its_printing_and_the_guard(self):
+        context, _ = prepare_documents(self.readings()["units"][0], self.readings())
+        [selection] = context["wording_selection"]
+        self.assertEqual(
+            selection["features"], {self.A: True, self.B: False, GUARD: True}
+        )
+
+    def test_a_guard_cannot_also_be_a_wording_option(self):
+        readings = self.readings()
+        readings["units"][0]["canonical_home"]["language_conditions"]["en"][0][
+            "features"
+        ] = {self.A: True}
+        with self.assertRaisesRegex(ValueError, "also a wording option"):
+            prepare_documents(readings["units"][0], readings)
+
+    def test_a_caller_of_guarded_words_must_decide_the_guard(self):
+        from opensiddur.importer.heidenheim_1965.realizations import (
+            validate_occurrences,
+        )
+
+        readings = self.readings()
+        readings["units"][1]["wording_selection"] = [
+            {"type": "opensiddur:variant", "features": {self.A: True, self.B: False}}
+        ]
+        with self.assertRaisesRegex(ValueError, "must decide"):
+            validate_occurrences(readings)
+        readings["units"][1]["wording_selection"][0]["features"][GUARD] = True
+        validate_occurrences(readings)
+
+
 def etree_text(node):
     from lxml import etree
 
