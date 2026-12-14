@@ -263,7 +263,18 @@ wording, and a transclusion of `prayer:shema/barukh_shem` under its own URN. The
 image readings are still checked against the home. The qorbanot printing has no
 English, so the English home is guarded (`canonical_home.language_conditions`) on
 `…/barukh_shem/second_day_printed_translation`, which a caller decides and the host's
-occurrence declares met. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
+occurrence declares met. Shema Yisrael has moved the same way: the night unit `shema_yisrael` is the host of
+its home `shema_yisrael` (`prayer:shema/shema_yisrael`), and it and the caller
+`morning_shema_yisrael` are in-place occurrences. The Hebrew printings differ
+(the night prints Deuteronomy 6:4 with its accents, `יְהוָה` and its large ע and ד;
+the morning without), so the Hebrew home holds them as wording options, the large
+letters on the night's own reading (`enlarged_letters` on a reading); the English
+printings agree, so the English home holds its words once. The night prints a
+citation, which the home holds under the night printing's condition
+(`canonical_home.citations`): a note is set at every occurrence of what it
+annotates, so it must say which printing it belongs to. Placed content that is
+only a paragraph transcluding a text is placed as an external transclusion of that
+text, which keeps its structure, its large letters and its notes. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe
 (`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only

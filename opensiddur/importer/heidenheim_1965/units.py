@@ -43,6 +43,17 @@ def words(parent, text, lang):
         append_words(parent, text)
 
 
+def enlarged_words(parent, text, letters, lang):
+    """`text`, with each of `letters` (one source character each) printed large."""
+    if any(len(letter) != 1 or text.count(letter) != 1 for letter in letters):
+        raise ValueError("Each enlarged letter must identify one source character")
+    for part in re.split("([" + re.escape("".join(letters)) + "])", text):
+        if part in letters:
+            element(parent, "c", part, rend="large")
+        else:
+            words(parent, part, lang)
+
+
 def optional_words(parent, text, spans, lang, identifier, *, strict=False):
     """Keep intrinsic optional words inside their selected source printing."""
     for number, span in enumerate(spans):
@@ -1156,6 +1167,15 @@ def unit_document(unit, lang, volume):
                                     reading["quotations"],
                                     text_language,
                                 )
+                            elif reading.get("enlarged_letters"):
+                                # A printing's own large letters (Deuteronomy 6:4's
+                                # ע and ד, printed large in one printing only).
+                                enlarged_words(
+                                    option,
+                                    reading["text"],
+                                    reading["enlarged_letters"],
+                                    text_language,
+                                )
                             else:
                                 rubric_words(option, reading, text_language)
                         else:
@@ -1213,21 +1233,12 @@ def unit_document(unit, lang, volume):
             elif fragment.get("abbreviations") or fragment.get("uncertain_characters"):
                 rubric_words(content, fragment, text_language)
             elif fragment.get("enlarged_letters"):
-                letters = fragment["enlarged_letters"]
-                if any(
-                    len(letter) != 1 or fragment["text"].count(letter) != 1
-                    for letter in letters
-                ):
-                    raise ValueError(
-                        "Each enlarged letter must identify one source character"
-                    )
-                for part in re.split(
-                    "([" + re.escape("".join(letters)) + "])", fragment["text"]
-                ):
-                    if part in letters:
-                        element(content, "c", part, rend="large")
-                    else:
-                        words(content, part, text_language)
+                enlarged_words(
+                    content,
+                    fragment["text"],
+                    fragment["enlarged_letters"],
+                    text_language,
+                )
             elif fragment.get("quotations"):
                 quotation_words(
                     content, fragment["text"], fragment["quotations"], text_language
@@ -1394,6 +1405,20 @@ def placed_content(root, stem):
             )
     for page in content.iter(f"{{{TEI}}}pb"):
         page.set("ed", "1965")
+    # A paragraph holding only the text it prints is that text's own: transclude
+    # it whole (external), keeping its structure, large letters and notes.
+    transclude = "{http://jewishliturgy.org/ns/jlptei/2}transclude"
+    for paragraph in list(content.findall(f"{{{TEI}}}p")):
+        if (
+            len(paragraph) == 1
+            and paragraph[0].tag == transclude
+            and not (paragraph.text or "").strip()
+            and not (paragraph[0].tail or "").strip()
+        ):
+            whole = paragraph[0]
+            whole.set("type", "external")
+            whole.tail = paragraph.tail
+            content.replace(paragraph, whole)
     placed = list(content)
     for node in placed:
         content.remove(node)
