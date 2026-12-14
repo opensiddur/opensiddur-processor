@@ -11,7 +11,13 @@
 #let ln-data = if "ln-file" in sys.inputs { json(sys.inputs.at("ln-file")) } else { (:) }
 #let ln-first = get("ln_first", 5)
 #let ln-inc = get("ln_increment", 5)
-#let ln-shown(n) = n >= ln-first and calc.rem(n - ln-first, ln-inc) == 0
+// line_numbers.unit: page restarts the count on each page; section counts on through the
+// book, each window continuing from the last (lnL: the first text's series, lnR: the
+// second column's).
+#let ln-scope = if get("ln_unit", "page") == "section" { "document" } else { "page" }
+#let ln-off = (L: int(sys.inputs.at("lnL", default: "0")), R: int(sys.inputs.at("lnR", default: "0")))
+// line_numbers.enabled: false prints no number (the lines are still counted).
+#let ln-shown(n) = get("ln_enabled", true) and n >= ln-first and calc.rem(n - ln-first, ln-inc) == 0
 #let start-page = int(sys.inputs.at("page", default: "1"))
 #let start-fn = int(sys.inputs.at("fn", default: "0"))
 #let carried = json(bytes(sys.inputs.at("carry", default: "{}")))
@@ -171,8 +177,34 @@
   }
 }
 #let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else [#heading(level: level, body)]
-#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { styled("line_number", str(n)) }]
-#let ln-native(n) = if ln-shown(n) { styled("line_number", str(n)) }
+// line_numbers.numerals, in styles.line_number.
+// Hebrew numerals are letters, read right to left wherever they are set.
+#let ln-label(n) = styled("line_number", if get("ln_numerals", "arabic") == "hebrew" { text(dir: rtl, lang: "he", font: hebrew + latin, numbering("א", n)) } else { str(n) })
+// The lines pass records each line of the first text: (page, y, x, n, kind), kind "c" for
+// a column (placed where it fell) or "s" for text across the measure (placed in the margin
+// line_numbers.margin names). n is this window's count; the window's offset is added
+// where the number is printed.
+#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n, "c"))<ln>#if ln-shown(n + ln-off.L) { ln-label(n + ln-off.L) }]
+#let ln-record-s(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n, "s"))<ln>]
+#let ln-native(n) = {
+  if ln-scope == "document" { context [#metadata((here().page(), n))<lnr>] }
+  if ln-shown(n + ln-off.R) { ln-label(n + ln-off.R) }
+}
+
+// The left and right margins of the page in hand, in points (a two-sided book's inside
+// margin is at the binding).
+#let page-lr() = {
+  let m = margins
+  if fside != "" {
+    let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
+    let bind-left = (get("binding", "right") == "right") == even
+    if bind-left { (m.inside, m.outside) } else { (m.outside, m.inside) }
+  } else if get("one_sided", false) { (m.inside, m.outside) }
+  else {
+    let recto = calc.odd(pageno())
+    if (get("binding", "right") == "right") == recto { (m.outside, m.inside) } else { (m.inside, m.outside) }
+  }
+}
 
 // typography.notes.mark: the series a note's mark is drawn from. The symbols are the
 // traditional six, doubled, tripled... past the sixth, as the stylesheet sets them.
@@ -241,8 +273,20 @@
     foreground: context {
       if ln-pass != "final" { return }
       let rows = ln-data.at(str(here().page()), default: ())
-      for (y, x, n) in rows {
-        if ln-shown(n) { place(top + left, dx: x * 1pt, dy: y * 1pt, text(size: 0.8em, styled("line_number", str(n)))) }
+      let (lm, rm) = page-lr()
+      let sep = get("ln_separation_pt", 10.9) * 1pt
+      let where = get("ln_margin", "outer")
+      // Text across the measure takes line_numbers.margin: inner and outer by the page's
+      // binding, left and right as they are.
+      let to-left = if where == "left" { true } else if where == "right" { false }
+        else if where == "outer" { lm == margins.outside } else { lm == margins.inside }
+      for (y, x, n, kind) in rows {
+        let m = n + ln-off.L
+        if not ln-shown(m) { continue }
+        let label = text(size: 0.8em, ln-label(m))
+        if kind == "c" { place(top + left, dx: x * 1pt, dy: y * 1pt, label) }
+        else if to-left { place(top + left, dx: lm * 1pt - sep - measure(label).width, dy: y * 1pt, label) }
+        else { place(top + left, dx: page.width - rm * 1pt + sep, dy: y * 1pt, label) }
       }
     },
   )
@@ -264,7 +308,11 @@
   // baseline at the mark's own size. Set in a sans face, as editorial apparatus.
   set footnote(numbering: note-numbering)
   show footnote: it => anchor-mark(context counter(footnote).display(it.numbering))
-  set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
+  // Text across the measure is numbered in the lines pass and its numbers placed in the
+  // final pass (see the foreground); headings are not numbered.
+  set par.line(numbering: if ln-pass == "L" { ln-record-s } else { none }, number-margin: left,
+    numbering-scope: ln-scope, number-clearance: get("ln_separation_pt", 10.9) * 1pt)
+  show heading: set par.line(numbering: none)
   show footnote.entry: set par.line(numbering: none)
   show footnote.entry: it => {
     let e = styled("note", it)
@@ -293,13 +341,13 @@
 #let col(side, body) = {
   if side == "L" and ln-pass == "L" { set par.line(numbering: ln-record, number-margin: left); body }
   else if side == "R" and ln-pass == "final" { set par.line(numbering: ln-native, number-margin: right); body }
-  else { body }
+  else { set par.line(numbering: none); body }
 }
 #let colw = { let c = get("column_width", "43%"); if type(c) == str { float(c.trim("%")) * 1% } else { c } }
 // parallel.layout: interleaved — each translation block after its block, smaller and
 // indented on both sides, numbered in one series in one margin (primary only by default).
 #let interleave(l, r) = {
-  let num = if ln-pass == "final" { ln-native } else { none }
+  let num = if ln-pass == "L" { ln-record-s } else { none }
   let both = get("il_line_numbers", "primary") == "both"
   // The indent is in the body's em, not the smaller translation's.
   let ind = get("il_indent_em", 1) * base
@@ -319,9 +367,9 @@
 }
 // Rubrics ending a pair, set as a row of their own that stays with the next block.
 // The interleaved layout, block by block: a primary block, then a translation block.
-#let ilp(body) = { set par.line(numbering: if ln-pass == "final" { ln-native } else { none }, number-margin: left); body }
+#let ilp(body) = { set par.line(numbering: if ln-pass == "L" { ln-record-s } else { none }, number-margin: left); body }
 #let ilt(body) = {
-  set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "final" { ln-native } else { none }, number-margin: left)
+  set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "L" { ln-record-s } else { none }, number-margin: left)
   let ind = get("il_indent_em", 1) * base
   // Set off from its original above, and from the next block below as paragraphs are.
   block(above: leading + get("il_spacing_em", 0.25) * 1em, below: 1.7em,

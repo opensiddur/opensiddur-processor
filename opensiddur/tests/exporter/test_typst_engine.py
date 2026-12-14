@@ -81,11 +81,11 @@ class TestUnsupportedSettings(unittest.TestCase):
 
     def test_an_unsupported_setting_is_reported_by_its_path(self):
         t = TypographyConfig.model_validate(
-            {"line_numbers": {"numerals": "hebrew"}, "headings": {"from": "primary"}}
+            {"lists": {"item_indent": "3em"}, "headings": {"from": "primary"}}
         )
         self.assertEqual(
             sorted(unsupported_settings(t)),
-            ["headings.from", "line_numbers.numerals"],
+            ["headings.from", "lists.item_indent"],
         )
 
     def test_the_layout_config_reads_the_typography(self):
@@ -181,7 +181,7 @@ class TestTypstBuild(unittest.TestCase):
             (work / "in.xml").write_text(_document(_SILENT_CONDITION), encoding="utf-8")
             (work / "settings.yaml").write_text(
                 "print:\n  engine: typst\n"
-                "typography:\n  line_numbers:\n    numerals: hebrew\n"
+                "typography:\n  lists:\n    item_indent: 3em\n"
                 "distribution:\n  notice: none\n  back_notice: none\n",
                 encoding="utf-8",
             )
@@ -194,7 +194,7 @@ class TestTypstBuild(unittest.TestCase):
                 )
             self.assertTrue(ok)
             written = "".join(c.args[0] for c in stderr.write.call_args_list)
-            self.assertIn("typography.line_numbers.numerals", written)
+            self.assertIn("typography.lists.item_indent", written)
             text = subprocess.run(
                 ["pdftotext", str(work / "out.pdf"), "-"],
                 capture_output=True,

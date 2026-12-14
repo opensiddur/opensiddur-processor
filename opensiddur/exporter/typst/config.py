@@ -96,9 +96,7 @@ SUPPORTED = (
     "paragraphs.alignment",
     "paragraphs.line_spacing",
     "notes",
-    "line_numbers.enabled",
-    "line_numbers.first",
-    "line_numbers.increment",
+    "line_numbers",
     "parallel.layout",
     "parallel.column_width",
     "parallel.interleaved.translation_indent",
@@ -283,6 +281,9 @@ def layout_config(t: TypographyConfig | None) -> dict:
         "ln_first": t.line_numbers.first,
         "ln_increment": t.line_numbers.increment,
         "ln_enabled": t.line_numbers.enabled,
+        "ln_unit": t.line_numbers.unit.value,
+        "ln_margin": t.line_numbers.margin.value,
+        "ln_numerals": t.line_numbers.numerals.value,
         "scan_links": t.markers.scan_links.placement.value,
         "styles": role_styles(t),
         "verse_numbers": t.markers.verse_numbers.value == "shown",
@@ -308,6 +309,9 @@ def layout_config(t: TypographyConfig | None) -> dict:
             "baseline_em": CLASS_BASELINE[base] / normal,
             "size_em": size_em(base),
             "one_sided": t.page.sides.value == "one",
+            "ln_separation_pt": round(
+                length_bp(str(t.line_numbers.separation), normal / TEX_PT), 3
+            ),
             "par_indent_pt": round(
                 length_bp(str(t.paragraphs.indent), normal / TEX_PT), 3
             ),
