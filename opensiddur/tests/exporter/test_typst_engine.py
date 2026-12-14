@@ -83,10 +83,7 @@ class TestUnsupportedSettings(unittest.TestCase):
         t = TypographyConfig.model_validate(
             {"parallel": {"column_position": "left"}, "headings": {"from": "primary"}}
         )
-        self.assertEqual(
-            sorted(unsupported_settings(t)),
-            ["headings.from", "parallel.column_position"],
-        )
+        self.assertEqual(unsupported_settings(t), ["parallel.column_position"])
 
     def test_the_layout_config_reads_the_typography(self):
         t = TypographyConfig.model_validate(

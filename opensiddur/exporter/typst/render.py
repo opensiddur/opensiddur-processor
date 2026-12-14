@@ -83,7 +83,17 @@ def export_to_pdf(
     print(f"Converting {input_file} to Typst...", file=sys.stderr)
     cfg = layout_config(typography)
     units, meta = convert(
-        str(input_file), cfg["layout"], cfg["cond_block"], cfg["note_placement"]
+        str(input_file),
+        cfg["layout"],
+        cfg["cond_block"],
+        cfg["note_placement"],
+        {
+            "headings": typography.headings.from_.value,
+            "bookmarks": typography.bookmarks.from_.value,
+            "instructions": typography.instructions.from_.value,
+        }
+        if typography is not None
+        else None,
     )
     cfg = {
         "title": meta["title"],

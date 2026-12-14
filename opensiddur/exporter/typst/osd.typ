@@ -92,7 +92,7 @@
 
 #let page-he(n) = numbering("א", n)
 // Headings of the second text of a pair carry <head-R>; everything else is the first text's.
-#let is-alt(h) = h.has("label") and h.label == <head-R>
+#let is-alt(h) = h.has("label") and (h.label == <head-R> or h.label == <head-T>)
 #let heads-before(alt) = query(heading).filter(h => h.location().page() <= here().page() and is-alt(h) == alt)
 #let head-at(level) = {
   let hs = heads-before(false).filter(h => h.level == level)
@@ -176,7 +176,9 @@
     }))
   }
 }
-#let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else [#heading(level: level, body)]
+// A heading of the first text (L), of the second in its own place (R), or of the second
+// set under the first's as its translation (T, in styles.heading_translation).
+#let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else if side == "T" [#heading(level: level, outlined: false, body) <head-T>] else [#heading(level: level, body)]
 // line_numbers.numerals, in styles.line_number.
 // Hebrew numerals are letters, read right to left wherever they are set.
 #let ln-label(n) = styled("line_number", if get("ln_numerals", "arabic") == "hebrew" { text(dir: rtl, lang: "he", font: hebrew + latin, numbering("א", n)) } else { str(n) })
@@ -322,7 +324,7 @@
   // styles.heading1-4; a translated title (the second text's heading, under the first
   // text's in the interleaved layout) in styles.heading_translation.
   show heading: it => {
-    let role = if is-alt(it) and get("layout", "pairs") == "interleaved" { "heading_translation" } else { "heading" + str(calc.min(it.level, 4)) }
+    let role = if it.has("label") and it.label == <head-T> { "heading_translation" } else { "heading" + str(calc.min(it.level, 4)) }
     block(width: 100%, below: 0.6em, sticky: true, context {
       // Typst sets a heading larger and bold itself; undone, so that only the role's
       // size and weight count (a named size is the script's normal size times its ratio).
