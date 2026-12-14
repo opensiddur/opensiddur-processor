@@ -893,6 +893,23 @@ def documents(source, project_directory):
             raise ValueError(
                 f"source_witness and {name} cannot both name {sorted(both)}"
             )
+    # ... nor any of module_document's post-processors, which would be ignored.
+    annotated = {item["stem"] for item in readings.get("variant_annotations", [])}
+    for unit in readings["units"]:
+        if unit["stem"] not in conventions["source_witness"]:
+            continue
+        features = [k for k in HOMELESS_FEATURES if unit.get(k)]
+        if unit["stem"] in annotated:
+            features.append("variant_annotations")
+        if features:
+            raise ValueError(
+                f"{unit['stem']}: a source witness cannot use " + ", ".join(features)
+            )
+    # A stem is a file name in this volume's projects: a safe one, and never a
+    # file another stage owns (the index, the spines, the expanded entries).
+    for stem in stems:
+        if not re.fullmatch(r"[a-z]+(?:_[a-z0-9]+)*", stem) or stem == "index":
+            raise ValueError(f"Unsafe module stem: {stem!r}")
     volume_ = volume()
     built = {}
     for unit in readings["units"]:
@@ -932,6 +949,15 @@ def documents(source, project_directory):
                 if key in built:
                     raise ValueError(f"Two units write {key}")
                 built[key] = (project_directory / key, root)
+    from .assembly import owned_paths
+
+    owned = owned_paths(source, project_directory)
+    clashes = sorted(k for k, (path, _) in built.items() if path.resolve() in owned)
+    if clashes:
+        raise ValueError(
+            "These modules would overwrite files the assembly stage writes: "
+            + ", ".join(clashes)
+        )
     apply_corrections(
         {key: root for key, (_, root) in built.items()},
         readings.get("corrections", [])

@@ -668,6 +668,44 @@ class SharedPipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot both name"):
             self.build(readings)
 
+    def test_a_source_witness_refuses_features_it_would_ignore(self):
+        readings = {
+            "units": [dict(unit(part(1, "a", "אב")), apparatus_note={"he": "x"})],
+            "module_conventions": {"source_witness": ["invented"]},
+        }
+        with self.assertRaisesRegex(ValueError, "source witness cannot use"):
+            self.build(readings)
+        readings["units"] = [unit(part(1, "a", "אב"))]
+        readings["variant_annotations"] = [
+            {"stem": "invented", "language": "he", "variant_id": "v"}
+        ]
+        with self.assertRaisesRegex(ValueError, "variant_annotations"):
+            self.build(readings)
+
+    def test_a_stem_must_be_a_safe_file_name_and_not_the_index(self):
+        for stem in ["index", "Bad-Stem", "../escape"]:
+            with self.subTest(stem=stem):
+                readings = {"units": [dict(unit(part(1, "a", "אב")), stem=stem)]}
+                with self.assertRaisesRegex(ValueError, "Unsafe module stem"):
+                    self.build(readings)
+
+    def test_a_module_cannot_overwrite_a_file_the_assembly_stage_writes(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / "sources" / BOOK
+        source.mkdir(parents=True)
+        (source / "readings.json").write_text(
+            json.dumps({"units": [unit(part(1, "a", "אב"))]}), encoding="utf-8"
+        )
+        (source / "assembly.json").write_text(
+            json.dumps(
+                {"spines": [{"file": "invented", "title": {"he": "x"}, "urn": "u"}]}
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ValueError, "assembly stage writes"):
+            documents(source, Path(directory.name) / "projects")
+
     def test_a_convention_must_name_a_unit_and_be_known(self):
         readings = {
             "units": [unit(part(1, "a", "אב"))],
