@@ -88,7 +88,8 @@ class TestFlow(EngineTestCase):
             with self.subTest(engine=engine):
                 words = self.render(_NOTES, None, engine)
                 for n in range(8):
-                    notes = [w for w in words if w.text == f"Notetext{n}"]
+                    # The entry's number may run into its first word ("1Notetext0").
+                    notes = [w for w in words if w.text.endswith(f"Notetext{n}")]
                     self.assertEqual(len(notes), 1, f"note {n}")
                     anchor = next(w for w in words if w.text.startswith(f"Anchor{n}"))
                     self.assertEqual(notes[0].page, anchor.page, f"note {n}")
