@@ -254,12 +254,16 @@ each caller already records its own page, and options that agree would select no
 (the pipeline refuses wording options with the same words).
 Barukh Shem has moved: the night unit `barukh_shem` is the host and its home
 `barukh_shem_words` holds its words, printed the same at night, in the morning and in
-the qorbanot; its night module is published as
-`siddur:rosh_hashanah/day_two/maariv/barukh_shem` (which the Maariv spines transclude),
-and `morning_barukh_shem` and `qorbanot_barukh_shem` are callers. The qorbanot printing
-has no English, so the English home is guarded (`canonical_home.language_conditions`) on
+the qorbanot. The night unit and the callers `morning_barukh_shem` and
+`qorbanot_barukh_shem` are in-place occurrences (`"in_place": true`): a printing of
+another text is that text, so they have no module and no `siddur:` URN of their own.
+The spines that print them name them by stem, and the `assembly` stage places their
+content there: a page break where it starts a new page, the declarations of their
+wording, and a transclusion of `prayer:shema/barukh_shem` under its own URN. Their
+image readings are still checked against the home. The qorbanot printing has no
+English, so the English home is guarded (`canonical_home.language_conditions`) on
 `…/barukh_shem/second_day_printed_translation`, which a caller decides and the host's
-context declares met. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
+occurrence declares met. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe
 (`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only

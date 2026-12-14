@@ -809,9 +809,16 @@ def prepare_documents(unit, readings):
         raise ValueError(
             "Literal home context requires a source page break inside a segment in each language"
         )
-    context_urn = home_config.get("context_urn", unit["urn"])
-    if ":siddur:" not in context_urn or context_urn == home_config["urn"]:
-        raise ValueError("Canonical home needs a distinct structural context URN")
+    if unit.get("in_place"):
+        # Its printing is placed in the spine that prints it (units.placed_content):
+        # it is the home's text, not a structure of its own to name.
+        if "context_urn" in home_config:
+            raise ValueError("An in-place host's context has no URN of its own")
+        context_urn = None
+    else:
+        context_urn = home_config.get("context_urn", unit["urn"])
+        if ":siddur:" not in context_urn or context_urn == home_config["urn"]:
+            raise ValueError("Canonical home needs a distinct structural context URN")
     home.update(
         {
             k: deepcopy(v)
@@ -836,7 +843,8 @@ def prepare_documents(unit, readings):
     context = deepcopy(unit)
     context.pop("additional_printings", None)
     context["map_root"] = False
-    context["publication_context"] = context_urn
+    if context_urn:
+        context["publication_context"] = context_urn
     if home_config.get("context") == "literal":
         context["wording_selection"] = []
         for segments in context["languages"].values():

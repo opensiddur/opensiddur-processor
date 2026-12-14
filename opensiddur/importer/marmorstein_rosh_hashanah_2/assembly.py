@@ -33,6 +33,7 @@ language. ``--check`` compares each built file with the committed one.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -63,13 +64,18 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import header_factory, load_readings, volume
+from .modules import header_factory, load_readings, placed, volume
 from .rows import folios
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
 #: Rubric kinds the documentary spine leaves out (headings are their own modules).
 SKIPPED_KINDS = {"heading", "running_header"}
 FRAGMENT = f'<f xmlns:tei="{TEI}" xmlns:j="{J}" xmlns="{TEI}">{{}}</f>'
+
+
+def scan_page(page):
+    """The scan a page break's image shows, whatever its size."""
+    return re.sub(r"_[a-z]+(\.jpg)$", r"\1", page.get("facs", "")) or None
 
 
 def fragment(parent, xml):
@@ -87,8 +93,9 @@ def fragment(parent, xml):
 class Spine:
     """One language of one documentary spine."""
 
-    def __init__(self, lang, units, folios, headings):
+    def __init__(self, lang, units, folios, headings, readings=None):
         self.lang = lang
+        self.readings = readings
         self.project = PROJECTS[lang]
         self.units = units
         self.folios = folios
@@ -105,6 +112,18 @@ class Spine:
         if end:
             attributes["targetEnd"] = end
         element(parent, "j:transclude", **attributes)
+
+    def place(self, parent, nodes):
+        """Append an in-place occurrence's content. Its page break marks a new
+        page: one on the page the spine is already on is left out."""
+        pages = list(parent.getroottree().getroot().iter(f"{{{TEI}}}pb"))
+        current = scan_page(pages[-1]) if pages else None
+        for node in nodes:
+            if node.tag == f"{{{TEI}}}pb":
+                if scan_page(node) == current:
+                    continue
+                current = scan_page(node)
+            parent.append(node)
 
     def page_break(self, parent, scan):
         page_break(
@@ -144,7 +163,12 @@ class Spine:
                 continue
             if isinstance(step, str):
                 unit = self.units[step]
-                if unit["languages"].get(self.lang):
+                if not unit["languages"].get(self.lang):
+                    continue
+                if unit.get("in_place"):
+                    # A printing of other texts: placed here, with no module.
+                    self.place(parent, placed(unit, self.readings, self.lang))
+                else:
                     self.transclude(parent, unit["urn"])
             elif "notes" in step:
                 for key in step["notes"]:
@@ -307,7 +331,7 @@ def index_root(spec, lang, source):
 
 
 def spine_document(spec, lang, recipes, units, pages, headings, source=None):
-    spine = Spine(lang, units, pages, headings)
+    spine = Spine(lang, units, pages, headings, recipes["readings"])
     if spec.get("index"):
         root, body = index_root(spec, lang, source)
     else:

@@ -45,7 +45,12 @@ from opensiddur.importer.heidenheim_1965.realizations import (
     validate_generated,
     validate_occurrences,
 )
-from opensiddur.importer.heidenheim_1965.units import ROLE_LABELS, unit_document
+from opensiddur.importer.heidenheim_1965.units import (
+    ROLE_LABELS,
+    in_place_unit,
+    placed_content,
+    unit_document,
+)
 from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
@@ -750,6 +755,17 @@ def module_document(
     return root
 
 
+def placed(unit, readings, lang):
+    """The content an in-place occurrence (``"in_place": true``) puts in a spine.
+
+    It is rendered as its module would be, and placed without the module: its
+    page break, the declarations of its wording, and the transclusions of the
+    texts it prints, under their own URNs (`units.placed_content`).
+    """
+    context, _ = prepare_documents(unit, readings)
+    return placed_content(module_document(in_place_unit(context), lang), unit["stem"])
+
+
 def witness_header(lang, project, title, urn):
     """Use this physical volume's credits and index, never a donor's header."""
     if project != PROJECTS[lang]:
@@ -1102,10 +1118,19 @@ def documents(source, project_directory):
         # declare, so it is rendered as day one renders it, without this
         # volume's module conventions.
         context, home = prepare_documents(unit, readings)
+        if unit.get("in_place"):
+            if any(unit["stem"] in listed for listed in conventions.values()):
+                raise ValueError(
+                    f"{unit['stem']}: an in-place occurrence has no module conventions"
+                )
         for lang, project in PROJECTS.items():
             if not unit.get("languages", {}).get(lang):
                 continue
-            if unit["stem"] in conventions["source_witness"]:
+            if unit.get("in_place"):
+                # Placed by the spines (assembly), not published: check it now.
+                placed(unit, readings, lang)
+                document = None
+            elif unit["stem"] in conventions["source_witness"]:
                 document = witness_document(context, lang)
             else:
                 document = module_document(
@@ -1119,7 +1144,7 @@ def documents(source, project_directory):
                     excerpt=unit["stem"] in conventions["excerpt_witness"],
                     variant_annotations=readings.get("variant_annotations", []),
                 )
-            files = [(unit["stem"], document)]
+            files = [(unit["stem"], document)] if document is not None else []
             if home is not None:
                 files.append(
                     (
