@@ -24,15 +24,65 @@
 #let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / 10.95 } }
 #let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
 #let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
+#let sans = ("FreeSans", "DejaVu Sans", "Liberation Sans")
 #let he-scale = scale-of("hebrew")
 #let en-scale = scale-of("latin")
 #let base = get("base_size", 10.91) * 1pt
 // The book class sets its text block nearer the binding: the inner margin is the narrow one.
+// Baseline to baseline: the book class's \baselineskip at 11pt (13.6pt / 10.95pt), times
+// typography.paragraphs.line_spacing (see setup).
+#let baseline = get("baseline_em", 13.6 / 10.95) * 1em
+// The named sizes (typography NamedSize) as fractions of the normal size, from the book
+// class's ladder for page.base_font_size.
+#let size-em = get("size_em", (:))
+#let named-size(name, d) = size-em.at(name, default: d) * 1em
+#let leading = baseline * get("line_spacing", 1.0) - 0.8em
 #let margins = get("margins_pt", (top: 95.0, bottom: 142.6, inside: 73.4, outside: 110.2))
 
-#let he(body) = align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
+// typography.styles: each role sets only what it names (config.role_styles), and keeps the
+// look of the text around it otherwise. A named size is relative to the normal size.
+#let styles = get("styles", (:))
+#let style-of(role) = styles.at(role, default: (:))
+#let text-args(s) = {
+  let a = (:)
+  if "font" in s { a.insert("font", s.font + latin + hebrew) }
+  if "size_em" in s { a.insert("size", s.size_em * 1em) } else if "size_pt" in s { a.insert("size", s.size_pt * 1pt) }
+  if "weight" in s { a.insert("weight", s.weight) }
+  if "style" in s { a.insert("style", s.style) }
+  a
+}
+#let styled(role, body) = {
+  let s = style-of(role)
+  let b = if s.at("smallcaps", default: false) { smallcaps(body) } else { body }
+  let a = text-args(s)
+  if a.len() == 0 { b } else { text(..a, b) }
+}
+#let align-of(role, d) = {
+  let a = style-of(role).at("align", default: none)
+  if a == none { d } else { (left: left, right: right, center: center, justify: start).at(a) }
+}
+// A role set on lines of its own: aligned, with its space above and below.
+#let styled-block(role, body, d-align: start, above: 0.3em, below: 0.3em, sticky: false) = {
+  let s = style-of(role)
+  block(width: 100%, sticky: sticky, above: s.at("space_before", default: 0) * 1pt + above,
+    below: s.at("space_after", default: 0) * 1pt + below, {
+      set par(justify: s.at("align", default: none) == "justify", first-line-indent: 0pt)
+      align(align-of(role, d-align), styled(role, body))
+    })
+}
+// Raised text (tei:hi sup and the like): always raised, and reduced unless
+// styles.highlight_superscript names a size.
+#let raised(body) = if "size_em" in style-of("highlight_superscript") or "size_pt" in style-of("highlight_superscript") {
+  text(baseline: -0.35em, styled("highlight_superscript", body))
+} else { super(styled("highlight_superscript", body)) }
+
+// typography.paragraphs.alignment: justified text keeps to its script's side; left, right
+// and center are physical, whatever the script.
+#let par-align = get("par_align", "justify")
+#let text-side(d) = if par-align == "justify" { d } else { (left: left, right: right, center: center).at(par-align) }
+#let he(body) = align(text-side(right), { set text(font: hebrew + latin, lang: "he", dir: rtl, size: he-scale * 1em); body })
 #let en-i(body) = { set text(font: latin + hebrew, lang: "en", dir: ltr); body }
-#let en(body) = align(left, { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body })
+#let en(body) = align(text-side(left), { set text(font: latin + hebrew, lang: "en", dir: ltr, size: en-scale * 1em); body })
 
 #let page-he(n) = numbering("א", n)
 // Headings of the second text of a pair carry <head-R>; everything else is the first text's.
@@ -121,18 +171,20 @@
   }
 }
 #let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else [#heading(level: level, body)]
-#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { str(n) }]
-#let ln-native(n) = if ln-shown(n) { str(n) }
+#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { styled("line_number", str(n)) }]
+#let ln-native(n) = if ln-shown(n) { styled("line_number", str(n)) }
 
 #let setup(body) = {
   set document(title: get("title", ""))
+  let size = get("page_size", none)
   set page(
-    paper: get("paper", "us-letter"),
+    ..if size == none { (paper: get("paper", "us-letter")) } else { (width: size.at(0) * 1pt, height: size.at(1) * 1pt) },
     binding: if get("binding", "right") == "right" { right } else { left },
     // The book class's letterpaper 11pt text block, as the LuaLaTeX backend sets it.
     margin: {
       let m = margins
-      if fside == "" { (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
+      if fside == "" and get("one_sided", false) { (left: m.inside * 1pt, right: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
+      else if fside == "" { (inside: m.inside * 1pt, outside: m.outside * 1pt, top: m.top * 1pt, bottom: m.bottom * 1pt) }
       else {
         // Every page of a side document is a verso (L) or a recto (R) of the book.
         let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
@@ -157,22 +209,54 @@
       if ln-pass != "final" { return }
       let rows = ln-data.at(str(here().page()), default: ())
       for (y, x, n) in rows {
-        if ln-shown(n) { place(top + left, dx: x * 1pt, dy: y * 1pt, text(size: 0.8em, str(n))) }
+        if ln-shown(n) { place(top + left, dx: x * 1pt, dy: y * 1pt, text(size: 0.8em, styled("line_number", str(n)))) }
       }
     },
   )
-  set text(size: base, font: hebrew + latin, lang: "he")
+  // A line is 0.8em tall whatever its glyphs, and lines are `baseline` apart, times
+  // typography.paragraphs.line_spacing, as \linespread multiplies TeX's
+  // \baselineskip; a line that holds taller glyphs (pointed Hebrew) does not move its
+  // neighbours, as TeX's fixed baselineskip does not.
+  // No widow control: Typst 0.15 moves a paragraph's next-to-last line over the page to
+  // avoid a widow after it has placed that line's footnotes, leaving a note on the page
+  // before its mark (test_engine_flow).
+  set text(size: base, font: hebrew + latin, lang: "he", top-edge: 0.8em, bottom-edge: 0pt, costs: (widow: 0%))
   // TeX's \parskip is added to the line spacing; Typst's spacing replaces it, so a
   // paragraph's spacing is the leading plus typography.paragraphs.spacing.
-  set par(justify: true, spacing: 0.6em + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: 0.6em)
+  // typography.paragraphs.indent: every paragraph's first line, as TeX's \parindent.
+  set par(first-line-indent: (amount: get("par_indent_pt", 0) * 1pt, all: true))
+  set par(justify: par-align == "justify", spacing: leading + { let e = get("par_spacing_em", none); if e == none { 0.5em } else { e * 1em } }, leading: leading)
+  // typography.notes.anchor: the mark in the text. interlinear: raised above the line and
+  // taking no width, so the text it marks is not respaced; superscript; inline, on the
+  // baseline at the mark's own size. Set in a sans face, as editorial apparatus.
+  show footnote: it => {
+    // styles.note_mark, in a sans face unless it names a font.
+    let m = en-i(text(font: sans + latin, styled("note_mark", context counter(footnote).display(it.numbering))))
+    let how = get("note_anchor", "interlinear")
+    // A word joiner keeps the mark on its word's line: a break may otherwise fall before it.
+    if how == "interlinear" { sym.wj + box(width: 0pt, place(center + bottom, dy: -0.75em, m)) }
+    else if how == "superscript" { sym.wj + text(baseline: -0.35em, m) }
+    else { sym.wj + m }
+  }
   set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
   show footnote.entry: set par.line(numbering: none)
   show footnote.entry: it => {
-    if it.note.has("label") and it.note.label == <en-note> { set text(dir: ltr, lang: "en"); it } else { it }
+    let e = styled("note", it)
+    if it.note.has("label") and it.note.label == <en-note> { set text(dir: ltr, lang: "en"); e } else { e }
   }
   set footnote.entry(separator: line(length: 30%, stroke: 0.4pt))
-  show heading: it => block(width: 100%, below: 0.6em, sticky: true, align(center, { set par(justify: false); text(weight: "bold",
-    size: (17.28em / 10.95, 14.4em / 10.95, 12em / 10.95, 1em).at(calc.min(it.level, 4) - 1), it.body) }))
+  // styles.heading1-4; a translated title (the second text's heading, under the first
+  // text's in the interleaved layout) in styles.heading_translation.
+  show heading: it => {
+    let role = if is-alt(it) and get("layout", "pairs") == "interleaved" { "heading_translation" } else { "heading" + str(calc.min(it.level, 4)) }
+    block(width: 100%, below: 0.6em, sticky: true, context {
+      // Typst sets a heading larger and bold itself; undone, so that only the role's
+      // size and weight count (a named size is the script's normal size times its ratio).
+      set text(size: base * (if text.lang == "he" { he-scale } else { en-scale }), weight: "regular")
+      set par(justify: style-of(role).at("align", default: none) == "justify", first-line-indent: 0pt)
+      align(align-of(role, start), styled(role, it.body))
+    })
+  }
   if fside == "" and calc.even(start-page) { page(header: none, footer: none)[] }
   counter(footnote).update(start-fn)
   body
@@ -214,17 +298,24 @@
   set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "final" { ln-native } else { none }, number-margin: left)
   let ind = get("il_indent_em", 1) * base
   // Set off from its original above, and from the next block below as paragraphs are.
-  block(above: 0.6em + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
+  block(above: leading + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
     { set text(size: 0.913em); pad(left: ind, right: ind, body) })
 }
 #let pair(l, r) = if get("layout", "pairs") == "interleaved" { interleave(l, r) } else { pair-cols(l, r) }
 #let pair-sticky(l, r) = block(sticky: true, pair(l, r))
 #let full(body) = body
-#let vno(n) = [#super(en-i[#n])#h(0.15em)]
+// markers.verse_numbers / chapter_numbers: hidden prints nothing.
+#let vno(n) = if get("verse_numbers", true) [#super(en-i(styled("verse_number", [#n])))#h(0.15em)]
 #let chmark(n) = [#metadata(n)<osd-chapter>]
-#let chno(n) = text(size: 1.2em, weight: "bold", en-i[#n]) + h(0.2em)
-#let aliyah(t) = [*\[#t\]*#h(0.2em)]
-#let rubric(t) = text(weight: "bold", t)
+#let chno(n) = [#chmark(n)#if get("chapter_numbers", true) { styled("chapter_number", en-i[#n]) + h(0.2em) }]
+#let aliyah(t) = styled("aliyah", [\[#t\]]) + h(0.2em)
+// A parsha's name, run in at the head of the text it opens.
+#let parsha(t) = styled("parsha", t) + h(1em)
+// A reading's source, on a line of its own.
+#let citation(t) = styled-block("citation", t, above: 0.6em, below: 0.6em, sticky: true)
+// markers.section_separator, between unheaded sections.
+#let sectionsep() = { let t = get("section_separator", "* * * *"); styled-block("section_separator", t, above: 0.8em, below: 0.8em) }
+#let rubric(t) = styled("instruction", t)
 #let blk(i) = [#metadata(i)<blk>]
 #let blkpos(i) = context [#metadata((i, here().page(), here().position().y.pt()))<blk>]
 
@@ -363,14 +454,7 @@
 }
 
 // One part of a title page, in its typography.styles role.
-#let tp(role, body) = {
-  let st = get("title_styles", (:)).at(role, default: (size: 1.0, bold: false, italic: false, before: 0, after: 0))
-  block(above: st.before * 1em + 0.3em, below: st.after * 1em + 0.3em, width: 100%, {
-    set par(justify: false)
-    align(center, text(size: st.size * 1em, weight: if st.bold { "bold" } else { "regular" },
-      style: if st.italic { "italic" } else { "normal" }, body))
-  })
-}
+#let tp(role, body) = styled-block(role, body)
 // A title page: its own page, with no running head or folio, its lines centred.
 #let titlepage(lang, body) = page(header: none, footer: none, {
   context [#metadata(here().page())<osd-title>]
@@ -385,7 +469,7 @@
 // A link to the scan of a page (typography.markers.scan_links): an arrow in the line, or
 // out in the margin beside it. In the margin it goes to the page's outer side, or for a
 // column of a pair to that column's outer side, past its line numbers.
-#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, size: 0.8em, "↗"))
+#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, styled("scan_link", "↗")))
 #let scan-link(url, side) = {
   let how = get("scan_links", "inline")
   if how == "none" { return }
@@ -416,8 +500,12 @@
 }
 
 // The rule set around a conditional passage of whole blocks (markers.conditional.block).
+// markers.conditional: rule_width and rule_thickness; inline_open and inline_close
+// around a conditional run inside a paragraph.
 #let condrule() = block(width: 100%, above: 0.9em, below: 0.9em,
-  align(center, line(length: get("cond_rule_width", 25%), stroke: 0.4pt)))
+  align(center, line(length: get("cond_rule_width", 25) * 1%, stroke: get("cond_rule_thickness", 0.4) * 1pt)))
+#let condopen() = strong(get("cond_open", "["))
+#let condclose() = strong(get("cond_close", "]"))
 
 // A notice line: a URL is a link; _words_ are emphasised.
 #let notice-line(l) = if l.starts-with("http") { link(l) } else {
@@ -429,17 +517,17 @@
   let n = get("dist_notice", none)
   if n == none { return }
   page(header: none, footer: none, {
-    set text(font: latin + hebrew, lang: "en", dir: ltr, size: 10em / 10.95)
-    set par(justify: false)
+    set text(font: latin + hebrew, lang: "en", dir: ltr)
+    set par(justify: style-of("distribution_notice").at("align", default: none) == "justify")
     if n.position != "top" { v(1fr) }
-    align(center, {
+    align(align-of("distribution_notice", start), styled("distribution_notice", {
       if n.logo != none {
         let w = n.logo_width
         image(n.logo, width: if w.ends-with("in") { float(w.slice(0, -2)) * 1in } else if w.ends-with("pt") { float(w.slice(0, -2)) * 1pt } else { 1.25in })
         v(1em)
       }
       for l in n.text { notice-line(l); linebreak() }
-    })
+    }))
     if n.position != "bottom" { v(1fr) }
   })
 }
@@ -478,8 +566,7 @@
   if items != none and items.len() > 0 {
     page(header: none, footer: none, {
       v(1fr)
-      set text(size: 10em / 10.95)
-      list(..items.map(x => notice-line(x)))
+      styled-block("back_notice", list(..items.map(x => notice-line(x))), above: 0pt)
     })
   }
 }
