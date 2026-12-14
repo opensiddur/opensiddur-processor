@@ -11,17 +11,23 @@
 #let ln-data = if "ln-file" in sys.inputs { json(sys.inputs.at("ln-file")) } else { (:) }
 #let ln-first = get("ln_first", 5)
 #let ln-inc = get("ln_increment", 5)
-#let ln-shown(n) = n >= ln-first and calc.rem(n - ln-first, ln-inc) == 0
+// line_numbers.unit: page restarts the count on each page; section counts on through the
+// book, each window continuing from the last (lnL: the first text's series, lnR: the
+// second column's).
+#let ln-scope = if get("ln_unit", "page") == "section" { "document" } else { "page" }
+#let ln-off = (L: int(sys.inputs.at("lnL", default: "0")), R: int(sys.inputs.at("lnR", default: "0")))
+// line_numbers.enabled: false prints no number (the lines are still counted).
+#let ln-shown(n) = get("ln_enabled", true) and n >= ln-first and calc.rem(n - ln-first, ln-inc) == 0
 #let start-page = int(sys.inputs.at("page", default: "1"))
 #let start-fn = int(sys.inputs.at("fn", default: "0"))
 #let carried = json(bytes(sys.inputs.at("carry", default: "{}")))
 
 // fonts.<script>: the face chain, and the first face's normal_size (a face's own normal
 // size scales it as LuaLaTeX does: \\normalsize text in it is set at normal_size points,
-// so every size is multiplied by normal_size / 10.95). Typst takes one size
+// so every size is multiplied by normal_size / the class's normal size). Typst takes one size
 // for a whole fallback chain, so the fallbacks cannot each get their own.
 #let chain(key, d) = { let c = get(key + "_fonts", none); if c == none { d } else { c.map(e => e.at(0)) } }
-#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / 10.95 } }
+#let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / (get("base_size", 10.91) * 72.27 / 72) } }
 #let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
 #let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
 #let sans = ("FreeSans", "DejaVu Sans", "Liberation Sans")
@@ -46,7 +52,9 @@
 #let text-args(s) = {
   let a = (:)
   if "font" in s { a.insert("font", s.font + latin + hebrew) }
-  if "size_em" in s { a.insert("size", s.size_em * 1em) } else if "size_pt" in s { a.insert("size", s.size_pt * 1pt) }
+  if "size_pt" in s { a.insert("size", s.size_pt * 1pt) }
+  else if "font_normal_pt" in s { a.insert("size", s.at("size_em", default: 1) * s.font_normal_pt * 1pt) }
+  else if "size_em" in s { a.insert("size", s.size_em * 1em) }
   if "weight" in s { a.insert("weight", s.weight) }
   if "style" in s { a.insert("style", s.style) }
   a
@@ -86,7 +94,7 @@
 
 #let page-he(n) = numbering("א", n)
 // Headings of the second text of a pair carry <head-R>; everything else is the first text's.
-#let is-alt(h) = h.has("label") and h.label == <head-R>
+#let is-alt(h) = h.has("label") and (h.label == <head-R> or h.label == <head-T>)
 #let heads-before(alt) = query(heading).filter(h => h.location().page() <= here().page() and is-alt(h) == alt)
 #let head-at(level) = {
   let hs = heads-before(false).filter(h => h.level == level)
@@ -170,9 +178,70 @@
     }))
   }
 }
-#let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else [#heading(level: level, body)]
-#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n))<ln>#if ln-shown(n) { styled("line_number", str(n)) }]
-#let ln-native(n) = if ln-shown(n) { styled("line_number", str(n)) }
+// A heading of the first text (L), of the second in its own place (R), or of the second
+// set under the first's as its translation (T, in styles.heading_translation).
+#let sidehead(side, level, body) = if side == "R" [#heading(level: level, outlined: false, body) <head-R>] else if side == "T" [#heading(level: level, outlined: false, body) <head-T>] else [#heading(level: level, body)]
+// line_numbers.numerals, in styles.line_number.
+// Hebrew numerals are letters, read right to left wherever they are set.
+#let ln-label(n) = styled("line_number", if get("ln_numerals", "arabic") == "hebrew" { text(dir: rtl, lang: "he", font: hebrew + latin, numbering("א", n)) } else { str(n) })
+// The lines pass records each line of the first text: (page, y, x, n, kind), kind "c" for
+// a column (placed where it fell) or "s" for text across the measure (placed in the margin
+// line_numbers.margin names). n is this window's count; the window's offset is added
+// where the number is printed.
+#let ln-record(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n, "c"))<ln>#if ln-shown(n + ln-off.L) { ln-label(n + ln-off.L) }]
+#let ln-record-s(n) = context [#metadata((here().page(), here().position().y.pt(), here().position().x.pt(), n, "s"))<ln>]
+#let ln-native(n) = {
+  if ln-scope == "document" { context [#metadata((here().page(), n))<lnr>] }
+  if ln-shown(n + ln-off.R) { ln-label(n + ln-off.R) }
+}
+
+// The left and right margins of the page in hand, in points (a two-sided book's inside
+// margin is at the binding).
+#let page-lr() = {
+  let m = margins
+  if fside != "" {
+    let even = calc.even(start-page + (if fside == "R" { 1 } else { 0 }))
+    let bind-left = (get("binding", "right") == "right") == even
+    if bind-left { (m.inside, m.outside) } else { (m.outside, m.inside) }
+  } else if get("one_sided", false) { (m.inside, m.outside) }
+  else {
+    let recto = calc.odd(pageno())
+    if (get("binding", "right") == "right") == recto { (m.outside, m.inside) } else { (m.inside, m.outside) }
+  }
+}
+
+// typography.notes.mark: the series a note's mark is drawn from. The symbols are the
+// traditional six, doubled, tripled... past the sixth, as the stylesheet sets them.
+#let note-symbols = ("∗", "†", "‡", "§", "‖", "¶")
+#let note-numbering = {
+  let m = get("note_mark_series", "numeric")
+  if m == "alpha" { "a" } else if m == "roman" { "i" }
+  else if m == "symbol" { n => note-symbols.at(calc.rem(n - 1, 6)) * (calc.quo(n - 1, 6) + 1) }
+  else { "1" }
+}
+// typography.notes.anchor: the mark in the text. interlinear: raised above the line and
+// taking no width, so the text it marks is not respaced; superscript; inline, on the
+// baseline at the mark's own size. In styles.note_mark, in a sans face unless it names a
+// font.
+#let anchor-mark(body) = {
+  let m = en-i(text(font: sans + latin, styled("note_mark", body)))
+  let how = get("note_anchor", "interlinear")
+  // A word joiner keeps the mark on its word's line: a break may otherwise fall before it.
+  if how == "interlinear" { sym.wj + box(width: 0pt, place(center + bottom, dy: -0.75em, m)) }
+  else if how == "superscript" { sym.wj + text(baseline: -0.35em, m) }
+  else { sym.wj + m }
+}
+// notes.placement: endnote. The mark in the text, numbered by the converter; the notes are
+// printed after the text (endnotes), before the metadata appendix.
+#let endmark(n) = anchor-mark(numbering(note-numbering, n))
+#let endnotes-head() = block(above: 1.4em, below: 0.7em, en-i(text(weight: "bold", size: named-size("x-large", 14.4 / 10.95), "Notes")))
+#let endnote(n, is-rtl, body) = block(width: 100%, above: 0.5em, below: 0.5em, {
+  set text(size: named-size("small", 10 / 10.95))
+  set par(first-line-indent: 0pt)
+  let mark = en-i(text(font: sans + latin, styled("note_mark", numbering(note-numbering, n))))
+  if is-rtl { align(right, { set text(font: hebrew + latin, lang: "he", dir: rtl); mark + h(0.3em) + styled("note", body) }) }
+  else { align(left, { set text(font: latin + hebrew, lang: "en", dir: ltr); mark + h(0.3em) + styled("note", body) }) }
+})
 
 #let setup(body) = {
   set document(title: get("title", ""))
@@ -208,8 +277,20 @@
     foreground: context {
       if ln-pass != "final" { return }
       let rows = ln-data.at(str(here().page()), default: ())
-      for (y, x, n) in rows {
-        if ln-shown(n) { place(top + left, dx: x * 1pt, dy: y * 1pt, text(size: 0.8em, styled("line_number", str(n)))) }
+      let (lm, rm) = page-lr()
+      let sep = get("ln_separation_pt", 10.9) * 1pt
+      let where = get("ln_margin", "outer")
+      // Text across the measure takes line_numbers.margin: inner and outer by the page's
+      // binding, left and right as they are.
+      let to-left = if where == "left" { true } else if where == "right" { false }
+        else if where == "outer" { lm == margins.outside } else { lm == margins.inside }
+      for (y, x, n, kind) in rows {
+        let m = n + ln-off.L
+        if not ln-shown(m) { continue }
+        let label = text(size: 0.8em, ln-label(m))
+        if kind == "c" { place(top + left, dx: x * 1pt, dy: y * 1pt, label) }
+        else if to-left { place(top + left, dx: lm * 1pt - sep - measure(label).width, dy: y * 1pt, label) }
+        else { place(top + left, dx: page.width - rm * 1pt + sep, dy: y * 1pt, label) }
       }
     },
   )
@@ -229,16 +310,13 @@
   // typography.notes.anchor: the mark in the text. interlinear: raised above the line and
   // taking no width, so the text it marks is not respaced; superscript; inline, on the
   // baseline at the mark's own size. Set in a sans face, as editorial apparatus.
-  show footnote: it => {
-    // styles.note_mark, in a sans face unless it names a font.
-    let m = en-i(text(font: sans + latin, styled("note_mark", context counter(footnote).display(it.numbering))))
-    let how = get("note_anchor", "interlinear")
-    // A word joiner keeps the mark on its word's line: a break may otherwise fall before it.
-    if how == "interlinear" { sym.wj + box(width: 0pt, place(center + bottom, dy: -0.75em, m)) }
-    else if how == "superscript" { sym.wj + text(baseline: -0.35em, m) }
-    else { sym.wj + m }
-  }
-  set par.line(numbering: none, numbering-scope: "page", number-clearance: 1em)
+  set footnote(numbering: note-numbering)
+  show footnote: it => anchor-mark(context counter(footnote).display(it.numbering))
+  // Text across the measure is numbered in the lines pass and its numbers placed in the
+  // final pass (see the foreground); headings are not numbered.
+  set par.line(numbering: if ln-pass == "L" { ln-record-s } else { none }, number-margin: left,
+    numbering-scope: ln-scope, number-clearance: get("ln_separation_pt", 10.9) * 1pt)
+  show heading: set par.line(numbering: none)
   show footnote.entry: set par.line(numbering: none)
   show footnote.entry: it => {
     let e = styled("note", it)
@@ -248,7 +326,7 @@
   // styles.heading1-4; a translated title (the second text's heading, under the first
   // text's in the interleaved layout) in styles.heading_translation.
   show heading: it => {
-    let role = if is-alt(it) and get("layout", "pairs") == "interleaved" { "heading_translation" } else { "heading" + str(calc.min(it.level, 4)) }
+    let role = if it.has("label") and it.label == <head-T> { "heading_translation" } else { "heading" + str(calc.min(it.level, 4)) }
     block(width: 100%, below: 0.6em, sticky: true, context {
       // Typst sets a heading larger and bold itself; undone, so that only the role's
       // size and weight count (a named size is the script's normal size times its ratio).
@@ -267,13 +345,15 @@
 #let col(side, body) = {
   if side == "L" and ln-pass == "L" { set par.line(numbering: ln-record, number-margin: left); body }
   else if side == "R" and ln-pass == "final" { set par.line(numbering: ln-native, number-margin: right); body }
-  else { body }
+  else { set par.line(numbering: none); body }
 }
 #let colw = { let c = get("column_width", "43%"); if type(c) == str { float(c.trim("%")) * 1% } else { c } }
 // parallel.layout: interleaved — each translation block after its block, smaller and
 // indented on both sides, numbered in one series in one margin (primary only by default).
+// parallel.interleaved.translation_size: a named size is relative to the body's size.
+#let il-size = { let s = get("il_size", (em: 0.913)); if "pt" in s { s.pt * 1pt } else { s.em * 1em } }
 #let interleave(l, r) = {
-  let num = if ln-pass == "final" { ln-native } else { none }
+  let num = if ln-pass == "L" { ln-record-s } else { none }
   let both = get("il_line_numbers", "primary") == "both"
   // The indent is in the body's em, not the smaller translation's.
   let ind = get("il_indent_em", 1) * base
@@ -281,7 +361,7 @@
   { set par.line(numbering: num, number-margin: left); l }
   v(get("il_spacing_em", 0.25) * 1em)
   { set par.line(numbering: if both { num } else { none }, number-margin: left)
-    set text(size: 0.913em)
+    set text(size: il-size)
     pad(left: ind, right: ind, r) }
 }
 #let pair-cols(l, r) = context {
@@ -289,17 +369,20 @@
   // As the LuaLaTeX output sets them: the primary text in the left column, the parallel
   // text in the right, whatever the book's direction (the grid is laid out left to right).
   set text(dir: ltr)
-  grid(columns: (w, 1fr, w), [#col("L", l)], [], [#col("R", r)])
+  // parallel.column_position: the width the columns leave is shared out as reledpar
+  // shares it (measured): left 0 : 2/3 : 1/3, center 1/4 : 1/2 : 1/4, right 1/3 : 2/3 : 0.
+  let (a, c) = (left: (0fr, 1fr), center: (1fr, 1fr), right: (1fr, 0fr)).at(get("column_position", "center"))
+  grid(columns: (a, w, 2fr, w, c), [], [#col("L", l)], [], [#col("R", r)], [])
 }
 // Rubrics ending a pair, set as a row of their own that stays with the next block.
 // The interleaved layout, block by block: a primary block, then a translation block.
-#let ilp(body) = { set par.line(numbering: if ln-pass == "final" { ln-native } else { none }, number-margin: left); body }
+#let ilp(body) = { set par.line(numbering: if ln-pass == "L" { ln-record-s } else { none }, number-margin: left); body }
 #let ilt(body) = {
-  set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "final" { ln-native } else { none }, number-margin: left)
+  set par.line(numbering: if get("il_line_numbers", "primary") == "both" and ln-pass == "L" { ln-record-s } else { none }, number-margin: left)
   let ind = get("il_indent_em", 1) * base
   // Set off from its original above, and from the next block below as paragraphs are.
   block(above: leading + get("il_spacing_em", 0.25) * 1em, below: 1.7em,
-    { set text(size: 0.913em); pad(left: ind, right: ind, body) })
+    { set text(size: il-size); pad(left: ind, right: ind, body) })
 }
 #let pair(l, r) = if get("layout", "pairs") == "interleaved" { interleave(l, r) } else { pair-cols(l, r) }
 #let pair-sticky(l, r) = block(sticky: true, pair(l, r))
@@ -316,6 +399,10 @@
 // markers.section_separator, between unheaded sections.
 #let sectionsep() = { let t = get("section_separator", "* * * *"); styled-block("section_separator", t, above: 0.8em, below: 0.8em) }
 #let rubric(t) = styled("instruction", t)
+// Labelled lists: the label on a line of its own, kept with its item (styles.list_label);
+// the item's paragraphs indented on both sides by lists.item_indent (styles.list_item).
+#let listlabel(t) = styled-block("list_label", t, above: 0.5em, below: 0.2em, sticky: true)
+#let listitem(body) = { let i = get("list_indent_pt", 21.8) * 1pt; pad(left: i, right: i, styled("list_item", body)) }
 #let blk(i) = [#metadata(i)<blk>]
 #let blkpos(i) = context [#metadata((i, here().page(), here().position().y.pt()))<blk>]
 
@@ -469,7 +556,10 @@
 // A link to the scan of a page (typography.markers.scan_links): an arrow in the line, or
 // out in the margin beside it. In the margin it goes to the page's outer side, or for a
 // column of a pair to that column's outer side, past its line numbers.
-#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, styled("scan_link", "↗")))
+#let scan-arrow(url) = link(url, text(font: ("FreeSerif",) + latin, styled("scan_link", get("scan_link_symbol", "↗"))))
+// typography.markers.skip_link: after the rubric that announces an undecided passage, a
+// link past it (to the label after its closing marker), in the Latin family.
+#let skiplink(l) = [#h(0.25em, weak: false)#box(ref-link(l, text(font: ("FreeSerif",) + latin, dir: ltr, get("skip_link_symbol", "↓"))))]
 #let scan-link(url, side) = {
   let how = get("scan_links", "inline")
   if how == "none" { return }

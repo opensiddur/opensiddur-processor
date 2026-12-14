@@ -1,8 +1,8 @@
 """The Typst PDF engine: compiled JLPTEI to PDF with Typst (`print.engine: typst`).
 
-A second backend beside LuaLaTeX (opensiddur-processor#86), for now a backup: it does not do
-everything LuaLaTeX does. A typography setting it does not honour is reported as a warning,
-and the book is built without it.
+A second backend beside LuaLaTeX (opensiddur-processor#86), for now a backup. It honours every
+typography setting; where Typst cannot do what LuaLaTeX does (a fallback face scaled apart from
+the first of its chain, section line numbering across facing runs), it says so as it builds.
 
 It needs the ``typst`` command-line tool, at ``TYPST_VERSION`` (``$OPENSIDDUR_TYPST``, or
 ``typst`` on the PATH), and ``pdftotext``; ``install-typst.sh`` installs both.
@@ -21,11 +21,7 @@ from pathlib import Path
 
 from opensiddur.exporter.settings import SettingsYaml
 from opensiddur.exporter.typst.build import build_book, typst_command, warn
-from opensiddur.exporter.typst.config import (
-    book_matter,
-    layout_config,
-    unsupported_settings,
-)
+from opensiddur.exporter.typst.config import book_matter, layout_config
 from opensiddur.exporter.typst.emit import convert
 
 #: The Typst release the engine is written and tested against.
@@ -77,15 +73,28 @@ def export_to_pdf(
             f"{TYPST_VERSION}"
         )
     typography = settings.typography
-    for path in unsupported_settings(typography):
-        warn(f"the Typst engine does not support typography.{path} yet; ignored")
     t0 = time.time()
     print(f"Converting {input_file} to Typst...", file=sys.stderr)
     cfg = layout_config(typography)
-    units, meta = convert(str(input_file), cfg["layout"], cfg["cond_block"])
+    units, meta = convert(
+        str(input_file),
+        cfg["layout"],
+        cfg["cond_block"],
+        cfg["note_placement"],
+        {
+            "headings": typography.headings.from_.value,
+            "bookmarks": typography.bookmarks.from_.value,
+            "instructions": typography.instructions.from_.value,
+        }
+        if typography is not None
+        else None,
+        cfg["skip_link"],
+        cfg["scan_links"] != "none",
+    )
     cfg = {
         "title": meta["title"],
         "front": meta["front"],
+        "endnotes": meta["endnotes"],
         **cfg,
         **book_matter(
             settings.distribution, settings_file, input_file, project_directory

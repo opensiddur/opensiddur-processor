@@ -1,10 +1,8 @@
-"""The settings ``osd.typ`` reads, made from a settings file, and the settings it cannot honour.
+"""The settings ``osd.typ`` reads, made from a settings file.
 
 ``osd.typ`` takes its settings as one JSON object (``--input cfg=...``). ``layout_config``
 makes it from a `TypographyConfig`; ``book_matter`` adds what LuaLaTeX sets around the text
-(the distribution notice, the metadata appendix and the back notice). ``unsupported_settings``
-lists the typography settings a book sets that the Typst engine does not do yet: the PDF is
-built without them, with a warning for each.
+(the distribution notice, the metadata appendix and the back notice).
 """
 
 from __future__ import annotations
@@ -12,12 +10,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from pydantic import BaseModel
-
 from opensiddur.exporter import notices
 from opensiddur.exporter.metadata import build_colophon
 from opensiddur.exporter.settings import DistributionSettings
-from opensiddur.exporter.typography import TypographyConfig
+from opensiddur.exporter.typography import TypographyConfig, skip_link_enabled
 
 #: The named sizes, smallest first, each pinned to one of the book class's size commands
 #: (\tiny ... \Huge), as typography_tex does.
@@ -84,36 +80,6 @@ PAPER = {
     "b5paper": "iso-b5",
     "executivepaper": "us-executive",
 }
-
-#: The typography settings the Typst engine honours, as dotted paths; a path covers
-#: everything under it. Any other setting a book changes from its default is reported.
-SUPPORTED = (
-    "fonts.hebrew",
-    "fonts.latin",
-    "page",
-    "paragraphs.spacing",
-    "paragraphs.indent",
-    "paragraphs.alignment",
-    "paragraphs.line_spacing",
-    "notes.anchor",
-    "line_numbers.enabled",
-    "line_numbers.first",
-    "line_numbers.increment",
-    "parallel.layout",
-    "parallel.column_width",
-    "parallel.interleaved.translation_indent",
-    "parallel.interleaved.spacing",
-    "parallel.interleaved.line_numbers",
-    "table_of_contents",
-    "markers.scan_links.placement",
-    "markers.conditional",
-    "markers.verse_numbers",
-    "markers.chapter_numbers",
-    "markers.section_separator",
-    "page_header",
-    "page_footer",
-    "styles",
-)
 
 
 def _value(v):
@@ -203,6 +169,16 @@ def page_geometry(t: TypographyConfig) -> dict:
     }
 
 
+def _size_spec(size, base, em_bp: float) -> dict:
+    """A FontSize as osd.typ reads it: a named size as a fraction of the normal size
+    (``em``), an absolute length in PDF points (``pt``)."""
+    size = str(_value(size))
+    sizes = size_em(base)
+    if size in sizes:
+        return {"em": sizes[size]}
+    return {"pt": round(length_bp(size, em_bp), 3)}
+
+
 def role_styles(t: TypographyConfig) -> dict:
     """Every ``typography.styles.<role>``, as osd.typ's ``styled`` reads it.
 
@@ -221,6 +197,10 @@ def role_styles(t: TypographyConfig) -> dict:
         if st.font is not None:
             family = t.fonts.get(st.font)
             d["font"] = family.names if family is not None else [st.font]
+            first = family.entries[0] if family is not None and family.entries else None
+            if first is not None and first.normal_size is not None:
+                # A face's own normal size: \normalsize text in it is set at that size.
+                d["font_normal_pt"] = round(first.normal_size / TEX_PT, 3)
         if st.size is not None:
             size = str(_value(st.size))
             if size in sizes:
@@ -270,6 +250,8 @@ def layout_config(t: TypographyConfig | None) -> dict:
         "par_spacing_em": _em(t.paragraphs.spacing),
         "line_spacing": t.paragraphs.line_spacing,
         "note_anchor": t.notes.anchor.value,
+        "note_placement": t.notes.placement.value,
+        "note_mark_series": t.notes.mark.value,
         "hebrew_fonts": [[f.name, f.normal_size] for f in t.fonts["hebrew"].entries],
         "latin_fonts": [[f.name, f.normal_size] for f in t.fonts["latin"].entries],
         "toc_enabled": t.table_of_contents.enabled,
@@ -278,10 +260,17 @@ def layout_config(t: TypographyConfig | None) -> dict:
         "il_indent_em": _em(t.parallel.interleaved.translation_indent),
         "il_spacing_em": _em(t.parallel.interleaved.spacing),
         "column_width": t.parallel.column_width,
+        "column_position": t.parallel.column_position.value,
         "ln_first": t.line_numbers.first,
         "ln_increment": t.line_numbers.increment,
         "ln_enabled": t.line_numbers.enabled,
+        "ln_unit": t.line_numbers.unit.value,
+        "ln_margin": t.line_numbers.margin.value,
+        "ln_numerals": t.line_numbers.numerals.value,
         "scan_links": t.markers.scan_links.placement.value,
+        "scan_link_symbol": t.markers.scan_links.symbol,
+        "skip_link": skip_link_enabled(t.markers.skip_link, electronic=False),
+        "skip_link_symbol": t.markers.skip_link.symbol,
         "styles": role_styles(t),
         "verse_numbers": t.markers.verse_numbers.value == "shown",
         "chapter_numbers": t.markers.chapter_numbers.value == "shown",
@@ -306,10 +295,19 @@ def layout_config(t: TypographyConfig | None) -> dict:
             "baseline_em": CLASS_BASELINE[base] / normal,
             "size_em": size_em(base),
             "one_sided": t.page.sides.value == "one",
+            "list_indent_pt": round(
+                length_bp(str(t.lists.item_indent), normal / TEX_PT), 3
+            ),
+            "ln_separation_pt": round(
+                length_bp(str(t.line_numbers.separation), normal / TEX_PT), 3
+            ),
             "par_indent_pt": round(
                 length_bp(str(t.paragraphs.indent), normal / TEX_PT), 3
             ),
             "par_align": t.paragraphs.alignment.value,
+            "il_size": _size_spec(
+                t.parallel.interleaved.translation_size, base, normal / TEX_PT
+            ),
         }
     )
     for key in ("page_header", "page_footer"):
@@ -321,38 +319,6 @@ def layout_config(t: TypographyConfig | None) -> dict:
         }
         cfg["header" if key == "page_header" else "footer"] = spec
     return cfg
-
-
-def _leaves(value, path: str = ""):
-    """(dotted path, value) for every setting under ``value``."""
-    if isinstance(value, BaseModel):
-        for name in type(value).model_fields:
-            yield from _leaves(getattr(value, name), f"{path}.{name}" if path else name)
-    elif isinstance(value, dict):
-        for k, v in value.items():
-            yield from _leaves(v, f"{path}.{k}" if path else str(k))
-    else:
-        yield path, value
-
-
-def _covered(path: str) -> bool:
-    return any(path == s or path.startswith(s + ".") for s in SUPPORTED)
-
-
-def unsupported_settings(t: TypographyConfig | None) -> list[str]:
-    """The typography settings a book sets, away from their defaults, that the Typst engine
-    does not honour, as their dotted paths (``from_`` written as the file writes it)."""
-    if t is None:
-        return []
-    defaults = dict(_leaves(TypographyConfig()))
-    out = []
-    for path, value in _leaves(t):
-        if _covered(path):
-            continue
-        if path in defaults and defaults[path] == value:
-            continue
-        out.append(path.replace("from_", "from").replace("if_", "if"))
-    return out
 
 
 def _source_line(src) -> str:

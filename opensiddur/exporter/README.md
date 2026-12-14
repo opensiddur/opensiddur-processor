@@ -53,10 +53,10 @@ print:
     window: 800    # blocks set per Typst run; 0: the whole book in one run
 ```
 
-The Typst engine (`typst/`, opensiddur-processor#86) is a backup backend for now: it does not
-do everything LuaLaTeX does. Each typography setting a book changes that it does not honour
-is reported as a warning (`typst.config.unsupported_settings`), and the book is built without
-it. The settings it honours are listed in `typst.config.SUPPORTED`. The tests in
+The Typst engine (`typst/`, opensiddur-processor#86) is a backup backend for now. It honours
+every typography setting, but it is not page-for-page LuaLaTeX: hyphenation, justification
+and page breaks are Typst's own. A new typography setting needs both engines (in
+`typst/config.py`'s `layout_config` and `osd.typ` or `emit.py`). The tests in
 `opensiddur/tests/exporter/test_engine_*.py` typeset small documents with every engine
 installed and measure the PDF (`engine_helpers.EngineTestCase`), so one assertion checks
 both: write a new setting's test there. It needs the `typst` command-line tool at the version in `typst/render.py`

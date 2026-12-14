@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from opensiddur.exporter.pdf.pdf import export_to_pdf
 from opensiddur.exporter.settings import SettingsYaml
 from opensiddur.exporter.typography import TypographyConfig
-from opensiddur.exporter.typst.config import layout_config, unsupported_settings
+from opensiddur.exporter.typst.config import layout_config
 from opensiddur.exporter.typst.emit import convert
 from opensiddur.exporter.typst.render import missing_tools
 
@@ -69,25 +69,7 @@ class TestPrintSettings(unittest.TestCase):
             SettingsYaml.model_validate({"print": {"typst": {"window": -1}}})
 
 
-class TestUnsupportedSettings(unittest.TestCase):
-    def test_the_defaults_are_not_reported(self):
-        self.assertEqual(unsupported_settings(TypographyConfig()), [])
-
-    def test_a_supported_setting_is_not_reported(self):
-        t = TypographyConfig.model_validate(
-            {"page": {"paper": "a5paper"}, "parallel": {"layout": "interleaved"}}
-        )
-        self.assertEqual(unsupported_settings(t), [])
-
-    def test_an_unsupported_setting_is_reported_by_its_path(self):
-        t = TypographyConfig.model_validate(
-            {"line_numbers": {"numerals": "hebrew"}, "headings": {"from": "primary"}}
-        )
-        self.assertEqual(
-            sorted(unsupported_settings(t)),
-            ["headings.from", "line_numbers.numerals"],
-        )
-
+class TestLayoutConfig(unittest.TestCase):
     def test_the_layout_config_reads_the_typography(self):
         t = TypographyConfig.model_validate(
             {"page": {"paper": "a4paper"}, "parallel": {"layout": "pages"}}
@@ -175,13 +157,13 @@ class TestEngineChoice(unittest.TestCase):
 
 @unittest.skipIf(missing_tools(), "requires typst and pdftotext")
 class TestTypstBuild(unittest.TestCase):
-    def test_a_book_is_typeset_and_an_unsupported_setting_is_a_warning(self):
+    def test_a_book_is_typeset_under_a_typography_setting_without_warning(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             (work / "in.xml").write_text(_document(_SILENT_CONDITION), encoding="utf-8")
             (work / "settings.yaml").write_text(
                 "print:\n  engine: typst\n"
-                "typography:\n  line_numbers:\n    numerals: hebrew\n"
+                "typography:\n  parallel:\n    column_position: left\n"
                 "distribution:\n  notice: none\n  back_notice: none\n",
                 encoding="utf-8",
             )
@@ -194,7 +176,7 @@ class TestTypstBuild(unittest.TestCase):
                 )
             self.assertTrue(ok)
             written = "".join(c.args[0] for c in stderr.write.call_args_list)
-            self.assertIn("typography.line_numbers.numerals", written)
+            self.assertNotIn("typography.parallel.column_position", written)
             text = subprocess.run(
                 ["pdftotext", str(work / "out.pdf"), "-"],
                 capture_output=True,

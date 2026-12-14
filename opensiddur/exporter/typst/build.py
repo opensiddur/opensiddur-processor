@@ -111,6 +111,8 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
         "page": state["page"],
         "fn": state["fn"],
         "carry": json.dumps(state["carry"]),
+        "lnL": state.get("lnL", 0),
+        "lnR": state.get("lnR", 0),
     }
     root = ["--root", str(work)]
     if facing:  # one text per page: native line numbers
@@ -175,8 +177,8 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
     lines: dict[str, list] = {}
     blocks = []
     for m in marks:
-        if len(m) == 4:  # (page, y, x, n): a left-column line number
-            lines.setdefault(str(m[0]), []).append([m[1], m[2], m[3]])
+        if len(m) == 5:  # (page, y, x, n, kind): a line of the first text
+            lines.setdefault(str(m[0]), []).append([m[1], m[2], m[3], m[4]])
         else:  # (i, page, y): a block start
             blocks.append(m)
     (work / f"{name}-ln.json").write_text(json.dumps(lines), encoding="utf-8")
@@ -197,7 +199,37 @@ def compile_window(work: Path, name: str, units, first, state, cfg) -> list:
         doc,
         name,
     )
+    if cfg.get("ln_unit") == "section":
+        # The second column's lines, (page, n), so the next window can count on.
+        rlines = json.loads(
+            run(
+                [
+                    "query",
+                    *root,
+                    *inputs({**base, "ln-pass": "final", "ln-file": f"{name}-ln.json"}),
+                    str(doc),
+                    "<lnr>",
+                    "--field",
+                    "value",
+                ]
+            ).stdout
+        )
+        (work / f"{name}-lnr.json").write_text(json.dumps(rlines), encoding="utf-8")
     return blocks
+
+
+def lines_before(work: Path, name: str, page: int) -> tuple[int, int]:
+    """How many lines of each series (the first text, the second column) a window set on
+    its pages before ``page``: what the next window, starting there, counts on from."""
+    first = json.loads((work / f"{name}-ln.json").read_text(encoding="utf-8"))
+    n1 = max(
+        (r[2] for p, rows in first.items() if int(p) < page for r in rows),
+        default=0,
+    )
+    path = work / f"{name}-lnr.json"
+    second = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    n2 = max((n for p, n in second if p < page), default=0)
+    return n1, n2
 
 
 def save_marks(work: Path, root: list, inp: dict, doc: Path, key: str) -> None:
@@ -334,7 +366,9 @@ def build_book(
     """Build, then build again while page references point at labels whose pages a window
     could not see, or whose pages moved: each pass feeds the last one's map of the book."""
     front = list(cfg.get("front") or [])
-    matter = {k: cfg.get(k) for k in ("dist_notice", "back_notice", "colophon")}
+    matter = {
+        k: cfg.get(k) for k in ("dist_notice", "back_notice", "colophon", "endnotes")
+    }
     cfg = {k: v for k, v in cfg.items() if k not in ("front", *matter)}
     if matter["dist_notice"]:
         # On the verso of the first title page; a book with none has it first.
@@ -360,10 +394,11 @@ def build_book(
         r = build(units, cfg, work, output, window, lookahead)
         passes += 1
     r["passes"] = passes
-    if matter["colophon"] or matter["back_notice"]:
+    if matter["colophon"] or matter["back_notice"] or matter["endnotes"]:
         add_back(matter, cfg, work, output)
     if front or cfg.get("toc_enabled"):
-        add_front(front, r["toc"], {**cfg, **matter}, work, output)
+        shown = {k: v for k, v in matter.items() if k != "endnotes"}
+        add_front(front, r["toc"], {**cfg, **shown}, work, output)
         r["pages"] = len(PdfReader(output).pages)
     return r
 
@@ -374,9 +409,23 @@ def add_back(matter: dict, cfg: dict, work: Path, output: str) -> None:
     body = PdfReader(output)
     n = len(body.pages)
     doc = work / "back.typ"
-    doc.write_text(
-        '#import "osd.typ": *\n#show: setup\n#backmatter()\n', encoding="utf-8"
+    # Endnotes (notes.placement: endnote) first, as the stylesheet prints them: their
+    # sources are Typst markup, so they are written into the document, not the settings.
+    notes = matter.get("endnotes") or []
+    endnotes = (
+        "#endnotes-head()\n"
+        + "".join(
+            f"#endnote({n}, {'true' if rtl else 'false'})[{src}]\n"
+            for n, rtl, src in notes
+        )
+        if notes
+        else ""
     )
+    doc.write_text(
+        '#import "osd.typ": *\n#show: setup\n' + endnotes + "#backmatter()\n",
+        encoding="utf-8",
+    )
+    matter = {k: v for k, v in matter.items() if k != "endnotes"}
     bcfg = json.dumps({**cfg, **matter, "header": {}}, ensure_ascii=False)
     root = ["--root", str(work)]
     run(
@@ -527,6 +576,10 @@ def build(
         ]
         for i, p in cands:
             nstate = carry(state, units, a0, i, p, blank)
+            if cfg.get("ln_unit") == "section":
+                n1, n2 = lines_before(work, f"w{k}", p)
+                nstate["lnL"] = state.get("lnL", 0) + n1
+                nstate["lnR"] = state.get("lnR", 0) + n2
             nblocks = compile_window(
                 work,
                 f"w{k + 1}",
@@ -598,6 +651,11 @@ def build_facing(
     pass records where it ends on each side (it always starts at the top of a spread, so
     that does not depend on what came before), and the final pass pads the side that ends
     first to where the other ends."""
+    if cfg.get("ln_unit") == "section":
+        warn(
+            "line_numbers.unit: section is not counted on across the facing-pages "
+            "layout's runs and windows in the Typst engine; each starts again at 1"
+        )
     t0 = time.time()
     work.mkdir(parents=True, exist_ok=True)
     shutil.copy(HERE / "osd.typ", work / "osd.typ")
