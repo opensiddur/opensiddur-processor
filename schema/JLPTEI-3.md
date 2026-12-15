@@ -159,8 +159,14 @@ And:
   `haaretz`, `asher_gealanu`.
 
 
-For poems that aren't part of a prayer service (including _piyyutim_ and _z'mirot_), 
-use the `poem` namespace. It uses the same transliteration rules as the `prayer` namespace above.
+Texts composed as verse use the `poem` namespace; every other liturgical text uses `prayer`.
+The text's form decides, not where or whether a service says it, so _piyyutim_, _z'mirot_,
+hymns, _qinot_ and selichot written as poems are `poem` texts, and so are Adon Olam and Lekhah
+Dodi. A litany, a petition, confession or response repeated with each item of a list, is a
+`prayer` text even when the list is alphabetical (Avinu Malkenu, Anenu, Ashamnu, the Hoshanot);
+an acrostic list of praises or divine epithets (לאל עורך דין) is verse. The full test is in
+[SIDDUR_URN_SCHEME.md](../specs/SIDDUR_URN_SCHEME.md#poem--texts-composed-as-verse). `poem` uses the
+same transliteration rules as `prayer`.
 
 Passover haggadah projects use a dedicated `haggadah` namespace for seder-specific sections,
 while reusing `prayer` for shared liturgy (kiddush, birkat hamazon) and `bible` for scriptural

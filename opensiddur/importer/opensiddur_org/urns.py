@@ -40,19 +40,34 @@ if TYPE_CHECKING:
 POST_URNS_PATH = REPO_ROOT / "specs" / "opensiddur_org" / "post_urns.jsonl"
 TEXT_PREFIX = "urn:x-opensiddur:text:"
 
-#: Tags that make a post a poem rather than a prayer.
+#: Words in a post's tags or title that say it is verse (a ``poem:`` text, by the form test in
+#: ``specs/SIDDUR_URN_SCHEME.md``) rather than a prayer.
 POEM_TAGS = (
     "piyyut",
     "piyyuṭ",
+    "piyut",
     "פיוט",
     "poem",
     "poetry",
     "hymn",
     "zemer",
     "zemirot",
+    "זמירות",
     "qinah",
     "ḳinah",
+    "kinah",
+    "qinot",
+    "ḳinōt",
+    "kinot",
+    "קינה",
+    "קינות",
+    "pizmon",
+    "פזמון",
 )
+#: Words that say so in a title only: a site tag "Song of the Sea" names a text, not a form.
+POEM_TITLE_WORDS = ("song",)
+#: Words in a title that make a post a prayer whatever its tags say: a litany is a prayer.
+PRAYER_TITLE_WORDS = ("litany",)
 
 
 @dataclass
@@ -148,9 +163,17 @@ def save_post_urns(records: dict[int, PostUrns], path: Path = POST_URNS_PATH) ->
         path.write_text(text, encoding="utf-8")
 
 
-def is_poem(tags: list[str]) -> bool:
-    lowered = " ".join(tags).lower()
-    return any(tag in lowered for tag in POEM_TAGS)
+def is_poem(tags: list[str], title: str = "") -> bool:
+    """The first guess at the form test for a post no text in the collection matches: its
+    tags or title call it verse, and its title does not call it a litany. The guess is recorded
+    at once in ``post_urns.jsonl``, where a person corrects it."""
+    title = title.lower()
+    if any(word in title for word in PRAYER_TITLE_WORDS):
+        return False
+    lowered = " ".join([*tags, title]).lower()
+    return any(tag in lowered for tag in POEM_TAGS) or any(
+        word in title for word in POEM_TITLE_WORDS
+    )
 
 
 def mint(
@@ -171,9 +194,12 @@ def mint(
         from opensiddur.common.validate_names import load_spellings
 
         variants = load_spellings().variants
-    namespace = "poem" if is_poem(post.tags) else "prayer"
-    urn = f"{TEXT_PREFIX}{namespace}:{text_name(post, variants)}"
-    if urn in taken:
+    namespace = "poem" if is_poem(post.tags, post.title) else "prayer"
+    name = text_name(post, variants)
+    urn = f"{TEXT_PREFIX}{namespace}:{name}"
+    # A path either namespace holds is taken: one path in both would name two texts, and a
+    # translation filed in the other namespace from its original would hide that it is one.
+    if any(f"{TEXT_PREFIX}{ns}:{name}" in taken for ns in ("prayer", "poem")):
         urn = f"{urn}_{post.post_id}"
     return PostUrns(post_id=post.post_id, kind="new", urn=urn)
 

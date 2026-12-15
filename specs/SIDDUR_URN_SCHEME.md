@@ -24,7 +24,7 @@ None of these belong in the path.
 |---|---|---|
 | A book's own running order | `urn:x-opensiddur:text:siddur:` | `…:chol/shacharit/amidah` |
 | Shared liturgy | `urn:x-opensiddur:text:prayer:` | `…:amidah/avot` |
-| Piyyutim and zemirot | `urn:x-opensiddur:text:poem:` | `…:adon_olam` |
+| Liturgy composed as verse: piyyutim, zemirot, hymns | `urn:x-opensiddur:text:poem:` | `…:adon_olam` |
 | Scripture | `urn:x-opensiddur:text:bible:` | `…:psalms/145/1` |
 | Mishnah | `urn:x-opensiddur:text:mishnah:` | `…:shabbat/2` |
 | Talmud | `urn:x-opensiddur:text:talmud:` | `…:berakhot/11b/<incipit>` |
@@ -349,11 +349,40 @@ transclusion arrives inside a `tei:div`. Two editions each write their own title
 their own index and declare the correspondence by carrying the same URN. See
 [Front matter](../schema/JLPTEI-3.md#front-matter).
 
-## `poem:` — piyyutim and zemirot
+## `poem:` — texts composed as verse
 
-Same rules and transliteration as `prayer:`. Used for poetry that is not itself part of
-the fixed service order: zemirot, hoshanot, Adon Olam, Yigdal. Stanzas without a
-canonical numbering are addressed by transliterated incipit, per JLPTEI-3:
+Same rules and transliteration as `prayer:`. Which of the two a text belongs to is decided by
+its form alone:
+
+> **A `poem:` text is composed as verse**: in lines or stanzas its author made, held together
+> by meter, rhyme, or a pattern of stanza and refrain (often with an acrostic), or free verse
+> the author lineated. **Every other liturgical text is `prayer:`**: prose prayers and
+> blessings, and **litanies**. A litany repeats a petition, a confession or a response with
+> each item of a list, and stays a litany when the list is alphabetical. A list of praises or
+> divine epithets set in an acrostic is verse, even when every line shares one frame or ends
+> on the same word.
+
+- **Where it is said does not matter.** A poem inside the fixed service order is still a
+  poem: Adon Olam, Yigdal, Lekhah Dodi, El Adon, Anim Zemirot, the Yotzer, Kerovah and
+  Malkhuyot piyyutim, Unetaneh Tokef. So is a poem no service says.
+- **Litanies are prayers**: Avinu Malkenu, Ashamnu, Anenu, Mi She'anah, Rachamana, the
+  Hoshanot, and Adon haSelichot, whose every line is answered "חטאנו לפניך".
+- **Acrostic praise lists are poems**: לאל עורך דין, HaAderet veHaEmunah, Adiryaron. What
+  repeats there is praise, not a petition or response.
+- **A verse passage of a prose prayer is part of that prayer** (Befi Yesharim in Nishmat).
+  A whole poem inserted into a prayer is a `poem:` text of its own.
+- **Scripture stays `bible:`** however poetic it is, and a collage of verses is `prayer:`.
+- **The text decides, not its edition.** An edition that prints prose a phrase to a line, or
+  sets a raised dot between clauses, does not make it verse; nor does a site's tag or a
+  title such as "hymn" on a prose prayer. A translation or adaptation takes its original's
+  namespace: a rhymed translation of a prose blessing is still that blessing, `prayer:`, and
+  a prose translation of a poem is `poem:`.
+- **One text, one namespace.** A work's editions, translations and adaptations are never
+  split between `poem:` and `prayer:`. The same path in both namespaces names two different
+  texts (see [`metsudah:`](#metsudah--the-phrases-of-the-metsudah-linear-layout)),
+  never one text filed twice.
+
+Stanzas without a canonical numbering are addressed by transliterated incipit, per JLPTEI-3:
 
 ```
 urn:x-opensiddur:text:poem:yonah_matzah/hayom
