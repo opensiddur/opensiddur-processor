@@ -85,6 +85,44 @@ class Composer:
                 break
 
     @staticmethod
+    def unwrap_before_heads(root):
+        """Splice in an expanded container that a later heading must not follow.
+
+        A heading may not follow a division among its siblings. An expanded unit
+        arrives as an anonymous division; where its parent goes on to a heading,
+        its contents take its place, provided every scope inside it is closed.
+        """
+        for parent in list(root.iter()):
+            children = list(parent)
+            heads = [i for i, c in enumerate(children) if c.tag == f"{{{T}}}head"]
+            if not heads:
+                continue
+            for div in children[: heads[-1]]:
+                if (
+                    div.tag != f"{{{T}}}div"
+                    or div.attrib
+                    or div.find("tei:head", NS) is not None
+                ):
+                    continue
+                opened = {
+                    e.get(XID)
+                    for e in div.iter(f"{{{J}}}conditional", f"{{{J}}}declare")
+                }
+                closed = {
+                    e.get("target", "")[1:]
+                    for e in div.iter(f"{{{J}}}endConditional", f"{{{J}}}endDeclare")
+                }
+                if None in opened or not opened <= closed:
+                    continue
+                index = parent.index(div)
+                if div.text and div.text.strip():
+                    continue
+                parent.remove(div)
+                for child in list(div):
+                    parent.insert(index, child)
+                    index += 1
+
+    @staticmethod
     def declare_public_context(root):
         """Resolve inherited quorum tests inside an already eligible public passage.
 
@@ -314,6 +352,7 @@ class Composer:
                 for child in list(frag):
                     parent.insert(index, child)
                     index += 1
+            self.unwrap_before_heads(root)
             # Every occurrence has its own IDs, including source declaration markers.
             prefix = "occurrence_" + str(next(self.occurrences)) + "_"
             ids = {e.get(XID) for e in root.iter() if e.get(XID)}
