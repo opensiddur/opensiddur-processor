@@ -157,7 +157,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   service, and the URN scheme for poems outside its *fixed* order, with examples (Adon Olam,
   Yigdal, the Hoshanot) both rules contradicted; each importer guessed its own way. Now a text
   composed as verse is `poem:` wherever it is said, and prose prayers, blessings and litanies
-  are `prayer:` (`specs/SIDDUR_URN_SCHEME.md`). 112 texts move: kinot, piyyutim, hymns and songs
+  (a petition, confession or response repeated over a list) are `prayer:`; an acrostic list of
+  praises is verse (`specs/SIDDUR_URN_SCHEME.md`). 112 texts move: kinot, piyyutim, hymns and songs
   from opensiddur.org, three rhymed selichot of the Metsudah Selichot and Unetaneh Tokef to
   `poem:`; Shokhen Ad, Yishtabbach, Barukh She'amar, the half Kaddish, Ahavah Rabbah and other
   prose that the site tags as piyyutim to `prayer:`. Yedid Nefesh, filed under both, is one

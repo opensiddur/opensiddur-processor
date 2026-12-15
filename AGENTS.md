@@ -316,7 +316,8 @@ and Hebrew/English alignment after regeneration.
 
 **`poem:` or `prayer:`.** A text composed as verse (metrical, rhymed, stanza-and-refrain or
 free verse) is `poem:` wherever and whether it is said; prose prayers, blessings and litanies
-(one formula repeated over a changing list, alphabetical or not) are `prayer:`. Translations take
+(a petition, confession or response repeated over a list, alphabetical or not) are `prayer:`;
+an acrostic list of praises or epithets is verse. Translations take
 their original's namespace. The full test is in `specs/SIDDUR_URN_SCHEME.md`.
 
 **URN/`corresp` scoping**: A `corresp` on a `tei:milestone` scopes from that milestone to the next same-unit milestone, or end of file. This is the basis for parallel-text alignment: two documents share an alignment segment when they carry identical `corresp` values on their milestones.

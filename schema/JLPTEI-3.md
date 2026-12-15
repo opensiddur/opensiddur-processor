@@ -162,9 +162,9 @@ And:
 Texts composed as verse use the `poem` namespace; every other liturgical text uses `prayer`.
 The text's form decides, not where or whether a service says it, so _piyyutim_, _z'mirot_,
 hymns, _qinot_ and selichot written as poems are `poem` texts, and so are Adon Olam and Lekhah
-Dodi. A litany, one formula said again with each of a list of changing petitions, epithets or
-confessions, is a `prayer` text even when the list is alphabetical (Avinu Malkenu, Anenu, Ashamnu,
-the Hoshanot). The full test is in
+Dodi. A litany, a petition, confession or response repeated with each item of a list, is a
+`prayer` text even when the list is alphabetical (Avinu Malkenu, Anenu, Ashamnu, the Hoshanot);
+an acrostic list of praises or divine epithets (לאל עורך דין) is verse. The full test is in
 [SIDDUR_URN_SCHEME.md](../specs/SIDDUR_URN_SCHEME.md#poem--texts-composed-as-verse). `poem` uses the
 same transliteration rules as `prayer`.
 

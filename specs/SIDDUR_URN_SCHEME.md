@@ -348,15 +348,18 @@ its form alone:
 > **A `poem:` text is composed as verse**: in lines or stanzas its author made, held together
 > by meter, rhyme, or a pattern of stanza and refrain (often with an acrostic), or free verse
 > the author lineated. **Every other liturgical text is `prayer:`**: prose prayers and
-> blessings, and **litanies**, in which one formula is said again with each of a list of
-> changing petitions, epithets or confessions, even when the list is alphabetical or its
-> items share a suffix.
+> blessings, and **litanies**. A litany repeats a petition, a confession or a response with
+> each item of a list, and stays a litany when the list is alphabetical. A list of praises or
+> divine epithets set in an acrostic is verse, even when every line shares one frame or ends
+> on the same word.
 
 - **Where it is said does not matter.** A poem inside the fixed service order is still a
   poem: Adon Olam, Yigdal, Lekhah Dodi, El Adon, Anim Zemirot, the Yotzer, Kerovah and
   Malkhuyot piyyutim, Unetaneh Tokef. So is a poem no service says.
-- **Litanies are prayers**: Avinu Malkenu, Ashamnu, Anenu, Mi She'anah, Rachamana, Adon
-  haSelichot, the Hoshanot.
+- **Litanies are prayers**: Avinu Malkenu, Ashamnu, Anenu, Mi She'anah, Rachamana, the
+  Hoshanot, and Adon haSelichot, whose every line is answered "חטאנו לפניך".
+- **Acrostic praise lists are poems**: לאל עורך דין, HaAderet veHaEmunah, Adiryaron. What
+  repeats there is praise, not a petition or response.
 - **A verse passage of a prose prayer is part of that prayer** (Befi Yesharim in Nishmat).
   A whole poem inserted into a prayer is a `poem:` text of its own.
 - **Scripture stays `bible:`** however poetic it is, and a collage of verses is `prayer:`.
