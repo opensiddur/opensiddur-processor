@@ -38,10 +38,8 @@ OPENING = [
         "lekha_adonai_hatsedaqah",
         "shomea_tefillah",
         "selah_lanu_avinu",
-        "el_erekh_appayim_attah",
-        "vayaavor",
     ]
-]
+] + [text_urn("el_erekh_apayim"), PRAYER + "vayaavor"]
 VERSES = [
     PRAYER + "adonai_boqer_tishma_qoli/repeat",
     PRAYER + "hateh_elohai_oznekha/repeat",
