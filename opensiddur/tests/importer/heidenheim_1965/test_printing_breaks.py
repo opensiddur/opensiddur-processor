@@ -1,15 +1,16 @@
-"""An in-place printing's page break lives in its home (#453); invented documents."""
+"""An in-place printing's page breaks live in its home (#453); invented documents."""
 
 import unittest
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965.canonical_printings import in_place_breaks
 from opensiddur.importer.heidenheim_1965.units import (
-    first_target,
     place_printing_breaks,
     printed_wording,
-    printing_page,
+    printing_pages,
 )
+from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.marmorstein_rosh_hashanah_2.assembly import Spine
 
 TEI = "http://www.tei-c.org/ns/1.0"
@@ -29,22 +30,37 @@ def page(n):
     return etree.fromstring(f'<pb xmlns="{TEI}" n="{n}" ed="1965" facs="f{n}"/>')
 
 
-class TestPrintingPage(unittest.TestCase):
+class TestPrintingPages(unittest.TestCase):
     def test_the_break_is_split_from_the_content(self):
-        nodes = list(xml(f'<pb n="3" ed="1965"/><j:transclude target="{URN}"/>'))
-        found, rest = printing_page(nodes, "invented")
-        self.assertEqual(found.get("n"), "3")
+        nodes = list(xml(f'<pb n="3" ed="1965"/><j:transclude target="{URN}@x-he"/>'))
+        pages, rest = printing_pages(nodes, "invented")
+        self.assertEqual([(p.get("n"), t) for p, t in pages], [("3", URN)])
         self.assertEqual([etree.QName(n).localname for n in rest], ["transclude"])
 
-    def test_a_printing_turning_a_page_is_refused(self):
-        nodes = list(xml('<pb n="3"/><p>a<pb n="4"/>b</p>'))
-        with self.assertRaisesRegex(ValueError, "turns none, not 2"):
-            printing_page(nodes, "invented")
+    def test_each_page_turn_opens_the_text_after_it(self):
+        nodes = list(
+            xml(
+                f'<pb n="3"/><j:declare/><j:transclude target="{URN}/a"/>'
+                f'<p><j:transclude target="{URN}/b"/><pb n="4"/>'
+                f'<j:transclude target="{URN}/c"/></p>'
+            )
+        )
+        pages, rest = printing_pages(nodes, "invented")
+        self.assertEqual(
+            [(p.get("n"), t) for p, t in pages], [("3", URN + "/a"), ("4", URN + "/c")]
+        )
+        self.assertEqual(len(rest), 3)
+        self.assertIsNone(rest[2].find(f"{{{TEI}}}pb"))
 
     def test_a_break_inside_the_content_is_refused(self):
-        nodes = list(xml('<p>a<pb n="4"/>b</p>'))
+        nodes = list(xml(f'<j:transclude target="{URN}"/><pb n="4"/>'))
         with self.assertRaisesRegex(ValueError, "opens its content"):
-            printing_page(nodes, "invented")
+            printing_pages(nodes, "invented")
+
+    def test_a_page_after_the_last_text_is_refused(self):
+        nodes = list(xml(f'<pb n="3"/><j:transclude target="{URN}"/><pb n="4"/>'))
+        with self.assertRaisesRegex(ValueError, "opens a text"):
+            printing_pages(nodes, "invented")
 
 
 class TestPrintedWording(unittest.TestCase):
@@ -57,15 +73,6 @@ class TestPrintedWording(unittest.TestCase):
             )
         )
         self.assertEqual(printed_wording(nodes), {"a"})
-
-    def test_the_first_transclusion_without_its_project(self):
-        nodes = list(
-            xml(
-                f'<p><j:transclude target="{URN}@invented-he"/></p>'
-                f'<j:transclude target="{URN}/b"/>'
-            )
-        )
-        self.assertEqual(first_target(nodes, "invented"), URN)
 
 
 def home(options=False):
@@ -88,8 +95,8 @@ class TestPlacePrintingBreaks(unittest.TestCase):
         place_printing_breaks(
             [root],
             [
-                ("night", page(1), "day/maariv", URN, set()),
-                ("morning", page(8), "day/shacharit", URN, set()),
+                ("night", [(page(1), URN)], "day/maariv", set()),
+                ("morning", [(page(8), URN)], "day/shacharit", set()),
             ],
         )
         paragraph = root.find(".//tei:p", NS)
@@ -110,8 +117,8 @@ class TestPlacePrintingBreaks(unittest.TestCase):
         place_printing_breaks(
             [root],
             [
-                ("night", page(1), "day/maariv", URN, {NIGHT}),
-                ("morning", page(8), "day/shacharit", URN, {MORNING}),
+                ("night", [(page(1), URN)], "day/maariv", {NIGHT}),
+                ("morning", [(page(8), URN)], "day/shacharit", {MORNING}),
             ],
         )
         choices = root.findall(".//tei:p/tei:choice", NS)
@@ -130,8 +137,8 @@ class TestPlacePrintingBreaks(unittest.TestCase):
         place_printing_breaks(
             [root],
             [
-                ("night", page(1), "day/maariv", URN, set()),
-                ("morning", page(8), "day/shacharit", URN, set()),
+                ("night", [(page(1), URN)], "day/maariv", set()),
+                ("morning", [(page(8), URN)], "day/shacharit", set()),
             ],
         )
         self.assertEqual(len(root.findall(".//tei:p/tei:pb", NS)), 2)
@@ -139,21 +146,79 @@ class TestPlacePrintingBreaks(unittest.TestCase):
     def test_a_text_outside_the_homes_is_refused(self):
         with self.assertRaisesRegex(ValueError, "in 0 homes"):
             place_printing_breaks(
-                [home()], [("x", page(1), "day/maariv", URN + "/other", set())]
+                [home()], [("x", [(page(1), URN + "/other")], "day/maariv", set())]
             )
 
     def test_a_printing_must_name_its_section(self):
         with self.assertRaisesRegex(ValueError, "named by its siddur: section"):
-            place_printing_breaks([home()], [("x", page(1), "maariv", URN, set())])
+            place_printing_breaks([home()], [("x", [(page(1), URN)], "maariv", set())])
 
     def test_a_div_home_holds_the_break_first(self):
         root = etree.fromstring(
             f'<TEI xmlns="{TEI}"><text><body><div corresp="{URN}">'
             "<p>אב</p></div></body></text></TEI>"
         )
-        place_printing_breaks([root], [("night", page(1), "day/maariv", URN, set())])
+        place_printing_breaks(
+            [root], [("night", [(page(1), URN)], "day/maariv", set())]
+        )
         div = root.find(".//tei:div", NS)
         self.assertEqual(etree.QName(div[0]).localname, "pb")
+
+
+class TestPageTurns(unittest.TestCase):
+    def test_a_page_turn_opens_its_text_in_the_home(self):
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}"><text><body><div>'
+            f'<p><milestone unit="part" corresp="{URN}/a"/>אב '
+            f'<milestone unit="part" corresp="{URN}/b"/>גד</p>'
+            "</div></body></text></TEI>"
+        )
+        place_printing_breaks(
+            [root],
+            [("night", [(page(1), URN + "/a"), (page(2), URN + "/b")], "day/x", set())],
+        )
+        breaks = root.findall(".//tei:pb", NS)
+        self.assertEqual(
+            [
+                (b.get(X + "id"), b.get("ed"), b.getprevious().get("corresp"))
+                for b in breaks
+            ],
+            [
+                ("printing_night", "1965 day/x", URN + "/a"),
+                ("printing_night_2", "1965 day/x", URN + "/b"),
+            ],
+        )
+
+    def test_the_breaks_expected_in_the_home(self):
+        def fragment(scan, page):
+            return {"scan": scan, "printed_page": page, "text": "x"}
+
+        readings = {
+            "units": [
+                {
+                    "stem": "night",
+                    "in_place": True,
+                    "printing": "day/x",
+                    "languages": {
+                        "he": [
+                            {"fragments": [fragment("s5", "1")]},
+                            {"fragments": [fragment("s5", "1")]},
+                            {"fragments": [fragment("s7", "2")]},
+                        ]
+                    },
+                },
+                {"stem": "module", "languages": {"he": []}},
+            ]
+        }
+        volume = Volume("invented_item", {"he": "invented-he"}, None)
+        found = in_place_breaks(readings, "he", volume)
+        self.assertEqual(
+            sorted((i, ed, n) for i, ed, n, _ in found),
+            [
+                ("printing_night", "1965 day/x", "1"),
+                ("printing_night_2", "1965 day/x", "2"),
+            ],
+        )
 
 
 class TestPrintedIn(unittest.TestCase):

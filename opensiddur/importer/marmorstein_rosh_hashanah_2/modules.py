@@ -47,12 +47,11 @@ from opensiddur.importer.heidenheim_1965.realizations import (
 )
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
-    first_target,
     in_place_unit,
     place_printing_breaks,
     placed_content,
     printed_wording,
-    printing_page,
+    printing_pages,
     unit_document,
 )
 from opensiddur.importer.heidenheim_1965.volume import Volume
@@ -770,16 +769,17 @@ def placed(unit, readings, lang):
 
 
 def placed_printing(unit, readings, lang):
-    """(the page it opens on, the content it places) for an in-place occurrence.
+    """(its pages, the content it places) for an in-place occurrence.
 
-    The page of an occurrence that names its section (``"printing"``) is its home's (see
-    `units.place_printing_breaks`), not placed in the spine; another's is placed.
+    The pages of an occurrence that names its section (``"printing"``) are its home's
+    (`units.printing_pages`, `units.place_printing_breaks`), not placed in the spine;
+    another's are placed, and its pages are None.
     """
     context, _ = prepare_documents(unit, readings)
     nodes = placed_content(module_document(in_place_unit(context), lang), unit["stem"])
     if not unit.get("printing"):
         return None, nodes
-    return printing_page(nodes, unit["stem"])
+    return printing_pages(nodes, unit["stem"])
 
 
 def printing_breaks(generated, readings):
@@ -799,15 +799,9 @@ def printing_breaks(generated, readings):
         for unit in readings["units"]:
             if not unit.get("printing") or not unit["languages"].get(lang):
                 continue
-            page, nodes = placed_printing(unit, readings, lang)
+            pages, nodes = placed_printing(unit, readings, lang)
             printings.append(
-                (
-                    unit["stem"],
-                    page,
-                    unit["printing"],
-                    first_target(nodes, unit["stem"]),
-                    printed_wording(nodes),
-                )
+                (unit["stem"], pages, unit["printing"], printed_wording(nodes))
             )
         place_printing_breaks(homes, printings)
 

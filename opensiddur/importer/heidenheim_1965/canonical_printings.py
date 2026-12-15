@@ -245,28 +245,41 @@ def permitted_breaks(readings, stem, lang, volume):
 
 
 def in_place_breaks(readings, lang, volume):
-    """The opening pages that in-place printings put in their homes, in `lang`.
+    """The pages that in-place printings put in their homes, in `lang`.
 
-    Each names its printing by the section that prints it (``"printing"``); see
-    `units.place_printing_breaks`.
+    Each names its printing by the section that prints it (``"printing"``): the page it
+    opens on, and each page it turns to between the texts it prints; see
+    `units.printing_pages` and `units.place_printing_breaks`.
     """
     from opensiddur.importer.util.internet_archive import page_image_url
+
+    from .units import printing_id
 
     breaks = set()
     for unit in readings["units"]:
         if not unit.get("in_place") or not unit.get("printing"):
             continue
-        if not unit["languages"].get(lang):
-            continue
-        first = unit["languages"][lang][0]["fragments"][0]
-        breaks.add(
-            (
-                "printing_" + unit["stem"],
-                "1965 " + unit["printing"],
-                first["printed_page"],
-                page_image_url(volume.identifier, int(first["scan"][1:]) - 1, size=""),
+        fragments = [
+            fragment
+            for segment in unit["languages"].get(lang, [])
+            for fragment in segment["fragments"]
+        ]
+        pages = [
+            fragment
+            for previous, fragment in zip([None, *fragments], fragments)
+            if previous is None or previous["scan"] != fragment["scan"]
+        ]
+        for index, fragment in enumerate(pages):
+            breaks.add(
+                (
+                    printing_id(unit["stem"], index),
+                    "1965 " + unit["printing"],
+                    fragment["printed_page"],
+                    page_image_url(
+                        volume.identifier, int(fragment["scan"][1:]) - 1, size=""
+                    ),
+                )
             )
-        )
     return breaks
 
 

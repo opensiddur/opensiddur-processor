@@ -173,7 +173,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   see the sections of a parallel compile. Day two of Heidenheim–Marmorstein keeps its
   in-place printings' page breaks in the shared texts, one per printing, and the expanded
   books name their day-two and Shabbat Shuvah sections with the documentary books' `siddur:`
-  URNs, so both link the page the text is printed on.
+  URNs, so both link the page the text is printed on. An in-place printing may turn a
+  page between the texts it prints: each page it turns to is a break of its printing in
+  the home, at the text that begins on it.
 - **A colophon lists only real sources, each once.** A project arranged from other projects
   (the expanded siddur, the humash readings) points to them in its index with a
   `urn:x-opensiddur:` link. Those pointers were printed as sources of their own: the project's

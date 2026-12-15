@@ -296,7 +296,9 @@ An in-place occurrence's page break lives in its home, not in the spine that pri
 (#453). Its reading names the `siddur:` section it is printed in (`"printing"`, such as
 `rosh_hashanah/day_two/shacharit/morning_blessings`), and `modules` gives the home one
 break per printing, `ed="1965 <section>"`, at the start of the text, under the wording
-option of that printing where the home holds the printings' words apart. The `assembly`
+option of that printing where the home holds the printings' words apart. A printing
+that turns a page between the texts it prints gives its home a break of that page too,
+at the start of the text the page opens with (`printing_<stem>_2`, and so on). The `assembly`
 stage checks that the spine places the occurrence inside that section and places no
 break of its own, so the documentary book and the expanded books, which name their
 sections with the same URNs, link the same page. Each expanded file keeps its own root

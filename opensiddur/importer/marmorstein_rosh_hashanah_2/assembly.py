@@ -205,12 +205,13 @@ class Spine:
                     continue
                 if unit.get("in_place"):
                     # A printing of other texts: placed here, with no module.
-                    page, nodes = placed_printing(unit, self.readings, self.lang)
+                    pages, nodes = placed_printing(unit, self.readings, self.lang)
                     self.place(parent, nodes)
-                    if page is not None:
-                        # Its page is its home's, named by the section printing it here.
+                    if pages is not None:
+                        # Its pages are its home's, named by the section printing it
+                        # here; the spine goes on from the last of them.
                         self.printed_in(parent, unit)
-                        self.page = scan_number(page)
+                        self.page = scan_number(pages[-1][0])
                 else:
                     self.transclude(parent, unit["urn"])
             elif "notes" in step:

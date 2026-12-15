@@ -1442,24 +1442,39 @@ def placed_content(root, stem):
 J_NS = "http://jewishliturgy.org/ns/jlptei/2"
 
 
-def printing_page(nodes, stem):
-    """Split an in-place printing's placed content into (its page break, the rest).
+def printing_pages(nodes, stem):
+    """Split an in-place printing's placed content into (its pages, the rest).
 
-    A printing that names its section (``"printing"``) keeps the page it opens on in its
-    home, as a break of that printing (`place_printing_breaks`), not in the spine. Its one
-    page break is its opening page: a page turn inside it would need a printing of its own.
+    A printing that names its section (``"printing"``) keeps its pages in its home, as
+    breaks of that printing (`place_printing_breaks`), not in the spine. Its pages are
+    ``(break, target)``: the page it opens on, then each page it turns to, with the text
+    whose transclusion follows that break. Placed content holds no words, so a page turns
+    only between the texts it transcludes, and the break is set where that text begins.
     """
-    pages = [n for node in nodes for n in node.iter(f"{{{TEI}}}pb")]
-    if len(pages) != 1:
+    order = [n for node in nodes for n in node.iter()]
+    pages, pending = [], []
+    for node in order:
+        if node.tag == f"{{{TEI}}}pb":
+            pending.append(node)
+        elif node.tag == f"{{{J_NS}}}transclude":
+            target = node.get("target").split("@")[0]
+            pages.extend((page, target) for page in pending)
+            pending = []
+            if not pages:
+                raise ValueError(f"{stem}: a printing's page break opens its content")
+    if pending or not pages:
         raise ValueError(
-            f"{stem}: a printing in place opens on one page and turns none, "
-            f"not {len(pages)}"
+            f"{stem}: every page of a printing opens a text it transcludes"
         )
-    page = pages[0]
-    rest = [node for node in nodes if node is not page]
-    if len(rest) == len(nodes):
-        raise ValueError(f"{stem}: a printing's page break opens its content")
-    return page, rest
+    for page, _ in pages:
+        parent = page.getparent()
+        if parent is not None:
+            if page.tail and page.tail.strip():
+                raise ValueError(f"{stem}: a printing's page break carries words")
+            parent.remove(page)
+    breaks = {page for page, _ in pages}
+    rest = [node for node in nodes if node not in breaks]
+    return pages, rest
 
 
 def printed_wording(nodes):
@@ -1473,31 +1488,33 @@ def printed_wording(nodes):
     }
 
 
-def first_target(nodes, stem):
-    """The text a printing's placed content transcludes first, without its project."""
-    for node in nodes:
-        for transclude in node.iter(f"{{{J_NS}}}transclude"):
-            return transclude.get("target").split("@")[0]
-    raise ValueError(f"{stem}: a printing in place transcludes a text")
+def printing_id(stem, index):
+    """The `xml:id` of a printing's break: its opening page, then each page it turns to."""
+    return "printing_" + stem + (f"_{index + 1}" if index else "")
 
 
 def place_printing_breaks(homes, printings):
     """Put each printing's opening page in the home of the text it prints.
 
     `homes` are the generated homes of one language; `printings` are, in book order,
-    ``(stem, page, section, target, wording)``: a printing's page break, the ``siddur:``
-    path of the section that prints it, the first text it transcludes and the wording it
-    declares. The break is named by its printing (``ed="<edition> <section>"``), so that a
-    book links the page of the printing where it uses the text (see
-    ``opensiddur/exporter/scan_links.py``), and set just inside that text, so that a
-    transclusion of the text or of its first part includes it.
+    ``(stem, pages, section, wording)``: a printing's pages (`printing_pages`), the
+    ``siddur:`` path of the section that prints it, and the wording it declares. Each
+    break is named by its printing (``ed="<edition> <section>"``), so that a book links
+    the page of the printing where it uses the text (see
+    ``opensiddur/exporter/scan_links.py``), and set just inside the text that begins on
+    it, so that a transclusion of that text or of its first part includes it.
 
     Where the home's printings differ in wording (``j:option``), the breaks are a
     ``tei:choice`` with each printing's break in an option of its own wording: a book keeps
     only the breaks of the words it sets.
     """
     anchors = {}
-    for stem, page, section, target, wording in printings:
+    turns = [
+        (stem, page, section, target, wording, index)
+        for stem, pages, section, wording in printings
+        for index, (page, target) in enumerate(pages)
+    ]
+    for stem, page, section, target, wording, index in turns:
         hosts = [
             (root, node)
             for root in homes
@@ -1519,7 +1536,7 @@ def place_printing_breaks(homes, printings):
         if not edition or not re.fullmatch(r"[a-z0-9_]+(?:/[a-z0-9_]+)+", section):
             raise ValueError(f"{stem}: a printing is named by its siddur: section")
         page.set("ed", f"{edition} {section}")
-        page.set(f"{XML}id", "printing_" + stem)
+        page.set(f"{XML}id", printing_id(stem, index))
         # Holding the anchor keeps its proxy, and so its id, alive.
         anchors.setdefault(id(anchor), (anchor, []))[1].append(
             (page, keys[0] if keys else None)
