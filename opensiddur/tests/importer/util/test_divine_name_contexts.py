@@ -369,3 +369,24 @@ class TestEditionContextNames(unittest.TestCase):
         exceptions = ["A bounded *Watchkeeper* hears us"]
         self.assertEqual(0, mark_divine_names(root, exceptions=exceptions))
         self.assertEqual([], check(root, exceptions=exceptions))
+
+
+class EvildoersAreNotDivineNamesTests(unittest.TestCase):
+    def test_psalm_34_names_the_lord_but_not_the_evildoers(self):
+        root = paragraph("פְּנֵי יְהֹוָה בְּעֹֽשֵׂי רָע לְהַכְרִית מֵאֶֽרֶץ זִכְרָם:", "he")
+        self.assertNotIn("עֹֽשֵׂי", [finding.text for finding in check(root)])
+        mark_divine_names(root)
+        self.assertEqual(
+            ["יְהֹוָה"], ["".join(mark.itertext()) for mark in root.iter(DIVINE_NAME)]
+        )
+        self.assertEqual([], check(root))
+
+    def test_audit_identifies_a_legacy_mark_on_evildoers(self):
+        root = paragraph(
+            "פְּנֵי <j:divineName>יְהֹוָה</j:divineName> בְּ<j:divineName>עֹֽשֵׂי</j:divineName> רָע לְהַכְרִית מֵאֶֽרֶץ זִכְרָם:",
+            "he",
+        )
+        self.assertEqual(
+            [("excepted", "עֹֽשֵׂי")],
+            [(finding.kind, finding.text) for finding in check(root)],
+        )

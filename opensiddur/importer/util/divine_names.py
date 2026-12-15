@@ -491,6 +491,8 @@ def _stem_of_text(text: str) -> str:
 #: Phrases in which a word that looks like a name is not one: other gods, and El in the
 #: names of places and people (Bethel, Asahel).
 DEFAULT_EXCEPTIONS: tuple[str, ...] = (
+    # Psalm 34:17: "evildoers", not the Creator. Also audit an older mistaken mark.
+    "*עשי* רע",
     "*אלהים* אחרים",
     "*אלהים* אחר",
     "*אלהי* העמים",
@@ -1919,7 +1921,9 @@ def _excepted_nearby(mark, exceptions: list[Pattern]) -> bool:
     patterns = _default_exceptions() + [e for e in exceptions if not e.type]
     words = _hyphens_split(hebrew_words(text))
     if words:
-        if len(words) != 1 or _name_in_word(words[0], False) is None:
+        # A reviewed contextual mark need not belong to the general bare-name
+        # vocabulary. Explicit negative patterns must audit those marks too.
+        if len(words) != 1:
             return False
         before_words = _hyphens_split(hebrew_words(before))[-4:]
         context = before_words + words + _hyphens_split(hebrew_words(after))[:4]
