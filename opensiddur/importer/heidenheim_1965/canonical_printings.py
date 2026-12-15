@@ -244,6 +244,32 @@ def permitted_breaks(readings, stem, lang, volume):
     }
 
 
+def in_place_breaks(readings, lang, volume):
+    """The opening pages that in-place printings put in their homes, in `lang`.
+
+    Each names its printing by the section that prints it (``"printing"``); see
+    `units.place_printing_breaks`.
+    """
+    from opensiddur.importer.util.internet_archive import page_image_url
+
+    breaks = set()
+    for unit in readings["units"]:
+        if not unit.get("in_place") or not unit.get("printing"):
+            continue
+        if not unit["languages"].get(lang):
+            continue
+        first = unit["languages"][lang][0]["fragments"][0]
+        breaks.add(
+            (
+                "printing_" + unit["stem"],
+                "1965 " + unit["printing"],
+                first["printed_page"],
+                page_image_url(volume.identifier, int(first["scan"][1:]) - 1, size=""),
+            )
+        )
+    return breaks
+
+
 def _selected_prefix(body, identity, settings, stop_node, stop_slot, needle):
     """Resolve options while checking the actual XML reference scope and offset."""
     J = "{http://jewishliturgy.org/ns/jlptei/2}"

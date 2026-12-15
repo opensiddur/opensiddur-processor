@@ -47,8 +47,12 @@ from opensiddur.importer.heidenheim_1965.realizations import (
 )
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
+    first_target,
     in_place_unit,
+    place_printing_breaks,
     placed_content,
+    printed_wording,
+    printing_page,
     unit_document,
 )
 from opensiddur.importer.heidenheim_1965.volume import Volume
@@ -762,8 +766,50 @@ def placed(unit, readings, lang):
     page break, the declarations of its wording, and the transclusions of the
     texts it prints, under their own URNs (`units.placed_content`).
     """
+    return placed_printing(unit, readings, lang)[1]
+
+
+def placed_printing(unit, readings, lang):
+    """(the page it opens on, the content it places) for an in-place occurrence.
+
+    The page of an occurrence that names its section (``"printing"``) is its home's (see
+    `units.place_printing_breaks`), not placed in the spine; another's is placed.
+    """
     context, _ = prepare_documents(unit, readings)
-    return placed_content(module_document(in_place_unit(context), lang), unit["stem"])
+    nodes = placed_content(module_document(in_place_unit(context), lang), unit["stem"])
+    if not unit.get("printing"):
+        return None, nodes
+    return printing_page(nodes, unit["stem"])
+
+
+def printing_breaks(generated, readings):
+    """Put each in-place printing's opening page in its home (`place_printing_breaks`)."""
+    for lang, project in PROJECTS.items():
+        homes = [
+            root
+            for path, root in generated
+            if path.parent.name == project
+            and any(
+                unit.get("in_place")
+                and unit.get("canonical_home", {}).get("file") == path.stem
+                for unit in readings["units"]
+            )
+        ]
+        printings = []
+        for unit in readings["units"]:
+            if not unit.get("printing") or not unit["languages"].get(lang):
+                continue
+            page, nodes = placed_printing(unit, readings, lang)
+            printings.append(
+                (
+                    unit["stem"],
+                    page,
+                    unit["printing"],
+                    first_target(nodes, unit["stem"]),
+                    printed_wording(nodes),
+                )
+            )
+        place_printing_breaks(homes, printings)
 
 
 def witness_header(lang, project, title, urn):
@@ -1182,6 +1228,7 @@ def documents(source, project_directory):
         generated, readings, readings.get("canonical_corrections", []), volume_
     )
     apply_canonical_printings(generated, readings, volume_)
+    printing_breaks(generated, readings)
     validate_generated(generated, readings, volume_)
     stray = unbuilt_callers(readings, source, project_directory, generated)
     if stray:

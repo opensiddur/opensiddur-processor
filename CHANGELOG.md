@@ -153,6 +153,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Fixed
+- **A shared text links one scan page per place** (#453). Where a book sets a text that its
+  printings' sections do not name, the scan link goes to the nearest printing (the longest
+  shared `siddur:` path), else the first, instead of to every printing; scan links now also
+  see the sections of a parallel compile. Day two of Heidenheim–Marmorstein keeps its
+  in-place printings' page breaks in the shared texts, one per printing, and the expanded
+  books name their day-two and Shabbat Shuvah sections with the documentary books' `siddur:`
+  URNs, so both link the page the text is printed on.
 - **A colophon lists only real sources, each once.** A project arranged from other projects
   (the expanded siddur, the humash readings) points to them in its index with a
   `urn:x-opensiddur:` link. Those pointers were printed as sources of their own: the project's
