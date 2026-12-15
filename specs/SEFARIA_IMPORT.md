@@ -436,7 +436,10 @@ Each text's URN, in order of preference:
    אָדוֹן דִּין אִם יְדֻקְדַּק is Asher's `adon_din_im_yiddeqen`). A text the book numbers is
    otherwise minted in the work's
    `numbered_texts` namespace (`works.yaml`): the Selichot's numbered selichot are `poem:`, the
-   prayers between them `prayer:`.
+   prayers between them `prayer:`. Any other new text is minted `prayer:`. That is a first guess
+   at the form test in [SIDDUR_URN_SCHEME.md](SIDDUR_URN_SCHEME.md#poem--texts-composed-as-verse):
+   a text composed as verse (Malkenu Banu Bekhoach, Shimkha Banu Niqra) has its line in
+   `metsudah_urns.jsonl` corrected to `poem:`, and a numbered litany to `prayer:`.
 
 **Shared with opensiddur.org.** A Metsudah text that an opensiddur.org post also prints shares
 one URN with it: where a post as a whole is the text, its record in

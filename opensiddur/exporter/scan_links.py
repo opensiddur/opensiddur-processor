@@ -21,16 +21,23 @@ The rule, for the breaks of one edition directly inside one transclusion (their 
    (``"1949 sukkot rites"``) is read whole, as one printing.
 2. Otherwise the context is read nearest first: the ``siddur:`` paths of the enclosing
    transclusions and divisions. The nearest unit the edition prints anywhere in the book (a
-   printing equal to it, or one a path prefix of the other) decides: the group's breaks of
+   printing equal to it, or of a unit enclosing it) decides: the group's breaks of
    that printing are linked (the closest match, then the first in document order), and if it
    has none -- no page of that printing begins inside this text -- none are. Failing a unit,
    the printing of the nearest earlier page break in an enclosing group chooses among the
    group's own. Printings named in words are compared with nothing, and link outright.
 3. If the edition prints none of the context, the printing sharing the longest leading path
-   with it is chosen: the book arranges the text as the edition does not, and the scan of
-   the nearest printing shows the same words.
-4. Failing that, every break is marked: when the context cannot tell, no link is lost. This
-   is the case of a book that copies several printings' units into one file.
+   with it is chosen, and failing any shared path, the first printing in document order:
+   the book arranges the text as the edition does not, and one scan of the same words is
+   linked, never every printing's. A text whose printings differ in wording keeps each
+   printing's break in that printing's ``j:option``, so that only the printings of the
+   words the book sets are left to choose from.
+
+A parallel compile divides the book's divisions around each transclusion, and leaves the
+transclusion beside the pieces (``p:part``) rather than inside them. The divisions still open
+where a transclusion stands, read from the pieces before it, are its context too; a division
+whose pieces beside it were empty, and so pruned, is named on the transclusion instead
+(``p:sections``).
 
 A break within a visible instruction or description links within that rubric. Such breaks
 never alter printing selection elsewhere. A preceding break never moves past them.
@@ -71,6 +78,12 @@ _EXCLUDED = frozenset(
 _SIDDUR = "urn:x-opensiddur:text:siddur:"
 _PARALLEL_ITEM = f"{{{PROCESSING_NAMESPACE}}}parallelItem"
 _PROJECT = f"{{{PROCESSING_NAMESPACE}}}project"
+_PARALLEL = f"{{{PROCESSING_NAMESPACE}}}parallel"
+#: Set on each piece of an element a parallel compile divided (first, middle, last).
+_PART = f"{{{PROCESSING_NAMESPACE}}}part"
+#: Divisions around a transclusion whose pieces beside it were empty and pruned
+#: (`marker_reconstruct.P_SECTIONS`).
+_SECTIONS = f"{{{PROCESSING_NAMESPACE}}}sections"
 #: Words inside these are not the running text a page break can be moved up to.
 _NOT_RUNNING = _EXCLUDED | {f"{{{TEI_NS}}}head", f"{{{TEI_NS}}}label"}
 #: Elements that are set as blocks: a break before one goes inside, to its first words.
@@ -160,9 +173,14 @@ def _siddur_path(element: etree.ElementBase) -> str | None:
         urn = element.get("corresp") or ""
     else:
         return None
+    return _urn_path(urn)
+
+
+def _urn_path(urn: str) -> str | None:
     if not urn.startswith(_SIDDUR):
         return None
-    return urn[len(_SIDDUR) :].split("#")[0].strip("/") or None
+    # A target pinned to a project (`…@project`) names the same unit.
+    return urn[len(_SIDDUR) :].split("#")[0].split("@")[0].strip("/") or None
 
 
 def _segments(path: str) -> list[str]:
@@ -187,6 +205,11 @@ def _matches(printing: str, context: str) -> bool:
     )
 
 
+def _prints(printing: str, context: str) -> bool:
+    """Whether a printing is of the unit `context`, or of a unit enclosing it."""
+    return printing == context or context.startswith(printing + "/")
+
+
 def _is_path(printing: str) -> bool:
     """A printing named by a `siddur:` path, not in words (`sukkot rites`, `regalim`)."""
     return "/" in printing
@@ -208,7 +231,7 @@ def _choose(
     earlier: set[str] = frozenset(),
     edition: set[str] = frozenset(),
 ) -> set[str] | None:
-    """The printings the context chooses (possibly none), or None when it cannot tell.
+    """The printings the context chooses (possibly none), or None for printings in words.
 
     `printings` are the group's, in document order. `units` are the ``siddur:`` paths of the
     units around the group, nearest first; `earlier` the printings of the nearest earlier
@@ -230,7 +253,9 @@ def _choose(
     printed = {p for p in edition if _is_path(p)}
     units = [level for level in units if level]
     for level in units:
-        if not any(_matches(p, c) for p in printed for c in level):
+        # A unit the edition prints: a printing of it, or of a unit enclosing it. A
+        # printing somewhere inside a broad unit (a whole service) does not make it one.
+        if not any(_prints(p, c) for p in printed for c in level):
             continue
         best = _best(paths, level)
         return {best} if best else set()
@@ -239,15 +264,13 @@ def _choose(
         return {best}
     # The edition prints none of the context: the book arranges the text its own way, and
     # the scan of the nearest printing shows the same words.
+    # Failing any shared path, the first printing: one scan of the same words, not all.
     contexts = set().union(*units, earlier)
     scored = [
         (max((_shared(p, c) for c in contexts), default=0), -i, p)
         for i, p in enumerate(paths)
     ]
-    best = max(scored, default=None)
-    if best is not None and best[0] > 0:
-        return {best[2]}
-    return None
+    return {max(scored)[2]}
 
 
 def _context(
@@ -256,17 +279,53 @@ def _context(
     """The context of a group: the enclosing units, nearest first; and an earlier break's
     printings."""
     units: list[set[str]] = []
-    if group is not None:
-        for ancestor in group.iterancestors():
-            path = _siddur_path(ancestor)
+    node = group
+    while node is not None:
+        parent = node.getparent()
+        for urn in (node.get(_SECTIONS) or "").split():
+            if path := _urn_path(urn):
+                units.append({path})
+        for enclosing in [*_open_pieces(node), parent]:
+            path = _siddur_path(enclosing) if enclosing is not None else None
             if path:
                 units.append({path})
+        node = parent
     enclosing = set(group.iterancestors()) if group is not None else set()
     for brk in earlier:
         brk_group = _group(brk.element)
         if brk.printings and (brk_group is None or brk_group in enclosing):
             return units, set(brk.printings)
     return units, set()
+
+
+def _open_pieces(element: etree.ElementBase) -> list[etree.ElementBase]:
+    """The divided elements still open where `element` stands beside their pieces, nearest
+    first.
+
+    A parallel compile closes each enclosing division before a transclusion and reopens it
+    after (``p:part``): the last piece before the transclusion says which are open. Inside a
+    ``p:parallel`` the pieces are reproduced in each column, so its first column says.
+    """
+    for sibling in element.itersiblings(preceding=True):
+        if not isinstance(sibling.tag, str):
+            continue
+        if sibling.get(_PART):
+            return _open_chain(sibling)
+        if sibling.tag == _PARALLEL:
+            column = next(sibling.iterchildren(_PARALLEL_ITEM), None)
+            pieces = [c for c in column if c.get(_PART)] if column is not None else []
+            return _open_chain(pieces[-1]) if pieces else []
+    return []
+
+
+def _open_chain(piece: etree.ElementBase | None) -> list[etree.ElementBase]:
+    """A piece and its last pieces inside it, while each continues later; nearest first."""
+    chain = []
+    while piece is not None and piece.get(_PART) in ("first", "middle"):
+        chain.append(piece)
+        inner = [c for c in piece if isinstance(c.tag, str) and c.get(_PART)]
+        piece = inner[-1] if inner else None
+    return chain[::-1]
 
 
 def mark_scan_links(root: etree.ElementBase) -> None:

@@ -292,6 +292,20 @@ nests in the open part), the adaptation of Psalms 95:6 as
 `prayer:mah_tovu/varani/vaani_eshtachaveh` (with `source_type`, a property of the words
 that a home may carry).
 
+An in-place occurrence's page break lives in its home, not in the spine that prints it
+(#453). Its reading names the `siddur:` section it is printed in (`"printing"`, such as
+`rosh_hashanah/day_two/shacharit/morning_blessings`), and `modules` gives the home one
+break per printing, `ed="1965 <section>"`, at the start of the text, under the wording
+option of that printing where the home holds the printings' words apart. A printing
+that turns a page between the texts it prints gives its home a break of that page too,
+at the start of the text the page opens with (`printing_<stem>_2`, and so on). The `assembly`
+stage checks that the spine places the occurrence inside that section and places no
+break of its own, so the documentary book and the expanded books, which name their
+sections with the same URNs, link the same page. Each expanded file keeps its own root
+URN (`siddur:machzor_expanded/rosh_hashanah/day_two/…`, the spine's `urn`) around the
+shared service division its recipe opens, so that a parallel compile pairs its
+transclusions, not the whole file with the documentary English spine.
+
 `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe

@@ -14,7 +14,9 @@
 #                the printed source the versions transcribe
 # numbered_texts the namespace a new text is minted in when the book numbers it (א., ב., ...):
 #                prayer (the default), or poem for the selichot of a book of selichot; a text
-#                the book does not number is a prayer
+#                the book does not number is a prayer. Both are first guesses at the form test
+#                (specs/SIDDUR_URN_SCHEME.md): a text that fails it is corrected in
+#                specs/sefaria/metsudah_urns.jsonl
 # supplements    a second version per language, for the leaves the main version leaves empty
 # layout         linear (the default: one phrase of the book's linear layout to a segment) or
 #                paragraph (one paragraph to a segment)

@@ -1004,17 +1004,19 @@ def validate_generated(documents, readings, volume):
         config = unit["canonical_home"]
         for path, root in documents:
             if path.stem == config["file"]:
-                from .canonical_printings import permitted_breaks
+                from .canonical_printings import in_place_breaks, permitted_breaks
 
                 expected = permitted_breaks(
                     readings, path.stem, root.get(X + "lang"), volume
                 )
+                # The opening pages of the in-place printings of its text.
+                printed = in_place_breaks(readings, root.get(X + "lang"), volume)
                 pages = list(root.iter(T + "pb"))
                 actual = {
                     (pb.get(X + "id"), pb.get("ed"), pb.get("n"), pb.get("facs"))
                     for pb in pages
                 }
-                if actual != expected or len(pages) != len(expected):
+                if actual - printed != expected or len(pages) != len(actual):
                     raise ValueError(
                         "Generated canonical home contains undeclared source page breaks"
                     )

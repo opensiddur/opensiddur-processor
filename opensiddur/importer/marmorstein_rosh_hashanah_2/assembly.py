@@ -64,12 +64,13 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import header_factory, load_readings, placed, volume
+from .modules import header_factory, load_readings, placed_printing, volume
 from .rows import folios
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
 #: Rubric kinds the documentary spine leaves out (headings are their own modules).
 SKIPPED_KINDS = {"heading", "running_header"}
+SIDDUR = "urn:x-opensiddur:text:siddur:"
 FRAGMENT = f'<f xmlns:tei="{TEI}" xmlns:j="{J}" xmlns="{TEI}">{{}}</f>'
 
 
@@ -147,6 +148,21 @@ class Spine:
         if scan is not None:
             self.page = scan
 
+    @staticmethod
+    def printed_in(parent, unit):
+        """Refuse a printing placed outside the section it names."""
+        sections = [
+            div.get("corresp")[len(SIDDUR) :]
+            for div in (parent, *parent.iterancestors())
+            if div.tag == f"{{{TEI}}}div"
+            and (div.get("corresp") or "").startswith(SIDDUR)
+        ]
+        if not sections or sections[0] != unit["printing"]:
+            raise ValueError(
+                f"{unit['stem']}: printed in {sections[0] if sections else 'no section'}, "
+                f"not {unit['printing']}"
+            )
+
     def page_break(self, parent, scan):
         page_break(
             parent, IDENTIFIER, scan, printed=self.folios[scan], ed="1965", size=""
@@ -189,7 +205,13 @@ class Spine:
                     continue
                 if unit.get("in_place"):
                     # A printing of other texts: placed here, with no module.
-                    self.place(parent, placed(unit, self.readings, self.lang))
+                    pages, nodes = placed_printing(unit, self.readings, self.lang)
+                    self.place(parent, nodes)
+                    if pages is not None:
+                        # Its pages are its home's, named by the section printing it
+                        # here; the spine goes on from the last of them.
+                        self.printed_in(parent, unit)
+                        self.page = scan_number(pages[-1][0])
                 else:
                     self.transclude(parent, unit["urn"])
             elif "notes" in step:

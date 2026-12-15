@@ -23,8 +23,8 @@ None of these belong in the path.
 | Content | URN prefix | Example |
 |---|---|---|
 | A book's own running order | `urn:x-opensiddur:text:siddur:` | `…:chol/shacharit/amidah` |
-| Prose prayers, blessings, petition/confession/response litanies | `urn:x-opensiddur:text:prayer:` | `…:amidah/avot` |
-| Texts composed as verse | `urn:x-opensiddur:text:poem:` | `…:adon_olam` |
+| Shared liturgy | `urn:x-opensiddur:text:prayer:` | `…:amidah/avot` |
+| Liturgy composed as verse: piyyutim, zemirot, hymns | `urn:x-opensiddur:text:poem:` | `…:adon_olam` |
 | Scripture | `urn:x-opensiddur:text:bible:` | `…:psalms/145/1` |
 | Mishnah | `urn:x-opensiddur:text:mishnah:` | `…:shabbat/2` |
 | Talmud | `urn:x-opensiddur:text:talmud:` | `…:berakhot/11b/<incipit>` |
@@ -249,7 +249,16 @@ A break falling at the same point in two printings names both:
 
 The output stages read these tokens to choose which breaks link to the scan
 (`opensiddur/exporter/scan_links.py`): those of the printing named by the `siddur:` unit the
-book sets the text in. An older sigil written in words with no slash
+book sets the text in. Where the book sets it in a unit that no printing names, the nearest
+printing is linked (the one sharing the longest `siddur:` path with the place), and where
+none shares any path, the first printing in the text. A text whose printings differ in
+wording keeps each printing's break under the `j:option` of its wording, so the break the
+book links is the one of the words it shows. Every printing sits in its source's own text,
+so a book that prints a source's text links its pages wherever it sets it: an expanded
+book names its sections with the same `siddur:` URNs as the source's spine (#453). The
+book's file keeps a root division of its own (`siddur:machzor_expanded/…`) around them: a
+parallel compile pairs a whole file with the file in the parallel project that shares its
+root URN, so a shared root would set the source's own spine beside the book's. An older sigil written in words with no slash
 (`ed="1949 sukkot rites"`) is read as one printing, not one per word.
 
 **A text needs its own file per context only when the words differ.** Where they are
@@ -340,29 +349,40 @@ transclusion arrives inside a `tei:div`. Two editions each write their own title
 their own index and declare the correspondence by carrying the same URN. See
 [Front matter](../schema/JLPTEI-3.md#front-matter).
 
-## `poem:` — piyyutim and zemirot
+## `poem:` — texts composed as verse
 
-`poem:` names a text composed as verse: in lines or stanzas its author made,
-held together by meter, rhyme, or a pattern of stanza and refrain (often with
-an acrostic), or free verse the author lineated. Every other liturgical text is
-`prayer:`: prose prayers and blessings, and litanies.
+Same rules and transliteration as `prayer:`. Which of the two a text belongs to is decided by
+its form alone:
 
-A litany repeats a petition, a confession or a response with each item of a
-list: “Avinu Malkenu…”, “Anenu…”, Ashamnu, “Hosha na”, and the “חטאנו לפניך”
-said after each line of Adon haSelichot. It stays a litany when the list is
-alphabetical.
+> **A `poem:` text is composed as verse**: in lines or stanzas its author made, held together
+> by meter, rhyme, or a pattern of stanza and refrain (often with an acrostic), or free verse
+> the author lineated. **Every other liturgical text is `prayer:`**: prose prayers and
+> blessings, and **litanies**. A litany repeats a petition, a confession or a response with
+> each item of a list, and stays a litany when the list is alphabetical. A list of praises or
+> divine epithets set in an acrostic is verse, even when every line shares one frame or ends
+> on the same word.
 
-A list of praises or divine epithets set in an acrostic is verse, and so
-`poem:`, even when every line shares one frame or ends on the same word.
-Examples are לאל עורך דין and HaAderet veHaEmunah.
+- **Where it is said does not matter.** A poem inside the fixed service order is still a
+  poem: Adon Olam, Yigdal, Lekhah Dodi, El Adon, Anim Zemirot, the Yotzer, Kerovah and
+  Malkhuyot piyyutim, Unetaneh Tokef. So is a poem no service says.
+- **Litanies are prayers**: Avinu Malkenu, Ashamnu, Anenu, Mi She'anah, Rachamana, the
+  Hoshanot, and Adon haSelichot, whose every line is answered "חטאנו לפניך".
+- **Acrostic praise lists are poems**: לאל עורך דין, HaAderet veHaEmunah, Adiryaron. What
+  repeats there is praise, not a petition or response.
+- **A verse passage of a prose prayer is part of that prayer** (Befi Yesharim in Nishmat).
+  A whole poem inserted into a prayer is a `poem:` text of its own.
+- **Scripture stays `bible:`** however poetic it is, and a collage of verses is `prayer:`.
+- **The text decides, not its edition.** An edition that prints prose a phrase to a line, or
+  sets a raised dot between clauses, does not make it verse; nor does a site's tag or a
+  title such as "hymn" on a prose prayer. A translation or adaptation takes its original's
+  namespace: a rhymed translation of a prose blessing is still that blessing, `prayer:`, and
+  a prose translation of a poem is `poem:`.
+- **One text, one namespace.** A work's editions, translations and adaptations are never
+  split between `poem:` and `prayer:`. The same path in both namespaces names two different
+  texts (see [`metsudah:`](#metsudah--the-phrases-of-the-metsudah-linear-layout)),
+  never one text filed twice.
 
-A verse passage that belongs to a prose prayer's own text remains part of that
-prayer. Service placement does not determine genre. The text decides, not the
-edition: printed line breaks, raised dots and site tags do not establish that
-an author composed verse. Scripture remains `bible:` however poetic it is.
-
-Use the same transliteration rules as `prayer:`. Stanzas without canonical
-numbering are addressed by transliterated incipit, per JLPTEI-3:
+Stanzas without a canonical numbering are addressed by transliterated incipit, per JLPTEI-3:
 
 ```
 urn:x-opensiddur:text:poem:yonah_matzah/hayom

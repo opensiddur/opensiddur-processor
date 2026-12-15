@@ -52,7 +52,7 @@ class TestMinting(unittest.TestCase):
             "profile_link": "https://opensiddur.org/profile/yaaqov-ibn-tsur",
         }
         p = parse_post(make_post(7, title="A Piyyut", coauthors=[tsur]))
-        self.assertEqual(mint(p, set(), VARIANTS).urn, f"{PREFIX}prayer:a_piyyut_tzur")
+        self.assertEqual(mint(p, set(), VARIANTS).urn, f"{PREFIX}poem:a_piyyut_tzur")
 
     def test_an_author_credited_only_by_the_title(self) -> None:
         unknown = {
@@ -70,13 +70,37 @@ class TestMinting(unittest.TestCase):
 
     def test_no_author_at_all(self) -> None:
         p = parse_post(make_post(7, title="A Song", coauthors=[]))
-        self.assertEqual(mint(p, set(), VARIANTS).urn, f"{PREFIX}prayer:a_song")
+        self.assertEqual(mint(p, set(), VARIANTS).urn, f"{PREFIX}poem:a_song")
 
     def test_poem_from_tags(self) -> None:
         self.assertIn(
             ":poem:",
             mint(post("A Song", tags=["פיוטים piyyuṭim"]), set(), VARIANTS).urn,
         )
+
+    def test_poem_from_the_title(self) -> None:
+        self.assertIn(
+            ":poem:",
+            mint(post("Yedid Nefesh, a piyyuṭ by Someone"), set(), VARIANTS).urn,
+        )
+        self.assertIn(":poem:", mint(post("Eikhah, a ḳinah"), set(), VARIANTS).urn)
+
+    def test_a_litany_is_a_prayer_whatever_its_tags(self) -> None:
+        record = mint(
+            post("Adiryaron, a litany of names", tags=["פיוטים piyyuṭim"]),
+            set(),
+            VARIANTS,
+        )
+        self.assertIn(":prayer:", record.urn)
+
+    def test_a_tag_naming_a_song_is_not_a_form(self) -> None:
+        record = mint(post("Az Yashir", tags=["Song of the Sea"]), set(), VARIANTS)
+        self.assertIn(":prayer:", record.urn)
+
+    def test_a_name_taken_in_the_other_namespace_gets_the_post_id(self) -> None:
+        taken = {f"{PREFIX}prayer:shokhen_ad_poet"}
+        record = mint(post("Shokhen Ad, a piyyuṭ"), taken, VARIANTS)
+        self.assertEqual(record.urn, f"{PREFIX}poem:shokhen_ad_poet_7")
 
     def test_a_taken_name_gets_the_post_id(self) -> None:
         taken = {f"{PREFIX}prayer:kaddish_poet"}

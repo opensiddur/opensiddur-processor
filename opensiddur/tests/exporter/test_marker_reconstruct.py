@@ -286,6 +286,43 @@ class TestMarkerReconstruct(unittest.TestCase):
             self.assertIsNone(p.get(f"{{{P_NS}}}start"))
             self.assertIsNone(p.get(f"{{{P_NS}}}end"))
 
+    def test_a_pruned_division_is_named_on_the_transclusions_it_held(self):
+        ns = {"tei": TEI_NS, "p": P_NS}
+        outer, inner = (
+            "urn:x-opensiddur:text:siddur:a",
+            "urn:x-opensiddur:text:siddur:a/b",
+        )
+        xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">
+          <tei:text><tei:body>
+            <tei:div p:logical-id="o" corresp="{outer}"><tei:head>A</tei:head>
+              <tei:div p:logical-id="i" corresp="{inner}"/></tei:div>
+            <p:transclude target="t1"><tei:p>one</tei:p></p:transclude>
+            <tei:div p:logical-id="o" corresp="{outer}">
+              <tei:div p:logical-id="i" corresp="{inner}"/></tei:div>
+            <p:transclude target="t2"><p:transclude target="t3"/></p:transclude>
+            <tei:div p:logical-id="o" corresp="{outer}">
+              <tei:div p:logical-id="i" corresp="{inner}"><tei:p>b</tei:p></tei:div>
+            </tei:div>
+            <p:transclude target="t4"/>
+            <tei:div p:logical-id="o" corresp="{outer}"><tei:p>a</tei:p></tei:div>
+          </tei:body></tei:text></tei:TEI>"""
+        root = etree.fromstring(xml.encode())
+        mr.normalize_segment_parts(root)
+        sections = {
+            t.get("target"): t.get(f"{{{P_NS}}}sections")
+            for t in root.iter(f"{{{P_NS}}}transclude")
+        }
+        # The inner division is left in one piece, so it is named on all it held; the
+        # outer one's empty piece before t2 is pruned, so it is named on t2, nearest
+        # last. t3 is inside t2, and t4 follows the inner division's last piece.
+        self.assertEqual(
+            sections,
+            {"t1": inner, "t2": f"{inner} {outer}", "t3": None, "t4": None},
+        )
+        self.assertEqual(
+            len(root.xpath("//tei:div[@corresp=$c]", c=inner, namespaces=ns)), 1
+        )
+
     def test_strip_processing_markers_from_header(self):
         ns = {"tei": TEI_NS, "p": P_NS}
         xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">

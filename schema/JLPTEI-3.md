@@ -159,26 +159,14 @@ And:
   `haaretz`, `asher_gealanu`.
 
 
-`poem:` names a text composed as verse: in lines or stanzas its author made,
-held together by meter, rhyme, or a pattern of stanza and refrain (often with
-an acrostic), or free verse the author lineated. Every other liturgical text is
-`prayer:`: prose prayers and blessings, and litanies.
-
-A litany repeats a petition, a confession or a response with each item of a
-list: “Avinu Malkenu…”, “Anenu…”, Ashamnu, “Hosha na”, and the “חטאנו לפניך”
-said after each line of Adon haSelichot. It stays a litany when the list is
-alphabetical.
-
-A list of praises or divine epithets set in an acrostic is verse, and so
-`poem:`, even when every line shares one frame or ends on the same word.
-Examples are לאל עורך דין and HaAderet veHaEmunah.
-
-A verse passage that belongs to a prose prayer's own text remains part of that
-prayer. Service placement does not determine genre. The text decides, not the
-edition: printed line breaks, raised dots and site tags do not establish that
-an author composed verse. Scripture remains `bible:` however poetic it is.
-
-Both liturgical namespaces use the transliteration rules above.
+Texts composed as verse use the `poem` namespace; every other liturgical text uses `prayer`.
+The text's form decides, not where or whether a service says it, so _piyyutim_, _z'mirot_,
+hymns, _qinot_ and selichot written as poems are `poem` texts, and so are Adon Olam and Lekhah
+Dodi. A litany, a petition, confession or response repeated with each item of a list, is a
+`prayer` text even when the list is alphabetical (Avinu Malkenu, Anenu, Ashamnu, the Hoshanot);
+an acrostic list of praises or divine epithets (לאל עורך דין) is verse. The full test is in
+[SIDDUR_URN_SCHEME.md](../specs/SIDDUR_URN_SCHEME.md#poem--texts-composed-as-verse). `poem` uses the
+same transliteration rules as `prayer`.
 
 Passover haggadah projects use a dedicated `haggadah` namespace for seder-specific sections,
 while reusing `prayer` for shared liturgy (kiddush, birkat hamazon) and `bible` for scriptural
