@@ -5419,6 +5419,13 @@ class TestKeepTogether(unittest.TestCase):
         self.assertIn(r"{\OSKeepAttr=3\relax \instructionnote{", body)
         self.assertEqual(body.count("Reader:"), 1)
 
+    def test_caption_split_from_a_source_line_is_kept_with_paired_words(self):
+        xml = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="en"><tei:text><tei:body><tei:div><tei:lg><tei:l><tei:note type="description">Reader:</tei:note></tei:l></tei:lg></tei:div><p:parallel column-order="primary_first"><p:parallelItem role="primary" xml:lang="en"><tei:p>Prayer words.</tei:p></p:parallelItem><p:parallelItem role="parallel" xml:lang="en"><tei:p>Translation.</tei:p></p:parallelItem></p:parallel></tei:body></tei:text></tei:TEI>'
+        body = self._body(_transform(xml, layout="pairs"))
+        self.assertIn(r"{\OSKeepAttr=3\relax \instructionnote{", body)
+        self.assertEqual(body.count("Reader:"), 1)
+        self.assertLess(body.index("Reader:"), body.index(r"\begin{pairs}"))
+
     def test_block_rubric_separates_top_level_directions(self):
         xml = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he"><tei:text><tei:body><tei:div><j:conditional><tei:note type="instruction" xml:lang="he"><tei:foreign xml:lang="de-Hebr">הוראה</tei:foreign> <tei:foreign xml:lang="en">An English direction.</tei:foreign></tei:note></j:conditional></tei:div></tei:body></tei:text></tei:TEI>'
         body = self._body(_transform(xml))
