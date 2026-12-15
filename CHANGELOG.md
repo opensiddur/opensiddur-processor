@@ -152,6 +152,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exception excludes (`excepted`): marks left from before the exception, as on Psalm 82:1 and 82:6
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
+### Changed
+- **`poem:` and `prayer:` by form.** JLPTEI-3 said `poem:` was for poems outside a prayer
+  service, and the URN scheme for poems outside its *fixed* order, with examples (Adon Olam,
+  Yigdal, the Hoshanot) both rules contradicted; each importer guessed its own way. Now a text
+  composed as verse is `poem:` wherever it is said, and prose prayers, blessings and litanies
+  are `prayer:` (`specs/SIDDUR_URN_SCHEME.md`). 112 texts move: kinot, piyyutim, hymns and songs
+  from opensiddur.org, three rhymed selichot of the Metsudah Selichot and Unetaneh Tokef to
+  `poem:`; Shokhen Ad, Yishtabbach, Barukh She'amar, the half Kaddish, Ahavah Rabbah and other
+  prose that the site tags as piyyutim to `prayer:`. Yedid Nefesh, filed under both, is one
+  `poem:` text. The opensiddur.org importer's first guess reads the title as well as the tags,
+  takes a litany for a prayer, and never mints a path the other namespace holds.
+
 ### Fixed
 - **A colophon lists only real sources, each once.** A project arranged from other projects
   (the expanded siddur, the humash readings) points to them in its index with a

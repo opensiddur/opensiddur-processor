@@ -575,7 +575,12 @@ Each post's URN decision is made once. It is recorded in
 How `match` handles each post:
 
 - A post with no candidate at all is given a new URN at once, `text:poem:<name>` for a post
-  tagged as a piyyut or poem and `text:prayer:<name>` otherwise.
+  whose tags or title call it verse (a piyyut, poem, hymn, zemer, qinah or pizmon, or a song in
+  its title) and `text:prayer:<name>` otherwise, or when its title calls it a litany. This is a
+  first guess at the form test in `specs/SIDDUR_URN_SCHEME.md` (`poem:` — texts composed as
+  verse), since the site tags prose prayers as piyyutim and lineates prose: where the guess is
+  wrong, the record's namespace is corrected in `post_urns.jsonl` and the post converted again.
+  A `<name>` that either namespace already holds takes the post ID.
   - `<name>` is the post's title, as `specs/NAMING_SCHEME.md` names a project's: its Latin
     part up to the attribution, folded to ASCII. Its Hebrew prefixes are first joined to
     their words as the table writes them: a letter whose shva the romanization elides with an

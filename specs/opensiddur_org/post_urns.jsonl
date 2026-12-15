@@ -43,7 +43,7 @@
 {"post_id": 3650, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_in_a_time_of_serious_illness_langner"}
 {"post_id": 3778, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_ten_step_dolgin"}
 {"post_id": 3797, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_ability_to_pray_alone_with_the_vegetation_noson"}
-{"post_id": 3928, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_love_song_to_arabs_from_a_jew_stadlin"}
+{"post_id": 3928, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_love_song_to_arabs_from_a_jew_stadlin"}
 {"post_id": 3980, "kind": "new", "urn": "urn:x-opensiddur:text:poem:peas_on_earth_varady"}
 {"post_id": 3985, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:from_uman_to_the_olam_clapping_upon_the_coronation_seidenberg"}
 {"post_id": 4002, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kiss_of_death_meit"}
@@ -61,7 +61,7 @@
 {"post_id": 4378, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eshet_chayil_sinclair"}
 {"post_id": 4398, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mikveh_meditation_for_erev_shabbat_ner_david"}
 {"post_id": 4424, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_sweet_fruit_and_deep_mysteries_kabbalistic_and_midrashic_seidenberg"}
-{"post_id": 4477, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:memorial_prayer_for_abraham_lincoln_goldstein"}
+{"post_id": 4477, "kind": "new", "urn": "urn:x-opensiddur:text:poem:memorial_prayer_for_abraham_lincoln_goldstein"}
 {"post_id": 4518, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_government_in_honor_of_george_washington_shalome"}
 {"post_id": 4564, "kind": "new", "urn": "urn:x-opensiddur:text:poem:heal_me_arlin"}
 {"post_id": 4680, "kind": "new", "urn": "urn:x-opensiddur:text:poem:two_cups_elijah_and_miriam_arlin"}
@@ -127,7 +127,7 @@
 {"post_id": 7428, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_council_of_all_beings_varady"}
 {"post_id": 7478, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_united_states_military_war_veterans_labovitz"}
 {"post_id": 7503, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:who_brings_the_evenings", "rows": {"1": "urn:x-opensiddur:text:prayer:vehu_rachum"}}
-{"post_id": 7536, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_mapmaker_steier"}
+{"post_id": 7536, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_mapmaker_steier"}
 {"post_id": 7547, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:replacement_for_the_orphans_kaddish_when_praying_alone_baer"}
 {"post_id": 7603, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_kavvanah_for_teaching_children_steier"}
 {"post_id": 7660, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/23", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/23/1/a"}}
@@ -141,7 +141,7 @@
 {"post_id": 8323, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:zekher_milah_waskow"}
 {"post_id": 8452, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:meditation_on_the_aqedah_menachem"}
 {"post_id": 8463, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:an_alternative_opening_for_aleinu_gunther"}
-{"post_id": 8734, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:transition_ritual_poems_ladin"}
+{"post_id": 8734, "kind": "new", "urn": "urn:x-opensiddur:text:poem:transition_ritual_poems_ladin"}
 {"post_id": 8785, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_four_cups_of_wine_and_the_four_freedoms_mendelsohn"}
 {"post_id": 8830, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:charoset_waskow"}
 {"post_id": 8919, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_abducted_nigerian_schoolgirls_lavery_yisraeli"}
@@ -171,13 +171,13 @@
 {"post_id": 10389, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:parents_blessing_for_a_bar_or_bat_mitzvah_cohen"}
 {"post_id": 10417, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chag_hakhnassah_labrit_cohen"}
 {"post_id": 10440, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tachanun_10440"}
-{"post_id": 10454, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eli_tziyyon_veareha"}
+{"post_id": 10454, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eli_tziyyon_veareha"}
 {"post_id": 10563, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:shema", "rows": {"1": null}, "spans": {"1": "urn:x-opensiddur:text:prayer:shema/torah_procession-barukh_shem"}}
 {"post_id": 10753, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_in_honor_of_a_bat_mitzvah_from_her_family_hames"}
 {"post_id": 10755, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_bat_mitzvah_after_she_finishes_reading_hames"}
 {"post_id": 10758, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:declaration_for_israeli_election_day_mazor"}
 {"post_id": 10867, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_kavvanah_for_welcoming_the_shabbat_with_the_spring_equinox_reef"}
-{"post_id": 10950, "kind": "new", "urn": "urn:x-opensiddur:text:poem:pereq_shirah_slifkin", "rows": {"105": "urn:x-opensiddur:text:prayer:barukh_adonai_leolam"}}
+{"post_id": 10950, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:pereq_shirah_slifkin", "rows": {"105": "urn:x-opensiddur:text:prayer:barukh_adonai_leolam"}}
 {"post_id": 10993, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_reflection_on_despair_and_suicide_awareness_to_be_read_journey"}
 {"post_id": 11092, "kind": "new", "urn": "urn:x-opensiddur:text:poem:each_loss_breaks_a_pattern_arlin"}
 {"post_id": 11265, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:inauguration_day_prayer_for_president_lyndon_b_johnson_schachtel"}
@@ -197,14 +197,14 @@
 {"post_id": 11776, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:reconstruction_of_a_greek_text_of_the_shabbat_amidah_fiensy"}
 {"post_id": 11812, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:masking_the_liturgy_a_pedagogy_for_learning_the_siddur_gutoff"}
 {"post_id": 11834, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_state_of_israel_cohen"}
-{"post_id": 11853, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:aish_tuqad_beqirbi_a_fire_shall_burn_within_me_ezra"}
-{"post_id": 11858, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:veahimah_miyamim_yamimah_i_will_wail_for_all_time"}
-{"post_id": 11870, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:az_bahalokh_yirmiyahu_then_as_jeremiah_went_elazar"}
-{"post_id": 11878, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:oy_meh_haya_lanu_barukh"}
-{"post_id": 11883, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:alelai_li_elazar"}
+{"post_id": 11853, "kind": "new", "urn": "urn:x-opensiddur:text:poem:aish_tuqad_beqirbi_a_fire_shall_burn_within_me_ezra"}
+{"post_id": 11858, "kind": "new", "urn": "urn:x-opensiddur:text:poem:veahimah_miyamim_yamimah_i_will_wail_for_all_time"}
+{"post_id": 11870, "kind": "new", "urn": "urn:x-opensiddur:text:poem:az_bahalokh_yirmiyahu_then_as_jeremiah_went_elazar"}
+{"post_id": 11878, "kind": "new", "urn": "urn:x-opensiddur:text:poem:oy_meh_haya_lanu_barukh"}
+{"post_id": 11883, "kind": "new", "urn": "urn:x-opensiddur:text:poem:alelai_li_elazar"}
 {"post_id": 11890, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_justice_spatz"}
 {"post_id": 11906, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:sheva_berakhot", "rows": {"1": "urn:x-opensiddur:text:prayer:borei_peri_hagafen", "2": "urn:x-opensiddur:text:prayer:sheva_berakhot/shehakol_bara", "3": "urn:x-opensiddur:text:prayer:sheva_berakhot/yotzer_haadam", "4": "urn:x-opensiddur:text:prayer:sheva_berakhot/asher_yatzar_haadam", "5": "urn:x-opensiddur:text:prayer:sheva_berakhot/sos_tasis", "6": "urn:x-opensiddur:text:prayer:sheva_berakhot/sammeach_tesammach", "7": "urn:x-opensiddur:text:prayer:sheva_berakhot/asher_bara"}}
-{"post_id": 11926, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_memorys_fire_burns_within_me_still_meit"}
+{"post_id": 11926, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_memorys_fire_burns_within_me_still_meit"}
 {"post_id": 11935, "kind": "new", "urn": "urn:x-opensiddur:text:poem:bendigamos_al_altisimo"}
 {"post_id": 11958, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:oracion_neohasid_org"}
 {"post_id": 12004, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yizkor_instructions_for_remembering_mizrahi"}
@@ -216,7 +216,7 @@
 {"post_id": 12252, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:intention_for_community_garlic_planting_at_the_end_berlin"}
 {"post_id": 12322, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:maoz_tzur", "rows": {"1": "urn:x-opensiddur:text:poem:maoz_tzur/1", "2": "urn:x-opensiddur:text:poem:maoz_tzur/2", "3": "urn:x-opensiddur:text:poem:maoz_tzur/3", "4": "urn:x-opensiddur:text:poem:maoz_tzur/4", "5": "urn:x-opensiddur:text:poem:maoz_tzur/5", "6": "urn:x-opensiddur:text:poem:maoz_tzur/6"}}
 {"post_id": 12337, "kind": "new", "urn": "urn:x-opensiddur:text:poem:el_barukh_pearlstein"}
-{"post_id": 12347, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tzaar_baalei_chayyim_suffering_to_a_living_creature"}
+{"post_id": 12347, "kind": "new", "urn": "urn:x-opensiddur:text:poem:tzaar_baalei_chayyim_suffering_to_a_living_creature"}
 {"post_id": 12438, "kind": "new", "urn": "urn:x-opensiddur:text:poem:prayer_for_rain_in_the_merit_of_the_matriarchs_hammer"}
 {"post_id": 12517, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_before_the_dispensation_of_medication_meir"}
 {"post_id": 12558, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_tree_comes_of_age_sperber"}
@@ -229,7 +229,7 @@
 {"post_id": 12722, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_royal_family_of_queen_victoria_varady"}
 {"post_id": 12729, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gebed_voor_het_koninklijk_huis"}
 {"post_id": 12784, "kind": "new", "urn": "urn:x-opensiddur:text:poem:brothers_peretz"}
-{"post_id": 12839, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:an_die_freude_schiller"}
+{"post_id": 12839, "kind": "new", "urn": "urn:x-opensiddur:text:poem:an_die_freude_schiller"}
 {"post_id": 12960, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_non_cognitive_experience_of_ambient_mumbling_in_communal_kaunfer"}
 {"post_id": 12981, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chad_gadya_in_aramaic_and_yiddish"}
 {"post_id": 13001, "kind": "new", "urn": "urn:x-opensiddur:text:poem:tsaaqah_yokheved"}
@@ -261,7 +261,7 @@
 {"post_id": 14149, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tkhine_for_shabbat_mevorkhim_rosh_chodesh_tamuz"}
 {"post_id": 14152, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tkhine_for_shabbat_mevorkhim_rosh_chodesh_menachem_av"}
 {"post_id": 14154, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tkhine_for_lighting_candles"}
-{"post_id": 14255, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:borei_ad_anah"}
+{"post_id": 14255, "kind": "new", "urn": "urn:x-opensiddur:text:poem:borei_ad_anah"}
 {"post_id": 14280, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kavvanah_before_shofar_blowing_on_rosh_chodesh_elul_for_rosh_varady"}
 {"post_id": 14317, "kind": "new", "urn": "urn:x-opensiddur:text:poem:zemer_for_tu_beav_abraham"}
 {"post_id": 14344, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_workers_prayer_belsky"}
@@ -318,9 +318,9 @@
 {"post_id": 16262, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_mittwoch_schmiedl_neuda"}
 {"post_id": 16277, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_donnerstag_schmiedl_neuda"}
 {"post_id": 16289, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:meditation_pour_le_mardi_ennery"}
-{"post_id": 16294, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_knowledge_of_the_messiah_salaman"}
-{"post_id": 16299, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_the_love_of_god_salaman"}
-{"post_id": 16303, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_daily_guidance_salaman"}
+{"post_id": 16294, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_prayer_for_knowledge_of_the_messiah_salaman"}
+{"post_id": 16299, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_prayer_for_the_love_of_god_salaman"}
+{"post_id": 16303, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_prayer_for_daily_guidance_salaman"}
 {"post_id": 16311, "kind": "new", "urn": "urn:x-opensiddur:text:poem:enoch_salaman"}
 {"post_id": 16321, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:meditation_pour_le_mercedi_ennery"}
 {"post_id": 16329, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_freitag_schmiedl_neuda"}
@@ -362,15 +362,15 @@
 {"post_id": 18020, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_blessing_for_creating_allen"}
 {"post_id": 18031, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_todestage_des_gedaljahu_tzom_gedalja_miro"}
 {"post_id": 18042, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_story_of_the_world"}
-{"post_id": 18050, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:qinah_for_yitschaq_rabin_cohen"}
+{"post_id": 18050, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qinah_for_yitschaq_rabin_cohen"}
 {"post_id": 18072, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_the_welfare_of_the_government_of_franklin_d"}
 {"post_id": 18093, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_natural_disasters_mayer"}
 {"post_id": 18098, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_hate_crimes_and_bigotry_mayer"}
 {"post_id": 18119, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:yehi_khevod", "rows": {"1": null, "2": null, "3": null, "4": null, "5": null, "6": null, "7": null, "8": null, "9": null, "10": null, "11": null, "12": null, "13": null}, "spans": {"1": "", "2": "", "3": "", "4": "", "5": "", "6": "", "7": "", "8": "", "9": "", "10": "", "11": "", "12": "", "13": ""}}
 {"post_id": 18134, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tkhine_for_shabbat_mevorkhim_rosh_chodesh_kislev"}
 {"post_id": 18155, "kind": "new", "urn": "urn:x-opensiddur:text:poem:blessing_over_separation_handler"}
-{"post_id": 18257, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:partisaner_lid_glik"}
-{"post_id": 18267, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_kislev_qalonymus"}
+{"post_id": 18257, "kind": "new", "urn": "urn:x-opensiddur:text:poem:partisaner_lid_glik"}
+{"post_id": 18267, "kind": "new", "urn": "urn:x-opensiddur:text:poem:on_kislev_qalonymus"}
 {"post_id": 18296, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_month_of_kislev_through_the_end_of_chanukah_yeshayahu"}
 {"post_id": 18340, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_over_the_torah_reading_schachter_shalomi"}
 {"post_id": 18373, "kind": "new", "urn": "urn:x-opensiddur:text:poem:prinzessin_sabbat_heine"}
@@ -463,8 +463,8 @@
 {"post_id": 20997, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_blessing_for_the_sudden_relief_from_chronic_pain_creditor"}
 {"post_id": 21001, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/89/53", "2": null, "3": "urn:x-opensiddur:text:bible:psalms/72/19"}, "spans": {"2": ""}}
 {"post_id": 21008, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:chronicles_1/29", "rows": {"1": "urn:x-opensiddur:text:bible:chronicles_1/29/10/a", "2": "urn:x-opensiddur:text:bible:chronicles_1/29/11/a", "3": "urn:x-opensiddur:text:bible:chronicles_1/29/12/a", "4": "urn:x-opensiddur:text:bible:chronicles_1/29/13/a"}}
-{"post_id": 21013, "kind": "new", "urn": "urn:x-opensiddur:text:poem:attah_hu_and_a_condensed_az_yashir"}
-{"post_id": 21023, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yishtabbach_shimkha"}
+{"post_id": 21013, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:attah_hu_and_a_condensed_az_yashir"}
+{"post_id": 21023, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yishtabbach_shimkha"}
 {"post_id": 21031, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:thirty_two_mitsvot_one_can_do_with_consciousness_alone_roth"}
 {"post_id": 21089, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:havinenu_shemuel"}
 {"post_id": 21107, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:weekday_affirmations_based_on_the_amidah_schachter_shalomi"}
@@ -493,7 +493,7 @@
 {"post_id": 21576, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_21576"}
 {"post_id": 21615, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:an_intention_for_the_new_year_creditor"}
 {"post_id": 21623, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:ochilah_lael_goldman"}
-{"post_id": 21633, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_transformation_qalonymus"}
+{"post_id": 21633, "kind": "new", "urn": "urn:x-opensiddur:text:poem:prayer_for_transformation_qalonymus"}
 {"post_id": 21651, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:biblical_phrases_for_5779_matt"}
 {"post_id": 21656, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mourners_kaddish_for_a_minyan_of_ten_people_seidenberg"}
 {"post_id": 21695, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_on_behalf_of_one_celebrating_a_birthday_kaplan"}
@@ -551,13 +551,13 @@
 {"post_id": 23268, "kind": "new", "urn": "urn:x-opensiddur:text:poem:tsafririm_bialik"}
 {"post_id": 23294, "kind": "new", "urn": "urn:x-opensiddur:text:poem:gnomes_of_the_night_bialik"}
 {"post_id": 23302, "kind": "new", "urn": "urn:x-opensiddur:text:poem:at_sunrise_bialik"}
-{"post_id": 23341, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:sambatyon_abelson"}
+{"post_id": 23341, "kind": "new", "urn": "urn:x-opensiddur:text:poem:sambatyon_abelson"}
 {"post_id": 23429, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_jewish_prayer_for_graduation_and_an_interfaith_meditation_rank"}
 {"post_id": 23434, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mikveh_kavvanah_for_affirming_jewish_identity_rank"}
 {"post_id": 23440, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:passages_for_opening_minchah_mayer"}
-{"post_id": 23477, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_phylacteries_abelson"}
-{"post_id": 23485, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:wormicide_abelson"}
-{"post_id": 23490, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:friday_eve_abelson"}
+{"post_id": 23477, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_phylacteries_abelson"}
+{"post_id": 23485, "kind": "new", "urn": "urn:x-opensiddur:text:poem:wormicide_abelson"}
+{"post_id": 23490, "kind": "new", "urn": "urn:x-opensiddur:text:poem:friday_eve_abelson"}
 {"post_id": 23529, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_psalm_of_gratitude_aronin"}
 {"post_id": 23598, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:pirqei_avot_chapter_one_mayer"}
 {"post_id": 23631, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_resnicoff"}
@@ -579,7 +579,7 @@
 {"post_id": 24015, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_24015"}
 {"post_id": 24022, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_24022"}
 {"post_id": 24025, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_24025"}
-{"post_id": 24029, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:qinah_for_the_chmielnicki_massacres_of_1648_1649_yaaqov"}
+{"post_id": 24029, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qinah_for_the_chmielnicki_massacres_of_1648_1649_yaaqov"}
 {"post_id": 24049, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:adiryaron_bahiryaron"}
 {"post_id": 24076, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:adiryaron_bahiryaron_24076"}
 {"post_id": 24151, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_human_solidarity_schlesinger"}
@@ -606,7 +606,7 @@
 {"post_id": 24762, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessed_be_the_newcomer_gutoff"}
 {"post_id": 24773, "kind": "new", "urn": "urn:x-opensiddur:text:poem:attah_adonai_magen_baadi_sawat"}
 {"post_id": 24791, "kind": "new", "urn": "urn:x-opensiddur:text:poem:at_this_meal"}
-{"post_id": 24841, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:lamentation_on_the_holocaust_zuker"}
+{"post_id": 24841, "kind": "new", "urn": "urn:x-opensiddur:text:poem:lamentation_on_the_holocaust_zuker"}
 {"post_id": 24918, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yake_buzghola_a_judeo_tajik_translation_of_had_gadya_shimon"}
 {"post_id": 24927, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:in_kinderloser_ehe_schmiedl_neuda"}
 {"post_id": 24948, "kind": "new", "urn": "urn:x-opensiddur:text:poem:echad_mi_yodea_who_knows_one"}
@@ -642,10 +642,10 @@
 {"post_id": 26201, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_sukkot_noson"}
 {"post_id": 26218, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_26218"}
 {"post_id": 26239, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_26239"}
-{"post_id": 26321, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:ma_nishtana"}
+{"post_id": 26321, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ma_nishtana"}
 {"post_id": 26340, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/137", "rows": {"1": null, "2": "urn:x-opensiddur:text:bible:psalms/137/1", "3": "urn:x-opensiddur:text:bible:psalms/137/2/a", "4": null, "5": null, "6": null}, "spans": {"1": "", "4": "urn:x-opensiddur:text:bible:psalms/137/2/b", "5": "urn:x-opensiddur:text:bible:psalms/137/2/b", "6": "urn:x-opensiddur:text:bible:psalms/137/2/b"}}
 {"post_id": 26392, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:birkat_hamazon_additions_for_the_break_fast_meal_after"}
-{"post_id": 26397, "kind": "new", "urn": "urn:x-opensiddur:text:poem:birkat_hamazon_additions_for_the_feast_of_tu_beav"}
+{"post_id": 26397, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:birkat_hamazon_additions_for_the_feast_of_tu_beav"}
 {"post_id": 26407, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:holy_tears_a_not_kaddish_creditor"}
 {"post_id": 26456, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tkhine_for_a_mother_to_say_before_the_wedding_of_her"}
 {"post_id": 26483, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:certificate_of_conversion_for_an_adult_rank"}
@@ -680,7 +680,7 @@
 {"post_id": 27254, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kol_nedarim"}
 {"post_id": 27263, "kind": "new", "urn": "urn:x-opensiddur:text:poem:abide_in_me_stowe"}
 {"post_id": 27323, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_27323"}
-{"post_id": 27343, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eileh_ezkarah_for_pittsburgh_perlman"}
+{"post_id": 27343, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eileh_ezkarah_for_pittsburgh_perlman"}
 {"post_id": 27361, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:childrens_prayer_for_the_recovery_of_our_president_soltes"}
 {"post_id": 27433, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_21st_century_achot_qetanah_weiss"}
 {"post_id": 27500, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kiddush_for_the_seudah_mafseket_before_yom_kippur_mayer"}
@@ -764,7 +764,7 @@
 {"post_id": 29287, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:adon_olam", "rows": {"1": null, "2": null, "3": "urn:x-opensiddur:text:poem:adon_olam/vehu_echad", "4": "urn:x-opensiddur:text:poem:adon_olam/beli_reshit", "5": null, "6": "urn:x-opensiddur:text:poem:adon_olam/beyado"}, "spans": {"1": "urn:x-opensiddur:text:poem:adon_olam/adon_olam-vehu_hayah", "2": "urn:x-opensiddur:text:poem:adon_olam/adon_olam-vehu_hayah", "5": "urn:x-opensiddur:text:poem:adon_olam/vehu_eli-vehu_nissi"}}
 {"post_id": 29292, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shabbat_affirmations_for_erev_shabbat_schachter_shalomi"}
 {"post_id": 29301, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:nishmat_kol_chai"}
-{"post_id": 29318, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shir_hakavod_yehudah"}
+{"post_id": 29318, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shir_hakavod_yehudah_29318"}
 {"post_id": 29329, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yah_ekhsof_noam_shabbat_aharon"}
 {"post_id": 29339, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yom_zeh_leyisrael_luria"}
 {"post_id": 29346, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yom_shabbaton_yehudah"}
@@ -775,7 +775,7 @@
 {"post_id": 29407, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:hashkivenu_29407"}
 {"post_id": 29411, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:emet_veemunah_29411"}
 {"post_id": 29416, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:after_the_weekday_amidah_schachter_shalomi"}
-{"post_id": 29506, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shir_hakavod_yehudah_29506"}
+{"post_id": 29506, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shir_hakavod_yehudah_29506"}
 {"post_id": 29552, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_sustenance_glazer"}
 {"post_id": 29558, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_american_enterprise_soltes"}
 {"post_id": 29565, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_chamber_of_commerce_and_civics_soltes"}
@@ -785,7 +785,7 @@
 {"post_id": 29596, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:retirement_of_a_civic_servant_soltes"}
 {"post_id": 29600, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:in_illness_soltes"}
 {"post_id": 29603, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:teachers_commencement_soltes"}
-{"post_id": 29657, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:woe_to_the_heart_that_is_not_broken_cohen"}
+{"post_id": 29657, "kind": "new", "urn": "urn:x-opensiddur:text:poem:woe_to_the_heart_that_is_not_broken_cohen"}
 {"post_id": 29679, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ya_komimos"}
 {"post_id": 29716, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:sheva_brakhot"}
 {"post_id": 29727, "kind": "new", "urn": "urn:x-opensiddur:text:poem:agadelkha_ezra"}
@@ -817,7 +817,7 @@
 {"post_id": 30020, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/92", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/92/1", "2": "urn:x-opensiddur:text:bible:psalms/92/2/a", "3": "urn:x-opensiddur:text:bible:psalms/92/5/a", "4": null, "5": "urn:x-opensiddur:text:bible:psalms/92/9", "6": "urn:x-opensiddur:text:bible:psalms/92/11/a", "7": "urn:x-opensiddur:text:bible:psalms/92/13/a"}, "spans": {"4": ""}}
 {"post_id": 30024, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/93", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/93/1", "2": null, "3": "urn:x-opensiddur:text:bible:psalms/93/3/a", "4": "urn:x-opensiddur:text:bible:psalms/93/4/a", "5": "urn:x-opensiddur:text:bible:psalms/93/5/a"}, "spans": {"2": ""}}
 {"post_id": 30075, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:lekhah_dodi", "rows": {"1": null, "2": "urn:x-opensiddur:text:poem:lekhah_dodi/1", "3": "urn:x-opensiddur:text:poem:lekhah_dodi/2", "4": "urn:x-opensiddur:text:poem:lekhah_dodi/3", "5": "urn:x-opensiddur:text:poem:lekhah_dodi/4", "6": "urn:x-opensiddur:text:poem:lekhah_dodi/5", "7": "urn:x-opensiddur:text:poem:lekhah_dodi/6", "8": "urn:x-opensiddur:text:poem:lekhah_dodi/7", "9": "urn:x-opensiddur:text:poem:lekhah_dodi/8", "10": null, "11": "urn:x-opensiddur:text:poem:lekhah_dodi/9"}, "spans": {"1": "urn:x-opensiddur:text:poem:lekhah_dodi/refrain", "10": ""}}
-{"post_id": 30092, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yedid_nefesh"}
+{"post_id": 30092, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yedid_nefesh"}
 {"post_id": 30099, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:barkhu"}
 {"post_id": 30111, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:maariv_aravim", "rows": {"1": "urn:x-opensiddur:text:prayer:maariv_aravim/opening", "2": null, "3": "urn:x-opensiddur:text:prayer:maariv_aravim/seal", "4": null}, "spans": {"2": "", "4": ""}}
 {"post_id": 30115, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:ahavat_olam_30115"}
@@ -830,7 +830,7 @@
 {"post_id": 30221, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:this_dust_was_once_the_man_whitman"}
 {"post_id": 30240, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/145", "rows": {"1": null, "2": null, "3": null, "4": null, "5": null, "6": null, "7": null, "8": null, "9": null, "10": null, "11": null, "12": null, "13": null, "14": null, "15": null, "16": null, "17": null, "18": null, "19": null, "20": null, "21": null, "22": null, "23": null, "24": null, "25": null, "26": null, "27": null}, "spans": {"1": "urn:x-opensiddur:text:bible:psalms/145/1-21", "2": "urn:x-opensiddur:text:bible:psalms/145/1-21", "3": "urn:x-opensiddur:text:bible:psalms/145/1-21", "4": "urn:x-opensiddur:text:bible:psalms/145/1-21", "5": "urn:x-opensiddur:text:bible:psalms/145/1-21", "6": "urn:x-opensiddur:text:bible:psalms/145/1-21", "7": "urn:x-opensiddur:text:bible:psalms/145/1-21", "8": "urn:x-opensiddur:text:bible:psalms/145/1-21", "9": "urn:x-opensiddur:text:bible:psalms/145/1-21", "10": "urn:x-opensiddur:text:bible:psalms/145/1-21", "11": "urn:x-opensiddur:text:bible:psalms/145/1-21", "12": "urn:x-opensiddur:text:bible:psalms/145/1-21", "13": "urn:x-opensiddur:text:bible:psalms/145/1-21", "14": "urn:x-opensiddur:text:bible:psalms/145/1-21", "15": "urn:x-opensiddur:text:bible:psalms/145/1-21", "16": "urn:x-opensiddur:text:bible:psalms/145/1-21", "17": "urn:x-opensiddur:text:bible:psalms/145/1-21", "18": "urn:x-opensiddur:text:bible:psalms/145/1-21", "19": "urn:x-opensiddur:text:bible:psalms/145/1-21", "20": "urn:x-opensiddur:text:bible:psalms/145/1-21", "21": "urn:x-opensiddur:text:bible:psalms/145/1-21", "22": "urn:x-opensiddur:text:bible:psalms/145/1-21", "23": "urn:x-opensiddur:text:bible:psalms/145/1-21", "24": "urn:x-opensiddur:text:bible:psalms/145/1-21", "25": "urn:x-opensiddur:text:bible:psalms/145/1-21", "26": "urn:x-opensiddur:text:bible:psalms/145/1-21", "27": "urn:x-opensiddur:text:bible:psalms/145/1-21"}}
 {"post_id": 30274, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kaddish_shalem"}
-{"post_id": 30284, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yedid_nefesh_30284"}
+{"post_id": 30284, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yedid_nefesh_30284"}
 {"post_id": 30340, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:amidah", "rows": {"1": "urn:x-opensiddur:text:prayer:amidah/birkat_petichah_lemeein_sheva", "2": null, "3": "urn:x-opensiddur:text:prayer:amidah/qedushat_hashem/attah_qadosh", "4": "urn:x-opensiddur:text:prayer:amidah/binah/opening", "5": "urn:x-opensiddur:text:prayer:amidah/teshuvah", "6": "urn:x-opensiddur:text:prayer:amidah/selichah", "7": null, "8": "urn:x-opensiddur:text:prayer:amidah/refuah", "9": null, "10": "urn:x-opensiddur:text:prayer:amidah/qibbutz_galuyot", "11": "urn:x-opensiddur:text:prayer:amidah/mishpat/hashivah_shofeteinu", "12": "urn:x-opensiddur:text:prayer:amidah/minim", "13": "urn:x-opensiddur:text:prayer:amidah/tzaddiqim", "14": null, "15": "urn:x-opensiddur:text:prayer:amidah/david", "16": null, "17": null, "18": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim", "19": null}, "spans": {"2": "", "7": "", "9": "", "14": "", "16": "", "17": "", "19": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim_derabbanan-veal_kullam"}}
 {"post_id": 30437, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_brotherhood_elad_appelbaum"}
 {"post_id": 30459, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_in_response_to_the_coronavirus_outbreak_in_italy_ditalia", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/100"}}
@@ -841,9 +841,9 @@
 {"post_id": 30587, "kind": "new", "urn": "urn:x-opensiddur:text:poem:blessing_for_myself_and_for_you_streit"}
 {"post_id": 30602, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_the_welfare_of_those_ill_israel"}
 {"post_id": 30613, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_physicians_prayer_herz"}
-{"post_id": 30664, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:he_gazed_and_died_bialik"}
-{"post_id": 30676, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kol_beru_ei_gabirol"}
-{"post_id": 30681, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:ana_elekh_meruchekha_najara"}
+{"post_id": 30664, "kind": "new", "urn": "urn:x-opensiddur:text:poem:he_gazed_and_died_bialik"}
+{"post_id": 30676, "kind": "new", "urn": "urn:x-opensiddur:text:poem:kol_beru_ei_gabirol"}
+{"post_id": 30681, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ana_elekh_meruchekha_najara"}
 {"post_id": 30691, "kind": "new", "urn": "urn:x-opensiddur:text:poem:adon_hakol_shalom"}
 {"post_id": 30697, "kind": "new", "urn": "urn:x-opensiddur:text:poem:odeh_lael_qosson"}
 {"post_id": 30699, "kind": "new", "urn": "urn:x-opensiddur:text:poem:elekha_eqra_yah_zrihen"}
@@ -866,7 +866,7 @@
 {"post_id": 31035, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_cessation_of_the_disease_now_raging_gaster"}
 {"post_id": 31068, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:seder_mimounah"}
 {"post_id": 31106, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_in_the_event_of_excessive_rain"}
-{"post_id": 31128, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:song_of_faith_quq"}
+{"post_id": 31128, "kind": "new", "urn": "urn:x-opensiddur:text:poem:song_of_faith_quq"}
 {"post_id": 31146, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:hatiqvah_imber"}
 {"post_id": 31168, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:priere_pour_demander_la_lumiere_divine_ennery"}
 {"post_id": 31200, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:actions_de_graces_pour_notre_emancipation_en_france_aron"}
@@ -898,8 +898,8 @@
 {"post_id": 31790, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:av_harachamim_shokhein_meromim"}
 {"post_id": 31809, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_dudele_levi"}
 {"post_id": 31860, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:in_the_midst_of_it_all_creditor"}
-{"post_id": 31868, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yah_yehudah"}
-{"post_id": 31882, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eli_refaeni_veerafe_yehudah"}
+{"post_id": 31868, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yah_yehudah"}
+{"post_id": 31882, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eli_refaeni_veerafe_yehudah"}
 {"post_id": 31904, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_the_31904"}
 {"post_id": 31908, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_31908"}
 {"post_id": 31911, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_31911"}
@@ -1023,8 +1023,8 @@
 {"post_id": 32795, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_the_32795"}
 {"post_id": 32805, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:al_hanissim_on_yom_haatsmaut_amir"}
 {"post_id": 32842, "kind": "new", "urn": "urn:x-opensiddur:text:poem:mentshn_fresser_shmulevitz"}
-{"post_id": 32960, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eli_tziyyon_vearehah_olson"}
-{"post_id": 32971, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shaali_serufah_baesh_meir"}
+{"post_id": 32960, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eli_tziyyon_vearehah_olson"}
+{"post_id": 32971, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shaali_serufah_baesh_meir"}
 {"post_id": 32985, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_for_rosh_chodesh_av_streit"}
 {"post_id": 33013, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_on_the_ninth_day_of_av_the_anniversary_bresslau"}
 {"post_id": 33041, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:birkat_hamazon_for_the_seudah_mafseqet_of_tishah_beav_mayer"}
@@ -1056,7 +1056,7 @@
 {"post_id": 33666, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kavvanot_for_before_and_after_tashlikh_seidenberg"}
 {"post_id": 33687, "kind": "new", "urn": "urn:x-opensiddur:text:poem:just_for_a_moment_creditor"}
 {"post_id": 33691, "kind": "new", "urn": "urn:x-opensiddur:text:poem:i_cant_breathe_waskow"}
-{"post_id": 33708, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:avlah_nafshi_saadiah"}
+{"post_id": 33708, "kind": "new", "urn": "urn:x-opensiddur:text:poem:avlah_nafshi_saadiah"}
 {"post_id": 33715, "kind": "new", "urn": "urn:x-opensiddur:text:poem:zeh_yom_rishon_qaraite"}
 {"post_id": 33719, "kind": "new", "urn": "urn:x-opensiddur:text:poem:zeh_yom_rishon_qaraite_33719"}
 {"post_id": 33738, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ki_vayom_hazeh_qaraite"}
@@ -1090,8 +1090,8 @@
 {"post_id": 34737, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:opening_prayer_on_the_significance_of_new_years_day_kaplan"}
 {"post_id": 34742, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:closing_prayer_for_new_years_day_williams"}
 {"post_id": 34779, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_brotherhood_benet"}
-{"post_id": 34790, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:rhymed_poem_on_chess_ezra"}
-{"post_id": 34806, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:rhymed_poem_on_chess_ezra_34806"}
+{"post_id": 34790, "kind": "new", "urn": "urn:x-opensiddur:text:poem:rhymed_poem_on_chess_ezra"}
+{"post_id": 34806, "kind": "new", "urn": "urn:x-opensiddur:text:poem:rhymed_poem_on_chess_ezra_34806"}
 {"post_id": 34817, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_peace_in_europe_during_the_italian_war"}
 {"post_id": 34836, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_those_receiving_vaccinations_byisrael"}
 {"post_id": 34850, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_the_one_to_be_vaccinated_gottfried"}
@@ -1177,9 +1177,9 @@
 {"post_id": 36398, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ometz_gevuratekha_elazar"}
 {"post_id": 36408, "kind": "new", "urn": "urn:x-opensiddur:text:poem:az_rov_nissim_hapayetan"}
 {"post_id": 36430, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:nishmat_kol_chai_36430"}
-{"post_id": 36435, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yishtabbach_shimkha_36435"}
+{"post_id": 36435, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yishtabbach_shimkha_36435"}
 {"post_id": 36437, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:hael_betaatsumot_uzekha"}
-{"post_id": 36440, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shokhen_ad"}
+{"post_id": 36440, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shokhen_ad_36440"}
 {"post_id": 36446, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:uvemaqhalot_36446"}
 {"post_id": 36451, "kind": "new", "urn": "urn:x-opensiddur:text:poem:daiyenu"}
 {"post_id": 36476, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:utqol_of_djerba"}
@@ -1211,7 +1211,7 @@
 {"post_id": 37171, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kavvanah_and_blessing_for_observing_a_massive_swarm_mayer"}
 {"post_id": 37181, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_all_the_holy_congregations"}
 {"post_id": 37191, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_this_holy_congregation"}
-{"post_id": 37281, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:emunei_shlumei_yisrael_hillel"}
+{"post_id": 37281, "kind": "new", "urn": "urn:x-opensiddur:text:poem:emunei_shlumei_yisrael_hillel"}
 {"post_id": 37295, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:memorial_day_prayer_at_the_vietnam_veterans_memorial_resnicoff_37295"}
 {"post_id": 37300, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:el_male_rachamim_for_the_victims_of_the_chmielnicki_massacre"}
 {"post_id": 37331, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_blessing_for_the_kaiser_stein"}
@@ -1230,7 +1230,7 @@
 {"post_id": 37530, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/92", "rows": {"1": null, "2": null, "3": null, "4": null, "5": null}, "spans": {"1": "urn:x-opensiddur:text:bible:psalms/92/1-16", "2": "urn:x-opensiddur:text:bible:psalms/92/1-16", "3": "urn:x-opensiddur:text:bible:psalms/92/1-16", "4": "urn:x-opensiddur:text:bible:psalms/92/1-16", "5": "urn:x-opensiddur:text:bible:psalms/92/1-16"}}
 {"post_id": 37545, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_renewal_schachter_shalomi"}
 {"post_id": 37601, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_healing_rosen"}
-{"post_id": 37616, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_whispered_prayer_robinson"}
+{"post_id": 37616, "kind": "new", "urn": "urn:x-opensiddur:text:poem:a_whispered_prayer_robinson"}
 {"post_id": 37641, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ashir_lael_asher_shavat_mosheh"}
 {"post_id": 37648, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:barukh_el_elyon", "rows": {"1": "urn:x-opensiddur:text:poem:barukh_el_elyon/1", "2": null, "3": "urn:x-opensiddur:text:poem:barukh_el_elyon/2", "4": null, "5": null, "6": "urn:x-opensiddur:text:poem:barukh_el_elyon/5", "7": null, "8": "urn:x-opensiddur:text:poem:barukh_el_elyon/7"}, "spans": {"2": "", "4": "urn:x-opensiddur:text:poem:barukh_el_elyon/3-4", "5": "urn:x-opensiddur:text:poem:barukh_el_elyon/3-4", "7": "urn:x-opensiddur:text:poem:barukh_el_elyon/6"}}
 {"post_id": 37664, "kind": "new", "urn": "urn:x-opensiddur:text:poem:bar_yochai_lavi"}
@@ -1247,9 +1247,9 @@
 {"post_id": 37740, "kind": "new", "urn": "urn:x-opensiddur:text:poem:agadelkha_ezra_37740"}
 {"post_id": 37802, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ki_beshivah_asar_betamuz"}
 {"post_id": 37814, "kind": "new", "urn": "urn:x-opensiddur:text:poem:bashanah_habaah_manor"}
-{"post_id": 37858, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:bachodesh_harevii_gabirol"}
+{"post_id": 37858, "kind": "new", "urn": "urn:x-opensiddur:text:poem:bachodesh_harevii_gabirol"}
 {"post_id": 37893, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:hamavdil_bein_qodesh_lechol", "rows": {"1": "urn:x-opensiddur:text:poem:hamavdil_bein_qodesh_lechol/1", "2": "urn:x-opensiddur:text:poem:hamavdil_bein_qodesh_lechol/2", "3": null}, "spans": {"3": "urn:x-opensiddur:text:poem:hamavdil_bein_qodesh_lechol/3-9"}}
-{"post_id": 37898, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:hanaavah_babanot_neeman"}
+{"post_id": 37898, "kind": "new", "urn": "urn:x-opensiddur:text:poem:hanaavah_babanot_neeman"}
 {"post_id": 37907, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chavivi_yah_chavivi_mizrahi"}
 {"post_id": 37914, "kind": "new", "urn": "urn:x-opensiddur:text:poem:mah_yedidut"}
 {"post_id": 37918, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shalom_lekh_dodi_gabirol"}
@@ -1285,13 +1285,13 @@
 {"post_id": 38751, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:reggeli_ima_kiss"}
 {"post_id": 38770, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:etkezes_utani_ima_kiss"}
 {"post_id": 38791, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:rugaciune_pentru_regele_gaster"}
-{"post_id": 38810, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:baal_choveinu_seidenberg"}
+{"post_id": 38810, "kind": "new", "urn": "urn:x-opensiddur:text:poem:baal_choveinu_seidenberg"}
 {"post_id": 38836, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_awesome_prayer_of_rebbi_yishmael_binyamin"}
-{"post_id": 38885, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:life_is_what_we_make_it_kaplan"}
-{"post_id": 38888, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:et_shaarei_ratzon_belsky"}
+{"post_id": 38885, "kind": "new", "urn": "urn:x-opensiddur:text:poem:life_is_what_we_make_it_kaplan"}
+{"post_id": 38888, "kind": "new", "urn": "urn:x-opensiddur:text:poem:et_shaarei_ratzon_belsky"}
 {"post_id": 38915, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:additions_to_the_rosh_hashanah_seder_akhilat_hasimanim_seidenberg_38915"}
 {"post_id": 38942, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:avinu_shebashamayim_obadyah"}
-{"post_id": 38949, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gates_of_light_gates_of_blessing_obadyah"}
+{"post_id": 38949, "kind": "new", "urn": "urn:x-opensiddur:text:poem:gates_of_light_gates_of_blessing_obadyah"}
 {"post_id": 38956, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_the_ill_during_the_covid_pandemic_obadyah"}
 {"post_id": 38981, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_the_38981"}
 {"post_id": 39011, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yedidi_sim_severa_qaraite"}
@@ -1444,7 +1444,7 @@
 {"post_id": 41008, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_7th_day_of_sukkot_bresslau"}
 {"post_id": 41012, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_thanksgiving_for_the_feast_of_tabernacles_bresslau"}
 {"post_id": 41025, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_blessings_over_kindling_the_light_of_chanukah", "rows": {"1": "urn:x-opensiddur:text:prayer:hadlaqat_ner_chanukah/blessing", "2": "urn:x-opensiddur:text:prayer:sheasah_nissim", "3": "urn:x-opensiddur:text:prayer:shehecheyanu"}}
-{"post_id": 41033, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:oy_chanukah_rivesman"}
+{"post_id": 41033, "kind": "new", "urn": "urn:x-opensiddur:text:poem:oy_chanukah_rivesman"}
 {"post_id": 41059, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:maoz_tzur", "rows": {"1": "urn:x-opensiddur:text:poem:maoz_tzur/1", "2": "urn:x-opensiddur:text:poem:maoz_tzur/2", "3": "urn:x-opensiddur:text:poem:maoz_tzur/3", "4": "urn:x-opensiddur:text:poem:maoz_tzur/5"}}
 {"post_id": 41065, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:maoz_tzur", "rows": {"1": "urn:x-opensiddur:text:poem:maoz_tzur/1", "2": "urn:x-opensiddur:text:poem:maoz_tzur/2", "3": "urn:x-opensiddur:text:poem:maoz_tzur/3", "4": "urn:x-opensiddur:text:poem:maoz_tzur/4", "5": "urn:x-opensiddur:text:poem:maoz_tzur/5"}}
 {"post_id": 41083, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chanukah_wise"}
@@ -1452,7 +1452,7 @@
 {"post_id": 41096, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:how_much_light_a_chanukah_meditation_creditor"}
 {"post_id": 41110, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_menorah_banco"}
 {"post_id": 41204, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_feast_of_lights_lazarus"}
-{"post_id": 41217, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chanukah_lichter_rosenfeld"}
+{"post_id": 41217, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chanukah_lichter_rosenfeld"}
 {"post_id": 41249, "kind": "new", "urn": "urn:x-opensiddur:text:poem:white_day_of_peace_banco"}
 {"post_id": 41254, "kind": "new", "urn": "urn:x-opensiddur:text:poem:opening_prayer_for_the_jewish_womens_congress_frank_litman"}
 {"post_id": 41261, "kind": "new", "urn": "urn:x-opensiddur:text:poem:he_of_prayer_author"}
@@ -1491,11 +1491,11 @@
 {"post_id": 41768, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gebet_beim_eintritt_in_das_gotteshaus_letteris_41768"}
 {"post_id": 41826, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_the_41826"}
 {"post_id": 41849, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/79", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/79/1", "2": "urn:x-opensiddur:text:bible:psalms/79/2/a", "3": "urn:x-opensiddur:text:bible:psalms/79/3", "4": "urn:x-opensiddur:text:bible:psalms/79/4/a", "5": "urn:x-opensiddur:text:bible:psalms/79/5/a", "6": "urn:x-opensiddur:text:bible:psalms/79/6", "7": null, "8": "urn:x-opensiddur:text:bible:psalms/79/8", "9": "urn:x-opensiddur:text:bible:psalms/79/9/a", "10": "urn:x-opensiddur:text:bible:psalms/79/10", "11": "urn:x-opensiddur:text:bible:psalms/79/11", "12": "urn:x-opensiddur:text:bible:psalms/79/12/a", "13": "urn:x-opensiddur:text:bible:psalms/79/13"}, "spans": {"7": "urn:x-opensiddur:text:bible:psalms/79/7"}}
-{"post_id": 41890, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:things_that_are_not_to_be_yerushalmi"}
+{"post_id": 41890, "kind": "new", "urn": "urn:x-opensiddur:text:poem:things_that_are_not_to_be_yerushalmi"}
 {"post_id": 41935, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gebet_einer_handelsfrau_beer"}
-{"post_id": 41951, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kol_beru_ei_gabirol_41951"}
+{"post_id": 41951, "kind": "new", "urn": "urn:x-opensiddur:text:poem:kol_beru_ei_gabirol_41951"}
 {"post_id": 41965, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shachar_avaqeshkha_gabirol_41965"}
-{"post_id": 41970, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:lemaankha_velo_lanu_paytan"}
+{"post_id": 41970, "kind": "new", "urn": "urn:x-opensiddur:text:poem:lemaankha_velo_lanu_paytan"}
 {"post_id": 41975, "kind": "new", "urn": "urn:x-opensiddur:text:poem:hashem_boqer_eerokh_lakh_paytan"}
 {"post_id": 41987, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ki_eshmerah_shabbat_ezra"}
 {"post_id": 41990, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yom_zeh_leyisrael_luria_41990"}
@@ -1594,7 +1594,7 @@
 {"post_id": 43206, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_rosh_hashanah_and_yom_kippur_miro"}
 {"post_id": 43212, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_reading_the_story_of_yonah_on_yom_kippur_at_minchah_miro"}
 {"post_id": 43237, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:vor_neila_miro"}
-{"post_id": 43244, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:preise_ihn_miro"}
+{"post_id": 43244, "kind": "new", "urn": "urn:x-opensiddur:text:poem:preise_ihn_miro"}
 {"post_id": 43250, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:vor_dem_etrog_segen_miro"}
 {"post_id": 43253, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_the_fast_day_before_the_festival_of_purim_miro"}
 {"post_id": 43273, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:fur_chanuka_miro"}
@@ -1669,7 +1669,7 @@
 {"post_id": 44583, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:al_hanissim_for_yom_yerushalayim_shmidman"}
 {"post_id": 44595, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gebet_um_gluckliche_erziehung_der_kinder_miro"}
 {"post_id": 44602, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_internationale_pottier"}
-{"post_id": 44661, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:la_marseillaise_lisle"}
+{"post_id": 44661, "kind": "new", "urn": "urn:x-opensiddur:text:poem:la_marseillaise_lisle"}
 {"post_id": 44691, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:discours_prononce_dans_le_temple_de_la_rue_sainte_avoye_cologna"}
 {"post_id": 44705, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_removing_the_mask_shalem"}
 {"post_id": 44728, "kind": "new", "urn": "urn:x-opensiddur:text:poem:for_what_i_bless_thee_banco"}
@@ -1737,11 +1737,11 @@
 {"post_id": 45634, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_recovery_of_president_james_a_garfield_morais"}
 {"post_id": 45645, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_recovery_of_president_james_a_garfield_morais_45645"}
 {"post_id": 45654, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_united_states_on_thanksgiving_day_morais_45654"}
-{"post_id": 45663, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:when_the_chiefs_of_the_people_meet_yehudah"}
-{"post_id": 45672, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:brich_aus_in_lauten_klagen_heine"}
+{"post_id": 45663, "kind": "new", "urn": "urn:x-opensiddur:text:poem:when_the_chiefs_of_the_people_meet_yehudah"}
+{"post_id": 45672, "kind": "new", "urn": "urn:x-opensiddur:text:poem:brich_aus_in_lauten_klagen_heine"}
 {"post_id": 45687, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:untitled_prayer_singer"}
 {"post_id": 45732, "kind": "new", "urn": "urn:x-opensiddur:text:poem:azkira_yamim_im_yamim_hapayetan"}
-{"post_id": 45738, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:o_day_of_god_stein"}
+{"post_id": 45738, "kind": "new", "urn": "urn:x-opensiddur:text:poem:o_day_of_god_stein_45738"}
 {"post_id": 45787, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:dulcea_a_woman_of_valor_eleazar"}
 {"post_id": 45826, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_united_states_on_thanksgiving_day_morais_45826"}
 {"post_id": 45836, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_united_states_on_thanksgiving_day_morais_45836"}
@@ -1830,14 +1830,14 @@
 {"post_id": 46678, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_royal_family_and_armed_forces_of_king_charles_office"}
 {"post_id": 46707, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_upon_the_death_of_her_majesty_queen_elizabeth_ii_wright"}
 {"post_id": 46751, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_memorial_service_of_king_george_vi_grunfeld"}
-{"post_id": 46776, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:pizmon_for_a_time_of_plague_mosheh"}
+{"post_id": 46776, "kind": "new", "urn": "urn:x-opensiddur:text:poem:pizmon_for_a_time_of_plague_mosheh"}
 {"post_id": 46784, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_safety_of_the_united_states_armed_forces"}
 {"post_id": 46805, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_smith"}
 {"post_id": 46808, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_metzger"}
 {"post_id": 46829, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:amidah_for_any_communal_fast_and_on_account_of_troubles"}
 {"post_id": 46843, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_she_anah_laimahot_levine"}
 {"post_id": 46875, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_divine_mercy_glikl"}
-{"post_id": 46894, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:maaseh_metz_glikl"}
+{"post_id": 46894, "kind": "new", "urn": "urn:x-opensiddur:text:poem:maaseh_metz_glikl"}
 {"post_id": 46906, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gebet_um_einen_guten_nahrungsstand_miro"}
 {"post_id": 46911, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_tage_vor_neujahr_auf_dem_begrabnissplatz_miro"}
 {"post_id": 46915, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_tage_vor_neujahr_auf_dem_begrabnissplatz_miro_46915"}
@@ -1882,7 +1882,7 @@
 {"post_id": 47330, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_grabe_eines_bruders_miro"}
 {"post_id": 47333, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_grabe_des_gatten_miro"}
 {"post_id": 47346, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_voting_in_the_israeli_election_levine"}
-{"post_id": 47364, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tamu_chalomotenu_mayer"}
+{"post_id": 47364, "kind": "new", "urn": "urn:x-opensiddur:text:poem:tamu_chalomotenu_mayer"}
 {"post_id": 47402, "kind": "new", "urn": "urn:x-opensiddur:text:poem:lamnatseach_shir_bing"}
 {"post_id": 47424, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_while_awaiting_election_returns_creditor"}
 {"post_id": 47453, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:de_rechten_van_den_menschen_van_den_burger_sechelles"}
@@ -1916,7 +1916,7 @@
 {"post_id": 48043, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:priere_pour_la_fete_de_hanouka_aron"}
 {"post_id": 48050, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_days_of_the_dedication_of_the_temple_letteris"}
 {"post_id": 48076, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_on_the_festival_of_light_schmiedl_neuda"}
-{"post_id": 48096, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:beruria_tarlau"}
+{"post_id": 48096, "kind": "new", "urn": "urn:x-opensiddur:text:poem:beruria_tarlau"}
 {"post_id": 48103, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:schlussgebet_tarlau"}
 {"post_id": 48107, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:abendlied_tarlau"}
 {"post_id": 48116, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:nachtgebet_eines_kindes_tarlau"}
@@ -1942,7 +1942,7 @@
 {"post_id": 48314, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_grabe_des_gatten_tarlau"}
 {"post_id": 48338, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_grabe_einer_jungen_schwester_tarlau"}
 {"post_id": 48341, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:am_grabe_eines_jungen_bruders_tarlau"}
-{"post_id": 48435, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:maoz_tsarot_barukh"}
+{"post_id": 48435, "kind": "new", "urn": "urn:x-opensiddur:text:poem:maoz_tsarot_barukh"}
 {"post_id": 48468, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:for_all_mothers_rauschenbusch"}
 {"post_id": 48476, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:against_impurity_rauschenbusch"}
 {"post_id": 48479, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_our_country_fosdick"}
@@ -2009,9 +2009,9 @@
 {"post_id": 49989, "kind": "new", "urn": "urn:x-opensiddur:text:poem:izel_mosheh"}
 {"post_id": 49995, "kind": "new", "urn": "urn:x-opensiddur:text:poem:amar_oyev"}
 {"post_id": 50008, "kind": "new", "urn": "urn:x-opensiddur:text:poem:man_kevatakh"}
-{"post_id": 50023, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:know_before_whom_thou_standest_moise"}
+{"post_id": 50023, "kind": "new", "urn": "urn:x-opensiddur:text:poem:know_before_whom_thou_standest_moise"}
 {"post_id": 50032, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_baraqon_operation_gollancz"}
-{"post_id": 50045, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_beholding_the_new_synagogue_moise"}
+{"post_id": 50045, "kind": "new", "urn": "urn:x-opensiddur:text:poem:on_beholding_the_new_synagogue_moise"}
 {"post_id": 50060, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:maoz_tzur", "rows": {"1": "urn:x-opensiddur:text:poem:maoz_tzur/1", "2": "urn:x-opensiddur:text:poem:maoz_tzur/2", "3": "urn:x-opensiddur:text:poem:maoz_tzur/3", "4": "urn:x-opensiddur:text:poem:maoz_tzur/4", "5": "urn:x-opensiddur:text:poem:maoz_tzur/5", "6": null, "7": "urn:x-opensiddur:text:poem:maoz_tzur/6"}, "spans": {"6": ""}}
 {"post_id": 50119, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:teach_me_to_be_real_a_prayer_for_integrity_levy"}
 {"post_id": 50125, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:as_i_approach_a_prayer_for_opening_oneself_to_praying_levy"}
@@ -2140,7 +2140,7 @@
 {"post_id": 51273, "kind": "existing", "urn": "urn:x-opensiddur:text:poem:adon_olam", "rows": {"1": null, "2": null, "3": null, "4": null, "5": null, "6": null, "7": null, "8": null, "9": "urn:x-opensiddur:text:poem:adon_olam/adon_olam", "10": null, "11": null, "12": null, "13": null, "14": null, "15": null, "16": null, "17": null, "18": null, "19": null, "20": null, "21": null, "22": null, "23": null, "24": null, "25": null, "26": null, "27": null, "28": null, "29": null}, "spans": {"1": "", "2": "", "3": "", "4": "", "5": "", "6": "", "7": "", "8": "", "10": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "11": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "12": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "13": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "14": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "15": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "16": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "17": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "18": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "19": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "20": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "21": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "22": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "23": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "24": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "25": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "26": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "27": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "28": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi", "29": "urn:x-opensiddur:text:poem:adon_olam/leet_naasah-veim_ruchi"}}
 {"post_id": 51282, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_ten_commandments_in_ladino_translation_mesorah"}
 {"post_id": 51296, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:el_male_rachamim_for_victims_of_the_shoah"}
-{"post_id": 51306, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:elohim_bealunu_yosef"}
+{"post_id": 51306, "kind": "new", "urn": "urn:x-opensiddur:text:poem:elohim_bealunu_yosef"}
 {"post_id": 51323, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_song_for_victory_day_barukh"}
 {"post_id": 51331, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shesh_imahot_varady"}
 {"post_id": 51383, "kind": "new", "urn": "urn:x-opensiddur:text:poem:feldmesten_rosenfeld"}
@@ -2172,7 +2172,7 @@
 {"post_id": 51659, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_over_the_lulav", "rows": {"2": "urn:x-opensiddur:text:prayer:al_netilat_lulav"}}
 {"post_id": 51664, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:opening_prayer_on_the_significance_of_flag_day_kaplan"}
 {"post_id": 51669, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:closing_ceremony_for_flag_day_kaplan"}
-{"post_id": 51674, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:sabbath_blessing_sampter"}
+{"post_id": 51674, "kind": "new", "urn": "urn:x-opensiddur:text:poem:sabbath_blessing_sampter"}
 {"post_id": 51689, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_for_chanukah", "rows": {"1": "urn:x-opensiddur:text:prayer:hadlaqat_ner_chanukah/blessing", "3": "urn:x-opensiddur:text:prayer:sheasah_nissim"}}
 {"post_id": 51692, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:evening_prayer"}
 {"post_id": 51696, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_before_megillat_esther_on_purim"}
@@ -2185,9 +2185,9 @@
 {"post_id": 51771, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_german_crisis_goldburg"}
 {"post_id": 51774, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_the_disaster_of_the_uss_akron_goldburg"}
 {"post_id": 51779, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_education_week_goldburg"}
-{"post_id": 51787, "kind": "new", "urn": "urn:x-opensiddur:text:poem:hael_btaatsumot_uzekha_chinese_translation"}
+{"post_id": 51787, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:hael_btaatsumot_uzekha_chinese_translation"}
 {"post_id": 51793, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:nishmat_kol_hai_mei_ge_chinese_translation"}
-{"post_id": 51799, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shokhen_ad_chinese_translation"}
+{"post_id": 51799, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shokhen_ad_chinese_translation"}
 {"post_id": 51807, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:uvemaqhalot_rivvot_chinese_translation"}
 {"post_id": 51810, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yishtabah_shimkha_chinese_translation"}
 {"post_id": 51815, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:kaddish", "rows": {"1": "urn:x-opensiddur:text:prayer:kaddish/chatzi", "2": null, "3": "urn:x-opensiddur:text:prayer:kaddish/yehe_shemeh", "4": "urn:x-opensiddur:text:prayer:kaddish/yitbarakh"}, "spans": {"2": ""}}
@@ -2203,7 +2203,7 @@
 {"post_id": 51874, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:benediction_at_the_dinner_celebrating_the_commissioning_resnicoff"}
 {"post_id": 51877, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:invocation_at_the_commissioning_ceremony_of_the_uss_carl_m_resnicoff"}
 {"post_id": 51879, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:benediction_at_the_commissioning_ceremony_of_the_uss_carl_m_resnicoff"}
-{"post_id": 51902, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ahavah_rabah_chinese_translation"}
+{"post_id": 51902, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:ahavah_rabah_chinese_translation"}
 {"post_id": 51907, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shema_yisrael_chinese_translation_mesorah"}
 {"post_id": 51915, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:emet_vyatsiv_and_al_harishonim_chinese_translation"}
 {"post_id": 51919, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:emet_veyatziv", "rows": {"1": null, "2": null, "3": "urn:x-opensiddur:text:prayer:emet_veyatziv/shirah", "4": "urn:x-opensiddur:text:prayer:emet_veyatziv/tzur_yisrael"}, "spans": {"1": "urn:x-opensiddur:text:prayer:emet_veyatziv/emet-mi_khamokhah", "2": "urn:x-opensiddur:text:prayer:emet_veyatziv/emet-mi_khamokhah"}}
@@ -2245,7 +2245,7 @@
 {"post_id": 52396, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:how_a_person_should_conduct_themself_with_wisdom_mosheh"}
 {"post_id": 52432, "kind": "new", "urn": "urn:x-opensiddur:text:poem:adon_olam_gabirol_52432"}
 {"post_id": 52439, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_story_of_elul_greenberg"}
-{"post_id": 52451, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:qinah_lechurban_gan_aden_kaplan"}
+{"post_id": 52451, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qinah_lechurban_gan_aden_kaplan"}
 {"post_id": 52463, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:amendment_xiv_to_the_constitution_of_the_united_states_the"}
 {"post_id": 52551, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_survivors_of_the_holocaust_baumol"}
 {"post_id": 52573, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:special_prayer_for_our_soldiers_and_sailors_dym"}
@@ -2277,7 +2277,7 @@
 {"post_id": 53027, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tefillat_geshem_53027"}
 {"post_id": 53034, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_israel_mirvis"}
 {"post_id": 53043, "kind": "new", "urn": "urn:x-opensiddur:text:poem:al_mosheh_ergaz_v_ahim_hadayan"}
-{"post_id": 53053, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_blood_of_zekhariah_cries_out_barukh"}
+{"post_id": 53053, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_blood_of_zekhariah_cries_out_barukh"}
 {"post_id": 53057, "kind": "new", "urn": "urn:x-opensiddur:text:poem:asher_biglal_avot_banim_gidel"}
 {"post_id": 53062, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_dona_nobis_pacem_blues_from_leonard_bernsteins_mass_bernstein"}
 {"post_id": 53087, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:el_male_rachamim_prayer_for_the_victims_of_terrorism_lavery_yisraeli"}
@@ -2316,7 +2316,7 @@
 {"post_id": 53567, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:supplemental_stanza_to_maoz_tzur_after_7_october_barukh"}
 {"post_id": 53572, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ya_chanukka"}
 {"post_id": 53581, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ayde_selebramos"}
-{"post_id": 53593, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:supplemental_stanza_to_maoz_tzur_for_the_charvot_barzel_war_varady"}
+{"post_id": 53593, "kind": "new", "urn": "urn:x-opensiddur:text:poem:supplemental_stanza_to_maoz_tzur_for_the_charvot_barzel_war_varady"}
 {"post_id": 53601, "kind": "new", "urn": "urn:x-opensiddur:text:poem:making_peace_with_al_hanissim_streit"}
 {"post_id": 53636, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kavvanah_and_prayer_for_zot_chanukah_seidenberg", "rows": {"24": "urn:x-opensiddur:text:bible:psalms/33/22"}}
 {"post_id": 53658, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_rescue_of_the_kidnapped_youths_amar"}
@@ -2341,7 +2341,7 @@
 {"post_id": 54051, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_cohen"}
 {"post_id": 54058, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_zolondek"}
 {"post_id": 54065, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_hyman"}
-{"post_id": 54072, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:qinat_beeri_haroush"}
+{"post_id": 54072, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qinat_beeri_haroush"}
 {"post_id": 54083, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_deitsch"}
 {"post_id": 54093, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_kirshblum"}
 {"post_id": 54099, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_leifer"}
@@ -2439,7 +2439,7 @@
 {"post_id": 55063, "kind": "new", "urn": "urn:x-opensiddur:text:poem:an_ticcen_an_old_english_translation_of_had_gadya"}
 {"post_id": 55079, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_hyman"}
 {"post_id": 55091, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_senate_mark"}
-{"post_id": 55098, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chad_ovadya_feigenbaum"}
+{"post_id": 55098, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chad_ovadya_feigenbaum"}
 {"post_id": 55136, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_tuchman"}
 {"post_id": 55145, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_yiddish_socialist_adaptation_of_hallel"}
 {"post_id": 55153, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_the_guest_chaplain_of_the_u_s_house_buch"}
@@ -2542,7 +2542,7 @@
 {"post_id": 56563, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_pride_month_bar_ami"}
 {"post_id": 56570, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_pride_bar_ami"}
 {"post_id": 56577, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_coming_out_bar_ami"}
-{"post_id": 56603, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yesh_chayyim_thaler"}
+{"post_id": 56603, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yesh_chayyim_thaler"}
 {"post_id": 56616, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_strengthening_our_commitment_to_the_commandment_caine"}
 {"post_id": 56631, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_wilderness_kavvanah_before_lighting_shabbat_candles_caine"}
 {"post_id": 56639, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_blessing_upon_observing_a_rainbow_winn_lederer"}
@@ -2633,12 +2633,12 @@
 {"post_id": 57451, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_the_welfare_of_israel_defense_forces_goren_57451"}
 {"post_id": 57463, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_the_peace_of_the_state_of_israel_israel"}
 {"post_id": 57491, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_tkhine_for_returning_to_a_place_after_generations_brown"}
-{"post_id": 57498, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:qinah_al_meorot_charvot_barzel_rimon"}
+{"post_id": 57498, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qinah_al_meorot_charvot_barzel_rimon"}
 {"post_id": 57526, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:kaddish_derabanan_variant_from_the_cairo_geniza"}
 {"post_id": 57547, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_for_the_reading_of_bameh_madliqin_on_erev_shabbat"}
 {"post_id": 57553, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:blessing_before_the_recitation_of_psalms"}
-{"post_id": 57562, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eikhah_yashvah_badad_hirschfeld_skupinsky"}
-{"post_id": 57566, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:qinah_leerets_ahuvah_eilon"}
+{"post_id": 57562, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eikhah_yashvah_badad_hirschfeld_skupinsky"}
+{"post_id": 57566, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qinah_leerets_ahuvah_eilon"}
 {"post_id": 57583, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_peace_avital"}
 {"post_id": 57591, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:on_the_decalogue_kaplan"}
 {"post_id": 57621, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ahava_telavlev_kemo_perach_mayer"}
@@ -2649,7 +2649,7 @@
 {"post_id": 57802, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_of_thanksgiving_for_the_safe_return_of_sir_moses_artom"}
 {"post_id": 57837, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_our_country_before_election_day_abernethy"}
 {"post_id": 57869, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:vidui_for_those_fifty_years_old_and_over_halperin"}
-{"post_id": 57895, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:unetaneh_toqef_in_hebrew"}
+{"post_id": 57895, "kind": "new", "urn": "urn:x-opensiddur:text:poem:unetaneh_toqef_in_hebrew"}
 {"post_id": 57910, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_international_day_of_democracy_bar_ami"}
 {"post_id": 57914, "kind": "new", "urn": "urn:x-opensiddur:text:poem:oro_se_do_bheatha_abhaile_pearse"}
 {"post_id": 57927, "kind": "new", "urn": "urn:x-opensiddur:text:poem:atiti_lechannakh_shimon"}
@@ -2795,7 +2795,7 @@
 {"post_id": 61484, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:hallel_blessing"}
 {"post_id": 61497, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/113", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/113/1/a", "2": null, "3": "urn:x-opensiddur:text:bible:psalms/113/6/a", "4": "urn:x-opensiddur:text:bible:psalms/113/8/a"}, "spans": {"2": ""}}
 {"post_id": 61511, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tefillat_haderekh_for_the_soul_journeying_to_the_infinite_rubin"}
-{"post_id": 61544, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:dona_zeitlin"}
+{"post_id": 61544, "kind": "new", "urn": "urn:x-opensiddur:text:poem:dona_zeitlin"}
 {"post_id": 61572, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/114", "rows": {"1": "urn:x-opensiddur:text:bible:psalms/114/1/a", "2": "urn:x-opensiddur:text:bible:psalms/114/3/a", "3": "urn:x-opensiddur:text:bible:psalms/114/5/a", "4": "urn:x-opensiddur:text:bible:psalms/114/7/a", "5": null, "6": "urn:x-opensiddur:text:bible:psalms/114/8"}, "spans": {"5": ""}}
 {"post_id": 61588, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/115", "rows": {"1": null, "2": null, "3": null, "4": "urn:x-opensiddur:text:bible:psalms/115/9/a", "5": null, "6": null, "7": "urn:x-opensiddur:text:bible:psalms/115/15/a"}, "spans": {"1": "", "2": "", "3": "", "5": "", "6": ""}}
 {"post_id": 61593, "kind": "existing", "urn": "urn:x-opensiddur:text:bible:psalms/116", "rows": {"1": null, "2": "urn:x-opensiddur:text:bible:psalms/116/1", "3": null, "4": "urn:x-opensiddur:text:bible:psalms/116/5/a", "5": "urn:x-opensiddur:text:bible:psalms/116/9/a", "6": null, "7": "urn:x-opensiddur:text:bible:psalms/116/12/a", "8": null}, "spans": {"1": "", "3": "", "6": "", "8": "urn:x-opensiddur:text:bible:psalms/116/12/b"}}
@@ -2876,7 +2876,7 @@
 {"post_id": 63616, "kind": "new", "urn": "urn:x-opensiddur:text:poem:el_mi_migoalei_avraham"}
 {"post_id": 63626, "kind": "new", "urn": "urn:x-opensiddur:text:poem:introductory_piyyut_for_the_arvit_service_cohen"}
 {"post_id": 63635, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:acheinu_veacheiyoteinu"}
-{"post_id": 63672, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:eikh_eshal_seidenberg"}
+{"post_id": 63672, "kind": "new", "urn": "urn:x-opensiddur:text:poem:eikh_eshal_seidenberg"}
 {"post_id": 63691, "kind": "existing", "urn": "urn:x-opensiddur:text:prayer:kaddish", "rows": {"1": null, "2": null, "3": null, "4": null, "5": null, "6": null, "7": null, "8": null}, "spans": {"1": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "2": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "3": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "4": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "5": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "6": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "7": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface", "8": "urn:x-opensiddur:text:prayer:kaddish/titqabbal-selichot_preface"}}
 {"post_id": 63701, "kind": "new", "urn": "urn:x-opensiddur:text:poem:here_again_we_gather_at_the_end_of_a_day_of_rest_cohen"}
 {"post_id": 63816, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_following_the_heaton_park_synagogue_terror_attack_mirvis"}
@@ -2915,7 +2915,7 @@
 {"post_id": 64485, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:opening_prayer_of_the_first_biennial_convention_harris"}
 {"post_id": 64514, "kind": "new", "urn": "urn:x-opensiddur:text:poem:mine_mamo_ista_a_judeo_quenya_translation_of_echad_mi_yodea"}
 {"post_id": 64557, "kind": "new", "urn": "urn:x-opensiddur:text:poem:techinah_imahot_for_shabbat_mevorkhim_horowitz"}
-{"post_id": 64595, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:techinah_imahot_for_shabbat_mevorkhim_horowitz"}
+{"post_id": 64595, "kind": "new", "urn": "urn:x-opensiddur:text:poem:techinah_imahot_for_shabbat_mevorkhim_horowitz_64595"}
 {"post_id": 64686, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gebet_fur_den_kaiser_grunwald"}
 {"post_id": 64696, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tah_vechartanu_le_yom_hasgidah_mayer"}
 {"post_id": 64761, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:weekday_amidah_blessings_and_affirmations_rubin"}
@@ -2946,9 +2946,9 @@
 {"post_id": 65066, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur"}
 {"post_id": 65086, "kind": "new", "urn": "urn:x-opensiddur:text:poem:remember_lazarus"}
 {"post_id": 65099, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_levy"}
-{"post_id": 65103, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:onward_levy"}
-{"post_id": 65108, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:trustfulness_levy"}
-{"post_id": 65111, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_passover_levy"}
+{"post_id": 65103, "kind": "new", "urn": "urn:x-opensiddur:text:poem:onward_levy"}
+{"post_id": 65108, "kind": "new", "urn": "urn:x-opensiddur:text:poem:trustfulness_levy"}
+{"post_id": 65111, "kind": "new", "urn": "urn:x-opensiddur:text:poem:the_passover_levy"}
 {"post_id": 65114, "kind": "new", "urn": "urn:x-opensiddur:text:poem:adon_olam_gabirol_65114"}
 {"post_id": 65121, "kind": "new", "urn": "urn:x-opensiddur:text:poem:our_creed"}
 {"post_id": 65141, "kind": "new", "urn": "urn:x-opensiddur:text:poem:yigdal_landsberg"}
@@ -2972,14 +2972,14 @@
 {"post_id": 65314, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:public_repetition_of_the_shacharit_amidah_on_confirmation_landsberg"}
 {"post_id": 65355, "kind": "new", "urn": "urn:x-opensiddur:text:poem:hamavdil_bein_kippur_lefurim_davidson"}
 {"post_id": 65374, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_every_day_in_the_gregorian_year_2026_rubin"}
-{"post_id": 65385, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:supplemental_stanzas_to_the_piyyut_shalom_aleikhem_rubin"}
+{"post_id": 65385, "kind": "new", "urn": "urn:x-opensiddur:text:poem:supplemental_stanzas_to_the_piyyut_shalom_aleikhem_rubin"}
 {"post_id": 65391, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:meditation"}
 {"post_id": 65402, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:morning_prayer_ccar"}
 {"post_id": 65408, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shofet_kol_haaretz_shlomo"}
 {"post_id": 65418, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:starting_anew_ccar"}
 {"post_id": 65459, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:yotzer_for_shabbat_rosh_chodesh_chanukah_from_nusach_candia", "rows": {"1": "urn:x-opensiddur:text:prayer:yotzer_or/opening", "33": "urn:x-opensiddur:text:prayer:yotzer_or/hakol_yodukha"}}
 {"post_id": 65492, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_sheberakh_for_those_documenting_the_atrocities_of_7_caine"}
-{"post_id": 65501, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:shir_letziyyon_gerstein"}
+{"post_id": 65501, "kind": "new", "urn": "urn:x-opensiddur:text:poem:shir_letziyyon_gerstein"}
 {"post_id": 65553, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:prayer_for_the_time_of_war_gaster"}
 {"post_id": 65570, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:daily_revelation_ccar"}
 {"post_id": 65578, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_sabbath_ccar"}
@@ -3003,7 +3003,7 @@
 {"post_id": 65806, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_game_day_creditor"}
 {"post_id": 65814, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_song_of_miriam"}
 {"post_id": 65827, "kind": "new", "urn": "urn:x-opensiddur:text:poem:arkin_hashem_shemaya"}
-{"post_id": 65843, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:aqdamut_milin_a_piyyut_for_introducing_the_decalogue_meir"}
+{"post_id": 65843, "kind": "new", "urn": "urn:x-opensiddur:text:poem:aqdamut_milin_a_piyyut_for_introducing_the_decalogue_meir"}
 {"post_id": 65853, "kind": "new", "urn": "urn:x-opensiddur:text:poem:arkin_hashem_shemaya_a_piyyut_narrating_the_ascent_of_mosheh"}
 {"post_id": 65919, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qedushtaot_for_shabbat_sheqalim_elazar"}
 {"post_id": 65960, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:rosh_hashanah_the_new_year_ccar"}
@@ -3018,7 +3018,7 @@
 {"post_id": 66040, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:gods_love_ccar"}
 {"post_id": 66046, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:ignorance_and_evil_ccar"}
 {"post_id": 66063, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:conciliation_ccar"}
-{"post_id": 66113, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:mi_yitneni_eved_eloah_oseni_yehudah"}
+{"post_id": 66113, "kind": "new", "urn": "urn:x-opensiddur:text:poem:mi_yitneni_eved_eloah_oseni_yehudah"}
 {"post_id": 66122, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:god_is_near_ccar"}
 {"post_id": 66173, "kind": "new", "urn": "urn:x-opensiddur:text:poem:lord_lucas"}
 {"post_id": 66184, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qedushtaot_for_shabbat_zakhor_elazar"}
@@ -3039,7 +3039,7 @@
 {"post_id": 66415, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:from_strength_to_strength_ccar"}
 {"post_id": 66426, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:light_divine_ccar"}
 {"post_id": 66445, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:reliance_ccar"}
-{"post_id": 66452, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:rock_of_ages_gottheil"}
+{"post_id": 66452, "kind": "new", "urn": "urn:x-opensiddur:text:poem:rock_of_ages_gottheil"}
 {"post_id": 66455, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chanukah_the_festival_of_light_ccar"}
 {"post_id": 66463, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:envy_ccar"}
 {"post_id": 66466, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:tolerance_ccar"}
@@ -3072,7 +3072,7 @@
 {"post_id": 66767, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:a_prayer_for_those_who_are_unable_to_safely_avoid_eating_eat"}
 {"post_id": 66789, "kind": "new", "urn": "urn:x-opensiddur:text:poem:aamir_mistater_abitur"}
 {"post_id": 66797, "kind": "new", "urn": "urn:x-opensiddur:text:poem:qedushtaot_cycle_and_seder_azhara_for_shabbat_hagadol_joseph"}
-{"post_id": 66806, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:az_kerasta_joseph"}
+{"post_id": 66806, "kind": "new", "urn": "urn:x-opensiddur:text:poem:az_kerasta_joseph"}
 {"post_id": 66812, "kind": "new", "urn": "urn:x-opensiddur:text:poem:blulei_esh_umeimot_binyamin"}
 {"post_id": 66817, "kind": "new", "urn": "urn:x-opensiddur:text:poem:itti_milvanon_binyamin"}
 {"post_id": 66829, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:beginning_a_new_enterprise_ccar"}
@@ -3206,12 +3206,12 @@
 {"post_id": 68472, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ki_yasis_mayer"}
 {"post_id": 68565, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:the_announcement_of_the_new_month_on_shabbat_mevorkhim"}
 {"post_id": 68587, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:barukh_sheamar_68587"}
-{"post_id": 68608, "kind": "new", "urn": "urn:x-opensiddur:text:poem:barukh_sheamar"}
-{"post_id": 68626, "kind": "new", "urn": "urn:x-opensiddur:text:poem:barukh_sheamar_68626"}
-{"post_id": 68633, "kind": "new", "urn": "urn:x-opensiddur:text:poem:barukh_sheamar_68633"}
-{"post_id": 68681, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chatsi_kaddish"}
-{"post_id": 68690, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chatsi_kaddish_68690"}
-{"post_id": 68699, "kind": "new", "urn": "urn:x-opensiddur:text:poem:chatsi_kaddish_68699"}
+{"post_id": 68608, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:barukh_sheamar"}
+{"post_id": 68626, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:barukh_sheamar_68626"}
+{"post_id": 68633, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:barukh_sheamar_68633"}
+{"post_id": 68681, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chatsi_kaddish"}
+{"post_id": 68690, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chatsi_kaddish_68690"}
+{"post_id": 68699, "kind": "new", "urn": "urn:x-opensiddur:text:prayer:chatsi_kaddish_68699"}
 {"post_id": 68751, "kind": "new", "urn": "urn:x-opensiddur:text:poem:barukh_sheamar_68751"}
 {"post_id": 68767, "kind": "new", "urn": "urn:x-opensiddur:text:poem:im_afes_rova_haqen_ephraim"}
 {"post_id": 68892, "kind": "new", "urn": "urn:x-opensiddur:text:poem:ben_adam_mah_lekha_nirdam"}

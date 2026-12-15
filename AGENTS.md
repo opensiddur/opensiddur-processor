@@ -314,6 +314,11 @@ or stanza (`importer/util/block_milestones.py`). Retain `source` and
 other semantic markup on the quoted span, and verify both transclusion ranges
 and Hebrew/English alignment after regeneration.
 
+**`poem:` or `prayer:`.** A text composed as verse (metrical, rhymed, stanza-and-refrain or
+free verse) is `poem:` wherever and whether it is said; prose prayers, blessings and litanies
+(one formula repeated over a changing list, alphabetical or not) are `prayer:`. Translations take
+their original's namespace. The full test is in `specs/SIDDUR_URN_SCHEME.md`.
+
 **URN/`corresp` scoping**: A `corresp` on a `tei:milestone` scopes from that milestone to the next same-unit milestone, or end of file. This is the basis for parallel-text alignment: two documents share an alignment segment when they carry identical `corresp` values on their milestones.
 
 **Context belongs to the place, not the text.** An instruction that applies only where a text is
