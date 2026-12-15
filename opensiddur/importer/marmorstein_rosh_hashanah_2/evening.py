@@ -164,6 +164,31 @@ def source_notes(parent, readings, *, description=False):
         source_note(parent, reading, description=description)
 
 
+def printed_home(caller, units):
+    """The URN of the canonical home whose words an in-place caller prints."""
+    from opensiddur.importer.heidenheim_1965.realizations import segment_identity
+
+    pointer = next(
+        segment["canonical"]
+        for segments in caller["languages"].values()
+        for segment in segments
+        if segment.get("canonical")
+    )
+    homes = {
+        host["canonical_home"]["urn"]
+        for host in units.values()
+        if host.get("canonical_home")
+        and any(
+            segment_identity(segment) == pointer
+            for segments in host["languages"].values()
+            for segment in segments
+        )
+    }
+    if len(homes) != 1:
+        raise ValueError(f"{caller['stem']}: no single home prints {pointer}")
+    return homes.pop()
+
+
 def render_sequence(parent, sequence, lang, *, expanded, units):
     for item in sequence:
         kind = item["kind"]
@@ -172,15 +197,8 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
             if not expanded and lang not in unit["languages"]:
                 continue
             if expanded and "urn" not in unit:
-                # An in-place caller: the texts it prints, under their own URNs.
-                pointers = [
-                    segment["canonical"]
-                    for segment in unit["languages"]["he"]
-                    if segment.get("canonical")
-                ]
-                attributes = {"target": pointers[0]}
-                if pointers[-1] != pointers[0]:
-                    attributes["targetEnd"] = pointers[-1]
+                # An in-place caller prints a home's text: the home, by its URN.
+                attributes = {"target": printed_home(unit, units)}
             elif expanded:
                 attributes = {"target": unit["urn"]}
                 if is_verse_range(unit):

@@ -223,8 +223,15 @@ class SourceTypeTests(unittest.TestCase):
 
 
 class EveningPlacementTests(unittest.TestCase):
-    def test_an_expanded_sequence_transcludes_what_an_in_place_caller_prints(self):
+    def test_an_expanded_sequence_transcludes_the_home_a_caller_prints(self):
         root = etree.Element(T + "div")
+        host = {
+            "stem": "morning_example",
+            "urn": P,
+            "in_place": True,
+            "canonical_home": {"file": "example", "urn": P},
+            "languages": {"he": [{"corresp": P + "/a"}, {"corresp": P + "/b"}]},
+        }
         caller = {
             "stem": "night_example",
             "in_place": True,
@@ -240,14 +247,14 @@ class EveningPlacementTests(unittest.TestCase):
             [{"kind": "module", "file": "night_example"}],
             "he",
             expanded=True,
-            units={"night_example": caller},
+            units={"night_example": caller, "morning_example": host},
         )
         self.assertEqual(
             [
                 (t.get("target"), t.get("targetEnd"))
                 for t in root.iter(J + "transclude")
             ],
-            [(P + "/a", P + "/b")],
+            [(P, None)],
         )
 
 
