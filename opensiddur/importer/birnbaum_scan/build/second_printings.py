@@ -72,6 +72,64 @@ FOLD = {
     + "yotzer_or/hameir",
     PRAYER + "tefillat_geshem/gevurot": PRAYER + "amidah/gevurot/attah_gibbor",
     PRAYER + "netilat_lulav/shehecheyanu": PRAYER + "shehecheyanu",
+    SIDDUR + "shalosh_regalim/text/fire": PRAYER + "borei_meorei_haesh",
+    SIDDUR + "shalosh_regalim/text/kohanim": PRAYER + "amidah/birkat_kohanim",
+    SIDDUR + "shalosh_regalim/musaf/text/ani": PRAYER + "amidah/qedushah/ani",
+    SIDDUR + "shalosh_regalim/musaf/text/avot": PRAYER + "amidah/avot/barukh_attah",
+    SIDDUR + "shalosh_regalim/musaf/text/barukh_chol": PRAYER
+    + "amidah/qedushah/barukh_kevod",
+    SIDDUR + "shalosh_regalim/musaf/text/barukh_major": PRAYER
+    + "amidah/qedushah/barukh_kevod",
+    SIDDUR + "shalosh_regalim/musaf/text/hu_eloheinu": PRAYER + "amidah/qedushah/hu",
+    SIDDUR + "shalosh_regalim/musaf/text/kevodo": PRAYER + "amidah/qedushah/kevodo",
+    SIDDUR + "shalosh_regalim/musaf/text/kohanim_reader": PRAYER
+    + "amidah/birkat_kohanim",
+    SIDDUR + "shalosh_regalim/musaf/text/leummatam": PRAYER
+    + "amidah/qedushah/leummatam",
+    SIDDUR + "shalosh_regalim/musaf/text/mekhalkel": PRAYER
+    + "amidah/gevurot/mekhalkel_chayyim",
+    SIDDUR + "shalosh_regalim/musaf/text/melekh": PRAYER + "amidah/avot/magen_avraham",
+    SIDDUR + "shalosh_regalim/musaf/text/mimeqomo": PRAYER + "amidah/qedushah/mimeqomo",
+    SIDDUR + "shalosh_regalim/musaf/text/modim": PRAYER + "amidah/hodaah/modim",
+    SIDDUR + "shalosh_regalim/musaf/text/naaritzekha": PRAYER
+    + "amidah/qedushah/naaritz",
+    SIDDUR + "shalosh_regalim/musaf/text/qadosh_chol": PRAYER
+    + "amidah/qedushah/qadosh",
+    SIDDUR + "shalosh_regalim/musaf/text/qadosh_major": PRAYER
+    + "amidah/qedushah/qadosh",
+    SIDDUR + "shalosh_regalim/musaf/text/rain": PRAYER
+    + "amidah/gevurot/mashiv_haruach",
+    SIDDUR + "shalosh_regalim/musaf/text/retzeh": PRAYER + "amidah/avodah/retzeh",
+    SIDDUR + "shalosh_regalim/musaf/text/sefatai": PRAYER + "amidah/adonai_sefatai",
+    SIDDUR + "shalosh_regalim/musaf/text/shema": PRAYER + "shema/shema_yisrael",
+    SIDDUR + "shalosh_regalim/musaf/text/sukkah": PRAYER + "leshev_basukkah",
+    SIDDUR + "shalosh_regalim/musaf/text/tal_avot_end": PRAYER
+    + "tefillat_geshem/avot_close",
+    SIDDUR + "shalosh_regalim/musaf/text/tal_avot": PRAYER + "tefillat_geshem/avot",
+    SIDDUR + "shalosh_regalim/musaf/text/tal_intro": PRAYER + "tefillat_geshem/our_god",
+    SIDDUR + "shalosh_regalim/musaf/text/tal_response_1": PRAYER
+    + "tefillat_geshem/blessing",
+    SIDDUR + "shalosh_regalim/musaf/text/tal_response_2": PRAYER
+    + "tefillat_geshem/life",
+    SIDDUR + "shalosh_regalim/musaf/text/tal_response_3": PRAYER
+    + "tefillat_geshem/plenty",
+    SIDDUR + "shalosh_regalim/musaf/text/uminchatam": PRAYER
+    + "amidah/uminchatam_veniskeihem",
+    SIDDUR + "shalosh_regalim/musaf/text/uvedivrei_chol": PRAYER
+    + "amidah/qedushah/uvedivrei",
+    SIDDUR + "shalosh_regalim/musaf/text/uvedivrei": PRAYER
+    + "amidah/qedushah/uvedivrei",
+    SIDDUR + "shalosh_regalim/musaf/text/vehasi": PRAYER
+    + "amidah/vehassienu_hashem_eloheinu",
+    SIDDUR + "shalosh_regalim/musaf/text/yehi_ratzon": PRAYER + "amidah/yehi_ratzon",
+    SIDDUR + "shalosh_regalim/musaf/text/yimlokh_chol": PRAYER
+    + "amidah/qedushah/yimlokh",
+    SIDDUR + "shalosh_regalim/musaf/text/yimlokh_major": PRAYER
+    + "amidah/qedushah/yimlokh",
+    SIDDUR + "shalosh_regalim/musaf/text/yismechu": PRAYER
+    + "amidah/yismechu_vemalkhutekha",
+    SIDDUR + "shalosh_regalim/text/yaaleh": PRAYER + "yaaleh_veyavo/eloheinu_velohei",
+    SIDDUR + "shalosh_regalim/text/yimlokh_minchah": PRAYER + "amidah/qedushah/yimlokh",
 }
 
 PB_RE = re.compile(r"<tei:pb\b[^>]*/>")
