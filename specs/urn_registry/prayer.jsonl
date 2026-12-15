@@ -22761,3 +22761,164 @@
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/quotations/quoted_isaiah_47_4", "status": "context", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "references": ["urn:x-opensiddur:text:bible:isaiah/47"], "note": "Bounded chapter/verse occurrence within a repeated liturgical quotation; refers to the existing Biblical identity, not a new text."}
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/quotations/quoted_isaiah_47_4/4", "status": "context", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv/quotations/quoted_isaiah_47_4", "references": ["urn:x-opensiddur:text:bible:isaiah/47/4"], "note": "Bounded chapter/verse occurrence within a repeated liturgical quotation; refers to the existing Biblical identity, not a new text."}
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/quotations", "status": "context", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "note": "Structural group for bounded scriptural quotations, nested below enclosing prayer-part scope. No new prayer identity."}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/chronicles_1_16_35", "status": "canonical", "label_en": "haqqafot simchat torah — chronicles 1 16 35", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/deuteronomy_4_35", "status": "canonical", "label_en": "haqqafot simchat torah — deuteronomy 4 35", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/deuteronomy_6_4", "status": "canonical", "label_en": "haqqafot simchat torah — deuteronomy 6 4", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/father", "status": "canonical", "label_en": "haqqafot simchat torah — father", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/isaiah_25_9", "status": "canonical", "label_en": "haqqafot simchat torah — isaiah 25 9", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/isaiah_2_3", "status": "canonical", "label_en": "haqqafot simchat torah — isaiah 2 3", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/king", "status": "canonical", "label_en": "haqqafot simchat torah — king", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/kings_1_8_57", "status": "canonical", "label_en": "haqqafot simchat torah — kings 1 8 57", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_1a", "status": "canonical", "label_en": "haqqafot simchat torah — litany 1a", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_1b", "status": "canonical", "label_en": "haqqafot simchat torah — litany 1b", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_2", "status": "canonical", "label_en": "haqqafot simchat torah — litany 2", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_3", "status": "canonical", "label_en": "haqqafot simchat torah — litany 3", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_4", "status": "canonical", "label_en": "haqqafot simchat torah — litany 4", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_5", "status": "canonical", "label_en": "haqqafot simchat torah — litany 5", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_6", "status": "canonical", "label_en": "haqqafot simchat torah — litany 6", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_7a", "status": "canonical", "label_en": "haqqafot simchat torah — litany 7a", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/litany_7b", "status": "canonical", "label_en": "haqqafot simchat torah — litany 7b", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/numbers_10_35", "status": "canonical", "label_en": "haqqafot simchat torah — numbers 10 35", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/one", "status": "canonical", "label_en": "haqqafot simchat torah — one", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_104_31", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 104 31", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_113_2", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 113 2", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_132_10", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 132 10", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_132_8", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 132 8", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_132_9", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 132 9", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_136_4", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 136 4", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_145_13", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 145 13", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_29_11", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 29 11", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_34_4", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 34 4", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/psalms_86_8", "status": "canonical", "label_en": "haqqafot simchat torah — psalms 86 8", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah/words", "status": "canonical", "label_en": "haqqafot simchat torah — words", "parent": "urn:x-opensiddur:text:prayer:haqqafot_simchat_torah"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/adam", "status": "canonical", "label_en": "hoshanot — adam", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/adamah", "status": "canonical", "label_en": "hoshanot — adamah", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/ani_vaho_1", "status": "canonical", "label_en": "hoshanot — ani vaho 1", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/ani_vaho_2", "status": "canonical", "label_en": "hoshanot — ani vaho 2", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/ani_vaho_3", "status": "canonical", "label_en": "hoshanot — ani vaho 3", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/ani_vaho_4", "status": "canonical", "label_en": "hoshanot — ani vaho 4", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/ani_vaho_rabbah", "status": "canonical", "label_en": "hoshanot — ani vaho rabbah", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_avinu", "status": "canonical", "label_en": "hoshanot — anna avinu", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_1", "status": "canonical", "label_en": "hoshanot — anna azon 1", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_10", "status": "canonical", "label_en": "hoshanot — anna azon 10", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_11", "status": "canonical", "label_en": "hoshanot — anna azon 11", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_2", "status": "canonical", "label_en": "hoshanot — anna azon 2", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_3", "status": "canonical", "label_en": "hoshanot — anna azon 3", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_4", "status": "canonical", "label_en": "hoshanot — anna azon 4", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_5", "status": "canonical", "label_en": "hoshanot — anna azon 5", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_6", "status": "canonical", "label_en": "hoshanot — anna azon 6", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_7", "status": "canonical", "label_en": "hoshanot — anna azon 7", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_8", "status": "canonical", "label_en": "hoshanot — anna azon 8", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_azon_9", "status": "canonical", "label_en": "hoshanot — anna azon 9", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_el_na", "status": "canonical", "label_en": "hoshanot — anna el na", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/anna_hoshiah", "status": "canonical", "label_en": "hoshanot — anna hoshiah", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/az_einei_first", "status": "canonical", "label_en": "hoshanot — az einei first", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/eerokh_start", "status": "canonical", "label_en": "hoshanot — eerokh start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_lemoshaot", "status": "canonical", "label_en": "hoshanot — el lemoshaot", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_1", "status": "canonical", "label_en": "hoshanot — el na 1", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_10", "status": "canonical", "label_en": "hoshanot — el na 10", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_11", "status": "canonical", "label_en": "hoshanot — el na 11", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_2", "status": "canonical", "label_en": "hoshanot — el na 2", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_3", "status": "canonical", "label_en": "hoshanot — el na 3", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_4", "status": "canonical", "label_en": "hoshanot — el na 4", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_5", "status": "canonical", "label_en": "hoshanot — el na 5", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_6", "status": "canonical", "label_en": "hoshanot — el na 6", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_7", "status": "canonical", "label_en": "hoshanot — el na 7", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_8", "status": "canonical", "label_en": "hoshanot — el na 8", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/el_na_9", "status": "canonical", "label_en": "hoshanot — el na 9", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hosha_na_el_na", "status": "canonical", "label_en": "hoshanot — hosha na el na", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshana_a", "status": "canonical", "label_en": "hoshanot — hoshana a", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshana_b", "status": "canonical", "label_en": "hoshanot — hoshana b", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshana_c", "status": "canonical", "label_en": "hoshanot — hoshana c", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshia_start", "status": "canonical", "label_en": "hoshanot — hoshia start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha/kings_1_8_59", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha — kings 1 8 59", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha/kings_1_8_60", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha — kings 1 8 60", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha/psalms_28_9", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha — psalms 28 9", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha rabbah", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah/kings_1_8_59", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha rabbah — kings 1 8 59", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah/kings_1_8_60", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha rabbah — kings 1 8 60", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah/psalms_28_9", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha rabbah — psalms 28 9", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_rabbah"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha repeat", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat/kings_1_8_59", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha repeat — kings 1 8 59", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat/kings_1_8_60", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha repeat — kings 1 8 60", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat/psalms_28_9", "status": "canonical", "label_en": "hoshanot — hoshiah et ammekha repeat — psalms 28 9", "parent": "urn:x-opensiddur:text:prayer:hoshanot/hoshiah_et_ammekha_repeat"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/kehosha_adam_start", "status": "canonical", "label_en": "hoshanot — kehosha adam start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/kehosha_start", "status": "canonical", "label_en": "hoshanot — kehosha start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lekha", "status": "canonical", "label_en": "hoshanot — lekha", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lekha/chronicles_1_29_11", "status": "canonical", "label_en": "hoshanot — lekha — chronicles 1 29 11", "parent": "urn:x-opensiddur:text:prayer:hoshanot/lekha"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lekha/deuteronomy_6_4", "status": "canonical", "label_en": "hoshanot — lekha — deuteronomy 6 4", "parent": "urn:x-opensiddur:text:prayer:hoshanot/lekha"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lekha/zechariah_14_9", "status": "canonical", "label_en": "hoshanot — lekha — zechariah 14 9", "parent": "urn:x-opensiddur:text:prayer:hoshanot/lekha"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_eitan", "status": "canonical", "label_en": "hoshanot — lemaan eitan", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_qedem", "status": "canonical", "label_en": "hoshanot — lemaan qedem", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_rakh", "status": "canonical", "label_en": "hoshanot — lemaan rakh", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_shalem", "status": "canonical", "label_en": "hoshanot — lemaan shalem", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim", "status": "canonical", "label_en": "hoshanot — lemaan tamim", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_aharon", "status": "canonical", "label_en": "hoshanot — lemaan tamim aharon", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_baei", "status": "canonical", "label_en": "hoshanot — lemaan tamim baei", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_daniel", "status": "canonical", "label_en": "hoshanot — lemaan tamim daniel", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_david", "status": "canonical", "label_en": "hoshanot — lemaan tamim david", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_elisha", "status": "canonical", "label_en": "hoshanot — lemaan tamim elisha", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_eliyahu", "status": "canonical", "label_en": "hoshanot — lemaan tamim eliyahu", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_end", "status": "canonical", "label_en": "hoshanot — lemaan tamim end", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_gidon", "status": "canonical", "label_en": "hoshanot — lemaan tamim gidon", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_hizkiyahu", "status": "canonical", "label_en": "hoshanot — lemaan tamim hizkiyahu", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_miriam", "status": "canonical", "label_en": "hoshanot — lemaan tamim miriam", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_mosheh", "status": "canonical", "label_en": "hoshanot — lemaan tamim mosheh", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_scholars", "status": "canonical", "label_en": "hoshanot — lemaan tamim scholars", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_shemuel", "status": "canonical", "label_en": "hoshanot — lemaan tamim shemuel", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_shimshon", "status": "canonical", "label_en": "hoshanot — lemaan tamim shimshon", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_warriors", "status": "canonical", "label_en": "hoshanot — lemaan tamim warriors", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_yehoshua", "status": "canonical", "label_en": "hoshanot — lemaan tamim yehoshua", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tamim_yehudah", "status": "canonical", "label_en": "hoshanot — lemaan tamim yehudah", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/lemaan_tzadaq_start", "status": "canonical", "label_en": "hoshanot — lemaan tzadaq start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/micah_7_20", "status": "canonical", "label_en": "hoshanot — micah 7 20", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/om_netzurah_start", "status": "canonical", "label_en": "hoshanot — om netzurah start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/opening", "status": "canonical", "label_en": "hoshanot — opening", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/psalms_145_17", "status": "canonical", "label_en": "hoshanot — psalms 145 17", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/psalms_16_11", "status": "canonical", "label_en": "hoshanot — psalms 16 11", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/psalms_89_14", "status": "canonical", "label_en": "hoshanot — psalms 89 14", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/psalms_89_3", "status": "canonical", "label_en": "hoshanot — psalms 89 3", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/psalms_8_2", "status": "canonical", "label_en": "hoshanot — psalms 8 2", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/qol_mevasser_end", "status": "canonical", "label_en": "hoshanot — qol mevasser end", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/qol_mevasser_first", "status": "canonical", "label_en": "hoshanot — qol mevasser first", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/qol_mevasser_response", "status": "canonical", "label_en": "hoshanot — qol mevasser response", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/rachem_na", "status": "canonical", "label_en": "hoshanot — rachem na", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/taaneh_emunim_first", "status": "canonical", "label_en": "hoshanot — taaneh emunim first", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/tittenenu_start", "status": "canonical", "label_en": "hoshanot — tittenenu start", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:hoshanot/yehi_ratzon_aravah", "status": "canonical", "label_en": "hoshanot — yehi ratzon aravah", "parent": "urn:x-opensiddur:text:prayer:hoshanot"}
+{"urn": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_blessing", "status": "canonical", "label_en": "netilat lulav — lulav blessing", "parent": "urn:x-opensiddur:text:prayer:netilat_lulav"}
+{"urn": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent", "status": "canonical", "label_en": "netilat lulav — lulav intent", "parent": "urn:x-opensiddur:text:prayer:netilat_lulav"}
+{"urn": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent/leviticus_23_40", "status": "canonical", "label_en": "netilat lulav — lulav intent — leviticus 23 40", "parent": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent"}
+{"urn": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent/psalms_89_53", "status": "canonical", "label_en": "netilat lulav — lulav intent — psalms 89 53", "parent": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent"}
+{"urn": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent/psalms_90_17", "status": "canonical", "label_en": "netilat lulav — lulav intent — psalms 90 17", "parent": "urn:x-opensiddur:text:prayer:netilat_lulav/lulav_intent"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/aaron", "status": "canonical", "label_en": "tefillat geshem — aaron", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/aaron_response", "status": "canonical", "label_en": "tefillat geshem — aaron response", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/abraham_begin", "status": "canonical", "label_en": "tefillat geshem — abraham begin", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/abraham_response", "status": "canonical", "label_en": "tefillat geshem — abraham response", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/af_beri", "status": "canonical", "label_en": "tefillat geshem — af beri", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/avot", "status": "canonical", "label_en": "tefillat geshem — avot", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/avot_close", "status": "canonical", "label_en": "tefillat geshem — avot close", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/blessing", "status": "canonical", "label_en": "tefillat geshem — blessing", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/isaac", "status": "canonical", "label_en": "tefillat geshem — isaac", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/isaac_response", "status": "canonical", "label_en": "tefillat geshem — isaac response", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/jacob", "status": "canonical", "label_en": "tefillat geshem — jacob", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/jacob_response", "status": "canonical", "label_en": "tefillat geshem — jacob response", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/life", "status": "canonical", "label_en": "tefillat geshem — life", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/moses", "status": "canonical", "label_en": "tefillat geshem — moses", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/moses_response", "status": "canonical", "label_en": "tefillat geshem — moses response", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/our_god", "status": "canonical", "label_en": "tefillat geshem — our god", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/plenty", "status": "canonical", "label_en": "tefillat geshem — plenty", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/tribes", "status": "canonical", "label_en": "tefillat geshem — tribes", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/tribes_response", "status": "canonical", "label_en": "tefillat geshem — tribes response", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/wind", "status": "canonical", "label_en": "tefillat geshem — wind", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:tefillat_geshem/yatriach", "status": "canonical", "label_en": "tefillat geshem — yatriach", "parent": "urn:x-opensiddur:text:prayer:tefillat_geshem"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day1", "status": "canonical", "label_en": "ushpizin — day1", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day2", "status": "canonical", "label_en": "ushpizin — day2", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day3", "status": "canonical", "label_en": "ushpizin — day3", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day4", "status": "canonical", "label_en": "ushpizin — day4", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day5", "status": "canonical", "label_en": "ushpizin — day5", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day6", "status": "canonical", "label_en": "ushpizin — day6", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/day7", "status": "canonical", "label_en": "ushpizin — day7", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/enter", "status": "canonical", "label_en": "ushpizin — enter", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}
+{"urn": "urn:x-opensiddur:text:prayer:ushpizin/invite", "status": "canonical", "label_en": "ushpizin — invite", "parent": "urn:x-opensiddur:text:prayer:ushpizin"}

@@ -70,8 +70,8 @@ FOLD = {
     + "amidah/hodaah/veal_kullam",
     SIDDUR + "shabbat/shacharit/shema/yotzer_or/festival/hameir": PRAYER
     + "yotzer_or/hameir",
-    SIDDUR + "sukkot/text/geshem_gevurot": PRAYER + "amidah/gevurot/attah_gibbor",
-    SIDDUR + "sukkot/text/lulav_shehecheyanu": PRAYER + "shehecheyanu",
+    PRAYER + "tefillat_geshem/gevurot": PRAYER + "amidah/gevurot/attah_gibbor",
+    PRAYER + "netilat_lulav/shehecheyanu": PRAYER + "shehecheyanu",
 }
 
 PB_RE = re.compile(r"<tei:pb\b[^>]*/>")
