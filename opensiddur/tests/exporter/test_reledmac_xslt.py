@@ -4581,7 +4581,9 @@ class TestTrailingLineBreak(unittest.TestCase):
                 self.assertNotRegex(
                     body, r"\\pstart[^\\]*\\relax\s*\\leavevmode\\\\\{\}"
                 )
-                self.assertEqual(0 if group else 1, body.count(self.BREAK))
+                # A complete source paragraph may separate the rows itself;
+                # an inline source uses the caller's single line break instead.
+                self.assertEqual(2, body.count(r"\pstart") + body.count(self.BREAK))
                 self.assertEqual(2, body.count("Attached."))
                 self.assertLess(body.index("First"), body.index("Second"))
 
