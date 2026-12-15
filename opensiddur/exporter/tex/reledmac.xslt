@@ -2213,6 +2213,18 @@ end
         <xsl:variable name="note-anchor-leaves" as="node()*"
                       select="$leaves[not(f:is-head-note(.)
                           and generate-id(f:head-note-div(.)) = $head-divs)]"/>
+        <!-- Parallel compilation can split a source line into a full-width caption
+             stream followed by paired words. Classify that rendered stream, rather
+             than its original l/p ancestor, for keep-with-next. Genuine run-in cues
+             and all paired streams retain their ordinary line classification. -->
+        <xsl:variable name="rubric-only-stream" as="xs:boolean"
+                      select="not($align-verses or $single-pstart or $has-alt-column)
+                          and exists($leaves[self::tei:note[@type = ('instruction', 'description')]
+                              [not(@f:echoed = 'true')]])
+                          and (every $leaf in $leaves satisfies
+                              ($leaf/self::tei:note or $leaf/self::tei:lb
+                               or $leaf/self::f:para-break or $leaf/self::f:block-break
+                               or f:is-structural-space($leaf) or f:renders-nothing($leaf)))"/>
         <xsl:iterate select="$leaves">
             <xsl:param name="in-pstart" as="xs:boolean" select="$single-pstart"/>
             <xsl:on-completion>
@@ -2744,6 +2756,8 @@ end
                         </xsl:if>
                     </xsl:if>
                     <xsl:apply-templates select="." mode="emit">
+                        <xsl:with-param name="rubric-only-stream" tunnel="yes"
+                            select="$rubric-only-stream"/>
                         <!-- Wrappers disappear when a stream is flattened. Notes from
                              different wrappers can therefore share one printed anchor. -->
                         <xsl:with-param name="note-anchor-leaves" tunnel="yes"
@@ -4213,6 +4227,7 @@ end
          attach to a zero-width lemma so the apparatus mark sits at the
          note's textual anchor point. -->
     <xsl:template match="tei:note[@type = ('instruction', 'description')]" mode="emit" priority="10">
+        <xsl:param name="rubric-only-stream" as="xs:boolean" tunnel="yes" select="false()"/>
         <!-- A rubric the other column gives in the same words is one rubric printed twice,
              once per column. f:pair-heads has marked it; which column keeps it is the
              settings' business. Nothing is emitted for the one that does not, and nothing
@@ -4237,9 +4252,10 @@ end
              next block. Do not tag a run-in cue whose division also contains words. -->
         <xsl:variable name="container" select="ancestor::tei:div[1]"/>
         <xsl:variable name="standalone" as="xs:boolean"
-                      select="not($within) and not(ancestor::tei:head) and exists($container)
-                              and empty($container//text()[normalize-space(.)]
-                                  [not(ancestor::tei:note or ancestor::tei:fs)])"/>
+                      select="$rubric-only-stream or
+                              (not($within) and not(ancestor::tei:head) and exists($container)
+                               and empty($container//text()[normalize-space(.)]
+                                   [not(ancestor::tei:note or ancestor::tei:fs)]))"/>
         <xsl:variable name="command" select="f:instruction-command(.)"/>
         <xsl:if test="$command = 'instructionnote' and (@f:needs-space = 'true'
                       or ($within and matches(string(preceding-sibling::node()[string(.) ne ''][1]), '\S$')))">
