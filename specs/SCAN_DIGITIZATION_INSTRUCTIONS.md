@@ -723,6 +723,14 @@ Leave pronouns, other gods, human judges, document titles,
 and numerical abbreviations unmarked. Encode decided letter-numbers as
 `tei:num/@value`; do not rely on the marker’s fallback vocabulary.
 
+Mark titles only when they stand as a divine name or a form of address, as
+HaMakom does. A descriptive or predicative title stays unmarked even when it
+clearly refers to God: “You are our King”, “You are the First and Last” and
+“we have no King but You”. In “the Lord is King”, mark Lord only. Do not infer
+name status merely from capitalization, parallel Hebrew, or a God-reference.
+Pronouns are never names. This applies to new transcription, older regenerated
+material, and both automatic positive inventories and audits of existing marks.
+
 Review contextual epithets independently. Acrostic graphemes must not divide a
 name into unmarked fragments: identify the whole name with the shared marker
 before inserting the acrostic markup. Verify both the name and the acrostic

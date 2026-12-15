@@ -6,10 +6,12 @@ Every importer marks names with :func:`mark_divine_names` instead of a rule of i
 * every name of the God of Israel, with its suffixes; a prefix letter stays outside;
 * substitute spellings (kuf for heh, a hyphen inside the name, ``ה׳``/``ד׳``, G-d, Hashem)
   get ``type="circumlocution"``; ``יְיָ`` is the name as printed and is untyped;
-* curated epithets (HaMakom, the Holy One, blessed be He…), and the acronyms that are a
+* curated epithets standing as names or forms of address (HaMakom, the Holy One, blessed
+  be He…), and the acronyms that are a
   whole epithet (``הקב״ה``, ``רבש״ע``);
 * never part of an acronym (the ``י`` of ``בא״י``: the ``tei:expan`` beside it is marked) or
-  of a word; never pronouns, other gods, or text inside ``tei:title``.
+  of a word; never pronouns, other gods, merely descriptive/predicative titles, or text
+  inside ``tei:title``. Referring to God alone does not make a title a name.
 
 Hebrew words are matched by consonant skeleton, with the pointing deciding the words whose
 consonants are shared with other words: El (``אֵל``, tsere) against the preposition ``אֶל``,

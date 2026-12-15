@@ -1089,6 +1089,27 @@ class TestBoundedRockEpithets(unittest.TestCase):
             body_xml(root),
         )
 
+    def test_descriptive_titles_are_not_names(self):
+        for words, expected in (
+            ("You are our King.", []),
+            ("You are the First and Last.", []),
+            ("We have no King but You.", []),
+            ("The Lord is King.", ["Lord"]),
+            (
+                "and Thy rule over every generation. The Lord is King, the Lord has reigned, the Lord will reign for ever.",
+                ["Lord", "Lord", "Lord"],
+            ),
+            ("we are Thy people and Thou art our King.", []),
+        ):
+            with self.subTest(words=words):
+                root = document(f"<tei:p>{words}</tei:p>", lang="en")
+                mark_divine_names(root)
+                self.assertEqual(
+                    ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)], expected
+                )
+                self.assertEqual("".join(root.find(f".//{{{TEI}}}p").itertext()), words)
+                self.assertEqual(mark_divine_names(root), 0)
+
     def test_reviewed_liturgical_predicates_mark_only_name(self):
         root = document(
             "<tei:p>The Rock whose work is perfect knows all. Hear the will of the Rock.</tei:p>",
