@@ -3146,7 +3146,7 @@ class TestLeafBodyInside(unittest.TestCase):
         when = {"practice": {"birkat-kohanim": True}}
         inserted = [
             Inserted(
-                T + "siddur:regalim/birkat_kohanim/avodah",
+                T + "siddur:shalosh_regalim/birkat_kohanim/avodah",
                 when,
                 InsidePart(
                     "regalim/birkat_kohanim/avodah",
@@ -3159,7 +3159,7 @@ class TestLeafBodyInside(unittest.TestCase):
                 ),
             ),
             Inserted(
-                T + "siddur:regalim/birkat_kohanim",
+                T + "siddur:shalosh_regalim/birkat_kohanim",
                 when,
                 InsidePart(
                     None,
@@ -3174,7 +3174,7 @@ class TestLeafBodyInside(unittest.TestCase):
         ]
         body = parse(
             leaf_body(
-                T + "siddur:regalim/musaf",
+                T + "siddur:shalosh_regalim/musaf",
                 ("Musaf", "מוסף"),
                 items,
                 urns,
@@ -3188,10 +3188,10 @@ class TestLeafBodyInside(unittest.TestCase):
             body.xpath("//j:transclude/@target", namespaces=NS),
             [
                 T + "prayer:retzeh",
-                T + "siddur:regalim/birkat_kohanim/avodah",
+                T + "siddur:shalosh_regalim/birkat_kohanim/avodah",
                 T + "prayer:vetechezeinah",
                 T + "prayer:hatov",
-                T + "siddur:regalim/birkat_kohanim",
+                T + "siddur:shalosh_regalim/birkat_kohanim",
                 T + "prayer:shalom",
             ],
         )
@@ -3241,7 +3241,7 @@ class TestLeafBodyInside(unittest.TestCase):
         )
         body = parse(
             leaf_body(
-                T + "siddur:regalim/birkat_kohanim/avodah",
+                T + "siddur:shalosh_regalim/birkat_kohanim/avodah",
                 ("Birkas Kohanim", "ברכת כהנים"),
                 items,
                 {id(text): T + "prayer:vetearev"},
@@ -3270,7 +3270,7 @@ class TestLeafBodyInside(unittest.TestCase):
         )
         with_heading = parse(
             leaf_body(
-                T + "siddur:regalim/birkat_kohanim",
+                T + "siddur:shalosh_regalim/birkat_kohanim",
                 ("Birkas Kohanim", "ברכת כהנים"),
                 items,
                 {id(text): T + "prayer:vetearev"},

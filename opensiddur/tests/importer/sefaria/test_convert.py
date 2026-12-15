@@ -1889,14 +1889,16 @@ inside:
                     self.read(lang, "siddur_regalim").xpath(
                         "//j:transclude/@target", namespaces=NS
                     ),
-                    [T + "siddur:regalim/musaf"],
+                    [T + "siddur:shalosh_regalim/musaf"],
                 )
                 host = self.read(lang, "siddur_regalim_musaf")
                 targets = host.xpath("//j:transclude/@target", namespaces=NS)
-                self.assertEqual(targets[1], T + "siddur:regalim/kohanim/avodah")
+                self.assertEqual(
+                    targets[1], T + "siddur:shalosh_regalim/kohanim/avodah"
+                )
                 self.assertEqual(targets[2], T + "prayer:vetechezeinah")
                 self.assertEqual(targets[3], T + "prayer:hatov")
-                self.assertEqual(targets[4], T + "siddur:regalim/kohanim")
+                self.assertEqual(targets[4], T + "siddur:shalosh_regalim/kohanim")
                 conditionals = host.xpath("//j:conditional", namespaces=NS)
                 self.assertEqual(
                     [
@@ -1982,8 +1984,8 @@ inside:
             .read_text()
             .splitlines()
         ]
-        self.assertIn(T + "siddur:regalim/kohanim/avodah", siddur)
-        self.assertIn(T + "siddur:regalim/kohanim", siddur)
+        self.assertIn(T + "siddur:shalosh_regalim/kohanim/avodah", siddur)
+        self.assertIn(T + "siddur:shalosh_regalim/kohanim", siddur)
 
     def test_a_navigation_rubric_is_transformed_and_listed_with_its_reason(self):
         from opensiddur.importer.sefaria.coverage import transformed_segments

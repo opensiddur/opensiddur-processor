@@ -10,8 +10,8 @@ from .tachanun_conditions import holiday
 
 OMER = PRAYER + "sefirat_haomer"
 AKDAMUT_URN = POEM + "aqdamut"
-OMER_SERVICE = SIDDUR + "sefirat_haomer"
-AKDAMUT_SERVICE = SIDDUR + "regalim/aqdamut"
+OMER_SERVICE = SIDDUR + "hosafot/sefirat_haomer"
+AKDAMUT_SERVICE = SIDDUR + "shalosh_regalim/aqdamut"
 SIGIL = "1949 omer and akdamut"
 SEASON = holiday("omer", 49)
 OMER_RUBRIC = (

@@ -682,7 +682,7 @@ class TestTheContextTheEditionPrints(unittest.TestCase):
         self.assertEqual(["320", "53"], _marked(body))
 
     def test_printings_in_words_link_where_a_one_word_printing_matches_the_unit(self):
-        # "regalim" is a printing in words, not the path of siddur:regalim/musaf; the
+        # "regalim" is a printing in words, not the path of siddur:shalosh_regalim/musaf; the
         # festival musaf's own breaks, in words too, keep their links.
         body = _transclude(
             SIDDUR + "regalim/hallel",

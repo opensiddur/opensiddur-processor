@@ -6,12 +6,12 @@
 # rubrics. A leaf Sefaria has left empty (Mah Yedidus, the Song of the Day, the preface to
 # Pirkei Avos) is listed with no path and is skipped; any other node missing here is an error.
 #
-# Places the Weekday Siddur also has keep its names (berakhot/..., lifecycle/..., hallel,
-# sefirat_haomer); places Birnbaum's Sabbath and festival volumes named are reused where they
+# Places the Weekday Siddur also has keep its names (berakhot/..., lifecycle/..., hosafot/hallel,
+# hosafot/sefirat_haomer); places Birnbaum's Sabbath and festival volumes named are reused where they
 # are the same place (shabbat/qabbalat_shabbat, shabbat/arvit, shabbat/leil_shabbat, ...).
 # The Sabbath services serve the festivals too, as the book's own titles say.
 
-Eiruv Tavshilin: regalim/eruv_tavshilin
+Eiruv Tavshilin: shalosh_regalim/eruv_tavshilin
 Eiruvei Chatzeiros: shabbat/eruv_chatzerot
 Eiruvei Techumin: shabbat/eruv_techumin
 Candle Lighting: shabbat/candles
@@ -143,7 +143,7 @@ Mincha Service for Shabbos and Yom Tov / Amidah: shabbat/minchah/amidah
 Mincha Service for Shabbos and Yom Tov / Aleinu: shabbat/minchah/aleinu
 Mincha Service for Shabbos and Yom Tov / Mourner's Kaddish: shabbat/minchah/mourners_kaddish
 Mincha Service for Shabbos and Yom Tov / Psalms recited between Sukkos and Pesach: shabbat/minchah/psalms
-Mincha Service for Shabbos and Yom Tov / Pirkei Avos: pirqei_avot
+Mincha Service for Shabbos and Yom Tov / Pirkei Avos: all/pirqei_avot
 Mincha Service for Shabbos and Yom Tov / Pirkei Avos / Preface:
 Songs for Seudah Shelishis: shabbat/seudah_shelishit
 Maariv Service for the Conclusion of Shabbos: shabbat/conclusion
@@ -155,21 +155,21 @@ Maariv Service for the Conclusion of Shabbos / Veyiten Lecha: shabbat/conclusion
 Kiddush Levanah: berakhot/birkat_halevanah
 Havdalah: shabbat/conclusion/havdalah
 Songs for Motzoei Shabbos: shabbat/conclusion/zemirot
-Hallel: hallel
-Prayers for Yom Tov: regalim
+Hallel: hosafot/hallel
+Prayers for Yom Tov: shalosh_regalim
 Prayers for Yom Tov / Blessings on the Lulav: sukkot/netilat_lulav
 Prayers for Yom Tov / Ushpizin: sukkot/ushpizin
-Prayers for Yom Tov / Kiddush for Yom Tov Evenings: regalim/kiddush
-Prayers for Yom Tov / Amidah for Yom Tov Maariv, Shacharis and Minchah: regalim/amidah
-Prayers for Yom Tov / Kah Keili: regalim/kah_eli
-Prayers for Yom Tov / Yizkor: regalim/yizkor
-Prayers for Yom Tov / Musaf for Yom Tov: regalim/musaf
-Prayers for Yom Tov / Musaf for Yom Tov / Amidah: regalim/musaf/amidah
-Prayers for Yom Tov / Musaf for Yom Tov / Kedusha for Chol Hamoed: regalim/musaf/qedushah_chol_hamoed
-Prayers for Yom Tov / Musaf for Yom Tov / Divine Sanctification: regalim/musaf/qedushat_hayom
-Prayers for Yom Tov / Musaf for Yom Tov / Birkas Kohanim: regalim/birkat_kohanim
-Prayers for Yom Tov / Musaf for Yom Tov / Prayer for Dew: regalim/musaf/tal
-Prayers for Yom Tov / Musaf for Yom Tov / Prayer for Rain: regalim/musaf/geshem
+Prayers for Yom Tov / Kiddush for Yom Tov Evenings: shalosh_regalim/kiddush
+Prayers for Yom Tov / Amidah for Yom Tov Maariv, Shacharis and Minchah: shalosh_regalim/amidah
+Prayers for Yom Tov / Kah Keili: shalosh_regalim/kah_eli
+Prayers for Yom Tov / Yizkor: shalosh_regalim/yizkor
+Prayers for Yom Tov / Musaf for Yom Tov: shalosh_regalim/musaf
+Prayers for Yom Tov / Musaf for Yom Tov / Amidah: shalosh_regalim/musaf/amidah
+Prayers for Yom Tov / Musaf for Yom Tov / Kedusha for Chol Hamoed: shalosh_regalim/musaf/qedushah_chol_hamoed
+Prayers for Yom Tov / Musaf for Yom Tov / Divine Sanctification: shalosh_regalim/musaf/qedushat_hayom
+Prayers for Yom Tov / Musaf for Yom Tov / Birkas Kohanim: shalosh_regalim/birkat_kohanim
+Prayers for Yom Tov / Musaf for Yom Tov / Prayer for Dew: shalosh_regalim/musaf/tal
+Prayers for Yom Tov / Musaf for Yom Tov / Prayer for Rain: shalosh_regalim/musaf/geshem
 Service at a Circumcision: lifecycle/berit_milah
-Counting the Omer: sefirat_haomer
+Counting the Omer: hosafot/sefirat_haomer
 Prayer Before Retiring at Night: chol/keriat_shema_al_hamittah

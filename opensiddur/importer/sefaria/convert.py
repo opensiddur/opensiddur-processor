@@ -612,12 +612,18 @@ def _preorder(source: WorkSource) -> list[tuple[str, ...]]:
 
 
 def children_by_parent(plan: WorkPlan) -> dict[tuple[str, ...], list[str]]:
-    """Each node's placed children, as ``siddur:`` URNs in schema order; the root's under ()."""
+    """Each node's placed children, as ``siddur:`` URNs in schema order; the root's under ().
+
+    A grouping node with no place of its own (Sefaria's "Festivals", whose only filled child is
+    Rosh Chodesh) is transparent: its placed children belong to its nearest placed ancestor."""
     children: dict[tuple[str, ...], list[str]] = {}
     for keys in _preorder(plan.source):
         place = plan.structure.get(PATH_SEPARATOR.join(keys))
         if place:
-            children.setdefault(keys[:-1], []).append(siddur_urn(place))
+            parent = keys[:-1]
+            while parent and not plan.structure.get(PATH_SEPARATOR.join(parent)):
+                parent = parent[:-1]
+            children.setdefault(parent, []).append(siddur_urn(place))
     return children
 
 

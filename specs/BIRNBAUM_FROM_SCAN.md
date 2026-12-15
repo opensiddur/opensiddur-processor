@@ -1199,7 +1199,7 @@ text remains an unchanged prefix in both languages.
 
 ## Pirkei Avot (printed 477–534; IA n501–n558)
 
-The entire unit is `urn:x-opensiddur:text:siddur:pirqei_avot`, with six independently
+The entire unit is `urn:x-opensiddur:text:siddur:all/pirqei_avot`, with six independently
 addressable chapter wrappers at `/1` through `/6`. Each wrapper includes its printed
 Kol Yisrael and Rabbi Hananya formulas around the chapter text. The chapter texts
 use `urn:x-opensiddur:text:mishnah:avot/{chapter}/{mishnah}` milestones. Birnbaum’s
@@ -1267,7 +1267,7 @@ parallel proofs; `index.xml` includes them at the end of the encoded book.
 
 `concluding_prayers.py` encodes marriage, meals, miscellaneous blessings, bedtime
 Shema, children's bedtime prayer, and the State of Israel prayer. Both project
-indexes include the hierarchical `siddur:concluding_prayers` wrapper. Compile
+indexes include the hierarchical `siddur:bayit` wrapper. Compile
 `concluding_prayers.xml` with `settings_undecided.yaml` for the focused proof.
 The source audit, original readings, reviewed readings, notes, rubrics, correction
 ledger and machine comparisons are in `scan_reading/concluding_prayers/`.
