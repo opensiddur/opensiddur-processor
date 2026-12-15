@@ -391,7 +391,7 @@ texts:
     urn: urn:x-opensiddur:text:poem:anna_bekhoach/4
     note: "the fourth line of אנא בכח, which the lines before it do not find"
   - opens: ידיד נפש אב הרחמן
-    urn: urn:x-opensiddur:text:prayer:yedid_nefesh
+    urn: urn:x-opensiddur:text:poem:yedid_nefesh
   - opens: דרור יקרא לבן עם בת
     urn: urn:x-opensiddur:text:poem:deror_yiqra_dunash
     note: "the name the opensiddur.org post has"
