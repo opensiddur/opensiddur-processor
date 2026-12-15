@@ -13,6 +13,7 @@ from opensiddur.importer.heidenheim_1965.realizations import prepare_documents
 from opensiddur.importer.heidenheim_1965.units import in_place_unit, placed_content
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import PROJECTS
 from opensiddur.importer.marmorstein_rosh_hashanah_2.assembly import Spine
+from opensiddur.importer.marmorstein_rosh_hashanah_2.evening import render_sequence
 from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import placed
 
 T = "{http://www.tei-c.org/ns/1.0}"
@@ -206,6 +207,55 @@ class HomeCitationTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "language the home lacks"):
             prepare_documents(r["units"][0], r)
+
+
+class SourceTypeTests(unittest.TestCase):
+    def test_the_home_keeps_its_kind_of_quotation_and_the_context_points(self):
+        r = readings()
+        segment = r["units"][0]["languages"]["en"][0]
+        segment.update(source="urn:x-opensiddur:text:bible:psalms/95/6")
+        segment["source_type"] = "adaptation"
+        context, home = prepare_documents(r["units"][0], r)
+        self.assertEqual(home["languages"]["en"][0]["source_type"], "adaptation")
+        pointer = context["languages"]["en"][0]
+        self.assertEqual(pointer["canonical"], P + "/part")
+        self.assertNotIn("source_type", pointer)
+
+
+class EveningPlacementTests(unittest.TestCase):
+    def test_an_expanded_sequence_transcludes_the_home_a_caller_prints(self):
+        root = etree.Element(T + "div")
+        host = {
+            "stem": "morning_example",
+            "urn": P,
+            "in_place": True,
+            "canonical_home": {"file": "example", "urn": P},
+            "languages": {"he": [{"corresp": P + "/a"}, {"corresp": P + "/b"}]},
+        }
+        caller = {
+            "stem": "night_example",
+            "in_place": True,
+            "languages": {
+                "he": [
+                    {"canonical": P + "/a", "fragments": []},
+                    {"canonical": P + "/b", "fragments": []},
+                ]
+            },
+        }
+        render_sequence(
+            root,
+            [{"kind": "module", "file": "night_example"}],
+            "he",
+            expanded=True,
+            units={"night_example": caller, "morning_example": host},
+        )
+        self.assertEqual(
+            [
+                (t.get("target"), t.get("targetEnd"))
+                for t in root.iter(J + "transclude")
+            ],
+            [(P, None)],
+        )
 
 
 class InPlaceLimitTests(unittest.TestCase):
