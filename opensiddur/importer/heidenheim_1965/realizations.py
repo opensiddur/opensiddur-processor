@@ -681,6 +681,7 @@ def validate_occurrences(readings):
 
     for unit in readings["units"]:
         check_citations(unit.get("citations", {}))
+        check_citations(unit.get("canonical_home", {}).get("citations", {}))
         for target in unit.get("reuse", {}).values():
             check_target(target, literal=True)
         for segments in unit["languages"].values():

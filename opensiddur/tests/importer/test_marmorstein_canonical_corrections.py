@@ -675,3 +675,31 @@ class EnlargedOptionTest(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "one source character"):
             unit_document(prepare_unit(r["units"][0], r), "en")
+
+
+class EnlargedOptionOverlapTest(unittest.TestCase):
+    def test_large_letters_do_not_hide_other_readings_of_the_words(self):
+        r, _ = fixture()
+        r["wording_variants"] = [
+            dict(
+                id="word",
+                host="old",
+                lang="en",
+                identity=P + "/part",
+                printed="has",
+                readings=[
+                    dict(
+                        text="has",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p0",
+                        enlarged_letters=["h"],
+                        abbreviations=[dict(abbr="as", expan="ASX")],
+                    ),
+                    dict(
+                        text="hath",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p1",
+                    ),
+                ],
+            )
+        ]
+        with self.assertRaisesRegex(ValueError, "large letters cannot be combined"):
+            unit_document(prepare_unit(r["units"][0], r), "en")

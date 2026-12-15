@@ -1122,6 +1122,20 @@ def unit_document(unit, lang, volume):
                             for attribute in ("corresp", "facs"):
                                 if reading.get(attribute):
                                     option.set(attribute, reading[attribute])
+                            if reading.get("enlarged_letters") and any(
+                                reading.get(key)
+                                for key in (
+                                    "optional_spans",
+                                    "quotations",
+                                    "abbreviations",
+                                    "uncertain_characters",
+                                    "language_spans",
+                                )
+                            ):
+                                raise ValueError(
+                                    "An option's large letters cannot be combined "
+                                    "with other readings of its words"
+                                )
                             if reading.get("optional_spans"):
                                 if any(
                                     reading.get(key)
