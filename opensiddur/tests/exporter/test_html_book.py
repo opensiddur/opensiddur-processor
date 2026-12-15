@@ -389,7 +389,8 @@ class TestStructure(unittest.TestCase):
             "<tei:note>second</tei:note></tei:p>"
         )
         buttons = main.xpath("//h:button", namespaces=NS)
-        self.assertEqual([b.text for b in buttons], ["1", "2"])
+        self.assertEqual([b.get("aria-label") for b in buttons], ["Note 1", "Note 2"])
+        self.assertEqual(main.xpath("//*[@class='note-mark']/text()"), ["1", "2"])
         for button in buttons:
             target = main.xpath(f"//*[@id='{button.get('popovertarget')}']")[0]
             self.assertIn("popover", target.attrib)
@@ -1921,7 +1922,7 @@ class TestNotesAndDirection(unittest.TestCase):
             "</tei:anchor> more</tei:p>"
         )
         self.assertIn("a remark", "".join(main.itertext()))
-        self.assertEqual(main.xpath("string((//*[@class='note-ref'])[1])"), "1")
+        self.assertEqual(main.xpath("string((//*[@class='note-mark'])[1])"), "1")
 
     def test_a_note_inside_a_verse_milestone_is_shown(self):
         main = _render(
@@ -1947,7 +1948,7 @@ class TestNotesAndDirection(unittest.TestCase):
                 xslt_params=xslt_parameters(TypographyConfig()),
             )
         )
-        self.assertEqual(main.xpath("string((//*[@class='note-ref'])[1])"), "1")
+        self.assertEqual(main.xpath("string((//*[@class='note-mark'])[1])"), "1")
 
     def test_a_transliteration_is_left_to_right(self):
         main = _render(
@@ -1967,7 +1968,7 @@ class TestNotesAndDirection(unittest.TestCase):
         )
         text = "".join(main.itertext())
         self.assertIn("n-two", text)
-        self.assertEqual(main.xpath("//*[@class='note-ref']/text()"), ["1", "2", "3"])
+        self.assertEqual(main.xpath("//*[@class='note-mark']/text()"), ["1", "2", "3"])
 
     def test_hebrew_is_right_to_left(self):
         main = _render('<tei:p><tei:foreign xml:lang="he">שמע</tei:foreign></tei:p>')
