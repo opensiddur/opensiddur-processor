@@ -465,7 +465,11 @@ def unit_document(unit, lang, volume):
     wording = unit.get("wording_selection", [])
     if wording:
         declaration(div, unit["stem"] + "_wording", wording)
-    conditions = unit.get("conditions", [])
+    # A canonical home may guard one language's words (language_conditions):
+    # a translation that not every printing of the home carries.
+    conditions = unit.get("conditions", []) + unit.get("language_conditions", {}).get(
+        lang, []
+    )
     if unit.get("marked") and not conditions:
         raise ValueError("Marked source unit requires a condition")
     if conditions:
@@ -1348,7 +1352,7 @@ def unit_document(unit, lang, volume):
         element(div, "j:endConditional", target="#" + unit["stem"] + "_condition")
     if wording:
         element(div, "j:endDeclare", target="#" + unit["stem"] + "_wording")
-    if (
+    if not unit.get("in_place") and (
         unit.get("page_context")
         or unit.get("canonical_whole")
         or any(s.get("canonical") for s in unit["languages"][lang])
@@ -1363,6 +1367,90 @@ def unit_document(unit, lang, volume):
 
         root = apply_source_encoding(root, unit, lang, identifier=identifier)
     return root
+
+
+#: What an in-place occurrence may hold: its pages, its declarations and the
+#: transclusions of the texts it prints. Words of its own would be unique to the
+#: place, and keep a module.
+PLACED_TAGS = frozenset(
+    f"{{{ns}}}{name}"
+    for ns, names in (
+        (TEI, ("p", "pb", "fs", "f", "binary")),
+        (
+            "http://jewishliturgy.org/ns/jlptei/2",
+            ("transclude", "declare", "endDeclare"),
+        ),
+    )
+    for name in names
+)
+
+
+def in_place_unit(unit):
+    """A copy of an in-place occurrence to render: a printing of other texts.
+
+    An in-place occurrence (``"in_place": true``) is not published as a module
+    and has no URN of its own: a ``siddur:`` URN names only what is unique to
+    its place, and a printing of a text is that text. The spine that prints it
+    places its content (see `placed_content`). A caller has no ``urn``; a host
+    keeps its text's own URN, and its home is published as usual.
+    """
+    targets = [
+        segment["canonical"]
+        for segments in unit["languages"].values()
+        for segment in segments
+        if segment.get("canonical")
+    ]
+    if not targets:
+        raise ValueError(f"{unit['stem']}: an in-place occurrence prints other texts")
+    if not unit.get("canonical_home") and "urn" in unit:
+        raise ValueError(f"{unit['stem']}: an in-place occurrence has no URN")
+    copy = deepcopy(unit)
+    copy.setdefault("urn", targets[0])
+    copy["map_root"] = False
+    copy.pop("publication_context", None)
+    return copy
+
+
+def placed_content(root, stem):
+    """The content of an in-place occurrence's rendered `root`, to place in a spine.
+
+    The occurrence's division (and a lone division inside it) is dropped; what is
+    left must be only page breaks, declarations and transclusions, naming no
+    structure (``corresp``). Its page breaks become the spine's own: they are not
+    a printing inside a shared text.
+    """
+    body = root.find(f"{{{TEI}}}text/{{{TEI}}}body")
+    divisions = body.findall(f"{{{TEI}}}div")
+    if len(body) != 1 or len(divisions) != 1:
+        raise ValueError(f"{stem}: an in-place occurrence is one division")
+    content = divisions[0]
+    while len(content) == 1 and content[0].tag == f"{{{TEI}}}div":
+        content = content[0]
+    for node in content.iter():
+        if node is content:
+            continue
+        if (
+            node.tag not in PLACED_TAGS
+            or "corresp" in node.attrib
+            or (node.text or "").strip()
+            or (node.tail or "").strip()
+        ):
+            raise ValueError(
+                f"{stem}: an in-place occurrence holds only page breaks, "
+                "declarations and transclusions, not "
+                + (
+                    etree.QName(node).localname
+                    if isinstance(node.tag, str)
+                    else "a comment"
+                )
+                + (" naming a structure" if "corresp" in node.attrib else "")
+            )
+    for page in content.iter(f"{{{TEI}}}pb"):
+        page.set("ed", "1965")
+    placed = list(content)
+    for node in placed:
+        content.remove(node)
+    return placed
 
 
 def unit_text(unit, lang):

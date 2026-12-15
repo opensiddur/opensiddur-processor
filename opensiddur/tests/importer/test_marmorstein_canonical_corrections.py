@@ -13,6 +13,7 @@ from opensiddur.importer.heidenheim_1965.canonical_corrections import (
 from opensiddur.importer.heidenheim_1965.realizations import (
     prepare_documents,
     prepare_unit,
+    same_words,
     validate_generated,
 )
 from opensiddur.importer.heidenheim_1965.units import transclude_unit
@@ -442,3 +443,172 @@ class CanonicalCorrectionTest(unittest.TestCase):
             bind_corrections(r, c, DAY_ONE)
         r["expanded_order"][0]["source_witness"] = "old"
         self.assertEqual(len(bind_corrections(r, c, DAY_ONE)), 1)
+
+
+GUARD = "urn:x-opensiddur:condition:prayer:example/printed_translation"
+
+
+def guarded():
+    """The fixture with its home's English guarded on GUARD."""
+    readings, _ = fixture()
+    readings["units"][0]["canonical_home"]["language_conditions"] = {
+        "en": [{"type": "opensiddur:variant", "features": {GUARD: True}}]
+    }
+    return readings
+
+
+class LanguageConditionTest(unittest.TestCase):
+    """A canonical home may guard one language's words (language_conditions)."""
+
+    def test_the_home_is_guarded_and_its_context_meets_the_guard(self):
+        context, home, _ = (d for _, d in documents(guarded()))
+        scope = home.find(".//{http://jewishliturgy.org/ns/jlptei/2}conditional")
+        self.assertIsNotNone(scope)
+        self.assertIn(GUARD, etree_text(scope))
+        declared = context.find(".//{http://jewishliturgy.org/ns/jlptei/2}declare")
+        self.assertIn(GUARD, etree_text(declared))
+
+    def test_an_unguarded_home_has_no_condition(self):
+        _, home, _ = (d for _, d in documents(fixture()[0]))
+        self.assertIsNone(
+            home.find(".//{http://jewishliturgy.org/ns/jlptei/2}conditional")
+        )
+
+    def test_a_guard_names_a_language_of_the_home(self):
+        readings = guarded()
+        config = readings["units"][0]["canonical_home"]
+        config["language_conditions"]["he"] = config["language_conditions"].pop("en")
+        with self.assertRaisesRegex(ValueError, "language the home lacks"):
+            prepare_documents(readings["units"][0], readings)
+
+    def test_a_caller_may_decide_the_guard_but_no_other_feature(self):
+        from opensiddur.importer.heidenheim_1965.realizations import (
+            validate_occurrences,
+        )
+
+        readings = guarded()
+        caller = readings["units"][1]
+        caller["wording_selection"] = [
+            {"type": "opensiddur:variant", "features": {GUARD: True}}
+        ]
+        validate_occurrences(readings)
+        caller["wording_selection"][0]["features"][GUARD + "_other"] = True
+        with self.assertRaisesRegex(ValueError, "unused or nonboolean"):
+            validate_occurrences(readings)
+
+
+class LanguageConditionWithOverlaysTest(unittest.TestCase):
+    """The guard joins a host's printed wording, as Barukh Shem's does."""
+
+    A = "urn:x-opensiddur:condition:prayer:example/first_printing"
+    B = "urn:x-opensiddur:condition:prayer:example/second_printing"
+
+    def readings(self):
+        readings = guarded()
+        text = readings["units"][0]["languages"]["en"][0]["fragments"][0]["text"]
+        readings["wording_variants"] = [
+            {
+                "id": "printings",
+                "host": "old",
+                "lang": "en",
+                "identity": P + "/part",
+                "printed": text,
+                "readings": [
+                    {"text": text, "corresp": self.A},
+                    {"text": "Thou hast created it.", "corresp": self.B},
+                ],
+            }
+        ]
+        return readings
+
+    def test_the_context_declares_its_printing_and_the_guard(self):
+        context, _ = prepare_documents(self.readings()["units"][0], self.readings())
+        [selection] = context["wording_selection"]
+        self.assertEqual(
+            selection["features"], {self.A: True, self.B: False, GUARD: True}
+        )
+
+    def test_a_guard_cannot_also_be_a_wording_option(self):
+        readings = self.readings()
+        readings["units"][0]["canonical_home"]["language_conditions"]["en"][0][
+            "features"
+        ] = {self.A: True}
+        with self.assertRaisesRegex(ValueError, "also a wording option"):
+            prepare_documents(readings["units"][0], readings)
+
+    def test_a_caller_of_guarded_words_must_decide_the_guard(self):
+        from opensiddur.importer.heidenheim_1965.realizations import (
+            validate_occurrences,
+        )
+
+        readings = self.readings()
+        readings["units"][1]["wording_selection"] = [
+            {"type": "opensiddur:variant", "features": {self.A: True, self.B: False}}
+        ]
+        with self.assertRaisesRegex(ValueError, "must decide"):
+            validate_occurrences(readings)
+        readings["units"][1]["wording_selection"][0]["features"][GUARD] = True
+        validate_occurrences(readings)
+
+
+def etree_text(node):
+    from lxml import etree
+
+    return etree.tostring(node, encoding="unicode")
+
+
+class AgreeingPrintingsTest(unittest.TestCase):
+    """Wording options exist only where the printings' words differ."""
+
+    def variants(self, *texts):
+        r, _ = fixture()
+        r["wording_variants"] = [
+            dict(
+                id="word",
+                host="old",
+                lang="en",
+                identity=P + "/part",
+                printed="has",
+                readings=[
+                    dict(
+                        text=text,
+                        corresp=f"urn:x-opensiddur:condition:prayer:example/p{i}",
+                    )
+                    for i, text in enumerate(texts)
+                ],
+            )
+        ]
+        return r
+
+    def test_options_with_the_same_words_are_rejected(self):
+        for texts in [
+            ("has", "has"),
+            ("has", "hath", "has"),
+            ("has", "hath", "hath"),
+            # Canonically equivalent: the same words in another mark order.
+            ("has", "hat\u00e9", "hate\u0301"),
+        ]:
+            with self.subTest(texts=texts):
+                r = self.variants(*texts)
+                with self.assertRaisesRegex(ValueError, "must differ in their words"):
+                    prepare_unit(r["units"][0], r)
+
+    def test_words_compare_under_canonical_equivalence(self):
+        # Dagesh before qamats and qamats before dagesh are the same word.
+        self.assertEqual(
+            same_words("\u05d1\u05bc\u05b8 x"), same_words("\u05d1\u05b8\u05bc  x")
+        )
+        self.assertNotEqual(same_words("\u05d1\u05b8"), same_words("\u05d1\u05b7"))
+
+    def test_options_that_differ_are_kept(self):
+        r = self.variants("has", "hath")
+        unit = prepare_unit(r["units"][0], r)
+        self.assertEqual(
+            [
+                v["text"]
+                for v in unit["languages"]["en"][0]["fragments"][0]["alternatives"][0][
+                    "readings"
+                ]
+            ],
+            ["has", "hath"],
+        )

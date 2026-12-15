@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    NonNegativeInt,
     ValidationInfo,
     field_validator,
     model_validator,
@@ -213,6 +214,31 @@ class ElectronicSettings(BaseModel):
         return "off" if v is False else v
 
 
+class TypstSettings(BaseModel):
+    """What only the Typst engine reads."""
+
+    model_config = ConfigDict(extra="forbid")
+    #: How many blocks (headings, paragraphs, parallel rows) Typst sets in one run. A long
+    #: book is set in windows cut where a block starts a page, and the windows joined, so
+    #: that no one run holds the whole book in memory; 0 sets the book in one run. When no
+    #: clean cut is found, the book is set in one run instead.
+    window: NonNegativeInt = 800
+
+
+class PrintSettings(BaseModel):
+    """How the printed book (the PDF) is made.
+
+    Read only by the PDF stage, as `electronic` is read only by the electronic book.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    #: Which typesetter makes the PDF: `latex`, LuaLaTeX with reledmac and reledpar; or
+    #: `typst`, a second backend, for now a backup; it honours the same typography settings,
+    #: though its pages are not LuaLaTeX's page for page.
+    engine: Literal["latex", "typst"] = "latex"
+    typst: TypstSettings = Field(default_factory=TypstSettings)
+
+
 #: `logo` names the Open Siddur Project's logo, which the exporter carries with it.
 DEFAULT_LOGO = "default"
 
@@ -356,6 +382,7 @@ class SettingsYaml(BaseModel):
         default_factory=dict
     )
     electronic: ElectronicSettings = Field(default_factory=ElectronicSettings)
+    print: PrintSettings = Field(default_factory=PrintSettings)
     distribution: DistributionSettings = Field(default_factory=DistributionSettings)
     # The forms a release builds this book in: `html`, the electronic book, and `pdf`, the
     # printed one. A book read only on a device, its day chosen there, lists just `html`.

@@ -31,9 +31,9 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN
-from .assembly import without_owned
+from .assembly import place_nodes, without_owned
 from .build import opening_document
-from .modules import EXCERPT_EDITION, load_readings
+from .modules import EXCERPT_EDITION, load_readings, placed
 
 EXPANDED = "machzor_expanded-opensiddur-he"
 EXPANDED_URN = (
@@ -72,12 +72,23 @@ def is_verse_range(unit):
 
 
 def sequence_units(source):
-    """The units the sequence transcludes: readings.json's excerpt witnesses, by stem."""
+    """The units the sequence transcludes, by stem: readings.json's excerpt
+    witnesses, and its in-place occurrences, each with the content it places in
+    each language (``placed``)."""
     readings = load_readings(source)
     excerpts = set(readings.get("module_conventions", {}).get("excerpt_witness", []))
-    return {
-        unit["stem"]: unit for unit in readings["units"] if unit["stem"] in excerpts
-    }
+    units = {}
+    for unit in readings["units"]:
+        if unit.get("in_place"):
+            units[unit["stem"]] = dict(
+                unit,
+                placed={
+                    lang: placed(unit, readings, lang) for lang in unit["languages"]
+                },
+            )
+        elif unit["stem"] in excerpts:
+            units[unit["stem"]] = unit
+    return units
 
 
 def settings(parent, expressions):
@@ -168,6 +179,10 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
                         "target": verses[0]["corresp"],
                         "targetEnd": verses[-1]["corresp"],
                     }
+            elif unit.get("in_place"):
+                # A printing of other texts, with no module of its own.
+                place_nodes(parent, [copy.deepcopy(n) for n in unit["placed"][lang]])
+                continue
             else:
                 suffix = "@" + PROJECTS[lang]
                 attributes = {"target": unit["urn"] + suffix}

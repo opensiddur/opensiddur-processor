@@ -52,6 +52,10 @@ jobs:
     - name: Node version
       run: node --version
 
+    # The Typst PDF engine's build test runs the typst command and pdftotext.
+    - name: Install Typst
+      run: sudo bash opensiddur/exporter/typst/install-typst.sh
+
     # OPENSIDDUR_REQUIRE_JS makes a missing Node fail those tests instead of skipping them.
     - name: Run tests with coverage
       env:

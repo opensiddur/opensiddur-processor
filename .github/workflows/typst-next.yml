@@ -1,0 +1,74 @@
+name: Next Typst release
+
+# The Typst engine is pinned to one Typst release (opensiddur/exporter/typst/typst-version.txt).
+# Typst 0.x releases change its language, so before the pin moves, this runs the tests both
+# engines share on Typst's newest release. It does nothing while the pin is the newest release.
+# To move the pin: run this by hand, and when it passes, change typst-version.txt in a PR.
+
+on:
+  schedule:
+    - cron: '23 9 * * 1'   # Mondays, 09:23 UTC
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Typst version to test (default: the newest release)
+        required: false
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  typst-next:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Choose the Typst release
+      id: release
+      env:
+        WANTED: ${{ github.event.inputs.version || 'latest' }}
+      run: |
+        version="$WANTED"
+        if [ "$version" = latest ]; then
+          version="$(curl -fsSI https://github.com/typst/typst/releases/latest \
+            | tr -d '\r' | sed -n 's|^[Ll]ocation: .*/tag/v\{0,1\}\(.*\)$|\1|p')"
+        fi
+        pinned="$(tr -d '[:space:]' < opensiddur/exporter/typst/typst-version.txt)"
+        echo "pinned $pinned, testing $version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if [ "$version" = "$pinned" ] && [ "$WANTED" = latest ]; then
+          echo "The pin is Typst's newest release; nothing to test." >> "$GITHUB_STEP_SUMMARY"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Install Typst
+      if: steps.release.outputs.skip != 'true'
+      env:
+        TYPST_VERSION: ${{ steps.release.outputs.version }}
+      run: sudo -E bash opensiddur/exporter/typst/install-typst.sh
+
+    - name: Set up Python
+      if: steps.release.outputs.skip != 'true'
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.13'
+
+    - name: Install uv
+      if: steps.release.outputs.skip != 'true'
+      uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+
+    - name: Install dependencies
+      if: steps.release.outputs.skip != 'true'
+      run: uv sync --all-groups
+
+    # The tests both engines share, and the Typst engine's own. LuaLaTeX is not installed,
+    # so only the Typst half of each shared test runs.
+    - name: Run the engine tests
+      if: steps.release.outputs.skip != 'true'
+      run: |
+        uv run python -m unittest -v \
+          $(cd opensiddur/tests && ls exporter/test_engine_*.py exporter/test_typst_engine.py \
+            | sed 's|/|.|; s|\.py$||; s|^|opensiddur.tests.|')

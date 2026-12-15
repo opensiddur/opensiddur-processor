@@ -1409,5 +1409,63 @@ class WitnessProviderTests(unittest.TestCase):
             self.build([self.witness("first", "a", lang="en")], committed)
 
 
+class ResolvesElsewhereTests(unittest.TestCase):
+    """An expanded file's unbound call resolves to another volume when every
+    book compiling it lists no day-two project and lists one that publishes it."""
+
+    TARGET = "urn:x-opensiddur:text:prayer:invented"
+
+    def project(self, priorities, *, publisher="day-one-he", file_name="index.xml"):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        projects = base / "project"
+        (projects / publisher).mkdir(parents=True)
+        (projects / publisher / "text.xml").write_text(
+            f'<TEI><div corresp="{self.TARGET}"/></TEI>', encoding="utf-8"
+        )
+        settings = base / "settings" / modules.EXPANDED
+        settings.mkdir(parents=True)
+        (settings / "book.yaml").write_text(
+            json.dumps(
+                {
+                    "book": {"project": modules.EXPANDED, "file_name": file_name},
+                    "priority": {"transclusion": priorities},
+                }
+            ),
+            encoding="utf-8",
+        )
+        return projects / modules.EXPANDED / "index.xml", projects
+
+    def test_a_book_of_other_volumes_that_publish_it_resolves_elsewhere(self):
+        path, projects = self.project([modules.EXPANDED, "day-one-he"])
+        self.assertTrue(modules.resolves_elsewhere(path, self.TARGET, projects))
+
+    def test_a_book_listing_this_volume_does_not(self):
+        path, projects = self.project(["day-one-he", PROJECTS["he"]])
+        self.assertFalse(modules.resolves_elsewhere(path, self.TARGET, projects))
+
+    def test_a_book_whose_projects_do_not_publish_it_does_not(self):
+        path, projects = self.project(["day-one-he"], publisher="unlisted-he")
+        self.assertFalse(modules.resolves_elsewhere(path, self.TARGET, projects))
+
+    def test_one_book_listing_this_volume_is_enough_to_count(self):
+        path, projects = self.project([modules.EXPANDED, "day-one-he"])
+        (projects.parent / "settings" / modules.EXPANDED / "second.yaml").write_text(
+            json.dumps(
+                {
+                    "book": {"project": modules.EXPANDED, "file_name": "index.xml"},
+                    "priority": {"transclusion": [PROJECTS["he"], "day-one-he"]},
+                }
+            ),
+            encoding="utf-8",
+        )
+        self.assertFalse(modules.resolves_elsewhere(path, self.TARGET, projects))
+
+    def test_a_file_no_book_compiles_does_not(self):
+        path, projects = self.project(["day-one-he"], file_name="other.xml")
+        self.assertFalse(modules.resolves_elsewhere(path, self.TARGET, projects))
+
+
 if __name__ == "__main__":
     unittest.main()
