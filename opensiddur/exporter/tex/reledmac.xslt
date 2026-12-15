@@ -2826,9 +2826,9 @@ end
          verse milestone that carries no number, or another such break. Anything else
          after it, a note mark included, keeps it, as a line of its own.
 
-         A rubric counts as an end of paragraph here because its macro breaks the line
-         itself before setting the rubric, so a break in front of it also sets an empty
-         line. -->
+         A block rubric counts as an end of paragraph because its macro breaks the line
+         itself. A run-in speaker caption does not: the preceding verse-row break must
+         survive, or two rows run together. -->
     <xsl:function name="f:drop-trailing-lbs" as="node()*">
         <xsl:param name="leaves" as="node()*"/>
         <xsl:sequence select="for $i in 1 to count($leaves)
@@ -2838,16 +2838,42 @@ end
                                      else $leaves[$i]"/>
     </xsl:function>
 
+    <!-- Classify the macro once for both emission and line-break lookahead.
+         A same-direction run-in caption prints no newline of its own. -->
+    <xsl:function name="f:instruction-command" as="xs:string">
+        <xsl:param name="note" as="element(tei:note)"/>
+        <xsl:variable name="note-lang"
+                      select="if ($note/@f:note-lang) then string($note/@f:note-lang)
+                              else string(($note/ancestor-or-self::*[@xml:lang][1])/@xml:lang)"/>
+        <xsl:variable name="text-lang"
+                      select="if ($note/@f:text-lang) then string($note/@f:text-lang)
+                              else string(($note/ancestor::*[@xml:lang][1])/@xml:lang)"/>
+        <xsl:variable name="crosses"
+                      select="f:is-rtl-lang($note-lang) ne f:is-rtl-lang($text-lang)"/>
+        <xsl:variable name="within" select="exists($note/ancestor::tei:p | $note/ancestor::tei:l)"/>
+        <xsl:sequence select="if ($note/@f:parallel-block = 'true'
+                                 or $note/parent::j:conditional[not(f:is-inline-conditional(.))]
+                                 or (not($within) and $note/descendant::tei:foreign
+                                     [f:is-rtl-lang(string(@xml:lang)) ne f:is-rtl-lang($text-lang)]))
+                              then 'OSInstructionBlock'
+                              else if (not($crosses)) then 'instructionnote'
+                              else if ($within) then 'OSInstructionLine'
+                              else 'OSInstructionBlock'"/>
+    </xsl:function>
+
     <xsl:function name="f:only-silence-follows" as="xs:boolean">
         <xsl:param name="leaves" as="node()*"/>
         <xsl:param name="from" as="xs:integer"/>
         <xsl:variable name="next" as="node()?" select="$leaves[$from]"/>
         <xsl:sequence
             select="if (empty($next)) then true()
+                    else if ($next/self::tei:note[@type = ('instruction', 'description')][@f:echoed = 'true'])
+                    then f:only-silence-follows($leaves, $from + 1)
                     else if ($next/self::f:para-break or $next/self::f:block-break
                              or $next/self::f:head or $next/self::f:list-label
                              or $next/self::tei:milestone[@rend = '****']
-                             or $next/self::tei:note[@type = ('instruction', 'description')])
+                             or $next/self::tei:note[@type = ('instruction', 'description')]
+                                [f:instruction-command(.) ne 'instructionnote'])
                     then true()
                     else if (f:is-structural-space($next) or f:renders-nothing($next)
                              or $next/self::tei:lb
@@ -4200,14 +4226,7 @@ end
                       select="not($within) and not(ancestor::tei:head) and exists($container)
                               and empty($container//text()[normalize-space(.)]
                                   [not(ancestor::tei:note or ancestor::tei:fs)])"/>
-        <xsl:variable name="command" select="if (@f:parallel-block = 'true'
-                                 or parent::j:conditional[not(f:is-inline-conditional(.))]
-                                 or (not($within) and descendant::tei:foreign
-                                     [f:is-rtl-lang(string(@xml:lang)) ne f:is-rtl-lang($text-lang)]))
-                              then 'OSInstructionBlock'
-                              else if (not($crosses)) then 'instructionnote'
-                              else if ($within) then 'OSInstructionLine'
-                              else 'OSInstructionBlock'"/>
+        <xsl:variable name="command" select="f:instruction-command(.)"/>
         <xsl:if test="$command = 'instructionnote' and (@f:needs-space = 'true'
                       or ($within and matches(string(preceding-sibling::node()[string(.) ne ''][1]), '\S$')))">
             <xsl:text>\ </xsl:text>
