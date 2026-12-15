@@ -202,6 +202,12 @@ witnesses they describe.
   single-language and parallel exports; matching compiled words and a correct
   parallel layout alone will not detect compressed verse rows in a Hebrew-only
   PDF. The text providers retain their own shared canonical part boundaries.
+- A review excerpt must retain the occurrence's enclosing declarations and
+  matching end markers. Keep its actual edition/project identity in private
+  export fixtures: an unrelated host project can select substitute instruction
+  wordings instead of preserving this edition's literal captions. Check the
+  rendered caption count and scan-link destinations, and identify the result
+  as an excerpt rather than a complete-volume export.
 - Retiring a structural reference requires an incoming-reference check against
   the complete current project corpus, not only the changed files. Bind the
   corpus inventory and the changed preimages to the review. Reject source text

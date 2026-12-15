@@ -6,7 +6,10 @@ from pathlib import Path
 
 from lxml import etree
 
-from opensiddur.importer.heidenheim_1965.factoring import factor_whole_blocks
+from opensiddur.importer.heidenheim_1965.factoring import (
+    factor_marked_spans,
+    factor_whole_blocks,
+)
 from opensiddur.importer.scan.authoring import normalized_xml
 from opensiddur.importer.util.validation import validate
 
@@ -74,7 +77,14 @@ def apply_reviewed_factors(source, project_directory, corpus_directory):
     )
     changed = {}
     for transaction in transactions:
-        outputs, _ = factor_whole_blocks(documents.items(), transaction)
+        contracts = {
+            "whole-blocks": factor_whole_blocks,
+            "marked-spans": factor_marked_spans,
+        }
+        contract = transaction.get("contract", "whole-blocks")
+        if contract not in contracts:
+            raise ValueError("Unsupported reviewed canonical factoring contract")
+        outputs, _ = contracts[contract](documents.items(), transaction)
         for path, root in outputs:
             # Bind the actual validating writer's serialized image, including
             # shared milestone, Unicode and divine-name normalization.

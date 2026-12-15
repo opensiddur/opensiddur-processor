@@ -7,6 +7,7 @@ it must never be rounded to a convenient paragraph or page boundary.
 """
 
 import hashlib
+import re
 from copy import deepcopy
 from pathlib import Path
 
@@ -104,6 +105,102 @@ def _content_follows(marker, block):
             ):
                 return True
         node = node.getparent()
+    return False
+
+
+def _check_retired_references(originals, changed, retired):
+    """Check both definitions and incoming references, including publications."""
+    for path, original in originals.items():
+        root = changed.get(path, original)
+        for node in root.iter():
+            values = list(node.attrib.values())
+            if node.tag == T + "idno" and node.get("type") == "urn":
+                values.append(node.text or "")
+            for value in values:
+                for token in value.split():
+                    # Compare real URI boundaries, not every retired identity
+                    # against every attribute in a full project corpus.
+                    if not token.startswith("urn:x-opensiddur:text:siddur:"):
+                        continue
+                    if token in retired or any(
+                        token[: boundary.start()] in retired
+                        for boundary in re.finditer(r"[/@#]", token)
+                    ):
+                        raise ValueError(
+                            "Unreviewed incoming retired reference: " + str(path)
+                        )
+
+
+def _remove_reviewed_alignment(caller, binding, source_calls):
+    """Remove a fully bound wordless row sequence, never source text scopes."""
+    selected = caller.xpath(binding["holder_xpath"], namespaces=NS)
+    if len(selected) != 1 or _digest(selected[0]) != binding["before_c14n_sha256"]:
+        raise ValueError("Documentary alignment holder differs from its preimage")
+    holder = selected[0]
+    calls = holder.xpath(".//j:transclude/@target", namespaces=NS)
+    if calls != source_calls:
+        raise ValueError("Alignment holder does not contain the reviewed calls")
+    markers = holder.xpath(".//tei:milestone", namespaces=NS)
+    if (
+        not markers
+        or [_digest(node) for node in markers] != binding["marker_c14n_sha256"]
+    ):
+        raise ValueError("Documentary alignment sequence differs from its preimage")
+    before_holder = list(caller.iter())[: list(caller.iter()).index(holder)]
+    for unit in {node.get("unit") for node in markers}:
+        prior = [
+            node
+            for node in before_holder
+            if node.tag == T + "milestone" and node.get("unit") == unit
+        ]
+        if prior and prior[-1].get("corresp") is not None:
+            raise ValueError("Alignment holder inherits an unclosed outside scope")
+        if [node for node in markers if node.get("unit") == unit][-1].get(
+            "corresp"
+        ) is not None:
+            raise ValueError("Alignment holder leaves an outside scope open")
+    retired = set()
+    for marker in markers:
+        if (
+            marker.get("unit") not in {"stanza", "prayer-part"}
+            or set(marker.attrib) - {"unit", "corresp"}
+            or len(marker)
+            or (marker.text or "").strip()
+            or (marker.tail or "").strip()
+        ):
+            raise ValueError("Alignment removal would discard meaningful markup")
+        identity = marker.get("corresp")
+        if identity is not None:
+            if not identity.startswith("urn:x-opensiddur:text:siddur:"):
+                raise ValueError("Cannot remove a shared canonical alignment boundary")
+            retired.add(identity)
+        _drop(marker)
+    return retired
+
+
+def _marked_part_has_words(marker, block):
+    """Exclude notes and controls when checking a marked part is nonempty."""
+    if (marker.tail or "").strip():
+        return True
+    for sibling in marker.itersiblings():
+        if sibling.tag == T + "milestone" and sibling.get("unit") in {
+            "prayer-part",
+            "stanza",
+        }:
+            break
+        for node in sibling.iter():
+            if any(
+                parent.tag in {T + "note", JT + "conditional", JT + "declare"}
+                for parent in (node, *node.iterancestors())
+                if parent is not block
+            ):
+                continue
+            if (node.text or "").strip():
+                return True
+            if node is not sibling and (node.tail or "").strip():
+                return True
+        if (sibling.tail or "").strip():
+            return True
     return False
 
 
@@ -502,22 +599,381 @@ def factor_whole_blocks(documents, specification):
             }
         )
     # Definitions and callers must agree across the entire supplied corpus.
-    for path, original in originals.items():
-        root = changed.get(path, original)
-        for node in root.iter():
-            values = list(node.attrib.values())
-            if node.tag == T + "idno" and node.get("type") == "urn":
-                values.append(node.text or "")
-            for value in values:
-                for token in value.split():
-                    if any(
-                        token == old
-                        or token.startswith(old + "@")
-                        or token.startswith(old + "/")
-                        or token.startswith(old + "#")
-                        for old in retired
+    _check_retired_references(originals, changed, retired)
+    return sorted(changed.items()), {"work": work, "witnesses": receipts}
+
+
+def factor_marked_spans(documents, specification):
+    """Factor reviewed whole stanzas and their already marked internal parts.
+
+    Unlike ``factor_whole_blocks``, this contract keeps continuous source
+    paragraphs intact. Every group occupies one complete p/ab/l; an internal
+    part must already start at a direct child milestone. Only explicitly bound
+    guarded captions may move to their corresponding service occurrence.
+    Full document preimages and the caller's final-image guard authenticate
+    the text; this helper never infers a new boundary from layout or words.
+    """
+    documents = list(documents)
+    originals = {Path(path): root for path, root in documents}
+    if len(originals) != len(documents):
+        raise ValueError("Duplicate factoring document path")
+    work = specification["work"]
+    _identity(work)
+    groups = specification["groups"]
+    parts = [part for group in groups for part in group["parts"]]
+    sources = [part["source"] for part in parts]
+    targets = [part["target"] for part in parts]
+    parents = [group["target"] for group in groups]
+    if not groups or len(set(sources)) != len(sources):
+        raise ValueError("Marked factoring requires distinct source parts")
+    if len(set(parents)) != len(parents) or len(set(targets)) != len(targets):
+        raise ValueError("Marked factoring requires distinct canonical parts")
+    for group in groups:
+        _identity(group["target"])
+        if not group["target"].startswith(work + "/"):
+            raise ValueError("Canonical stanza lies outside its work")
+        if len(group["parts"]) not in {1, 2}:
+            raise ValueError("Marked contract supports whole stanzas or two children")
+        for part in group["parts"]:
+            _identity(part["target"])
+            if part["target"] in set(parents) and part["target"] != group["target"]:
+                raise ValueError("A canonical child cannot duplicate another stanza")
+            if not part["source"].startswith("urn:x-opensiddur:text:siddur:"):
+                raise ValueError("Source part must be an explicit structural identity")
+            if len(group["parts"]) == 1:
+                if part["target"] != group["target"]:
+                    raise ValueError("A complete stanza must reuse its parent identity")
+            elif not part["target"].startswith(group["target"] + "/"):
+                raise ValueError("Internal part must belong to its stanza")
+    if not specification["providers"] or set(specification["providers"]) != set(
+        specification["callers"]
+    ):
+        raise ValueError("Every source language requires its reviewed caller")
+    changed, receipts = {}, []
+
+    def document(record, language):
+        path = _path(record["path"])
+        if (
+            path not in originals
+            or _digest(originals[path]) != record["before_c14n_sha256"]
+        ):
+            raise ValueError("Stale factoring document: " + str(path))
+        root = changed.setdefault(path, deepcopy(originals[path]))
+        if root.get("{http://www.w3.org/XML/1998/namespace}lang") != language:
+            raise ValueError("Factoring language differs from its reviewed binding")
+        return path, root
+
+    retired = set(sources)
+    for language, record in specification["providers"].items():
+        path, provider = document(record, language)
+        caller_path, caller = document(specification["callers"][language], language)
+        if path == caller_path or path.parent != caller_path.parent:
+            raise ValueError("Provider and service require distinct same-project files")
+        project = path.parent.name
+        caller_record = specification["callers"][language]
+        if "remove_alignment" in caller_record:
+            retired.update(
+                _remove_reviewed_alignment(
+                    caller,
+                    caller_record["remove_alignment"],
+                    [part["source"] + "@" + project for part in parts],
+                )
+            )
+        roots = provider.xpath(
+            ".//tei:body//tei:div[@corresp=$work]", namespaces=NS, work=work
+        )
+        if len(roots) != 1:
+            raise ValueError("Marked factoring requires one whole-work provider")
+        whole = roots[0]
+        whole_order = list(whole.iter())
+        existing_parts = whole.xpath(".//*[@corresp]", namespaces=NS)
+        if any(
+            node.get("corresp") in set(targets) - set(parents)
+            for node in existing_parts
+        ):
+            raise ValueError("Canonical child already has a provider")
+        if any(
+            set((node.get("corresp") or "").split()) & set(parents)
+            and (
+                node.tag != T + "milestone"
+                or node.get("unit") != "stanza"
+                or node.get("corresp") not in parents
+            )
+            for node in existing_parts
+        ):
+            raise ValueError("Canonical stanza has a competing definition")
+        for other_path, other in originals.items():
+            if other_path == path or other_path.parent != path.parent:
+                continue
+            if any(
+                set((node.get("corresp") or "").split())
+                & (set(targets) | set(parents) | {work})
+                for node in other.iter()
+            ):
+                raise ValueError("Canonical part already has another provider")
+            if any(
+                (node.text or "").split("@", 1)[0]
+                in set(targets) | set(parents) | {work}
+                for node in other.iter(T + "idno")
+                if node.get("type") == "urn"
+            ):
+                raise ValueError("Canonical work already has another publication")
+        # The sole printing wrapper is metadata, not a second provider of words.
+        old_printing = record["printing_identity"]
+        if not old_printing.startswith("urn:x-opensiddur:text:siddur:"):
+            raise ValueError("Printing identity must be explicit")
+        wrapper = whole.getparent()
+        if (
+            wrapper is None
+            or wrapper.tag != T + "div"
+            or wrapper.get("corresp") != old_printing
+        ):
+            raise ValueError("Unexpected printing wrapper")
+        publication = provider.xpath(
+            ".//tei:publicationStmt/tei:idno[@type='urn']", namespaces=NS
+        )
+        if len(publication) != 1 or publication[0].text != old_printing + "@" + project:
+            raise ValueError("Unexpected printing publication identity")
+        del wrapper.attrib["corresp"]
+        publication[0].text = work + "@" + project
+        retired.add(old_printing)
+        body = provider.find(".//" + T + "body")
+        for node in body.iter():
+            inside = node is whole or whole in node.iterancestors()
+            parent = node.getparent()
+            tail_inside = parent is whole or (
+                parent is not None and whole in parent.iterancestors()
+            )
+            if (not inside and (node.text or "").strip()) or (
+                not tail_inside and (node.tail or "").strip()
+            ):
+                raise ValueError(
+                    "Publication has source words outside the canonical work"
+                )
+        blocks = whole.xpath(".//tei:p|.//tei:ab|.//tei:l", namespaces=NS)
+        if len(blocks) != len(groups):
+            raise ValueError("Marked groups must cover every complete source block")
+        moves, calls = [], []
+        for group, block in zip(groups, blocks, strict=True):
+            group_markers = whole.xpath(
+                ".//tei:milestone[@unit='stanza'][@corresp=$target]",
+                namespaces=NS,
+                target=group["target"],
+            )
+            if len(group_markers) != 1:
+                raise ValueError("Missing or repeated canonical stanza")
+            group_marker = group_markers[0]
+            if not (
+                (group_marker.getparent() is block)
+                or (
+                    group_marker.getparent() is block.getparent()
+                    and group_marker.getnext() is block
+                )
+            ):
+                raise ValueError("Stanza marker is not adjacent to its complete block")
+            markers = block.xpath(
+                "./tei:milestone[@unit='prayer-part'][@corresp]", namespaces=NS
+            )
+            if [node.get("corresp") for node in markers] != [
+                part["source"] for part in group["parts"]
+            ]:
+                raise ValueError("Internal boundaries differ from reviewed parts")
+            for marker in markers:
+                active_groups = [
+                    node
+                    for node in whole_order[: whole_order.index(marker)]
+                    if node.tag == T + "milestone" and node.get("unit") == "stanza"
+                ]
+                if not active_groups or active_groups[-1] is not group_marker:
+                    raise ValueError("Stanza scope closes before its own part")
+            for end in block.xpath(
+                ".//tei:milestone[@unit='prayer-part' or @unit='stanza'][not(@corresp)]",
+                namespaces=NS,
+            ):
+                if whole_order.index(end) > whole_order.index(
+                    markers[0]
+                ) and _content_follows(end, block):
+                    raise ValueError("Source words follow a marked part terminator")
+            preamble = list(block)[: block.index(markers[0])]
+            if (block.text or "").strip() or any(
+                node.tag != T + "milestone"
+                or node.get("unit") != "stanza"
+                or (node.tail or "").strip()
+                for node in preamble
+            ):
+                raise ValueError("Words or context precede the first source part")
+            for marker, part in zip(markers, group["parts"], strict=True):
+                if set(marker.attrib) != {"unit", "corresp"} or len(marker):
+                    raise ValueError(
+                        "Part marker carries unreviewed identity or semantics"
+                    )
+                if not _marked_part_has_words(marker, block):
+                    raise ValueError("A canonical part cannot contain only metadata")
+                matches = caller.xpath(
+                    ".//j:transclude[@target=$target]",
+                    namespaces=NS,
+                    target=part["source"] + "@" + project,
+                )
+                if len(matches) != 1:
+                    raise ValueError("Part requires exactly one service occurrence")
+                call = matches[0]
+                if call.get("type", "external") != "external" or call.get("targetEnd"):
+                    raise ValueError("Marked parts require complete external calls")
+                if call.getparent().tag not in BLOCKS:
+                    raise ValueError("Marked caller must preserve its original row")
+                row = call.getparent()
+                allowed = {T + name for name in ("note", "pb", "milestone")} | {
+                    JT + name
+                    for name in (
+                        "conditional",
+                        "endConditional",
+                        "declare",
+                        "endDeclare",
+                    )
+                }
+                if (row.text or "").strip() or any(
+                    (node is not call and node.tag not in allowed)
+                    or (node.tail or "").strip()
+                    for node in row
+                ):
+                    raise ValueError("Caller row contains unreviewed literal words")
+                call.set("target", part["target"] + "@" + project)
+                calls.append(call)
+                expected_prefix = record.get("caption_prefixes", {}).get(part["source"])
+                next_node = marker.getnext()
+                if expected_prefix is not None:
+                    if (marker.tail or "").strip():
+                        raise ValueError("Source words precede the guarded caption")
+                    prefix = []
+                    for tag in (JT + "conditional", T + "note", JT + "endConditional"):
+                        if next_node is None or next_node.tag != tag:
+                            raise ValueError("Guarded caption prefix changed")
+                        prefix.append(next_node)
+                        next_node = next_node.getnext()
+                    if [_digest(node) for node in prefix] != expected_prefix:
+                        raise ValueError(
+                            "Guarded caption differs from its reviewed image"
+                        )
+                    if any((node.tail or "").strip() for node in prefix):
+                        raise ValueError("Caption relocation would move prayer words")
+                    if (
+                        prefix[1].get("type") != "description"
+                        or prefix[1].get("{http://www.w3.org/XML/1998/namespace}id")
+                        is not None
+                        or prefix[1].get("target") is not None
+                        or prefix[1].get("targetEnd") is not None
+                        or prefix[1].xpath(
+                            ".//tei:ref|.//tei:ptr|.//tei:anchor|.//j:transclude|.//*[@xml:id]",
+                            namespaces=NS,
+                        )
                     ):
                         raise ValueError(
-                            "Unreviewed incoming retired reference: " + str(path)
+                            "Caption relocation requires a local speaker label"
                         )
+                    conditional_id = prefix[0].get(
+                        "{http://www.w3.org/XML/1998/namespace}id"
+                    )
+                    if (
+                        not conditional_id
+                        or prefix[-1].get("target") != "#" + conditional_id
+                    ):
+                        raise ValueError("Caption guard does not close its own scope")
+                    if caller.xpath(
+                        "//*[@xml:id=$id]", namespaces=NS, id=conditional_id
+                    ):
+                        raise ValueError("Caption ID already exists in the caller")
+                    if any(
+                        "#" + conditional_id in value.split()
+                        for node in provider.iter()
+                        if node is not prefix[-1]
+                        for value in node.attrib.values()
+                    ):
+                        raise ValueError(
+                            "Moved caption has an unreviewed local reference"
+                        )
+                    moves.append((call, prefix))
+                if len(group["parts"]) == 1:
+                    _drop(marker)
+                else:
+                    marker.set("corresp", part["target"])
+            # End each child before the next whole stanza. Parent markers stay
+            # separate, so the two children never truncate their enclosing unit.
+            if len(group["parts"]) == 2:
+                for old_end in block.xpath(
+                    ".//tei:milestone[@unit='prayer-part'][not(@corresp)]",
+                    namespaces=NS,
+                ):
+                    if dict(old_end.attrib) != {"unit": "prayer-part"} or len(old_end):
+                        raise ValueError("Old part terminator has unreviewed semantics")
+                    _drop(old_end)
+                parent = block.getparent()
+                parent.insert(
+                    parent.index(block) + 1,
+                    etree.Element(T + "milestone", unit="prayer-part"),
+                )
+        for call, prefix in moves:
+            for node in prefix:
+                # Whitespace belongs to its original text position. Leave that
+                # tail there, and move the entire guarded caption's elements.
+                tail, node.tail = node.tail, None
+                previous, parent = node.getprevious(), node.getparent()
+                parent.remove(node)
+                if previous is None:
+                    parent.text = (parent.text or "") + (tail or "")
+                else:
+                    previous.tail = (previous.tail or "") + (tail or "")
+                call.addprevious(node)
+        if whole.xpath(
+            ".//j:conditional|.//j:declare|.//tei:note[@type='description' or @type='instruction']",
+            namespaces=NS,
+        ):
+            raise ValueError("Unreviewed contextual content remains in pure provider")
+        expected_caption_keys = set(record.get("caption_prefixes", {}))
+        if expected_caption_keys != {
+            part["source"]
+            for group in groups
+            for part in group["parts"]
+            if part["source"] in expected_caption_keys
+        }:
+            raise ValueError("Caption binding does not name a reviewed part")
+        unmap = record.get("unmap_quotation_contexts", [])
+        if len(unmap) != len(set(unmap)):
+            raise ValueError("Duplicate quotation-context binding")
+        for identity in unmap:
+            matches = whole.xpath(
+                ".//tei:milestone[@corresp=$identity]", namespaces=NS, identity=identity
+            )
+            if len(matches) != 1 or matches[0].get("unit") not in {"chapter", "verse"}:
+                raise ValueError("Quotation context is not one chapter/verse milestone")
+            del matches[0].attrib["corresp"]
+            retired.add(identity)
+        for binding in specification["callers"][language].get("annotation_targets", []):
+            matches = caller.xpath(
+                ".//tei:standOff/tei:note[@target=$old]",
+                namespaces=NS,
+                old=binding["before"],
+            )
+            if (
+                len(matches) != 1
+                or _digest(matches[0]) != binding["before_c14n_sha256"]
+            ):
+                raise ValueError("Annotation differs from its reviewed binding")
+            if binding["after"] not in {target + "@" + project for target in targets}:
+                raise ValueError("Annotation must retain a reviewed part attachment")
+            matches[0].set("target", binding["after"])
+        if any(
+            token.startswith("urn:x-opensiddur:text:siddur:")
+            for node in whole.iter()
+            for token in (node.get("corresp") or "").split()
+        ):
+            raise ValueError("Unmapped structural text remains in provider")
+        receipts.append(
+            {
+                "language": language,
+                "groups": len(groups),
+                "parts": len(calls),
+                "moved_captions": len(moves),
+            }
+        )
+    _check_retired_references(originals, changed, retired)
     return sorted(changed.items()), {"work": work, "witnesses": receipts}
