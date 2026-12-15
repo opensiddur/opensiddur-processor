@@ -1283,6 +1283,19 @@
       var primary = row && row.querySelector(".col-primary [data-heading-level]");
       var parallel = row && row.querySelector(".col-parallel [data-heading-level]");
       if (primary && parallel && (target === primary || target === parallel)) target = row;
+      else {
+        // A division can print its translated heading immediately after its original,
+        // without a parallel row. Keep both visible without jumping to the division's start.
+        var previous = target.previousElementSibling;
+        while (previous && previous.matches("[data-heading-level]")
+            && previous.dataset.headingLevel === target.dataset.headingLevel
+            && previous.closest("[lang]") && target.closest("[lang]")
+            && previous.closest("[lang]").lang !== target.closest("[lang]").lang
+            && previous.getClientRects().length) {
+          target = previous;
+          previous = target.previousElementSibling;
+        }
+      }
     }
     var run = ++settling, frames = 0, still = 0;
     target.scrollIntoView();

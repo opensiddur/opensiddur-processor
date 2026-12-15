@@ -135,3 +135,108 @@ class TestReaderNavigation(unittest.TestCase):
                     for key in ["nested", "body"]:
                         self.assertGreaterEqual(proof[key], proof["toolbar"] - 1, proof)
                         self.assertLess(proof[key], proof["toolbar"] + 100, proof)
+
+    def test_adjacent_bilingual_headings_keep_both_counterparts_visible(self):
+        filler = "<tei:p>Spacing words before the destination.</tei:p>" * 35
+        script = """
+<script>
+window.addEventListener('load', async function () {
+  const proof = {};
+  const wait = () => new Promise(resolve => setTimeout(resolve, 700));
+  const headings = Array.from(document.querySelectorAll('[data-heading-level]'));
+  const first = headings.find(h => h.textContent === 'First counterpart');
+  const second = headings.find(h => h.textContent === 'Second counterpart');
+  const nested = headings.find(h => h.textContent === 'Nested destination');
+  async function contents(heading) {
+    document.getElementById('os-open-contents').click();
+    const link = Array.from(document.querySelectorAll('#os-contents a')).find(a => a.getAttribute('href') === '#' + heading.id);
+    if (!link) throw new Error('Missing contents destination: ' + heading.textContent);
+    link.click(); await wait();
+  }
+  for (const heading of [first, second]) {
+    await contents(heading);
+    proof[heading.textContent] = [first, second].map(h => h.getBoundingClientRect().top);
+  }
+  await contents(nested);
+  proof.nested = nested.getBoundingClientRect().top;
+  proof.outer = first.getBoundingClientRect().top;
+  const word = Array.from(document.querySelectorAll('.seg')).find(s => s.textContent === 'Anchor words.');
+  word.id = 'word-target';
+  const link = document.createElement('a'); link.href = '#word-target'; document.body.appendChild(link); link.click(); await wait();
+  proof.word = word.getBoundingClientRect().top;
+  proof.toolbar = document.querySelector('.os-toolbar').getBoundingClientRect().bottom;
+  const pre = document.createElement('pre'); pre.id = 'navigation-proof'; pre.textContent = JSON.stringify(proof); document.body.appendChild(pre);
+});
+</script>
+"""
+        for languages in (("he", "en"), ("en", "he")):
+            with tempfile.TemporaryDirectory() as temporary:
+                base = Path(temporary)
+                (base / "proj").mkdir()
+                (base / "proj/index.xml").write_text(INDEX)
+                body = (
+                    filler
+                    + '<tei:div><tei:head xml:lang="'
+                    + languages[0]
+                    + '">First counterpart</tei:head>'
+                    + '<tei:head xml:lang="'
+                    + languages[1]
+                    + '">Second counterpart</tei:head>'
+                    + "<tei:p>Opening words.</tei:p>"
+                    + filler
+                    + "<tei:div><tei:head>Nested destination</tei:head><tei:p>Nested words.</tei:p>"
+                    + filler
+                    + "<tei:p><tei:seg>Anchor words.</tei:seg></tei:p></tei:div></tei:div>"
+                    + filler
+                )
+                source = base / "compiled.xml"
+                source.write_bytes(_compiled(body, lang=languages[0]))
+                settings = base / "settings.yaml"
+                settings.write_text(
+                    yaml.safe_dump(
+                        {
+                            "book": {"project": "proj", "file_name": "index.xml"},
+                            "distribution": {"notice": "none", "back_notice": "none"},
+                        }
+                    )
+                )
+                page = build_book(source, settings, base)
+                output = base / "book.html"
+                output.write_text(page.replace("</body>", script + "</body>"))
+                for width in (390, 1280):
+                    with self.subTest(languages=languages, width=width):
+                        result = subprocess.run(
+                            [
+                                CHROME,
+                                "--headless=new",
+                                "--no-sandbox",
+                                "--disable-gpu",
+                                "--disable-dev-shm-usage",
+                                f"--user-data-dir={base / str(width)}",
+                                f"--window-size={width},850",
+                                "--virtual-time-budget=9000",
+                                "--dump-dom",
+                                output.as_uri(),
+                            ],
+                            capture_output=True,
+                            text=True,
+                            timeout=45,
+                            check=True,
+                        )
+                        match = re.search(
+                            r'<pre id="navigation-proof">(.*?)</pre>', result.stdout
+                        )
+                        self.assertIsNotNone(match, result.stderr[-2000:])
+                        proof = json.loads(html.unescape(match[1]))
+                        for pair in ("First counterpart", "Second counterpart"):
+                            for top in proof[pair]:
+                                self.assertGreaterEqual(
+                                    top, proof["toolbar"] - 1, proof
+                                )
+                                self.assertLess(top, 750, proof)
+                        for key in ("nested", "word"):
+                            self.assertGreaterEqual(
+                                proof[key], proof["toolbar"] - 1, proof
+                            )
+                            self.assertLess(proof[key], proof["toolbar"] + 100, proof)
+                        self.assertLess(proof["outer"], 0, proof)
