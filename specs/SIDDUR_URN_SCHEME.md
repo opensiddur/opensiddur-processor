@@ -112,6 +112,15 @@ with `@project` stripped, so a translation of this book emits identical `siddur:
 under its own project id and aligns unit for unit with no further work. Adding to the
 closed lists is a change to this document, not a local decision.
 
+`python -m opensiddur.common.urn_registry --check` holds the registry to these lists: an
+occasion off the list, or a listed service spelled another way anywhere in the path
+(`maariv` for `arvit`), is an error. It also reads the projects and warns, one line per
+project, about words printed inside a `siddur:` scope, the test above applied to every
+file: a word belongs to the scope that started most recently before it, an ancestor's
+`@corresp` or a milestone's, and only headings, notes, pagination, transclusions and the
+feature structures of declarations and conditions may sit there. A test keeps the lists
+in `urn_registry.py` the same as the ones here.
+
 ## `prayer:` — shared liturgy
 
 ```

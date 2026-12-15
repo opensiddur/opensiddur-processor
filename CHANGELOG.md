@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`siddur:` URN rules are checked.** `urn_registry --check` rejects a `siddur:` occasion
+  off the closed list in `specs/SIDDUR_URN_SCHEME.md`, a listed service spelled another way
+  (`maariv` for `arvit`), and a URN filed in another namespace's registry file. It warns,
+  per project, about words printed inside a `siddur:` scope, which holds only headings,
+  pagination and transclusions.
 - **Typst as a second PDF engine.** `print.engine: typst` in a settings file (or `--engine
   typst` on the PDF stage) typesets the PDF with Typst instead of LuaLaTeX, which stays the
   default (#86). A backup backend for now: it honours every typography setting, though its
