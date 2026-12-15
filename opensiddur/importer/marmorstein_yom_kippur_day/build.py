@@ -21,7 +21,7 @@ from opensiddur.importer.scan.authoring import (
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
-from .roundtrip import stage_cli, write_documents
+from .roundtrip import OWNED_PROJECTS, stage_cli, write_documents
 
 
 def source_lines(parent, lines, indices):
@@ -134,6 +134,13 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     source = args.source_root / BOOK
+    if (
+        source
+        / "batches/neilah_close_evening_appendices_s660_s703/encoding_recipe.json"
+    ).exists() and not (
+        source / "batches/minchah_close_neilah_s602_s659/encoding_recipe.json"
+    ).exists():
+        raise ValueError("Neilah conclusion requires its preceding opening recipe")
     later = source / "batches/musaf_selichot_s430_s485"
     if (later / "encoding_recipe.json").exists():
         from .continuation import approved_recipe
@@ -161,7 +168,7 @@ def main(argv=None):
         staged = copy(args)
         staged.project_directory = Path(temporary) / "project"
         originals = {}
-        for project in PROJECTS.values():
+        for project in OWNED_PROJECTS:
             current = args.project_directory / project
             if current.exists():
                 copied = staged.project_directory / project
@@ -169,7 +176,7 @@ def main(argv=None):
                 for path in copied.glob("*.xml"):
                     originals[project, path.name] = path.read_bytes()
         original_settings = {}
-        for project in PROJECTS.values():
+        for project in OWNED_PROJECTS:
             settings = args.project_directory.parent / "settings" / project
             if settings.exists():
                 copied_settings = Path(temporary) / "settings" / project
@@ -178,14 +185,41 @@ def main(argv=None):
                     original_settings[path.relative_to(Path(temporary))] = (
                         path.read_bytes()
                     )
-        _build(staged)
+        from .continuation import private_complete_replay, reviewed_following_witnesses
+        from .neilah_close import BATCH as FINAL_BATCH
+        from .neilah_close import SERVICES as FINAL_SERVICES
+        from .neilah_close import load_recipe as load_final_recipe
+
+        with private_complete_replay():
+            _build(staged)
+        if (source / FINAL_BATCH / "encoding_recipe.json").is_file():
+            reviewed_following_witnesses(
+                load_final_recipe(source / FINAL_BATCH),
+                {
+                    phase: value
+                    for phase, value in FINAL_SERVICES.items()
+                    if phase != "neilah_close"
+                },
+                staged.project_directory,
+            )
         # Every generated file was validated in the private build. Promote only
         # after all stages succeed; preserve unrelated files in the destination.
         candidates = [
             candidate
-            for project in PROJECTS.values()
+            for project in OWNED_PROJECTS
             for candidate in (staged.project_directory / project).glob("*.xml")
         ]
+        surviving = {
+            (candidate.parent.name, candidate.name) for candidate in candidates
+        }
+        deletions = []
+        for key in originals.keys() - surviving:
+            if key[1] == "index.xml":
+                raise ValueError("Cannot remove a project index during staged build")
+            target = args.project_directory / key[0] / key[1]
+            if not target.exists() or target.read_bytes() != originals[key]:
+                raise ValueError("Project changed during staged build: " + str(target))
+            deletions.append(target)
         promotions = []
         for candidate in sorted(
             candidates, key=lambda path: (path.name == "index.xml", str(path))
@@ -224,6 +258,8 @@ def main(argv=None):
                     pending_path.replace(target)
                 finally:
                     pending_path.unlink(missing_ok=True)
+        for target in deletions:
+            target.unlink()
     return 0
 
 
@@ -396,6 +432,21 @@ def _build(args):
         from .minchah_close_neilah import main as build_minchah_close_neilah
 
         build_minchah_close_neilah(
+            [
+                "--source-root",
+                str(args.source_root),
+                "--project-directory",
+                str(args.project_directory),
+            ]
+        )
+
+    if (
+        source
+        / "batches/neilah_close_evening_appendices_s660_s703/encoding_recipe.json"
+    ).exists():
+        from .neilah_close import main as build_neilah_close
+
+        build_neilah_close(
             [
                 "--source-root",
                 str(args.source_root),

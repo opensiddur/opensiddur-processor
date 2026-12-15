@@ -4,6 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -768,7 +769,6 @@ class TestDocumentaryRecipeValidation(unittest.TestCase):
         from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
             service_document,
         )
-        from opensiddur.importer.util.validation import validate
 
         for layout in (
             {"continuous_prose": ["en"]},
@@ -793,6 +793,14 @@ class TestDocumentaryRecipeValidation(unittest.TestCase):
                         namespaces=N,
                     )
                 )
+                from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+                    service_has_content,
+                )
+
+                self.assertFalse(service_has_content(root))
+                self.assertEqual(1, len(root.findall(".//" + T + "div")))
+                from opensiddur.importer.util.validation import validate
+
                 ok, errors = validate(etree.tostring(root, encoding="unicode"))
                 self.assertTrue(ok, errors)
                 item["ranges"][0]["instructions"] = [
@@ -816,6 +824,71 @@ class TestDocumentaryRecipeValidation(unittest.TestCase):
         unit["citations"]["en"][0]["target"] += "_missing"
         with self.assertRaisesRegex(ValueError, "note targets an absent"):
             self.validate(recipe)
+
+    def test_source_note_project_suffix_is_bound_to_its_witness(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            validate_documentary_recipe,
+        )
+
+        for lang in ("he", "en"):
+            recipe = self.fixture()
+            unit = recipe["units"][0]
+            identity = unit["urn"] + "/1"
+            unit["citations"] = {lang: [{"target": identity, "text": "Variant"}]}
+            sources = self.sources(recipe)
+            note = sources[(lang, unit["stem"])].find(T + "standOff/" + T + "note")
+            note.set("targetEnd", identity)
+            validate_documentary_recipe(recipe, sources)
+            note.set("target", identity + "@" + PROJECTS[lang])
+            note.set("targetEnd", identity + "@" + PROJECTS[lang])
+            validate_documentary_recipe(recipe, sources)
+            for attribute in ("target", "targetEnd"):
+                for suffix in (
+                    PROJECTS["en" if lang == "he" else "he"],
+                    "another_project",
+                    "",
+                ):
+                    with self.subTest(lang=lang, attribute=attribute, suffix=suffix):
+                        broken = deepcopy(sources)
+                        broken_note = broken[(lang, unit["stem"])].find(
+                            T + "standOff/" + T + "note"
+                        )
+                        broken_note.set(attribute, identity + "@" + suffix)
+                        with self.assertRaisesRegex(
+                            ValueError, "absent source identity"
+                        ):
+                            validate_documentary_recipe(recipe, broken)
+                broken = deepcopy(sources)
+                broken_note = broken[(lang, unit["stem"])].find(
+                    T + "standOff/" + T + "note"
+                )
+                broken_note.set(attribute, identity + "_missing@" + PROJECTS[lang])
+                with self.assertRaisesRegex(ValueError, "absent source identity"):
+                    validate_documentary_recipe(recipe, broken)
+
+    def test_qualified_note_cannot_target_an_identity_in_another_source_file(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            validate_documentary_recipe,
+        )
+
+        for lang in ("he", "en"):
+            recipe = self.fixture()
+            unit = recipe["units"][0]
+            other_identity = unit["urn"] + "/other_file"
+            unit["citations"] = {
+                lang: [
+                    {"target": other_identity + "@" + PROJECTS[lang], "text": "Variant"}
+                ]
+            }
+            sources = self.sources(recipe)
+            other = etree.fromstring(
+                f'<TEI xmlns="{T[1:-1]}"><text><body>'
+                f'<div corresp="{other_identity}"><p>Other words</p></div>'
+                "</body></text></TEI>"
+            )
+            sources[(lang, "other_file")] = other
+            with self.assertRaisesRegex(ValueError, "absent source identity"):
+                validate_documentary_recipe(recipe, sources)
 
     def test_validation_runs_on_the_final_corrected_source_trees(self):
         from unittest.mock import patch
@@ -1253,6 +1326,46 @@ class TestPresentationEncoding(unittest.TestCase):
                     reference.getparent().get("resp"),
                 )
 
+    def test_navigation_suffix_stays_in_optional_clause_with_its_prefix(self):
+        from opensiddur.exporter.page_references import resolve_page_references
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        target = "urn:x-opensiddur:text:prayer:synthetic"
+        instruction = {
+            "witnesses": ["en"],
+            "language": "en",
+            "text": "Continue as on page 12.",
+            "page_navigation": {
+                "phrase": "as on page 12.",
+                "prefix": "as on page ",
+                "suffix": ".",
+                "target": target,
+            },
+        }
+        for present in (True, False):
+            with self.subTest(present=present):
+                root = etree.Element(T + "div")
+                root.set(
+                    "{http://jewishliturgy.org/ns/processing}project", PROJECTS["en"]
+                )
+                source_instruction(root, instruction, "en")
+                clause = root.find(".//" + T + "seg")
+                self.assertEqual("as on page .", "".join(clause.itertext()))
+                if present:
+                    destination = etree.SubElement(root, T + "p", corresp=target)
+                    destination.text = "Destination"
+                resolve_page_references(root)
+                if present:
+                    self.assertEqual("as on page .", "".join(clause.itertext()))
+                    self.assertTrue(
+                        clause.find(T + "ref").get("target").startswith("os-page-")
+                    )
+                else:
+                    self.assertFalse(root.findall(".//" + T + "seg"))
+                    self.assertEqual("Continue ", "".join(root.itertext()))
+
     def test_navigation_preserves_foreign_titles_on_each_side(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
             source_instruction,
@@ -1604,6 +1717,192 @@ class TestPresentationEncoding(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, message),
             ):
                 separate_conditional_words(root, identities)
+
+
+class TestMultipleSourceReferences(unittest.TestCase):
+    def test_hebrew_link_caption_inside_english_rubric_retains_direction(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+        from opensiddur.tests.exporter.test_reledmac_xslt import _transform
+
+        instruction = {
+            "text": "Read שלום.",
+            "language": "en",
+            "witnesses": ["en"],
+            "references": [
+                {
+                    "text": "שלום",
+                    "target": "urn:x-opensiddur:text:prayer:synthetic",
+                    "language": "he",
+                }
+            ],
+        }
+        parent = etree.Element(T + "div")
+        source_instruction(parent, instruction, "en")
+        foreign = parent.find(".//" + T + "ref/" + T + "foreign")
+        self.assertEqual(
+            "he", foreign.get("{http://www.w3.org/XML/1998/namespace}lang")
+        )
+        self.assertEqual("שלום", "".join(foreign.itertext()))
+        self.assertEqual("Read שלום.", "".join(parent.itertext()))
+        tex = _transform(etree.tostring(parent, encoding="unicode"))
+        self.assertIn(r"\texthebrew", tex)
+        for value in ("bad", "", None, ["he"]):
+            instruction["references"][0]["language"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                source_instruction(etree.Element(T + "div"), instruction, "en")
+
+    def test_one_literal_note_retains_punctuation_and_three_ordered_links(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        original = {
+            "text": "Kaddish, Aleinu; Yatom.",
+            "language": "en",
+            "witnesses": ["he", "en"],
+            "facs": "https://archive.example/scan",
+            "resp": "urn:x-opensiddur:contributor:opensiddur.org/codex",
+            "references": [
+                {
+                    "text": "Kaddish",
+                    "target": "urn:x-opensiddur:text:prayer:kaddish/shalem",
+                },
+                {
+                    "text": "Aleinu",
+                    "target": "urn:x-opensiddur:text:siddur:chol/shacharit/conclusion/aleinu",
+                },
+                {
+                    "text": "Yatom",
+                    "target": "urn:x-opensiddur:text:prayer:kaddish/yatom@explicit-edition",
+                },
+            ],
+        }
+        before = deepcopy(original)
+        for language in ("he", "en"):
+            with self.subTest(language=language):
+                parent = etree.Element(T + "div")
+                source_instruction(parent, original, language)
+                restored = etree.fromstring(etree.tostring(parent))
+                self.assertEqual(len(restored), 1)
+                self.assertEqual("".join(restored.itertext()), original["text"])
+                note = restored.find(T + "note")
+                self.assertEqual(note.get("facs"), original["facs"])
+                self.assertEqual(note.get("resp"), original["resp"])
+                self.assertEqual(
+                    [r.text for r in note.findall(T + "ref")],
+                    ["Kaddish", "Aleinu", "Yatom"],
+                )
+                self.assertEqual(
+                    [r.get("target") for r in note.findall(T + "ref")],
+                    [
+                        original["references"][0]["target"] + "@" + PROJECTS[language],
+                        original["references"][1]["target"] + "@" + PROJECTS[language],
+                        original["references"][2]["target"],
+                    ],
+                )
+        self.assertEqual(original, before)
+
+    def test_valid_link_fragments_follow_project_and_malformed_destinations_fail(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        urn = "urn:x-opensiddur:text:prayer:kaddish/shalem"
+        for target, expected in (
+            (urn + "#place", urn + "@" + PROJECTS["en"] + "#place"),
+            (urn + "@explicit-edition#place", urn + "@explicit-edition#place"),
+            ("HTTPS://example.org/scan#place", "HTTPS://example.org/scan#place"),
+        ):
+            with self.subTest(target=target):
+                parent = etree.Element(T + "div")
+                source_instruction(
+                    parent,
+                    {
+                        "text": "printed",
+                        "language": "en",
+                        "witnesses": ["en"],
+                        "references": [{"text": "printed", "target": target}],
+                    },
+                    "en",
+                )
+                self.assertEqual(
+                    parent.find(T + "note/" + T + "ref").get("target"), expected
+                )
+        for target in (
+            "urn:x-opensiddur:text:",
+            "urn:x-opensiddur:text:prayer:",
+            "urn:x-opensiddur:text::word",
+            "urn:x-opensiddur:instruction:role/reader",
+            "urn:x-opensiddur:text:prayer:one//two",
+            "urn:x-opensiddur:text:prayer:Uppercase",
+            urn + "#",
+            urn + "@",
+            urn + "#bad#fragment",
+            "https://",
+            "https:///missing-host",
+            "https://example.org:bad",
+            "https://exa mple.org",
+        ):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                source_instruction(
+                    etree.Element(T + "div"),
+                    {
+                        "text": "printed",
+                        "language": "en",
+                        "witnesses": ["en"],
+                        "references": [{"text": "printed", "target": target}],
+                    },
+                    "en",
+                )
+
+    def test_invalid_overlapping_reordered_or_mixed_interpretations_fail(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            source_instruction,
+        )
+
+        base = {
+            "text": "first, second.",
+            "language": "en",
+            "witnesses": ["en"],
+            "references": [
+                {"text": "first", "target": "urn:x-opensiddur:text:prayer:synthetic"},
+                {"text": "second", "target": "https://example.org/second"},
+            ],
+        }
+        invalids = []
+        for refs in (
+            [],
+            "first",
+            [None],
+            [{"text": "missing", "target": "urn:x-opensiddur:text:prayer:synthetic"}],
+            list(reversed(base["references"])),
+            [base["references"][0], base["references"][0]],
+            [
+                {"text": "first, second", "target": "https://example.org"},
+                base["references"][1],
+            ],
+            [{"text": "first", "target": "javascript:bad"}],
+            [{"text": "first", "target": "https://example.org", "extra": True}],
+        ):
+            item = deepcopy(base)
+            item["references"] = refs
+            invalids.append(item)
+        for key in (
+            "reference",
+            "reference_occurrence",
+            "page_navigation",
+            "source_pages",
+            "language_spans",
+            "abbreviations",
+            "numbers",
+            "uncertain_characters",
+        ):
+            invalids.append({**deepcopy(base), key: []})
+        for item in invalids:
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                source_instruction(etree.Element(T + "div"), item, "en")
 
 
 class TestBatchIsolation(unittest.TestCase):

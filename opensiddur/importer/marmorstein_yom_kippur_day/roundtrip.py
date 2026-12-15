@@ -22,7 +22,9 @@ from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import write_documents as write_xml
 
-from . import BOOK, PROJECTS
+from . import BOOK, EXPANDED, PROJECTS
+
+OWNED_PROJECTS = (*PROJECTS.values(), EXPANDED)
 
 _owned = ContextVar("daytime_roundtrip_owned_files", default=None)
 _owned_settings = ContextVar("daytime_roundtrip_owned_settings", default=None)
@@ -31,10 +33,21 @@ _owned_settings = ContextVar("daytime_roundtrip_owned_settings", default=None)
 def write_documents(documents, **kwargs):
     """Use the shared validating writer and remember pipeline-owned paths."""
     documents = list(documents)
+    obsolete = list(kwargs.get("obsolete_paths", ()))
+    for path in obsolete:
+        if (
+            not isinstance(path, Path)
+            or path.parent.name not in OWNED_PROJECTS
+            or path.suffix != ".xml"
+            or path.name == "index.xml"
+        ):
+            raise ValueError("Daytime obsolete path is not an owned non-index XML file")
+    if "obsolete_paths" in kwargs:
+        kwargs["obsolete_paths"] = obsolete
     owned = _owned.get()
     if owned is not None:
         for path, _ in documents:
-            if path.parent.name not in PROJECTS.values():
+            if path.parent.name not in OWNED_PROJECTS:
                 raise ValueError("Daytime writer received an unrelated project")
             owned.add(Path(path.parent.name) / path.name)
     return write_xml(documents, **kwargs)
@@ -42,10 +55,7 @@ def write_documents(documents, **kwargs):
 
 def write_settings(path, text):
     """Record an explicitly generated settings file, not every copied input."""
-    if (
-        path.parent.name not in PROJECTS.values()
-        or path.parent.parent.name != "settings"
-    ):
+    if path.parent.name not in OWNED_PROJECTS or path.parent.parent.name != "settings":
         raise ValueError("Daytime settings writer received an unrelated path")
     owned = _owned_settings.get()
     if owned is not None:
@@ -61,13 +71,17 @@ def check_pipeline(args, *, label):
     with tempfile.TemporaryDirectory(prefix="daytime-roundtrip-") as temporary:
         base = Path(temporary)
         project_directory = base / "project"
-        for project in PROJECTS.values():
+        for project in OWNED_PROJECTS:
             current = args.project_directory / project
             if current.exists():
                 shutil.copytree(current, project_directory / project)
             settings = args.project_directory.parent / "settings" / project
             if settings.exists():
                 shutil.copytree(settings, base / "settings" / project)
+        copied_xml = {
+            path.relative_to(project_directory)
+            for path in project_directory.rglob("*.xml")
+        }
         owned = set()
         generated_settings = set()
         token = _owned.set(owned)
@@ -96,6 +110,7 @@ def check_pipeline(args, *, label):
                 etree.parse(str(project_directory / path)).getroot(),
             )
             for path in sorted(owned)
+            if (project_directory / path).exists()
         ]
         files = [
             (
@@ -104,8 +119,17 @@ def check_pipeline(args, *, label):
             )
             for path in sorted(generated_settings)
         ]
+        obsolete = [
+            args.project_directory / path
+            for path in sorted(copied_xml)
+            if not (project_directory / path).exists()
+        ]
         counts = roundtrip.check(
-            documents, base=args.project_directory, files=files, show_diff=args.diff
+            documents,
+            base=args.project_directory,
+            files=files,
+            obsolete=obsolete,
+            show_diff=args.diff,
         )
         return roundtrip.exit_status(counts, label + " (consolidated recipe replay)")
 

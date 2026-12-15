@@ -1,6 +1,7 @@
 """Render the reviewed Shacharit conclusion and Torah-service source recipe."""
 
 import hashlib
+import re
 import unicodedata
 from copy import deepcopy
 
@@ -9,14 +10,19 @@ from lxml import etree
 from opensiddur.importer.heidenheim_1965.units import (
     words,
 )
-from opensiddur.importer.marmorstein_yom_kippur_day import IDENTIFIER, PROJECTS
+from opensiddur.importer.marmorstein_yom_kippur_day import (
+    IDENTIFIER,
+    PROJECTS,
+    ROOT_URN,
+)
+from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+    _service_document as base_service,
+)
 from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
     condition_runs,
     conditional_scope_prefix,
+    prune_empty_service_divisions,
     source_instruction,
-)
-from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
-    service_document as base_service,
 )
 from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
     source_witness as base_source,
@@ -122,25 +128,84 @@ def structured_fragment(parent, text, events, lang, prefix):
                 )
             elif e["kind"] == "quote":
                 target = e["source_reference"]
-                q = element(destination, "seg", type="quotation", source=target)
-                element(
-                    q,
-                    "milestone",
-                    unit="chapter",
-                    corresp=e["chapter_corresp"],
-                    source=(
-                        "urn:x-opensiddur:text:bible:"
-                        + "/".join(target.split(":bible:", 1)[1].split("/")[:2])
-                        if ":bible:" in target
-                        else target.rsplit("/", 1)[0]
-                    ),
+                correspondence = e["source_reference_corresp"]
+                # As with the shared exact-unit quotation contract, a literal
+                # half supplies context for its chapter/verse, never a provider
+                # for words which the edition does not print here.
+                exact_half = bool(
+                    re.fullmatch(
+                        r"urn:x-opensiddur:text:bible:[a-z0-9_]+/[1-9][0-9]*/[1-9][0-9]*",
+                        target,
+                    )
+                    and correspondence in (target + "/a", target + "/b")
                 )
-                element(
-                    q, "milestone", unit="verse", corresp=e["source_reference_corresp"]
+                if exact_half:
+                    chapter_context = e.get("chapter_corresp")
+                    if (
+                        not isinstance(chapter_context, str)
+                        or re.fullmatch(
+                            re.escape(ROOT_URN) + r"/(?:[a-z0-9_]+/)+chapter",
+                            chapter_context,
+                        )
+                        is None
+                    ):
+                        raise ValueError(
+                            "An exact half requires a safe local chapter context"
+                        )
+                    verse_context = chapter_context.rsplit("/", 1)[0] + "/verse"
+                q = element(
+                    destination,
+                    "seg",
+                    type="quotation",
+                    source=correspondence if exact_half else target,
                 )
+                if exact_half:
+                    element(
+                        q,
+                        "milestone",
+                        unit="chapter",
+                        corresp=chapter_context,
+                        source=target.rsplit("/", 1)[0],
+                    )
+                    element(
+                        q,
+                        "milestone",
+                        unit="verse",
+                        corresp=verse_context,
+                        source=target,
+                    )
+                    # Required semantic discriminator, not a printed numeral.
+                    element(
+                        q,
+                        "milestone",
+                        unit="half-verse",
+                        n=correspondence[-1],
+                        corresp=correspondence,
+                    )
+                else:
+                    element(
+                        q,
+                        "milestone",
+                        unit="chapter",
+                        corresp=e["chapter_corresp"],
+                        source=(
+                            "urn:x-opensiddur:text:bible:"
+                            + "/".join(target.split(":bible:", 1)[1].split("/")[:2])
+                            if ":bible:" in target
+                            else target.rsplit("/", 1)[0]
+                        ),
+                    )
+                    element(
+                        q,
+                        "milestone",
+                        unit="verse",
+                        corresp=e["source_reference_corresp"],
+                    )
                 if e.get("source_page"):
                     element(q, "pb", **e["source_page"])
                 render(q, lo, hi, nested)
+                if exact_half:
+                    element(q, "milestone", unit="half-verse")
                 element(q, "milestone", unit="verse")
                 element(q, "milestone", unit="chapter")
             else:
@@ -615,7 +680,7 @@ def service_document(recipe, lang, *, service_urn=SERVICE_URN):
             call.tail = (call.tail or "") + (segment.tail or "")
             parent.insert(index, call)
             parent.remove(segment)
-    return root
+    return prune_empty_service_divisions(root)
 
 
 def amend_documents(documents, recipe, project_directory):

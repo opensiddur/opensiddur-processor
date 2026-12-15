@@ -56,7 +56,14 @@ def main(argv=None):
     batch = args.source_root / BOOK / BATCH
     recipe = load_recipe(batch)
     from .minchah_repetition import preserve_repetition
+    from .neilah_close import ROOT_SERVICES, installed_root_witnesses
 
+    witnesses = installed_root_witnesses(args.source_root, args.project_directory)
+    following = (ROOT_URN + "/neilah",)
+    if witnesses:
+        following += ROOT_SERVICES
+
+    obsolete = []
     documents = documentary_grouped_documents(
         recipe,
         batch,
@@ -68,10 +75,12 @@ def main(argv=None):
         },
         source_root=args.source_root,
         preserve_services={"minchah": preserve_repetition},
-        following_services={"minchah": (ROOT_URN + "/neilah",)},
+        following_services={"minchah": following},
+        following_witnesses=witnesses,
+        obsolete_paths=obsolete,
         label="Musaf/Minchah",
     )
-    for path in write_documents(documents, validator=validate):
+    for path in write_documents(documents, validator=validate, obsolete_paths=obsolete):
         print(path)
     return 0
 

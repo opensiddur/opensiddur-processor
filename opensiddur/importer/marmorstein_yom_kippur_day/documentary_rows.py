@@ -4,6 +4,7 @@ The pure works remain the reusable sources. These structural renditions retain
 verified words and source semantics, adding only local roles and navigation.
 """
 
+import re
 from copy import deepcopy
 
 from lxml import etree
@@ -791,6 +792,7 @@ def documentary_rows(recipe, sources, project_directory, *, service_urn):
             # No canonical or pure-source occurrence in a structural view is a
             # second provider. Biblical reference contexts stay language-local.
             verse_contexts = {}
+            verse_sources = {}
             reference_contexts = {}
             for number, node in enumerate(root.xpath("//*[@corresp]")):
                 if node.tag == T + "milestone" and node.get("unit") in {
@@ -803,16 +805,103 @@ def documentary_rows(recipe, sources, project_directory, *, service_urn):
                     replacement = context + "/" + lang + "/quotation_" + str(number)
                     if node.get("unit") == "verse":
                         verse_contexts[original] = replacement
+                        verse_sources[replacement] = node.get("source")
                     elif node.get("unit") == "half-verse":
                         parent = original.rsplit("/", 1)[0]
-                        if parent not in verse_contexts or node.get("n") not in {
-                            "a",
-                            "b",
-                        }:
+                        half_label = (
+                            node.get("n")
+                            if node.get("n") is not None
+                            else original.rsplit("/", 1)[-1]
+                        )
+                        # An exact half has no canonical whole-verse provider.
+                        # Its sourced local verse opener (or a legacy anonymous
+                        # numbered opener) supplies only a documentary parent.
+                        quotes = [
+                            ancestor
+                            for ancestor in node.iterancestors()
+                            if ancestor.tag == T + "seg"
+                            and ancestor.get("type") == "quotation"
+                            and ancestor.get("source") == original
+                        ]
+                        local_parent = None
+                        if quotes and re.fullmatch(
+                            r"urn:x-opensiddur:text:bible:[a-z0-9_]+/[1-9][0-9]*/[1-9][0-9]*/[ab]",
+                            original,
+                        ):
+                            if len(quotes) != 1 or half_label != original[-1]:
+                                raise ValueError(
+                                    "An exact documentary half requires one matching quotation"
+                                )
+                            quote = quotes[0]
+                            preceding = list(quote.iter())
+                            preceding = preceding[: preceding.index(node)]
+                            verse_events = [
+                                marker
+                                for marker in preceding
+                                if marker.tag == T + "milestone"
+                                and marker.get("unit") == "verse"
+                                and marker.getparent() is quote
+                            ]
+                            # A historical mapping from an earlier, closed
+                            # quotation is not this half's enclosing context.
+                            if not verse_events:
+                                raise ValueError(
+                                    "An exact documentary half requires its active verse opener"
+                                )
+                            active = verse_events[-1]
+                            openers = [
+                                event
+                                for event in verse_events
+                                if event.get("corresp") is not None
+                                or event.get("n") is not None
+                            ]
+                            if len(openers) != 1 or active is not openers[0]:
+                                raise ValueError(
+                                    "An exact documentary half requires one active verse opener"
+                                )
+                            anonymous = [
+                                marker
+                                for marker in verse_events
+                                if marker.get("n") is not None
+                                and marker.get("corresp") is None
+                            ]
+                            if active.get("corresp") is None:
+                                if (
+                                    len(anonymous) != 1
+                                    or active is not anonymous[0]
+                                    or active.get("n") != parent.rsplit("/", 1)[-1]
+                                ):
+                                    raise ValueError(
+                                        "An exact documentary half requires one active anonymous verse opener"
+                                    )
+                                local_parent = replacement + "/verse"
+                                active.set("corresp", local_parent)
+                            else:
+                                local_parent = active.get("corresp")
+                                if (
+                                    anonymous
+                                    or local_parent not in verse_sources
+                                    or (
+                                        local_parent != verse_contexts.get(parent)
+                                        and verse_sources[local_parent] != parent
+                                    )
+                                    or (
+                                        active.get("n") is not None
+                                        and active.get("n") != parent.rsplit("/", 1)[-1]
+                                    )
+                                ):
+                                    raise ValueError(
+                                        "An exact documentary half requires its active qualified verse opener"
+                                    )
+                        if (
+                            local_parent is None and parent not in verse_contexts
+                        ) or half_label not in {"a", "b"}:
                             raise ValueError(
                                 "A documentary half-verse requires its enclosing verse context"
                             )
-                        replacement = verse_contexts[parent] + "/" + node.get("n")
+                        replacement = (
+                            (local_parent or verse_contexts[parent]) + "/" + half_label
+                        )
                     reference_contexts.setdefault(original, []).append(replacement)
                     node.set("corresp", replacement)
                 elif node.get("corresp", "").startswith("urn:x-opensiddur:text:"):

@@ -224,6 +224,96 @@ class AuthoringTests(unittest.TestCase):
         self.assertEqual(result[0].tag, "{" + a.J + "}divineName")
         self.assertEqual(len(p), 0)
 
+    def test_physical_maqaf_wraps_join_without_changing_scopes_or_source(self):
+        root = etree.fromstring(
+            f'<div xmlns="{a.TEI}" xmlns:j="{a.J}"><p>'
+            '<milestone unit="verse" corresp="urn:test:one"/>'
+            'עַל־\nפְּנֵי <seg source="urn:test:quotation">כָּל־ \n  '
+            'אָרֶץ</seg><pb facs="https://example.org/page" break="no"/>'
+            "<j:divineName>יְיָ</j:divineName>"
+            '<milestone unit="verse"/></p></div>'
+        )
+        before = etree.tostring(root)
+        out = etree.fromstring(a.normalized_xml(root).encode())
+        self.assertEqual(
+            "".join(out.find("{" + a.TEI + "}p").itertext()),
+            unicodedata.normalize("NFKD", "עַל־פְּנֵי כָּל־אָרֶץיְיָ"),
+        )
+        self.assertEqual(out.xpath("//@corresp"), ["urn:test:one"])
+        self.assertEqual(out.xpath("//@source"), ["urn:test:quotation"])
+        self.assertEqual(out.xpath("//@facs"), ["https://example.org/page"])
+        self.assertEqual(out.xpath("//@break"), ["no"])
+        self.assertEqual(etree.tostring(root), before)
+        self.assertEqual(len(out.findall(".//{" + a.J + "}divineName")), 1)
+
+    def test_maqaf_context_crosses_inline_fields_but_not_notes_or_paragraphs(self):
+        root = etree.fromstring(
+            f'<div xmlns="{a.TEI}"><p><seg>כָּל־</seg><note xml:id="n">'
+            "בתוך־\nהערה</note>\n  <seg>אָרֶץ</seg></p>"
+            "<p>שורה־</p><p>\n חדשה</p></div>"
+        )
+        before = etree.tostring(root)
+        out = etree.fromstring(a.normalized_xml(root).encode())
+        paragraphs = out.findall("{" + a.TEI + "}p")
+        note = paragraphs[0].find("{" + a.TEI + "}note")
+        self.assertEqual(note.text, "בתוך־הערה")
+        self.assertEqual(note.tail or "", "")
+        self.assertEqual(note.get(a.XML + "id"), "n")
+        self.assertEqual(paragraphs[0][0].text, "כָּל־")
+        self.assertEqual(paragraphs[0][-1].text, "אָרֶץ")
+        self.assertEqual(paragraphs[2].text, "\n חדשה")
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_inline_page_marker_retains_words_without_an_inserted_gap(self):
+        root = etree.fromstring(
+            f'<div xmlns="{a.TEI}"><p><seg>עַל־</seg>'
+            '<seg><pb facs="https://example.org/2"/>\nפְּנֵי</seg></p></div>'
+        )
+        out = etree.fromstring(a.normalized_xml(root).encode())
+        paragraph = out.find("{" + a.TEI + "}p")
+        self.assertEqual("".join(paragraph.itertext()).strip(), "עַל־פְּנֵי")
+        self.assertEqual(out.xpath("//@facs"), ["https://example.org/2"])
+
+    def test_authored_inline_spaces_survive_formatter_linebreaks(self):
+        for authored_space in ("", " ", "\t"):
+            with self.subTest(authored_space=repr(authored_space)):
+                root = etree.fromstring(
+                    f'<div xmlns="{a.TEI}"><p><seg>כָּל־{authored_space}</seg>'
+                    "<seg>אָרֶץ</seg></p></div>"
+                )
+                before = etree.tostring(root)
+                out = etree.fromstring(a.normalized_xml(root).encode())
+                paragraph = out.find("{" + a.TEI + "}p")
+                self.assertEqual(
+                    "".join(paragraph.itertext()).strip(),
+                    unicodedata.normalize("NFKD", "כָּל־" + authored_space + "אָרֶץ"),
+                )
+                self.assertEqual(etree.tostring(root), before)
+
+    def test_root_tail_retains_serialized_escaping_and_terminal_newline(self):
+        root = self.parent()
+        root.text = "Alpha־\nBeta"
+        root.tail = "suffix & tail<"
+        before = etree.tostring(root, encoding="unicode", pretty_print=True)
+        self.assertEqual(
+            a.normalized_xml(root), before.replace("Alpha־\nBeta", "Alpha־Beta")
+        )
+        self.assertEqual(
+            etree.tostring(root, encoding="unicode", pretty_print=True), before
+        )
+
+    def test_reflow_keeps_authored_spaces_other_wraps_and_preservation_mode(self):
+        root = self.parent()
+        root.text = "עַל־ פְּנֵי\nהָאָרֶץ; מֵעַל־\nלָנוּ"
+        normal = etree.fromstring(a.normalized_xml(root).encode())
+        self.assertEqual(
+            normal.text, unicodedata.normalize("NFKD", "עַל־ פְּנֵי\nהָאָרֶץ; מֵעַל־לָנוּ")
+        )
+        preserved = etree.fromstring(
+            a.normalized_xml(root, normalize_unicode=False).encode()
+        )
+        self.assertEqual(preserved.text, root.text)
+
     def test_mixed_languages_preserve_punctuation_and_words(self):
         p = self.parent()
         words = "Before אֶחָד · שְׁנַיִם, after."
@@ -691,17 +781,102 @@ class AuthoringTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "same.xml"
             committed = (
-                '<?xml version="1.0" encoding="UTF-8"?>\n<root b="2"   a="1">\n'
-                "  <child>text</child>\n</root>\n"
+                f'<?xml version="1.0" encoding="UTF-8"?>\n<div xmlns="{a.TEI}" b="2"   a="1">\n'
+                "  <p>text</p>\n</div>\n"
             )
             path.write_text(committed, encoding="utf-8")
-            parent = etree.fromstring('<root a="1" b="2"><child>text</child></root>')
+            parent = etree.fromstring(
+                f'<div xmlns="{a.TEI}" a="1" b="2"><p>text</p></div>'
+            )
             a.write_documents(
                 [(path, parent)],
                 validator=Mock(return_value=(True, [])),
                 overwrite=False,
             )
             self.assertEqual(path.read_text(encoding="utf-8"), committed)
+
+    def test_equivalence_preserves_mixed_inline_word_and_punctuation_spaces(self):
+        for tag in ("p", "seg", "l", "note", "head", "title", "bibl"):
+            for inline in ("seg", "j:divineName"):
+                with self.subTest(tag=tag, inline=inline):
+                    spaced = (
+                        f'<{tag} xmlns="{a.TEI}" xmlns:j="{a.J}">'
+                        f"<{inline}>word</{inline}> <seg>:</seg></{tag}>"
+                    )
+                    joined = spaced.replace(f"</{inline}> <seg>", f"</{inline}><seg>")
+                    self.assertFalse(a._same(spaced, joined))
+                    self.assertFalse(a._same(joined, spaced))
+
+    def test_equivalence_preserves_unknown_context_and_explicit_space(self):
+        for opening in (
+            "<root>",
+            f'<div xmlns="{a.TEI}" xml:space="preserve">',
+        ):
+            closing = "</root>" if opening == "<root>" else "</div>"
+            spaced = opening + "<p>A</p> <p>B</p>" + closing
+            joined = spaced.replace("</p> <p>", "</p><p>")
+            self.assertFalse(a._same(spaced, joined))
+        for space in ("\u00a0", "\u2009"):
+            spaced = f'<div xmlns="{a.TEI}"><p>A</p>{space}<p>B</p></div>'
+            joined = spaced.replace(space, "")
+            self.assertFalse(a._same(spaced, joined))
+
+    def test_writer_applies_inline_space_changes_in_both_directions(self):
+        for tag in ("p", "seg", "l", "note", "head", "title", "bibl"):
+            for inline in ("seg", "j:divineName"):
+                for leading in (None, "Prefix "):
+                    for old_space, new_space in ((" ", None), (None, " ")):
+                        with self.subTest(
+                            tag=tag, inline=inline, leading=leading, new_space=new_space
+                        ):
+                            root = etree.fromstring(
+                                f'<{tag} xmlns="{a.TEI}" xmlns:j="{a.J}">'
+                                f"<{inline}>word</{inline}><seg>:</seg></{tag}>"
+                            )
+                            root.text = leading
+                            # A later text tail prevents formatter indentation while
+                            # keeping the first child inline: the old blank-stripping
+                            # parser wrongly discarded this earlier word separator.
+                            root[-1].tail = " suffix"
+                            root[0].tail = old_space
+                            with TemporaryDirectory() as tmp:
+                                path = Path(tmp) / "mixed.xml"
+                                path.write_text(
+                                    a.normalized_xml(root), encoding="utf-8"
+                                )
+                                root[0].tail = new_space
+                                expected = a.normalized_xml(root)
+                                a.write_documents(
+                                    [(path, root)],
+                                    validator=Mock(return_value=(True, [])),
+                                )
+                                self.assertEqual(
+                                    path.read_text(encoding="utf-8"), expected
+                                )
+                                written = etree.parse(str(path)).getroot()
+                                self.assertEqual(
+                                    written[0].tail,
+                                    new_space,
+                                )
+
+    def test_equivalence_limits_indentation_to_safe_known_containers(self):
+        compact = (
+            f'<teiHeader xmlns="{a.TEI}"><fileDesc><titleStmt>'
+            "<title>T</title><respStmt><resp>R</resp><name>N</name>"
+            "</respStmt></titleStmt></fileDesc></teiHeader>"
+        )
+        indented = etree.tostring(
+            etree.fromstring(compact), encoding="unicode", pretty_print=True
+        )
+        self.assertTrue(a._same(compact, indented))
+        mixed = f'<div xmlns="{a.TEI}"><p>A</p> <seg>B</seg></div>'
+        self.assertFalse(a._same(mixed, mixed.replace("</p> <seg>", "</p><seg>")))
+        preserved = (
+            f'<div xmlns="{a.TEI}" xml:space="preserve">'
+            '<div xml:space="default">\n <p>A</p>\n</div></div>'
+        )
+        compact_inner = preserved.replace(">\n <p>", "><p>").replace("</p>\n<", "</p><")
+        self.assertTrue(a._same(preserved, compact_inner))
 
     def test_without_overwrite_a_text_change_is_not_equivalent(self):
         with TemporaryDirectory() as tmp:

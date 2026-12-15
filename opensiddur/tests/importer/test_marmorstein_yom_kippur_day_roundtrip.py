@@ -190,6 +190,46 @@ class TestConsolidatedRoundtrip(unittest.TestCase):
                 "different settings" if present else False,
             )
 
+    def test_removed_intermediate_is_reported_obsolete_without_writing_input(self):
+        obsolete = self.target.parent / "empty_service.xml"
+        obsolete.write_text(normalized_xml(paragraph("")))
+        unrelated = self.target.parent / "unrelated.xml"
+        unrelated.write_text(normalized_xml(paragraph("Genuine English")))
+        before = {p: p.read_bytes() for p in self.projects.rglob("*.xml")}
+
+        def replay(argv):
+            self.replay(argv)
+            directory = Path(argv[argv.index("--project-directory") + 1]) / self.project
+            # Earlier stages can write an empty counterpart before a later stage
+            # discovers that it has no translated content and removes it.
+            roundtrip.write_documents(
+                [(directory / obsolete.name, paragraph(""))],
+                validator=lambda _: (True, []),
+            )
+            roundtrip.write_documents(
+                [],
+                obsolete_paths=[directory / obsolete.name],
+                validator=lambda _: (True, []),
+            )
+            return 0
+
+        with (
+            patch(
+                "opensiddur.importer.marmorstein_yom_kippur_day.build.main",
+                side_effect=replay,
+            ),
+            patch.object(
+                roundtrip.roundtrip, "check", wraps=roundtrip.roundtrip.check
+            ) as checker,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(1, roundtrip.check_pipeline(self.args, label="synthetic"))
+        self.assertEqual([obsolete], checker.call_args.kwargs["obsolete"])
+        self.assertEqual([self.target], [path for path, _ in checker.call_args.args[0]])
+        self.assertEqual(
+            before, {p: p.read_bytes() for p in self.projects.rglob("*.xml")}
+        )
+
     def test_diff_without_check_stops_before_building(self):
         with patch(
             "opensiddur.importer.marmorstein_yom_kippur_day.build.main"

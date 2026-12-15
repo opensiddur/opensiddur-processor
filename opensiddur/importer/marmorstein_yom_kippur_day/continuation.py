@@ -5,13 +5,19 @@ import hashlib
 import json
 import re
 import unicodedata
+from contextlib import contextmanager
+from contextvars import ContextVar
 from copy import deepcopy
+from dataclasses import replace
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.common.urn_registry import COMPONENT_RE, parse_urn
 from opensiddur.common.validate_names import load_spellings, respell, respell_urns
+from opensiddur.exporter.urn import split_project
 from opensiddur.importer.heidenheim_1965.units import (
     rubric_words,
     unit_urn,
@@ -247,6 +253,40 @@ def source_witness(unit, lang):
     return root
 
 
+def _source_reference_destination(target, lang):
+    """Validate a documentary link and qualify its edition before any fragment."""
+    if not isinstance(target, str) or not target or any(c.isspace() for c in target):
+        raise ValueError("Source-reference target must be one nonempty URI")
+    try:
+        url = urlsplit(target)
+        if url.scheme.lower() in ("http", "https"):
+            if not url.netloc or not url.hostname:
+                raise ValueError("Source-reference web URL requires an authority")
+            # Accessing port also rejects malformed authority port numbers.
+            _ = url.port
+            return target
+    except ValueError as error:
+        raise ValueError("Invalid source-reference web URL") from error
+    parsed = parse_urn(target)
+    if (
+        str(parsed) != target
+        or parsed.type != "text"
+        or COMPONENT_RE.fullmatch(parsed.namespace) is None
+        or not parsed.path
+        or any(COMPONENT_RE.fullmatch(part) is None for part in parsed.path)
+        or (
+            parsed.project is not None
+            and re.fullmatch(r"[a-z0-9_]+(?:-[a-z0-9_]+)*", parsed.project) is None
+        )
+        or (
+            parsed.fragment is not None
+            and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", parsed.fragment) is None
+        )
+    ):
+        raise ValueError("Source-reference target must be a well-formed text URN")
+    return str(replace(parsed, project=parsed.project or PROJECTS[lang]))
+
+
 def source_instruction(parent, instruction, lang):
     if lang not in instruction["witnesses"]:
         return
@@ -254,7 +294,78 @@ def source_instruction(parent, instruction, lang):
     note.set(XML + "lang", instruction["language"])
     if instruction.get("facs"):
         note.set("facs", instruction["facs"])
-    if navigation := instruction.get("page_navigation"):
+    if "references" in instruction:
+        if any(
+            key in instruction
+            for key in (
+                "reference",
+                "reference_occurrence",
+                "page_navigation",
+                "source_pages",
+                "abbreviations",
+                "numbers",
+                "uncertain_characters",
+                "language_spans",
+            )
+        ):
+            raise ValueError(
+                "Multiple source references cannot overlap rubric interpretations"
+            )
+        references = instruction["references"]
+        if not isinstance(references, list) or not references:
+            raise ValueError(
+                "Multiple source references require a nonempty ordered list"
+            )
+        remaining = instruction["text"]
+        selected = []
+        for reference in references:
+            if (
+                not isinstance(reference, dict)
+                or not {"text", "target"}
+                <= set(reference)
+                <= {"text", "target", "language"}
+                or not isinstance(reference["text"], str)
+                or not reference["text"]
+                or not isinstance(reference["target"], str)
+                or not reference["target"]
+                or (
+                    "language" in reference
+                    and (
+                        not isinstance(reference["language"], str)
+                        or reference["language"] not in {"he", "en"}
+                    )
+                )
+                or remaining.count(reference["text"]) != 1
+            ):
+                raise ValueError(
+                    "Source-reference span must occur exactly once in order"
+                )
+            before, _, remaining = remaining.partition(reference["text"])
+            target = _source_reference_destination(reference["target"], lang)
+            selected.append(
+                (
+                    before,
+                    reference["text"],
+                    target,
+                    reference.get("language", instruction["language"]),
+                )
+            )
+        if len({reference["text"] for reference in references}) != len(references):
+            raise ValueError("Source-reference spans must be distinct")
+        for name in ("resp", "corresp"):
+            if instruction.get(name):
+                note.set(name, instruction[name])
+        for before, printed, target, language in selected:
+            words(note, before, instruction["language"])
+            if language == instruction["language"]:
+                element(note, "ref", printed, target=target)
+            else:
+                reference = element(note, "ref", target=target)
+                foreign = element(reference, "foreign")
+                foreign.set(XML + "lang", language)
+                words(foreign, printed, language)
+        words(note, remaining, instruction["language"])
+    elif navigation := instruction.get("page_navigation"):
         if any(
             instruction.get(key)
             for key in (
@@ -308,6 +419,7 @@ def source_instruction(parent, instruction, lang):
             type="page",
             target=navigation["target"] + "@" + PROJECTS[lang],
         )
+        words(clause, navigation.get("suffix", ""), navigation_language)
         surrounding_words(after)
     elif target := instruction.get("reference"):
         destination = instruction.get("reference_occurrence", target)
@@ -606,7 +718,208 @@ def conditional_scope_prefix(service_urn):
     )
 
 
+def prune_empty_service_divisions(root):
+    """Remove structural padding, retaining page events and scope boundaries."""
+    body = root.find(T + "text/" + T + "body")
+    if body is None:
+        return root
+    for division in reversed(list(body.iter(T + "div"))):
+        if (
+            division.getparent() is body
+            or len(division)
+            or (division.text or "").strip()
+            or division.get("facs")
+        ):
+            continue
+        parent, previous = division.getparent(), division.getprevious()
+        if division.tail:
+            if previous is None:
+                parent.text = (parent.text or "") + division.tail
+            else:
+                previous.tail = (previous.tail or "") + division.tail
+        parent.remove(division)
+    return root
+
+
+def service_has_content(root):
+    """A language witness exists through words, calls or actual source context."""
+    body = root.find(T + "text/" + T + "body")
+    if body is None:
+        return False
+    return bool(
+        root.xpath(
+            "./tei:standOff | ./tei:text/tei:front/* | ./tei:text/tei:back/*",
+            namespaces={"tei": T[1:-1]},
+        )
+        or body.xpath(
+            ".//j:transclude | .//tei:head | .//tei:note | .//tei:pb | .//tei:anchor | .//tei:milestone[@corresp or @n] | .//*[@facs]",
+            namespaces={"tei": T[1:-1], "j": "http://jewishliturgy.org/ns/jlptei/2"},
+        )
+        or any(
+            str(text).strip()
+            for text in body.xpath(
+                ".//text()[not(ancestor::tei:fs)]", namespaces={"tei": T[1:-1]}
+            )
+        )
+    )
+
+
+def service_is_empty_skeleton(root):
+    """Deletion is restricted to generated structural/configuration padding."""
+    if service_has_content(root):
+        return False
+    body = root.find(T + "text/" + T + "body")
+    if body is None or len(body) != 1 or body[0].tag != T + "div":
+        return False
+    allowed = {
+        T + name
+        for name in ("body", "div", "fs", "f", "string", "symbol", "binary", "numeric")
+    }
+    allowed |= {
+        "{http://jewishliturgy.org/ns/jlptei/2}" + name
+        for name in (
+            "conditional",
+            "endConditional",
+            "declare",
+            "endDeclare",
+            "all",
+            "any",
+            "none",
+            "one",
+        )
+    }
+    for node in body.iter():
+        if node.tag not in allowed:
+            return False
+        if node.tag == T + "div":
+            # The structural root itself is expected; independently addressable
+            # descendants or source/semantic attributes are not empty padding.
+            permitted = {"corresp"} if node.getparent() is body else set()
+            if set(node.attrib) - permitted:
+                return False
+    return True
+
+
+def require_service_content(root):
+    if not service_has_content(root):
+        raise ValueError(
+            "Absent language service requires counterpart-aware publishing"
+        )
+    return root
+
+
+_complete_replay = ContextVar("daytime_private_complete_replay", default=False)
+
+
+@contextmanager
+def private_complete_replay():
+    """Permit intermediate reconstruction only inside an atomic complete build."""
+    token = _complete_replay.set(True)
+    try:
+        yield
+    finally:
+        _complete_replay.reset(token)
+
+
+def reviewed_following_witnesses(recipe, services, project_directory):
+    """Require complete installed tails according to recipe witnesses, not survivors."""
+    from .musaf_continuation import check_service_provider, service_document
+
+    result = {}
+    for phase, (urn, stem) in services.items():
+        selected = service_recipe(recipe, phase)
+        witnesses = []
+        for lang, project in PROJECTS.items():
+            expected = service_has_content(
+                service_document(selected, lang, service_urn=urn)
+            )
+            path = project_directory / project / (stem + ".xml")
+            if expected:
+                witnesses.append(lang)
+                if _complete_replay.get():
+                    continue
+                if not path.is_file():
+                    raise ValueError(
+                        "Reviewed following service provider is missing: " + str(path)
+                    )
+                provider = etree.parse(str(path)).getroot()
+                check_service_provider(provider, lang, urn)
+                if not service_has_content(provider):
+                    raise ValueError(
+                        "Reviewed following service provider has no content: "
+                        + str(path)
+                    )
+            elif path.exists() and not _complete_replay.get():
+                provider = etree.parse(str(path)).getroot()
+                check_service_provider(provider, lang, urn)
+                if not service_is_empty_skeleton(provider):
+                    raise ValueError(
+                        "Unexpected following language service has source content: "
+                        + str(path)
+                    )
+        result[urn] = witnesses
+    if _complete_replay.get():
+        return result
+    by_urn = {urn: stem for urn, stem in services.values()}
+    for lang, project in PROJECTS.items():
+        index = project_directory / project / "index.xml"
+        if not index.exists():
+            if any(lang in witnesses for witnesses in result.values()):
+                raise ValueError(
+                    "Installed following services require their index provider"
+                )
+            continue
+        index_root = etree.parse(str(index))
+        calls = list(
+            index_root.iter("{http://jewishliturgy.org/ns/jlptei/2}transclude")
+        )
+        expected = [
+            urn + "@" + project
+            for urn, witnesses in result.items()
+            if lang in witnesses
+        ]
+        actual = [
+            call.get("target")
+            for call in calls
+            if call.get("target", "").partition("@")[0] in by_urn
+        ]
+        if actual != expected or (
+            expected
+            and [call.get("target") for call in calls[-len(expected) :]] != expected
+        ):
+            raise ValueError(
+                "Installed following services require their complete ordered index tail"
+            )
+        for call in calls:
+            urn = call.get("target", "").partition("@")[0]
+            if urn not in by_urn:
+                continue
+            if (
+                call.get("target") != urn + "@" + project
+                or call.get("targetEnd") is not None
+                or call.get("type", "external") != "external"
+                or call.getparent().tag != T + "div"
+                or call.getparent().getparent().tag != T + "body"
+            ):
+                raise ValueError(
+                    "Installed following call must select its exact owned whole-service provider"
+                )
+            path = project_directory / project / (by_urn[urn] + ".xml")
+            if not path.is_file():
+                raise ValueError(
+                    "Installed following service provider is missing: " + str(path)
+                )
+            check_service_provider(etree.parse(str(path)).getroot(), lang, urn)
+    return result
+
+
 def service_document(recipe, lang, *, service_urn=SERVICE_URN):
+    return prune_empty_service_divisions(
+        _service_document(recipe, lang, service_urn=service_urn)
+    )
+
+
+def _service_document(recipe, lang, *, service_urn=SERVICE_URN):
     """Keep place-specific directions and choices around reusable source calls."""
     _validate_order(recipe)
     validate_printing_selections(recipe)
@@ -802,7 +1115,9 @@ def validate_documentary_recipe(recipe, sources):
                 local = target.startswith("#") and bool(
                     root.xpath("//*[@xml:id=$identity]", identity=target[1:])
                 )
-                if not local and target not in known[(lang, stem)]:
+                identity, project = split_project(target)
+                same_source = project is None or project == PROJECTS[lang]
+                if not local and not (same_source and identity in known[(lang, stem)]):
                     raise ValueError(
                         "A source note targets an absent source identity: " + target
                     )
@@ -1160,6 +1475,40 @@ def append_service(root, lang, expected_root, target, *, following_targets=()):
     return root
 
 
+def remove_absent_service_call(root, lang, expected_root, target):
+    """Remove an owned empty counterpart call without touching other services."""
+    from .musaf_continuation import check_service_provider
+
+    check_service_provider(root, lang, expected_root)
+    result = deepcopy(root)
+    section = result.find(T + "text/" + T + "body/" + T + "div")
+    calls = [
+        node
+        for node in section.iter("{http://jewishliturgy.org/ns/jlptei/2}transclude")
+        if node.get("target", "").partition("@")[0] == target
+    ]
+    if len(calls) > 1:
+        raise ValueError("Absent counterpart has duplicate structural calls")
+    for call in calls:
+        if (
+            call.getparent() is not section
+            or call.get("target") != target + "@" + PROJECTS[lang]
+            or call.get("targetEnd") is not None
+            or call.get("type", "external") != "external"
+        ):
+            raise ValueError(
+                "Absent counterpart requires its exact owned whole-service call"
+            )
+        previous = call.getprevious()
+        if call.tail:
+            if previous is None:
+                section.text = (section.text or "") + call.tail
+            else:
+                previous.tail = (previous.tail or "") + call.tail
+        section.remove(call)
+    return result
+
+
 def load_documentary_recipe(
     batch, *, extra_fields=(), label="Documentary continuation"
 ):
@@ -1271,6 +1620,8 @@ def documentary_grouped_documents(
     source_root,
     preserve_services=None,
     following_services=None,
+    following_witnesses=None,
+    obsolete_paths=None,
     label="Documentary services",
 ):
     """Render a batch spanning service boundaries through one shared pipeline."""
@@ -1287,6 +1638,7 @@ def documentary_grouped_documents(
         raise ValueError(label + " requires one predecessor for each service")
     preserve_services = preserve_services or {}
     following_services = following_services or {}
+    following_witnesses = following_witnesses or {}
     if set(following_services) - set(services):
         raise ValueError("Unknown following service configuration")
     if set(preserve_services) - set(services):
@@ -1300,8 +1652,9 @@ def documentary_grouped_documents(
         documents = canonical_documents(documents, recipe, project_directory)
     validate_documentary_recipe(recipe, sources)
     validate_batch_isolation(recipe, batch, project_directory, sources)
-    previous_documents = []
-    for phase, (urn, stem) in services.items():
+    previous_documents = {}
+    service_roots = {}
+    for phase, (urn, _stem) in services.items():
         selected = service_recipe(recipe, phase)
         for unit in selected["units"]:
             unit["documentary_preserve_source_rows"] = True
@@ -1311,32 +1664,109 @@ def documentary_grouped_documents(
         )
         documents.extend(row_documents)
         validate_documentary_recipe(order, {**sources, **rows})
+        for lang in PROJECTS:
+            root = service_document(order, lang, service_urn=urn)
+            if preserve := preserve_services.get(phase):
+                body = root.find(T + "text/" + T + "body")
+                if body.find(T + "div") is None:
+                    element(body, "div", corresp=urn)
+                root = preserve(root, lang, source_root, project_directory)
+            service_roots[(phase, lang)] = prune_empty_service_divisions(root)
+    available = {
+        key for key, root in service_roots.items() if service_has_content(root)
+    }
+    from .musaf_continuation import check_service_provider
+
+    for phase, (urn, stem) in services.items():
         for lang, project in PROJECTS.items():
             directory = project_directory / project
-            service_root = service_document(order, lang, service_urn=urn)
-            if preserve := preserve_services.get(phase):
-                service_root = preserve(
-                    service_root, lang, source_root, project_directory
-                )
-            documents.append((directory / (stem + ".xml"), service_root))
+            provider = directory / (stem + ".xml")
+            if (phase, lang) in available:
+                documents.append((provider, service_roots[(phase, lang)]))
+            elif provider.exists():
+                existing = etree.parse(str(provider)).getroot()
+                check_service_provider(existing, lang, urn)
+                if not service_is_empty_skeleton(existing):
+                    raise ValueError(
+                        "Cannot remove an existing nonempty language service: "
+                        + str(provider)
+                    )
+                if obsolete_paths is None:
+                    raise ValueError(
+                        "Empty counterpart removal requires an obsolete-path accumulator"
+                    )
+                obsolete_paths.append(provider)
             previous_urn, previous_stem = predecessors[phase]
             path = directory / (previous_stem + ".xml")
-            if not path.is_file():
-                raise ValueError("Missing preceding structural provider: " + str(path))
-            previous_documents.append(
-                (
-                    path,
-                    append_service(
-                        etree.parse(str(path)).getroot(),
-                        lang,
-                        previous_urn,
-                        urn,
-                        following_targets=following_services.get(phase, ()),
-                    ),
+            if path not in previous_documents:
+                if not path.is_file():
+                    if (phase, lang) not in available:
+                        continue
+                    raise ValueError(
+                        "Missing preceding structural provider: " + str(path)
+                    )
+                previous = etree.parse(str(path)).getroot()
+                # Remove every missing language service from this predecessor
+                # before checking the retained following-service sequence.
+                for absent_phase, (expected, parent_stem) in predecessors.items():
+                    if (
+                        parent_stem == previous_stem
+                        and (absent_phase, lang) not in available
+                    ):
+                        previous = remove_absent_service_call(
+                            previous, lang, expected, services[absent_phase][0]
+                        )
+                previous_documents[path] = previous
+            if (phase, lang) in available:
+                installed = {
+                    call.get("target", "").partition("@")[0]
+                    for call in previous_documents[path].iter(
+                        "{http://jewishliturgy.org/ns/jlptei/2}transclude"
+                    )
+                }
+                grouped_targets = {value[0]: key for key, value in services.items()}
+                following = [
+                    target
+                    for target in following_services.get(phase, ())
+                    if (
+                        target in grouped_targets
+                        and (grouped_targets[target], lang) in available
+                    )
+                    or (
+                        target not in grouped_targets
+                        and (
+                            (
+                                lang in following_witnesses[target]
+                                if target in following_witnesses
+                                else target in installed
+                            )
+                            or (
+                                target not in following_witnesses
+                                and any(
+                                    service_has_content(existing)
+                                    and existing.xpath(
+                                        "./tei:text/tei:body/tei:div[@corresp=$target]",
+                                        namespaces={"tei": T[1:-1]},
+                                        target=target,
+                                    )
+                                    for existing in (
+                                        etree.parse(str(path)).getroot()
+                                        for path in directory.glob("*.xml")
+                                    )
+                                )
+                            )
+                        )
+                    )
+                ]
+                previous_documents[path] = append_service(
+                    previous_documents[path],
+                    lang,
+                    previous_urn,
+                    urn,
+                    following_targets=following,
                 )
-            )
     documents = normalize_document_names(
-        literal_speaker_captions(documents) + previous_documents
+        literal_speaker_captions(documents) + list(previous_documents.items())
     )
     if recipe.get("canonical_wrappers") or recipe.get("canonical_verse_projections"):
         validate_amended_batch_isolation(recipe, batch, project_directory, documents)
@@ -1473,6 +1903,7 @@ def documentary_continuation_documents(
             service_root = preserve_service(
                 service_root, lang, source_root, project_directory
             )
+        require_service_content(service_root)
         documents.append((directory / (service_stem + ".xml"), service_root))
         previous_documents.append(
             (
@@ -1544,11 +1975,17 @@ def main(
     documents, sources = rendered_sources(recipe, args.project_directory, renderer)
     validate_documentary_recipe(recipe, sources)
     validate_batch_isolation(recipe, batch, args.project_directory, sources)
+    service_roots = {
+        lang: require_service_content(
+            service_document(recipe, lang, service_urn=service_urn)
+        )
+        for lang in PROJECTS
+    }
     for lang in PROJECTS:
         documents.append(
             (
                 args.project_directory / PROJECTS[lang] / (service_stem + ".xml"),
-                service_document(recipe, lang, service_urn=service_urn),
+                service_roots[lang],
             )
         )
         path = args.project_directory / PROJECTS[lang] / "morning_prayers_service.xml"

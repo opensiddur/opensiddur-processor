@@ -59,6 +59,13 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / BATCH
+    from .neilah_close import (
+        ROOT_SERVICES,
+        installed_root_witnesses,
+        preserve_conclusion,
+    )
+
+    obsolete = []
     documents = continuation.documentary_grouped_documents(
         load_recipe(batch),
         batch,
@@ -66,9 +73,15 @@ def main(argv=None):
         services=SERVICES,
         predecessors=PREDECESSORS,
         source_root=args.source_root,
+        preserve_services={"neilah": preserve_conclusion},
+        following_services={"neilah": ROOT_SERVICES},
+        following_witnesses=installed_root_witnesses(
+            args.source_root, args.project_directory
+        ),
+        obsolete_paths=obsolete,
         label="Minchah/Neilah",
     )
-    for path in write_documents(documents, validator=validate):
+    for path in write_documents(documents, validator=validate, obsolete_paths=obsolete):
         print(path)
     return 0
 

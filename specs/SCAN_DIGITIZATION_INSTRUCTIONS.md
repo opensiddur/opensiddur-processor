@@ -1082,3 +1082,115 @@ Do not repair reflow with page-specific breaks or by changing source words.
   to resume verified page context, clear the copy's tail and retain the original
   words in place. Verify exact word order and occurrence counts after adding
   captions, on every route that displays those captions and their prayer words.
+
+- A canonical `@source` attribution does not make a resolvable canonical provider.
+  Check providers separately in each language of the current project. A provider
+  in another edition is no reason to suppress this edition's correspondence for
+  a newly complete work. Expose the existing identity once; distinguish a complete
+  prayer from an opening stanza, and an exact biblical half from a whole verse.
+- Preserve logical paragraphs through scan-page boundaries. A physical reading
+  block is not automatically a paragraph: check continuations that split a phrase
+  and visible paragraph gaps within a single block. Keep reference and performance
+  boundaries independent of those paragraphs.
+- Bind an abbreviated repeat cue after the complete phrase it follows. A source
+  part boundary inside that phrase must not move the cue between its words.
+  Expand only evidenced repetitions in reusable compositions, using actual source
+  text targets; speaker notes, citations and other annotations are not repeatable
+  prayer parts. Keep the documentary cue and its source evidence separately.
+- Before adding source citation notes, inventory the existing notes and their
+  owners. A wrong-owner note needs relocation, not a second copy. Check exactly
+  one rendered occurrence per physical source caption, and retain its raw wording
+  separately when the generated reference normalizes chapter:verse punctuation.
+- A dedicated reading question must name its precise target and occurrence in
+  neutral unpointed text. An unnamed word pair or an enlargement of a neighboring
+  occurrence is a locator failure, even when its reader supplies a confident
+  answer. Preserve that failure and dispatch a separately preflighted repair.
+- Exercise the complete documentary pipeline, including derived row construction,
+  before final exports. A successful source renderer or intermediate view does
+  not prove complete row membership, per-occurrence rubric ownership, or subverse
+  handling. Rebuild range lists after splitting source units; keep different local
+  directions in their service occurrences rather than a reused row.
+- Check actual resolved ranges for edition-only words between canonical phrases.
+  Use a known liturgical milestone unit such as `prayer-part` when local and
+  canonical URI depths differ; an unknown unit can invoke the legacy depth
+  fallback and enlarge the preceding range. Include XML root tails when comparing
+  compiled fragment text, since a page marker can carry prayer words in its tail.
+- A generated module must not overwrite another book's settings profile or root
+  index, or introduce another filename for the same existing provider identity.
+  Verify both XML and settings ownership and test atomic promotion across every
+  project the importer owns, retaining unrelated files unchanged.
+- Validate synthetic renderer outputs against the actual RelaxNG and compiled
+  Schematron as well as checking their XML shape. A mapped `half-verse` requires
+  `@n="a"` or `@n="b"` as its semantic discriminator; these values are not printed.
+  Keep that required attribute while omitting unprinted chapter and verse numbers.
+  Exact halves may use local chapter and verse contexts with canonical `@source`
+  attribution, without claiming the missing whole verse as a provider.
+- Review the writer's final XML, not only the renderer's in-memory preview.
+  Shared normalization moves whole-unit milestones outside their blocks, marks
+  Names, applies naming conventions and normalizes Unicode. Recheck actual
+  compiled ranges from those final bytes and preserve their artifact hashes.
+- Inspect untranslated service structure as well as prayer words. An English
+  service with no source content needs neither an addressable empty file nor an
+  index call; empty occurrence divisions in a partly translated service are not
+  counterparts. Preserve real source headings, directions and later translations.
+  Remove stale empty providers through checked ownership and the shared atomic
+  writer, so a failed build cannot leave index changes or deletions behind.
+- Verify links in the rendered artifacts, including literal references whose
+  displayed occurrence overrides their semantic target. A pure-source identity
+  can resolve in the reference database yet be absent from documentary output.
+  Link that instruction to the surviving displayed occurrence, and check its
+  actual landing words rather than accepting an unresolved URI or plain text.
+- A printed instruction can span several source-reading blocks because English
+  embeds Hebrew prayer titles. If their image coordinates and grammar form one
+  sentence, encode one instruction with inline `tei:foreign` labels or language
+  metadata on its links. Keep every block's exact provenance, wording, punctuation
+  and source marker; do not turn each language fragment into a new paragraph.
+
+- Align complete translation clauses with their corresponding Hebrew clauses.
+  A common outer row does not prevent a one-sided internal paragraph separator
+  from dividing an English word or sentence in the PDF. Split documentary rows
+  at verified bilingual clause boundaries while retaining the continuous logical
+  source paragraph and exact word sequence in reusable files. Inspect the actual
+  parallel PDF, including row gaps and line-end hyphenation.
+- A repeat cue consisting of a prayer title or incipit uses a named text reference
+  with its printed wording. Empty `ref type="page"` elements replace printed
+  navigational numbers; do not convert an entire lexical cue to a bare generated
+  page number. Verify both the readable label and the actual internal landing.
+
+- Reflow physical maqaf line wraps in the shared logical writer, after inline
+  markup and serialization formatting have been accounted for. The preceding
+  maqaf and following newline can occupy different XML fields around page or
+  reference markers. Keep notes and setting values out of the main-text stream;
+  preserve their own text and explicit paragraph, poetry and alternative-reading
+  boundaries. Check selected links' earlier destinations as well as the new pages.
+- Preserve the original paragraph grouping when assembling a canonical verse
+  from several quoted pieces. A physical page turn must not create a paragraph
+  or separator inside a maqaf-linked word. Inspect the actual resolved text with
+  strict whitespace checks: a letters-and-points comparison alone misses this
+  defect. Keep the page marker and identify same-word continuations explicitly.
+- Re-query live navigation controls after opening a dialog. A reader can replace
+  its Contents dialog on each opening; clicking an anchor retained from a removed
+  dialog tests a detached element rather than the reader. Preserve that invalid
+  attempt, then repeat against the newly attached dialog before classifying a
+  landing or open-overlay observation as a product failure.
+- After extracting an inline alternative into apparatus, check the punctuation
+  that follows its closing delimiter. A colon-only continuation still belongs
+  to the preceding phrase; use the existing explicit join boundary rather than
+  adding a word space when adjoining physical source blocks.
+- Verify that an approved boundary change is actually written over an existing
+  file. XML equivalence checks must preserve meaningful whitespace between inline
+  children; ignoring all blank text nodes can hide a word-space correction. Test
+  the existing-file write path as well as a fresh in-memory rendering, while
+  retaining a no-op check for harmless indentation between structural blocks.
+- When a source-citation caller is stranded in an empty row, audit the entire
+  book for that pattern in both languages before regenerating exports. Attach
+  each note to its actual printing after chapter/verse boundaries. If the
+  canonical verse belongs to an earlier printing, use the existing local verse
+  correspondence with this edition's qualifier; do not send the note elsewhere
+  or create a duplicate canonical provider.
+- A note caller in the correct paragraph can still wrap onto a line alone.
+  Check its actual lexical neighbor in desktop and mobile browser output across
+  the whole book. Use the shared renderer to keep callers attached; a word joiner
+  beside an atomic button alone may not prevent a browser break. Preserve native
+  keyboard activation and focus, configured mark typography, conditional hiding
+  without extra spaces, and print visibility in regression checks.

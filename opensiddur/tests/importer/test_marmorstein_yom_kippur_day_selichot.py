@@ -33,6 +33,7 @@ from opensiddur.importer.marmorstein_yom_kippur_day.selichot_opening import (
     attach_performance_labels,
     attribute_source_suffixes,
     bind_source_phrases,
+    canonical_documents,
     join_documentary_quotations,
     lift_service_roles,
     mark_source_acrostics,
@@ -185,6 +186,250 @@ class TestCanonicalCompositions(unittest.TestCase):
                                 self.assertIn("דרום" if regional else "צפון", text)
                                 self.assertNotIn("צפון" if regional else "דרום", text)
                             self.assertEqual(len(state.conditional_settings), 1)
+
+    def test_poem_wrapper_repeats_real_sources_without_overriding_source_order(self):
+        source_identity = ROOT_URN + "/synthetic_poem_occurrence"
+        opening, closing = source_identity + "/opening", source_identity + "/closing"
+        poem = "urn:x-opensiddur:text:poem:synthetic_complete"
+        unit = {
+            "stem": "synthetic_poem_source",
+            "urn": source_identity,
+            "map_root": False,
+            "title": {"he": "שיר"},
+            "languages": {
+                "he": [
+                    {
+                        "paragraph": number,
+                        "corresp": identity,
+                        "fragments": [
+                            {"scan": "s1", "printed_page": "1", "text": text}
+                        ],
+                    }
+                    for number, identity, text in (
+                        (1, opening, "פתיחה"),
+                        (2, closing, "סיום"),
+                    )
+                ]
+            },
+        }
+        direction = {
+            "text": "Turn elsewhere",
+            "language": "en",
+            "type": "instruction",
+            "witnesses": ["he"],
+        }
+        recipe = {
+            "units": [unit],
+            "order": [
+                {
+                    "key": unit["stem"],
+                    "witnesses": ["he"],
+                    "conditions": [
+                        {
+                            "type": "opensiddur:rite",
+                            "features": {"frankfurt_am_main": True},
+                        }
+                    ],
+                    "ranges": [
+                        {
+                            "target": opening,
+                            "witnesses": ["he"],
+                            "parts": [
+                                {
+                                    "target": opening,
+                                    "witnesses": ["he"],
+                                    "instructions": [direction],
+                                    "instructions_after": [direction],
+                                },
+                                {"target": closing, "witnesses": ["he"]},
+                            ],
+                        }
+                    ],
+                }
+            ],
+            "canonical_wrappers": [
+                {
+                    "stem": "synthetic_poem_complete",
+                    "urn": poem,
+                    "source_key": unit["stem"],
+                    "title": unit["title"],
+                    "repeat_after": [
+                        {
+                            "after": closing,
+                            "targets": [opening, opening],
+                            "witnesses": ["he"],
+                        }
+                    ],
+                }
+            ],
+        }
+        stanza = poem + "/stanza_1"
+        unit["languages"]["he"][0]["division"] = {"corresp": stanza}
+        role = "urn:x-opensiddur:instruction:role/reader"
+        unit["languages"]["he"][1]["speaker"] = {
+            "label": "Reader",
+            "role": "reader",
+            "language": "en",
+        }
+        unit["languages"]["he"][1]["division"] = {}
+        recipe["canonical_wrappers"][0]["repeat_after"][0]["targets"] = [stanza, stanza]
+        original = deepcopy(recipe)
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            path = directory / PROJECTS["he"] / (unit["stem"] + ".xml")
+            source = source_witness(unit, "he")
+            source_bytes = etree.tostring(source)
+            documents = canonical_documents([(path, source)], recipe, directory)
+            wrapper = documents[-1][1]
+            self.assertEqual(
+                wrapper.find(T + "text/" + T + "body/" + T + "div").get("corresp"), poem
+            )
+            self.assertEqual(
+                wrapper.xpath("//j:transclude/@target", namespaces={"j": J[1:-1]}),
+                [
+                    target + "@" + PROJECTS["he"]
+                    for target in (opening, closing, stanza, stanza)
+                ],
+            )
+            self.assertTrue(wrapper.xpath("//j:conditional", namespaces={"j": J[1:-1]}))
+            self.assertNotIn("Turn elsewhere", "".join(wrapper.itertext()))
+            self.assertEqual(etree.tostring(source), source_bytes)
+            self.assertEqual(recipe, original)
+            # Resolve and compile a private synthetic corpus: target counts alone
+            # would not detect unresolvable identities or lost word scopes.
+            with ReferenceDatabase(directory / "refs.sqlite") as database:
+                for output, tree in documents:
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    output.write_bytes(etree.tostring(tree, encoding="UTF-8"))
+                    database.index_file(output, PROJECTS["he"], output.name)
+                [mapping] = UrnResolver(database).resolve(poem + "@" + PROJECTS["he"])
+                state = LinearData(
+                    xml_cache=XMLCache(directory),
+                    project_priority=[PROJECTS["he"]],
+                    annotation_projects=[],
+                )
+                state.conditional_settings.append(
+                    ConditionalSettingEntry(
+                        declare_id="test",
+                        fs_type="opensiddur:rite",
+                        feature_name="frankfurt_am_main",
+                        value=True,
+                        source="init",
+                    )
+                )
+                compiled = ExternalCompilerProcessor(
+                    PROJECTS["he"],
+                    mapping.file_name,
+                    mapping.element_path,
+                    mapping.end_element_path or mapping.element_path,
+                    include_tail_after_end=mapping.end_includes_tail,
+                    linear_data=state,
+                    reference_database=database,
+                ).process()
+                text = " ".join("".join(node.itertext()) for node in compiled)
+                self.assertEqual(text.count("פתיחה"), 3)
+                self.assertEqual(text.count("סיום"), 1)
+                self.assertNotIn("Turn elsewhere", text)
+                self.assertEqual(len(state.conditional_settings), 1)
+            # Actual rendered annotations are never prayer-word providers.
+            self.assertTrue(
+                source.xpath(
+                    "//tei:note[@corresp=$role]", namespaces={"tei": T[1:-1]}, role=role
+                )
+            )
+            body = source.find(T + "text/" + T + "body")
+            annotation = etree.SubElement(
+                body, T + "note", corresp=poem + "/annotation"
+            )
+            nested = etree.SubElement(annotation, T + "seg", corresp=poem + "/nested")
+            nested.text = "Annotation words"
+            etree.SubElement(body, T + "seg", corresp=poem + "/one " + poem + "/two")
+            etree.SubElement(body, T + "seg", corresp=poem + "/qualified@edition")
+            etree.SubElement(
+                source.find(T + "teiHeader"), T + "idno", corresp=poem + "/header"
+            )
+            for forbidden in (
+                role,
+                poem + "/annotation",
+                poem + "/nested",
+                poem + "/one",
+                poem + "/two",
+                poem + "/qualified@edition",
+                poem + "/header",
+            ):
+                with self.subTest(forbidden=forbidden):
+                    invalid = deepcopy(recipe)
+                    invalid["canonical_wrappers"][0]["repeat_after"][0]["targets"] = [
+                        forbidden
+                    ]
+                    with self.assertRaises(ValueError):
+                        canonical_documents([(path, source)], invalid, directory)
+            invalid_repeats = [
+                [],
+                "not a list",
+                [None],
+                [{"after": closing, "targets": [], "witnesses": ["he"]}],
+                [{"after": closing, "targets": opening, "witnesses": ["he"]}],
+                [{"after": closing, "targets": [opening], "witnesses": "he"}],
+                [{"after": closing, "targets": [opening], "witnesses": []}],
+                [{"after": closing, "targets": [opening], "witnesses": ["en"]}],
+                [{"after": closing, "targets": [source_identity], "witnesses": ["he"]}],
+                [{"after": source_identity, "targets": [opening], "witnesses": ["he"]}],
+                [
+                    {
+                        "after": closing,
+                        "targets": [opening + "/missing"],
+                        "witnesses": ["he"],
+                    }
+                ],
+                [
+                    {
+                        "after": closing,
+                        "targets": [opening],
+                        "witnesses": ["he"],
+                        "instructions": [direction],
+                    }
+                ],
+                [{"after": closing, "targets": [opening], "witnesses": ["he"]}] * 2,
+            ]
+            for repetitions in invalid_repeats:
+                with self.subTest(repetitions=repetitions):
+                    invalid = deepcopy(recipe)
+                    invalid["canonical_wrappers"][0]["repeat_after"] = repetitions
+                    with self.assertRaises(ValueError):
+                        canonical_documents([(path, source)], invalid, directory)
+            missing_source = deepcopy(recipe)
+            with self.assertRaises(ValueError):
+                canonical_documents([], missing_source, directory)
+            ambiguous = deepcopy(recipe)
+            ambiguous["order"][0]["ranges"][0]["parts"].append(
+                {"target": closing, "witnesses": ["he"]}
+            )
+            with self.assertRaisesRegex(ValueError, "one source placement"):
+                canonical_documents([(path, source)], ambiguous, directory)
+            override = deepcopy(recipe)
+            override["canonical_wrappers"][0]["order"] = deepcopy(recipe["order"])
+            with self.assertRaisesRegex(ValueError, "exact reviewed specification"):
+                canonical_documents([(path, source)], override, directory)
+            for identity in (
+                "urn:x-opensiddur:text:siddur:synthetic",
+                "urn:x-opensiddur:text:bible:psalms/1",
+                "urn:x-opensiddur:text:poem:",
+                "urn:x-opensiddur:text:prayer:",
+                "urn:x-opensiddur:text:poem:/",
+                "urn:x-opensiddur:text:poem:foo//bar",
+                "urn:x-opensiddur:text:poem:Uppercase",
+                "urn:x-opensiddur:text:poem:bad-path",
+                "urn:x-opensiddur:text:poem:foo/bar/",
+                "urn:x-opensiddur:text:poem:synthetic@project",
+                None,
+                "https://example.com/poem",
+            ):
+                with self.subTest(identity=identity):
+                    invalid = deepcopy(recipe)
+                    invalid["canonical_wrappers"][0]["urn"] = identity
+                    with self.assertRaisesRegex(ValueError, "distinct prayer or poem"):
+                        canonical_documents([(path, source)], invalid, directory)
 
     def test_later_batches_cannot_overwrite_prior_composition_files(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -714,6 +959,287 @@ class TestExactInlineSourceSemantics(unittest.TestCase):
 
 
 class TestCanonicalVerseProjection(unittest.TestCase):
+    def test_resumed_half_verse_pages_do_not_inherit_physical_word_break(self):
+        verse = "urn:x-opensiddur:text:bible:exodus/34/6"
+        context = ROOT_URN + "/synthetic_half_projection"
+        project = PROJECTS["he"]
+        root = etree.fromstring(
+            f'<TEI xmlns="{T[1:-1]}" xml:lang="he"><teiHeader><fileDesc>'
+            "<publicationStmt><idno>source</idno></publicationStmt></fileDesc></teiHeader>"
+            "<text><body><div><p>Excluded. "
+            f'<seg type="quotation" source="{verse}">ראש־</seg>'
+            f'<seg type="quotation" source="{verse}">'
+            '<pb facs="https://example.org/2" break="no"/>שם rest</seg>'
+            " Excluded.</p></div></body></text></TEI>"
+        )
+        before = etree.tostring(root)
+        spec = {
+            "stem": "projection",
+            "source_key": "source",
+            "verse": verse,
+            "context": context,
+            "languages": ["he"],
+            "second_half_starts": {"he": "rest"},
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            documents = append_verse_projections(
+                [(directory / project / "source.xml", root)],
+                {"canonical_verse_projections": [spec]},
+                directory,
+            )
+            path, projected = documents[-1]
+            pages = list(projected.iter(T + "pb"))
+            self.assertEqual([page.get("break") for page in pages], ["no", None, None])
+            self.assertEqual(
+                [page.get("facs") for page in pages], ["https://example.org/2"] * 3
+            )
+            with ReferenceDatabase(directory / "private.sqlite") as database:
+                path.parent.mkdir(parents=True)
+                path.write_bytes(etree.tostring(projected))
+                database.index_file(path, project, path.name)
+                for identity, expected in [
+                    (verse, "ראש־שם rest"),
+                    (verse + "/a", "ראש־שם"),
+                    (verse + "/b", "rest"),
+                    (verse + "/adonai_adonai", "שם"),
+                ]:
+                    with self.subTest(identity=identity):
+                        [mapping] = UrnResolver(database).resolve(
+                            identity + "@" + project
+                        )
+                        state = LinearData(
+                            xml_cache=XMLCache(directory),
+                            project_priority=[project],
+                            annotation_projects=[],
+                        )
+                        nodes = ExternalCompilerProcessor(
+                            project,
+                            mapping.file_name,
+                            mapping.element_path,
+                            mapping.end_element_path or mapping.element_path,
+                            include_tail_after_end=mapping.end_includes_tail,
+                            linear_data=state,
+                            reference_database=database,
+                        ).process()
+                        text = "".join(
+                            "".join(n.itertext()) + (n.tail or "") for n in nodes
+                        )
+                        self.assertEqual(text.strip(), expected)
+                        self.assertNotIn("Excluded", text)
+                        self.assertTrue(
+                            any(
+                                node.tag == T + "pb" for n in nodes for node in n.iter()
+                            )
+                        )
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_same_paragraph_quote_continuation_joins_across_a_page_marker(self):
+        verse = "urn:x-opensiddur:text:bible:isaiah/56/7"
+        context = ROOT_URN + "/synthetic_joined_projection"
+        root = etree.fromstring(
+            f'<TEI xmlns="{T[1:-1]}" xml:lang="he"><teiHeader><fileDesc>'
+            "<publicationStmt><idno>source</idno></publicationStmt></fileDesc></teiHeader>"
+            "<text><body><div><p>Excluded. "
+            f'<seg type="quotation" source="{verse}">עַל־</seg>'
+            f'<seg type="quotation" source="{verse}"><pb facs="https://example.org/2"/>'
+            "פְּנֵי הָאָרֶץ</seg> Excluded.</p></div></body></text></TEI>"
+        )
+        before = etree.tostring(root)
+        project = PROJECTS["he"]
+        spec = {
+            "stem": "projection",
+            "source_key": "source",
+            "verse": verse,
+            "context": context,
+            "languages": ["he"],
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            documents = append_verse_projections(
+                [(directory / project / "source.xml", root)],
+                {"canonical_verse_projections": [spec]},
+                directory,
+            )
+            projected = documents[-1][1]
+            self.assertEqual(
+                len(projected.findall(".//" + T + "body/" + T + "div/" + T + "p")), 1
+            )
+            self.assertEqual(
+                "".join(projected.find(T + "text").itertext()).strip(), "עַל־פְּנֵי הָאָרֶץ"
+            )
+            self.assertEqual(
+                projected.xpath("//tei:pb/@break", namespaces={"tei": T[1:-1]}), ["no"]
+            )
+            with ReferenceDatabase(directory / "private.sqlite") as database:
+                path, tree = documents[-1]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(etree.tostring(tree))
+                database.index_file(path, project, path.name)
+                [mapping] = UrnResolver(database).resolve(verse + "@" + project)
+                state = LinearData(
+                    xml_cache=XMLCache(directory),
+                    project_priority=[project],
+                    annotation_projects=[],
+                )
+                nodes = ExternalCompilerProcessor(
+                    project,
+                    mapping.file_name,
+                    mapping.element_path,
+                    mapping.end_element_path or mapping.element_path,
+                    include_tail_after_end=mapping.end_includes_tail,
+                    linear_data=state,
+                    reference_database=database,
+                ).process()
+                text = "".join("".join(n.itertext()) + (n.tail or "") for n in nodes)
+                self.assertEqual(text.strip(), "עַל־פְּנֵי הָאָרֶץ")
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_annotation_words_and_pages_do_not_control_maintext_joining(self):
+        verse = "urn:x-opensiddur:text:bible:isaiah/56/7"
+        context = ROOT_URN + "/synthetic_note_projection"
+        project = PROJECTS["he"]
+        cases = (
+            (
+                "ראשון<note>הערה־</note>",
+                '<pb facs="https://example.org/prayer"/>שני',
+                "ראשון שני",
+                False,
+            ),
+            (
+                "עַל־<note>הערה</note>",
+                '<pb facs="https://example.org/prayer"/>\nפני',
+                "עַל־פני",
+                True,
+            ),
+            (
+                "עַל־",
+                '<note><pb facs="https://example.org/note"/>הערה</note><pb facs="https://example.org/prayer"/>\nפני',
+                "עַל־פני",
+                True,
+            ),
+        )
+        for first, second, expected, joined in cases:
+            with self.subTest(expected=expected, first=first):
+                root = etree.fromstring(
+                    f'<TEI xmlns="{T[1:-1]}" xml:lang="he"><teiHeader><fileDesc>'
+                    "<publicationStmt><idno>source</idno></publicationStmt></fileDesc></teiHeader>"
+                    f'<text><body><div><p><seg type="quotation" source="{verse}">{first}</seg>'
+                    f'<seg type="quotation" source="{verse}">{second}</seg></p></div></body></text></TEI>'
+                )
+                before = etree.tostring(root)
+                spec = {
+                    "stem": "projection",
+                    "source_key": "source",
+                    "verse": verse,
+                    "context": context,
+                    "languages": ["he"],
+                }
+                with tempfile.TemporaryDirectory() as temporary:
+                    directory = Path(temporary)
+                    out = append_verse_projections(
+                        [(directory / project / "source.xml", root)],
+                        {"canonical_verse_projections": [spec]},
+                        directory,
+                    )[-1][1]
+                    [page] = out.xpath(
+                        '//tei:pb[@facs="https://example.org/prayer"]',
+                        namespaces={"tei": T[1:-1]},
+                    )
+                    self.assertEqual(page.get("break"), "no" if joined else None)
+                    note_pages = out.xpath(
+                        '//tei:pb[@facs="https://example.org/note"]',
+                        namespaces={"tei": T[1:-1]},
+                    )
+                    self.assertTrue(
+                        all(page.get("break") is None for page in note_pages)
+                    )
+                    main = deepcopy(out.find(T + "text"))
+                    etree.strip_elements(main, T + "note", with_tail=False)
+                    self.assertEqual("".join(main.itertext()).strip(), expected)
+                    self.assertEqual(etree.tostring(root), before)
+
+    def test_three_source_turns_form_one_complete_verse_without_adjacent_words(self):
+        verse = "urn:x-opensiddur:text:bible:isaiah/56/7"
+        context = ROOT_URN + "/synthetic_three_piece_projection"
+        project = PROJECTS["he"]
+        spec = {
+            "stem": "complete_verse",
+            "source_key": "source",
+            "verse": verse,
+            "context": context,
+            "languages": ["he"],
+        }
+        root = etree.fromstring(
+            f'<TEI xmlns="{T[1:-1]}" xml:lang="he"><teiHeader><fileDesc>'
+            "<publicationStmt><idno>source</idno></publicationStmt></fileDesc></teiHeader>"
+            "<text><body><div>"
+            + "".join(
+                f'<p>Adjacent{number}.<milestone unit="prayer-part" corresp="{context}/part_{number}"/>'
+                f'<seg type="quotation" source="{verse}"><pb n="{number}" facs="https://example.org/{number}"/>'
+                f'<milestone unit="verse-part" corresp="{verse}/part_{number}"/>{word}</seg> Outside{number}.</p>'
+                for number, word in enumerate(("first", "second", "third"), 1)
+            )
+            + "</div></body></text></TEI>"
+        )
+        before = etree.tostring(root)
+        pages = [f"https://example.org/{i}" for i in (1, 2, 3)]
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            source_path = directory / project / "source.xml"
+            documents = append_verse_projections(
+                [(source_path, root)],
+                {"canonical_verse_projections": [spec]},
+                directory,
+            )
+            self.assertEqual(etree.tostring(root), before)
+            self.assertEqual(len(documents), 2)
+            projected = documents[-1][1]
+            self.assertEqual(
+                len(projected.findall(".//" + T + "body/" + T + "div/" + T + "p")), 3
+            )
+            self.assertEqual(
+                projected.xpath("//tei:pb/@facs", namespaces={"tei": T[1:-1]}), pages
+            )
+            with ReferenceDatabase(directory / "private.sqlite") as database:
+                for path, tree in documents:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(etree.tostring(tree))
+                    database.index_file(path, project, path.name)
+                [mapping] = UrnResolver(database).resolve(verse + "@" + project)
+                state = LinearData(
+                    xml_cache=XMLCache(directory),
+                    project_priority=[project],
+                    annotation_projects=[],
+                )
+                nodes = ExternalCompilerProcessor(
+                    project,
+                    mapping.file_name,
+                    mapping.element_path,
+                    mapping.end_element_path or mapping.element_path,
+                    include_tail_after_end=mapping.end_includes_tail,
+                    linear_data=state,
+                    reference_database=database,
+                ).process()
+                output = etree.Element("output")
+                output.extend(nodes)
+                self.assertEqual(
+                    " ".join("".join(output.itertext()).split()), "first second third"
+                )
+                self.assertEqual(
+                    output.xpath(".//tei:pb/@facs", namespaces={"tei": T[1:-1]}), pages
+                )
+            self.assertEqual(etree.tostring(root), before)
+            # Existing half-verse splitting specifically addresses the second
+            # of two pieces; a three-piece request must not silently apply it.
+            split = {**spec, "second_half_starts": {"he": "third"}}
+            with self.assertRaisesRegex(ValueError, "Half-verse.*two exact"):
+                append_verse_projections(
+                    [(source_path, root)],
+                    {"canonical_verse_projections": [split]},
+                    directory,
+                )
+
     def test_complete_verse_and_existing_parts_survive_performance_boundaries(self):
         verse = "urn:x-opensiddur:text:bible:exodus/34/6"
         nextverse = "urn:x-opensiddur:text:bible:exodus/34/7"

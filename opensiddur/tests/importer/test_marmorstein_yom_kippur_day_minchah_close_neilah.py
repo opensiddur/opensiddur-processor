@@ -205,6 +205,9 @@ class TestMinchahCloseNeilah(unittest.TestCase):
         self.assertFalse((projects / PROJECTS["en"] / "closing.xml").exists())
         for lang, project in PROJECTS.items():
             for phase, (urn, stem) in stage.SERVICES.items():
+                if lang == "en" and phase == "minchah_close":
+                    self.assertFalse((projects / project / (stem + ".xml")).exists())
+                    continue
                 tree = etree.parse(str(projects / project / (stem + ".xml")))
                 outer = tree.find(T + "text/" + T + "body/" + T + "div")
                 self.assertEqual(outer.get("corresp"), urn)
@@ -249,9 +252,16 @@ class TestMinchahCloseNeilah(unittest.TestCase):
                 previous_urn, _ = stage.PREDECESSORS[phase]
                 root = preserve(provider(lang, previous_urn), lang, source, projects)
                 calls = list(root.iter(J + "transclude"))
-                self.assertEqual(
-                    calls[-1].get("target"), stage.SERVICES[phase][0] + "@" + project
-                )
+                if lang == "en":
+                    self.assertNotIn(
+                        stage.SERVICES[phase][0] + "@" + project,
+                        [c.get("target") for c in calls],
+                    )
+                else:
+                    self.assertEqual(
+                        calls[-1].get("target"),
+                        stage.SERVICES[phase][0] + "@" + project,
+                    )
 
     def test_existing_earlier_call_keeps_only_explicitly_known_later_service(self):
         continuation = stage.continuation
@@ -505,7 +515,14 @@ class TestMinchahCloseNeilah(unittest.TestCase):
         )
         for project in PROJECTS.values():
             for _, stem in stage.SERVICES.values():
-                service = etree.parse(str(projects / project / (stem + ".xml")))
+                path = projects / project / (stem + ".xml")
+                if (
+                    project == PROJECTS["en"]
+                    and stem == stage.SERVICES["minchah_close"][1]
+                ):
+                    self.assertFalse(path.exists())
+                    continue
+                service = etree.parse(str(path))
                 targets = service.xpath("//j:transclude/@target", namespaces=NS)
                 expected_stem = (
                     "closing"

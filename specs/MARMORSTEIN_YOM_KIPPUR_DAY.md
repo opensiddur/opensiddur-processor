@@ -24,7 +24,7 @@ supplies a CC0 dedication; do not import its first-volume preface as source text
 Current authoritative state: `sources/marmorstein_yom_kippur_day/progress.json`
 and per-batch checklists; no historical plan grants acceptance.
 
-Current accepted coverage: scans 1–659 of 703. 44 remain; continue at scan 660.
+Current accepted coverage: all 703 physical scans. No scans remain. The complete documentary volume is accepted; expanded coverage is the bounded after-fast closing module.
 
 - [x] Create coordinated worktrees on feat/marmorstein-yom-kippur-day.
 - [x] Initialize processor submodules, own dependencies and compiled schema.
@@ -67,6 +67,10 @@ Current accepted coverage: scans 1–659 of 703. 44 remain; continue at scan 660
   Minḥah ends at622; Neʿilah starts at623. End after the complete regional poem אדון כתקח מועד
   and its translation, retaining scan658’s forward regional directions.
   Full expanded Neʿilah is not claimed at this boundary.
+
+- [x] Accept Neʿilah conclusion, evening service and appendices, scans 660–703
+  (44 scans), including independent source, encoding and final PDF/HTML review.
+  All source, encoding, technical and independent final PDF/HTML gates passed; coverage is 703/703.
 
 For every batch, complete and record:
 1. Exact scope/image hashes and primary full-page reading.
@@ -503,3 +507,91 @@ Images, PDFs and browser captures remain outside Git; their hashes and review
 records are committed. Merge [processor #366](https://github.com/opensiddur/opensiddur-processor/pull/366)
 before [projects #122](https://github.com/opensiddur/opensiddur-projects/pull/122);
 source evidence is in [sources #62](https://github.com/opensiddur/sourcetexts/pull/62).
+
+## Bounded expanded closing module
+
+The final installment may supply `expanded_closing` in its documentary recipe.
+This contributes a standalone Hebrew file to `machzor_expanded-opensiddur-he`;
+it does not replace that project's index or claim a complete expanded Yom Kippur.
+`expanded_closing.py` delegates recitation rendering to the existing maḥzor
+`expanded_order` renderer and uses the shared editorial header/source-pointer
+helpers. It returns artifacts to the same staged validating writer as documentary
+files. Both atomic full builds and consolidated roundtrip checks own this module
+and its generated profile; unrelated expanded files remain unchanged.
+The reserved `index` stem cannot be used. An existing profile must identify this
+same module and project, and another expanded file must not already publish its
+structural URN. Canonical target lookup includes explicitly catalogued Biblical
+identities; a Bible-shaped typo is not sufficient.
+
+The specification has exactly these fields:
+
+- `stem`: a lowercase ASCII file stem; the profile has the same stem.
+- `urn`: a distinct structural identity below
+  `urn:x-opensiddur:text:siddur:machzor_expanded/yom_kippur/conclusion/`.
+- `title`: Hebrew and English editorial titles, without supplied prayer translations.
+- `order`: existing expanded-renderer `reference` and `section` objects. References
+  contain only an edition-independent canonical `target`. Sections may contain
+  headings, editorial rubrics, condition rubrics, registered conditions and local
+  declarations. They cannot introduce documentary source units or arbitrary
+  rendering directives.
+- `dependencies`: distinct Hebrew project records with `project`, `source`
+  (its index bibliography pointer) and `reason`.
+
+The closing sequence implements the scan 690 direction through full Kaddish,
+Veyitten Lekha and Psalm 128 on Motzaei Shabbat, Aleinu once, and Mourner's Kaddish.
+The Motzaei Shabbat route is conditional on the existing calendar feature; an
+undecided setting retains its explicit conditional label. No additional optional
+custom is inferred. Kaddish sections require a minyan. Kaddish core references
+preserve the calendar-responsive ordinary wording after the fast, with a local
+`aseret-ymei-tshuva=false` declaration and the Maariv service selection. The
+printed Ten Days whole-Kaddish formula is not used for this expanded route.
+
+The generated profile is Hebrew only, begins at this module's file, leaves the
+particular day unspecified and supplies no missing English. Priority is the
+current Yom Kippur source, compatible Birnbaum ordinary Kaddish core providers,
+then any further declared Hebrew dependency. Source credits and licences travel
+with transcluded providers; dependency bibliographies are also retained in the
+editorial module header. The current source's complete Titqabbal petition can be
+preferred independently of the ordinary fallback core.
+
+### Documentary instructions with several links
+
+`source_instruction` accepts an ordered `references` list of exact `{text, target}`
+records, optionally with `language` (`he` or `en`). A label in a different
+language is a `tei:foreign` inside the link, so its direction does not depend on
+the surrounding instruction. Each printed phrase must occur exactly once in the remaining source text,
+in order and without overlap. One literal instruction note preserves punctuation
+between its links. Bare text URNs acquire the documentary language's project
+qualifier; explicit edition qualifiers and web source URLs remain explicit.
+The list cannot be combined with the single-reference API, page navigation,
+paginated-rubric handling, number, abbreviation, language-span or uncertain-letter
+interpretations. Text URNs use the shared parser and strict components; an edition
+qualifier precedes any supported fragment (`@project#fragment`). HTTP(S) links
+require a valid authority. Existing single-reference instructions retain their behavior.
+
+These implementation contracts do not themselves grant acceptance to the final
+installment: its source, encoding, recitation order and PDF/HTML artifacts require
+their own independent review records.
+
+Navigation clauses may retain a `suffix` inside their optional span. Include any
+otherwise stranded connective or punctuation in that span; a missing destination
+then suppresses the complete removable clause, while ritual wording remains.
+
+
+## Accepted final installment, scans 660–703
+
+All 703 physical scans are accepted, including front matter and appendices. The
+final 44 scans complete Neʿilah, the after-fast evening service, lunar blessing,
+Kaddish appendix and memorial prayers. All human source-reading questions are resolved;
+source readings, actual canonical ranges, language omissions, local directions,
+quotation/verse boundaries and the bounded expanded closing order have independent
+approval. Earlier English service files lose only empty wrapper divisions, with
+unchanged words, calls and nondivision nodes recorded in the comparison proof.
+
+Final documentary Hebrew and parallel PDF/HTML, and the seven-page expanded closing
+module, have independent hash-bound presentation approval. See the source batch
+`batches/neilah_close_evening_appendices_s660_s703/acceptance.json` for exact counts,
+artifacts, schema/feature/name/registry/reference checks, full test results and
+review provenance. Images and binaries remain outside Git. The exporter Contents fix PR #452 is merged and incorporated. Merge the separate
+shared HTML note-caller fix PR #458 before processor PR #366, then sources #62 and projects #122. This completes the documentary volume; a complete expanded daytime
+Yom Kippur service is not claimed.

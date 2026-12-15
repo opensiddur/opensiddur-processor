@@ -1,10 +1,17 @@
 """Source scopes survive nested interpretations and reordered performance places."""
 
+import tempfile
 import unittest
 from copy import deepcopy
+from pathlib import Path
 
 from lxml import etree
 
+from opensiddur.exporter.cache import XMLCache
+from opensiddur.exporter.external_compiler import ExternalCompilerProcessor
+from opensiddur.exporter.linear import LinearData
+from opensiddur.exporter.refdb import ReferenceDatabase
+from opensiddur.exporter.urn import UrnResolver
 from opensiddur.importer.marmorstein_yom_kippur_day import ROOT_URN
 from opensiddur.importer.marmorstein_yom_kippur_day.shacharit_close import (
     NS,
@@ -17,6 +24,197 @@ from opensiddur.importer.marmorstein_yom_kippur_day.shacharit_close import (
 
 
 class TestStructuredFragments(unittest.TestCase):
+    def test_exact_biblical_halves_have_only_their_own_words_and_context(self):
+        verse = "urn:x-opensiddur:text:bible:exodus/15/16"
+        for suffix in ("a", "b"):
+            with (
+                self.subTest(suffix=suffix),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                half = verse + "/" + suffix
+                root = etree.fromstring(
+                    f'<TEI xmlns="{T[1:-1]}" xml:lang="en"><teiHeader><fileDesc>'
+                    "<publicationStmt><idno>source</idno></publicationStmt></fileDesc></teiHeader>"
+                    "<text><body><p/></body></text></TEI>"
+                )
+                parent = root.find(T + "text/" + T + "body/" + T + "p")
+                structured_fragment(
+                    parent,
+                    "Before quoted After",
+                    [
+                        {
+                            "kind": "quote",
+                            "text": "quoted",
+                            "source_reference": verse,
+                            "chapter_corresp": ROOT_URN + "/half_fixture/chapter",
+                            "source_reference_corresp": half,
+                            "source_page": {
+                                "n": "7",
+                                "facs": "https://example.org/half",
+                            },
+                        },
+                        {"kind": "acrostic", "printed": "q"},
+                    ],
+                    "en",
+                    "half",
+                )
+                quote = parent.find(T + "seg")
+                self.assertEqual(quote.get("source"), half)
+                markers = quote.findall(T + "milestone")
+                self.assertEqual(
+                    [m.get("unit") for m in markers],
+                    [
+                        "chapter",
+                        "verse",
+                        "half-verse",
+                        "half-verse",
+                        "verse",
+                        "chapter",
+                    ],
+                )
+                self.assertEqual(
+                    [m.get("corresp") for m in markers],
+                    [
+                        ROOT_URN + "/half_fixture/chapter",
+                        ROOT_URN + "/half_fixture/verse",
+                        half,
+                        None,
+                        None,
+                        None,
+                    ],
+                )
+                self.assertEqual(
+                    [m.get("n") for m in markers],
+                    [None, None, suffix, None, None, None],
+                )
+                self.assertEqual(markers[0].get("source"), verse.rsplit("/", 1)[0])
+                self.assertEqual(markers[1].get("source"), verse)
+                self.assertFalse(
+                    quote.xpath(
+                        ".//tei:milestone[@unit='chapter' or @unit='verse'][@n]",
+                        namespaces=NS,
+                    )
+                )
+                self.assertEqual(quote.tail, " After")
+                self.assertEqual("".join(parent.itertext()), "Before quoted After")
+                self.assertEqual(quote.find(T + "seg").get("type"), "acrostic")
+                directory = Path(temporary)
+                path = directory / "synthetic-en" / "source.xml"
+                path.parent.mkdir()
+                path.write_bytes(etree.tostring(root))
+                with ReferenceDatabase(directory / "private.sqlite") as database:
+                    database.index_file(path, "synthetic-en", path.name)
+                    resolver = UrnResolver(database)
+                    self.assertEqual(resolver.resolve(verse + "@synthetic-en"), [])
+                    self.assertEqual(
+                        resolver.resolve(verse.rsplit("/", 1)[0] + "@synthetic-en"), []
+                    )
+                    [mapping] = resolver.resolve(half + "@synthetic-en")
+                    state = LinearData(
+                        xml_cache=XMLCache(directory),
+                        project_priority=["synthetic-en"],
+                        annotation_projects=[],
+                    )
+                    nodes = ExternalCompilerProcessor(
+                        "synthetic-en",
+                        mapping.file_name,
+                        mapping.element_path,
+                        mapping.end_element_path or mapping.element_path,
+                        include_tail_after_end=mapping.end_includes_tail,
+                        linear_data=state,
+                        reference_database=database,
+                    ).process()
+                    output = etree.Element("output")
+                    output.extend(nodes)
+                    self.assertEqual(
+                        " ".join("".join(output.itertext()).split()), "quoted"
+                    )
+                    self.assertEqual(
+                        output.xpath(".//tei:pb/@facs", namespaces=NS),
+                        ["https://example.org/half"],
+                    )
+                    self.assertEqual(
+                        len(
+                            output.xpath(".//tei:seg[@type='acrostic']", namespaces=NS)
+                        ),
+                        1,
+                    )
+
+    def test_exact_half_requires_safe_local_parent_context_before_creating_quote(self):
+        verse = "urn:x-opensiddur:text:bible:exodus/15/16"
+        for chapter in (
+            None,
+            verse.rsplit("/", 1)[0],
+            ROOT_URN + "/bad/../chapter",
+            ROOT_URN + "/test/chapter@project",
+            ROOT_URN + "/test/not_chapter",
+        ):
+            with self.subTest(chapter=chapter):
+                parent = etree.Element(T + "p")
+                with self.assertRaisesRegex(ValueError, "safe local chapter"):
+                    structured_fragment(
+                        parent,
+                        "quoted",
+                        [
+                            {
+                                "kind": "quote",
+                                "text": "quoted",
+                                "source_reference": verse,
+                                "source_reference_corresp": verse + "/a",
+                                "chapter_corresp": chapter,
+                            }
+                        ],
+                        "en",
+                        "half",
+                    )
+                self.assertIsNone(parent.find(T + "seg"))
+
+    def test_ordinary_quote_xml_is_unchanged_and_alias_suffix_is_not_a_half(self):
+        verse = "urn:x-opensiddur:text:bible:exodus/15/16"
+        for target, correspondence in (
+            (verse, verse),
+            (verse, ROOT_URN + "/local/a"),
+            (verse + "/excerpt", verse + "/excerpt/a"),
+        ):
+            with self.subTest(target=target, correspondence=correspondence):
+                parent = etree.Element(T + "p")
+                chapter = ROOT_URN + "/local/chapter"
+                structured_fragment(
+                    parent,
+                    "Before quoted After",
+                    [
+                        {
+                            "kind": "quote",
+                            "text": "quoted",
+                            "source_reference": target,
+                            "chapter_corresp": chapter,
+                            "source_reference_corresp": correspondence,
+                        }
+                    ],
+                    "en",
+                    "ordinary",
+                )
+                expected = etree.Element(T + "p")
+                expected.text = "Before "
+                quote = etree.SubElement(
+                    expected, T + "seg", type="quotation", source=target
+                )
+                etree.SubElement(
+                    quote,
+                    T + "milestone",
+                    unit="chapter",
+                    corresp=chapter,
+                    source=verse.rsplit("/", 1)[0],
+                )
+                marker = etree.SubElement(
+                    quote, T + "milestone", unit="verse", corresp=correspondence
+                )
+                marker.tail = "quoted"
+                etree.SubElement(quote, T + "milestone", unit="verse")
+                etree.SubElement(quote, T + "milestone", unit="chapter")
+                quote.tail = " After"
+                self.assertEqual(etree.tostring(parent), etree.tostring(expected))
+
     def test_whole_divine_name_encloses_acrostic_grapheme(self):
         text = "אֱלֹהִים אַחֵרִים אֱלֹהֵינוּ"
         parent = etree.Element(T + "p")

@@ -1,9 +1,11 @@
 """Render the reviewed opening installment of daytime Shacharit Selichot."""
 
+import re
 from copy import deepcopy
 
 from lxml import etree
 
+from opensiddur.common.urn_registry import COMPONENT_RE
 from opensiddur.importer.scan.authoring import (
     XML,
     _insert_at,
@@ -23,23 +25,126 @@ SERVICE_URN = ROOT_URN + "/shacharit/selichot_opening"
 SERVICE_STEM = "selichot_opening_service"
 
 
+def _repeat_canonical_parts(order, repetitions, source_roots):
+    """Expand only reviewed repetitions, preserving source order and conditions."""
+    if not isinstance(repetitions, list) or not repetitions:
+        raise ValueError("Canonical repeats require a nonempty list")
+    t = "{http://www.tei-c.org/ns/1.0}"
+    known = {
+        lang: {
+            node.get("corresp")
+            for body in root.iter(t + "body")
+            for node in body.iter()
+            if re.fullmatch(r"urn:x-opensiddur:text:[^@\s]+", node.get("corresp", ""))
+            and node.tag != t + "note"
+            and not any(ancestor.tag == t + "note" for ancestor in node.iterancestors())
+        }
+        for lang, root in source_roots.items()
+        if root is not None
+    }
+    placements, used = [], set()
+    for spec in repetitions:
+        if not isinstance(spec, dict) or set(spec) != {"after", "targets", "witnesses"}:
+            raise ValueError(
+                "Canonical repeat requires its exact reviewed specification"
+            )
+        after, targets, witnesses = spec["after"], spec["targets"], spec["witnesses"]
+        if (
+            not isinstance(after, str)
+            or not after
+            or not isinstance(targets, list)
+            or not targets
+            or any(not isinstance(target, str) or not target for target in targets)
+            or not isinstance(witnesses, list)
+            or not witnesses
+            or any(not isinstance(lang, str) or lang not in known for lang in witnesses)
+            or len(set(witnesses)) != len(witnesses)
+        ):
+            raise ValueError(
+                "Canonical repeat requires known witnesses and source targets"
+            )
+        for lang in witnesses:
+            if (after, lang) in used or any(
+                target not in known[lang] for target in [after, *targets]
+            ):
+                raise ValueError(
+                    "Canonical repeat targets an absent or repeated source placement"
+                )
+            used.add((after, lang))
+            matches = []
+            for item in order:
+                if lang not in item.get("witnesses", source_roots):
+                    continue
+                for span in item.get("ranges", []):
+                    if lang not in span.get("witnesses", source_roots):
+                        continue
+                    for part in span.get("parts", [span]):
+                        if part.get("target") == after and lang in part.get(
+                            "witnesses", span.get("witnesses", source_roots)
+                        ):
+                            matches.append((span, part))
+            if len(matches) != 1:
+                raise ValueError(
+                    "Canonical repeat requires one source placement per witness"
+                )
+            span, part = matches[0]
+            placements.append((span, part, lang, targets))
+    # Find every anchor before inserting anything: a new repetition may not
+    # accidentally become a later specification's source placement.
+    for span, anchor, lang, targets in placements:
+        if "parts" not in span:
+            span["parts"] = [
+                {
+                    "target": span["target"],
+                    "witnesses": list(span.get("witnesses", source_roots)),
+                }
+            ]
+        if anchor is span:
+            anchor = span["parts"][0]
+        index = next(i for i, part in enumerate(span["parts"]) if part is anchor)
+        span["parts"][index + 1 : index + 1] = [
+            {"target": target, "witnesses": [lang]} for target in targets
+        ]
+
+
 def canonical_documents(documents, recipe, project_directory):
-    """Select a compound prayer's regional wording without gating its sources."""
+    """Select a prayer or poem's regional wording without gating its sources."""
     result = list(documents)
+    source_documents = dict(result)
     units = {unit["stem"]: unit for unit in recipe["units"]}
     paths = {path for path, _ in result}
     identities = set()
     for wrapper in recipe.get("canonical_wrappers", []):
-        if set(wrapper) != {"stem", "urn", "source_key", "title"}:
+        if set(wrapper) - {
+            "stem",
+            "urn",
+            "source_key",
+            "title",
+            "repeat_after",
+        } or not {
+            "stem",
+            "urn",
+            "source_key",
+            "title",
+        } <= set(wrapper):
             raise ValueError(
                 "Canonical wrapper requires its exact reviewed specification"
             )
         identity = wrapper["urn"]
         if (
-            not identity.startswith("urn:x-opensiddur:text:prayer:")
+            not isinstance(identity, str)
+            or not identity.startswith(
+                ("urn:x-opensiddur:text:prayer:", "urn:x-opensiddur:text:poem:")
+            )
+            or any(
+                COMPONENT_RE.fullmatch(component) is None
+                for component in identity.split(":", 4)[-1].split("/")
+            )
             or identity in identities
         ):
-            raise ValueError("Canonical wrapper must identify one distinct prayer")
+            raise ValueError(
+                "Canonical wrapper must identify one distinct prayer or poem"
+            )
         identities.add(identity)
         unit = units[wrapper["source_key"]]
         if unit["urn"] == identity and unit.get("map_root", True):
@@ -47,6 +152,14 @@ def canonical_documents(documents, recipe, project_directory):
         order = deepcopy(
             [item for item in recipe["order"] if item["key"] == wrapper["source_key"]]
         )
+        if "repeat_after" in wrapper:
+            source_roots = {
+                lang: source_documents.get(
+                    project_directory / PROJECTS[lang] / (unit["stem"] + ".xml")
+                )
+                for lang in unit["languages"]
+            }
+            _repeat_canonical_parts(order, wrapper["repeat_after"], source_roots)
         if not order:
             raise ValueError(
                 "Canonical wrapper requires the prayer's actual source order"
@@ -68,6 +181,7 @@ def canonical_documents(documents, recipe, project_directory):
                 for part in span.get("parts", []):
                     part.pop("role", None)
                     part.pop("instructions", None)
+                    part.pop("instructions_after", None)
         # Regional variant labels stay with the composition's choices. Cantor
         # roles and other place-specific directions stay in the service spine.
         composition = {"title": wrapper["title"], "units": [unit], "order": order}
@@ -126,7 +240,9 @@ def _source_page_at(node, field):
         attrib={
             key: value
             for key, value in pages[-1].attrib.items()
-            if key != "{http://www.w3.org/XML/1998/namespace}id"
+            # This resumes page provenance at a reusable range; it is not
+            # another physical word break from the original scanned page.
+            if key not in {"{http://www.w3.org/XML/1998/namespace}id", "break"}
         },
     )
 
@@ -161,6 +277,11 @@ def _marker_at(scope, offset, unit, corresp=None):
 
 def append_verse_projections(documents, recipe, project_directory):
     """Expose a full verse crossing performance turns without reciting it twice."""
+    from opensiddur.importer.scan.authoring import (
+        join_maqaf_linebreaks,
+        source_inline_events,
+    )
+
     t = "{http://www.tei-c.org/ns/1.0}"
     result = list(documents)
     roots = {path: root for path, root in result}
@@ -180,8 +301,14 @@ def append_verse_projections(documents, recipe, project_directory):
                 namespaces={"tei": t[1:-1]},
                 verse=spec["verse"],
             )
-            if len(pieces) != 2:
-                raise ValueError("Verse projection requires two exact quoted pieces")
+            if len(pieces) < 2:
+                raise ValueError(
+                    "Verse projection requires at least two exact quoted pieces"
+                )
+            if "second_half_starts" in spec and len(pieces) != 2:
+                raise ValueError(
+                    "Half-verse projection requires two exact quoted pieces"
+                )
             root = deepcopy(source)
             for notes in list(root.findall(t + "standOff")):
                 root.remove(notes)
@@ -250,15 +377,51 @@ def append_verse_projections(documents, recipe, project_directory):
                         )
             container = etree.SubElement(division, t + "lg") if poetry else division
             quotes, paragraphs = [], []
+            previous_block = None
             for piece in pieces:
+                source_block = next(
+                    (
+                        node
+                        for node in piece.iterancestors()
+                        if node.tag in {t + "p", t + "l", t + "ab"}
+                    ),
+                    None,
+                )
                 quote = deepcopy(piece)
                 quote.tail = " "
                 for marker in list(quote.iter(t + "milestone")):
                     _remove_preserving_tail(marker)
-                paragraph = etree.SubElement(container, t + ("l" if poetry else "p"))
+                if (
+                    not poetry
+                    and paragraphs
+                    and source_block is previous_block
+                    and source_block is not None
+                ):
+                    paragraph = paragraphs[-1]
+                    previous_words = []
+                    for kind, node, field in source_inline_events(quotes[-1]):
+                        if kind == "boundary":
+                            previous_words.clear()
+                        elif kind == "text":
+                            previous_words.append(getattr(node, field))
+                    if "".join(previous_words).rstrip().endswith("־"):
+                        quotes[-1].tail = ""
+                        for kind, node, field in source_inline_events(quote):
+                            if kind == "boundary":
+                                break
+                            if kind == "start" and node.tag == t + "pb":
+                                node.set("break", "no")
+                                break
+                            if kind == "text" and getattr(node, field).strip():
+                                break
+                else:
+                    paragraph = etree.SubElement(
+                        container, t + ("l" if poetry else "p")
+                    )
+                    paragraphs.append(paragraph)
                 paragraph.append(quote)
                 quotes.append(quote)
-                paragraphs.append(paragraph)
+                previous_block = source_block
             chapter = etree.Element(
                 t + "milestone", unit="chapter", corresp=spec["context"] + "/chapter"
             )
@@ -296,6 +459,7 @@ def append_verse_projections(documents, recipe, project_directory):
             )
             for unit in endings:
                 etree.SubElement(paragraphs[-1], t + "milestone", unit=unit)
+            join_maqaf_linebreaks(root)
             result.append((path, root))
             roots[path] = root
     # The already printed opening of verse7 is a registered pair of subverses,

@@ -56,9 +56,132 @@ def italicize(parent, phrases):
         hi.tail = original[position + len(phrase) : end]
 
 
+def source_inline_events(root):
+    """Main-text events of an inline source, excluding annotations and settings.
+
+    Selectable readings are boundaries: the caller cannot assume which branch
+    supplies neighbouring words. Notes retain their place but not their content
+    in this main-text view; their tails still belong to the surrounding text.
+    """
+    t, j = "{" + TEI + "}", "{" + J + "}"
+    if root.tag in {t + "note", t + "fs", t + "standOff"}:
+        return
+    if root.tag in {t + "choice", j + "option"}:
+        yield "boundary", root, None
+        return
+    yield "start", root, None
+    if isinstance(root.tag, str) and root.text:
+        yield "text", root, "text"
+    for child in root:
+        yield from source_inline_events(child)
+        if child.tail:
+            yield "text", child, "tail"
+
+
+def join_maqaf_linebreaks(root):
+    """Join physical wraps through inline markup without crossing text blocks.
+
+    An annotation is its own text stream; its words never enter the enclosing
+    prayer. Empty page/verse markers remain in place while the surrounding text
+    fields supply the logical joining context. Selectable readings stay separate.
+    """
+    t, j = "{" + TEI + "}", "{" + J + "}"
+    blocks = {
+        t + name
+        for name in (
+            "text",
+            "front",
+            "body",
+            "back",
+            "div",
+            "p",
+            "ab",
+            "lg",
+            "l",
+            "head",
+            "note",
+            "rdg",
+            "lem",
+            "choice",
+            "sic",
+            "corr",
+            "abbr",
+            "expan",
+            "orig",
+            "reg",
+        )
+    } | {j + name for name in ("option", "read", "written")}
+
+    def flush(fields):
+        text = "".join(getattr(node, field) for node, field in fields)
+        field_starts = []
+        cursor = 0
+        for node, field in fields:
+            field_starts.append(cursor)
+            cursor += len(getattr(node, field))
+        removed = set()
+        for match in re.finditer(r"(?<=־)[ \t]*(?:\r\n|\r|\n)[ \t\r\n]*", text):
+            newline = match.start() + re.search(r"[\r\n]", match.group()).start()
+            newline_field_start = max(
+                start for start in field_starts if start <= newline
+            )
+            # A preceding field's trailing spaces are authored, even when
+            # pretty formatting adds a newline in the next field. Within the
+            # newline's own field, indentation is part of the physical wrap.
+            start = max(match.start(), newline_field_start)
+            removed.update(range(start, match.end()))
+        offset = 0
+        for node, field in fields:
+            value = getattr(node, field)
+            if removed:
+                setattr(
+                    node,
+                    field,
+                    "".join(c for i, c in enumerate(value, offset) if i not in removed),
+                )
+            offset += len(value)
+        fields.clear()
+
+    def visit(node, fields):
+        if isinstance(node.tag, str) and node.text:
+            fields.append((node, "text"))
+        for child in node:
+            if child.tag == t + "fs":
+                # Setting values are metadata, never neighbouring prayer words.
+                pass
+            elif child.tag == t + "note":
+                own = []
+                visit(child, own)
+                flush(own)
+            elif child.tag in blocks:
+                flush(fields)
+                own = []
+                visit(child, own)
+                flush(own)
+            else:
+                visit(child, fields)
+            if child.tail:
+                fields.append((child, "tail"))
+
+    scopes = [
+        node
+        for node in root.iter(t + "text", t + "standOff")
+        if not any(
+            parent.tag in {t + "text", t + "standOff"}
+            for parent in node.iterancestors()
+        )
+    ] or [root]
+    for scope in scopes:
+        fields = []
+        visit(scope, fields)
+        flush(fields)
+
+
 def normalized_xml(root, *, normalize_unicode=True):
     """Normalize source glyphs while preserving binding spaces before phrase dots.
 
+    Physical line-wrap whitespace immediately after a maqaf is removed from
+    logical text; all other line breaks and explicit layout markers remain.
     A unit that is a whole paragraph or stanza has its milestones put outside the block
     (see `hoist_block_milestones`), so a transclusion of it keeps the block. `root` itself
     is not changed. With ``normalize_unicode=False`` the text keeps the code points it
@@ -70,6 +193,16 @@ def normalized_xml(root, *, normalize_unicode=True):
     mark_divine_names(root)
     xml = etree.tostring(root, encoding="unicode", pretty_print=True)
     if normalize_unicode:
+        # Formatting can itself add whitespace between inline-only children.
+        # Reflow the formatted tree and do not pretty-print it a second time.
+        tail = root.tail
+        root.tail = None
+        formatted = etree.fromstring(
+            etree.tostring(root, encoding="utf-8", pretty_print=True)
+        )
+        join_maqaf_linebreaks(formatted)
+        formatted.tail = tail
+        xml = etree.tostring(formatted, encoding="unicode", pretty_print=False) + "\n"
         xml = "\u00a0".join(
             unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
         )
@@ -580,13 +713,70 @@ class WouldChangeExisting(ValueError):
 
 
 def _canonical(text):
-    """XML in canonical form, ignoring the declaration, attribute order and whitespace-only
-    text between elements; None if `text` is not XML."""
+    """Canonical XML, ignoring only known structural-container indentation.
+
+    Whitespace between inline children can separate words or punctuation. Keep
+    it in mixed or unknown content, including explicit xml:space preservation.
+    Return None if `text` is not XML.
+    """
     try:
-        parser = etree.XMLParser(remove_blank_text=True)
+        parser = etree.XMLParser(remove_blank_text=False)
         root = etree.fromstring(text.encode("utf-8"), parser)
     except etree.XMLSyntaxError:
         return None
+    t = "{" + TEI + "}"
+    # These TEI header/metadata containers have discrete element-only fields.
+    metadata = {
+        t + name
+        for name in (
+            "TEI",
+            "teiHeader",
+            "fileDesc",
+            "titleStmt",
+            "editionStmt",
+            "publicationStmt",
+            "sourceDesc",
+            "encodingDesc",
+            "profileDesc",
+            "respStmt",
+            "availability",
+            "standOff",
+        )
+    }
+    containers = {
+        t + name
+        for name in ("text", "front", "body", "back", "div", "lg", "list", "listBibl")
+    }
+    blocks = containers | {
+        t + name
+        for name in ("head", "p", "ab", "l", "item", "bibl", "note", "milestone", "pb")
+    }
+    for node in root.iter():
+        if node.tag not in metadata | containers:
+            continue
+        space = next(
+            (
+                ancestor.get(XML + "space")
+                for ancestor in (node, *node.iterancestors())
+                if ancestor.get(XML + "space") is not None
+            ),
+            None,
+        )
+        if space == "preserve":
+            continue
+        if re.search(r"[^ \t\r\n]", node.text or "") or any(
+            re.search(r"[^ \t\r\n]", child.tail or "") for child in node
+        ):
+            continue
+        if node.tag in containers and any(
+            isinstance(child.tag, str) and child.tag not in blocks for child in node
+        ):
+            continue
+        if node.text:
+            node.text = None
+        for child in node:
+            if child.tail:
+                child.tail = None
     return etree.tostring(root, method="c14n2")
 
 
@@ -604,7 +794,9 @@ def refuse_changes(prepared, obsolete_paths=()):
 
     For importers whose committed output holds more than they can regenerate, so that a run
     reproduces what it owns and cannot silently discard the rest. An existing XML file that
-    differs only in serialization (declaration, attribute order, indentation) is equivalent.
+    differs only in declaration, attribute order or indentation inside known TEI
+    element-only containers is equivalent. Mixed or unknown content and explicit
+    xml:space preservation retain whitespace significance.
     Comparing with what is on disk now, not with a recorded hash, means a legitimate later
     edit never makes the importer refuse to run; it only keeps the edit from being
     overwritten unawares.
@@ -634,8 +826,9 @@ def write_documents(
 
     With ``overwrite=False``, refuse (writing nothing) when the set would change or remove
     an existing file: see :func:`refuse_changes`. Either way, a file that is already
-    equivalent (differing only in serialization) is left as it is, so that an overwrite
-    changes only the files whose content changes.
+    equivalent (differing only in declaration, attribute order or indentation in
+    known TEI element-only containers) is left as it is. Meaningful mixed-content
+    whitespace is a content change, including when overwrite is enabled.
     """
     prepared = []
     for path, root in documents:
