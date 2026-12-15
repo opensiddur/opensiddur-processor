@@ -69,14 +69,14 @@ class TestTheGates(unittest.TestCase):
             "shabbat/minchah",
             "shabbat/conclusion",
             "berakhot/birkat_halevanah",
-            "hallel",
+            "hosafot/hallel",
             "rosh_chodesh/musaf",
-            "regalim",
-            "yizkor",
-            "regalim/musaf",
-            "regalim/morning_meal",
-            "sefirat_haomer",
-            "regalim/aqdamut",
+            "shalosh_regalim",
+            "hosafot/yizkor",
+            "shalosh_regalim/musaf",
+            "shalosh_regalim/morning_meal",
+            "hosafot/sefirat_haomer",
+            "shalosh_regalim/aqdamut",
             "rosh_hashanah/minchah_maariv_and_rites",
             "sukkot/rites",
             "chanukah",
@@ -88,7 +88,7 @@ class TestTheGates(unittest.TestCase):
     def test_sections_said_on_any_day_are_not_gated(self):
         """The life-cycle services turn on opensiddur:override, which is false when undefined:
         a gate on it would take them out of every edition that names no occasion."""
-        for section in ("lifecycle", "concluding_prayers"):
+        for section in ("lifecycle", "bayit"):
             with self.subTest(section):
                 self.assertNotIn(section, self.gates)
 
@@ -124,7 +124,8 @@ class TestTheGates(unittest.TestCase):
 
     def test_aqdamut_declares_the_first_day_of_shavuot(self):
         self.assertEqual(
-            self._declared("regalim/aqdamut"), {("opensiddur:holiday", "shavuot"): "1"}
+            self._declared("shalosh_regalim/aqdamut"),
+            {("opensiddur:holiday", "shavuot"): "1"},
         )
 
     def test_the_weekday_services_declare_the_kind_of_day(self):
@@ -184,14 +185,14 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
                 "shabbat/day_meal": FALSE,
                 "shabbat/minchah": FALSE,
                 "shabbat/conclusion": FALSE,
-                "hallel": FALSE,
+                "hosafot/hallel": FALSE,
                 "rosh_chodesh/musaf": FALSE,
-                "regalim": FALSE,
-                "yizkor": FALSE,
-                "regalim/musaf": FALSE,
-                "regalim/morning_meal": FALSE,
-                "sefirat_haomer": FALSE,
-                "regalim/aqdamut": FALSE,
+                "shalosh_regalim": FALSE,
+                "hosafot/yizkor": FALSE,
+                "shalosh_regalim/musaf": FALSE,
+                "shalosh_regalim/morning_meal": FALSE,
+                "hosafot/sefirat_haomer": FALSE,
+                "shalosh_regalim/aqdamut": FALSE,
                 "rosh_hashanah/minchah_maariv_and_rites": FALSE,
                 "sukkot/rites": FALSE,
                 "chanukah": FALSE,
@@ -227,8 +228,8 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
                 "shabbat/day_meal": UNDEFINED,
                 "shabbat/minchah": UNDEFINED,
                 "shabbat/conclusion": FALSE,
-                "regalim": FALSE,
-                "hallel": FALSE,
+                "shalosh_regalim": FALSE,
+                "hosafot/hallel": FALSE,
             },
         )
 
@@ -239,8 +240,8 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
                 "all/shacharit/yeladim": TRUE,
                 "shabbat/shacharit": TRUE,
                 "shabbat/musaf": TRUE,
-                "regalim/musaf": TRUE,
-                "hallel": TRUE,
+                "shalosh_regalim/musaf": TRUE,
+                "hosafot/hallel": TRUE,
                 "shabbat/qabbalat_service": FALSE,
                 "shabbat/preparations": FALSE,
                 "shabbat/arvit": FALSE,
@@ -288,10 +289,10 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
             CalendarDay(date=(2026, 11, 10)),
             {
                 "chol/shacharit": UNDEFINED,
-                "hallel": UNDEFINED,
+                "hosafot/hallel": UNDEFINED,
                 "rosh_chodesh/musaf": UNDEFINED,
                 "shabbat/shacharit": FALSE,
-                "regalim/musaf": FALSE,
+                "shalosh_regalim/musaf": FALSE,
             },
         )
 
@@ -300,7 +301,7 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
             CalendarDay(date=(2026, 12, 7)),
             {
                 "chanukah": TRUE,
-                "hallel": UNDEFINED,
+                "hosafot/hallel": UNDEFINED,
                 "chol/shacharit": UNDEFINED,
                 "purim": FALSE,
             },
@@ -312,7 +313,7 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
             {
                 "purim": TRUE,
                 "chanukah": FALSE,
-                "hallel": FALSE,
+                "hosafot/hallel": FALSE,
             },
         )
 
@@ -321,14 +322,14 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
         self._assert_days(
             CalendarDay(date=(2027, 6, 11)),
             {
-                "regalim/aqdamut": TRUE,
-                "regalim": TRUE,
-                "regalim/musaf": UNDEFINED,
-                "regalim/morning_meal": UNDEFINED,
-                "hallel": UNDEFINED,
+                "shalosh_regalim/aqdamut": TRUE,
+                "shalosh_regalim": TRUE,
+                "shalosh_regalim/musaf": UNDEFINED,
+                "shalosh_regalim/morning_meal": UNDEFINED,
+                "hosafot/hallel": UNDEFINED,
                 "shabbat/shacharit": UNDEFINED,
                 "chol/shacharit": FALSE,
-                "yizkor": TRUE,
+                "hosafot/yizkor": TRUE,
                 # Its prayers after Musaf are the festival's too.
                 "shabbat/musaf": UNDEFINED,
             },
@@ -336,7 +337,7 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
 
     def test_yizkor_is_on_the_second_day_of_shavuot_outside_israel(self):
         self._assert_days(
-            CalendarDay(date=(2027, 6, 12), place=NEW_YORK), {"yizkor": TRUE}
+            CalendarDay(date=(2027, 6, 12), place=NEW_YORK), {"hosafot/yizkor": TRUE}
         )
 
     def test_hol_hamoed(self):
@@ -346,12 +347,12 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
             CalendarDay(date=(2026, 10, 1)),
             {
                 "chol/shacharit": UNDEFINED,
-                "regalim/musaf": UNDEFINED,
-                "hallel": UNDEFINED,
+                "shalosh_regalim/musaf": UNDEFINED,
+                "hosafot/hallel": UNDEFINED,
                 "sukkot/rites": TRUE,
-                "regalim": FALSE,
-                "regalim/morning_meal": FALSE,
-                "yizkor": FALSE,
+                "shalosh_regalim": FALSE,
+                "shalosh_regalim/morning_meal": FALSE,
+                "hosafot/yizkor": FALSE,
                 "shabbat/musaf": UNDEFINED,
                 "shabbat/shacharit": FALSE,
             },
@@ -362,9 +363,9 @@ class TestTheGatesAgainstTheCalendar(unittest.TestCase):
             CalendarDay(date=(2026, 9, 12)),
             {
                 "rosh_hashanah/minchah_maariv_and_rites": TRUE,
-                "regalim": FALSE,
-                "regalim/musaf": FALSE,
-                "hallel": FALSE,
+                "shalosh_regalim": FALSE,
+                "shalosh_regalim/musaf": FALSE,
+                "hosafot/hallel": FALSE,
                 "shabbat/musaf": UNDEFINED,
             },
         )
@@ -403,12 +404,12 @@ class TestTheGatesOnAReadersDevice(unittest.TestCase):
             "shabbat/day_meal",
             "shabbat/minchah",
             "shabbat/conclusion",
-            "hallel",
+            "hosafot/hallel",
             "rosh_chodesh/musaf",
-            "yizkor",
-            "regalim/musaf",
-            "regalim/morning_meal",
-            "regalim/aqdamut",
+            "hosafot/yizkor",
+            "shalosh_regalim/musaf",
+            "shalosh_regalim/morning_meal",
+            "shalosh_regalim/aqdamut",
             "rosh_hashanah/minchah_maariv_and_rites",
             "sukkot/rites",
             "chanukah",
@@ -427,9 +428,9 @@ class TestTheGatesOnAReadersDevice(unittest.TestCase):
         and no service has been chosen."""
         for section in (
             "chol/shacharit",
-            "sefirat_haomer",
+            "hosafot/sefirat_haomer",
             "berakhot/birkat_halevanah",
-            "regalim",
+            "shalosh_regalim",
         ):
             with self.subTest(section):
                 self.assertEqual(

@@ -7,7 +7,7 @@ from .common import PROJECT_HE, SIDDUR, cond, endcond, feature, pb
 from .conclusion import transclude
 from .milestones import Correspondences
 
-ROOT = SIDDUR + "pirqei_avot"
+ROOT = SIDDUR + "all/pirqei_avot"
 MISHNAH = "urn:x-opensiddur:text:mishnah:avot"
 OPENING = "urn:x-opensiddur:text:mishnah:sanhedrin/10/1/kol_yisrael"
 CLOSING = "urn:x-opensiddur:text:mishnah:makkot/3/16"

@@ -75,6 +75,67 @@ OPENSIDDUR_IDENTIFIER_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # case, dots and bare IP addresses all occur. Only the URN delimiters are forbidden.
 WIKI_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9._~%!$&'()*+,;=@-]+$")
 
+# The closed lists of "`siddur:` -- the book's running order" in
+# `specs/SIDDUR_URN_SCHEME.md`. Adding to them is a change to that document, so a test
+# reads the lists back out of it and fails when the two disagree.
+SIDDUR_OCCASIONS = frozenset(
+    {
+        "all",
+        "chol",
+        "shabbat",
+        "rosh_chodesh",
+        "shalosh_regalim",
+        "pesach",
+        "sukkot",
+        "shavuot",
+        "rosh_hashanah",
+        "yom_kippur",
+        "chanukah",
+        "purim",
+        "taanit",
+        "berakhot",
+        "bayit",
+        "lifecycle",
+        "hosafot",
+        "selichot",
+    }
+)
+SIDDUR_SERVICES = frozenset(
+    {"arvit", "shacharit", "musaf", "minchah", "neilah", "selichot"}
+)
+
+# `siddur:siddur` is a book's whole running order, above every occasion.
+SIDDUR_ROOT = "siddur"
+#: Roots private to a composed book's own files (an expanded file's root must be a URN no
+#: source project has, or the compiler pairs the whole file with that project's spine).
+#: Their paths are the book's, not the closed lists'; #453 retires them.
+SIDDUR_COMPOSED_BOOKS = frozenset({"expanded", "machzor_expanded"})
+
+# Other spellings of a service on the list. A `siddur:` path that spells a service another
+# way names a different place, so two books stop aligning there.
+SERVICE_SPELLINGS = {
+    "maariv": "arvit",
+    "arvis": "arvit",
+    "arvith": "arvit",
+    "evening": "arvit",
+    "shacharis": "shacharit",
+    "shaharit": "shacharit",
+    "shacharith": "shacharit",
+    "morning": "shacharit",
+    "mincha": "minchah",
+    "minha": "minchah",
+    "afternoon": "minchah",
+    "musaph": "musaf",
+    "mussaf": "musaf",
+    "neila": "neilah",
+    "neilah_service": "neilah",
+}
+
+# A registry file named after a namespace holds only that namespace's URNs.
+NAMESPACE_FILES = frozenset(
+    {"prayer", "poem", "siddur", "bible", "mishnah", "talmud", "front"}
+)
+
 STATUS_CANONICAL = "canonical"
 STATUS_ALIAS = "alias"
 STATUS_CONTEXT = "context"
@@ -390,6 +451,21 @@ def _check_grammar(record: Record, registry: Registry) -> Iterator[Problem]:
                     record.where,
                 )
 
+    stem = record.source_file.removesuffix(".jsonl")
+    if stem in NAMESPACE_FILES and urn.type == "text" and urn.namespace != stem:
+        yield Problem(
+            ERROR,
+            f"{record.urn} is a {urn.namespace}: URN filed in {record.source_file}; "
+            f"move it to {urn.namespace}.jsonl",
+            record.where,
+        )
+
+    if urn.type == "text" and urn.namespace == "siddur":
+        yield from (
+            Problem(ERROR, message, record.where)
+            for message in check_siddur_path(record.urn, urn.path)
+        )
+
     if record.status not in VALID_STATUSES:
         yield Problem(
             ERROR, f"{record.urn}: unknown status {record.status!r}", record.where
@@ -401,6 +477,37 @@ def _check_grammar(record: Record, registry: Registry) -> Iterator[Problem]:
             f"{record.urn}: unrecognised field(s) {', '.join(sorted(record.extra))}",
             record.where,
         )
+
+
+def check_siddur_path(text: str, path: tuple[str, ...]) -> Iterator[str]:
+    """Why a `siddur:` path breaks the closed lists of `SIDDUR_URN_SCHEME.md`.
+
+    The occasion is the first component, from a closed list. A service, where there is
+    one, comes next, but an occasion that is not a service has a unit there instead, so a
+    second component is only wrong when it spells a listed service another way. That
+    spelling is wrong anywhere in the path.
+    """
+    if not path:
+        yield f"{text}: a siddur: URN needs an occasion"
+        return
+    occasion = path[0]
+    if occasion in SIDDUR_COMPOSED_BOOKS:
+        return
+    if occasion == SIDDUR_ROOT:
+        if len(path) > 1:
+            yield (
+                f"{text}: siddur:{SIDDUR_ROOT} names a whole book and has no parts; "
+                "start the path with an occasion"
+            )
+    elif occasion not in SIDDUR_OCCASIONS:
+        yield (
+            f"{text}: {occasion!r} is not an occasion on the closed list in "
+            "specs/SIDDUR_URN_SCHEME.md; file the unit under one of "
+            f"{', '.join(sorted(SIDDUR_OCCASIONS))}, or add the occasion to the spec"
+        )
+    for component in path[1:]:
+        if (service := SERVICE_SPELLINGS.get(component)) is not None:
+            yield f"{text}: spell the service {component!r} as {service!r}"
 
 
 def _check_edges(registry: Registry) -> Iterator[Problem]:
@@ -588,6 +695,158 @@ def check_contributors(
             )
 
 
+TEI_NS = "http://www.tei-c.org/ns/1.0"
+JLPTEI_NS = "http://jewishliturgy.org/ns/jlptei/2"
+
+# What a `siddur:` file may hold besides transclusions: headings, rubrics and notes,
+# pagination, and the feature structures of its declarations and conditions. Words
+# anywhere else are liturgy, and liturgy is named by the text it is, not the place.
+_NOT_LITURGY = frozenset(
+    f"{{{TEI_NS}}}{name}"
+    for name in (
+        "head",
+        "note",
+        "fw",
+        "label",
+        "trailer",
+        "figDesc",
+        "ref",
+        "pb",
+        "fs",
+        "teiHeader",
+        "standOff",
+    )
+)
+# Inside the body, `j:` elements hold no liturgy except these, which mark words.
+_JLPTEI_WORDS = frozenset(
+    f"{{{JLPTEI_NS}}}{name}" for name in ("divineName", "read", "written")
+)
+_WORD_RE = re.compile(r"\w+")
+SIDDUR_PREFIX = f"{SCHEME}text:siddur:"
+
+
+@dataclass
+class SiddurWords:
+    """The words one project prints inside `siddur:` scopes."""
+
+    words: int = 0
+    # Words inside an element whose @source names the text they are, which is how the
+    # scan editions mark a printing of a canonical text.
+    with_source: int = 0
+    # (file, siddur: URN) for the first scope in each file that holds words.
+    examples: list[tuple[str, str]] = field(default_factory=list)
+
+
+def siddur_words_in_file(root) -> tuple[int, int, str | None]:
+    """(words, of them inside an @source, first offending URN) for one parsed file.
+
+    A word belongs to the scope that started most recently before it: an ancestor's
+    `@corresp`, or a milestone's, which runs until the next milestone of the same unit.
+    """
+    body = root.find(f".//{{{TEI_NS}}}body")
+    if body is None:
+        return 0, 0, None
+
+    order = 0
+    milestones: dict[str, tuple[int, str]] = {}
+    words = with_source = 0
+    first: str | None = None
+
+    def scope(ancestors: list[tuple[int, str]]) -> str | None:
+        candidates = list(milestones.values()) + ancestors
+        return max(candidates)[1] if candidates else None
+
+    def count(text: str | None, ancestors, sourced: bool) -> None:
+        nonlocal words, with_source, first
+        if not text:
+            return
+        found = len(_WORD_RE.findall(text))
+        if not found:
+            return
+        current = scope(ancestors)
+        if current is None or not current.startswith(SIDDUR_PREFIX):
+            return
+        words += found
+        if sourced:
+            with_source += found
+        if first is None:
+            first = current
+
+    def walk(element, ancestors, sourced: bool) -> None:
+        nonlocal order
+        tag = element.tag
+        if not isinstance(tag, str) or tag in _NOT_LITURGY:
+            return
+        if tag.startswith(f"{{{JLPTEI_NS}}}") and tag not in _JLPTEI_WORDS:
+            return
+        order += 1
+        corresp = element.get("corresp")
+        if tag == f"{{{TEI_NS}}}milestone":
+            unit = element.get("unit") or ""
+            milestones.pop(unit, None)
+            if corresp:
+                milestones[unit] = (order, corresp)
+            return
+        if corresp:
+            ancestors = ancestors + [(order, corresp)]
+        sourced = sourced or element.get("source") is not None
+        count(element.text, ancestors, sourced)
+        for child in element:
+            walk(child, ancestors, sourced)
+            count(child.tail, ancestors, sourced)
+
+    walk(body, [], False)
+    return words, with_source, first
+
+
+def check_siddur_words(
+    *, project_directory=None, examples: int = 3
+) -> Iterator[Problem]:
+    """Report projects that print liturgy inside `siddur:` scopes.
+
+    "A `siddur:` URN names a place in a book's order. It holds no words of its own --
+    only sequence, pagination, headings and transclusions." Words there have no name
+    another book can transclude or align with. Reported as a warning, one line per
+    project, until the projects that do it have moved their words to text URNs.
+    """
+    from lxml import etree
+
+    from opensiddur.common.constants import PROJECT_DIRECTORY
+
+    directory = Path(project_directory or PROJECT_DIRECTORY)
+    if not directory.is_dir():
+        raise RegistryError(f"No project directory at {directory}")
+
+    found: dict[str, SiddurWords] = {}
+    for xml_file in sorted(directory.glob("*/*.xml")):
+        if SIDDUR_PREFIX not in xml_file.read_text(encoding="utf-8"):
+            continue
+        try:
+            root = etree.parse(str(xml_file)).getroot()
+        except etree.XMLSyntaxError:
+            continue  # unparseable XML is the schema validator's to report
+        words, with_source, first = siddur_words_in_file(root)
+        if not words:
+            continue
+        project = found.setdefault(xml_file.parent.name, SiddurWords())
+        project.words += words
+        project.with_source += with_source
+        if len(project.examples) < examples:
+            project.examples.append((xml_file.name, first))
+
+    for name, project in sorted(found.items()):
+        where = ", ".join(
+            f"{file} ({urn[len(SIDDUR_PREFIX) :]})" for file, urn in project.examples
+        )
+        yield Problem(
+            WARNING,
+            f"prints {project.words} word(s) inside siddur: scopes "
+            f"({project.with_source} carrying @source); a siddur: URN names a place "
+            f"and holds no words of its own. First: {where}",
+            name,
+        )
+
+
 def validate(
     registry: Registry,
     database=None,
@@ -617,6 +876,12 @@ def validate(
             )
         except Exception as exc:  # nor must a missing corpus
             problems.append(Problem(WARNING, f"could not check contributors: {exc}"))
+        try:
+            problems.extend(check_siddur_words(project_directory=project_directory))
+        except Exception as exc:
+            problems.append(
+                Problem(WARNING, f"could not check siddur: scopes for words: {exc}")
+            )
 
     order = {ERROR: 0, WARNING: 1, INFO: 2}
     return sorted(problems, key=lambda p: (order[p.severity], p.where, p.message))

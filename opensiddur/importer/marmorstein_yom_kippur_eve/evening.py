@@ -25,7 +25,7 @@ from .minchah import (
 from .preparation import scope
 
 BATCH_EVENING = "batches/kol_nidrei_s32_s43"
-MAARIV = "siddur:yom_kippur/eve/maariv"
+MAARIV = "siddur:yom_kippur/eve/arvit"
 KOL_NIDREI = MAARIV + "/kol_nidrei"
 BEFORE_AMIDAH = MAARIV + "/before_amidah"
 SECTION_LABELS = {

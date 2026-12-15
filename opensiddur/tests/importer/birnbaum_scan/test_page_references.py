@@ -60,5 +60,5 @@ class TestDynamicInstructions(unittest.TestCase):
 
     def test_musaf_direction_targets_musaf_despite_printed_page_error(self):
         out = self.note("On festivals, continue with Musaf on page 585.")
-        self.assertIn("siddur:regalim/musaf@", out)
-        self.assertNotIn("siddur:regalim/amidah@", out)
+        self.assertIn("siddur:shalosh_regalim/musaf@", out)
+        self.assertNotIn("siddur:shalosh_regalim/amidah@", out)

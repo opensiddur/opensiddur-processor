@@ -107,7 +107,7 @@ OCCASIONS = (
     # the middle of it.
     ("berakhot/birkat_halevanah", Feature(HEBREW_DATE, "day", 3, 15)),
     (
-        "hallel",
+        "hosafot/hallel",
         all_of(
             service("shaharit"),
             any_of(
@@ -122,10 +122,10 @@ OCCASIONS = (
     ),
     ("rosh_chodesh/musaf", all_of(holiday("rosh-hodesh", 1, 2), DAYTIME)),
     # The festival service opens with the eruv tavshilin, made on the eve of the festival.
-    ("regalim", any_of(FESTIVAL, aggregate("eruv-tavshilin"))),
+    ("shalosh_regalim", any_of(FESTIVAL, aggregate("eruv-tavshilin"))),
     # The same days as yizkor.py's own OCCASION.
     (
-        "yizkor",
+        "hosafot/yizkor",
         any_of(
             holiday("yom-kippur", 1),
             holiday("shmini-atzeret", 1),
@@ -134,10 +134,13 @@ OCCASIONS = (
         ),
     ),
     # Musaf of Hol ha-Moed is the festival Musaf.
-    ("regalim/musaf", all_of(any_of(FESTIVAL, aggregate("chol-hamoed")), DAYTIME)),
-    ("regalim/morning_meal", all_of(FESTIVAL, DAYTIME)),
-    ("sefirat_haomer", all_of(holiday("omer", 1, 49), service("maariv"))),
-    ("regalim/aqdamut", holiday("shavuot", 1)),
+    (
+        "shalosh_regalim/musaf",
+        all_of(any_of(FESTIVAL, aggregate("chol-hamoed")), DAYTIME),
+    ),
+    ("shalosh_regalim/morning_meal", all_of(FESTIVAL, DAYTIME)),
+    ("hosafot/sefirat_haomer", all_of(holiday("omer", 1, 49), service("maariv"))),
+    ("shalosh_regalim/aqdamut", holiday("shavuot", 1)),
     # Rosh Hashanah, and Kapparoth on the eve of Yom Kippur: the Ten Days.
     ("rosh_hashanah/minchah_maariv_and_rites", aggregate("aseret-ymei-tshuva")),
     ("sukkot/rites", any_of(holiday("sukkot", 1, 7), holiday("shmini-atzeret", 1, 2))),
@@ -147,7 +150,7 @@ OCCASIONS = (
     # Not gated: the life-cycle services turn on opensiddur:override, which counts as false
     # when undefined, so a gate would take them out of every edition that names no occasion.
     ("lifecycle", None),
-    ("concluding_prayers", None),
+    ("bayit", None),
 )
 
 

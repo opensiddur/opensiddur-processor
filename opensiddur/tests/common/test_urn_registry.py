@@ -5,19 +5,24 @@ Every registry here is written into a temporary directory by the test. Nothing r
 """
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
+from opensiddur.common.constants import REPO_ROOT
 from opensiddur.common.urn_registry import (
     ERROR,
     INFO,
+    SIDDUR_OCCASIONS,
+    SIDDUR_SERVICES,
     WARNING,
     RegistryError,
     check_against_refdb,
     check_contributor_urn,
     check_contributors,
+    check_siddur_words,
     load_registry,
     main,
     parse_urn,
@@ -25,6 +30,7 @@ from opensiddur.common.urn_registry import (
 )
 
 PRAYER = "urn:x-opensiddur:text:prayer:"
+SIDDUR = "urn:x-opensiddur:text:siddur:"
 CONTRIBUTOR = "urn:x-opensiddur:contributor:"
 
 
@@ -397,6 +403,151 @@ class MainTestCase(unittest.TestCase):
         self.assertEqual(main(["--registry", str(self.dir / "nowhere"), "--check"]), 1)
 
 
+class SiddurPathTestCase(unittest.TestCase):
+    """The closed occasion and service lists of `siddur:`."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = Path(self._tmp.name)
+
+    def check(self, *locals_, name="siddur"):
+        write(
+            self.dir,
+            name,
+            *({"urn": SIDDUR + local, "status": "canonical"} for local in locals_),
+        )
+        registry, problems = load_registry(self.dir)
+        return problems + validate(registry, use_refdb=False, use_projects=False)
+
+    def test_listed_occasions_and_services_pass(self):
+        self.assertEqual(
+            self.check(
+                "siddur",
+                "chol",
+                "chol/shacharit/amidah",
+                "shalosh_regalim/musaf",
+                "lifecycle/berit_milah",
+            ),
+            [],
+        )
+
+    def test_an_occasion_off_the_list_is_an_error(self):
+        problems = self.check("regalim/musaf")
+        self.assertEqual(len(severities(problems, ERROR)), 1)
+        self.assertIn("'regalim' is not an occasion", problems[0].message)
+
+    def test_a_composed_book_s_private_roots_pass(self):
+        self.assertEqual(
+            self.check(
+                "expanded/morning", "machzor_expanded/rosh_hashanah/day_two/maariv"
+            ),
+            [],
+        )
+
+    def test_the_book_root_has_no_parts(self):
+        problems = self.check("siddur/chol")
+        self.assertEqual(len(severities(problems, ERROR)), 1)
+
+    def test_another_spelling_of_a_service_is_an_error_anywhere(self):
+        problems = self.check("yom_kippur/maariv", "chol/arvit/ending/mincha")
+        messages = sorted(p.message for p in severities(problems, ERROR))
+        self.assertEqual(len(messages), 2)
+        self.assertIn("'maariv' as 'arvit'", messages[1])
+        self.assertIn("'mincha' as 'minchah'", messages[0])
+
+    def test_a_unit_after_a_non_service_occasion_is_allowed(self):
+        self.assertEqual(self.check("berakhot/birkat_halevanah"), [])
+
+    def test_a_urn_in_the_wrong_namespace_file_is_an_error(self):
+        write(self.dir, "siddur", canonical("emet_veyatziv"))
+        registry, problems = load_registry(self.dir)
+        problems += validate(registry, use_refdb=False, use_projects=False)
+        self.assertEqual(len(severities(problems, ERROR)), 1)
+        self.assertIn("move it to prayer.jsonl", problems[0].message)
+
+    def test_the_lists_match_the_spec(self):
+        spec = (REPO_ROOT / "specs" / "SIDDUR_URN_SCHEME.md").read_text(
+            encoding="utf-8"
+        )
+
+        def listed(label):
+            start = spec.index(f"**{label}** —")
+            paragraph = spec[start : spec.index("\n\n", start)]
+            return set(re.findall(r"`([a-z_]+)`", paragraph))
+
+        self.assertEqual(listed("occasion"), SIDDUR_OCCASIONS)
+        self.assertEqual(listed("service"), SIDDUR_SERVICES)
+
+
+def write_body(project_directory: Path, project: str, name: str, body: str) -> None:
+    path = project_directory / project
+    path.mkdir(parents=True, exist_ok=True)
+    (path / name).write_text(
+        '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+        'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he">'
+        f"<tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>",
+        encoding="utf-8",
+    )
+
+
+class SiddurWordsTestCase(unittest.TestCase):
+    """A `siddur:` scope holds no words of its own."""
+
+    def problems(self, body):
+        with tempfile.TemporaryDirectory() as td:
+            write_body(Path(td), "proj", "a.xml", body)
+            return list(check_siddur_words(project_directory=Path(td)))
+
+    def test_a_skeleton_is_silent(self):
+        body = (
+            f'<tei:div corresp="{SIDDUR}chol/shacharit">'
+            "<tei:head>Morning service</tei:head>"
+            '<tei:pb n="5"/>'
+            '<tei:note type="instruction">Stand.</tei:note>'
+            f'<j:transclude target="{PRAYER}ashrei"/>'
+            '<j:conditional xml:id="c"><tei:fs type="opensiddur:x">'
+            "<tei:f name='y'><tei:string>shabbat</tei:string></tei:f></tei:fs>"
+            "</j:conditional>"
+            "</tei:div>"
+        )
+        self.assertEqual(self.problems(body), [])
+
+    def test_words_in_a_siddur_div_are_reported(self):
+        body = (
+            f'<tei:div corresp="{SIDDUR}chol/arvit/barukh">'
+            "<tei:p>ברוך <j:divineName>יי</j:divineName> לעולם</tei:p></tei:div>"
+        )
+        problems = self.problems(body)
+        self.assertEqual(len(problems), 1)
+        self.assertEqual(problems[0].severity, WARNING)
+        self.assertIn("prints 3 word(s)", problems[0].message)
+        self.assertIn("a.xml (chol/arvit/barukh)", problems[0].message)
+
+    def test_words_under_a_text_milestone_belong_to_the_text(self):
+        body = (
+            f'<tei:div corresp="{SIDDUR}chol/arvit">'
+            f'<tei:p><tei:milestone unit="prayer" corresp="{PRAYER}barukh"/>'
+            "ברוך לעולם</tei:p></tei:div>"
+        )
+        self.assertEqual(self.problems(body), [])
+
+    def test_a_siddur_milestone_scopes_words_until_the_next_of_its_unit(self):
+        body = (
+            f'<tei:div corresp="{PRAYER}x"><tei:p>'
+            f'<tei:milestone unit="part" corresp="{SIDDUR}chol/arvit/a"/>'
+            '<tei:seg source="urn:x-opensiddur:text:bible:psalms/1/1">one two</tei:seg>'
+            '<tei:milestone unit="part"/>three</tei:p></tei:div>'
+        )
+        problems = self.problems(body)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("prints 2 word(s)", problems[0].message)
+        self.assertIn("(2 carrying @source)", problems[0].message)
+
+    def test_a_file_without_siddur_urns_is_not_read(self):
+        self.assertEqual(self.problems("<tei:p>words</tei:p>"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -553,7 +704,8 @@ class ContributorCrossCheckTestCase(unittest.TestCase):
                 registry, use_refdb=False, project_directory=directory / "absent"
             )
             self.assertEqual(severities(problems, ERROR), [])
-            self.assertEqual(len(severities(problems, WARNING)), 1)
+            # One for the contributors, one for the words in siddur: scopes.
+            self.assertEqual(len(severities(problems, WARNING)), 2)
 
     def test_an_empty_registry_still_reads_the_corpus(self):
         problems = self._problems([], [CONTRIBUTOR + "opensiddur.org/eve-feinstein"])
