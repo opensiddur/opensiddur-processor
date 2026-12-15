@@ -281,8 +281,20 @@ so a book that prints a source's text links its pages wherever it sets it: an ex
 book names its sections with the same `siddur:` URNs as the source's spine (#453). The
 book's file keeps a root division of its own (`siddur:machzor_expanded/…`) around them: a
 parallel compile pairs a whole file with the file in the parallel project that shares its
-root URN, so a shared root would set the source's own spine beside the book's. An older sigil written in words with no slash
-(`ed="1949 sukkot rites"`) is read as one printing, not one per word.
+root URN, so a shared root would set the source's own spine beside the book's. An older sigil written in words
+(`ed="1949 sukkot rites"`) is read as one printing, not one per word; a single token is a
+path even with no slash (`ed="1949 purim"`).
+
+A page that *begins* with a shared text breaks inside the text's home, at its start, one
+break per printing, not in the spine before its transclusion: a book that sets the text in
+its own outline then links the page too. An expanded book keeps the source's sections
+(`siddur:` divisions) but none of the breaks of its spine that stand before a text. In the
+Birnbaum build, `birnbaum_scan/build/printing_breaks.py` settles this once every file is
+written: it renames a break named in words, or for a section that does not print its text,
+by the section whose printing its page falls in; moves opening breaks into the home; and,
+where one section prints a text twice, names each printing by its narrower section. The
+English names each break as the Hebrew names the facing page, since a parallel compile
+reads both columns' breaks of a text together.
 
 **A text needs its own file per context only when the words differ.** Where they are
 identical, the second unit transcludes the same URN, and its page breaks sit beside the

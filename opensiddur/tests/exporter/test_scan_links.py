@@ -265,6 +265,18 @@ class TestChoosingThePrinting(unittest.TestCase):
         body = _transclude(SIDDUR + "chol/minchah/amidah", shared)
         self.assertEqual(["83"], _marked(body))
 
+    def test_a_one_segment_printing_is_a_path(self):
+        # "purim" names the section, though it has no slash.
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:al_hanissim",
+            "<tei:p>"
+            + _pb("97", "1949 chol/shacharit/amidah")
+            + _pb("713", "1949 purim")
+            + "Al hanissim</tei:p>",
+        )
+        body = _transclude(SIDDUR + "purim/shacharit", shared)
+        self.assertEqual(["713"], _marked(body))
+
     def test_the_longest_shared_path_is_the_fallback(self):
         # Neither printing is this unit's; the weekday morning one is closest.
         shared = _transclude(
