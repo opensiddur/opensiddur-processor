@@ -612,3 +612,94 @@ class AgreeingPrintingsTest(unittest.TestCase):
             ],
             ["has", "hath"],
         )
+
+
+class EnlargedOptionTest(unittest.TestCase):
+    """A printing's own large letters belong to its option."""
+
+    def test_an_option_prints_its_large_letters(self):
+        r, _ = fixture()
+        r["wording_variants"] = [
+            dict(
+                id="word",
+                host="old",
+                lang="en",
+                identity=P + "/part",
+                printed="has",
+                readings=[
+                    dict(
+                        text="has",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p0",
+                        enlarged_letters=["h"],
+                    ),
+                    dict(
+                        text="hath",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p1",
+                    ),
+                ],
+            )
+        ]
+        root = unit_document(prepare_unit(r["units"][0], r), "en")
+        J = "{http://jewishliturgy.org/ns/jlptei/2}"
+        options = list(root.iter(J + "option"))
+        self.assertEqual(
+            [
+                [(c.text, c.get("rend")) for c in o.iter(f"{{{NS['t']}}}c")]
+                for o in options
+            ],
+            [[("h", "large")], []],
+        )
+        self.assertEqual("".join(options[0].itertext()), "has")
+
+    def test_each_large_letter_is_one_printed_character(self):
+        r, _ = fixture()
+        r["wording_variants"] = [
+            dict(
+                id="word",
+                host="old",
+                lang="en",
+                identity=P + "/part",
+                printed="has",
+                readings=[
+                    dict(
+                        text="has",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p0",
+                        enlarged_letters=["x"],
+                    ),
+                    dict(
+                        text="hath",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p1",
+                    ),
+                ],
+            )
+        ]
+        with self.assertRaisesRegex(ValueError, "one source character"):
+            unit_document(prepare_unit(r["units"][0], r), "en")
+
+
+class EnlargedOptionOverlapTest(unittest.TestCase):
+    def test_large_letters_do_not_hide_other_readings_of_the_words(self):
+        r, _ = fixture()
+        r["wording_variants"] = [
+            dict(
+                id="word",
+                host="old",
+                lang="en",
+                identity=P + "/part",
+                printed="has",
+                readings=[
+                    dict(
+                        text="has",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p0",
+                        enlarged_letters=["h"],
+                        abbreviations=[dict(abbr="as", expan="ASX")],
+                    ),
+                    dict(
+                        text="hath",
+                        corresp="urn:x-opensiddur:condition:prayer:example/p1",
+                    ),
+                ],
+            )
+        ]
+        with self.assertRaisesRegex(ValueError, "large letters cannot be combined"):
+            unit_document(prepare_unit(r["units"][0], r), "en")

@@ -11,6 +11,9 @@ PLAIN_SEGMENT_KEYS = {
     "fragments",
     "corresp",
     "source",
+    # What kind of quotation the words are (an adaptation): a property of the
+    # words, not of a place.
+    "source_type",
     "source_reference",
     "source_reference_corresp",
     "chapter_corresp",
@@ -681,6 +684,7 @@ def validate_occurrences(readings):
 
     for unit in readings["units"]:
         check_citations(unit.get("citations", {}))
+        check_citations(unit.get("canonical_home", {}).get("citations", {}))
         for target in unit.get("reuse", {}).values():
             check_target(target, literal=True)
         for segments in unit["languages"].values():
@@ -787,9 +791,22 @@ def prepare_documents(unit, readings):
         "preserve_intrinsic_optionals",
         "instructions_in_context",
         "language_conditions",
+        "citations",
     }
     if set(home_config) - allowed:
         raise ValueError("Canonical home configuration contains occurrence controls")
+    # A citation printed beside one printing of the words is that printing's: it
+    # is set only where its condition (that printing) holds, since a note is set
+    # at every occurrence of what it annotates.
+    for lang, citations in home_config.get("citations", {}).items():
+        if lang not in unit["languages"]:
+            raise ValueError(f"Citation for a language the home lacks: {lang}")
+        for citation in citations:
+            if not citation.get("conditions"):
+                raise ValueError(
+                    "A canonical home's citation is a printing's, under its condition"
+                )
+            validate_occurrence_controls({"conditions": citation["conditions"]})
     for lang, conditions in home_config.get("language_conditions", {}).items():
         if lang not in unit["languages"]:
             raise ValueError(
@@ -854,6 +871,7 @@ def prepare_documents(unit, readings):
                     "corresp",
                     "reference_unit",
                     "source",
+                    "source_type",
                     "source_reference",
                     "source_reference_corresp",
                     "chapter_corresp",
@@ -903,6 +921,7 @@ def prepare_documents(unit, readings):
                     "corresp",
                     "reference_unit",
                     "source",
+                    "source_type",
                     "source_reference",
                     "source_reference_corresp",
                     "chapter_corresp",
@@ -999,7 +1018,8 @@ def validate_generated(documents, readings, volume):
                     raise ValueError(
                         "Generated canonical home contains undeclared source page breaks"
                     )
-            if path.stem == unit["stem"]:
+            # An in-place host has no context file: a file of its stem is its home.
+            if path.stem == unit["stem"] and not unit.get("in_place"):
                 canonical_root = config["urn"]
                 if any(
                     e.get("corresp") == canonical_root for e in root.iter(T + "div")
@@ -1080,7 +1100,11 @@ def validate_generated(documents, readings, volume):
     canonical.update(
         u["canonical_home"]["urn"] for u in readings["units"] if u.get("canonical_home")
     )
-    context_stems = {u["stem"] for u in readings["units"] if u.get("canonical_home")}
+    context_stems = {
+        u["stem"]
+        for u in readings["units"]
+        if u.get("canonical_home") and not u.get("in_place")
+    }
     for path, root in documents:
         if path.stem in context_stems and any(
             e.get("corresp") in canonical for e in root.iter(T + "div")

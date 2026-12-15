@@ -13,6 +13,7 @@ from opensiddur.importer.heidenheim_1965.realizations import prepare_documents
 from opensiddur.importer.heidenheim_1965.units import in_place_unit, placed_content
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import PROJECTS
 from opensiddur.importer.marmorstein_rosh_hashanah_2.assembly import Spine
+from opensiddur.importer.marmorstein_rosh_hashanah_2.evening import render_sequence
 from opensiddur.importer.marmorstein_rosh_hashanah_2.modules import placed
 
 T = "{http://www.tei-c.org/ns/1.0}"
@@ -124,11 +125,13 @@ class PlacedContentTests(unittest.TestCase):
             '<j:endDeclare target="#d"/></div></div>'
         )
         nodes = placed_content(root, "y")
+        # The paragraph held only the text it prints: that text, whole.
         self.assertEqual(
             [etree.QName(n).localname for n in nodes],
-            ["declare", "pb", "p", "endDeclare"],
+            ["declare", "pb", "transclude", "endDeclare"],
         )
         self.assertEqual(nodes[1].get("ed"), "1965")
+        self.assertEqual(nodes[2].get("type"), "external")
 
     def test_words_or_rubrics_of_its_own_keep_a_module(self):
         for content in [
@@ -154,8 +157,12 @@ class DayTwoPlacementTests(unittest.TestCase):
         pages = [n for n in nodes if n.tag == T + "pb"]
         self.assertEqual([(p.get("ed"), p.get("n")) for p in pages], [("1965", "8")])
         self.assertEqual(
-            [t.get("target") for n in nodes for t in n.iter(J + "transclude")],
-            [P + "/part@" + PROJECTS["en"]],
+            [
+                (t.get("target"), t.get("type"))
+                for n in nodes
+                for t in n.iter(J + "transclude")
+            ],
+            [(P + "/part@" + PROJECTS["en"], "external")],
         )
 
     def test_the_spine_marks_only_a_new_page(self):
@@ -169,6 +176,86 @@ class DayTwoPlacementTests(unittest.TestCase):
         spine.place(body, [same, etree.Element(T + "p"), new])
         self.assertEqual([etree.QName(n).localname for n in body], ["pb", "p", "pb"])
         self.assertIs(body[2], new)
+
+
+class HomeCitationTests(unittest.TestCase):
+    NIGHT = "urn:x-opensiddur:condition:prayer:example/night_printing"
+
+    def citation(self, **extra):
+        return {"scan": "s2", "text": "Example 1:1", "reference": P, **extra}
+
+    def test_a_homes_citation_is_one_printings(self):
+        r = readings()
+        conditions = [{"type": "opensiddur:variant", "features": {self.NIGHT: True}}]
+        r["units"][0]["canonical_home"]["citations"] = {
+            "en": [self.citation(conditions=conditions)]
+        }
+        _, home = prepare_documents(r["units"][0], r)
+        self.assertEqual(home["citations"]["en"][0]["conditions"], conditions)
+
+    def test_an_unconditioned_citation_would_be_set_at_every_printing(self):
+        r = readings()
+        r["units"][0]["canonical_home"]["citations"] = {"en": [self.citation()]}
+        with self.assertRaisesRegex(ValueError, "under its condition"):
+            prepare_documents(r["units"][0], r)
+
+    def test_only_for_a_language_the_home_has(self):
+        r = readings()
+        conditions = [{"type": "opensiddur:variant", "features": {self.NIGHT: True}}]
+        r["units"][0]["canonical_home"]["citations"] = {
+            "he": [self.citation(conditions=conditions)]
+        }
+        with self.assertRaisesRegex(ValueError, "language the home lacks"):
+            prepare_documents(r["units"][0], r)
+
+
+class SourceTypeTests(unittest.TestCase):
+    def test_the_home_keeps_its_kind_of_quotation_and_the_context_points(self):
+        r = readings()
+        segment = r["units"][0]["languages"]["en"][0]
+        segment.update(source="urn:x-opensiddur:text:bible:psalms/95/6")
+        segment["source_type"] = "adaptation"
+        context, home = prepare_documents(r["units"][0], r)
+        self.assertEqual(home["languages"]["en"][0]["source_type"], "adaptation")
+        pointer = context["languages"]["en"][0]
+        self.assertEqual(pointer["canonical"], P + "/part")
+        self.assertNotIn("source_type", pointer)
+
+
+class EveningPlacementTests(unittest.TestCase):
+    def test_an_expanded_sequence_transcludes_the_home_a_caller_prints(self):
+        root = etree.Element(T + "div")
+        host = {
+            "stem": "morning_example",
+            "urn": P,
+            "in_place": True,
+            "canonical_home": {"file": "example", "urn": P},
+            "languages": {"he": [{"corresp": P + "/a"}, {"corresp": P + "/b"}]},
+        }
+        caller = {
+            "stem": "night_example",
+            "in_place": True,
+            "languages": {
+                "he": [
+                    {"canonical": P + "/a", "fragments": []},
+                    {"canonical": P + "/b", "fragments": []},
+                ]
+            },
+        }
+        render_sequence(
+            root,
+            [{"kind": "module", "file": "night_example"}],
+            "he",
+            expanded=True,
+            units={"night_example": caller, "morning_example": host},
+        )
+        self.assertEqual(
+            [
+                (t.get("target"), t.get("targetEnd"))
+                for t in root.iter(J + "transclude")
+            ],
+            [(P, None)],
+        )
 
 
 class InPlaceLimitTests(unittest.TestCase):
