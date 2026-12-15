@@ -189,6 +189,24 @@ witnesses they describe.
   parts, stanzas, calls or responses by the text; keep physical page and layout
   boundaries independent. A documentary row may order transclusions of these
   shared parts, but its page position does not create a new canonical text.
+- A change of speaker can divide one stanza without creating two stanzas.
+  Read the complete rhyme, acrostic and sentence structure before assigning
+  boundaries. Keep the whole stanza addressable across its source blocks and,
+  where the text supports coherent couplets, give those shared child identities
+  for the separate calls. Keep the speaker direction at the occurrence. Verify
+  that the compiled parent equals its ordered children in each language, and
+  test alignment against a project that has none of the edition's row identities.
+- Wordless does not mean structureless: documentary `lg/l` rows can contain
+  only transclusions and still determine verse spacing and speaker positions.
+  Retain those authored rows when factoring out their words. Inspect both
+  single-language and parallel exports; matching compiled words and a correct
+  parallel layout alone will not detect compressed verse rows in a Hebrew-only
+  PDF. The text providers retain their own shared canonical part boundaries.
+- Retiring a structural reference requires an incoming-reference check against
+  the complete current project corpus, not only the changed files. Bind the
+  corpus inventory and the changed preimages to the review. Reject source text
+  after a claimed part terminator or a group marker attached to another block;
+  neither can be absorbed into a wider part merely to simplify transclusion.
 - When correcting canonical identities, preserve historical XML snapshots and
   authenticate their original hashes before comparison. Apply only explicitly
   reviewed identity mappings through the shared reference normalizer; never

@@ -234,12 +234,21 @@ def main(argv=None):
                 staged.project_directory,
             )
         amend_final_attributions(source, staged.project_directory)
+        from .factoring import apply_reviewed_factors
+
+        with record_generated_xml() as factored_outputs:
+            apply_reviewed_factors(
+                source, staged.project_directory, args.project_directory
+            )
+        if not factored_outputs <= generated:
+            raise ValueError("Canonical factoring changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated
             )
         # Every generated file was validated in the private build. The final
-        # reviewed attribution amendment removes only optional source attributes.
+        # reviewed attribution and canonical-part amendments are applied only
+        # after the rich recipe and following-witness checks.
         # Promote only
         # after all stages succeed; preserve unrelated files in the destination.
         candidates = [

@@ -1,0 +1,523 @@
+"""Expose reviewed shared text parts independently of documentary row layout.
+
+This rendered-XML pass follows the rich source pipeline, rather than rebuilding
+accepted words from plain strings. Its first contract covers complete coherent
+blocks. A part cutting through a block requires an explicitly supported contract;
+it must never be rounded to a convenient paragraph or page boundary.
+"""
+
+import hashlib
+from copy import deepcopy
+from pathlib import Path
+
+from lxml import etree
+
+from opensiddur.common.urn_registry import COMPONENT_RE, parse_urn
+from opensiddur.importer.scan.authoring import TEI, J
+
+T = "{" + TEI + "}"
+JT = "{" + J + "}"
+BLOCKS = {T + name for name in ("p", "ab", "l")}
+NS = {"tei": TEI, "j": J}
+
+
+def _digest(root):
+    return hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
+
+
+def _path(value):
+    if not isinstance(value, (str, Path)):
+        raise ValueError("Factoring document path must be a string or Path")
+    path = Path(value)
+    if str(path) != str(value) or len(path.parts) != 2 or path.suffix != ".xml":
+        raise ValueError("Factoring requires a project/XML document path")
+    if any(part in {".", ".."} for part in path.parts):
+        raise ValueError("Factoring path escapes its project")
+    return path
+
+
+def _identity(value):
+    if not isinstance(value, str):
+        raise ValueError("Canonical identity must be a string")
+    urn = parse_urn(value)
+    if (
+        urn.type != "text"
+        or urn.namespace not in {"prayer", "poem"}
+        or not urn.path
+        or any(not COMPONENT_RE.fullmatch(part) for part in urn.path)
+        or urn.project is not None
+        or urn.fragment is not None
+        or str(urn) != value
+    ):
+        raise ValueError("Canonical part requires an edition-independent text identity")
+
+
+def _drop(node):
+    """Remove only a marker, preserving its exact surrounding character data."""
+    parent, previous, tail = node.getparent(), node.getprevious(), node.tail
+    if tail:
+        if previous is None:
+            parent.text = (parent.text or "") + tail
+        else:
+            previous.tail = (previous.tail or "") + tail
+    parent.remove(node)
+
+
+def _unwrap(node):
+    """Remove an approved empty envelope, retaining its children and whitespace."""
+    parent, previous = node.getparent(), node.getprevious()
+    position, children = parent.index(node), list(node)
+    if node.text:
+        if previous is None:
+            parent.text = (parent.text or "") + node.text
+        else:
+            previous.tail = (previous.tail or "") + node.text
+    for child in children:
+        node.remove(child)
+    if children:
+        children[-1].tail = (children[-1].tail or "") + (node.tail or "")
+    elif node.tail:
+        if previous is None:
+            parent.text = (parent.text or "") + node.tail
+        else:
+            previous.tail = (previous.tail or "") + node.tail
+    parent.remove(node)
+    for offset, child in enumerate(children):
+        parent.insert(position + offset, child)
+    return parent
+
+
+def _content_follows(marker, block):
+    """A closed source scope cannot claim later words or elements in its block."""
+    if (marker.text or "").strip() or len(marker):
+        return True
+    node = marker
+    while node is not block:
+        if (node.tail or "").strip():
+            return True
+        for sibling in node.itersiblings():
+            if (
+                sibling.tag != T + "milestone"
+                or (sibling.text or "").strip()
+                or len(sibling)
+                or (sibling.tail or "").strip()
+            ):
+                return True
+        node = node.getparent()
+    return False
+
+
+def factor_whole_blocks(documents, specification):
+    """Return private changed trees and a receipt; never mutate input trees.
+
+    Every provider/caller preimage is bound, each source unit must occupy exactly
+    one complete block, and each occurrence calls the same shared unit in both
+    languages. Any unknown incoming reference or duplicate provider rejects the
+    entire operation. Source quotation markup and character data stay intact.
+    """
+    documents = list(documents)
+    originals = {Path(path): root for path, root in documents}
+    if len(originals) != len(documents):
+        raise ValueError("Duplicate factoring document path")
+    work = specification["work"]
+    _identity(work)
+    for option in ("preserve_caller_verse_rows", "unwrap_prayer_scaffolding"):
+        if option in specification and type(specification[option]) is not bool:
+            raise ValueError("Factoring option requires a strict bool: " + option)
+    preserve_rows = specification.get("preserve_caller_verse_rows", False)
+    if specification["unit"] not in {"stanza", "prayer-part"}:
+        raise ValueError("Unsupported coherent text-part unit")
+    parts = specification["parts"]
+    targets = [part["target"] for part in parts]
+    if not targets or len(set(targets)) != len(targets):
+        raise ValueError("Factoring requires distinct real canonical parts")
+    for target in targets:
+        _identity(target)
+        if not target.startswith(work + "/"):
+            raise ValueError("Canonical part must belong to its reviewed work")
+    units = [part.get("unit", specification["unit"]) for part in parts]
+    if any(unit not in {"stanza", "prayer-part"} for unit in units):
+        raise ValueError("Unsupported coherent text-part unit")
+    containers = specification.get("containers", [])
+    container_targets = set()
+    occupied = set()
+    for container in containers:
+        target = container["target"]
+        _identity(target)
+        if target in targets or target in container_targets:
+            raise ValueError("Duplicate canonical container")
+        members = container["members"]
+        if not members or any(member not in targets for member in members):
+            raise ValueError("Container requires reviewed whole-block members")
+        positions = [targets.index(member) for member in members]
+        if positions != list(range(positions[0], positions[-1] + 1)):
+            raise ValueError("Container members must be consecutive and ordered")
+        if not target.startswith(work + "/") or any(
+            not member.startswith(target + "/") for member in members
+        ):
+            raise ValueError("Container must own its canonical child parts")
+        if container["unit"] != "stanza" or any(
+            units[position] != "prayer-part" for position in positions
+        ):
+            raise ValueError("Nested stanza requires prayer-part children")
+        if occupied.intersection(positions):
+            raise ValueError("Overlapping canonical containers are unsupported")
+        occupied.update(positions)
+        container_targets.add(target)
+    source_markers = {part["source"] for part in parts} | {
+        part["source_group"] for part in parts
+    }
+    retired = {
+        value
+        for value in source_markers
+        if value.startswith("urn:x-opensiddur:text:siddur:")
+    }
+    for value in specification.get("retired_context_prefixes", []):
+        if not isinstance(value, str) or not value.startswith(
+            "urn:x-opensiddur:text:siddur:"
+        ):
+            raise ValueError(
+                "Retired context prefix must be an explicit structural identity"
+            )
+        retired.add(value)
+    for part in parts:
+        if not part["source"].startswith("urn:x-opensiddur:text:siddur:") or (
+            part["source_group"] not in retired
+            and part["source_group"] != part["target"]
+        ):
+            raise ValueError("Unreviewed canonical identity replacement")
+    if len({part["source"] for part in parts}) != len(parts):
+        raise ValueError("Duplicate source part binding")
+    changed = {}
+
+    def document(record):
+        path = _path(record["path"])
+        if (
+            path not in originals
+            or _digest(originals[path]) != record["before_c14n_sha256"]
+        ):
+            raise ValueError("Stale factoring document: " + str(path))
+        return path, changed.setdefault(path, deepcopy(originals[path]))
+
+    receipts = []
+    providers = specification["providers"]
+    if not providers or set(providers) != set(specification["callers"]):
+        raise ValueError("Every source language requires its reviewed caller")
+    for language, record in providers.items():
+        provider_path, provider = document(record)
+        if provider.get("{http://www.w3.org/XML/1998/namespace}lang") != language:
+            raise ValueError("Provider language does not match its reviewed binding")
+        project = provider_path.parent.name
+        # Newly exposed child identities must not be provided elsewhere, or at
+        # a second location in this document.
+        for path, root in originals.items():
+            if path.parent.name != project:
+                continue
+            for node in root.iter():
+                named = set((node.get("corresp") or "").split()) & (
+                    set(targets) | container_targets
+                )
+                if node.tag == T + "idno" and node.get("type") == "urn":
+                    named |= {(node.text or "").split("@", 1)[0]} & (
+                        set(targets) | container_targets
+                    )
+                if named and not (
+                    path == provider_path
+                    and node.tag == T + "milestone"
+                    and node.get("unit") == specification["unit"]
+                    and all(
+                        any(part["source_group"] == target for part in parts)
+                        for target in named
+                    )
+                ):
+                    raise ValueError("Canonical part already has a provider")
+        roots = provider.xpath(
+            ".//tei:body//tei:div[@corresp=$work]", namespaces=NS, work=work
+        )
+        if len(roots) != 1:
+            raise ValueError("Factoring requires one whole-work provider")
+        whole = roots[0]
+        whole_order = list(whole.iter())
+        caller_path, caller = document(specification["callers"][language])
+        if caller.get("{http://www.w3.org/XML/1998/namespace}lang") != language:
+            raise ValueError("Caller language does not match its reviewed binding")
+        used_blocks = set()
+        ordered_blocks = []
+        calls = []
+        for part in parts:
+            groups = whole.xpath(
+                ".//tei:milestone[@corresp=$group]",
+                namespaces=NS,
+                group=part["source_group"],
+            )
+            if len(groups) != 1 or groups[0].get("unit") != specification["unit"]:
+                raise ValueError("Source group binding is missing or ambiguous")
+            markers = whole.xpath(
+                ".//tei:milestone[@corresp=$source]",
+                namespaces=NS,
+                source=part["source"],
+            )
+            if len(markers) != 1 or markers[0].getparent().tag not in BLOCKS:
+                raise ValueError("Source part is not one bounded coherent block")
+            marker = markers[0]
+            block = marker.getparent()
+            group = groups[0]
+            active_groups = [
+                node
+                for node in whole_order[: whole_order.index(marker)]
+                if node.tag == T + "milestone" and node.get("unit") == group.get("unit")
+            ]
+            if not active_groups or active_groups[-1] is not group:
+                raise ValueError("Source group closes before its own part")
+            if group.getparent() is block:
+                if block.index(group) >= block.index(marker):
+                    raise ValueError("Source group must precede its own part")
+            elif (
+                group.getparent() is not block.getparent()
+                or group.getnext() is not block
+            ):
+                raise ValueError("Source group is not adjacent to its own block")
+            if block in used_blocks:
+                raise ValueError(
+                    "Multiple parts require a reviewed within-block contract"
+                )
+            used_blocks.add(block)
+            ordered_blocks.append(block)
+            other_parts = block.xpath(
+                ".//tei:milestone[@unit=$unit][@corresp]",
+                namespaces=NS,
+                unit=marker.get("unit"),
+            )
+            if other_parts != [marker]:
+                raise ValueError("Part boundary cuts through its source block")
+            block_order = list(block.iter())
+            terminators = [
+                node
+                for node in block_order[block_order.index(marker) + 1 :]
+                if node.tag == T + "milestone"
+                and node.get("unit") in {marker.get("unit"), group.get("unit")}
+                and node.get("corresp") is None
+            ]
+            if any(_content_follows(end, block) for end in terminators):
+                raise ValueError("Source words follow the part terminator")
+            if (block.text or "").strip() or any(
+                node.tag != T + "milestone"
+                or node.get("unit") not in {marker.get("unit"), group.get("unit")}
+                or (node.tail or "").strip()
+                for node in list(block)[: block.index(marker)]
+            ):
+                raise ValueError("Part starts after source words or contextual content")
+            if block.xpath(
+                ".//tei:note[@type='instruction' or @type='description']|.//j:declare|.//j:conditional",
+                namespaces=NS,
+            ):
+                raise ValueError(
+                    "Contextual content requires explicit occurrence relocation"
+                )
+            old_target = part["source"] + "@" + project
+            matches = caller.xpath(
+                ".//j:transclude[@target=$target]", namespaces=NS, target=old_target
+            )
+            if len(matches) != 1:
+                raise ValueError(
+                    "Part requires exactly one reviewed documentary occurrence"
+                )
+            call = matches[0]
+            envelope, transparent = call, []
+            while (
+                envelope.getparent() is not None
+                and envelope.getparent().tag == T + "seg"
+            ):
+                segment = envelope.getparent()
+                if (
+                    segment.attrib
+                    or list(segment) != [envelope]
+                    or (segment.text or "").strip()
+                    or (envelope.tail or "").strip()
+                ):
+                    raise ValueError("Caller segment has meaningful inline semantics")
+                transparent.append(segment)
+                envelope = segment
+            wrapper = envelope.getparent()
+            if wrapper is None:
+                raise ValueError("Caller requires a containing service structure")
+            if call.get("type", "external") != "external" or call.get("targetEnd"):
+                raise ValueError(
+                    "Caller wrapper requires an explicit preserved structure"
+                )
+            if wrapper.tag in BLOCKS:
+                allowed = {T + name for name in ("note", "pb", "milestone")} | {
+                    JT + name
+                    for name in (
+                        "conditional",
+                        "endConditional",
+                        "declare",
+                        "endDeclare",
+                    )
+                }
+                if (
+                    wrapper.attrib
+                    or (wrapper.text or "").strip()
+                    or any(
+                        (node is not envelope and node.tag not in allowed)
+                        or (node.tail or "").strip()
+                        for node in wrapper
+                    )
+                ):
+                    raise ValueError("Caller block contains unreviewed literal content")
+            elif wrapper.tag not in {T + name for name in ("div", "lg", "body")}:
+                raise ValueError("Unsupported direct caller structure")
+            calls.append((call, wrapper, part, transparent))
+        # The reviewed parts account for every source block of this work.
+        all_blocks = {node for node in whole.iter() if node.tag in BLOCKS}
+        if all_blocks != used_blocks:
+            raise ValueError("Reviewed parts do not cover the complete work")
+        if ordered_blocks != [node for node in whole.iter() if node in used_blocks]:
+            raise ValueError("Reviewed part sequence differs from the source order")
+        if whole.xpath(
+            ".//j:declare|.//j:conditional|.//tei:note[@type='instruction' or @type='description']",
+            namespaces=NS,
+        ):
+            raise ValueError("Provider context needs explicit occurrence relocation")
+        first_block_position = min(whole_order.index(block) for block in used_blocks)
+        for node in whole.iter():
+            in_block = any(
+                parent in used_blocks for parent in (node, *node.iterancestors())
+            )
+            if (
+                not in_block
+                and isinstance(node.tag, str)
+                and (
+                    node.tag not in {T + "div", T + "lg", T + "milestone", T + "pb"}
+                    or (
+                        node.tag == T + "pb"
+                        and whole_order.index(node) > first_block_position
+                    )
+                )
+            ):
+                raise ValueError(
+                    "Content outside blocks requires explicit part ownership"
+                )
+            spans = [(node.getparent(), node.tail)]
+            if isinstance(node.tag, str):
+                spans.insert(0, (node, node.text))
+            for owner, text in spans:
+                ancestors = [] if owner is None else [owner, *owner.iterancestors()]
+                if (
+                    text
+                    and text.strip()
+                    and not any(
+                        parent in used_blocks or parent.tag == T + "note"
+                        for parent in ancestors
+                    )
+                ):
+                    raise ValueError("Source words lie outside the reviewed blocks")
+        group_markers = list(whole.iter(T + "milestone"))
+        source_units = {
+            node.get("unit")
+            for node in group_markers
+            if node.get("corresp") in source_markers
+        }
+        for node in group_markers:
+            if node.get("unit") in source_units:
+                if node.get("corresp") not in source_markers | {None}:
+                    raise ValueError("Unreviewed reference sequence in provider")
+                _drop(node)
+        scaffolding = []
+        if specification.get("unwrap_prayer_scaffolding", False):
+            scaffolding = [
+                node
+                for node in whole.iter(T + "seg")
+                if dict(node.attrib) == {"type": "prayer"}
+            ]
+            for node in reversed(scaffolding):
+                _unwrap(node)
+        for block, part in zip(ordered_blocks, parts, strict=True):
+            parent = block.getparent()
+            unit = part.get("unit", specification["unit"])
+            start = etree.Element(T + "milestone", unit=unit, corresp=part["target"])
+            end = etree.Element(T + "milestone", unit=unit)
+            parent.insert(parent.index(block), start)
+            parent.insert(parent.index(block) + 1, end)
+        for container in containers:
+            first, last = (
+                ordered_blocks[targets.index(container["members"][index])]
+                for index in (0, -1)
+            )
+            parent = first.getparent()
+            if last.getparent() is not parent:
+                raise ValueError("Canonical container crosses source block parents")
+            # Include the child's own boundary markers in the parent range.
+            parent.insert(
+                parent.index(first.getprevious()),
+                etree.Element(
+                    T + "milestone", unit=container["unit"], corresp=container["target"]
+                ),
+            )
+            parent.insert(
+                parent.index(last.getnext()) + 1,
+                etree.Element(T + "milestone", unit=container["unit"]),
+            )
+        for call, wrapper, part, transparent in calls:
+            call.set("target", part["target"] + "@" + project)
+            for segment in transparent:
+                _unwrap(segment)
+            if wrapper.tag not in BLOCKS:
+                continue
+            if wrapper.tag == T + "l" and preserve_rows:
+                # Documentary verse rows may order calls without containing
+                # literal prayer words. Their lg/l structure still determines
+                # verse layout in single-language output; canonical identities
+                # and the transcluded source blocks remain independent of it.
+                continue
+            parent = _unwrap(wrapper)
+            # An lg containing only transclusion placeholders has no literal
+            # verse lines. The transcluded source supplies its own verse block.
+            if parent.tag == T + "lg" and not any(
+                node.tag in {T + "l", T + "lg"} for node in parent
+            ):
+                if parent.attrib:
+                    raise ValueError(
+                        "Verse wrapper attributes require explicit relocation"
+                    )
+                parent.tag = T + "div"
+        body = provider.find(".//" + T + "body")
+        if any(
+            value.startswith("urn:x-opensiddur:text:siddur:")
+            for node in body.iter()
+            for value in (node.get("corresp") or "").split()
+        ):
+            raise ValueError("Unmapped structural identity remains in the provider")
+        receipts.append(
+            {
+                "language": language,
+                "provider": str(provider_path),
+                "caller": str(caller_path),
+                "parts": len(parts),
+                "removed_scaffolding_segments": len(scaffolding),
+                "preserved_caller_verse_rows": sum(
+                    preserve_rows and wrapper.tag == T + "l"
+                    for _, wrapper, _, _ in calls
+                ),
+            }
+        )
+    # Definitions and callers must agree across the entire supplied corpus.
+    for path, original in originals.items():
+        root = changed.get(path, original)
+        for node in root.iter():
+            values = list(node.attrib.values())
+            if node.tag == T + "idno" and node.get("type") == "urn":
+                values.append(node.text or "")
+            for value in values:
+                for token in value.split():
+                    if any(
+                        token == old
+                        or token.startswith(old + "@")
+                        or token.startswith(old + "/")
+                        or token.startswith(old + "#")
+                        for old in retired
+                    ):
+                        raise ValueError(
+                            "Unreviewed incoming retired reference: " + str(path)
+                        )
+    return sorted(changed.items()), {"work": work, "witnesses": receipts}

@@ -1,0 +1,93 @@
+"""Apply explicit reviewed canonical-part transactions after rich recipe replay."""
+
+import hashlib
+import json
+from pathlib import Path
+
+from lxml import etree
+
+from opensiddur.importer.heidenheim_1965.factoring import factor_whole_blocks
+from opensiddur.importer.scan.authoring import normalized_xml
+from opensiddur.importer.util.validation import validate
+
+from .roundtrip import OWNED_PROJECTS, write_documents
+
+AMENDMENT = Path("encoding_amendments/urns_and_sources_20261214/canonical_factors.json")
+
+
+def _owned_path(value):
+    if not isinstance(value, str):
+        raise ValueError("Factoring output path must be a string")
+    path = Path(value)
+    if (
+        str(path) != value
+        or len(path.parts) != 2
+        or path.parent.name not in OWNED_PROJECTS
+        or path.suffix != ".xml"
+        or path.name == "index.xml"
+    ):
+        raise ValueError("Factoring output is not an owned non-index XML document")
+    return path
+
+
+def apply_reviewed_factors(source, project_directory, corpus_directory):
+    """Validate all transactions and final images before writing private outputs.
+
+    The stage provides the current owned files; the real corpus supplies unrelated
+    providers and incoming references. A later transaction must bind its actual
+    reviewed intermediate preimage, not silently rebind to a preceding result.
+    This function is called only within the complete private replay, after the
+    following-witness guards and identity-source amendment have succeeded.
+    """
+    manifest = Path(source) / AMENDMENT
+    if not manifest.exists():
+        return 0
+    record = json.loads(manifest.read_text(encoding="utf-8"))
+    if record.get("status") != "reviewed_canonical_factoring":
+        raise ValueError("Canonical factoring transactions are not reviewed")
+    transactions = record.get("transactions")
+    expected = record.get("after_c14n_sha256")
+    if not isinstance(transactions, list) or not transactions or not expected:
+        raise ValueError("Canonical factoring requires transactions and final images")
+    expected = {_owned_path(path): digest for path, digest in expected.items()}
+    for transaction in transactions:
+        for kind in ("providers", "callers"):
+            for binding in transaction[kind].values():
+                if _owned_path(binding["path"]) not in expected:
+                    raise ValueError("Factoring binding lacks a reviewed final image")
+    project_directory, corpus_directory = (
+        Path(project_directory),
+        Path(corpus_directory),
+    )
+    documents = {
+        path.relative_to(corpus_directory): etree.parse(str(path)).getroot()
+        for project in sorted(corpus_directory.iterdir())
+        if project.is_dir() and project.name not in OWNED_PROJECTS
+        # Enter a project root explicitly: a whole-corpus rglob would silently
+        # skip linked dependency projects in isolated worktrees and fixtures.
+        for path in sorted(project.rglob("*.xml"))
+    }
+    documents.update(
+        (path.relative_to(project_directory), etree.parse(str(path)).getroot())
+        for project in OWNED_PROJECTS
+        for path in sorted((project_directory / project).rglob("*.xml"))
+    )
+    changed = {}
+    for transaction in transactions:
+        outputs, _ = factor_whole_blocks(documents.items(), transaction)
+        for path, root in outputs:
+            # Bind the actual validating writer's serialized image, including
+            # shared milestone, Unicode and divine-name normalization.
+            root = etree.fromstring(normalized_xml(root).encode("utf-8"))
+            documents[path] = changed[path] = root
+    if set(changed) != set(expected):
+        raise ValueError("Factoring outputs differ from the reviewed ownership set")
+    for path, root in changed.items():
+        digest = hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
+        if digest != expected[path]:
+            raise ValueError("Factoring final image differs: " + str(path))
+    write_documents(
+        [(project_directory / path, root) for path, root in sorted(changed.items())],
+        validator=validate,
+    )
+    return len(changed)
