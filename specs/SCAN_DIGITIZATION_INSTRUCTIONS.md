@@ -199,6 +199,14 @@ witnesses they describe.
   Check the complete text and other occurrences before choosing a parent. If a
   shared range is narrowed, update every caller that depended on its old extent
   and verify the actual compiled concatenation in both languages.
+- A correction that relocates canonical text needs a fresh replay of its
+  explicitly managed generated XML, rather than an inverse rewrite of an old
+  final body. Bind existing managed files to reviewed canonical preimages before
+  omitting them from private staging. Copy and protect unlisted dependencies,
+  assets and shared indexes. Compare the actual validating writer's surviving
+  outputs with the ownership ledger and reject unrecorded XML before promotion.
+  Retain the existing source-review and concurrent-edit checks. Verify fresh
+  generation and replay of the already corrected outputs through the same path.
 - Encode repeated prayer parts, stanzas and biblical chapters/verses with
   correspondence milestones, independently of paragraphs, line breaks and page
   breaks. End a scope before unrelated text using a same-unit milestone without

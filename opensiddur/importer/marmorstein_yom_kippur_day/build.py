@@ -10,6 +10,7 @@ from pathlib import Path
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.heidenheim_1965.header import source_bibl
+from opensiddur.importer.scan import roundtrip as scan_roundtrip
 from opensiddur.importer.scan.authoring import (
     XML,
     append_words,
@@ -21,7 +22,22 @@ from opensiddur.importer.scan.authoring import (
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
-from .roundtrip import OWNED_PROJECTS, stage_cli, write_documents
+from .roundtrip import OWNED_PROJECTS, record_generated_xml, stage_cli, write_documents
+
+
+def managed_outputs(source):
+    """Load explicit reviewed file ownership; older source sets keep their guards."""
+    path = source / "encoding_amendments/urns_and_sources_20261214/managed_outputs.json"
+    if not path.exists():
+        return None
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record.get("status") != "reviewed_generated_xml_ownership" or not isinstance(
+        record.get("managed_xml"), list
+    ):
+        raise ValueError("Complete replay requires reviewed generated-file ownership")
+    if not record["managed_xml"]:
+        raise ValueError("Generated-file ownership must not be empty")
+    return record
 
 
 def source_lines(parent, lines, indices):
@@ -168,13 +184,25 @@ def main(argv=None):
         staged = copy(args)
         staged.project_directory = Path(temporary) / "project"
         originals = {}
-        for project in OWNED_PROJECTS:
-            current = args.project_directory / project
-            if current.exists():
-                copied = staged.project_directory / project
-                shutil.copytree(current, copied)
-                for path in copied.glob("*.xml"):
-                    originals[project, path.name] = path.read_bytes()
+        ledger = managed_outputs(source)
+        seed = None
+        if ledger is not None:
+            seed = scan_roundtrip.seed_managed_stage(
+                args.project_directory,
+                staged.project_directory,
+                OWNED_PROJECTS,
+                ledger["managed_xml"],
+                accepted=ledger.get("accepted_c14n_sha256"),
+            )
+            originals = seed.original_xml
+        else:
+            for project in OWNED_PROJECTS:
+                current = args.project_directory / project
+                if current.exists():
+                    copied = staged.project_directory / project
+                    shutil.copytree(current, copied)
+                    for path in copied.glob("*.xml"):
+                        originals[project, path.name] = path.read_bytes()
         original_settings = {}
         for project in OWNED_PROJECTS:
             settings = args.project_directory.parent / "settings" / project
@@ -192,8 +220,9 @@ def main(argv=None):
         from .neilah_close import load_recipe as load_final_recipe
 
         amend_final_attributions(source, staged.project_directory, restore=True)
-        with private_complete_replay():
-            _build(staged)
+        with record_generated_xml() as generated:
+            with private_complete_replay():
+                _build(staged)
         if (source / FINAL_BATCH / "encoding_recipe.json").is_file():
             reviewed_following_witnesses(
                 load_final_recipe(source / FINAL_BATCH),
@@ -205,6 +234,10 @@ def main(argv=None):
                 staged.project_directory,
             )
         amend_final_attributions(source, staged.project_directory)
+        if seed is not None:
+            scan_roundtrip.verify_managed_stage(
+                seed, staged.project_directory, generated
+            )
         # Every generated file was validated in the private build. The final
         # reviewed attribution amendment removes only optional source attributes.
         # Promote only

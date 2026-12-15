@@ -30,6 +30,20 @@ _owned = ContextVar("daytime_roundtrip_owned_files", default=None)
 _owned_settings = ContextVar("daytime_roundtrip_owned_settings", default=None)
 
 
+@contextlib.contextmanager
+def record_generated_xml():
+    """Capture actual validating-writer ownership, forwarding to an outer check."""
+    outer = _owned.get()
+    generated = set()
+    token = _owned.set(generated)
+    try:
+        yield generated
+    finally:
+        _owned.reset(token)
+        if outer is not None:
+            outer.update(generated)
+
+
 def write_documents(documents, **kwargs):
     """Use the shared validating writer and remember pipeline-owned paths."""
     documents = list(documents)
@@ -156,9 +170,8 @@ def stage_cli(function):
                 )
                 source_args, _ = source_parser.parse_known_args(argv)
                 if (
-                    (source_args.source_root / BOOK / AMENDMENT).is_file()
-                    and not complete_replay_active()
-                ):
+                    source_args.source_root / BOOK / AMENDMENT
+                ).is_file() and not complete_replay_active():
                     raise ValueError(
                         "This source has a reviewed final attribution amendment; "
                         "use --overwrite for a complete replay, or --check to verify it"
