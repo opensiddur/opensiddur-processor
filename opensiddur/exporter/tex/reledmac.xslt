@@ -2833,9 +2833,23 @@ end
         <xsl:param name="leaves" as="node()*"/>
         <xsl:sequence select="for $i in 1 to count($leaves)
                               return if (exists($leaves[$i]/self::tei:lb)
-                                         and f:only-silence-follows($leaves, $i + 1))
+                                         and (f:only-silence-follows($leaves, $i + 1)
+                                              or f:redundant-line-end($leaves, $i)))
                                      then ()
                                      else $leaves[$i]"/>
+    </xsl:function>
+
+    <!-- A generated row terminator adds nothing after a closing block or an
+         existing line break. Authored lb elements are not changed by this rule. -->
+    <xsl:function name="f:redundant-line-end" as="xs:boolean">
+        <xsl:param name="leaves" as="node()*"/>
+        <xsl:param name="position" as="xs:integer"/>
+        <xsl:variable name="previous" as="node()?"
+                      select="$leaves[position() lt $position]
+                          [not(f:is-structural-space(.) or f:renders-nothing(.))][last()]"/>
+        <xsl:sequence select="exists($leaves[$position]/self::tei:lb[@f:line-end = 'true'])
+                              and exists($previous[self::tei:lb or self::f:para-break
+                                                   or self::f:block-break])"/>
     </xsl:function>
 
     <!-- Classify the macro once for both emission and line-break lookahead.
@@ -3503,7 +3517,9 @@ end
                                      | .//j:conditional[@type = 'marked'] | .//j:endConditional)
                            or f:sets-text(.))">
             <!-- Hard line break inside the current pstart -->
-            <xsl:element name="tei:lb" namespace="http://www.tei-c.org/ns/1.0"/>
+            <xsl:element name="tei:lb" namespace="http://www.tei-c.org/ns/1.0">
+                <xsl:attribute name="f:line-end">true</xsl:attribute>
+            </xsl:element>
         </xsl:if>
     </xsl:template>
 
