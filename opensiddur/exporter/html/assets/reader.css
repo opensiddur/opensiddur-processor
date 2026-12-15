@@ -127,14 +127,23 @@ p .tr > span.div:has(> span.np:only-child, > span.np:first-child + span.np:empty
 .rubric > .foreign { display: inline-block; unicode-bidi: isolate; }
 .rubric > .foreign + .foreign { margin-inline: 0.3em; }
 
-.note-ref {
-  font: inherit;
+/* Inline text supplies line-breaking behavior; the native button is its hit area. */
+.note-caller {
+  position: relative;
   vertical-align: super;
   line-height: 1;
   color: var(--accent);
+  padding: 0 0.15em;
+}
+.note-ref {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+  line-height: 1;
+  color: transparent;
   background: none;
   border: 0;
-  padding: 0 0.15em;
+  padding: 0;
   cursor: pointer;
 }
 .note[popover] {
@@ -408,7 +417,7 @@ body.os-viewing-horizontal { padding-bottom: calc(50vh + 1rem); }
 
 @media print {
   body { padding: 0; background: none; color: #000; }
-  .os-toolbar, .os-dialog, .note-ref, .os-viewer { display: none !important; }
+  .os-toolbar, .os-dialog, .note-anchor, .os-viewer { display: none !important; }
   body.os-viewing-vertical { margin-right: 0; }
   body.os-viewing-horizontal { padding-bottom: 0; }
   .os-viewing-vertical .par { grid-template-columns: 1fr 1fr; }
