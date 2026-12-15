@@ -79,7 +79,7 @@ STYLE_SELECTORS = {
     "chapter_number": ".ch",
     "instruction": ".rubric",
     "note": ".note",
-    "note_mark": ".note-ref, .note-number",
+    "note_mark": ".note-caller, .note-number",
     "scan_link": ".scan-link",
     "section_separator": ".section-separator",
     "list_label": ".list > .label",
@@ -208,9 +208,11 @@ def typography_css(typography: TypographyConfig) -> str:
     if typography.notes.placement.value == "none":
         rules.append(".note-anchor { display: none; }")
     if typography.notes.anchor.value == "inline":
-        rules.append(".note-ref { vertical-align: baseline; }")
+        rules.append(".note-caller { vertical-align: baseline; }")
     elif typography.notes.anchor.value == "interlinear":
-        rules.append(".note-ref { position: absolute; transform: translateY(-0.6em); }")
+        rules.append(
+            ".note-caller { position: absolute; transform: translateY(-0.6em); }"
+        )
     if typography.parallel.layout.value == "interleaved":
         rules += [
             ".par { grid-template-columns: 1fr; "
