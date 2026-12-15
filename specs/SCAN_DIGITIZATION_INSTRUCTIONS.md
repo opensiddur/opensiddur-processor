@@ -189,6 +189,16 @@ witnesses they describe.
   parts, stanzas, calls or responses by the text; keep physical page and layout
   boundaries independent. A documentary row may order transclusions of these
   shared parts, but its page position does not create a new canonical text.
+- When correcting canonical identities, preserve historical XML snapshots and
+  authenticate their original hashes before comparison. Apply only explicitly
+  reviewed identity mappings through the shared reference normalizer; never
+  rewrite printed words or normalize arbitrary destination XML to make it pass
+  a trusted-snapshot check. Preserve the prior inputs and current amendment
+  authority separately. A coarse old milestone range alone does not prove that
+  every paragraph it includes is compositionally owned by its opening incipit.
+  Check the complete text and other occurrences before choosing a parent. If a
+  shared range is narrowed, update every caller that depended on its old extent
+  and verify the actual compiled concatenation in both languages.
 - Encode repeated prayer parts, stanzas and biblical chapters/verses with
   correspondence milestones, independently of paragraphs, line breaks and page
   breaks. End a scope before unrelated text using a same-unit milestone without

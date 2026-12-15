@@ -6,10 +6,78 @@ whole amendment before any tree is changed.
 """
 
 import hashlib
+import re
 
 from lxml import etree
 
 from .authoring import remove_identity_source_attributes
+
+
+def remap_text_references(root, mappings):
+    """Apply explicit canonical identity changes to XML reference fields only.
+
+    This does not infer genre, change words, or authenticate a snapshot. Callers
+    must verify historical bytes before normalizing them. Descendants and witness
+    qualifiers retain their suffixes; unrelated longer incipits are untouched.
+    Reject ambiguous or chained rules before changing any field.
+    """
+    from opensiddur.common.urn_registry import COMPONENT_RE, parse_urn
+
+    rules = tuple(mappings.items())
+    for old, new in rules:
+        for value in (old, new):
+            if not isinstance(value, str):
+                raise ValueError("Identity amendment URNs must be strings")
+            urn = parse_urn(value)
+            if (
+                urn.type != "text"
+                or urn.namespace not in {"prayer", "poem"}
+                or not urn.path
+                or any(not COMPONENT_RE.fullmatch(part) for part in urn.path)
+                or str(urn) != value
+                or urn.project is not None
+                or urn.fragment is not None
+                or value.endswith("/")
+            ):
+                raise ValueError("Identity amendment requires plain liturgical URNs")
+    for old, new in rules:
+        for other, _ in rules:
+            if old != other and old.startswith(other + "/"):
+                raise ValueError("Overlapping identity amendment roots")
+            if new == other or new.startswith(other + "/"):
+                raise ValueError("Chained identity amendments are ambiguous")
+
+    def token(value):
+        condition = value.startswith("urn:x-opensiddur:condition:")
+        text = value.replace(":condition:", ":text:", 1) if condition else value
+        for old, new in rules:
+            if text == old or (
+                text.startswith(old)
+                and text[len(old) : len(old) + 1] in {"/", "@", "#"}
+            ):
+                text = new + text[len(old) :]
+                break
+        return text.replace(":text:", ":condition:", 1) if condition else text
+
+    def references(value):
+        return re.sub(r"\S+", lambda match: token(match.group()), value)
+
+    count = 0
+    for node in root.iter():
+        for key in ("corresp", "target", "targetEnd", "source", "ref", "ana"):
+            before = node.get(key)
+            if before is not None and (after := references(before)) != before:
+                node.set(key, after)
+                count += 1
+        if (
+            node.tag == "{http://www.tei-c.org/ns/1.0}idno"
+            and node.get("type") == "urn"
+            and node.text
+            and (after := references(node.text)) != node.text
+        ):
+            node.text = after
+            count += 1
+    return count
 
 
 def amend_identity_sources(documents, records, *, restore=False):

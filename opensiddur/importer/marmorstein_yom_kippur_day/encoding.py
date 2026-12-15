@@ -1,5 +1,6 @@
 """Daytime documentary output conventions; source recipes retain their evidence."""
 
+from opensiddur.importer.heidenheim_1965.identities import normalize_text_references
 from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
     normalize_document_names as normalize_names,
 )
@@ -15,6 +16,7 @@ def normalize_document_names(documents):
     """
     documents = normalize_names(documents)
     for _, root in documents:
+        normalize_text_references(root)
         omit_spoken_roles(root)
     return documents
 
