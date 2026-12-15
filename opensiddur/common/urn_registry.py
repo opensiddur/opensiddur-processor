@@ -97,6 +97,7 @@ SIDDUR_OCCASIONS = frozenset(
         "bayit",
         "lifecycle",
         "hosafot",
+        "selichot",
     }
 )
 SIDDUR_SERVICES = frozenset(

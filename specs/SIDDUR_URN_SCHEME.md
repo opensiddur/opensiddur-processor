@@ -73,13 +73,21 @@ urn:x-opensiddur:text:siddur:chol/shacharit/amidah@hasiddur_hashalem-birnbaum-19
 
 **occasion** — `all`, `chol`, `shabbat`, `rosh_chodesh`, `shalosh_regalim`, `pesach`,
 `sukkot`, `shavuot`, `rosh_hashanah`, `yom_kippur`, `chanukah`, `purim`, `taanit`,
-`berakhot`, `bayit`, `lifecycle`, `hosafot`.
+`berakhot`, `bayit`, `lifecycle`, `hosafot`, `selichot`.
+
+`selichot` is the occasion of a book, or a section, of selichot ordered by the days they
+are said: the days before Rosh Hashanah, the Ten Days of Repentance, the fast days, BeHaB
+and Yom Kippur Katan, which no other occasion covers. Its units are those days
+(`siddur:selichot/tzom_gedaliah`). `selichot` stays on the service list too, for the
+selichot said inside another occasion's service.
 
 `all` is for a unit said at its service **whatever the occasion** — not a unit said on
 every occasion *in addition* to what the occasion calls for, which is `hosafot`. Prefer a
 named occasion wherever the book confines a unit to one. Birnbaum's Shaḥarith li-Yladim is
 the first of these — a child says it every morning, Sabbaths and festivals included, so
-filing it under `chol` would say something the book does not.
+filing it under `chol` would say something the book does not. `all` also holds a unit
+read whatever the occasion and at no particular service, such as Pirqei Avot, which is
+study material as well as the Sabbath afternoon custom (`siddur:all/pirqei_avot`).
 
 **`all` is about which unit stands there, not about whether anything inside it varies.**
 This once read "`all` is a claim that no occasion changes the unit, and it is wrong the
