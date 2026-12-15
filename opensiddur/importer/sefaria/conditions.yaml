@@ -1019,7 +1019,7 @@ inside:
     into: "Prayers for Yom Tov / Musaf for Yom Tov / Divine Sanctification"
     when: *kohanim_bless
     parts:
-      - place: regalim/birkat_kohanim/avodah  # Birnbaum's name for the same part
+      - place: shalosh_regalim/birkat_kohanim/avodah  # Birnbaum's name for the same part
         rubric: "^During the repetion of the Shemoneh Esreh, the Kohanim advance to the Ark"
         instead_of: urn:x-opensiddur:text:prayer:amidah/avodah/vetechezeinah
         otherwise_note: "When the Kohanim do not bless the congregation:"

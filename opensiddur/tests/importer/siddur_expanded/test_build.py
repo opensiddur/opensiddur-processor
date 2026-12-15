@@ -85,7 +85,7 @@ class TestExpandedBuild(unittest.TestCase):
                 for u in [
                     "siddur:shabbat/minchah/torah",
                     "siddur:shabbat/minchah/amidah",
-                    "siddur:regalim/amidah",
+                    "siddur:shalosh_regalim/amidah",
                 ]
             ),
             "siddur:chol/arvit": transclude(TEXT + "siddur:chol/arvit/amidah")
@@ -93,7 +93,7 @@ class TestExpandedBuild(unittest.TestCase):
             "siddur:shabbat/arvit": transclude(TEXT + "siddur:shabbat/arvit/amidah")
             + transclude(TEXT + "siddur:shabbat/arvit/conclusion"),
             "siddur:shabbat/conclusion": transclude(TEXT + "siddur:chol/arvit/amidah"),
-            "siddur:meals": transclude(TEXT + "prayer:fixture/meal"),
+            "siddur:berakhot/meals": transclude(TEXT + "prayer:fixture/meal"),
         }
         directory = self.base / "hasiddur_hashalem-birnbaum-1949-he"
         directory.mkdir()
@@ -277,7 +277,8 @@ class TestExpandedBuild(unittest.TestCase):
     def test_morning_places_hallel_before_readings_and_conclusions_after_musaf(self):
         prayers = self.compile_service("morning", major=True, hallel=True)
         self.assertLess(
-            prayers.index("siddur:hallel"), prayers.index("bible:genesis/1/1-1/5")
+            prayers.index("siddur:hosafot/hallel"),
+            prayers.index("bible:genesis/1/1-1/5"),
         )
         self.assertLess(
             prayers.index("bible:genesis/1/1-1/5"),
@@ -316,7 +317,7 @@ class TestExpandedBuild(unittest.TestCase):
         prayers = self.compile_service("morning", quorum=False)
         self.assertEqual(prayers.count("siddur:chol/shacharit/amidah"), 1)
         self.assertEqual(prayers.count("siddur:chol/shacharit/conclusion/aleinu"), 1)
-        self.assertNotIn("siddur:hallel", prayers)
+        self.assertNotIn("siddur:hosafot/hallel", prayers)
         self.assertNotIn("bible:genesis/1/1-1/5", prayers)
         self.assertNotIn("siddur:shabbat/musaf/amidah", prayers)
 

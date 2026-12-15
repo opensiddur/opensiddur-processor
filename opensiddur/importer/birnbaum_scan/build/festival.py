@@ -11,7 +11,7 @@ from .shabbat_arvit import REGALIM, SHABBAT
 from .shacharit_end import editorial_head
 from .tachanun_conditions import DIASPORA, ISRAEL, holiday
 
-ROOT = SIDDUR + "regalim"
+ROOT = SIDDUR + "shalosh_regalim"
 AMIDAH = ROOT + "/amidah"
 SIGIL = "1949 regalim"
 SHACHARIT = feature(SERVICE, "shaharit")

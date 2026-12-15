@@ -73,13 +73,21 @@ urn:x-opensiddur:text:siddur:chol/shacharit/amidah@hasiddur_hashalem-birnbaum-19
 
 **occasion** — `all`, `chol`, `shabbat`, `rosh_chodesh`, `shalosh_regalim`, `pesach`,
 `sukkot`, `shavuot`, `rosh_hashanah`, `yom_kippur`, `chanukah`, `purim`, `taanit`,
-`berakhot`, `bayit`, `lifecycle`, `hosafot`.
+`berakhot`, `bayit`, `lifecycle`, `hosafot`, `selichot`.
+
+`selichot` is the occasion of a book, or a section, of selichot ordered by the days they
+are said: the days before Rosh Hashanah, the Ten Days of Repentance, the fast days, BeHaB
+and Yom Kippur Katan, which no other occasion covers. Its units are those days
+(`siddur:selichot/tzom_gedaliah`). `selichot` stays on the service list too, for the
+selichot said inside another occasion's service.
 
 `all` is for a unit said at its service **whatever the occasion** — not a unit said on
 every occasion *in addition* to what the occasion calls for, which is `hosafot`. Prefer a
 named occasion wherever the book confines a unit to one. Birnbaum's Shaḥarith li-Yladim is
 the first of these — a child says it every morning, Sabbaths and festivals included, so
-filing it under `chol` would say something the book does not.
+filing it under `chol` would say something the book does not. `all` also holds a unit
+read whatever the occasion and at no particular service, such as Pirqei Avot, which is
+study material as well as the Sabbath afternoon custom (`siddur:all/pirqei_avot`).
 
 **`all` is about which unit stands there, not about whether anything inside it varies.**
 This once read "`all` is a claim that no occasion changes the unit, and it is wrong the
@@ -111,6 +119,21 @@ Two siddurim sharing a `siddur:` URN is correct and wanted: alignment joins on t
 with `@project` stripped, so a translation of this book emits identical `siddur:` URNs
 under its own project id and aligns unit for unit with no further work. Adding to the
 closed lists is a change to this document, not a local decision.
+
+`python -m opensiddur.common.urn_registry --check` holds the registry to these lists: an
+occasion off the list, or a listed service spelled another way anywhere in the path
+(`maariv` for `arvit`), is an error. It also reads the projects and warns, one line per
+project, about words printed inside a `siddur:` scope, the test above applied to every
+file: a word belongs to the scope that started most recently before it, an ancestor's
+`@corresp` or a milestone's, and only headings, notes, pagination, transclusions and the
+feature structures of declarations and conditions may sit there. A test keeps the lists
+in `urn_registry.py` the same as the ones here.
+
+Until #453 is finished, two roots are exempt: `siddur:expanded/...` and
+`siddur:machzor_expanded/...`, the roots of the composed books' own files. Such a file needs
+a root URN that no source project has, because the compiler pairs a whole file with the
+parallel project's file that shares its root, so a shared root would pair an expanded file
+with a documentary spine. The shared section URNs nested inside those roots follow the lists.
 
 ## `prayer:` — shared liturgy
 

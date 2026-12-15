@@ -12,11 +12,11 @@ from .shabbat_arvit import REGALIM, SHABBAT
 from .shacharit_end import editorial_head
 from .tachanun_conditions import DIASPORA, ISRAEL, holiday
 
-ROOT = SIDDUR + "regalim/musaf"
+ROOT = SIDDUR + "shalosh_regalim/musaf"
 AMIDAH = ROOT + "/amidah"
-KOHANIM = SIDDUR + "regalim/birkat_kohanim"
+KOHANIM = SIDDUR + "shalosh_regalim/birkat_kohanim"
 TAL = PRAYER + "tefillat_tal"
-KIDDUSH = SIDDUR + "regalim/kiddush_morning"
+KIDDUSH = SIDDUR + "shalosh_regalim/kiddush_morning"
 SIGIL = "1949 festival musaf"
 CHOL = feature(AGG, "chol-hamoed")
 OCCASION = "<j:any>" + REGALIM + CHOL + "</j:any>"
@@ -30,10 +30,10 @@ URNS = {r["key"]: ROOT + "/text/" + r["key"] for r in ROWS}
 REUSE = {
     "veneeman": PRAYER + "amidah/gevurot/mechayyeh_hametim",
     "neqaddesh": SIDDUR + "shabbat/shacharit/amidah/qedushah/neqaddesh",
-    "ledor": SIDDUR + "regalim/text/ledor",
-    "attah_qadosh": SIDDUR + "regalim/text/attah_qadosh",
+    "ledor": SIDDUR + "shalosh_regalim/text/ledor",
+    "attah_qadosh": SIDDUR + "shalosh_regalim/text/attah_qadosh",
     **{
-        "amidah_" + k: SIDDUR + "regalim/text/amidah_" + k
+        "amidah_" + k: SIDDUR + "shalosh_regalim/text/amidah_" + k
         for k in ("pesach", "shavuot", "sukkot", "shemini")
     },
     "vetechezeinah": PRAYER + "amidah/avodah/vetechezeinah",
@@ -586,7 +586,7 @@ def units(project):
         kiddush,
         True,
     )
-    caller = SIDDUR + "regalim/morning_meal"
+    caller = SIDDUR + "shalosh_regalim/morning_meal"
     out.append(
         dict(
             name="festival_musaf_morning_meal",

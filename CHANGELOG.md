@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`siddur:` URN rules are checked.** `urn_registry --check` rejects a `siddur:` occasion
+  off the closed list in `specs/SIDDUR_URN_SCHEME.md`, a listed service spelled another way
+  (`maariv` for `arvit`), and a URN filed in another namespace's registry file. It warns,
+  per project, about words printed inside a `siddur:` scope, which holds only headings,
+  pagination and transclusions.
+- **Off-list `siddur:` places renamed.** `regalim` is `shalosh_regalim`; Hallel, Yizkor and
+  the Omer are under `hosafot/`; Pirqei Avot is `all/pirqei_avot`; the life-cycle services are
+  under `lifecycle/` (the wedding is `lifecycle/nissuin`); meals and the traveller's prayer
+  under `berakhot/`; the bedtime Shema and Birnbaum's concluding prayers under `bayit`; Musaf
+  of Hol ha-Moed is `shalosh_regalim/musaf/chol_hamoed`; Metsudah's Rosh Chodesh Hallel is
+  `rosh_chodesh/hallel`; and `maariv` is `arvit` in the Yom Kippur eve and second-day books.
+  A Sefaria grouping node with no place of its own now passes its children to its parent.
 - **Typst as a second PDF engine.** `print.engine: typst` in a settings file (or `--engine
   typst` on the PDF stage) typesets the PDF with Typst instead of LuaLaTeX, which stays the
   default (#86). A backup backend for now: it honours every typography setting, though its
@@ -173,7 +185,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   see the sections of a parallel compile. Day two of Heidenheim–Marmorstein keeps its
   in-place printings' page breaks in the shared texts, one per printing, and the expanded
   books name their day-two and Shabbat Shuvah sections with the documentary books' `siddur:`
-  URNs, so both link the page the text is printed on.
+  URNs, so both link the page the text is printed on. An in-place printing may turn a
+  page between the texts it prints: each page it turns to is a break of its printing in
+  the home, at the text that begins on it.
 - **A colophon lists only real sources, each once.** A project arranged from other projects
   (the expanded siddur, the humash readings) points to them in its index with a
   `urn:x-opensiddur:` link. Those pointers were printed as sources of their own: the project's

@@ -37,7 +37,7 @@ from .modules import EXCERPT_EDITION, load_readings, placed
 
 EXPANDED = "machzor_expanded-opensiddur-he"
 EXPANDED_URN = (
-    "urn:x-opensiddur:text:siddur:machzor_expanded/rosh_hashanah/day_two/maariv"
+    "urn:x-opensiddur:text:siddur:machzor_expanded/rosh_hashanah/day_two/arvit"
 )
 EVENING_URN = ROOT_URN + "/maariv"
 FIRST_DAY = "prayerbook_for_the_new_year-heidenheim-1965-he"

@@ -11,7 +11,7 @@ from .shacharit_end import editorial_head
 from .tachanun_conditions import holiday
 
 ROOT = PRAYER + "hallel"
-SERVICE = SIDDUR + "hallel"
+SERVICE = SIDDUR + "hosafot/hallel"
 FS = "opensiddur:hallel"
 SIGIL = "1949 hallel"
 

@@ -12,14 +12,14 @@ from .notes_motzaei_shabbat import xml as note_xml
 from .shacharit_end import editorial_head
 from .tachanun_conditions import holiday
 
-ROOT = SIDDUR + "concluding_prayers"
-MARRIAGE = SIDDUR + "marriage"
+ROOT = SIDDUR + "bayit"
+MARRIAGE = SIDDUR + "lifecycle/nissuin"
 SEVEN = PRAYER + "sheva_berakhot"
 GRACE = PRAYER + "birkat_hamazon"
-MEALS = SIDDUR + "meals"
+MEALS = SIDDUR + "berakhot/meals"
 ABRIDGED = PRAYER + "meein_shalosh"
 BLESSINGS = SIDDUR + "berakhot/various"
-BED = SIDDUR + "qeriat_shema_al_hamittah"
+BED = SIDDUR + "bayit/qeriat_shema_al_hamittah"
 CHILD = BED + "/yeladim"
 ISRAEL = PRAYER + "tefillah_lishlom_medinat_yisrael"
 SIGIL = "1949 concluding_prayers"

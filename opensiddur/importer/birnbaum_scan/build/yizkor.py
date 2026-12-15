@@ -8,7 +8,7 @@ from .shacharit_end import editorial_head
 from .tachanun_conditions import DIASPORA, ISRAEL
 from .yizkor_data import AV_ROWS, PAGES, ROWS
 
-ROOT = SIDDUR + "yizkor"
+ROOT = SIDDUR + "hosafot/yizkor"
 SERVICE = PRAYER + "yizkor"
 SIGIL = "1949 yizkor"
 RUBRIC = PAGES["601"]["items"][0]["text"]
