@@ -22,17 +22,19 @@ PRAYER = "urn:x-opensiddur:text:prayer:"
 BIBLE = "urn:x-opensiddur:text:bible:"
 
 FOLD = {
-    SIDDUR + "regalim/text/az": PRAYER + "amidah/az_beqol_raash",
-    SIDDUR + "regalim/text/ki_shem": BIBLE + "deuteronomy/32/3",
-    SIDDUR + "regalim/text/modim_derabbanan": PRAYER + "amidah/hodaah/modim_derabbanan",
-    SIDDUR + "regalim/text/modim": PRAYER + "amidah/hodaah/modim",
-    SIDDUR + "regalim/text/rain": PRAYER + "amidah/gevurot/mashiv_haruach",
-    SIDDUR + "regalim/text/retzeh": PRAYER + "amidah/avodah/retzeh",
-    SIDDUR + "regalim/text/yehi": PRAYER + "amidah/yehi_ratzon",
-    SIDDUR + "regalim/musaf/text/attah_vechartanu": PRAYER
+    SIDDUR + "shalosh_regalim/text/az": PRAYER + "amidah/az_beqol_raash",
+    SIDDUR + "shalosh_regalim/text/ki_shem": BIBLE + "deuteronomy/32/3",
+    SIDDUR + "shalosh_regalim/text/modim_derabbanan": PRAYER
+    + "amidah/hodaah/modim_derabbanan",
+    SIDDUR + "shalosh_regalim/text/modim": PRAYER + "amidah/hodaah/modim",
+    SIDDUR + "shalosh_regalim/text/rain": PRAYER + "amidah/gevurot/mashiv_haruach",
+    SIDDUR + "shalosh_regalim/text/retzeh": PRAYER + "amidah/avodah/retzeh",
+    SIDDUR + "shalosh_regalim/text/yehi": PRAYER + "amidah/yehi_ratzon",
+    SIDDUR + "shalosh_regalim/musaf/text/attah_vechartanu": PRAYER
     + "amidah/attah_vechartanu_mikol",
-    SIDDUR + "regalim/musaf/text/gevurot": PRAYER + "amidah/gevurot/attah_gibbor",
-    SIDDUR + "regalim/musaf/text/ki_shem": BIBLE + "deuteronomy/32/3",
+    SIDDUR + "shalosh_regalim/musaf/text/gevurot": PRAYER
+    + "amidah/gevurot/attah_gibbor",
+    SIDDUR + "shalosh_regalim/musaf/text/ki_shem": BIBLE + "deuteronomy/32/3",
     SIDDUR + "rosh_hashanah/text/attah_vechartanu": PRAYER
     + "amidah/attah_vechartanu_mikol",
     SIDDUR + "rosh_hashanah/text/avot": PRAYER + "amidah/avot/barukh_attah",
