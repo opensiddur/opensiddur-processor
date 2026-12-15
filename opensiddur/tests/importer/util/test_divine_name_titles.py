@@ -1,0 +1,275 @@
+"""Rejected descriptive titles preserve names, wording and other annotations."""
+
+import unittest
+from unittest.mock import patch
+
+from lxml import etree
+
+from opensiddur.importer.util.divine_names import (
+    DIVINE_NAME,
+    check,
+    unwrap_rejected_titles,
+)
+
+T = "http://www.tei-c.org/ns/1.0"
+J = "http://jewishliturgy.org/ns/jlptei/2"
+
+
+def paragraph(words):
+    return etree.fromstring(f'<p xmlns="{T}" xmlns:j="{J}" xml:lang="en">{words}</p>')
+
+
+class DescriptiveTitleCleanupTests(unittest.TestCase):
+    def test_whole_title_only_and_idempotent(self):
+        root = paragraph(
+            "we are Thy people and Thou art our <j:divineName>King</j:divineName>."
+        )
+        words = "".join(root.itertext())
+        self.assertEqual(unwrap_rejected_titles(root), 1)
+        self.assertEqual("".join(root.itertext()), words)
+        self.assertFalse(list(root.iter(DIVINE_NAME)))
+        self.assertEqual(unwrap_rejected_titles(root), 0)
+
+    def test_direct_address_and_actual_name_are_retained(self):
+        root = paragraph(
+            "O <j:divineName>King</j:divineName>, restore us. The <j:divineName>Lord</j:divineName> hears."
+        )
+        before = etree.tostring(root)
+        self.assertEqual(unwrap_rejected_titles(root), 0)
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_inline_style_and_tail_are_preserved(self):
+        root = paragraph(
+            'we are Thy people and Thou art our <j:divineName><hi rend="italic">King</hi></j:divineName>.'
+        )
+        self.assertEqual(unwrap_rejected_titles(root), 1)
+        self.assertEqual(root[0].tag, f"{{{T}}}hi")
+        self.assertEqual(root[0].get("rend"), "italic")
+        self.assertEqual(root[0].tail, ".")
+
+    def test_semantic_attribute_is_refused_before_any_removal(self):
+        root = etree.fromstring(
+            f'<div xmlns="{T}" xmlns:j="{J}" xml:lang="en">'
+            "<p>we are Thy people and Thou art our <j:divineName>King</j:divineName>.</p>"
+            '<p>we are Thy people and Thou art our <j:divineName xml:id="linked">King</j:divineName>.</p></div>'
+        )
+        before = etree.tostring(root)
+        with self.assertRaisesRegex(ValueError, "semantic attributes"):
+            unwrap_rejected_titles(root)
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_larger_mark_is_not_silently_narrowed(self):
+        root = paragraph(
+            "we are Thy people and Thou art our <j:divineName>King.</j:divineName>"
+        )
+        before = etree.tostring(root)
+        with self.assertRaisesRegex(ValueError, "larger divine-name mark"):
+            unwrap_rejected_titles(root)
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_project_specific_context_is_not_global(self):
+        rows = (
+            (
+                ("en", "You are our", "King", ".", None, True, True, False, False),
+                "synthetic-author-2026-en",
+            ),
+        )
+        with patch(
+            "opensiddur.importer.util.divine_name_title_context_data.REJECTED_TITLE_CONTEXTS",
+            rows,
+        ):
+            for project, expected in (
+                (None, 0),
+                ("another-author-2026-en", 0),
+                ("synthetic-author-2026-en", 1),
+            ):
+                with self.subTest(project=project):
+                    root = paragraph("You are our <j:divineName>King</j:divineName>.")
+                    self.assertEqual(
+                        unwrap_rejected_titles(root, project=project), expected
+                    )
+
+    def test_checker_reports_existing_wrong_title_only(self):
+        root = paragraph(
+            "we are Thy people and Thou art our <j:divineName>King</j:divineName>."
+        )
+        before = etree.tostring(root)
+        self.assertEqual(
+            [(f.kind, f.text) for f in check(root)], [("descriptive-title", "King")]
+        )
+        self.assertEqual(etree.tostring(root), before)
+        unwrap_rejected_titles(root)
+        self.assertFalse(check(root))
+
+
+class HistoricalTitleScopeTests(unittest.TestCase):
+    def marked(self):
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        root = paragraph("we are Thy people and Thou art our King.")
+        mark_divine_names(root)
+        return ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)]
+
+    def test_cache_isolation_and_nested_scope(self):
+        from opensiddur.importer.util.divine_name_contexts import (
+            historical_title_marking,
+        )
+
+        self.assertEqual(self.marked(), [])
+        with historical_title_marking():
+            self.assertEqual(self.marked(), ["King"])
+            with historical_title_marking():
+                self.assertEqual(self.marked(), ["King"])
+            self.assertEqual(self.marked(), ["King"])
+        self.assertEqual(self.marked(), [])
+
+    def test_exception_restores_current_policy(self):
+        from opensiddur.importer.util.divine_name_contexts import (
+            historical_title_marking,
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "stop"):
+            with historical_title_marking():
+                self.assertEqual(self.marked(), ["King"])
+                raise RuntimeError("stop")
+        self.assertEqual(self.marked(), [])
+
+
+class AcrosticTitleBoundaryTests(unittest.TestCase):
+    def test_ending_of_goel_does_not_become_el_after_title_cleanup(self):
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        root = etree.fromstring(
+            f'<p xmlns="{T}" xmlns:j="{J}" xml:lang="he">'
+            '<seg type="acrostic">גּ</seg>וֹאֵל חָזָק: <j:divineName>יְיָ</j:divineName>'
+            "</p>"
+        )
+        words = "".join(root.itertext())
+        mark_divine_names(root)
+        self.assertEqual(
+            ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)], ["יְיָ"]
+        )
+        self.assertEqual("".join(root.itertext()), words)
+        self.assertEqual(root[0].get("type"), "acrostic")
+
+
+class PredicateExtentTests(unittest.TestCase):
+    def hebrew(self, words):
+        return etree.fromstring(
+            f'<p xmlns="{T}" xmlns:j="{J}" xml:lang="he">{words}</p>'
+        )
+
+    def test_complete_negated_office_and_direct_blessing_are_distinct(self):
+        root = self.hebrew(
+            "בְּכָל־דּוֹר וָדוֹר וּמִבַּלְעָדֶֽיךָ אֵין לָֽנוּ <j:divineName>מֶֽלֶךְ מוֹחֵל וְסוֹלֵֽחַ</j:divineName>."
+        )
+        words = "".join(root.itertext())
+        self.assertEqual(unwrap_rejected_titles(root), 1)
+        self.assertEqual("".join(root.itertext()), words)
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        mark_divine_names(root)
+        self.assertFalse(list(root.iter(DIVINE_NAME)))
+        shorter = self.hebrew(
+            "בְּכָל־דּוֹר וָדוֹר וּמִבַּלְעָדֶֽיךָ אֵין לָֽנוּ <j:divineName>מֶֽלֶךְ</j:divineName> מוֹחֵל וְסוֹלֵֽחַ."
+        )
+        self.assertEqual(unwrap_rejected_titles(shorter), 1)
+        self.assertFalse(list(shorter.iter(DIVINE_NAME)))
+        blessing = self.hebrew(
+            "בָּרוּךְ אַתָּה <j:divineName>יְיָ</j:divineName>, <j:divineName>מֶֽלֶךְ מוֹחֵל וְסוֹלֵֽחַ</j:divineName>."
+        )
+        before = etree.tostring(blessing)
+        self.assertEqual(unwrap_rejected_titles(blessing), 0)
+        self.assertEqual(etree.tostring(blessing), before)
+
+    def test_inverted_father_predicate_retains_actual_name(self):
+        root = self.hebrew(
+            "וְעַתָּה <j:divineName>יְיָ</j:divineName> <j:divineName>אָבִינוּ</j:divineName> אָתָּה אֲנַחְנוּ הַחֹמֶר וְאַתָּה יֹצְרֵנוּ וּמַעֲשֵׂה יָדְךָ."
+        )
+        self.assertEqual(
+            unwrap_rejected_titles(
+                root, project="prayerbook_for_the_day_of_atonement-heidenheim-1965-he"
+            ),
+            1,
+        )
+        self.assertEqual(
+            ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)], ["יְיָ"]
+        )
+        invocation = self.hebrew(
+            "וְעַתָּה <j:divineName>יְיָ</j:divineName> <j:divineName>אָבִינוּ</j:divineName>:"
+        )
+        before = etree.tostring(invocation)
+        self.assertEqual(unwrap_rejected_titles(invocation), 0)
+        self.assertEqual(etree.tostring(invocation), before)
+
+    def test_shortened_potter_row_is_not_an_invocation(self):
+        root = paragraph(
+            "Thou art our <j:divineName>potter</j:divineName>, we are all the work of Thy hand."
+        )
+        self.assertEqual(unwrap_rejected_titles(root), 1)
+        self.assertEqual(
+            "".join(root.itertext()),
+            "Thou art our potter, we are all the work of Thy hand.",
+        )
+
+    def test_negative_extension_is_not_a_historical_positive(self):
+        from opensiddur.importer.util.divine_name_contexts import (
+            historical_title_marking,
+        )
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        with historical_title_marking():
+            root = paragraph("Thou art our potter, this is a short synthetic row.")
+            mark_divine_names(root)
+        self.assertFalse(list(root.iter(DIVINE_NAME)))
+
+
+class CurrentPolicyPrecedenceTests(unittest.TestCase):
+    def test_causal_clause_retains_god_but_not_descriptive_king(self):
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        root = etree.fromstring(
+            f'<p xmlns="{T}" xmlns:j="{J}" xml:lang="he">'
+            "וּבְכֵן, לְךָ תַעֲלֶה קְדֻשָּׁה כִּי אַתָּה "
+            "<j:divineName>אֱלֹהֵֽינוּ</j:divineName> "
+            "<j:divineName>מֶלֶךְ מוֹחֵל וְסוֹלֵֽחַ</j:divineName>:</p>"
+        )
+        before = "".join(root.itertext())
+        self.assertEqual(unwrap_rejected_titles(root), 1)
+        mark_divine_names(root)
+        self.assertEqual(
+            ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)], ["אֱלֹהֵֽינוּ"]
+        )
+        self.assertEqual("".join(root.itertext()), before)
+
+    def test_current_negative_beats_competing_positive_and_replay_resets(self):
+        from opensiddur.importer.util import divine_name_contexts as contexts
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        row = (
+            "en",
+            "we are Thy people and Thou art our",
+            "King",
+            ".",
+            None,
+            True,
+            True,
+            False,
+            False,
+        )
+        contexts.compiled_contexts.cache_clear()
+        try:
+            with patch.object(contexts, "CONTEXT_NAMES", (row,)):
+                for legacy, expected in ((False, []), (True, ["King"]), (False, [])):
+                    root = paragraph("we are Thy people and Thou art our King.")
+                    if legacy:
+                        with contexts.historical_title_marking():
+                            mark_divine_names(root)
+                    else:
+                        mark_divine_names(root)
+                    self.assertEqual(
+                        ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)],
+                        expected,
+                    )
+        finally:
+            contexts.compiled_contexts.cache_clear()

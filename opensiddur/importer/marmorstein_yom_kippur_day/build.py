@@ -213,15 +213,30 @@ def main(argv=None):
                     original_settings[path.relative_to(Path(temporary))] = (
                         path.read_bytes()
                     )
+        from contextlib import nullcontext
+
+        from opensiddur.importer.util.divine_name_contexts import (
+            historical_title_marking,
+        )
+
         from .attributions import amend_final_attributions
         from .continuation import private_complete_replay, reviewed_following_witnesses
         from .neilah_close import BATCH as FINAL_BATCH
         from .neilah_close import SERVICES as FINAL_SERVICES
         from .neilah_close import load_recipe as load_final_recipe
+        from .titles import AMENDMENT as TITLE_AMENDMENT
+        from .titles import amend_reviewed_titles
 
+        # Authenticate archive/catalogs and restore only known corrected inputs.
+        amend_reviewed_titles(source, staged.project_directory, restore=True)
         amend_final_attributions(source, staged.project_directory, restore=True)
+        title_replay = (
+            historical_title_marking
+            if (source / TITLE_AMENDMENT).exists()
+            else nullcontext
+        )
         with record_generated_xml() as generated:
-            with private_complete_replay():
+            with private_complete_replay(), title_replay():
                 _build(staged)
         if (source / FINAL_BATCH / "encoding_recipe.json").is_file():
             reviewed_following_witnesses(
@@ -242,6 +257,12 @@ def main(argv=None):
             )
         if not factored_outputs <= generated:
             raise ValueError("Canonical factoring changed an ungenerated document")
+        # Current policy is restored before final cleanup/audit; legacy marking
+        # cannot reach promoted output, even when replay raises an exception.
+        with record_generated_xml() as title_outputs:
+            amend_reviewed_titles(source, staged.project_directory)
+        if not title_outputs <= generated:
+            raise ValueError("Title cleanup changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated

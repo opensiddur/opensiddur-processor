@@ -5,6 +5,8 @@ from a bare office (king, father, master), an adjective or a word's spelling.
 """
 
 import unicodedata
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 
 from lxml import etree
@@ -14,6 +16,23 @@ from .divine_name_context_data import CONTEXT_NAMES, EDITION_CONTEXT_NAMES
 T = "{http://www.tei-c.org/ns/1.0}"
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
 NAME = J + "divineName"
+_HISTORICAL_TITLES = ContextVar("historical_title_marking", default=False)
+
+
+@contextmanager
+def historical_title_marking():
+    """Reproduce authenticated old recipe inputs; never use for final output.
+
+    The caller must verify the complete correction contract and preimages
+    before entering, and run current-policy cleanup/audit after leaving.
+    """
+    token = _HISTORICAL_TITLES.set(True)
+    try:
+        yield
+    finally:
+        _HISTORICAL_TITLES.reset(token)
+
+
 BLOCKS = frozenset(
     T + tag for tag in ("p", "l", "ab", "head", "note", "rdg", "lem")
 ) | {J + "option"}
@@ -88,15 +107,24 @@ def block_view(block):
     return "".join(parts), positions, fields, ranges
 
 
-@lru_cache(maxsize=1)
-def compiled_contexts():
-    trie = {}
+@lru_cache(maxsize=2)
+def compiled_contexts(historical=False):
     rows = [(row, None) for row in CONTEXT_NAMES]
     rows.extend(
         (row, project)
         for project, contexts in EDITION_CONTEXT_NAMES.items()
         for row in contexts
     )
+    if historical:
+        from .divine_name_title_context_data import HISTORICAL_TITLE_CONTEXTS
+
+        rows.extend(HISTORICAL_TITLE_CONTEXTS)
+    return _compile_context_rows(tuple(rows))
+
+
+@lru_cache(maxsize=8)
+def _compile_context_rows(rows):
+    trie = {}
     for row, project in rows:
         language, before, name, after, typ, left, right = row[:7]
         branch = trie
@@ -106,9 +134,23 @@ def compiled_contexts():
     return trie
 
 
-def context_matches(root, *, skipped, language, excluded=None, project_for_field=None):
+def context_matches(
+    root,
+    *,
+    skipped,
+    language,
+    excluded=None,
+    project_for_field=None,
+    rows=None,
+    include_marked=False,
+    all_matches=False,
+):
     """Return uncovered, nonoverlapping block intervals; make no changes."""
-    trie = compiled_contexts()
+    trie = (
+        compiled_contexts(_HISTORICAL_TITLES.get())
+        if rows is None
+        else _compile_context_rows(tuple(rows))
+    )
     excluded = excluded or {}
     scopes = [
         n
@@ -169,11 +211,13 @@ def context_matches(root, *, skipped, language, excluded=None, project_for_field
                     if any(lo < b and hi > a for lo, hi in excluded.get(block, ())):
                         continue
                     existing = list(block.iter(NAME))
-                    if any(ranges[n][0] <= a and b <= ranges[n][1] for n in existing):
+                    if not include_marked and any(
+                        ranges[n][0] <= a and b <= ranges[n][1] for n in existing
+                    ):
                         continue
                     # A reviewed interval may enclose a previous whole name, but
                     # may not cut through it or silently discard its type.
-                    for n in existing:
+                    for n in () if include_marked else existing:
                         lo, hi = ranges[n]
                         if lo < b and hi > a and not (a <= lo and hi <= b):
                             raise ValueError(
@@ -193,6 +237,10 @@ def context_matches(root, *, skipped, language, excluded=None, project_for_field
                     "Conflicting reviewed Divine Name types for same interval"
                 )
             types_by_interval[a, b] = typ
+        if all_matches:
+            for a, b, typ in sorted(set(candidates)):
+                yield block, a, b, typ
+            continue
         kept = []
         for candidate in sorted(
             set(candidates), key=lambda v: (v[0], -v[1], v[2] or "")
@@ -204,6 +252,26 @@ def context_matches(root, *, skipped, language, excluded=None, project_for_field
             kept.append(candidate)
         for a, b, typ in kept:
             yield block, a, b, typ
+
+
+def title_exclusions(root, *, skipped, language, project_for_field=None):
+    """Current negative contexts override positives, except in authenticated replay."""
+    if _HISTORICAL_TITLES.get():
+        return {}
+    from .divine_name_title_context_data import REJECTED_TITLE_CONTEXTS
+
+    excluded = {}
+    for block, a, b, _ in context_matches(
+        root,
+        skipped=skipped,
+        language=language,
+        project_for_field=project_for_field,
+        rows=REJECTED_TITLE_CONTEXTS,
+        include_marked=True,
+        all_matches=True,
+    ):
+        excluded.setdefault(block, []).append((a, b))
+    return excluded
 
 
 def _append_text(parent, text):

@@ -1121,6 +1121,13 @@ _CONTINUING = frozenset(
 _HEBREW_CHARACTER = re.compile(rf"[{LETTER}{MARK}]")
 
 
+def _continuing(node) -> bool:
+    """An acrostic grapheme is part of its word, just like inline highlighting."""
+    return node.tag in _CONTINUING or (
+        node.tag == f"{{{TEI_NS}}}seg" and node.get("type") == "acrostic"
+    )
+
+
 def _transparent(node) -> bool:
     """Elements and nodes that a word runs across: a page break, an anchor, a comment."""
     if not isinstance(node.tag, str):
@@ -1141,7 +1148,7 @@ def _text_before(node) -> str:
         if _transparent(previous):
             previous = previous.getprevious()
             continue
-        if isinstance(previous.tag, str) and previous.tag in _CONTINUING:
+        if isinstance(previous.tag, str) and _continuing(previous):
             return "".join(previous.itertext())
         return ""
     parent = node.getparent()
@@ -1155,7 +1162,7 @@ def _text_after_start(element) -> str:
             if child.tail:
                 return child.tail
             continue
-        if isinstance(child.tag, str) and child.tag in _CONTINUING:
+        if isinstance(child.tag, str) and _continuing(child):
             return "".join(child.itertext())
         return ""
     return ""
@@ -1170,11 +1177,11 @@ def _text_after(node) -> str:
                 return following.tail
             following = following.getnext()
             continue
-        if isinstance(following.tag, str) and following.tag in _CONTINUING:
+        if isinstance(following.tag, str) and _continuing(following):
             return "".join(following.itertext())
         return ""
     parent = node.getparent()
-    if parent is not None and parent.tag in _CONTINUING:
+    if parent is not None and _continuing(parent):
         return parent.tail or ""
     return ""
 
@@ -1183,10 +1190,10 @@ def _left(slot: Slot) -> str:
     """The text that a string continues, if a word can run across from it."""
     element = slot.element
     if slot.attribute == "text":
-        return _text_before(element) if element.tag in _CONTINUING else ""
+        return _text_before(element) if _continuing(element) else ""
     if _transparent(element):
         return _text_before(element)
-    if element.tag in _CONTINUING:
+    if _continuing(element):
         return "".join(element.itertext())
     return ""
 
@@ -1197,7 +1204,7 @@ def _right(slot: Slot) -> str:
     if slot.attribute == "text":
         if len(element):
             return _text_after_start(element)
-        return (element.tail or "") if element.tag in _CONTINUING else ""
+        return (element.tail or "") if _continuing(element) else ""
     return _text_after(element)
 
 
@@ -1235,7 +1242,7 @@ def _element_text(node) -> str:
 
 
 def _inline(node) -> bool:
-    return _transparent(node) or node.tag in _CONTINUING
+    return _transparent(node) or _continuing(node)
 
 
 def _context_before(slot: Slot) -> str:
@@ -1798,6 +1805,15 @@ def mark_divine_names(
     from .divine_name_contexts import mark_context_names
 
     excluded = _explicit_context_exclusions(root, exceptions, verse_exceptions, project)
+    from .divine_name_contexts import title_exclusions
+
+    for block, intervals in title_exclusions(
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        project_for_field=_project_for_field(root, project),
+    ).items():
+        excluded.setdefault(block, []).extend(intervals)
     added = 0
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
     for slot, scoped in list(_scoped(root, exceptions, verse_exceptions, project)):
@@ -1951,7 +1967,24 @@ def check(
     from .divine_name_contexts import context_matches
 
     excluded = _explicit_context_exclusions(root, exceptions, verse_exceptions, project)
-    findings = []
+    from .divine_name_contexts import title_exclusions
+
+    for block, intervals in title_exclusions(
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        project_for_field=_project_for_field(root, project),
+    ).items():
+        excluded.setdefault(block, []).extend(intervals)
+    findings = [
+        Finding(
+            "descriptive-title",
+            "".join(mark.itertext()),
+            "".join(mark.getparent().itertext()),
+            mark.sourceline,
+        )
+        for mark in rejected_title_marks(root, project=project)
+    ]
     for block, a, b, typ in context_matches(
         root,
         skipped=_context_skipped,
@@ -2015,6 +2048,57 @@ def check(
         if typ:
             findings.append(Finding("untyped", text, text, mark.sourceline, typ))
     return findings
+
+
+def rejected_title_marks(root, *, project=None):
+    """Find whole existing marks in reviewed descriptive-title contexts.
+
+    No tree is changed. A partial overlap or metadata-bearing mark requires
+    explicit adjudication instead of discarding another name or an anchor.
+    """
+    from .divine_name_contexts import context_matches, text_fields
+    from .divine_name_title_context_data import REJECTED_TITLE_CONTEXTS
+
+    matches = list(
+        context_matches(
+            root,
+            skipped=_context_skipped,
+            language=_language,
+            project_for_field=_project_for_field(root, project),
+            rows=REJECTED_TITLE_CONTEXTS,
+            include_marked=True,
+            all_matches=True,
+        )
+    )
+    intervals = {}
+    for block, a, b, _ in matches:
+        intervals.setdefault(block, set()).add((a, b))
+    found = []
+    for block, rejected in intervals.items():
+        _, ranges = text_fields(block)
+        for mark in block.iter(DIVINE_NAME):
+            lo, hi = ranges[mark]
+            if not any(lo < b and hi > a for a, b in rejected):
+                continue
+            # A shorter wrapper and its complete descriptive phrase may both
+            # have reviewed contexts. Require one exact whole-wrapper match;
+            # a broader context never authorizes narrowing another mark.
+            if (lo, hi) not in rejected:
+                raise ValueError("Rejected title overlaps a larger divine-name mark")
+            if set(mark.attrib) - {"type"}:
+                raise ValueError("Rejected title mark has semantic attributes")
+            if mark not in found:
+                found.append(mark)
+    return found
+
+
+def unwrap_rejected_titles(root, *, project=None):
+    """Remove only complete reviewed title wrappers; preserve all text/children."""
+    marks = rejected_title_marks(root, project=project)
+    for mark in marks:
+        mark.tag = "_unwrap_rejected_title_"
+    etree.strip_tags(root, "_unwrap_rejected_title_")
+    return len(marks)
 
 
 def unwrap_pronouns(root) -> int:

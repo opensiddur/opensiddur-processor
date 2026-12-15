@@ -731,6 +731,16 @@ name status merely from capitalization, parallel Hebrew, or a God-reference.
 Pronouns are never names. This applies to new transcription, older regenerated
 material, and both automatic positive inventories and audits of existing marks.
 
+When a reviewed annotation policy changes, preserve the authenticated historical
+recipe inputs. A compatibility replay may reproduce their old annotations only
+inside an explicitly scoped private build, after verifying the complete
+correction contract, catalog hashes and archived preimages. Key cached matchers
+by policy mode and reset the scope on exceptions. Before promotion, apply the
+current policy through exact pre/postimage corrections and audit the complete
+generated set for unrecorded rejected annotations. Historical compatibility is
+never the default for new authoring. Keep negative-only scope extensions out of
+the historical positive inventory.
+
 Review contextual epithets independently. Acrostic graphemes must not divide a
 name into unmarked fragments: identify the whole name with the shared marker
 before inserting the acrostic markup. Verify both the name and the acrostic
