@@ -185,11 +185,13 @@ def main(argv=None):
                     original_settings[path.relative_to(Path(temporary))] = (
                         path.read_bytes()
                     )
+        from .attributions import amend_final_attributions
         from .continuation import private_complete_replay, reviewed_following_witnesses
         from .neilah_close import BATCH as FINAL_BATCH
         from .neilah_close import SERVICES as FINAL_SERVICES
         from .neilah_close import load_recipe as load_final_recipe
 
+        amend_final_attributions(source, staged.project_directory, restore=True)
         with private_complete_replay():
             _build(staged)
         if (source / FINAL_BATCH / "encoding_recipe.json").is_file():
@@ -202,7 +204,10 @@ def main(argv=None):
                 },
                 staged.project_directory,
             )
-        # Every generated file was validated in the private build. Promote only
+        amend_final_attributions(source, staged.project_directory)
+        # Every generated file was validated in the private build. The final
+        # reviewed attribution amendment removes only optional source attributes.
+        # Promote only
         # after all stages succeed; preserve unrelated files in the destination.
         candidates = [
             candidate

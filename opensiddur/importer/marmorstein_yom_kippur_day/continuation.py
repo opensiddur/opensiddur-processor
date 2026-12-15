@@ -811,6 +811,11 @@ def require_service_content(root):
 _complete_replay = ContextVar("daytime_private_complete_replay", default=False)
 
 
+def complete_replay_active():
+    """Whether a stage is running inside the atomic full-book reconstruction."""
+    return _complete_replay.get()
+
+
 @contextmanager
 def private_complete_replay():
     """Permit intermediate reconstruction only inside an atomic complete build."""

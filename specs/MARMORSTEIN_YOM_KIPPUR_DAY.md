@@ -595,3 +595,31 @@ artifacts, schema/feature/name/registry/reference checks, full test results and
 review provenance. Images and binaries remain outside Git. The exporter Contents fix PR #452 is merged and incorporated. Merge the separate
 shared HTML note-caller fix PR #458 before processor PR #366, then sources #62 and projects #122. This completes the documentary volume; a complete expanded daytime
 Yom Kippur service is not claimed.
+
+
+## Current URN and attribution amendment
+
+The accepted 703-scan readings and the hash-bound exports above remain the
+historical baseline. The current semantic audit is a separate amendment; the
+old acceptance records do not approve its changed XML automatically.
+
+Apply the current prayer/poem distinction in `SIDDUR_URN_SCHEME.md`: authored
+verse and acrostic praise lists are poems; prose and petition, confession or
+response litanies are prayers. Preserve the identity of Scripture and of verse
+embedded in a prose prayer. Reclassify whole compositions, not an isolated
+refrain or this edition's line wrapping.
+
+Shared textual correspondence boundaries remain URNs, including for alignment
+with other projects representing the same texts. The rejected proposal to use
+edition-local document anchors for aligned fragments must not be implemented.
+Canonical parts must follow coherent textual extents across physical pages;
+service-row identities remain structural and transclude those parts.
+
+Own-text identities carried as `source` during recipe association are not
+quotation provenance. Their final removal requires explicitly reviewed bindings,
+a canonical-XML preimage hash and unchanged text, scope, conditions, notes,
+facsimiles and correspondence invariants. Do not remove sources merely because
+they occur on a milestone or cite a particular namespace. Preserve genuine
+quotation/adaptation attribution and unclassified cases. Run amendments only
+after association and canonical projection, then repeat encoding, alignment and
+PDF/HTML review before recording current acceptance.

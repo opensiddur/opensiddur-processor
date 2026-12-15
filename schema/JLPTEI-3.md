@@ -159,8 +159,26 @@ And:
   `haaretz`, `asher_gealanu`.
 
 
-For poems that aren't part of a prayer service (including _piyyutim_ and _z'mirot_), 
-use the `poem` namespace. It uses the same transliteration rules as the `prayer` namespace above.
+`poem:` names a text composed as verse: in lines or stanzas its author made,
+held together by meter, rhyme, or a pattern of stanza and refrain (often with
+an acrostic), or free verse the author lineated. Every other liturgical text is
+`prayer:`: prose prayers and blessings, and litanies.
+
+A litany repeats a petition, a confession or a response with each item of a
+list: “Avinu Malkenu…”, “Anenu…”, Ashamnu, “Hosha na”, and the “חטאנו לפניך”
+said after each line of Adon haSelichot. It stays a litany when the list is
+alphabetical.
+
+A list of praises or divine epithets set in an acrostic is verse, and so
+`poem:`, even when every line shares one frame or ends on the same word.
+Examples are לאל עורך דין and HaAderet veHaEmunah.
+
+A verse passage that belongs to a prose prayer's own text remains part of that
+prayer. Service placement does not determine genre. The text decides, not the
+edition: printed line breaks, raised dots and site tags do not establish that
+an author composed verse. Scripture remains `bible:` however poetic it is.
+
+Both liturgical namespaces use the transliteration rules above.
 
 Passover haggadah projects use a dedicated `haggadah` namespace for seder-specific sections,
 while reusing `prayer` for shared liturgy (kiddush, birkat hamazon) and `bible` for scriptural

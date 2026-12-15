@@ -247,6 +247,34 @@ class TestConsolidatedRoundtrip(unittest.TestCase):
             self.assertEqual(caught.exception.code, 2)
             builder.assert_not_called()
 
+    def test_standalone_mutation_requires_complete_replay_after_amendment(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.attributions import (
+            AMENDMENT,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            private_complete_replay,
+        )
+
+        amendment = self.args.source_root / BOOK / AMENDMENT
+        amendment.parent.mkdir(parents=True)
+        amendment.write_text("{}")
+        called = []
+
+        @roundtrip.stage_cli
+        def synthetic_stage(argv=None):
+            called.append(True)
+            return 9
+
+        arguments = ["--source-root", str(self.args.source_root)]
+        with self.assertRaisesRegex(ValueError, "complete replay"):
+            synthetic_stage(arguments)
+        self.assertEqual(called, [])
+        with private_complete_replay():
+            self.assertEqual(synthetic_stage(arguments), 9)
+        self.assertEqual(called, [True])
+        amendment.unlink()
+        self.assertEqual(synthetic_stage(arguments), 9)
+
     def test_every_xml_stage_uses_the_shared_check_interface(self):
         stages = [
             "build",

@@ -166,9 +166,29 @@ witnesses they describe.
   URN's namespace. Record the existing registry status and providers. If a
   coordinated rename is warranted, replace that identity and its providers
   together; preserve the rationale for any user-directed legacy exception.
+- Determine `poem:` versus `prayer:` from the composition, not its service,
+  typography or a catalogue tag. Author-composed lines or stanzas held together
+  by meter, rhyme or stanza-and-refrain pattern, and author-lineated free verse,
+  use `poem:`. Prose and litanies repeating a petition, confession or response
+  with each list item use `prayer:`, including alphabetical litanies. Acrostic
+  lists of praises or divine epithets are verse (`poem:`), even with one frame
+  or recurring end-word: La-El Orekh Din and Ha-Aderet ve-ha-Emunah. Scripture
+  stays `bible:`. A verse passage within a prose prayer stays part of that
+  prayer. Check the full work when this edition prints an excerpt or refrain.
+- Keep a text's identity in `@corresp`; `@source` attributes a genuine quotation
+  or adaptation. It must not stand in for a missing canonical correspondence,
+  disguise a repeated printing as a different text, or label a text with its
+  own identity. Literal words belong to text providers; `siddur:` identifies
+  their service order and transcludes them.
 - Shared identity does not authorize replacing this edition's wording with
   another edition's text. Record compatible external witnesses when a referenced
   text is not printed in the book.
+- Alignment boundaries must use shared URNs for corresponding text extents
+  across projects, including other editions of the same text. Edition-local
+  file anchors cannot replace those correspondences. Identify coherent prayer
+  parts, stanzas, calls or responses by the text; keep physical page and layout
+  boundaries independent. A documentary row may order transclusions of these
+  shared parts, but its page position does not create a new canonical text.
 - Encode repeated prayer parts, stanzas and biblical chapters/verses with
   correspondence milestones, independently of paragraphs, line breaks and page
   breaks. End a scope before unrelated text using a same-unit milestone without

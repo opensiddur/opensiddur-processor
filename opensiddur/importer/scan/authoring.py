@@ -177,6 +177,43 @@ def join_maqaf_linebreaks(root):
         flush(fields)
 
 
+def remove_identity_source_attributes(root, bookkeeping=()):
+    """Remove explicitly classified identity attributes after association passes.
+
+    ``bookkeeping`` supplies (element, expected source) pairs from reviewed
+    association evidence. No tag, namespace or matching correspondence alone
+    establishes that a source is bookkeeping. Unselected attributes are untouched.
+    All bindings are checked before mutation; quotation/adaptation spans and
+    scriptural or multiple-source attributions cannot be removed by this API.
+    """
+    t = "{" + TEI + "}"
+    selected = list(bookkeeping)
+    seen = set()
+    for node, source in selected:
+        if node in seen:
+            raise ValueError("Duplicate identity-source binding")
+        seen.add(node)
+        if not any(parent.tag == t + "text" for parent in node.iterancestors()):
+            raise ValueError("Identity-source binding must be in document text")
+        if node.getroottree().getroot() is not root.getroottree().getroot():
+            raise ValueError("Identity-source binding belongs to another document")
+        if (
+            node.get("source") != source
+            or len(source.split()) != 1
+            or not source.startswith("urn:x-opensiddur:text:")
+            or source.startswith("urn:x-opensiddur:text:bible:")
+            or any(
+                ancestor.tag == t + "seg"
+                and ancestor.get("type") in {"quotation", "adaptation"}
+                for ancestor in (node, *node.iterancestors())
+            )
+        ):
+            raise ValueError("Unsafe or stale identity-source binding")
+    for node, _ in selected:
+        del node.attrib["source"]
+    return len(selected)
+
+
 def normalized_xml(root, *, normalize_unicode=True):
     """Normalize source glyphs while preserving binding spaces before phrase dots.
 
