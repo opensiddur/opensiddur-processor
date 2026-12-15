@@ -356,6 +356,7 @@
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/mosheh", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "label_en": "emet veyatziv / moshe"}
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/shirah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "label_en": "emet veyatziv / shirah"}
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/tzur_yisrael", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "label_en": "emet veyatziv / tzur yisrael"}
+{"urn": "urn:x-opensiddur:text:prayer:entering_synagogue", "status": "canonical", "label_en": "On entering the synagogue (Psalms 5:8; 55:15)", "label_he": "וַאֲנִי בְּרֹב חַסְדְּךָ"}
 {"urn": "urn:x-opensiddur:text:prayer:hael_betaatzumot", "status": "canonical"}
 {"urn": "urn:x-opensiddur:text:prayer:hallel", "status": "canonical"}
 {"urn": "urn:x-opensiddur:text:prayer:hallel/psalm_113", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:hallel"}
@@ -408,6 +409,7 @@
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu", "status": "canonical", "label_en": "Mah Tovu", "label_he": "מַה טֹּֽבוּ"}
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/mah_tovu", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:mah_tovu", "label_en": "How goodly are your tents (Numbers 24:5)"}
 {"urn": "urn:x-opensiddur:text:prayer:mah_tovu/varani", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:mah_tovu", "label_en": "By thy abundant grace (Psalms 5:8; 26:8; 95:6; 69:14)"}
+{"urn": "urn:x-opensiddur:text:prayer:mah_tovu/vaani_eshtachaveh", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:mah_tovu", "label_en": "I bow down (adapting Psalms 95:6)"}
 {"urn": "urn:x-opensiddur:text:prayer:middot", "status": "context", "note": "A grouping only. Birnbaum's own apparatus keys a note to each rule separately, so the thirteen are addressed one at a time."}
 {"urn": "urn:x-opensiddur:text:prayer:middot/1", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:middot", "label_he": "מִדָּה א", "label_en": "The 1th of Rabbi Ishmael's thirteen rules"}
 {"urn": "urn:x-opensiddur:text:prayer:middot/10", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:middot", "label_he": "מִדָּה י", "label_en": "The 10th of Rabbi Ishmael's thirteen rules"}

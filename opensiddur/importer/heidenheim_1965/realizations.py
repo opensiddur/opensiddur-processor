@@ -11,6 +11,9 @@ PLAIN_SEGMENT_KEYS = {
     "fragments",
     "corresp",
     "source",
+    # What kind of quotation the words are (an adaptation): a property of the
+    # words, not of a place.
+    "source_type",
     "source_reference",
     "source_reference_corresp",
     "chapter_corresp",
@@ -868,6 +871,7 @@ def prepare_documents(unit, readings):
                     "corresp",
                     "reference_unit",
                     "source",
+                    "source_type",
                     "source_reference",
                     "source_reference_corresp",
                     "chapter_corresp",
@@ -917,6 +921,7 @@ def prepare_documents(unit, readings):
                     "corresp",
                     "reference_unit",
                     "source",
+                    "source_type",
                     "source_reference",
                     "source_reference_corresp",
                     "chapter_corresp",

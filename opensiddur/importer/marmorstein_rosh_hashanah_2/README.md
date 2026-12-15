@@ -274,7 +274,17 @@ citation, which the home holds under the night printing's condition
 (`canonical_home.citations`): a note is set at every occurrence of what it
 annotates, so it must say which printing it belongs to. Placed content that is
 only a paragraph transcluding a text is placed as an external transclusion of that
-text, which keeps its structure, its large letters and its notes. `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
+text, which keeps its structure, its large letters and its notes. The verses on entering the synagogue (`prayer:entering_synagogue`, home
+`entrance_verses`) and Mah Tovu (`prayer:mah_tovu`, home `mah_tovu`) have moved too.
+Only the morning printing has English, so the morning units (`morning_entrance_verses`,
+`morning_mah_tovu`) are the hosts and the night units (`entrance_verses`, `mah_tovu`) are
+Hebrew-only callers, all in-place. The English homes are guarded on
+`…/day_two/morning_translations`, which the night spines declare false. The entrance
+verses' Hebrew printings agree; Mah Tovu's differ in four of its five parts, which are
+wording options under `prayer:mah_tovu/second_day_{night,morning}_printing`. Every part
+of the home is identified: `prayer:mah_tovu/mah_tovu` and `/varani` (prayer parts),
+Psalms 26:8 and 69:14 (verses), and `prayer:mah_tovu/vaani_eshtachaveh`, the adaptation
+of Psalms 95:6 (`source_type`, a property of the words that a home may carry). `morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe
 (`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only

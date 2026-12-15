@@ -171,7 +171,17 @@ def render_sequence(parent, sequence, lang, *, expanded, units):
             unit = units[item["file"]]
             if not expanded and lang not in unit["languages"]:
                 continue
-            if expanded:
+            if expanded and "urn" not in unit:
+                # An in-place caller: the texts it prints, under their own URNs.
+                pointers = [
+                    segment["canonical"]
+                    for segment in unit["languages"]["he"]
+                    if segment.get("canonical")
+                ]
+                attributes = {"target": pointers[0]}
+                if pointers[-1] != pointers[0]:
+                    attributes["targetEnd"] = pointers[-1]
+            elif expanded:
                 attributes = {"target": unit["urn"]}
                 if is_verse_range(unit):
                     verses = unit["languages"]["he"]
