@@ -4,7 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from lxml import etree
+
 from opensiddur.importer.birnbaum_scan.build.common import PROJECT_EN, PROJECT_HE
+from opensiddur.importer.siddur_expanded.build import unique_sections
 from opensiddur.importer.siddur_expanded.compose import Composer
 from opensiddur.importer.siddur_expanded.xml import J, T
 
@@ -58,6 +61,28 @@ class TestSections(unittest.TestCase):
     def test_a_break_before_a_container_it_expands_stays(self):
         composed = self.composer.source(S + "chol/arvit")
         self.assertIn('n="10"', composed)
+
+
+class TestUniqueSections(unittest.TestCase):
+    def test_a_section_set_twice_in_a_file_is_named_once_and_marked_the_same_after(
+        self,
+    ):
+        tree = etree.fromstring(
+            document(
+                f'<tei:div corresp="{S}chol/minchah/amidah"><tei:p>a</tei:p></tei:div>'
+                f'<tei:div corresp="{S}chol/minchah/amidah"><tei:p>b</tei:p></tei:div>'
+                f'<tei:div corresp="{S}chol/arvit"/>'
+            )
+        )
+        unique_sections(tree)
+        self.assertEqual(
+            [d.get("corresp") for d in tree.iter(f"{{{T}}}div")],
+            [S + "chol/minchah/amidah", None, S + "chol/arvit"],
+        )
+        self.assertEqual(
+            [d.get("sameAs") for d in tree.iter(f"{{{T}}}div")],
+            [None, S + "chol/minchah/amidah", None],
+        )
 
 
 if __name__ == "__main__":

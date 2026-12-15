@@ -171,7 +171,9 @@ def _siddur_path(element: etree.ElementBase) -> str | None:
     if element.tag == _TRANSCLUDE:
         urn = element.get("target") or ""
     elif element.tag == _DIV:
-        urn = element.get("corresp") or ""
+        # A book that sets one section twice in a file names it once; the later setting
+        # says it is the same place (`@sameAs`).
+        urn = element.get("corresp") or element.get("sameAs") or ""
     else:
         return None
     return _urn_path(urn)

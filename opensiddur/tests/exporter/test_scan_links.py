@@ -277,6 +277,14 @@ class TestChoosingThePrinting(unittest.TestCase):
         body = _transclude(SIDDUR + "purim/shacharit", shared)
         self.assertEqual(["713"], _marked(body))
 
+    def test_a_section_set_again_is_named_by_same_as(self):
+        body = (
+            f'<tei:div sameAs="{SIDDUR}shabbat/shacharit/pesukei_dezimra">'
+            + _SHARED
+            + "</tei:div>"
+        )
+        self.assertEqual(["321", "322"], _marked(body))
+
     def test_the_longest_shared_path_is_the_fallback(self):
         # Neither printing is this unit's; the weekday morning one is closest.
         shared = _transclude(
