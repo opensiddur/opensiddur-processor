@@ -24,6 +24,8 @@ _P_SUSPEND = f"{{{PROCESSING_NAMESPACE}}}suspend"
 _P_RESUME = f"{{{PROCESSING_NAMESPACE}}}resume"
 _P_LOGICAL = f"{{{PROCESSING_NAMESPACE}}}logical-id"
 _P_PART = f"{{{PROCESSING_NAMESPACE}}}part"
+#: The divisions around a transclusion whose pieces beside it were pruned, nearest first.
+P_SECTIONS = f"{{{PROCESSING_NAMESPACE}}}sections"
 _PARALLEL_ITEM = f"{{{PROCESSING_NAMESPACE}}}parallelItem"
 _PARALLEL = f"{{{PROCESSING_NAMESPACE}}}parallel"
 _TEI_MILESTONE = f"{{{TEI_NS}}}milestone"
@@ -371,8 +373,73 @@ def _forward_page_markers(segment, destination, nodes, positions, forwarded) -> 
     return True
 
 
+def _column(element: etree.ElementBase) -> etree.ElementBase | None:
+    return next(element.iterancestors(_PARALLEL_ITEM), None)
+
+
+def _outermost(transclusion: etree.ElementBase, within: etree.ElementBase) -> bool:
+    """Whether no other transclusion inside `within` holds `transclusion`."""
+    for ancestor in transclusion.iterancestors():
+        if ancestor is within:
+            return True
+        if ancestor.tag == _TRANSCLUDE:
+            return False
+    return True
+
+
+def _record_lost_sections(buckets: dict[str, list[etree.ElementBase]]) -> None:
+    """Name, on each transclusion, the divisions around it that pruning will hide.
+
+    A transclusion stands between two pieces of every division open around it, and the
+    pieces say which are open (scan links read them for the `siddur:` section a text is
+    set in). An empty piece is pruned, and a division left in one piece loses its
+    ``p:part``, so a transclusion among them would seem to stand outside the division.
+    Such a division's ``@corresp`` is recorded on the transclusions it held instead, in
+    ``p:sections``, nearest first.
+    """
+    lost: dict[etree.ElementBase, list[tuple[int, str]]] = {}
+    for elems in buckets.values():
+        if len(elems) < 2:
+            continue
+        kept = [substantive_content(e) for e in elems]
+        single = sum(kept) <= 1
+        for index, e in enumerate(elems):
+            corresp = e.get("corresp")
+            if not corresp or (kept[index] and not single):
+                continue
+            column = _column(e)
+            following = next(
+                (n for n in elems[index + 1 :] if _column(n) is column), None
+            )
+            if following is None:
+                continue
+            ancestors = {following, *following.iterancestors()}
+            node, depth = e, 0
+            while node.getparent() is not None and node.getparent() not in ancestors:
+                node, depth = node.getparent(), depth + 1
+            for sibling in node.itersiblings():
+                if sibling in ancestors:
+                    break
+                if not isinstance(sibling.tag, str):
+                    continue
+                held = (
+                    [sibling]
+                    if sibling.tag == _TRANSCLUDE
+                    else [
+                        t for t in sibling.iter(_TRANSCLUDE) if _outermost(t, sibling)
+                    ]
+                )
+                for transclusion in held:
+                    lost.setdefault(transclusion, []).append((depth, corresp))
+    for transclusion, sections in lost.items():
+        # The deepest division is the nearest.
+        ordered = [c for _, c in sorted(sections, key=lambda s: -s[0])]
+        transclusion.set(P_SECTIONS, " ".join(dict.fromkeys(ordered)))
+
+
 def normalize_segment_parts(root: etree.ElementBase) -> None:
     buckets = _collect_logical_buckets(root)
+    _record_lost_sections(buckets)
     stray_markers = {_P_START, _P_SUSPEND, _P_RESUME, _P_END}
     nodes = list(root.iter())
     positions = {el: i for i, el in enumerate(nodes)}

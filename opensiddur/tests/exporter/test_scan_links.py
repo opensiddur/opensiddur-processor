@@ -195,8 +195,8 @@ class TestWhichBreaksAreCandidates(unittest.TestCase):
             + _pb("rubric", "1949 shabbat/opening")
             + "rubric words</tei:note>"
         )
-        self.assertEqual(["a", "b"], _marked(shared))
-        self.assertEqual(["rubric", "a", "b"], _marked(rubric + shared))
+        self.assertEqual(["a"], _marked(shared))
+        self.assertEqual(["rubric", "a"], _marked(rubric + shared))
 
     def test_another_columns_rubric_break_does_not_pin_this_columns_break(self):
         body = (
@@ -277,10 +277,71 @@ class TestChoosingThePrinting(unittest.TestCase):
         body = _transclude(SIDDUR + "chol/shacharit/opening", shared)
         self.assertEqual(["51"], _marked(body))
 
-    def test_every_printing_is_linked_when_the_context_cannot_tell(self):
-        # A book that copies several printings' units into one file.
+    def test_the_first_printing_is_linked_when_no_printing_shares_a_path(self):
+        # One scan of the same words, never every printing's.
         body = _transclude(SIDDUR + "expanded/evening", _SHARED)
-        self.assertEqual(["59", "321", "60", "322"], _marked(body))
+        self.assertEqual(["59", "60"], _marked(body))
+
+    def test_the_first_printing_is_linked_without_any_context(self):
+        self.assertEqual(["59", "60"], _marked(_SHARED))
+
+    def test_only_the_printings_of_the_wording_set_are_left_to_choose(self):
+        # Each printing's break in its own wording: the compiled book keeps the one it sets.
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:shema",
+            "<tei:p>" + _pb("8", "1965 rosh_hashanah/morning") + "Shema</tei:p>",
+        )
+        body = _transclude(SIDDUR + "shabbat/shacharit", shared)
+        self.assertEqual(["8"], _marked(body))
+
+
+class TestDividedSections(unittest.TestCase):
+    """A parallel compile divides a section around each transclusion (p:part)."""
+
+    def _piece(self, path: str, part: str, inner: str = "") -> str:
+        return (
+            f'<tei:div corresp="{SIDDUR}{path}" p:part="{part}">'
+            f"<tei:head>heading</tei:head>{inner}</tei:div>"
+        )
+
+    def test_an_open_section_beside_the_text_is_its_context(self):
+        body = (
+            self._piece("shabbat/shacharit/pesukei_dezimra", "first")
+            + _SHARED
+            + self._piece("shabbat/shacharit/pesukei_dezimra", "last")
+        )
+        self.assertEqual(["321", "322"], _marked(body))
+
+    def test_a_closed_section_is_not_the_context(self):
+        body = self._piece("shabbat/shacharit/pesukei_dezimra", "last") + _transclude(
+            SIDDUR + "chol/shacharit/pesukei_dezimra", _SHARED
+        )
+        self.assertEqual(["59", "60"], _marked(body))
+
+    def test_the_innermost_open_section_is_nearest(self):
+        inner = (
+            f'<tei:div corresp="{SIDDUR}chol/shacharit/pesukei_dezimra" '
+            'p:part="first"/>'
+        )
+        body = self._piece("shabbat", "middle", inner) + _SHARED
+        self.assertEqual(["59", "60"], _marked(body))
+
+    def test_sections_are_read_from_the_columns_of_a_parallel_row(self):
+        row = (
+            '<p:parallel><p:parallelItem role="primary">'
+            + self._piece("shabbat/shacharit/pesukei_dezimra", "first")
+            + '</p:parallelItem><p:parallelItem role="parallel"/></p:parallel>'
+        )
+        self.assertEqual(["321", "322"], _marked(row + _SHARED))
+
+    def test_a_section_whose_pieces_were_pruned_is_named_on_the_text(self):
+        shared = _SHARED.replace(
+            "<p:transclude ",
+            f'<p:transclude p:sections="{SIDDUR}shabbat/shacharit/pesukei_dezimra" ',
+            1,
+        )
+        body = self._piece("chol", "first") + shared
+        self.assertEqual(["321", "322"], _marked(body))
 
     def test_an_earlier_break_in_the_enclosing_unit_decides(self):
         body = _transclude(
@@ -359,11 +420,12 @@ class TestMovingUpToTheWords(unittest.TestCase):
     def test_breaks_moved_to_the_same_words_keep_their_order(self):
         root = _tree(
             _pb("59", "1949 chol/x")
-            + _pb("321", "1949 shabbat/x")
+            + _pb("321", "1912 shabbat/x")
             + "<tei:p>words</tei:p>"
         )
         mark_scan_links(root)
         self.assertEqual(["59", "321"], [pb.get("n") for pb in root.iter(f"{TEI}pb")])
+        self.assertEqual(["59", "321"], _linked(root))
 
     def test_a_break_before_a_title_page_moves_onto_it(self):
         root = _tree(

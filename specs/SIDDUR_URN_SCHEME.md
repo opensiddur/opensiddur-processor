@@ -249,7 +249,16 @@ A break falling at the same point in two printings names both:
 
 The output stages read these tokens to choose which breaks link to the scan
 (`opensiddur/exporter/scan_links.py`): those of the printing named by the `siddur:` unit the
-book sets the text in. An older sigil written in words with no slash
+book sets the text in. Where the book sets it in a unit that no printing names, the nearest
+printing is linked (the one sharing the longest `siddur:` path with the place), and where
+none shares any path, the first printing in the text. A text whose printings differ in
+wording keeps each printing's break under the `j:option` of its wording, so the break the
+book links is the one of the words it shows. Every printing sits in its source's own text,
+so a book that prints a source's text links its pages wherever it sets it: an expanded
+book names its sections with the same `siddur:` URNs as the source's spine (#453). The
+book's file keeps a root division of its own (`siddur:machzor_expanded/…`) around them: a
+parallel compile pairs a whole file with the file in the parallel project that shares its
+root URN, so a shared root would set the source's own spine beside the book's. An older sigil written in words with no slash
 (`ed="1949 sukkot rites"`) is read as one printing, not one per word.
 
 **A text needs its own file per context only when the words differ.** Where they are

@@ -1439,6 +1439,113 @@ def placed_content(root, stem):
     return placed
 
 
+J_NS = "http://jewishliturgy.org/ns/jlptei/2"
+
+
+def printing_page(nodes, stem):
+    """Split an in-place printing's placed content into (its page break, the rest).
+
+    A printing that names its section (``"printing"``) keeps the page it opens on in its
+    home, as a break of that printing (`place_printing_breaks`), not in the spine. Its one
+    page break is its opening page: a page turn inside it would need a printing of its own.
+    """
+    pages = [n for node in nodes for n in node.iter(f"{{{TEI}}}pb")]
+    if len(pages) != 1:
+        raise ValueError(
+            f"{stem}: a printing in place opens on one page and turns none, "
+            f"not {len(pages)}"
+        )
+    page = pages[0]
+    rest = [node for node in nodes if node is not page]
+    if len(rest) == len(nodes):
+        raise ValueError(f"{stem}: a printing's page break opens its content")
+    return page, rest
+
+
+def printed_wording(nodes):
+    """The wording features a printing's placed content declares true."""
+    return {
+        f.get("name")
+        for declare in (n for node in nodes for n in node.iter(f"{{{J_NS}}}declare"))
+        for f in declare.iter(f"{{{TEI}}}f")
+        if f.find(f"{{{TEI}}}binary") is not None
+        and f.find(f"{{{TEI}}}binary").get("value") == "true"
+    }
+
+
+def first_target(nodes, stem):
+    """The text a printing's placed content transcludes first, without its project."""
+    for node in nodes:
+        for transclude in node.iter(f"{{{J_NS}}}transclude"):
+            return transclude.get("target").split("@")[0]
+    raise ValueError(f"{stem}: a printing in place transcludes a text")
+
+
+def place_printing_breaks(homes, printings):
+    """Put each printing's opening page in the home of the text it prints.
+
+    `homes` are the generated homes of one language; `printings` are, in book order,
+    ``(stem, page, section, target, wording)``: a printing's page break, the ``siddur:``
+    path of the section that prints it, the first text it transcludes and the wording it
+    declares. The break is named by its printing (``ed="<edition> <section>"``), so that a
+    book links the page of the printing where it uses the text (see
+    ``opensiddur/exporter/scan_links.py``), and set just inside that text, so that a
+    transclusion of the text or of its first part includes it.
+
+    Where the home's printings differ in wording (``j:option``), the breaks are a
+    ``tei:choice`` with each printing's break in an option of its own wording: a book keeps
+    only the breaks of the words it sets.
+    """
+    anchors = {}
+    for stem, page, section, target, wording in printings:
+        hosts = [
+            (root, node)
+            for root in homes
+            for node in root.iter(f"{{{TEI}}}milestone", f"{{{TEI}}}div")
+            if node.get("corresp") == target
+        ]
+        if len(hosts) != 1:
+            raise ValueError(
+                f"{stem}: its printing's text {target} is in {len(hosts)} homes, not 1"
+            )
+        root, anchor = hosts[0]
+        options = {o.get("corresp") for o in root.iter(f"{{{J_NS}}}option")}
+        keys = sorted(wording & options)
+        if len(keys) > 1:
+            raise ValueError(f"{stem}: its printing is more than one wording: {keys}")
+        page = deepcopy(page)
+        page.tail = None
+        edition = (page.get("ed") or "").split()[0]
+        if not edition or not re.fullmatch(r"[a-z0-9_]+(?:/[a-z0-9_]+)+", section):
+            raise ValueError(f"{stem}: a printing is named by its siddur: section")
+        page.set("ed", f"{edition} {section}")
+        page.set(f"{XML}id", "printing_" + stem)
+        # Holding the anchor keeps its proxy, and so its id, alive.
+        anchors.setdefault(id(anchor), (anchor, []))[1].append(
+            (page, keys[0] if keys else None)
+        )
+    for anchor, pages in anchors.values():
+        keys = list(dict.fromkeys(key for _, key in pages))
+        if len(keys) > 1 and None not in keys:
+            # The printings differ in wording: each page in an option of its own words.
+            choice = etree.Element(f"{{{TEI}}}choice", nsmap={"j": J_NS})
+            for key in keys:
+                option = etree.SubElement(choice, f"{{{J_NS}}}option", corresp=key)
+                option.extend(page for page, k in pages if k == key)
+            markers = [choice]
+        else:
+            markers = [page for page, _ in pages]
+        # After the text's opening, before its words.
+        if anchor.tag == f"{{{TEI}}}div":
+            markers[-1].tail, anchor.text = anchor.text, None
+            for marker in reversed(markers):
+                anchor.insert(0, marker)
+        else:
+            markers[-1].tail, anchor.tail = anchor.tail, None
+            for marker in reversed(markers):
+                anchor.addnext(marker)
+
+
 def unit_text(unit, lang):
     return " ".join(
         fragment["text"]
