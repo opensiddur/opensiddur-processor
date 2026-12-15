@@ -129,6 +129,12 @@ file: a word belongs to the scope that started most recently before it, an ances
 feature structures of declarations and conditions may sit there. A test keeps the lists
 in `urn_registry.py` the same as the ones here.
 
+Until #453 is finished, two roots are exempt: `siddur:expanded/...` and
+`siddur:machzor_expanded/...`, the roots of the composed books' own files. Such a file needs
+a root URN that no source project has, because the compiler pairs a whole file with the
+parallel project's file that shares its root, so a shared root would pair an expanded file
+with a documentary spine. The shared section URNs nested inside those roots follow the lists.
+
 ## `prayer:` — shared liturgy
 
 ```

@@ -437,6 +437,14 @@ class SiddurPathTestCase(unittest.TestCase):
         self.assertEqual(len(severities(problems, ERROR)), 1)
         self.assertIn("'regalim' is not an occasion", problems[0].message)
 
+    def test_a_composed_book_s_private_roots_pass(self):
+        self.assertEqual(
+            self.check(
+                "expanded/morning", "machzor_expanded/rosh_hashanah/day_two/maariv"
+            ),
+            [],
+        )
+
     def test_the_book_root_has_no_parts(self):
         problems = self.check("siddur/chol")
         self.assertEqual(len(severities(problems, ERROR)), 1)

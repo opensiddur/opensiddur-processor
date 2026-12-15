@@ -106,6 +106,10 @@ SIDDUR_SERVICES = frozenset(
 
 # `siddur:siddur` is a book's whole running order, above every occasion.
 SIDDUR_ROOT = "siddur"
+#: Roots private to a composed book's own files (an expanded file's root must be a URN no
+#: source project has, or the compiler pairs the whole file with that project's spine).
+#: Their paths are the book's, not the closed lists'; #453 retires them.
+SIDDUR_COMPOSED_BOOKS = frozenset({"expanded", "machzor_expanded"})
 
 # Other spellings of a service on the list. A `siddur:` path that spells a service another
 # way names a different place, so two books stop aligning there.
@@ -487,6 +491,8 @@ def check_siddur_path(text: str, path: tuple[str, ...]) -> Iterator[str]:
         yield f"{text}: a siddur: URN needs an occasion"
         return
     occasion = path[0]
+    if occasion in SIDDUR_COMPOSED_BOOKS:
+        return
     if occasion == SIDDUR_ROOT:
         if len(path) > 1:
             yield (
