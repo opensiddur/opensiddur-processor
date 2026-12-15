@@ -161,7 +161,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from opensiddur.org, three rhymed selichot of the Metsudah Selichot and Unetaneh Tokef to
   `poem:`; Shokhen Ad, Yishtabbach, Barukh She'amar, the half Kaddish, Ahavah Rabbah and other
   prose that the site tags as piyyutim to `prayer:`. Yedid Nefesh, filed under both, is one
-  `poem:` text. The opensiddur.org importer's first guess reads the title as well as the tags,
+  `poem:` text, and the three opensiddur.org Anim Zemirot posts are `poem:anim_zemirot`, their
+  couplets matched to its named divisions. The opensiddur.org importer's first guess reads the title as well as the tags,
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
