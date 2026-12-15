@@ -66,13 +66,13 @@ AFTER_FESTIVAL = (
 HAVDALAH = "<j:any>" + SATURDAY_NIGHT + AFTER_FESTIVAL + "</j:any>"
 URNS = {
     "psalm134": BIBLE + "psalms/134",
-    "opening_verses": ROOT + "/opening/verses",
-    "vehu": ROOT + "/shema/vehu_rachum",
+    "opening_verses": PRAYER + "adonai_tzevaot_immanu",
+    "vehu": PRAYER + "vehu_rachum",
     "maariv": PRAYER + "maariv_aravim",
     "ahavat": PRAYER + "ahavat_olam_arvit",
     "emet": PRAYER + "emet_veemunah",
     "hashkivenu": PRAYER + "hashkivenu",
-    "barukh": ROOT + "/barukh_adonai",
+    "barukh": PRAYER + "barukh_adonai_leolam",
     "chonantanu": PRAYER + "amidah/attah_chonantanu",
 }
 ANCHORS = {}

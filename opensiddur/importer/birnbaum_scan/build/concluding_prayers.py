@@ -287,8 +287,8 @@ BIBLICAL = {
 RANGES = {
     "bed_veahavta": (BIBLE + "deuteronomy/6/5", BIBLE + "deuteronomy/6/9"),
     "bed_barukh": (
-        SIDDUR + "chol/arvit/barukh_adonai/by_day",
-        SIDDUR + "chol/arvit/barukh_adonai/eloheinu",
+        PRAYER + "barukh_adonai_leolam/by_day",
+        PRAYER + "barukh_adonai_leolam/eloheinu",
     ),
     "child_commit": (BIBLE + "psalms/31/6", None),
     "child_salvation": (BIBLE + "genesis/49/18", None),
