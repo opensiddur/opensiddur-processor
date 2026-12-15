@@ -170,11 +170,11 @@ class TestHtmlTypography(unittest.TestCase):
             "row-gap: 19pt",
             "margin-inline: 17pt",
             "--os-absolute-size: 8pt",
-            ".note-ref { vertical-align: baseline; }",
+            ".note-caller { vertical-align: baseline; }",
         ):
             self.assertIn(value, css)
         css = typography_css(self.config({"notes": {"anchor": "interlinear"}}))
-        self.assertIn(".note-ref { position: absolute;", css)
+        self.assertIn(".note-caller { position: absolute;", css)
 
     def test_note_marks_and_suppression_reach_xslt(self):
         for kind, expected in (
@@ -188,7 +188,7 @@ class TestHtmlTypography(unittest.TestCase):
                     "<tei:p>Text<tei:note>A note</tei:note></tei:p>",
                     **xslt_parameters(self.config({"notes": {"mark": kind}})),
                 )
-                mark = main.xpath("//*[local-name()='button' and @class='note-ref']")[0]
+                mark = main.xpath("//*[local-name()='span' and @class='note-mark']")[0]
                 self.assertEqual(mark.text, expected)
         main = _render(
             "<tei:p>Text<tei:note>A note</tei:note></tei:p>",

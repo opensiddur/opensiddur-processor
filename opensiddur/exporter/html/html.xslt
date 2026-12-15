@@ -642,19 +642,21 @@
         <xsl:if test="$notes-visible">
         <xsl:variable name="number" select="accumulator-before('note-number')"/>
         <xsl:variable name="id" select="concat('note-', $number)"/>
+        <!-- Keep the caller with its preceding word across a soft line break. -->
         <span>
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class" select="'note-anchor'"/>
             </xsl:call-template>
+            <xsl:text>&#x2060;</xsl:text>
+            <span class="note-caller"><span class="note-mark" aria-hidden="true"><xsl:value-of select="f:note-mark($number)"/></span>
             <button type="button" class="note-ref" popovertarget="{$id}"
-                    aria-label="Note {$number}">
-                <xsl:value-of select="f:note-mark($number)"/>
-            </button>
+                    aria-label="Note {$number}"/></span>
             <span popover="" id="{$id}" role="note"
                   class="note{@type ! concat(' note-', .)}">
                 <span class="note-number"><xsl:value-of select="f:note-mark($number)"/></span>
                 <xsl:apply-templates/>
             </span>
+            <xsl:text>&#x2060;</xsl:text>
         </span>
         </xsl:if>
     </xsl:template>
