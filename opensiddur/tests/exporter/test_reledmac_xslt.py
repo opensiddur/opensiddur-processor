@@ -4561,6 +4561,34 @@ class TestTrailingLineBreak(unittest.TestCase):
                     self.assertEqual(bool(following), bool(body.count(self.BREAK)))
                     self.assertNotIn("Hidden", body)
 
+    def test_transcluded_line_or_group_does_not_add_a_blank_row_before_caption(self):
+        for group in (False, True):
+            with self.subTest(group=group):
+                rows = []
+                for role, text in (("Reader:", "First"), ("All:", "Second")):
+                    source = f"<tei:l>{text}<tei:note>Attached.</tei:note></tei:l>"
+                    if group:
+                        source = "<tei:lg>" + source + "</tei:lg>"
+                    rows.append(
+                        '<tei:l><tei:note type="description">' + role + "</tei:note>"
+                        '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+                        + source
+                        + "</p:transclude></tei:l>"
+                    )
+                body = self._body(
+                    self._single("<tei:lg>" + "".join(rows) + "</tei:lg>")
+                )
+                self.assertNotRegex(
+                    body, r"\\pstart[^\\]*\\relax\s*\\leavevmode\\\\\{\}"
+                )
+                self.assertEqual(0 if group else 1, body.count(self.BREAK))
+                self.assertEqual(2, body.count("Attached."))
+                self.assertLess(body.index("First"), body.index("Second"))
+
+    def test_two_authored_line_breaks_are_not_collapsed(self):
+        body = self._body(self._single("<tei:p>one<tei:lb/><tei:lb/>two</tei:p>"))
+        self.assertEqual(2, body.count(self.BREAK))
+
     def test_columns_keep_their_pairing(self):
         xml = """<?xml version="1.0" encoding="UTF-8"?>
         <tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"
