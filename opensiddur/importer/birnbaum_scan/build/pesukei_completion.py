@@ -95,7 +95,14 @@ def prayers(lang):
                 parts.append("<!-- No corresponding repetition printed in English. -->")
             else:
                 attr = "source" if urn in seen else "corresp"
-                if attr == "source":
+                if attr == "source" and name == "az_yashir":
+                    # The Song's verse, printed before: part of this recitation's
+                    # text (the place, a siddur: URN, holds no words).
+                    quoted = PRAYER + "shirat_hayam/" + ref.replace("/", "_")
+                    parts.append(
+                        marks.start(quoted) + f'<tei:seg source="{urn}">{xml}</tei:seg>'
+                    )
+                elif attr == "source":
                     parts.append(
                         marks.close() + f'<tei:seg source="{urn}">{xml}</tei:seg>'
                     )
@@ -135,7 +142,11 @@ def prayers(lang):
                 citation(name),
                 paragraph(name),
                 "</tei:div>",
-                "<tei:div>" + paragraph("psalm_150_repeat") + "</tei:div>",
+                # The book's repetition of the last verse is part of this psalm's
+                # recitation, not of the psalm.
+                f'<tei:div corresp="{PRAYER}pesuqei_dezimrah/psalms_150_6_repeat">'
+                + paragraph("psalm_150_repeat")
+                + "</tei:div>",
             ]
         elif name == "kaddish_chatzi":
             body += ['<tei:note type="instruction" xml:lang="en">Reader:</tei:note>']
@@ -148,7 +159,11 @@ def prayers(lang):
                 body.append(citation(name))
             body.append(paragraph(name, urn))
             if name == "az_yashir":
-                body.append(paragraph("adonai_yimlokh_repeat"))
+                body.append(
+                    f'<tei:div corresp="{PRAYER}pesuqei_dezimrah/adonai_yimlokh_repeat">'
+                    + paragraph("adonai_yimlokh_repeat")
+                    + "</tei:div>"
+                )
         body.append("</tei:div>")
         first, last = PAGES[name]
         result.append(

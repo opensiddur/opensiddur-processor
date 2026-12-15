@@ -39,12 +39,15 @@ class TestFestivalMusaf(unittest.TestCase):
         import unicodedata
 
         from opensiddur.importer.birnbaum_scan.build import build_en, build_he
+        from opensiddur.importer.birnbaum_scan.build.text_urns import RENAME
 
         def norm(v):
             return " ".join(unicodedata.normalize("NFC", v).split())
 
         for lang, build in [("he", build_he), ("en", build_en)]:
+            # A home this book names by its place is written under its text URN.
             index = {p["urn"]: p for p in build.PRAYERS}
+            index.update({RENAME[u]: p for u, p in index.items() if u in RENAME})
             for r in f.ROWS:
                 if r["key"] not in f.REUSE:
                     continue

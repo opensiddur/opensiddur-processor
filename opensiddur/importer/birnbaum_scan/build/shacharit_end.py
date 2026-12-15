@@ -74,7 +74,7 @@ def decalogue_body(lang, rows=DECALOGUE):
         f'<tei:div corresp="{DECALOGUE_URN}">',
         pb(151 + side, sigil=SIGIL),
         f'<tei:head xml:lang="{lang}">{title}</tei:head>',
-        f'<tei:p xml:lang="{lang}"><tei:hi rend="italic">{citation}</tei:hi></tei:p>',
+        f'<tei:note type="instruction" xml:lang="{lang}">{citation}</tei:note>',
     ]
     marks = Correspondences()
     opened = False

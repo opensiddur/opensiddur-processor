@@ -263,19 +263,9 @@ def units(project):
         ]:
             if key == "closing":
                 chapter += transclude(f"{MISHNAH}/{c}")
-            content = (
-                '<tei:p><tei:seg source="'
-                + shared
-                + '">'
-                + text_xml(row["text"])
-                + "</tei:seg></tei:p>"
-            )
-            chapter += (
-                f'<tei:div corresp="{urn}/{key}">'
-                + pb(row["page"], sigil=SIGIL)
-                + content
-                + "</tei:div>"
-            )
+            # Printed before and after every chapter: one home (prayers()), whose
+            # printings list these pages; each chapter keeps its page break.
+            chapter += pb(row["page"], sigil=SIGIL) + transclude(shared)
         chapter += "</tei:div>"
         result.append(
             dict(

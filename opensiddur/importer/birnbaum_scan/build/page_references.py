@@ -85,7 +85,7 @@ def dynamic_instructions(text, project):
                 if "continue with Musaf" in part:
                     target = "siddur:shalosh_regalim/musaf"
                 if "Thou sustainest" in part or "מכלכל חיים" in part:
-                    target = "siddur:shalosh_regalim/musaf/text/mekhalkel"
+                    target = "prayer:amidah/gevurot/mekhalkel_chayyim"
                 replacement = m[1] + ref(target)
                 if m[3]:
                     replacement += "–" + ref(

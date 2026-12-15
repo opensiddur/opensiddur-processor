@@ -187,7 +187,7 @@ class Builder:
             for u in [
                 prefix + "vayehi_binsoa",
                 "prayer:berikh_shemeh",
-                prefix + "gaddelu",
+                "prayer:gaddelu_ladonai_itti",
                 prefix + "lekha_adonai",
                 "prayer:av_harachamim/hu_yerachem",
                 prefix + "vetiggaleh",

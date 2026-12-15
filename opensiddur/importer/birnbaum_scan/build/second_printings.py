@@ -130,6 +130,61 @@ FOLD = {
     + "amidah/yismechu_vemalkhutekha",
     SIDDUR + "shalosh_regalim/text/yaaleh": PRAYER + "yaaleh_veyavo/eloheinu_velohei",
     SIDDUR + "shalosh_regalim/text/yimlokh_minchah": PRAYER + "amidah/qedushah/yimlokh",
+    # Whole-file reprintings outside the festival services (rosh hashanah, rosh chodesh,
+    # sabbath, the house and lifecycle sections).
+    SIDDUR + "bayit/text/grace_oseh": PRAYER + "kaddish/yatom/oseh_shalom",
+    SIDDUR + "lifecycle/text/burial_kaddish_oseh": PRAYER + "kaddish/yatom/oseh_shalom",
+    SIDDUR + "lifecycle/text/burial_kaddish_peace": PRAYER
+    + "kaddish/yatom/yehe_shelama",
+    SIDDUR + "lifecycle/text/burial_kaddish_response": PRAYER + "kaddish/yehe_shemeh",
+    SIDDUR + "rosh_chodesh/musaf/amidah/elohai": PRAYER + "amidah/elohai_netzor/text",
+    SIDDUR + "rosh_chodesh/musaf/amidah/kohanim": PRAYER + "amidah/birkat_kohanim",
+    SIDDUR + "rosh_chodesh/musaf/amidah/yimlokh": PRAYER + "amidah/qedushah/yimlokh",
+    SIDDUR + "rosh_hashanah/text/adonai_sefatai": PRAYER + "amidah/adonai_sefatai",
+    SIDDUR + "rosh_hashanah/text/attah_qadosh": PRAYER
+    + "amidah/qedushat_hashem/attah_qadosh",
+    SIDDUR + "rosh_hashanah/text/barukh": PRAYER + "amidah/qedushah/barukh_kevod",
+    SIDDUR + "rosh_hashanah/text/besefer": PRAYER + "amidah/shalom/besefer_chayyim",
+    SIDDUR + "rosh_hashanah/text/elohai_netzor": PRAYER + "amidah/elohai_netzor/text",
+    SIDDUR + "rosh_hashanah/text/ledor_vador": PRAYER + "amidah/qedushah/ledor_vador",
+    SIDDUR + "rosh_hashanah/text/leummatam": PRAYER + "amidah/qedushah/leummatam",
+    SIDDUR + "rosh_hashanah/text/qadosh": PRAYER + "amidah/qedushah/qadosh",
+    SIDDUR + "rosh_hashanah/text/ukhetov": PRAYER + "amidah/hodaah/ukhetov",
+    SIDDUR + "rosh_hashanah/text/uvedivrei": PRAYER + "amidah/qedushah/uvedivrei",
+    SIDDUR + "rosh_hashanah/text/yimlokh": PRAYER + "amidah/qedushah/yimlokh",
+    SIDDUR + "shabbat/musaf/amidah/qedushah/shema": PRAYER + "shema/shema_yisrael",
+    # Reprintings of a passage this book names by its own place (text_urns.RENAME).
+    SIDDUR + "rosh_chodesh/musaf/amidah/attah_qadosh": SIDDUR
+    + "shalosh_regalim/text/attah_qadosh",
+    SIDDUR + "rosh_chodesh/musaf/amidah/ledor": SIDDUR + "shalosh_regalim/text/ledor",
+    SIDDUR + "rosh_chodesh/musaf/amidah/sim_shalom": SIDDUR
+    + "shalosh_regalim/text/sim_shalom",
+    SIDDUR + "shalosh_regalim/musaf/text/sim_shalom": SIDDUR
+    + "shalosh_regalim/text/sim_shalom",
+    SIDDUR + "shalosh_regalim/musaf/text/miqra": SIDDUR + "shalosh_regalim/text/miqra",
+    SIDDUR + "shalosh_regalim/musaf/text/modim_derabbanan": SIDDUR
+    + "rosh_hashanah/text/modim_derabbanan",
+    SIDDUR + "shalosh_regalim/musaf/text/sukkot_day3_repeat": SIDDUR
+    + "shalosh_regalim/musaf/text/sukkot_day3",
+    SIDDUR + "shalosh_regalim/musaf/text/sukkot_day4_repeat": SIDDUR
+    + "shalosh_regalim/musaf/text/sukkot_day4",
+    SIDDUR + "shalosh_regalim/musaf/text/sukkot_day5_repeat": SIDDUR
+    + "shalosh_regalim/musaf/text/sukkot_day5",
+    SIDDUR + "shalosh_regalim/musaf/text/sukkot_day6_repeat": SIDDUR
+    + "shalosh_regalim/musaf/text/sukkot_day6",
+    SIDDUR + "shalosh_regalim/musaf/text/vattitten": SIDDUR
+    + "shalosh_regalim/text/vattitten",
+    SIDDUR + "shalosh_regalim/text/kiddush_pesach": SIDDUR
+    + "shalosh_regalim/text/amidah_pesach",
+    SIDDUR + "shalosh_regalim/text/kiddush_shavuot": SIDDUR
+    + "shalosh_regalim/text/amidah_shavuot",
+    SIDDUR + "shalosh_regalim/text/kiddush_shemini": SIDDUR
+    + "shalosh_regalim/text/amidah_shemini",
+    SIDDUR + "shalosh_regalim/text/kiddush_sukkot": SIDDUR
+    + "shalosh_regalim/text/amidah_sukkot",
+    SIDDUR + "shalosh_regalim/musaf/text/savri": SIDDUR + "shalosh_regalim/text/savri",
+    SIDDUR + "rosh_hashanah/text/savri": SIDDUR + "shalosh_regalim/text/savri",
+    SIDDUR + "shabbat/arvit/kiddush/savri": SIDDUR + "shalosh_regalim/text/savri",
 }
 
 PB_RE = re.compile(r"<tei:pb\b[^>]*/>")

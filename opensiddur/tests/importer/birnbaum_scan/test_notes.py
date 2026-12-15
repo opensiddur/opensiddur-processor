@@ -126,8 +126,13 @@ class TestApparatusPlacement(unittest.TestCase):
                 for el in etree.parse(str(path)).iter():
                     if el.get("corresp"):
                         realised.add(el.get("corresp"))
+        from opensiddur.importer.birnbaum_scan.build.text_urns import RENAME
+
+        # Targets named by their place are written under their text URNs.
         targeted = {
-            e["target"] for a in build_en.APPARATUS.values() for e in a["entries"]
+            RENAME.get(e["target"], e["target"])
+            for a in build_en.APPARATUS.values()
+            for e in a["entries"]
         }
         self.assertTrue(targeted)
         self.assertEqual(targeted - realised, set())

@@ -11664,3 +11664,6 @@
 {"urn": "urn:x-opensiddur:text:poem:adiryaron_bahiryaron_24076/8", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:adiryaron_bahiryaron_24076", "label_en": "Adiryaron Ḅahiryaron, a litany of angelic names associated with the 42 letter name, recorded in Sefer haQanah / 8"}
 {"urn": "urn:x-opensiddur:text:poem:adiryaron_bahiryaron_24076/9", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:adiryaron_bahiryaron_24076", "label_en": "Adiryaron Ḅahiryaron, a litany of angelic names associated with the 42 letter name, recorded in Sefer haQanah / 9"}
 {"urn": "urn:x-opensiddur:text:poem:sisu_vesimchu/text", "status": "canonical", "label_en": "sisu vesimchu — text", "parent": "urn:x-opensiddur:text:poem:sisu_vesimchu"}
+{"urn": "urn:x-opensiddur:text:poem:tzur_mishello/day_meal_3", "status": "canonical", "label_en": "tzur mishello — day meal 3", "parent": "urn:x-opensiddur:text:poem:tzur_mishello"}
+{"urn": "urn:x-opensiddur:text:poem:yah_ribbon/day_meal_1", "status": "canonical", "label_en": "yah ribbon — day meal 1", "parent": "urn:x-opensiddur:text:poem:yah_ribbon"}
+{"urn": "urn:x-opensiddur:text:poem:yah_ribbon/day_meal_4", "status": "canonical", "label_en": "yah ribbon — day meal 4", "parent": "urn:x-opensiddur:text:poem:yah_ribbon"}

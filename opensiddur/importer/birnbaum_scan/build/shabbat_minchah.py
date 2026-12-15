@@ -281,7 +281,7 @@ def amidah(lang):
     text = instruction(
         "The Amidah is recited in silent devotion while standing, facing east."
     ) + instruction("The Reader repeats the Amidah aloud when a minyan holds service.")
-    text += transclude(SIDDUR + "chol/minchah/ki_shem") + "".join(
+    text += transclude(PRAYER + "amidah/ki_shem") + "".join(
         tr(k) for k in ("adonai_sefatai", "avot", "gevurot")
     )
     text += conditional(
