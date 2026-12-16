@@ -146,7 +146,8 @@ class TestPlacePrintingBreaks(unittest.TestCase):
         self.assertEqual(len(root.findall(".//tei:p/tei:pb", NS)), 2)
 
     def test_a_lone_printing_in_its_own_words_keeps_its_break_in_its_option(self):
-        # A book setting the home's own words (night) then links none of its pages.
+        # A book setting the home's own words (night) then links none of its pages: the
+        # other wording has an empty option, since a choice needs two.
         root = home(options=True)
         place_printing_breaks(
             [root], [("morning", [(page(8), URN)], "day/shacharit", {MORNING})]
@@ -157,7 +158,7 @@ class TestPlacePrintingBreaks(unittest.TestCase):
                 (o.get("corresp"), [b.get("n") for b in o.findall("tei:pb", NS)])
                 for o in placed.findall("j:option", NS)
             ],
-            [(MORNING, ["8"])],
+            [(MORNING, ["8"]), (NIGHT, [])],
         )
 
     def test_a_printing_of_several_wordings_is_named_by_the_widest_choice(self):

@@ -1686,6 +1686,27 @@ def _related(path, other):
     return path == other or path.startswith(other + "/") or other.startswith(path + "/")
 
 
+def _complete_choice(choice, root):
+    """Give a choice of printing breaks an empty option for each wording it has no break in.
+
+    A choice needs at least two options. The other wordings are those of the home's choices
+    that hold one of its options; a book setting one of them links none of these pages.
+    """
+    option_tag = f"{{{J_NS}}}option"
+    present = [o.get("corresp") for o in choice.iter(option_tag)]
+    others = []
+    for home_choice in root.iter(f"{{{TEI}}}choice"):
+        names = [o.get("corresp") for o in home_choice if o.tag == option_tag]
+        if set(present) & set(names):
+            others.extend(n for n in names if n not in present and n not in others)
+    for name in others:
+        etree.SubElement(choice, option_tag, corresp=name)
+    if len(choice) < 2:
+        raise ValueError(
+            f"printing breaks in {present} have no other wording to choose"
+        )
+
+
 def place_printing_breaks(homes, printings):
     """Put each printing's opening page in the home of the text it prints.
 
@@ -1767,6 +1788,7 @@ def place_printing_breaks(homes, printings):
             if isinstance(key, str):
                 marker = etree.Element(f"{{{TEI}}}choice", nsmap={"j": J_NS})
                 etree.SubElement(marker, f"{{{J_NS}}}option", corresp=key).append(page)
+                _complete_choice(marker, root)
             _place_inside(root, anchor, *inside, marker, stem)
             continue
         # Holding the anchor keeps its proxy, and so its id, alive.
@@ -1786,6 +1808,7 @@ def place_printing_breaks(homes, printings):
             for key in keys:
                 option = etree.SubElement(choice, f"{{{J_NS}}}option", corresp=key)
                 option.extend(page for page, k, _ in pages if k == key)
+            _complete_choice(choice, anchor.getroottree().getroot())
             markers = [choice]
         else:
             markers = [page for page, _, _ in pages]
