@@ -197,9 +197,32 @@ INDEX_NODES = frozenset(INDEX_CHILDREN.keys())
 
 #: Songs whose stanzas the compilation sets apart with blank lines, and the 1822 print with a
 #: new line each. Each stanza is a paragraph of its own, so stanza *n* of the Hebrew aligns
-#: with stanza *n* of the English. Addir Hu is not one: the compilation gives it as a single
-#: run of lines, the refrain once and the epithets after it.
+#: with stanza *n* of the English. Addir Hu is not one: see :data:`REFRAIN_EXPANSIONS`.
 STANZAIC_SECTIONS = frozenset({"ki_lo_naeh", "echad_mi_yodea", "chad_gadya"})
+
+
+@dataclass(frozen=True)
+class RefrainExpansion:
+    """A song the compilation abbreviates by giving its refrain once.
+
+    ``refrain`` is the slice of the cell's lines that is the refrain, after the opening
+    stanza's own first line(s); ``groups`` is how many of the following lines each later
+    stanza has before its refrain, as the print sets them.
+    """
+
+    refrain: tuple[int, int]
+    groups: tuple[int, ...]
+
+
+#: Songs the compilation abbreviates and the 1822 print gives in full. The print sets Addir
+#: Hu run on, its stanzas parted by sof pasuq, with the whole refrain (יבנה ביתו בקרוב …
+#: בנה ביתך בקרוב) after each group of epithets (leaves 38v–39r): בחור; גדול דגול; הדור
+#: ותיק זכאי חסיד; טהור … צדיק; קדוש רחום שדי תקיף. The compilation gives the refrain once,
+#: after אדיר הוא, and the epithets after it with no refrain at all, in the English as well.
+#: Each stanza is marked by a stanza milestone inside the one paragraph the print sets.
+REFRAIN_EXPANSIONS: dict[str, RefrainExpansion] = {
+    "addir_hu": RefrainExpansion(refrain=(1, 8), groups=(1, 2, 4, 10, 4)),
+}
 
 
 @dataclass(frozen=True)

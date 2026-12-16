@@ -417,6 +417,51 @@ class TestRelocatedRubrics(unittest.TestCase):
         self.assertEqual(len(section.blocks), 1)
 
 
+class TestRefrainExpansion(unittest.TestCase):
+    def test_the_refrain_is_written_out_after_each_stanza(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            STANZA_MARK,
+            _expand_refrain,
+        )
+        from opensiddur.importer.feinstein_haggadah.sections import RefrainExpansion
+
+        expansion = RefrainExpansion(refrain=(1, 3), groups=(1, 2))
+        self.assertEqual(
+            _expand_refrain("A\nr1\nr2\nB\nC\nD", expansion, "song"),
+            f"{STANZA_MARK}A\nr1\nr2\n{STANZA_MARK}B\nr1\nr2\n"
+            f"{STANZA_MARK}C\nD\nr1\nr2",
+        )
+
+    def test_a_cell_of_the_wrong_length_is_refused(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            _expand_refrain,
+        )
+        from opensiddur.importer.feinstein_haggadah.sections import RefrainExpansion
+
+        with self.assertRaises(ValueError):
+            _expand_refrain(
+                "A\nr1\nB", RefrainExpansion(refrain=(1, 2), groups=(2,)), "song"
+            )
+
+    def test_stanza_marks_become_numbered_stanza_milestones(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            STANZA_MARK,
+        )
+        from opensiddur.importer.feinstein_haggadah.tei_builder import (
+            stanza_milestones,
+        )
+
+        self.assertEqual(
+            stanza_milestones(
+                f"<tei:p>{STANZA_MARK}a {STANZA_MARK}b</tei:p>", "addir_hu"
+            ),
+            '<tei:p><tei:milestone unit="stanza" n="1" '
+            'corresp="urn:x-opensiddur:text:haggadah:nirtzah/addir_hu/1"/>a '
+            '<tei:milestone unit="stanza" n="2" '
+            'corresp="urn:x-opensiddur:text:haggadah:nirtzah/addir_hu/2"/>b</tei:p>',
+        )
+
+
 class TestTeiBuilder(unittest.TestCase):
     def test_index_body_includes_head_and_transcludes(self) -> None:
         from opensiddur.importer.feinstein_haggadah.sections import (

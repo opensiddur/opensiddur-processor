@@ -27,6 +27,7 @@ from opensiddur.importer.feinstein_haggadah.parse_compilation import (
 from opensiddur.importer.feinstein_haggadah.sections import (
     INDEX_CHILDREN,
     INDEX_NODES,
+    REFRAIN_EXPANSIONS,
     document_order_slugs,
     leaf_slugs,
 )
@@ -211,7 +212,9 @@ def convert_project(
                 anchors=_anchors(slug),
                 # A biblical section is numbered by chapter and verse; a generic paragraph
                 # milestone alongside would be a second, redundant citation scheme.
-                number_paragraphs=slug not in scripture,
+                # A song marked by stanza (REFRAIN_EXPANSIONS) is likewise numbered by them.
+                number_paragraphs=slug not in scripture
+                and slug not in REFRAIN_EXPANSIONS,
             )
         body, standoff = footnote_standoff(body)
         xml = tei_document(

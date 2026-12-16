@@ -20,8 +20,10 @@ from opensiddur.importer.feinstein_haggadah.sections import (
     INDEX_NODES,
     MAGID_SUBSECTION_PREFIXES,
     NIRTZAH_SUBSECTION_PREFIXES,
+    REFRAIN_EXPANSIONS,
     STANZA_BREAK_CORRECTIONS,
     STANZAIC_SECTIONS,
+    RefrainExpansion,
     SectionContent,
     StanzaBreakCorrection,
     TextBlock,
@@ -100,6 +102,11 @@ _FOOTNOTE = re.compile(
     r"(?:\s*<script[^>]*>.*?</script>)?",
     re.IGNORECASE | re.DOTALL,
 )
+
+
+#: Private-use sentinel opening a stanza inside a paragraph; the builder turns each into a
+#: stanza milestone (see ``tei_builder.stanza_milestones``).
+STANZA_MARK = "\ue012"
 
 
 def _mark_footnotes(raw: str) -> str:
@@ -418,6 +425,37 @@ def _split_row_into_stanzas(row: CompilationRow, slug: str) -> list[CompilationR
     ]
 
 
+def _expand_refrain(text: str, expansion: RefrainExpansion, slug: str) -> str:
+    """Write the refrain out after every stanza, each stanza opened by :data:`STANZA_MARK`."""
+    lines = text.split("\n")
+    start, end = expansion.refrain
+    refrain = lines[start:end]
+    if end + sum(expansion.groups) != len(lines):
+        raise ValueError(
+            f"section {slug}: expected {end + sum(expansion.groups)} lines to expand the "
+            f"refrain, found {len(lines)}"
+        )
+    stanzas = [lines[:end]]
+    position = end
+    for size in expansion.groups:
+        stanzas.append(lines[position : position + size] + refrain)
+        position += size
+    return "\n".join(STANZA_MARK + "\n".join(stanza) for stanza in stanzas)
+
+
+def _with_expanded_refrain(row: CompilationRow, slug: str) -> CompilationRow:
+    expansion = REFRAIN_EXPANSIONS.get(slug)
+    if expansion is None:
+        return row
+    return replace(
+        row,
+        hebrew=_expand_refrain(row.hebrew, expansion, slug),
+        english=_expand_refrain(row.english, expansion, slug),
+        hebrew_stanzas=[],
+        english_stanzas=[],
+    )
+
+
 def drop_relocated_rubrics(contents: dict[str, SectionContent]) -> None:
     """Remove the rubric the source repeats at the top of a conditionally transcluded text.
 
@@ -603,6 +641,7 @@ def build_section_contents(rows: list[CompilationRow]) -> dict[str, SectionConte
                 _append_english_segments(section, extra, starts_paragraph=False)
             continue
 
+        row = _with_expanded_refrain(row, current_slug)
         for stanza in _split_row_into_stanzas(row, current_slug):
             _append_body_row(section, stanza)
 

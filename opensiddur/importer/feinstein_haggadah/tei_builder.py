@@ -82,6 +82,20 @@ def footnote_standoff(body: str) -> tuple[str, str]:
     ) + "\n</tei:standOff>"
 
 
+def stanza_milestones(body: str, slug: str) -> str:
+    """Turn the stanza marks left in ``body`` into numbered stanza milestones."""
+    count = 0
+
+    def milestone(_match: re.Match[str]) -> str:
+        nonlocal count
+        count += 1
+        urn = urn_for_section(slug, paragraph=count)
+        corresp = f' corresp="{urn}"' if urn else ""
+        return f'<tei:milestone unit="stanza" n="{count}"{corresp}/>'
+
+    return re.sub("\ue012", milestone, body)
+
+
 def _paragraph_spans(text: str) -> list[tuple[int, int]]:
     """Return the (start, end) span in ``text`` of each rendered paragraph."""
     spans: list[tuple[int, int]] = []
@@ -640,10 +654,13 @@ def section_body(
             )
         content = _indent(transcludes)
 
-    return f"""<tei:body>
+    return stanza_milestones(
+        f"""<tei:body>
   <tei:div corresp="{urn}">
 {leading}{content}  </tei:div>
-</tei:body>"""
+</tei:body>""",
+        slug,
+    )
 
 
 def printed_verse_body(psalm: PrintedPsalm) -> str:
