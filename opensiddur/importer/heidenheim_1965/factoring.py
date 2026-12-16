@@ -1349,6 +1349,48 @@ def _marked_spoken_signature(root, identity, ignored_anchors=()):
     )
 
 
+def _marked_caption_nodes(guard, expected, provider, caller):
+    """Validate one exact source caption and its complete local condition."""
+    from opensiddur.importer.scan.amendments import caption_key
+
+    xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+    nodes = []
+    for tag in (JT + "conditional", T + "note", JT + "endConditional"):
+        if guard is None or guard.tag != tag:
+            raise ValueError("Guarded caption differs from its source binding")
+        nodes.append(guard)
+        guard = guard.getnext()
+    start, note, end = nodes
+    if any((node.tail or "").strip() for node in nodes):
+        raise ValueError("Caption relocation would move prayer words")
+    if (
+        note.get("type") != "description"
+        or not isinstance(expected, dict)
+        or not expected.get("role", "").startswith("urn:x-opensiddur:instruction:role/")
+        or note.get("corresp") != expected["role"]
+        or caption_key("".join(note.itertext())) != expected.get("caption")
+        or any(key in note.attrib for key in (xml_id, "target", "targetEnd"))
+        or note.xpath(
+            ".//tei:ref|.//tei:ptr|.//tei:anchor|.//j:transclude|.//*[@xml:id]",
+            namespaces=NS,
+        )
+    ):
+        raise ValueError("Caption relocation requires a local speaker label")
+    identifier = start.get(xml_id)
+    if not identifier or end.get("target") != "#" + identifier:
+        raise ValueError("Caption guard does not close its own scope")
+    if caller.xpath("//*[@xml:id=$id]", namespaces=NS, id=identifier):
+        raise ValueError("Caption ID already exists in the caller")
+    if any(
+        "#" + identifier in value.split()
+        for node in provider.iter()
+        if node is not end
+        for value in node.attrib.values()
+    ):
+        raise ValueError("Moved caption has an unreviewed local reference")
+    return nodes
+
+
 def factor_marked_spans(documents, specification):
     """Factor reviewed whole stanzas and their already marked internal parts.
 
@@ -1600,63 +1642,47 @@ def factor_marked_spans(documents, specification):
                 call.set("target", part["target"] + "@" + project)
                 calls.append(call)
                 expected_prefix = record.get("caption_prefixes", {}).get(part["source"])
-                next_node = marker.getnext()
                 if expected_prefix is not None:
-                    from opensiddur.importer.scan.amendments import caption_key
-
                     if (marker.tail or "").strip():
                         raise ValueError("Source words precede the guarded caption")
-                    prefix = []
-                    for tag in (JT + "conditional", T + "note", JT + "endConditional"):
-                        if next_node is None or next_node.tag != tag:
-                            raise ValueError("Guarded caption prefix changed")
-                        prefix.append(next_node)
-                        next_node = next_node.getnext()
-                    if any((node.tail or "").strip() for node in prefix):
-                        raise ValueError("Caption relocation would move prayer words")
-                    if (
-                        prefix[1].get("type") != "description"
-                        or not isinstance(expected_prefix, dict)
-                        or not expected_prefix.get("role", "").startswith(
-                            "urn:x-opensiddur:instruction:role/"
+                    moves.append(
+                        (
+                            call,
+                            _marked_caption_nodes(
+                                marker.getnext(), expected_prefix, provider, caller
+                            ),
                         )
-                        or prefix[1].get("corresp") != expected_prefix["role"]
-                        or caption_key("".join(prefix[1].itertext()))
-                        != expected_prefix.get("caption")
-                        or prefix[1].get("{http://www.w3.org/XML/1998/namespace}id")
-                        is not None
-                        or prefix[1].get("target") is not None
-                        or prefix[1].get("targetEnd") is not None
-                        or prefix[1].xpath(
-                            ".//tei:ref|.//tei:ptr|.//tei:anchor|.//j:transclude|.//*[@xml:id]",
-                            namespaces=NS,
-                        )
-                    ):
-                        raise ValueError(
-                            "Caption relocation requires a local speaker label"
-                        )
-                    conditional_id = prefix[0].get(
-                        "{http://www.w3.org/XML/1998/namespace}id"
                     )
-                    if (
-                        not conditional_id
-                        or prefix[-1].get("target") != "#" + conditional_id
-                    ):
-                        raise ValueError("Caption guard does not close its own scope")
-                    if caller.xpath(
-                        "//*[@xml:id=$id]", namespaces=NS, id=conditional_id
-                    ):
-                        raise ValueError("Caption ID already exists in the caller")
-                    if any(
-                        "#" + conditional_id in value.split()
-                        for node in provider.iter()
-                        if node is not prefix[-1]
-                        for value in node.attrib.values()
-                    ):
+                interior = record.get("interior_captions", {}).get(part["source"], [])
+                if (
+                    interior
+                    and caller_record.get("attach_captions_to_calls") is not True
+                ):
+                    raise ValueError("Interior captions require anchored call notes")
+                for binding in interior:
+                    scope = _mapped_events(provider, part["source"])
+                    matches = [
+                        node
+                        for kind, node, _ in scope
+                        if kind == "open"
+                        and node.tag == JT + "conditional"
+                        and node.get("{http://www.w3.org/XML/1998/namespace}id")
+                        == binding["guard_id"]
+                    ]
+                    if len(matches) != 1 or matches[0].getparent() is not block:
                         raise ValueError(
-                            "Moved caption has an unreviewed local reference"
+                            "Interior caption is outside its bound source part"
                         )
-                    moves.append((call, prefix))
+                    if any(matches[0] in prefix for _, prefix in moves):
+                        raise ValueError("Caption is already bound to a call")
+                    moves.append(
+                        (
+                            call,
+                            _marked_caption_nodes(
+                                matches[0], binding, provider, caller
+                            ),
+                        )
+                    )
                 if len(group["parts"]) == 1:
                     _drop(marker)
                 else:
@@ -1677,6 +1703,7 @@ def factor_marked_spans(documents, specification):
                     etree.Element(T + "milestone", unit="prayer-part"),
                 )
         caption_anchors = set()
+        call_annotations = {}
         for call, prefix in moves:
             attached = caller_record.get("attach_captions_to_calls") is True
             if attached:
@@ -1687,7 +1714,10 @@ def factor_marked_spans(documents, specification):
                     set(guard.attrib) != {xml_id}
                     or (guard.text or "").strip()
                     or not len(guard)
-                    or call.find(T + "standOff") is not None
+                    or (
+                        call not in call_annotations
+                        and call.find(T + "standOff") is not None
+                    )
                 ):
                     raise ValueError("Cannot attach this caption guard to the call")
                 anchor = etree.Element(T + "anchor", {xml_id: identity})
@@ -1701,7 +1731,11 @@ def factor_marked_spans(documents, specification):
                 condition.extend(deepcopy(child) for child in guard)
                 condition.tail = leading
                 local.insert(0, condition)
-                etree.SubElement(call, T + "standOff", type="notes").append(local)
+                if call not in call_annotations:
+                    call_annotations[call] = etree.SubElement(
+                        call, T + "standOff", type="notes"
+                    )
+                call_annotations[call].append(local)
             for node in prefix:
                 # Whitespace belongs to its original text position. Leave that
                 # tail there, and move the entire guarded caption's elements.
@@ -1719,13 +1753,10 @@ def factor_marked_spans(documents, specification):
             namespaces=NS,
         ):
             raise ValueError("Unreviewed contextual content remains in pure provider")
-        expected_caption_keys = set(record.get("caption_prefixes", {}))
-        if expected_caption_keys != {
-            part["source"]
-            for group in groups
-            for part in group["parts"]
-            if part["source"] in expected_caption_keys
-        }:
+        expected_caption_keys = set(record.get("caption_prefixes", {})) | set(
+            record.get("interior_captions", {})
+        )
+        if not expected_caption_keys <= set(sources):
             raise ValueError("Caption binding does not name a reviewed part")
         unmap = record.get("unmap_quotation_contexts", [])
         if len(unmap) != len(set(unmap)):

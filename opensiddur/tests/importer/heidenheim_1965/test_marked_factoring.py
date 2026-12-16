@@ -162,6 +162,46 @@ class MarkedFactoringTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             factor_marked_spans(documents, spec)
 
+    def test_two_speakers_keep_a_single_bilingual_couplet_scope(self):
+        documents, spec = self.fixture()
+        provider, _ = (root for _, root in documents)
+        line = provider.xpath("//tei:l", namespaces=NS)[0]
+        second_caption = etree.fromstring(
+            f'<tei:seg xmlns:tei="{T}" xmlns:j="{J}">'
+            '<j:conditional xml:id="interior"><tei:fs type="opensiddur:paratext">'
+            '<tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f>'
+            "</tei:fs></j:conditional>"
+            '<tei:note type="description" corresp="urn:x-opensiddur:instruction:role/congregation">'
+            'Congregation</tei:note><j:endConditional target="#interior"/>'
+            "<tei:seg> Second line.</tei:seg></tei:seg>"
+        )
+        line.extend(list(second_caption))
+        scope = {
+            "guard_id": "interior",
+            "role": "urn:x-opensiddur:instruction:role/congregation",
+            "caption": "congregation",
+        }
+        spec["providers"]["he"]["interior_captions"] = {LOCAL + "/one": [scope]}
+        spec["callers"]["he"]["attach_captions_to_calls"] = True
+        changed, proof = factor_marked_spans(documents, spec)
+        result = {path.name: root for path, root in changed}
+        self.assertEqual(proof["witnesses"][0]["moved_captions"], 2)
+        self.assertEqual(
+            result["service.xml"].xpath(
+                "//j:transclude[1]/tei:standOff/tei:note/@target", namespaces=NS
+            ),
+            ["/example-he/words#caption", "/example-he/words#interior"],
+        )
+        opening = result["words.xml"].xpath("//tei:l[1]", namespaces=NS)[0]
+        self.assertEqual(
+            "".join(opening.itertext()).strip(), "One stanza. Second line."
+        )
+        anchor = opening.xpath("tei:anchor[@xml:id='interior']", namespaces=NS)[0]
+        self.assertEqual(anchor.getnext().text, " Second line.")
+        spec["providers"]["he"]["interior_captions"] = {LOCAL + "/two": [scope]}
+        with self.assertRaisesRegex(ValueError, "outside its bound source part"):
+            factor_marked_spans(documents, spec)
+
     def test_rejects_stale_preimages_and_unknown_incoming_references_atomically(self):
         for corruption in (
             "stale",
