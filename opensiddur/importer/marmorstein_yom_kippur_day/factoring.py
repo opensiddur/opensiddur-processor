@@ -6,6 +6,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.importer.heidenheim_1965.factoring import (
+    factor_complete_container,
     factor_marked_spans,
     factor_whole_blocks,
     factor_whole_work,
@@ -69,6 +70,8 @@ def apply_reviewed_factors(
                 continue
             for binding in transaction[kind].values():
                 _owned_path(binding["path"])
+                if "source_path" in binding:
+                    _owned_path(binding["source_path"])
     project_directory, corpus_directory = (
         Path(project_directory),
         Path(corpus_directory),
@@ -92,6 +95,7 @@ def apply_reviewed_factors(
             "whole-blocks": factor_whole_blocks,
             "marked-spans": factor_marked_spans,
             "whole-work": factor_whole_work,
+            "complete-container": factor_complete_container,
             "scripture-work": factor_scripture_work,
         }
         contract = transaction.get("contract", "whole-blocks")

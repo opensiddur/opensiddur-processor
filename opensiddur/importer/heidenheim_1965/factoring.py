@@ -13,7 +13,11 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.urn_registry import COMPONENT_RE, parse_urn
+from opensiddur.exporter.refdb import find_end_of_mapping
 from opensiddur.importer.scan.authoring import TEI, J
+from opensiddur.importer.scan.selectors import SourceSelectors
+
+from .realizations import same_words
 
 T = "{" + TEI + "}"
 JT = "{" + J + "}"
@@ -363,6 +367,455 @@ def _check_retired_references(originals, changed, retired):
                         raise ValueError(
                             "Unreviewed incoming retired reference: " + str(path)
                         )
+
+
+def _xml_events(node):
+    """Document-order fields, retaining meaningful tails before a terminator."""
+    yield "open", node, None
+    if node.text:
+        yield "text", node, node.text
+    for child in node:
+        yield from _xml_events(child)
+        if child.tail:
+            yield "tail", child, child.tail
+    yield "close", node, None
+
+
+def _mapped_events(root, identity):
+    nodes = root.xpath(".//*[@corresp=$identity]", namespaces=NS, identity=identity)
+    if len(nodes) != 1:
+        raise ValueError("Canonical composition unit must resolve uniquely")
+    start = nodes[0]
+    if any(
+        ancestor.tag in {JT + "divineName", T + "choice"}
+        or any(
+            ancestor.get(key)
+            for key in (
+                "source",
+                "rend",
+                "rendition",
+                "{http://www.w3.org/XML/1998/namespace}space",
+            )
+        )
+        for ancestor in start.iterancestors()
+    ):
+        raise ValueError("Composition unit begins inside an unbound semantic span")
+    end_path, include_tail = find_end_of_mapping(start)
+    ends = root.xpath(end_path, namespaces=NS)
+    if len(ends) != 1:
+        raise ValueError("Canonical composition unit has no unique terminator")
+    end = ends[0]
+    events = list(_xml_events(root))
+    first = next(
+        i
+        for i, (kind, node, _) in enumerate(events)
+        if kind == "open" and node is start
+    )
+    last = (
+        next(
+            i
+            for i, (kind, node, _) in enumerate(events)
+            if kind == "close" and node is end
+        )
+        + 1
+    )
+    if include_tail and last < len(events) and events[last][:2] == ("tail", end):
+        last += 1
+    if last <= first:
+        raise ValueError("Canonical composition unit has reversed endpoints")
+    return events[first:last]
+
+
+def _composition_signature(events):
+    """Compare wording and semantic spans without imposing display blocks."""
+    text, names, choices, sources, pages = "", [], [], [], []
+    inline_spans, languages, binding_spaces = [], [], []
+    language_attr = "{http://www.w3.org/XML/1998/namespace}lang"
+    layout = {
+        T + tag for tag in ("body", "div", "p", "ab", "l", "lg", "pb", "milestone")
+    }
+    for kind, node, value in events:
+        if not isinstance(node.tag, str):
+            raise ValueError("Unsupported non-element composition content")
+        # Notes belong to the occurrence and are checked separately. Their tail
+        # is outside the note, and can still carry recitation words.
+        ancestors = list(node.iterancestors())
+        note_context = any(a.tag == T + "note" for a in ancestors)
+        if kind != "tail" and node.tag == T + "note":
+            continue
+        if note_context:
+            continue
+        if kind in {"text", "tail"}:
+            for index, char in enumerate(value):
+                if char in {"\u00a0", "\u202f", "\u2060", "\ufeff"}:
+                    binding_spaces.append((len(same_words(text + value[:index])), char))
+            if value.strip():
+                contexts = ([node] if kind == "text" else []) + ancestors
+                language = next(
+                    (
+                        item.get(language_attr)
+                        for item in contexts
+                        if item.get(language_attr)
+                    ),
+                    None,
+                )
+                if languages and languages[-1][0] == language:
+                    languages[-1][1] += value
+                else:
+                    languages.append([language, value])
+            elif languages:
+                languages[-1][1] += value
+            text += value
+            continue
+        if kind != "open":
+            continue
+        offset = len(same_words(text))
+        if node.tag in {JT + "divineName", T + "choice"}:
+            copy = deepcopy(node)
+            copy.tail = None
+            target = names if node.tag == JT + "divineName" else choices
+            target.append((offset, etree.tostring(copy, method="c14n", exclusive=True)))
+        if node.get("source"):
+            sources.append(
+                (
+                    offset,
+                    node.get("source"),
+                    node.get("type"),
+                    same_words("".join(node.itertext())),
+                )
+            )
+        if node.tag == T + "pb":
+            page = tuple(sorted(node.attrib.items()))
+            if not pages or pages[-1][1] != page:
+                pages.append((offset, page))
+        elif node.tag not in {JT + "divineName", T + "choice", T + "milestone"}:
+            attrs = tuple(
+                sorted(
+                    (key, value)
+                    for key, value in node.attrib.items()
+                    if node.tag not in layout
+                    or key not in {"corresp", "facs", language_attr}
+                )
+            )
+            if attrs or node.tag not in layout | {T + "seg"}:
+                inline_spans.append(
+                    (offset, node.tag, attrs, same_words("".join(node.itertext())))
+                )
+    return (
+        same_words(text),
+        names,
+        choices,
+        sources,
+        pages,
+        inline_spans,
+        [(language, same_words(words)) for language, words in languages],
+        binding_spaces,
+    )
+
+
+def _plain_composition(root):
+    """The initial container seam excludes annotations and setting scopes.
+
+    More complex forms need explicit ownership support, rather than dropping
+    their notes, choices of recitation, or dependencies to fit this contract.
+    """
+    if root.xpath(".//tei:standOff | .//tei:anchor | .//*[@xml:id]", namespaces=NS):
+        raise ValueError("Complete-container annotation ownership is not configured")
+    unsupported = {
+        JT + name
+        for name in (
+            "transclude",
+            "conditional",
+            "endConditional",
+            "condition",
+            "declare",
+            "endDeclare",
+        )
+    }
+    if any(node.tag in unsupported for node in root.iter()):
+        raise ValueError("Complete-container controls require explicit ownership")
+
+
+def factor_complete_container(documents, specification):
+    """Keep one rich canonical work and replace complete documentary units.
+
+    This extends the existing strict whole-work seam to continuous poetry and
+    multi-block prose. It does not infer boundaries from rows or captions: every
+    caller unit must already have its canonical scope in the current source.
+    """
+    documents = list(documents)
+    originals = {_path(path): root for path, root in documents}
+    if len(originals) != len(documents):
+        raise ValueError("Duplicate factoring document path")
+    work = specification["work"]
+    _identity(work)
+    providers, callers = specification["providers"], specification["callers"]
+    if not providers or set(providers) != set(callers):
+        raise ValueError("Complete-container languages need their actual callers")
+    changed, retired, receipts = {}, set(), []
+    for language, binding in providers.items():
+        destination = _path(binding["path"])
+        path, caller_path = (
+            _path(binding["source_path"]),
+            _path(callers[language]["path"]),
+        )
+        if (
+            len({path, caller_path, destination}) != 3
+            or len({path.parent, caller_path.parent, destination.parent}) != 1
+            or binding.get("must_be_absent") is not True
+            or destination in originals
+            or destination in changed
+        ):
+            raise ValueError(
+                "Complete-container provider needs a new same-edition file"
+            )
+        occurrence, caller = (deepcopy(originals[p]) for p in (path, caller_path))
+        source = deepcopy(occurrence)
+        if any(
+            r.get("{http://www.w3.org/XML/1998/namespace}lang") != language
+            for r in (source, caller)
+        ):
+            raise ValueError("Complete-container language differs from its binding")
+        _plain_composition(source)
+        _plain_composition(caller)
+        if source.xpath(
+            "./tei:text/tei:body//tei:note | ./tei:text/tei:body//tei:head",
+            namespaces=NS,
+        ):
+            raise ValueError("Intrinsic composition notes need explicit ownership")
+        body = source.find("./" + T + "text/" + T + "body")
+        selected = SourceSelectors(source).select({"xpath": binding["container_xpath"]})
+        context = binding["structural_root"]
+        if (
+            body is None
+            or len(body) != 1
+            or body[0].tag != T + "div"
+            or body[0].get("corresp") != context
+            or not context.startswith("urn:x-opensiddur:text:siddur:")
+            or len(body[0]) != 1
+            or body[0][0] is not selected
+            or (body.text or "").strip()
+            or (body[0].text or "").strip()
+            or (body[0].tail or "").strip()
+            or (selected.tail or "").strip()
+            or selected.tag != T + "div"
+            or selected.get("corresp") != work
+            or len(source.find(T + "text")) != 1
+            or set(body[0].attrib) - {"corresp", "facs"}
+            or (body[0].get("facs") and body[0].get("facs") != selected.get("facs"))
+        ):
+            raise ValueError("Complete-container source is not the complete bound work")
+        for node in selected.iter():
+            if node.get("source") and any(
+                v == work or v.startswith(work + "/")
+                for v in node.get("source").split()
+            ):
+                raise ValueError(
+                    "Composition still attributes words to its own identity"
+                )
+            value = node.get("corresp")
+            if value and not (
+                value == work
+                or value.startswith(work + "/")
+                or value.startswith(context + "/")
+            ):
+                raise ValueError("Composition has an unconfigured foreign text scope")
+            if value and (value == work or value.startswith(work + "/")):
+                _identity(value)
+        units = callers[language]["units"]
+        whole_events = list(_xml_events(selected))
+        fields = {
+            (kind, node): position
+            for position, (kind, node, value) in enumerate(whole_events)
+            if kind in {"text", "tail"} and value.strip()
+        }
+        signatures, assigned_fields = [], []
+        for unit in units:
+            _identity(unit["target"])
+            if unit["target"] != work and not unit["target"].startswith(work + "/"):
+                raise ValueError(
+                    "Documentary unit is outside its canonical composition"
+                )
+            events = _mapped_events(source, unit["target"])
+            for kind, node, value in events:
+                if kind in {"text", "tail"} and value.strip():
+                    if (kind, node) not in fields:
+                        raise ValueError(
+                            "Composition unit reaches outside its source container"
+                        )
+                    assigned_fields.append(fields[kind, node])
+            signatures.append(_composition_signature(events))
+        whole_signature = _composition_signature(whole_events)
+        if (
+            not signatures
+            or any(not signature[0] for signature in signatures)
+            or assigned_fields != list(fields.values())
+            or same_words(" ".join(s[0] for s in signatures)) != whole_signature[0]
+        ):
+            raise ValueError(
+                "Documentary units do not cover the complete composition in order"
+            )
+        outer = caller.find("./" + T + "text/" + T + "body/" + T + "div")
+        if (
+            outer is None
+            or outer.get("corresp") != callers[language]["structural_root"]
+        ):
+            raise ValueError("Complete-container caller root differs from its binding")
+        caller_publication = caller.xpath(
+            "./tei:teiHeader/tei:fileDesc/tei:publicationStmt/tei:idno[@type='urn']",
+            namespaces=NS,
+        )
+        if (
+            len(caller_publication) != 1
+            or caller_publication[0].text
+            != callers[language]["structural_root"] + "@" + path.parent.name
+        ):
+            raise ValueError(
+                "Complete-container caller publication differs from its binding"
+            )
+        positions = {node: i for i, node in enumerate(outer.iterdescendants())}
+        selectors = SourceSelectors(caller)
+        blocks = [selectors.select({"xpath": unit["holder_xpath"]}) for unit in units]
+        order = [positions.get(block, -1) for block in blocks]
+        if -1 in order or order != sorted(set(order)):
+            raise ValueError(
+                "Composition callers must be in their bound root and in order"
+            )
+        for unit, signature, block in zip(units, signatures, blocks, strict=True):
+            if block.tag not in BLOCKS or (block.text or "").strip():
+                raise ValueError(
+                    "Complete-container caller requires disjoint complete blocks"
+                )
+            if _composition_signature(list(_xml_events(block))) != signature:
+                raise ValueError(
+                    "Documentary unit differs in words, markup, language or page provenance"
+                )
+            prefix = []
+            for child in block:
+                if child.tag in {T + "milestone", T + "pb"} or child.tag == T + "note":
+                    if child.tag == T + "note" and child.get("type") not in {
+                        "description",
+                        "instruction",
+                        "citation",
+                        "commentary",
+                    }:
+                        raise ValueError("Unsupported occurrence annotation")
+                    if (child.tail or "").strip():
+                        raise ValueError(
+                            "Occurrence prefix ends inside recitation words"
+                        )
+                    prefix.append(child)
+                else:
+                    break
+            if any(note not in prefix for note in block.iter(T + "note")):
+                raise ValueError(
+                    "Interior occurrence captions need explicit anchored ownership"
+                )
+            for child in list(block):
+                block.remove(child)
+            block.text = None
+            block.extend(prefix)
+            etree.SubElement(
+                block,
+                JT + "transclude",
+                type="external",
+                layout="caller",
+                target=unit["target"] + "@" + path.parent.name,
+            )
+        caller_body = caller.find("./" + T + "text/" + T + "body")
+        remaining = _composition_signature(list(_xml_events(caller_body)))
+        if any(remaining[:4]):
+            raise ValueError(
+                "Complete-container occurrence retains unowned words or semantic spans"
+            )
+        for node in caller_body.iter():
+            if any(
+                value.startswith(
+                    (
+                        "urn:x-opensiddur:text:prayer:",
+                        "urn:x-opensiddur:text:poem:",
+                        "urn:x-opensiddur:text:bible:",
+                    )
+                )
+                for value in node.get("corresp", "").split()
+            ):
+                raise ValueError(
+                    "Wordless occurrence retains a canonical text definition"
+                )
+        mapped_values = [
+            node.get("corresp")
+            for node in selected.iter()
+            if node.get("corresp") == work
+            or node.get("corresp", "").startswith(work + "/")
+        ]
+        mapped = set(mapped_values)
+        if len(mapped) != len(mapped_values):
+            raise ValueError("Composition contains a duplicate canonical definition")
+        scopes = {
+            identity: _composition_signature(_mapped_events(source, identity))
+            for identity in mapped_values
+        }
+        # Preserve the meaningful occurrence root and its service-alignment
+        # descendants. Only the literal layout part definitions retire.
+        for node in selected.iter():
+            value = node.get("corresp", "")
+            if value.startswith(context + "/"):
+                if node.tag != T + "milestone":
+                    raise ValueError("Structural composition mapping is not a marker")
+                retired.add(value)
+                # Keep an anonymous terminator: removing this marker could
+                # extend an earlier canonical refrain into the next stanza.
+                del node.attrib["corresp"]
+        for other_path, other in originals.items():
+            if other_path.parent == path.parent and other_path not in {
+                path,
+                caller_path,
+            }:
+                if any(
+                    set(n.get("corresp", "").split()) & mapped for n in other.iter()
+                ):
+                    raise ValueError(
+                        "Canonical composition unit has a competing provider"
+                    )
+        body.remove(body[0])
+        selected.tail = None
+        body.append(selected)
+        for identity, signature in scopes.items():
+            if _composition_signature(_mapped_events(source, identity)) != signature:
+                raise ValueError(
+                    f"Extraction changes the canonical scope of {identity}"
+                )
+        publication = source.xpath(
+            "./tei:teiHeader/tei:fileDesc/tei:publicationStmt/tei:idno[@type='urn']",
+            namespaces=NS,
+        )
+        if (
+            len(publication) != 1
+            or publication[0].text != context + "@" + path.parent.name
+        ):
+            raise ValueError("Complete-container publication differs from its source")
+        publication[0].text = work + "@" + path.parent.name
+        occurrence_body = occurrence.find("./" + T + "text/" + T + "body")
+        occurrence_root = occurrence_body[0]
+        occurrence_root.remove(occurrence_root[0])
+        occurrence_root.text = None
+        etree.SubElement(
+            occurrence_root,
+            JT + "transclude",
+            type="external",
+            target=work + "@" + path.parent.name,
+        )
+        changed.update({path: occurrence, destination: source, caller_path: caller})
+        receipts.append(
+            {
+                "language": language,
+                "provider": str(destination),
+                "caller": str(caller_path),
+                "units": len(units),
+            }
+        )
+    _check_retired_references(originals, changed, retired)
+    return sorted(changed.items()), {"work": work, "witnesses": receipts}
 
 
 def _remove_reviewed_alignment(caller, binding, source_calls):

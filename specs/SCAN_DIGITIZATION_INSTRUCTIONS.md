@@ -211,6 +211,13 @@ witnesses they describe.
   single-language and parallel exports; matching compiled words and a correct
   parallel layout alone will not detect compressed verse rows in a Hebrew-only
   PDF. The text providers retain their own shared canonical part boundaries.
+- For one exact canonical unit that already has a documentary paragraph or
+  line, use an external `j:transclude` with `layout="caller"` inside that block.
+  This retains inline semantics, notes and page markers without importing a
+  second set of line breaks. An ordinary external call still uses the source's
+  layout. Check that captions remain on their correct side of a parallel row,
+  that other editions can align by the same canonical unit, and that differences
+  in stanza order or repetition do not rearrange either edition.
 - A review excerpt must retain the occurrence's enclosing declarations and
   matching end markers. Keep its actual edition/project identity in private
   export fixtures: an unrelated host project can select substitute instruction
@@ -222,6 +229,10 @@ witnesses they describe.
   corpus inventory and the changed preimages to the review. Reject source text
   after a claimed part terminator or a group marker attached to another block;
   neither can be absorbed into a wider part merely to simplify transclusion.
+  Re-resolve every retained nested unit after the change, even if no current
+  service calls it: a marker's loss of `@corresp` can change which milestone
+  closes a nested refrain. Verify the order of caller blocks independently from
+  text equality, since different occurrences can print exactly the same words.
 - When correcting canonical identities, preserve historical XML snapshots and
   authenticate their original hashes before comparison. Apply only explicitly
   reviewed identity mappings through the shared reference normalizer; never

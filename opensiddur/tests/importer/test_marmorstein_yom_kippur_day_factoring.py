@@ -143,6 +143,15 @@ class ReviewedFactoringTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "owned non-index"):
                 apply_reviewed_factors(source, projects, projects)
 
+    def test_new_provider_cannot_replace_shared_index_as_source_occurrence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, projects, record = self.fixture(Path(directory))
+            binding = record["transactions"][0]["providers"]["he"]
+            binding["source_path"] = PROJECTS["he"] + "/index.xml"
+            (source / AMENDMENT).write_text(json.dumps(record))
+            with self.assertRaisesRegex(ValueError, "owned non-index"):
+                apply_reviewed_factors(source, projects, projects)
+
     def test_linked_foreign_project_is_checked_for_incoming_references(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)

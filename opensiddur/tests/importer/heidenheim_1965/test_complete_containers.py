@@ -1,0 +1,344 @@
+"""Rich canonical units remain independent of documentary row layout."""
+
+import unittest
+from copy import deepcopy
+
+from lxml import etree
+
+from opensiddur.exporter.refdb import find_end_of_mapping
+from opensiddur.importer.heidenheim_1965.factoring import (
+    JT,
+    NS,
+    T,
+    _composition_signature,
+    _mapped_events,
+    factor_complete_container,
+)
+
+WORK = "urn:x-opensiddur:text:poem:complete_example"
+SOURCE = "urn:x-opensiddur:text:siddur:source_example"
+CALLER = "urn:x-opensiddur:text:siddur:documentary_example"
+
+
+class CompleteContainerTests(unittest.TestCase):
+    def fixture(self):
+        def document(body, identity):
+            return etree.fromstring(
+                f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+                f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he">'
+                f"<tei:teiHeader><tei:fileDesc><tei:publicationStmt>"
+                f'<tei:idno type="urn">{identity}@example-he</tei:idno>'
+                f"</tei:publicationStmt></tei:fileDesc></tei:teiHeader>"
+                f"<tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>"
+            )
+
+        lines, rows = [], []
+        for n, name in enumerate(("first", "second"), 1):
+            words = f"<j:divineName>{name.title()}</j:divineName> words "
+            response = "response" if n == 1 else "echo"
+            frame = (
+                f'<tei:milestone unit="prayer-part" corresp="{WORK}/response"/>'
+                if n == 1
+                else ""
+            )
+            lines.append(
+                f'<tei:l><tei:milestone unit="stanza" corresp="{WORK}/{name}"/>'
+                f'<tei:milestone unit="prayer-part" corresp="{SOURCE}/part_{n}"/>'
+                f'<tei:pb facs="scan{n}"/><tei:seg>{words}</tei:seg></tei:l>'
+                f'{frame}<tei:l><tei:pb facs="scan{n}"/><tei:seg>{response}</tei:seg>'
+                '<tei:milestone unit="stanza"/></tei:l> '
+            )
+            rows.append(
+                f'<tei:lg corresp="{CALLER}/row_{n}"><tei:l><tei:pb facs="scan{n}"/>'
+                '<tei:note type="description" corresp="urn:x-opensiddur:instruction:role/reader">Reader:</tei:note>'
+                f'<tei:seg>{words}</tei:seg><tei:pb facs="scan{n}"/><tei:seg>{response}</tei:seg>'
+                "</tei:l></tei:lg>"
+            )
+        source = document(
+            f'<tei:div corresp="{SOURCE}"><tei:div corresp="{WORK}"><tei:lg>{"".join(lines)}</tei:lg></tei:div></tei:div>',
+            SOURCE,
+        )
+        caller = document(
+            f'<tei:div corresp="{CALLER}">{"".join(rows)}</tei:div>', CALLER
+        )
+        documents = {"example-he/words.xml": source, "example-he/rows.xml": caller}
+        specification = {
+            "contract": "complete-container",
+            "work": WORK,
+            "providers": {
+                "he": {
+                    "path": "example-he/complete_example.xml",
+                    "source_path": "example-he/words.xml",
+                    "must_be_absent": True,
+                    "structural_root": SOURCE,
+                    "container_xpath": "/tei:TEI/tei:text/tei:body/tei:div/tei:div",
+                }
+            },
+            "callers": {
+                "he": {
+                    "path": "example-he/rows.xml",
+                    "structural_root": CALLER,
+                    "units": [
+                        {
+                            "target": WORK + "/" + name,
+                            "holder_xpath": f"/tei:TEI/tei:text/tei:body/tei:div/tei:lg[{i}]/tei:l",
+                        }
+                        for i, name in enumerate(("first", "second"), 1)
+                    ],
+                }
+            },
+        }
+        return documents, specification
+
+    def test_whole_source_lineation_and_authored_rows_survive(self):
+        documents, spec = self.fixture()
+        before = {path: etree.tostring(root) for path, root in documents.items()}
+        outputs, receipt = factor_complete_container(documents.items(), spec)
+        result = {str(path): root for path, root in outputs}
+        source, caller = (
+            result["example-he/complete_example.xml"],
+            result["example-he/rows.xml"],
+        )
+        self.assertEqual(len(source.xpath("//tei:l", namespaces=NS)), 4)
+        self.assertEqual(len(caller.xpath("//tei:l", namespaces=NS)), 2)
+        self.assertEqual(
+            caller.xpath("//j:transclude/@target", namespaces=NS),
+            [WORK + "/first@example-he", WORK + "/second@example-he"],
+        )
+        self.assertEqual(
+            caller.xpath("//tei:note/text()", namespaces=NS), ["Reader:", "Reader:"]
+        )
+        self.assertFalse(
+            source.xpath(
+                "//*[@corresp=$source or starts-with(@corresp,concat($source,'/'))]",
+                source=SOURCE,
+            )
+        )
+        self.assertEqual(receipt["witnesses"][0]["units"], 2)
+        self.assertEqual(
+            result["example-he/words.xml"].xpath(
+                "//j:transclude/@target", namespaces=NS
+            ),
+            [WORK + "@example-he"],
+        )
+        self.assertEqual(
+            before, {path: etree.tostring(root) for path, root in documents.items()}
+        )
+
+    def test_anonymous_marker_still_terminates_the_refrain(self):
+        documents, spec = self.fixture()
+        outputs, _ = factor_complete_container(documents.items(), spec)
+        source = dict(outputs)[
+            next(path for path, _ in outputs if path.name == "complete_example.xml")
+        ]
+        marker = source.xpath("//*[@corresp=$identity]", identity=WORK + "/response")[0]
+        end_path, include_tail = find_end_of_mapping(marker)
+        end = source.xpath(end_path, namespaces=NS)[0]
+        self.assertNotIn("Second", "".join(end.itertext()))
+        self.assertTrue(include_tail)
+        self.assertEqual(
+            _composition_signature(_mapped_events(source, WORK + "/response"))[0],
+            "response",
+        )
+
+    def test_scope_cannot_hide_words_or_semantics_outside_its_container(self):
+        for kind in (
+            "outer_tail",
+            "front",
+            "outer_source",
+            "inherited_quote",
+            "incomplete",
+            "duplicate",
+        ):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                source = documents["example-he/words.xml"]
+                outer = source.find(".//" + T + "body")[0]
+                if kind == "outer_tail":
+                    outer.tail = "Outside words"
+                elif kind == "front":
+                    etree.SubElement(
+                        source.find(T + "text"), T + "front"
+                    ).text = "Other words"
+                elif kind == "outer_source":
+                    outer.set("source", "urn:x-opensiddur:text:bible:ruth/1/1")
+                elif kind == "inherited_quote":
+                    source.find(".//" + T + "l").set(
+                        "source", "urn:x-opensiddur:text:bible:ruth/1/1"
+                    )
+                elif kind == "incomplete":
+                    spec["callers"]["he"]["units"].pop()
+                else:
+                    documents["example-he/duplicate.xml"] = deepcopy(source)
+                with self.assertRaises(ValueError):
+                    factor_complete_container(documents.items(), spec)
+
+    def test_genuine_quotation_stays_in_the_canonical_words(self):
+        documents, spec = self.fixture()
+        for root in documents.values():
+            segment = root.find(".//" + T + "seg")
+            segment.set("source", "urn:x-opensiddur:text:bible:ruth/1/1")
+            segment.set("type", "quotation")
+        outputs, _ = factor_complete_container(documents.items(), spec)
+        provider = next(
+            root for path, root in outputs if path.name == "complete_example.xml"
+        )
+        quotation = provider.xpath("//tei:seg[@source]", namespaces=NS)
+        self.assertEqual(len(quotation), 1)
+        self.assertEqual(
+            quotation[0].get("source"), "urn:x-opensiddur:text:bible:ruth/1/1"
+        )
+
+    def test_tail_words_before_the_stanza_terminator_are_compared(self):
+        for matched in (False, True):
+            with self.subTest(matched=matched):
+                documents, spec = self.fixture()
+                source = documents["example-he/words.xml"]
+                source.xpath("//tei:l[2]/tei:seg", namespaces=NS)[
+                    0
+                ].tail = " inside tail"
+                if matched:
+                    caller = documents["example-he/rows.xml"]
+                    caller.xpath("//tei:l/tei:seg[2]", namespaces=NS)[
+                        0
+                    ].tail = " inside tail"
+                    factor_complete_container(documents.items(), spec)
+                else:
+                    with self.assertRaises(ValueError):
+                        factor_complete_container(documents.items(), spec)
+
+    def test_inline_languages_links_and_binding_spaces_cannot_disappear(self):
+        for kind in ("language", "link", "binding_space"):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                segment = documents["example-he/rows.xml"].find(".//" + T + "seg")
+                if kind == "language":
+                    segment.set("{http://www.w3.org/XML/1998/namespace}lang", "ar")
+                elif kind == "link":
+                    segment.tag = T + "ref"
+                    segment.set("target", "https://example.com/source")
+                else:
+                    name = segment.find(JT + "divineName")
+                    name.tail = name.tail.replace(" ", "\u00a0", 1)
+                with self.assertRaises(ValueError):
+                    factor_complete_container(documents.items(), spec)
+
+    def test_identical_words_do_not_cover_a_different_canonical_stanza(self):
+        documents, spec = self.fixture()
+        source, caller = (
+            documents["example-he/words.xml"],
+            documents["example-he/rows.xml"],
+        )
+        for root in (source, caller):
+            root.xpath("//j:divineName", namespaces=NS)[1].text = "First"
+            root.xpath("//tei:pb", namespaces=NS)[-2].set("facs", "scan1")
+            root.xpath("//tei:pb", namespaces=NS)[-1].set("facs", "scan1")
+            root.xpath("//tei:seg[text()='echo']", namespaces=NS)[0].text = "response"
+        spec["callers"]["he"]["units"][1]["target"] = WORK + "/first"
+        with self.assertRaisesRegex(
+            ValueError, "cover the complete composition in order"
+        ):
+            factor_complete_container(documents.items(), spec)
+
+    def test_duplicate_canonical_caller_marker_is_rejected(self):
+        documents, spec = self.fixture()
+        caller = documents["example-he/rows.xml"]
+        caller.find(".//" + T + "l").insert(
+            0, etree.Element(T + "milestone", unit="stanza", corresp=WORK + "/first")
+        )
+        with self.assertRaisesRegex(ValueError, "retains a canonical text definition"):
+            factor_complete_container(documents.items(), spec)
+
+    def test_documentary_holders_cannot_be_reordered(self):
+        documents, spec = self.fixture()
+        units = spec["callers"]["he"]["units"]
+        units[0]["holder_xpath"], units[1]["holder_xpath"] = (
+            units[1]["holder_xpath"],
+            units[0]["holder_xpath"],
+        )
+        with self.assertRaisesRegex(ValueError, "in their bound root and in order"):
+            factor_complete_container(documents.items(), spec)
+
+    def test_extracting_whole_work_cannot_extend_uncalled_refrain(self):
+        documents, spec = self.fixture()
+        source, caller = (
+            documents["example-he/words.xml"],
+            documents["example-he/rows.xml"],
+        )
+        terminator = source.xpath("//tei:l[2]/tei:milestone", namespaces=NS)[0]
+        terminator.set("corresp", SOURCE + "/layout_boundary")
+        terminator.tail = " EXTRA "
+        holders = caller.findall(".//" + T + "l")
+        holders[0][-1].tail = " EXTRA "
+        for child in list(holders[1]):
+            if child.tag != T + "note":
+                holders[0].append(child)
+        unused = holders[1].getparent()
+        unused.getparent().remove(unused)
+        units = spec["callers"]["he"]["units"]
+        units[0]["target"] = WORK
+        del units[1:]
+        with self.assertRaisesRegex(
+            ValueError, "Extraction changes the canonical scope"
+        ):
+            factor_complete_container(documents.items(), spec)
+
+    def test_meaningful_occurrence_root_and_alignment_descendants_stay_live(self):
+        documents, spec = self.fixture()
+        other = etree.Element(T + "div", corresp=SOURCE + "/alignment/row_1")
+        etree.SubElement(other, JT + "transclude", target=SOURCE + "@example-he")
+        documents["example-he/service.xml"] = other
+        before = etree.tostring(other)
+        outputs, _ = factor_complete_container(documents.items(), spec)
+        self.assertNotIn("example-he/service.xml", {str(path) for path, _ in outputs})
+        self.assertEqual(etree.tostring(other), before)
+
+    def test_mismatch_unknown_content_or_incoming_alias_fails_atomically(self):
+        for kind in (
+            "words",
+            "page",
+            "name",
+            "outside",
+            "inside_note",
+            "incoming",
+            "publication",
+            "condition",
+        ):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                source, caller = (
+                    documents["example-he/words.xml"],
+                    documents["example-he/rows.xml"],
+                )
+                if kind == "words":
+                    caller.find(".//" + T + "seg").text = "Different words"
+                elif kind == "page":
+                    caller.find(".//" + T + "pb").set("facs", "wrong")
+                elif kind == "name":
+                    caller.find(".//" + JT + "divineName").tag = T + "seg"
+                elif kind == "outside":
+                    etree.SubElement(
+                        caller.find(".//" + T + "body"), T + "p"
+                    ).text = "Unowned recitation"
+                elif kind == "inside_note":
+                    etree.SubElement(
+                        caller.find(".//" + T + "l"), T + "note", type="instruction"
+                    ).text = "Interior action"
+                elif kind == "incoming":
+                    extra = deepcopy(source)
+                    extra.set("target", SOURCE + "/part_1@example-he")
+                    documents["foreign/incoming.xml"] = extra
+                elif kind == "publication":
+                    caller.find(".//" + T + "idno").text = CALLER + "@wrong"
+                else:
+                    etree.SubElement(source.find(".//" + T + "lg"), JT + "conditional")
+                before = {p: etree.tostring(r) for p, r in documents.items()}
+                with self.assertRaises(ValueError):
+                    factor_complete_container(documents.items(), spec)
+                self.assertEqual(
+                    before, {p: etree.tostring(r) for p, r in documents.items()}
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
