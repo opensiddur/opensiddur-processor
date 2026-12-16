@@ -128,3 +128,106 @@ class AmendmentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Restoration differs"):
             amend_identity_sources([("a", a), ("b", b)], records, restore=True)
         self.assertFalse(a.xpath("//*[@source]"))
+
+
+class SpeakerCaptionAmendmentTests(unittest.TestCase):
+    def fixture(self):
+        root = etree.fromstring(
+            b'<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body><p>'
+            b'<note type="instruction" corresp="urn:x-opensiddur:instruction:role/reader_and_congregation" facs="scan"><choice><abbr>R.</abbr><expan>Reader</expan></choice></note>'
+            b" unchanged prayer words</p></body></text></TEI>"
+        )
+        note = root.find(".//{http://www.tei-c.org/ns/1.0}note")
+        ordinal = list(root.iter()).index(note)
+        record = {
+            "path": "one",
+            "before_c14n_sha256": hashlib.sha256(
+                etree.tostring(root, method="c14n")
+            ).hexdigest(),
+            "bindings": [
+                {
+                    "element": ordinal,
+                    "attribute": "corresp",
+                    "before": note.get("corresp"),
+                    "after": "urn:x-opensiddur:instruction:role/reader",
+                },
+                {
+                    "element": ordinal,
+                    "attribute": "type",
+                    "before": "instruction",
+                    "after": "description",
+                },
+            ],
+        }
+        probe = etree.fromstring(etree.tostring(root))
+        selected = list(probe.iter())[ordinal]
+        for binding in record["bindings"]:
+            selected.set(binding["attribute"], binding["after"])
+        record["after_c14n_sha256"] = hashlib.sha256(
+            etree.tostring(probe, method="c14n")
+        ).hexdigest()
+        return root, record
+
+    def test_caption_remains_reusable_and_words_choices_facs_unchanged(self):
+        from opensiddur.importer.scan.amendments import amend_caption_attributes
+
+        root, record = self.fixture()
+        before = etree.tostring(root)
+        self.assertEqual(amend_caption_attributes([("one", root)], [record]), 2)
+        note = root.find(".//{http://www.tei-c.org/ns/1.0}note")
+        self.assertEqual(
+            note.get("corresp"), "urn:x-opensiddur:instruction:role/reader"
+        )
+        self.assertEqual(note.get("type"), "description")
+        note.set("corresp", record["bindings"][0]["before"])
+        note.set("type", "instruction")
+        self.assertEqual(etree.tostring(root), before)
+
+    def test_wrong_late_binding_or_postimage_rejects_atomically(self):
+        from opensiddur.importer.scan.amendments import amend_caption_attributes
+
+        for kind in (
+            "preimage",
+            "postimage",
+            "stale_attribute",
+            "removal",
+            "spoken_words",
+            "duplicate",
+        ):
+            with self.subTest(kind=kind):
+                root, record = self.fixture()
+                before = etree.tostring(root)
+                if kind == "preimage":
+                    record["before_c14n_sha256"] = "wrong"
+                elif kind == "postimage":
+                    record["after_c14n_sha256"] = "wrong"
+                elif kind == "stale_attribute":
+                    record["bindings"][1]["before"] = "description"
+                elif kind == "removal":
+                    record["bindings"][0]["after"] = None
+                elif kind == "spoken_words":
+                    record["bindings"][0]["element"] -= 1
+                else:
+                    record["bindings"].append(dict(record["bindings"][0]))
+                with self.assertRaises(ValueError):
+                    amend_caption_attributes([("one", root)], [record])
+                self.assertEqual(etree.tostring(root), before)
+
+    def test_block_or_active_transclusion_is_not_a_pure_speaker_caption(self):
+        from opensiddur.importer.scan.amendments import amend_caption_attributes
+
+        for tag in (
+            "{http://www.tei-c.org/ns/1.0}p",
+            "{http://jewishliturgy.org/ns/jlptei/2}transclude",
+            "{http://jewishliturgy.org/ns/jlptei/2}conditional",
+        ):
+            root, record = self.fixture()
+            note = root.find(".//{http://www.tei-c.org/ns/1.0}note")
+            etree.SubElement(note, tag).text = "additional material"
+            record["before_c14n_sha256"] = hashlib.sha256(
+                etree.tostring(root, method="c14n")
+            ).hexdigest()
+            before = etree.tostring(root)
+            with self.assertRaises(ValueError):
+                amend_caption_attributes([("one", root)], [record])
+            self.assertEqual(etree.tostring(root), before)

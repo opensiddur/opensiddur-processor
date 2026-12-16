@@ -39,3 +39,51 @@ def omit_spoken_roles(root):
         else:
             del node.attrib["ana"]
     return root
+
+
+def amend_reviewed_captions(source, project_directory):
+    """Correct exact reviewed speaker metadata after the historical replay."""
+    import hashlib
+    import json
+    from pathlib import Path
+
+    from lxml import etree
+
+    from opensiddur.importer.scan.amendments import amend_caption_attributes
+    from opensiddur.importer.scan.authoring import normalized_xml
+    from opensiddur.importer.util.validation import validate
+
+    from .factoring import _owned_path
+    from .roundtrip import write_documents
+
+    manifest = Path(source) / (
+        "encoding_amendments/urns_and_sources_20261214/speaker_captions.json"
+    )
+    if not manifest.exists():
+        return 0
+    record = json.loads(manifest.read_text(encoding="utf-8"))
+    if record.get("status") != "reviewed_speaker_caption_attributes":
+        raise ValueError("Speaker caption corrections are not reviewed")
+    bindings = record["documents"]
+    documents = [
+        (
+            binding["path"],
+            etree.parse(
+                str(Path(project_directory) / _owned_path(binding["path"]))
+            ).getroot(),
+        )
+        for binding in bindings
+    ]
+    count = amend_caption_attributes(documents, bindings)
+    for (path, root), binding in zip(documents, bindings, strict=True):
+        serialized = etree.fromstring(normalized_xml(root).encode())
+        if (
+            hashlib.sha256(etree.tostring(serialized, method="c14n")).hexdigest()
+            != binding["after_c14n_sha256"]
+        ):
+            raise ValueError("Caption serializer changed a reviewed result: " + path)
+    write_documents(
+        [(Path(project_directory) / path, root) for path, root in documents],
+        validator=validate,
+    )
+    return count

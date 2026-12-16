@@ -81,14 +81,17 @@ witnesses they describe.
   reference milestones inside them. Record the source grouping separately from
   documentary rows and verify exact words, canonical ranges and compiled-output
   equivalence after regrouping.
-- A literal printed speaker caption need not define a globally substitutable
-  instruction wording. Keep its exact abbreviation/expansion as a local
-  description note. Omit a shared role `@corresp` from the
-  caption when different printed forms (such as קו״ח and חו״ק) must remain distinct.
-  The normative speaker convention is the description note in `JLPTEI-3.md`
-  and its role correspondence in `SIDDUR_URN_SCHEME.md`. Do not invent a speaker
-  use of `@ana` on prayer words or give those words an instruction-role `@corresp`.
-  Check compiler warnings and the final captions, not only source XML.
+- Speaker captions such as קהל וחזן are reusable instructions. Use the shared
+  instruction-role `@corresp` on their description notes, following `JLPTEI-3.md`
+  and `SIDDUR_URN_SCHEME.md`. Abbreviated equivalents such as קו״ח and חו״ק can
+  share that role identity; preserve each edition's exact abbreviation/expansion,
+  punctuation and facsimile. Different printed forms alone do not justify
+  removing the correspondence. Check that the role matches the actual speakers
+  and that a role-only substitution does not discard an additional action or
+  vocal direction. Keep place-specific captions at their service occurrence.
+  Do not invent a speaker use of `@ana` on prayer words or give those words an
+  instruction-role `@corresp`. Check compiler warnings and actual captions under
+  both the source edition's settings and explicit cross-edition priorities.
 
 ## Inventory and documentary fidelity
 

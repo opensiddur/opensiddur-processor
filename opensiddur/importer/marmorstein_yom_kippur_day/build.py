@@ -264,6 +264,12 @@ def main(argv=None):
             amend_reviewed_titles(source, staged.project_directory)
         if not title_outputs <= generated:
             raise ValueError("Title cleanup changed an ungenerated document")
+        from .encoding import amend_reviewed_captions
+
+        with record_generated_xml() as caption_outputs:
+            amend_reviewed_captions(source, staged.project_directory)
+        if not caption_outputs <= generated:
+            raise ValueError("Caption amendment changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated
