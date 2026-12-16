@@ -3333,7 +3333,7 @@ end
             <!-- Preserve the trailing word boundary before a parallel copy
                  detaches this rubric from its paragraph and next sibling. -->
             <xsl:attribute name="f:needs-space-after"
-                select="@f:needs-space-after = 'true' or
+                select="@f:needs-space-after = 'true' or (@p:rubric-space-after = 'true' and not(@p:rubric-spaces-on-markers = 'true')) or
                         (exists(ancestor::tei:p | ancestor::tei:l)
                          and matches(string(following-sibling::node()[string(.) ne ''][1]),
                                      '^[\p{L}\p{N}\p{Ps}]'))"/>
@@ -4038,6 +4038,7 @@ end
          the text around it. Within running text that means brackets; around whole blocks,
          a rule, because brackets several lines apart do not read as a pair. -->
     <xsl:template match="j:conditional" mode="emit">
+        <xsl:if test="@p:rubric-boundary-before = 'true'"><xsl:text>\ </xsl:text></xsl:if>
         <xsl:choose>
             <!-- Marker-only instructions announce their own labels. Within a paragraph
                  or verse, however, the instruction cannot show where an addition ends. -->
@@ -4086,6 +4087,7 @@ end
                 <xsl:text>}</xsl:text>
             </xsl:for-each>
         </xsl:if>
+        <xsl:if test="@p:rubric-boundary-after = 'true'"><xsl:text>\ </xsl:text></xsl:if>
     </xsl:template>
 
     <!-- A block whose markers are all its items hold is set once, across the page, from
@@ -4257,7 +4259,7 @@ end
                                and empty($container//text()[normalize-space(.)]
                                    [not(ancestor::tei:note or ancestor::tei:fs)]))"/>
         <xsl:variable name="command" select="f:instruction-command(.)"/>
-        <xsl:if test="$command = 'instructionnote' and (@f:needs-space = 'true'
+        <xsl:if test="$command = 'instructionnote' and (@f:needs-space = 'true' or (@p:rubric-space-before = 'true' and not(@p:rubric-spaces-on-markers = 'true'))
                       or ($within and matches(string(preceding-sibling::node()[string(.) ne ''][1]), '\S$')))">
             <xsl:text>\ </xsl:text>
         </xsl:if>
@@ -4285,7 +4287,7 @@ end
              opening bracket as well as before ordinary prayer words. A note
              inside j:conditional is emitted immediately before that bracket. -->
         <xsl:if test="$command = 'instructionnote' and
-            (@f:needs-space-after = 'true' or
+            (@f:needs-space-after = 'true' or (@p:rubric-space-after = 'true' and not(@p:rubric-spaces-on-markers = 'true')) or
              ($within and not($crosses) and not(@f:parallel-block = 'true')
               and matches(string(following-sibling::node()[string(.) ne ''][1]),
                                   '^[\p{L}\p{N}\p{Ps}]')) or
@@ -4558,6 +4560,11 @@ end
     </xsl:template>
 
     <!-- Default: shouldn't be reachable after pass 1, but be defensive. -->
+    <!-- This envelope carries whole-rubric conditions; its child note supplies styling. -->
+    <xsl:template match="tei:seg[@p:local-instruction = 'true']" mode="emit" priority="20">
+        <xsl:apply-templates mode="emit"/>
+    </xsl:template>
+
     <xsl:template match="*" mode="emit">
         <xsl:apply-templates mode="emit"/>
     </xsl:template>

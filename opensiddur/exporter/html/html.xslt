@@ -372,6 +372,18 @@
 
     <!-- ── Words ──────────────────────────────────────────────────────────── -->
 
+    <xsl:template match="tei:seg[@p:local-instruction = 'true']" priority="20">
+        <!-- Separators lie outside any displayed brackets but share the
+             caption's condition classes, so hiding it leaves no extra text. -->
+        <xsl:for-each select="tei:note[@p:rubric-space-before = 'true']">
+            <span class="{string-join(tokenize(@p:scopes) ! concat('c', .), ' ')}"><xsl:text> </xsl:text></span>
+        </xsl:for-each>
+        <xsl:apply-templates/>
+        <xsl:for-each select="tei:note[@p:rubric-space-after = 'true']">
+            <span class="{string-join(tokenize(@p:scopes) ! concat('c', .), ' ')}"><xsl:text> </xsl:text></span>
+        </xsl:for-each>
+    </xsl:template>
+
     <xsl:template match="tei:seg | tei:hi | tei:c | tei:foreign | tei:label | tei:emph | tei:q
                          | tei:abbr | tei:expan | tei:sic | tei:corr
                          | tei:docAuthor | tei:docDate | tei:publisher | tei:pubPlace
@@ -610,16 +622,17 @@
         <xsl:variable name="previous"
                       select="preceding-sibling::node()[self::text() or self::*]
                               [string(.) ne ''][1]"/>
-        <xsl:if test="f:in-text(.) and matches(
+        <xsl:if test="f:in-text(.) and not(@p:rubric-space-before = 'true') and (matches(
                       string($previous), '[\p{L}\p{M}\p{N}\p{Pe}\p{Po}]$')
                       and not($previous[self::tei:note[@type = ('instruction', 'description')]]
-                              and matches(string(.), '^[\p{L}\p{N}\p{Ps}]'))">
+                              and matches(string(.), '^[\p{L}\p{N}\p{Ps}]')))">
             <xsl:text> </xsl:text>
         </xsl:if>
         <xsl:element name="{if (f:in-text(.)) then 'span' else 'p'}">
             <xsl:call-template name="attributes">
                 <xsl:with-param name="class" select="f:rubric-classes(.)"/>
             </xsl:call-template>
+            <!-- Local separators share the rubric's reader-side condition. -->
             <xsl:apply-templates/>
             <xsl:if test="f:skips($announced)">
                 <xsl:call-template name="skip-link">
@@ -629,7 +642,7 @@
         </xsl:element>
             <!-- This must be a real text space, not a CSS margin: copying or
              reading a run-in rubric must not join it to the following word. -->
-        <xsl:if test="f:in-text(.) and matches(
+        <xsl:if test="f:in-text(.) and not(@p:rubric-space-after = 'true') and matches(
                       string(following-sibling::node()[self::text() or self::*]
                              [string(.) ne ''][1]),
                       '^[\p{L}\p{N}\p{Ps}]')">

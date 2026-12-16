@@ -315,6 +315,15 @@ class Reference(BaseModel):
     corresponding_urn: str | None
     project: str
     file_name: str
+    local_scope: str | None = None
+
+
+def local_instruction_scope(element):
+    """The source call owning an interior instruction, never a global provider."""
+    for parent in element.iterancestors():
+        if parent.tag == "{http://jewishliturgy.org/ns/jlptei/2}transclude":
+            return element.getroottree().getpath(parent)
+    return None
 
 
 class ReferenceDatabase:
@@ -398,6 +407,7 @@ class ReferenceDatabase:
                 corresponding_urn TEXT,
                 project TEXT NOT NULL,
                 file_name TEXT NOT NULL,
+                local_scope TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -554,9 +564,17 @@ class ReferenceDatabase:
             id_with_hash = id if id.startswith("#") else f"#{id}"
             cursor.execute(
                 f"""
-                SELECT * FROM element_references WHERE target_start = ? AND target_is_id = true AND project = ? AND file_name = ?{tag_clause}
+                SELECT * FROM element_references WHERE
+                ((target_start = ? AND target_is_id = true AND project = ? AND file_name = ?)
+                 OR (local_scope IS NOT NULL AND target_start = ?)){tag_clause}
                 ORDER BY rowid""",
-                (id_with_hash, project, file_name) + tag_values,
+                (
+                    id_with_hash,
+                    project,
+                    file_name,
+                    f"/{project}/{Path(file_name).stem}{id_with_hash}",
+                )
+                + tag_values,
             )
             by_id = cursor.fetchall()
         else:
@@ -584,6 +602,7 @@ class ReferenceDatabase:
                 corresponding_urn=row["corresponding_urn"],
                 project=row["project"],
                 file_name=row["file_name"],
+                local_scope=row["local_scope"],
             )
             for row in by_both
         ]
@@ -655,6 +674,8 @@ class ReferenceDatabase:
             False if the mapping was dropped as a repeat of a text URN already mapped
             elsewhere in the project, else True.
         """
+        if local_instruction_scope(element) is not None:
+            return False
         cursor = self.conn.cursor()
         urn = element.get("corresp")
         if not urn:
@@ -765,14 +786,15 @@ class ReferenceDatabase:
         corresponding_urn = element.get("corresp")
         tag = element.tag
         element_type = element.get("type")
+        local_scope = local_instruction_scope(element)
 
         for target_start in re.split(r"\s+", target):
             target_end = element.get("targetEnd", target_start)
             target_is_id = target_start.startswith("#")
             cursor.execute(
                 """
-                INSERT INTO element_references (element_path, element_tag, element_type, target_start, target_end, target_is_id, corresponding_urn, project, file_name)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO element_references (element_path, element_tag, element_type, target_start, target_end, target_is_id, corresponding_urn, project, file_name, local_scope)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
                 (
                     element_path,
@@ -784,6 +806,7 @@ class ReferenceDatabase:
                     corresponding_urn,
                     project,
                     file_name,
+                    local_scope,
                 ),
             )
         if commit:
@@ -860,6 +883,7 @@ class ReferenceDatabase:
                 corresponding_urn=row["corresponding_urn"],
                 project=row["project"],
                 file_name=row["file_name"],
+                local_scope=row["local_scope"],
             )
             for row in cursor.fetchall()
         ]

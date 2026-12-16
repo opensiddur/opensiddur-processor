@@ -149,6 +149,10 @@ class LinearData(BaseModel):
     instruction_priority: list[str] = Field(default_factory=list)
     # projects from which to include annotations (not a priority list)
     annotation_projects: list[str] = Field(default_factory=list)
+    # Active call sites, outermost first. Interior instruction annotations apply
+    # only while their owning transclusion is being compiled.
+    local_instruction_calls: list[tuple[str, str, str]] = Field(default_factory=list)
+    compiling_local_instructions: set[tuple[str, str, str]] = Field(default_factory=set)
     # note @type values printed only at their first occurrence in the book (settings `print_once`)
     annotation_print_once_types: set[str] = Field(default_factory=set)
     # (project, file_name, element_path) of every print-once annotation already printed.
