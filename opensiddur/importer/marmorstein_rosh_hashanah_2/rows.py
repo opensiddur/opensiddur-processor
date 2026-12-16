@@ -565,7 +565,15 @@ def documents(source, project_directory, batches=BATCHES):
         if path.exists():
             recipes[batch] = json.loads(path.read_text(encoding="utf-8"))
     specs = [s for r in recipes.values() for s in r.get("remapped_modules", [])]
-    donors = first_day_modules(source, project_directory) if specs else {}
+    donors = (
+        first_day_modules(
+            source,
+            project_directory,
+            {s["donor"]: s["donor_urn"] for s in specs if s.get("donor_urn")},
+        )
+        if specs
+        else {}
+    )
     # Every URN a reprinted module defines, on its divs or its milestones.
     reprinted = frozenset(
         node.get("corresp")
@@ -585,12 +593,18 @@ def documents(source, project_directory, batches=BATCHES):
     return result
 
 
-def first_day_modules(source, project_directory):
-    """The first-day Hebrew modules, as the first-day importer builds them."""
+def first_day_modules(source, project_directory, standalone=None):
+    """The first-day Hebrew modules, as the first-day importer builds them.
+
+    ``standalone`` maps a donor the first day prints in place (no module of its
+    own) to the URN its reprint's module keeps here.
+    """
     from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
     from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build_documents
 
-    first_day, _, _ = build_documents(source.parent / DAY_ONE, project_directory)
+    first_day, _, _ = build_documents(
+        source.parent / DAY_ONE, project_directory, standalone
+    )
     return {
         path.stem: root
         for path, root in first_day

@@ -220,6 +220,43 @@ class TestPageTurns(unittest.TestCase):
             ],
         )
 
+    def test_a_page_already_open_is_numbered_either_way(self):
+        """Day one leaves out the break of a page open in the spine; day two
+        opens every printing with one. The home may hold either numbering."""
+        readings = {
+            "units": [
+                {
+                    "stem": "night",
+                    "in_place": True,
+                    "printing": "day/x",
+                    "languages": {
+                        "he": [
+                            {
+                                "fragments": [
+                                    {
+                                        "scan": "s5",
+                                        "printed_page": "1",
+                                        "page_start": False,
+                                    },
+                                    {"scan": "s6", "printed_page": "2"},
+                                ]
+                            }
+                        ]
+                    },
+                }
+            ]
+        }
+        volume = Volume("invented_item", {"he": "invented-he"}, None)
+        found = in_place_breaks(readings, "he", volume)
+        self.assertEqual(
+            sorted((i, n) for i, _, n, _ in found),
+            [
+                ("printing_night", "1"),
+                ("printing_night", "2"),
+                ("printing_night_2", "2"),
+            ],
+        )
+
 
 class TestPrintedIn(unittest.TestCase):
     SIDDUR = "urn:x-opensiddur:text:siddur:"
