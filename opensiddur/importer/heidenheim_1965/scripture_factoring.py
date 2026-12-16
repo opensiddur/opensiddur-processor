@@ -11,11 +11,22 @@ from lxml import etree
 
 from opensiddur.importer.scan.selectors import SourceSelectors
 
-from .factoring import JT, NS, T, _check_retired_references, _drop, _path
+from .factoring import (
+    JT,
+    NS,
+    T,
+    _check_retired_references,
+    _composition_signature,
+    _drop,
+    _mapped_events,
+    _path,
+    _xml_events,
+)
 
 X = "{http://www.w3.org/XML/1998/namespace}"
 BIBLE = "urn:x-opensiddur:text:bible:"
 SID = "urn:x-opensiddur:text:siddur:"
+_LOCAL_SUFFIX = re.compile(r"(?:/[a-z0-9][a-z0-9_]*)+\Z")
 _BIBLE = re.compile(
     r"urn:x-opensiddur:text:bible:([a-z][a-z0-9_]*)(/[1-9][0-9]*){0,2}\Z"
 )
@@ -38,7 +49,7 @@ def _body(root):
     return _one(root, "./tei:text/tei:body")
 
 
-def _verses(root, expected):
+def _verses(root, expected, *, inline=False):
     markers = root.xpath(
         "./tei:text/tei:body//tei:milestone[@unit='verse'][@corresp]", namespaces=NS
     )
@@ -56,7 +67,10 @@ def _verses(root, expected):
         if not following or following[0].get("corresp"):
             raise ValueError("A Scripture verse needs an explicit same-block closer")
         end = following[0]
-        if start.getparent().tag not in {T + "p", T + "ab", T + "l"}:
+        container = start.getparent()
+        if container.tag not in {T + "p", T + "ab", T + "l"} and not (
+            inline and container.tag == T + "seg" and not container.attrib
+        ):
             raise ValueError("Scripture verse boundaries must be in a source block")
         parent = start.getparent()
         payload = list(parent)[parent.index(start) + 1 : parent.index(end)]
@@ -135,7 +149,7 @@ def _note_payload(note):
     return etree.tostring(node, method="c14n")
 
 
-def _chapter_markers(provider, ranges, chapters):
+def _chapter_markers(provider, ranges, chapters, *, mapped_division=False):
     pairs = []
     for start, end, _ in ranges:
         preceding = [
@@ -165,13 +179,17 @@ def _chapter_markers(provider, ranges, chapters):
     offset = 0
     for chapter in chapters:
         chunk = pairs[offset : offset + len(chapter["verses"])]
-        chunk[0][0].set("corresp", chapter["target"])
-        for n in [p[0] for p in chunk[1:]] + [p[1] for p in chunk[:-1]]:
+        if mapped_division:
+            redundant = [marker for pair in chunk for marker in pair]
+        else:
+            chunk[0][0].set("corresp", chapter["target"])
+            redundant = [p[0] for p in chunk[1:]] + [p[1] for p in chunk[:-1]]
+        for n in redundant:
             _drop(n)
         offset += len(chunk)
 
 
-def _source_content(root, old_root, expected):
+def _source_content(root, old_root, expected, *, chapter_division=None):
     """Reject symbolic content and unrelated scopes, including wordless ones."""
     allowed = {
         T + name
@@ -196,6 +214,8 @@ def _source_content(root, old_root, expected):
         if node.get("source"):
             raise ValueError("Complete Scripture cannot absorb a foreign quotation")
         for identity in node.get("corresp", "").split():
+            if node is chapter_division:
+                continue
             if identity == old_root or identity.startswith(old_root + "/"):
                 continue
             if (
@@ -211,7 +231,9 @@ def _source_content(root, old_root, expected):
             "verse",
         }:
             raise ValueError("Unsupported Scripture reference scope")
-    for start, _, payload in _verses(root, expected):
+    for start, _, payload in _verses(
+        root, expected, inline=chapter_division is not None
+    ):
         if not _signature(payload, start.tail or "")[0]:
             raise ValueError("Complete Scripture requires literal words in every verse")
 
@@ -438,6 +460,195 @@ def _row_occurrences(row, binding, expected, ranges, project, provider_notes):
     return retired
 
 
+def _inline_chapter_division(source, binding, work, expected, old_root):
+    """Bind verse scopes already printed inside one complete named chapter."""
+    chapter = _one(_body(source), "./tei:div/tei:div[@corresp=$work]", work=work)
+    outer = chapter.getparent()
+    if (
+        list(outer) != [chapter]
+        or (outer.text or "").strip()
+        or (chapter.tail or "").strip()
+    ):
+        raise ValueError(
+            "Complete chapter is not the original occurrence's sole division"
+        )
+    original = list(
+        chapter.xpath(".//tei:milestone[@unit='verse'][@corresp]", namespaces=NS)
+    )
+    bindings = binding["source_verses"]
+    originals = [marker.get("corresp") for marker in original]
+    if (
+        len(set(originals)) != len(originals)
+        or [b["target"] for b in bindings] != expected
+        or [b["source"] for b in bindings] != originals
+    ):
+        raise ValueError(
+            "Inline chapter verses differ from their ordered source bindings"
+        )
+    retired = set()
+    for marker, item in zip(original, bindings, strict=True):
+        alias, target = item["source"], item["target"]
+        if alias != target:
+            if not alias.startswith(old_root) or not _LOCAL_SUFFIX.fullmatch(
+                alias[len(old_root) :]
+            ):
+                raise ValueError(
+                    "Inline chapter verse does not belong to this occurrence"
+                )
+            retired.add(alias)
+            marker.set("corresp", target)
+    return chapter, retired
+
+
+def _check_inline_verse_bounds(root, ranges):
+    """Make the real refdb range agree with the validated literal payload."""
+
+    def preserved(events):
+        return [
+            (kind, node, value)
+            for kind, node, value in events
+            if (kind in {"text", "tail"} and value.strip())
+            or (kind == "open" and node.tag != T + "milestone")
+        ]
+
+    for start, _, payload in ranges:
+        events = [("tail", start, start.tail or "")]
+        for child in payload:
+            events.extend(_xml_events(child))
+            if child.tail:
+                events.append(("tail", child, child.tail))
+        if preserved(events) != preserved(_mapped_events(root, start.get("corresp"))):
+            raise ValueError(
+                "Inline Scripture verse resolver does not select the full payload"
+            )
+
+
+def _whole_chapter_row(row, binding, source, ranges, work, project, source_notes):
+    """Replace one authored paragraph containing a complete Scripture chapter."""
+    root = _one(_body(row), "./tei:div[@corresp=$identity]", identity=binding["root"])
+    paragraph = SourceSelectors(row).select({"xpath": binding["whole_chapter"]})
+    if paragraph.tag != T + "p" or root not in paragraph.iterancestors():
+        raise ValueError("Complete chapter needs a paragraph in its bound row")
+    quotation = _one(paragraph, "./tei:seg[@source=$work]", work=work)
+    if dict(quotation.attrib) != {"type": "quotation", "source": work}:
+        raise ValueError("Complete documentary chapter is not a literal quotation")
+    verse_segments = quotation.xpath(".//tei:seg[@source]", namespaces=NS)
+    if [n.get("source") for n in verse_segments] != [
+        start.get("corresp") for start, _, _ in ranges
+    ]:
+        raise ValueError(
+            "Complete documentary chapter has a missing or reordered verse"
+        )
+    verse_set = set(verse_segments)
+
+    def transparent(node):
+        if node in verse_set:
+            return True
+        return (
+            node.tag == T + "seg"
+            and (node is quotation or not node.attrib)
+            and not (node.text or "").strip(" \t\r\n")
+            and all(
+                not (child.tail or "").strip(" \t\r\n") and transparent(child)
+                for child in node
+            )
+        )
+
+    if not transparent(quotation):
+        raise ValueError("Complete chapter verses have unaccounted wrapper content")
+    retired = set()
+    permitted_sources = {quotation, *verse_segments}
+    for seg, (source_start, _, source_payload) in zip(
+        verse_segments, ranges, strict=True
+    ):
+        if dict(seg.attrib) != {
+            "type": "quotation",
+            "source": source_start.get("corresp"),
+        }:
+            raise ValueError("Unexpected documentary Scripture verse envelope")
+        markers = [c for c in seg if c.tag == T + "milestone"]
+        if list(seg.iter(T + "milestone")) != markers or [
+            m.get("unit") for m in markers
+        ] != ["chapter", "verse", "verse", "chapter"]:
+            raise ValueError("Complete documentary chapter has unbound verse markers")
+        if (
+            list(seg)[:2] != markers[:2]
+            or list(seg)[-2:] != markers[2:]
+            or (seg.text or "").strip(" \t\r\n")
+            or any((m.tail or "").strip(" \t\r\n") for m in (markers[0], *markers[2:]))
+        ):
+            raise ValueError("Documentary verse has content outside its bounds")
+        identities = [n.get("corresp", "") for n in markers[:2]]
+        if (
+            any(
+                not identity.startswith(binding["root"])
+                or not _LOCAL_SUFFIX.fullmatch(identity[len(binding["root"]) :])
+                for identity in identities
+            )
+            or len(set(identities)) != len(identities)
+            or bool(retired.intersection(identities))
+            or any(n.get("corresp") for n in markers[2:])
+            or markers[0].get("source") != work
+        ):
+            raise ValueError("Unexpected documentary Scripture marker ownership")
+        retired.update(identities)
+        permitted_sources.add(markers[0])
+        a, z = seg.index(markers[1]) + 1, seg.index(markers[2])
+        if _signature(list(seg)[a:z], markers[1].tail or "") != _signature(
+            source_payload, source_start.tail or ""
+        ):
+            raise ValueError("Complete chapter verse differs in words, markup or pages")
+    if set(root.xpath(".//*[@source]")) != permitted_sources:
+        raise ValueError("Unaccounted Scripture attribution in the complete row")
+    if (
+        _composition_signature(list(_xml_events(_body(source))))[4]
+        != _composition_signature(list(_xml_events(paragraph)))[4]
+    ):
+        raise ValueError(
+            "Complete chapter page transitions differ from the documentary row"
+        )
+    notes = _notes(row, binding.get("notes", []))
+    call = etree.Element(
+        JT + "transclude", type="external", layout="caller", target=work + "@" + project
+    )
+    if len(notes) > 1 or len(source_notes) != len(notes):
+        raise ValueError("Complete chapter supports one matched local citation")
+    for (note, rule), (original, original_rule) in zip(
+        notes, source_notes, strict=True
+    ):
+        anchor = _anchor(row, note.get("target"))
+        original_anchor = _anchor(source, original.get("target"))
+        has_preceding_words = False
+        for kind, node, value in _xml_events(_body(source)):
+            if node is original_anchor:
+                break
+            if kind in {"text", "tail"} and value.strip():
+                has_preceding_words = True
+                break
+        if (
+            rule["owner"] != "caller"
+            or original_rule["owner"] != "caller"
+            or note.get("type") != "citation"
+            or _note_payload(note) != _note_payload(original)
+            or anchor.getparent() is not paragraph
+            or paragraph.index(anchor) >= paragraph.index(quotation)
+            or has_preceding_words
+        ):
+            raise ValueError("Complete chapter has an unbound opening citation")
+        call.set(X + "id", anchor.get(X + "id"))
+        _drop(anchor)
+    if " ".join("".join(_body(source).itertext()).split()) != " ".join(
+        "".join(quotation.itertext()).split()
+    ):
+        raise ValueError("Complete chapter documentary words extend beyond its verses")
+    call.tail = quotation.tail
+    paragraph.replace(quotation, call)
+    _wordless_rows(root)
+    if root.xpath(".//j:transclude/@target", namespaces=NS) != [call.get("target")]:
+        raise ValueError("Complete Scripture row has an unexpected transclusion")
+    return retired
+
+
 def factor_scripture_work(documents, specification):
     """Return new providers and wordless occurrences, after complete preflight.
 
@@ -470,15 +681,26 @@ def factor_scripture_work(documents, specification):
         source, row = deepcopy(originals[source_path]), deepcopy(originals[row_path])
         if any(root.get(X + "lang") != lang for root in (source, row)):
             raise ValueError("Scripture witness language differs from its binding")
-        provider = deepcopy(source)
         source_root = _one(source, "./tei:text/tei:body/tei:div")
         old_root = callers[lang]["root"]
         if not old_root.startswith(SID) or source_root.get("corresp") != old_root:
             raise ValueError("Unexpected original Scripture occurrence root")
-        _source_content(source, old_root, expected)
-        _verses(source, expected)
-        provider_ranges = _verses(provider, expected)
-        _chapter_markers(provider, provider_ranges, chapters)
+        inline = "whole_chapter" in rows[lang]
+        chapter = None
+        if inline:
+            if specification["extent"]["kind"] != "chapter":
+                raise ValueError("An inline complete Scripture row must be one chapter")
+            chapter, aliases = _inline_chapter_division(
+                source, providers[lang], specification["work"], expected, old_root
+            )
+            retired.update(aliases)
+        _source_content(source, old_root, expected, chapter_division=chapter)
+        source_ranges = _verses(source, expected, inline=inline)
+        if inline:
+            _check_inline_verse_bounds(source, source_ranges)
+        provider = deepcopy(source)
+        provider_ranges = _verses(provider, expected, inline=inline)
+        _chapter_markers(provider, provider_ranges, chapters, mapped_division=inline)
         # The provider retains the original complete paragraph tree. Only its
         # occurrence labels disappear; they are never replacement text identities.
         provider_root = _one(provider, "./tei:text/tei:body/tei:div")
@@ -519,7 +741,7 @@ def factor_scripture_work(documents, specification):
         verse_words = " ".join(
             " ".join(
                 _signature(payload, start.tail or "")[0]
-                for start, _, payload in _verses(source, expected)
+                for start, _, payload in source_ranges
             ).split()
         )
         if all_words != verse_words:
@@ -532,19 +754,39 @@ def factor_scripture_work(documents, specification):
             raise ValueError(
                 "Whole Scripture caller must explicitly retire layout aliases"
             )
-        retired.update(
-            _row_occurrences(
-                row,
-                rows[lang],
-                expected,
-                _verses(source, expected),
-                project,
-                source_notes,
+        if inline:
+            retired.update(
+                _whole_chapter_row(
+                    row,
+                    rows[lang],
+                    source,
+                    source_ranges,
+                    specification["work"],
+                    project,
+                    source_notes,
+                )
             )
-        )
+        else:
+            retired.update(
+                _row_occurrences(
+                    row, rows[lang], expected, source_ranges, project, source_notes
+                )
+            )
         _source_occurrence(
             source, provider, callers[lang], specification["work"], project
         )
+        if inline:
+            _check_inline_verse_bounds(
+                provider, _verses(provider, expected, inline=True)
+            )
+            for occurrence in (source, row):
+                if any(
+                    identities.intersection(node.get("corresp", "").split())
+                    for node in _body(occurrence).iter()
+                ):
+                    raise ValueError(
+                        "Wordless Scripture occurrence defines a canonical unit"
+                    )
         for tree in (source, row, provider):
             _empty_note_groups(tree)
         changed.update({provider_path: provider, source_path: source, row_path: row})

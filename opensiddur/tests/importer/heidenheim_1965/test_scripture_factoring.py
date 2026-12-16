@@ -115,6 +115,78 @@ class ScriptureFactoringTests(unittest.TestCase):
         self.assertEqual(receipt["witnesses"][0]["verses"], 2)
         self.assertEqual(before, {p: etree.tostring(r) for p, r in documents.items()})
 
+    def test_complete_chapter_in_one_row_reuses_the_chapter_without_splitting_it(self):
+        documents, spec = self.fixture()
+        spec["extent"]["kind"] = "chapter"
+        chapter = spec["work"] = BIBLE + "jonah/1"
+        source_root = documents["edition-he/reading.xml"].find(".//" + T + "body")[0]
+        row_root = documents["edition-he/rows.xml"].find(".//" + T + "body")[0]
+        paragraph = source_root[0]
+        division = etree.SubElement(source_root, T + "div", corresp=chapter)
+        division.append(paragraph)
+        current = list(paragraph)
+        for part in (current[:7], current[7:]):
+            verse = etree.SubElement(paragraph, T + "seg")
+            for marker in part:
+                if marker.get("unit") == "prayer-part":
+                    paragraph.remove(marker)
+                else:
+                    verse.append(marker)
+        alias = source_root.get("corresp") + "/literal_verse_2"
+        starts = paragraph.xpath(
+            './/tei:milestone[@unit="verse"][@corresp]', namespaces=NS
+        )
+        starts[1].set("corresp", alias)
+        records = spec["documentary_callers"]["he"].pop("verses")
+        spec["providers"]["he"]["source_verses"] = [
+            {"source": starts[i].get("corresp"), "target": r["target"]}
+            for i, r in enumerate(records)
+        ]
+        groups = list(row_root)
+        holder = etree.SubElement(row_root, T + "p")
+        wrapper = etree.SubElement(holder, T + "seg", source=chapter, type="quotation")
+        for group, record in zip(groups, records, strict=True):
+            verse = etree.SubElement(
+                wrapper, T + "seg", source=record["target"], type="quotation"
+            )
+            for child in list(group[0]):
+                if child.tag == T + "seg":
+                    verse.extend(list(child))
+                else:
+                    verse.append(child)
+            verse.tail = " "
+            row_root.remove(group)
+        spec["documentary_callers"]["he"]["whole_chapter"] = (
+            holder.getroottree().getpath(holder)
+        )
+        outputs, _ = factor_scripture_work(documents.items(), spec)
+        result = {str(path): xml for path, xml in outputs}
+        call = result["edition-he/rows.xml"].xpath("//j:transclude", namespaces=NS)
+        self.assertEqual(
+            [(c.get("target"), c.get("layout")) for c in call],
+            [(chapter + "@edition-he", "caller")],
+        )
+        self.assertEqual(
+            result["edition-he/jonah.xml"].xpath(
+                "//tei:milestone[@unit='verse']/@corresp", namespaces=NS
+            ),
+            [r["target"] for r in records],
+        )
+        page = etree.Element(T + "pb", facs="unbound-new-page")
+        for index in (0, len(wrapper[0])):
+            with self.subTest(index=index):
+                wrapper[0].insert(index, page)
+                with self.assertRaisesRegex(ValueError, "content outside its bounds"):
+                    factor_scripture_work(documents.items(), spec)
+                wrapper[0].remove(page)
+        paragraph.insert(1, page)
+        with self.assertRaisesRegex(ValueError, "page transitions differ"):
+            factor_scripture_work(documents.items(), spec)
+        paragraph.remove(page)
+        wrapper[1].set("source", records[0]["target"])
+        with self.assertRaisesRegex(ValueError, "missing or reordered verse"):
+            factor_scripture_work(documents.items(), spec)
+
     def test_mismatched_words_points_pages_or_names_fail_without_mutation(self):
         for kind in ("word", "page", "name"):
             with self.subTest(kind=kind):
