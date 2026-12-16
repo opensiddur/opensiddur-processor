@@ -4,7 +4,8 @@ import unittest
 
 from lxml import etree
 
-from opensiddur.exporter.caller_layout import ALIGNMENT_TARGET, LAYOUT, project
+from opensiddur.exporter.caller_layout import ALIGNMENT_TARGET, LAYOUT
+from opensiddur.exporter.caller_layout import project as project_caller_layout
 from opensiddur.exporter.compiler import UnresolvedTarget
 from opensiddur.exporter.external_compiler import _canonical_row_overrides
 from opensiddur.importer.util.validation import validate
@@ -187,7 +188,7 @@ class TestCallerLayout(unittest.TestCase):
             '<tei:div xml:space="default">\n<tei:p>Second</tei:p>\n</tei:div>'
             "</tei:div>"
         )
-        project(root)
+        project_caller_layout(root)
         self.assertEqual(root[0].text, "\n")
         self.assertEqual(root[0][0][0].tail, " First")
         self.assertIsNone(root[1].text)
