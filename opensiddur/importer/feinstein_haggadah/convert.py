@@ -34,6 +34,7 @@ from opensiddur.importer.feinstein_haggadah.tei_builder import (
     InlineAnchor,
     citation_bibl,
     content_body,
+    footnote_standoff,
     header_with_bibls,
     header_with_only_bibls,
     index_body,
@@ -190,7 +191,10 @@ def convert_project(
                 to_page=to_page,
             )
         front = title_page if index_slug == "index" else ""
-        xml = tei_document(header, body, lang=lang, front_xml=front)
+        body, standoff = footnote_standoff(body)
+        xml = tei_document(
+            header, body, lang=lang, front_xml=front, standoff_xml=standoff
+        )
         validate_and_write(xml, index_slug, project_dir, divine_names=True)
 
     written = set(INDEX_CHILDREN)
@@ -209,7 +213,10 @@ def convert_project(
                 # milestone alongside would be a second, redundant citation scheme.
                 number_paragraphs=slug not in scripture,
             )
-        xml = tei_document(_header(main_header, slug), body, lang=lang)
+        body, standoff = footnote_standoff(body)
+        xml = tei_document(
+            _header(main_header, slug), body, lang=lang, standoff_xml=standoff
+        )
         validate_and_write(xml, slug, project_dir, divine_names=True)
 
     prune_stale_files(project_dir, written)

@@ -195,6 +195,33 @@ INDEX_CHILDREN["nirtzah"] = [
 
 INDEX_NODES = frozenset(INDEX_CHILDREN.keys())
 
+#: Songs whose stanzas the compilation sets apart with blank lines, and the 1822 print with a
+#: new line each. Each stanza is a paragraph of its own, so stanza *n* of the Hebrew aligns
+#: with stanza *n* of the English. Addir Hu is not one: the compilation gives it as a single
+#: run of lines, the refrain once and the epithets after it.
+STANZAIC_SECTIONS = frozenset({"ki_lo_naeh", "echad_mi_yodea", "chad_gadya"})
+
+
+@dataclass(frozen=True)
+class StanzaBreakCorrection:
+    """Where the compilation misplaces the blank line between two stanzas: lines that open a
+    stanza though no blank line comes before them, and lines that continue one though a
+    blank line does."""
+
+    opens: tuple[str, ...] = ()
+    continues: tuple[str, ...] = ()
+
+
+#: Stanza breaks the compilation misplaces, keyed by (section, language). The English of
+#: Ki Lo Na'eh puts the blank line before its last stanza two lines late, after "rightly
+#: supportive." rather than before "Strong in sovereignty,"; the Hebrew has it in place.
+STANZA_BREAK_CORRECTIONS: dict[tuple[str, str], StanzaBreakCorrection] = {
+    ("ki_lo_naeh", "en"): StanzaBreakCorrection(
+        opens=("Strong in sovereignty,",),
+        continues=("His perfect ones say to Him:",),
+    ),
+}
+
 #: Index nodes that keep text of their own *after* their transclusions. Birkat HaMazon transcludes
 #: Psalm 126 and then continues with its own thirty paragraphs, which run from folio 27v to 30v, so
 #: unlike the other index nodes it holds page breaks and takes a place of its own in document order.

@@ -226,6 +226,197 @@ class TestConditionalSegmentation(unittest.TestCase):
         self.assertEqual(text.text, "the words")
 
 
+#: A song in one cell, its stanzas set apart by ``&nbsp;`` lines, as the compilation gives
+#: Echad Mi Yodea.
+STANZA_HTML = """
+<table>
+<tr>
+<td><div class="liturgy">אֶחָד מִי יוֹדֵעַ.<br />
+אֶחָד אֲנִי יוֹדֵעַ.<br />
+&nbsp;<br />
+שְׁנַיִם מִי יוֹדֵעַ.<br />
+שְׁנַיִם אֲנִי יוֹדֵעַ.<br />
+</div></td>
+<td><div class="english">Who knows one?<br />
+I know one!<br />
+&nbsp;<br />
+Who knows two?<br />
+I know two!<br />
+</div></td>
+</tr>
+</table>
+"""
+
+#: The footnote plugin's markup for a scripture citation, as the compilation has it.
+FOOTNOTE_CELL = (
+    "went down to Egypt.\u201d"
+    '<span class="footnote_referrer"><a role="button" tabindex="0">'
+    '<sup id="footnote_plugin_tooltip__1_9" class="footnote_plugin_tooltip_text">[9]</sup>'
+    '</a><span id="footnote_plugin_tooltip_text__1_9" class="footnote_tooltip">'
+    " Joshua 24:2-4&nbsp;</span></span>"
+    "<script type=\"text/javascript\"> jQuery('#footnote_plugin_tooltip__1_9').tooltip({"
+    " tip: '#x', offset: [0, 0], });</script>&nbsp;"
+)
+
+
+class TestStanzas(unittest.TestCase):
+    def test_each_stanza_of_a_song_is_a_paragraph_in_both_languages(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            build_section_contents,
+            parse_rows,
+        )
+
+        blocks = build_section_contents(parse_rows({"content": STANZA_HTML}))[
+            "echad_mi_yodea"
+        ].blocks
+        hebrew = [b.hebrew for b in blocks if b.hebrew]
+        english = [b.english for b in blocks if b.english]
+        self.assertEqual(
+            hebrew,
+            ["אֶחָד מִי יוֹדֵעַ.\nאֶחָד אֲנִי יוֹדֵעַ.", "שְׁנַיִם מִי יוֹדֵעַ.\nשְׁנַיִם אֲנִי יוֹדֵעַ."],
+        )
+        self.assertEqual(
+            english, ["Who knows one?\nI know one!", "Who knows two?\nI know two!"]
+        )
+        self.assertTrue(all(b.starts_paragraph for b in blocks))
+
+    def test_a_song_not_listed_as_stanzaic_stays_one_paragraph(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            CompilationRow,
+            _split_row_into_stanzas,
+        )
+
+        row = CompilationRow(
+            "a\nb", "c\nd", hebrew_stanzas=["a", "b"], english_stanzas=["c", "d"]
+        )
+        self.assertEqual(_split_row_into_stanzas(row, "addir_hu"), [row])
+
+    def test_unequal_stanza_counts_are_refused(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            CompilationRow,
+            _split_row_into_stanzas,
+        )
+
+        row = CompilationRow(
+            "a\nb", "c\nd", hebrew_stanzas=["a", "b"], english_stanzas=["c\nd"]
+        )
+        with self.assertRaises(ValueError):
+            _split_row_into_stanzas(row, "chad_gadya")
+
+    def test_a_misplaced_blank_line_is_corrected(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            _with_corrected_breaks,
+        )
+        from opensiddur.importer.feinstein_haggadah.sections import (
+            StanzaBreakCorrection,
+        )
+
+        correction = StanzaBreakCorrection(opens=("c",), continues=("e",))
+        self.assertEqual(
+            _with_corrected_breaks(["a\nb\nc\nd", "e\nf"], correction),
+            ["a\nb", "c\nd\ne\nf"],
+        )
+
+
+class TestFootnotes(unittest.TestCase):
+    def test_a_footnote_leaves_its_text_between_sentinels_and_drops_its_mark(
+        self,
+    ) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            NOTE_CLOSE,
+            NOTE_OPEN,
+            _clean_html_cell,
+        )
+
+        self.assertEqual(
+            _clean_html_cell(FOOTNOTE_CELL),
+            f"went down to Egypt.\u201d{NOTE_OPEN}Joshua 24:2-4{NOTE_CLOSE}",
+        )
+
+    def test_footnotes_become_anchors_and_standoff_notes(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            NOTE_CLOSE,
+            NOTE_OPEN,
+        )
+        from opensiddur.importer.feinstein_haggadah.tei_builder import (
+            footnote_standoff,
+        )
+
+        body, standoff = footnote_standoff(
+            f"<tei:p>One.{NOTE_OPEN}Psalms 1{NOTE_CLOSE} Two.{NOTE_OPEN}Psalms 2"
+            f"{NOTE_CLOSE}</tei:p>"
+        )
+        self.assertEqual(
+            body,
+            '<tei:p>One.<tei:anchor xml:id="note_1"/> Two.'
+            '<tei:anchor xml:id="note_2"/></tei:p>',
+        )
+        self.assertIn(
+            '<tei:note type="commentary" n="2" target="#note_2">'
+            "<tei:p>Psalms 2</tei:p></tei:note>",
+            standoff,
+        )
+        self.assertTrue(standoff.startswith('<tei:standOff type="notes">'))
+
+    def test_a_body_without_footnotes_has_no_standoff(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.tei_builder import (
+            footnote_standoff,
+        )
+
+        self.assertEqual(
+            footnote_standoff("<tei:p>x</tei:p>"), ("<tei:p>x</tei:p>", "")
+        )
+
+
+class TestRelocatedRubrics(unittest.TestCase):
+    def test_a_transcluded_text_loses_the_rubric_its_place_sets(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            drop_relocated_rubrics,
+        )
+        from opensiddur.importer.feinstein_haggadah.sections import (
+            SectionContent,
+            TextBlock,
+        )
+
+        rubric = (
+            "On the second night of Passover, the first night of the Omer is counted:"
+        )
+        section = SectionContent(
+            slug="sefirat_haomer",
+            blocks=[
+                TextBlock(kind="head", english="Sefirat HaOmer"),
+                TextBlock(kind="instruction", english=rubric, starts_paragraph=True),
+                TextBlock(kind="paragraph", english="Blessed are You"),
+            ],
+        )
+        drop_relocated_rubrics({"sefirat_haomer": section})
+        self.assertEqual(
+            [(b.kind, b.english, b.starts_paragraph) for b in section.blocks],
+            [
+                ("head", "Sefirat HaOmer", False),
+                ("paragraph", "Blessed are You", True),
+            ],
+        )
+
+    def test_a_different_opening_rubric_is_kept(self) -> None:
+        from opensiddur.importer.feinstein_haggadah.parse_compilation import (
+            drop_relocated_rubrics,
+        )
+        from opensiddur.importer.feinstein_haggadah.sections import (
+            SectionContent,
+            TextBlock,
+        )
+
+        section = SectionContent(
+            slug="sefirat_haomer",
+            blocks=[
+                TextBlock(kind="instruction", english="Stand.", starts_paragraph=True)
+            ],
+        )
+        drop_relocated_rubrics({"sefirat_haomer": section})
+        self.assertEqual(len(section.blocks), 1)
+
+
 class TestTeiBuilder(unittest.TestCase):
     def test_index_body_includes_head_and_transcludes(self) -> None:
         from opensiddur.importer.feinstein_haggadah.sections import (

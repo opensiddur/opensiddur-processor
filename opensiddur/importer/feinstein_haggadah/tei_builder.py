@@ -53,6 +53,35 @@ def _xml_escape(text: str) -> str:
 _pb = pb_markup
 
 
+_FOOTNOTE_SENTINELS = re.compile(r"\ue010(.*?)\ue011", re.DOTALL)
+
+
+def footnote_standoff(body: str) -> tuple[str, str]:
+    """Turn the footnotes left in ``body`` as sentinels into anchors and standoff notes.
+
+    The source's footnotes are its scripture citations. Each becomes a ``tei:anchor`` where
+    its reference mark stood and a note in ``tei:standOff[@type="notes"]`` that targets it, so
+    that an output stage sets it as a note rather than in the running text. Returns the body
+    and the standOff, which is empty if the body has no notes.
+    """
+    notes: list[str] = []
+
+    def anchor(match: re.Match[str]) -> str:
+        number = len(notes) + 1
+        notes.append(
+            f'  <tei:note type="commentary" n="{number}" target="#note_{number}">'
+            f"<tei:p>{match.group(1).strip()}</tei:p></tei:note>"
+        )
+        return f'<tei:anchor xml:id="note_{number}"/>'
+
+    body = _FOOTNOTE_SENTINELS.sub(anchor, body)
+    if not notes:
+        return body, ""
+    return body, '<tei:standOff type="notes">\n' + "\n".join(
+        notes
+    ) + "\n</tei:standOff>"
+
+
 def _paragraph_spans(text: str) -> list[tuple[int, int]]:
     """Return the (start, end) span in ``text`` of each rendered paragraph."""
     spans: list[tuple[int, int]] = []
