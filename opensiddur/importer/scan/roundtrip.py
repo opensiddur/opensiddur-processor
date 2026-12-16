@@ -51,11 +51,11 @@ class ManagedStage:
     projects: tuple
 
 
-def seed_managed_stage(base, destination, projects, managed, *, accepted):
+def seed_managed_stage(base, destination, projects, managed):
     """Copy dependencies/assets while omitting explicitly generated XML.
 
     An owned project directory does not make all its files generated. The
-    reviewed ledger lists flat project/XML paths; unlisted files must survive
+    authoring configuration lists flat project/XML paths; unlisted files must survive
     unchanged. Capture original XML for the caller's optimistic promotion checks.
     This function does not delete or write anything in the source projects.
     """
@@ -85,18 +85,6 @@ def seed_managed_stage(base, destination, projects, managed, *, accepted):
         paths.append(path)
     if len(set(paths)) != len(paths):
         raise ValueError("Duplicate managed output path")
-    if not isinstance(accepted, dict) or set(accepted) != {str(path) for path in paths}:
-        raise ValueError("Every managed output requires reviewed preimage hashes")
-    for hashes in accepted.values():
-        if (
-            not isinstance(hashes, list)
-            or not hashes
-            or any(
-                not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
-                for value in hashes
-            )
-        ):
-            raise ValueError("Managed preimages require canonical SHA-256 hashes")
     if (
         destination.exists()
         or destination.resolve() == base.resolve()
@@ -117,11 +105,6 @@ def seed_managed_stage(base, destination, projects, managed, *, accepted):
             data = file.read_bytes()
             if file.parent == current and file.suffix == ".xml":
                 original_xml[project, file.name] = data
-            if relative in managed:
-                root = etree.fromstring(data)
-                digest = hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
-                if digest not in accepted[str(relative)]:
-                    raise ValueError("Unreviewed managed preimage: " + str(relative))
             if relative not in managed:
                 protected[relative] = hashlib.sha256(data).hexdigest()
     destination.mkdir(parents=True)

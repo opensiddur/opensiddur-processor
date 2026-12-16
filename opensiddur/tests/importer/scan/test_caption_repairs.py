@@ -10,6 +10,7 @@ from opensiddur.importer.scan.amendments import (
     amend_caption_attributes,
     amend_caption_notes,
 )
+from opensiddur.tests.importer.scan.metadata_fixtures import metadata_binding
 
 T = "http://www.tei-c.org/ns/1.0"
 ROLE = "urn:x-opensiddur:instruction:role/"
@@ -34,6 +35,7 @@ def repair(root, fragment, kind, **extra):
     original = root.find(f".//{{{T}}}note")
     binding = {
         "element": list(root.iter()).index(original),
+        **metadata_binding(root, list(root.iter()).index(original)),
         "before_node_c14n_sha256": digest(original),
         "kind": kind,
         "after_fragment_xml": fragment,
@@ -70,6 +72,7 @@ class CaptionRestorationTests(unittest.TestCase):
             "bindings": [
                 {
                     "element": list(root.iter()).index(original),
+                    **metadata_binding(root, list(root.iter()).index(original)),
                     "attribute": "corresp",
                     "before": None,
                     "after": ROLE + "reader_and_congregation",
@@ -81,6 +84,31 @@ class CaptionRestorationTests(unittest.TestCase):
         record["after_c14n_sha256"] = digest(after)
         self.assertEqual(amend_caption_attributes([(PATH, root)], [record]), 1)
         self.assertEqual(digest(root), digest(after))
+
+    def test_same_position_different_role_words_reject_but_pointing_edit_survives(self):
+        for words, accepted in [("חָ׳", True), ("ק׳", False)]:
+            root = document(note("ח׳"))
+            original = root.find(f".//{{{T}}}note")
+            binding = {
+                **metadata_binding(root, list(root.iter()).index(original)),
+                "attribute": "corresp",
+                "before": None,
+                "after": ROLE + "reader",
+            }
+            original.text = words
+            records = [{"path": PATH, "bindings": [binding]}]
+            if accepted:
+                self.assertEqual(amend_caption_attributes([(PATH, root)], records), 1)
+            else:
+                with self.assertRaisesRegex(ValueError, "caption words"):
+                    amend_caption_attributes([(PATH, root)], records)
+                self.assertIsNone(original.get("corresp"))
+
+    def test_caption_key_preserves_repetition_counts(self):
+        from opensiddur.importer.scan.amendments import caption_key
+
+        self.assertNotEqual(caption_key("Reader 1 time"), caption_key("Reader 3 time"))
+        self.assertEqual(caption_key("חָ׳"), caption_key("ח׳"))
 
     def test_missing_role_rejects_instruction_spoken_words_and_existing_values(self):
         for caption in [
@@ -103,6 +131,7 @@ class CaptionRestorationTests(unittest.TestCase):
                     "bindings": [
                         {
                             "element": list(root.iter()).index(selected),
+                            **metadata_binding(root, list(root.iter()).index(selected)),
                             "attribute": "corresp",
                             "before": None,
                             "after": ROLE + "reader",
@@ -132,6 +161,7 @@ class CaptionRestorationTests(unittest.TestCase):
                     "bindings": [
                         {
                             "element": list(root.iter()).index(target),
+                            **metadata_binding(root, list(root.iter()).index(target)),
                             "attribute": "corresp",
                             "before": None,
                             "after": ROLE + "reader",
@@ -224,7 +254,6 @@ class CaptionRestorationTests(unittest.TestCase):
             allowed_reading_change={
                 "before": "קר״ח",
                 "after": "קו״ח",
-                "evidence_sha256": "a" * 64,
             },
         )
         self.assertEqual(amend_caption_notes([(PATH, root)], [record]), 1)
@@ -259,17 +288,17 @@ class CaptionRestorationTests(unittest.TestCase):
             record["path"] = str(i)
             records.append(record)
         before = [digest(root) for root in roots]
-        for mutation in ["postimage", "ordinal", "nodehash", "duplicate", "bool"]:
+        for mutation in ["caption", "xpath", "fragment", "duplicate", "bool"]:
             with self.subTest(mutation=mutation):
                 bad = deepcopy(records)
-                if mutation == "postimage":
-                    bad[-1]["after_c14n_sha256"] = "stale"
-                if mutation == "ordinal":
-                    bad[-1]["bindings"][0]["element"] = 100
+                if mutation == "caption":
+                    bad[-1]["bindings"][0]["caption"] = "differentcaption"
+                if mutation == "xpath":
+                    bad[-1]["bindings"][0]["xpath"] += "/tei:missing"
                 if mutation == "bool":
-                    bad[-1]["bindings"][0]["element"] = True
-                if mutation == "nodehash":
-                    bad[-1]["bindings"][0]["before_node_c14n_sha256"] = "stale"
+                    bad[-1]["bindings"][0]["xpath"] = True
+                if mutation == "fragment":
+                    bad[-1]["bindings"][0]["after_fragment_xml"] = "<bad/>"
                 if mutation == "duplicate":
                     bad[-1]["bindings"] *= 2
                 with self.assertRaises(ValueError):
@@ -293,6 +322,7 @@ class CaptionRestorationTests(unittest.TestCase):
             one, _ = repair(document(note(a + "\n" + b)), fragment, "split_caption")
             binding = one["bindings"][0]
             binding["element"] = originals.index(original)
+            binding.update(metadata_binding(root, originals.index(original)))
             binding["before_node_c14n_sha256"] = digest(original)
             bindings.append(binding)
         for target, binding in zip(

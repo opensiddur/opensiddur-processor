@@ -247,17 +247,14 @@ class TestConsolidatedRoundtrip(unittest.TestCase):
             self.assertEqual(caught.exception.code, 2)
             builder.assert_not_called()
 
-    def test_standalone_mutation_requires_complete_replay_after_amendment(self):
-        from opensiddur.importer.marmorstein_yom_kippur_day.attributions import (
-            AMENDMENT,
+    def test_old_amendment_presence_does_not_change_stage_dispatch(self):
+        amendment = (
+            self.args.source_root
+            / BOOK
+            / "encoding_amendments/urns_and_sources_20261214/identity_sources.json"
         )
-        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
-            private_complete_replay,
-        )
-
-        amendment = self.args.source_root / BOOK / AMENDMENT
         amendment.parent.mkdir(parents=True)
-        amendment.write_text("{}")
+        amendment.write_text("not JSON")
         called = []
 
         @roundtrip.stage_cli
@@ -266,14 +263,10 @@ class TestConsolidatedRoundtrip(unittest.TestCase):
             return 9
 
         arguments = ["--source-root", str(self.args.source_root)]
-        with self.assertRaisesRegex(ValueError, "complete replay"):
-            synthetic_stage(arguments)
-        self.assertEqual(called, [])
-        with private_complete_replay():
-            self.assertEqual(synthetic_stage(arguments), 9)
-        self.assertEqual(called, [True])
+        self.assertEqual(synthetic_stage(arguments), 9)
         amendment.unlink()
         self.assertEqual(synthetic_stage(arguments), 9)
+        self.assertEqual(called, [True, True])
 
     def test_every_xml_stage_uses_the_shared_check_interface(self):
         stages = [

@@ -162,11 +162,23 @@ class FactoringTests(unittest.TestCase):
             if change == "order":
                 current["parts"].reverse()
             else:
-                current["callers"]["en"]["before_c14n_sha256"] = "0" * 64
+                current["callers"]["en"]["path"] = "example-en/missing.xml"
             before = [etree.tostring(root) for _, root in documents]
             with self.subTest(change=change), self.assertRaises(ValueError):
                 factor_whole_blocks(documents, current)
             self.assertEqual([etree.tostring(root) for _, root in documents], before)
+
+    def test_current_owned_wording_correction_does_not_need_old_input_hash(self):
+        documents, specification = self.fixture()
+        provider = documents[0][1]
+        provider.find(".//{" + T + "}pb").tail = "Corrected first "
+        specification["providers"]["he"]["before_c14n_sha256"] = "obsolete receipt"
+        before = [etree.tostring(root) for _, root in documents]
+        changed, _ = factor_whole_blocks(documents, specification)
+        self.assertTrue(
+            any("Corrected first" in "".join(root.itertext()) for _, root in changed)
+        )
+        self.assertEqual([etree.tostring(root) for _, root in documents], before)
 
     def test_contextual_instruction_requires_explicit_relocation(self):
         documents, specification = self.fixture()

@@ -867,13 +867,23 @@ def write_documents(
     known TEI element-only containers) is left as it is. Meaningful mixed-content
     whitespace is a content change, including when overwrite is enabled.
     """
+    from opensiddur.importer.util.validation import validate, validate_many
+
     prepared = []
-    for path, root in documents:
-        xml = normalized_xml(root)
-        valid, errors = validator(xml)
-        if not valid:
-            raise ValueError(f"{path}: " + "\n".join(errors))
-        prepared.append((path, xml))
+    if validator is validate:
+        prepared = [(path, normalized_xml(root)) for path, root in documents]
+        results = validate_many([xml for _, xml in prepared])
+        for (path, _), (valid, errors) in zip(prepared, results, strict=True):
+            if not valid:
+                raise ValueError(f"{path}: " + "\n".join(errors))
+    else:
+        # Custom validators retain their call order and short-circuit behavior.
+        for path, root in documents:
+            xml = normalized_xml(root)
+            valid, errors = validator(xml)
+            if not valid:
+                raise ValueError(f"{path}: " + "\n".join(errors))
+            prepared.append((path, xml))
     if not overwrite:
         unchanged = set(refuse_changes(prepared, obsolete_paths))
         written = [path for path, _ in prepared]

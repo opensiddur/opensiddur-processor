@@ -1,16 +1,16 @@
-"""Hash-bound final metadata amendments, after source association is complete.
+"""Semantic metadata operations for current source authoring decisions.
 
-The caller supplies reviewed bindings; this module does not infer provenance
-from namespaces or silently repair an identity. A stale document rejects the
-whole amendment before any tree is changed.
+Selectors and expected attributes identify the operation; review receipts are
+not runtime inputs. Preflight every operation before mutating caller trees.
 """
 
-import hashlib
 import re
+import unicodedata
 
 from lxml import etree
 
 from .authoring import remove_identity_source_attributes
+from .selectors import SourceSelectors
 
 
 def remap_text_references(
@@ -97,14 +97,22 @@ def remap_text_references(
     return count
 
 
-def amend_structural_references(documents, records):
-    """Apply reviewed structural spelling changes after authenticated replay.
+def caption_key(text):
+    """Identify a role-bearing label while allowing pointing and punctuation edits."""
+    return "".join(c.lower() for c in unicodedata.normalize("NFD", text) if c.isalnum())
 
-    Full pre/postimages and exact changed-field counts bind the transaction.
-    Only explicit siddur URI mappings are allowed; condition identities and
-    recitation text are never inferred or changed. Preflight every copy before
-    changing any input document.
-    """
+
+def _check_caption(node, binding):
+    expected = binding.get("caption")
+    if not expected or caption_key("".join(node.itertext())) != expected:
+        raise ValueError("Speaker caption words differ from their role binding")
+
+
+def amend_structural_references(documents, records):
+    """Apply explicit structural spelling rules to current reference fields.
+
+    Only siddur URI mappings are allowed. Conditions and recitation words are
+    never inferred or changed. Preflight all copies before mutating any input."""
     documents = list(documents)
     roots = {str(path): root for path, root in documents}
     if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
@@ -118,12 +126,8 @@ def amend_structural_references(documents, records):
             raise ValueError("Duplicate or missing structural amendment document")
         selected.add(path)
         root = roots[path]
-        if (
-            root.getparent() is not None
-            or hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
-            != record["before_c14n_sha256"]
-        ):
-            raise ValueError("Stale structural amendment preimage")
+        if root.getparent() is not None:
+            raise ValueError("Structural amendment requires a whole document")
         probe = etree.fromstring(etree.tostring(root))
         t = "{http://www.tei-c.org/ns/1.0}"
         before_body = root.find("./" + t + "text/" + t + "body")
@@ -138,14 +142,6 @@ def amend_structural_references(documents, records):
         )
         if "".join(before_body.itertext()) != "".join(after_body.itertext()):
             raise ValueError("Structural amendment changed literal text")
-        if (
-            type(record["changed_fields"]) is not int
-            or changed != record["changed_fields"]
-            or changed <= 0
-            or hashlib.sha256(etree.tostring(probe, method="c14n")).hexdigest()
-            != record["after_c14n_sha256"]
-        ):
-            raise ValueError("Structural amendment differs from reviewed result")
         prepared.append((path, probe))
         count += changed
     for path, probe in prepared:
@@ -157,96 +153,46 @@ def amend_structural_references(documents, records):
     return count
 
 
-def amend_identity_sources(documents, records, *, restore=False):
-    """Apply reviewed identity-source removals to (relative path, root) pairs.
+def amend_identity_sources(documents, records):
+    """Remove explicitly classified association attributes, preserving quotations.
 
-    Each record has ``path``, ``before_c14n_sha256`` and ``bindings`` containing
-    zero-based ``element`` ordinals and exact ``source`` values. Ordinals alone
-    are insufficient: the canonical XML preimage binds the complete document,
-    including words, pointing, scope markers and attribute values.
-    ``restore=True`` requires a reviewed ``after_c14n_sha256`` too, and restores
-    the intermediate association attributes before replaying the original recipe.
-    Neither direction is allowed to accept an unrelated or partly changed tree.
+    Current source selectors and expected provenance are checked on copies before
+    any mutation. Words, Name wrappers and unrelated corrections are not frozen.
     """
     documents = list(documents)
-    roots = {}
-    root_ids = set()
-    for path, root in documents:
-        if root.getparent() is not None:
-            raise ValueError("Amendment requires complete document roots")
-        key = str(path)
-        if key in roots:
-            raise ValueError(f"Duplicate amendment document: {key}")
-        if id(root) in root_ids:
-            raise ValueError("Duplicate amendment root")
-        root_ids.add(id(root))
-        roots[key] = root
-    prepared = []
-    selected = set()
+    roots = {str(path): root for path, root in documents}
+    if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
+        roots
+    ):
+        raise ValueError("Duplicate attribution document")
+    prepared, seen = [], set()
     for record in records:
         key = record["path"]
-        if key in selected:
-            raise ValueError(f"Duplicate amendment record: {key}")
-        selected.add(key)
-        if key not in roots:
-            raise ValueError(f"Missing amendment document: {key}")
+        if key in seen or key not in roots:
+            raise ValueError("Duplicate or missing attribution document")
+        seen.add(key)
         root = roots[key]
-        digest = hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
-        expected = "after_c14n_sha256" if restore else "before_c14n_sha256"
-        if digest != record[expected]:
-            raise ValueError(f"Stale source-amendment preimage: {key}")
-        elements = list(root.iter())
-        bindings = []
-        for binding in record["bindings"]:
-            index = binding["element"]
-            if type(index) is not int or index < 0 or index >= len(elements):
-                raise ValueError(f"Invalid source-amendment ordinal: {key}")
-            bindings.append((elements[index], binding["source"]))
-        # Validate on a copy so a later bad binding cannot partially amend the
-        # caller's trees. The helper checks ownership and protected provenance.
+        if root.getparent() is not None:
+            raise ValueError("Attribution requires a whole document")
+        current = SourceSelectors(root)
+        bindings = [(current.select(b), b["source"]) for b in record["bindings"]]
         probe = etree.fromstring(etree.tostring(root))
-        probe_elements = list(probe.iter())
-        probe_bindings = [
-            (probe_elements[b["element"]], b["source"]) for b in record["bindings"]
-        ]
-        if restore:
-            for node, source in probe_bindings:
-                if node.get("source") is not None:
-                    raise ValueError(f"Source already present in restoration: {key}")
-                node.set("source", source)
-            # Validate restored provenance with exactly the forward safeguards.
-            restored = etree.tostring(probe, method="c14n")
-            remove_identity_source_attributes(probe, probe_bindings)
-            if hashlib.sha256(restored).hexdigest() != record["before_c14n_sha256"]:
-                raise ValueError(f"Restoration differs from reviewed preimage: {key}")
-        else:
-            remove_identity_source_attributes(probe, probe_bindings)
-            if (
-                "after_c14n_sha256" in record
-                and hashlib.sha256(etree.tostring(probe, method="c14n")).hexdigest()
-                != record["after_c14n_sha256"]
-            ):
-                raise ValueError(f"Amendment differs from reviewed result: {key}")
+        selectors = SourceSelectors(probe)
+        remove_identity_source_attributes(
+            probe, [(selectors.select(b), b["source"]) for b in record["bindings"]]
+        )
         prepared.append((root, bindings))
-    count = 0
-    for root, bindings in prepared:
-        if restore:
-            for node, source in bindings:
-                node.set("source", source)
-            count += len(bindings)
-        else:
-            count += remove_identity_source_attributes(root, bindings)
-    return count
+    return sum(
+        remove_identity_source_attributes(root, bindings) for root, bindings in prepared
+    )
 
 
 def amend_caption_attributes(documents, records):
-    """Apply reviewed role/type corrections while retaining reusable captions.
+    """Apply role/type decisions to semantically identified current captions.
 
-    Full document pre/postimages bind every word, choice, source link and scope.
-    Only an inline speaker note's role identity or normative description type
-    can change. No role deletion, spoken-word annotation or namespace inference
-    is supported. Check all records on copies before mutating any input tree.
-    """
+    Caption words, old attribute values, and instruction shape identify each
+    operation. A pointing edit does not invalidate a role; different role words
+    must be classified anew. Preflight every copy before mutation."""
     documents = list(documents)
     roots = {str(path): root for path, root in documents}
     if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
@@ -266,25 +212,18 @@ def amend_caption_attributes(documents, records):
         root = roots[key]
         if root.getparent() is not None or root.tag != t + "TEI":
             raise ValueError("Caption amendment requires a whole document")
-        if (
-            hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
-            != record["before_c14n_sha256"]
-        ):
-            raise ValueError("Stale caption amendment preimage")
         probe = etree.fromstring(etree.tostring(root))
         nodes = list(probe.iter())
+        selectors = SourceSelectors(probe)
         changes, seen = [], set()
         for binding in record["bindings"]:
-            index, attribute = binding["element"], binding["attribute"]
-            if (
-                type(index) is not int
-                or index < 0
-                or index >= len(nodes)
-                or (index, attribute) in seen
-            ):
-                raise ValueError("Invalid or duplicate caption amendment binding")
+            index = nodes.index(selectors.select(binding))
+            attribute = binding["attribute"]
+            if (index, attribute) in seen:
+                raise ValueError("Duplicate caption amendment binding")
             seen.add((index, attribute))
             node = nodes[index]
+            _check_caption(node, binding)
             before, after = binding["before"], binding["after"]
             if (
                 node.tag != t + "note"
@@ -344,11 +283,6 @@ def amend_caption_attributes(documents, records):
             changes.append((index, attribute, after))
         for index, attribute, after in changes:
             nodes[index].set(attribute, after)
-        if (
-            hashlib.sha256(etree.tostring(probe, method="c14n")).hexdigest()
-            != record["after_c14n_sha256"]
-        ):
-            raise ValueError("Caption amendment differs from its reviewed result")
         prepared.append((root, changes))
     count = 0
     for root, changes in prepared:
@@ -360,13 +294,10 @@ def amend_caption_attributes(documents, records):
 
 
 def amend_caption_notes(documents, records):
-    """Apply authenticated caption repairs without patching prayer words.
+    """Apply explicit current caption corrections without patching prayer words.
 
-    The three supported shapes preserve exact caption branches, separators,
-    non-role attributes and the outside tail. Only an explicitly evidenced
-    plain-note transcription correction can change letters. All documents are
-    preflighted on copies before changing any caller's tree.
-    """
+    A semantic label and source selector identify the note. Repairs preserve the
+    surrounding lexical text, branches, punctuation callers and condition scopes."""
     from copy import deepcopy
 
     t = "{http://www.tei-c.org/ns/1.0}"
@@ -379,11 +310,6 @@ def amend_caption_notes(documents, records):
         roots
     ):
         raise ValueError("Duplicate caption repair document")
-
-    def digest(node):
-        return hashlib.sha256(
-            etree.tostring(node, method="c14n", with_tail=False)
-        ).hexdigest()
 
     def signature(node, *, with_tail=True):
         # Compare expanded names, not inherited namespace declarations. The
@@ -438,29 +364,19 @@ def amend_caption_notes(documents, records):
             raise ValueError("Duplicate or missing caption repair document")
         selected.add(path)
         root = roots[path]
-        if (
-            root.getparent() is not None
-            or root.tag != t + "TEI"
-            or digest(root) != record["before_c14n_sha256"]
-        ):
+        if root.getparent() is not None or root.tag != t + "TEI":
             raise ValueError("Stale caption repair preimage")
         probe = deepcopy(root)
         nodes, bound, seen = list(probe.iter()), [], set()
+        selectors = SourceSelectors(probe)
         for binding in record["bindings"]:
-            index = binding["element"]
-            if (
-                type(index) is not int
-                or index < 0
-                or index >= len(nodes)
-                or index in seen
-            ):
-                raise ValueError("Invalid or duplicate caption repair ordinal")
+            index = nodes.index(selectors.select(binding))
+            if index in seen:
+                raise ValueError("Duplicate caption repair selector")
             seen.add(index)
             original = nodes[index]
-            if (
-                not safe_note(original)
-                or digest(original) != binding["before_node_c14n_sha256"]
-            ):
+            _check_caption(original, binding)
+            if not safe_note(original):
                 raise ValueError("Unsafe or stale caption repair note")
             if any(
                 original in n.iterancestors() or n in original.iterancestors()
@@ -503,9 +419,7 @@ def amend_caption_notes(documents, records):
                 if (
                     len(original)
                     or len(replacement[0])
-                    or set(change) != {"before", "after", "evidence_sha256"}
-                    or not isinstance(change["evidence_sha256"], str)
-                    or not re.fullmatch(r"[a-f0-9]{64}", change["evidence_sha256"])
+                    or set(change) != {"before", "after"}
                     or original.text != change["before"]
                     or replacement[0].text != change["after"]
                     or change["before"] == change["after"]
@@ -565,8 +479,6 @@ def amend_caption_notes(documents, records):
             parent.remove(original)
             for offset, node in enumerate(replacement):
                 parent.insert(index + offset, node)
-        if digest(probe) != record["after_c14n_sha256"]:
-            raise ValueError("Caption repair differs from reviewed postimage")
         prepared.append((root, probe))
         count += len(bound)
     for root, probe in prepared:
@@ -624,14 +536,11 @@ def _scripture_intervals(body):
 
 
 def amend_scripture_ownership(documents, records):
-    """Remove only reviewed self-attributions already owned by Bible references.
+    """Remove classified self-attributions covered by existing Bible scopes.
 
-    This deliberately separate API does not weaken identity-source protection
-    for genuine Scripture quotations. Each selected node has a full-document
-    pre/postimage, its own hash and explicit existing canonical owner guards.
-    No owner, correspondence, scope or text is created or changed. A standalone
-    verse lacking canonical ownership must first undergo a factoring review.
-    """
+    This separate API preserves genuine quotations inside prayers. Unique source
+    selectors, expected attributes, canonical owner identities and complete span
+    coverage authorize each removal. No correspondence or text is invented."""
     documents = list(documents)
     roots = {str(path): root for path, root in documents}
     if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
@@ -663,14 +572,11 @@ def amend_scripture_ownership(documents, records):
             raise ValueError("Duplicate or missing Scripture amendment document")
         selected.add(key)
         root = roots[key]
-        if (
-            root.getparent() is not None
-            or hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
-            != record["before_c14n_sha256"]
-        ):
-            raise ValueError("Stale Scripture amendment preimage")
+        if root.getparent() is not None:
+            raise ValueError("Scripture amendment requires a whole document")
         probe = etree.fromstring(etree.tostring(root))
         nodes = list(probe.iter())
+        selectors = SourceSelectors(probe)
         bodies = probe.findall("./" + t + "text/" + t + "body")
         if len(bodies) != 1:
             raise ValueError("Scripture amendment requires one body")
@@ -678,14 +584,9 @@ def amend_scripture_ownership(documents, records):
         events, span, starts = _scripture_intervals(body)
         changes, seen = [], set()
         for binding in record["bindings"]:
-            index = binding["element"]
-            if (
-                type(index) is not int
-                or index < 0
-                or index >= len(nodes)
-                or index in seen
-            ):
-                raise ValueError("Invalid or duplicate Scripture amendment ordinal")
+            index = nodes.index(selectors.select(binding))
+            if index in seen:
+                raise ValueError("Duplicate Scripture amendment selector")
             seen.add(index)
             node, source = nodes[index], binding["source"]
             if (
@@ -698,8 +599,6 @@ def amend_scripture_ownership(documents, records):
                 or node.get("type") not in {None, "quotation"}
                 or (node.get("type") == "quotation" and node.tag != t + "seg")
                 or unsafe_context(node)
-                or hashlib.sha256(etree.tostring(node, method="c14n")).hexdigest()
-                != binding["node_c14n_sha256"]
             ):
                 raise ValueError("Unsafe or stale Scripture ownership binding")
             start, end = span(node)
@@ -716,10 +615,8 @@ def amend_scripture_ownership(documents, records):
                 raise ValueError("Scripture attribution lacks a canonical owner")
             owned_ranges = []
             for guard in guards:
-                owner_index, uri = guard["element"], guard["corresp"]
-                if type(owner_index) is not int or not 0 <= owner_index < len(nodes):
-                    raise ValueError("Invalid Scripture owner ordinal")
-                owner = nodes[owner_index]
+                uri = guard["corresp"]
+                owner = selectors.select(guard)
                 if (
                     body not in owner.iterancestors()
                     or unsafe_context(owner)
@@ -738,16 +635,6 @@ def amend_scripture_ownership(documents, records):
                 a, z = span(owner)
                 if not ((a <= start and end <= z) or (start <= a and z <= end)):
                     raise ValueError("Scripture owner does not cover the selected span")
-                words = " ".join(
-                    "".join(s for s in events[a:z] if s is not None).split()
-                )
-                if (
-                    hashlib.sha256(words.encode()).hexdigest()
-                    != guard["scope_text_sha256"]
-                ):
-                    raise ValueError(
-                        "Scripture owner text differs from its reviewed scope"
-                    )
                 owned_ranges.append((a, z))
             if any(
                 word is not None
@@ -764,11 +651,6 @@ def amend_scripture_ownership(documents, records):
             del node.attrib["source"]
             if node.get("type") == "quotation":
                 del node.attrib["type"]
-        if (
-            hashlib.sha256(etree.tostring(probe, method="c14n")).hexdigest()
-            != record["after_c14n_sha256"]
-        ):
-            raise ValueError("Scripture ownership differs from its reviewed result")
         prepared.append((root, changes))
     count = 0
     for root, changes in prepared:

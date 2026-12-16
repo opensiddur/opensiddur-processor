@@ -1,8 +1,6 @@
 """Consolidate reviewed literal printings under their existing canonical provider."""
 
-import hashlib
 import re
-import unicodedata
 from copy import deepcopy
 from pathlib import Path
 
@@ -13,43 +11,13 @@ from opensiddur.importer.scan.authoring import (
     XML,
     element,
     feature_structures,
-    normalized_xml,
 )
 
 from . import PROJECTS
-from .encoding import normalize_document_names
 from .morning import T
 
 NS = {"tei": T[1:-1]}
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
-
-
-def normalized_snapshot(raw):
-    """Apply current markup conventions to a separately hash-verified snapshot."""
-    [(_, root)] = normalize_document_names(
-        [(Path("snapshot.xml"), etree.fromstring(raw))]
-    )
-    return normalized_xml(root).encode("utf-8")
-
-
-def trusted_printing_bytes(root):
-    """Exact historical/current renderings of a trusted tree, never arbitrary disk XML.
-
-    The legacy rendering predates shared Divine Name marking and whole-block
-    milestone hoisting. Keep only the exact legacy, Name-normalized and current
-    role-free renderings of this trusted tree. Arbitrary disk XML is never
-    normalized here; changed words, extra trailing bytes and callers still fail.
-    """
-    xml = etree.tostring(root, encoding="unicode", pretty_print=True)
-    legacy = "\u00a0".join(
-        unicodedata.normalize("NFKD", part) for part in xml.split("\u00a0")
-    ).replace(" ·", "\u00a0·")
-    [(_, current)] = normalize_document_names([(Path("snapshot.xml"), deepcopy(root))])
-    return {
-        legacy.encode("utf-8"),
-        normalized_xml(root).encode("utf-8"),
-        normalized_xml(current).encode("utf-8"),
-    }
 
 
 def _division(root, identity):
@@ -102,38 +70,26 @@ def _initial_printing(prior, entry, project):
 
 
 def verified_initial_paths(recipe, project_directory, sources):
-    """Match surviving initial modules to a byte-identical regenerated earlier source."""
+    """Recognize explicit initial occurrence identities, independent of review receipts."""
     paths = set()
-    spellings = load_spellings()
-    normalized_sources = {
-        (lang, respell(stem, spellings)): root for (lang, stem), root in sources.items()
-    }
     for entry in recipe.get("printing_reuses", []):
-        current_stem = _stem(entry, "current_stem")
-        initial_stem = _stem(entry, "initial_stem")
         for lang, project in PROJECTS.items():
-            prior = normalized_sources.get((lang, current_stem))
-            path = project_directory / project / (initial_stem + ".xml")
-            if prior is None or not path.is_file():
+            path = project_directory / project / (_stem(entry, "initial_stem") + ".xml")
+            if not path.is_file():
                 continue
-            snapshot = entry["original"][lang]
-            raw = snapshot["xml"].encode("utf-8")
-            if hashlib.sha256(raw).hexdigest() != snapshot["sha256"]:
-                raise ValueError("Original printing XML hash is stale")
-            [(_, normalized)] = normalize_document_names([(path, deepcopy(prior))])
-            if normalized_xml(normalized).encode("utf-8") != normalized_snapshot(raw):
-                continue
-            initial = _initial_printing(etree.fromstring(raw), entry, project)
-            if path.read_bytes() in trusted_printing_bytes(initial):
-                paths.add(path)
+            root = etree.parse(str(path)).getroot()
+            _division(root, entry["initial_context"])
+            if root.get(XML + "lang") != lang:
+                raise ValueError("Initial printing language mismatch")
+            paths.add(path)
     return paths
 
 
 def amend_documents(documents, recipe, project_directory, *, service_stem):
     """Keep one canonical provider, selecting each printing locally in its service.
 
-    Prior source XML is an immutable, hash-bound input in the new source recipe.
-    Its words and markup move intact to an edition-context module. The canonical
+    Earlier stages supply the current source XML. Its words and markup move
+    intact to an edition-context module; archived review snapshots are not read. The canonical
     file contains only a choice of transclusions; no duplicate canonical provider
     is introduced. Both documentary places declare their own printing selection.
     """
@@ -163,14 +119,12 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
     for lang, project in PROJECTS.items():
         for snapshot in snapshots[lang]:
             path = directory / project / (_stem(snapshot, "stem") + ".xml")
-            raw = snapshot["xml"].encode("utf-8")
-            if hashlib.sha256(raw).hexdigest() != snapshot["sha256"]:
-                raise ValueError("Earlier caller XML hash is stale")
             if path in initial_callers:
                 raise ValueError("Duplicate earlier caller snapshot")
             initial_callers[path] = {
-                "raw": raw,
-                "root": roots.get(path, etree.fromstring(raw)),
+                "root": roots[path]
+                if path in roots
+                else etree.parse(str(path)).getroot(),
                 "calls": 0,
             }
     for entry in entries:
@@ -197,10 +151,6 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
         ):
             raise ValueError("Printing contexts require canonical spelling")
         contexts.update(pair)
-        if set(entry["original"]) != set(PROJECTS):
-            raise ValueError(
-                "Printing consolidation requires both reviewed language witnesses"
-            )
         current_stem = _stem(entry, "current_stem")
         initial_stem = _stem(entry, "initial_stem")
         repeated_stem = _stem(entry, "repeated_stem")
@@ -241,11 +191,20 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
                 raise ValueError(
                     "Canonical provider filename collides with a new source"
                 )
-            original = entry["original"][lang]
-            raw = original["xml"].encode("utf-8")
-            if hashlib.sha256(raw).hexdigest() != original["sha256"]:
-                raise ValueError("Original printing XML hash is stale")
-            prior = etree.fromstring(raw)
+            provider_path = base / (current_stem + ".xml")
+            prior = etree.parse(str(provider_path)).getroot()
+            own_printings = {
+                canonical,
+                entry["initial_context"],
+                entry["repetition_context"],
+            }
+            if any(
+                node.get("target", "").partition("@")[0] in own_printings
+                for node in prior.iter(J + "transclude")
+            ):
+                raise ValueError(
+                    "Printing consolidation requires the current literal source, not its selector wrapper"
+                )
             if prior.get(XML + "lang") != lang:
                 raise ValueError("Original printing language mismatch")
             old = _division(prior, canonical)
@@ -308,21 +267,6 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
                     bibliography.append(deepcopy(scope))
                     existing.add(tuple(sorted(scope.attrib.items())))
             provider_path = base / (current_stem + ".xml")
-            expected = normalized_xml(wrapper).encode("utf-8")
-            if provider_path.read_bytes() not in (
-                {raw, normalized_snapshot(raw), expected}
-                | trusted_printing_bytes(wrapper)
-            ):
-                raise ValueError(
-                    "Canonical source changed after its printing was reviewed"
-                )
-            if (
-                initial_path.exists()
-                and initial_path.read_bytes() not in trusted_printing_bytes(initial)
-            ):
-                raise ValueError(
-                    "Initial printing file already contains different evidence"
-                )
             roots[provider_path] = wrapper
             roots[initial_path] = initial
             service = roots[base / (service_stem + ".xml")]
@@ -371,12 +315,6 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
     for path, caller in initial_callers.items():
         if not caller["calls"]:
             raise ValueError("Earlier caller snapshot has no affected canonical call")
-        expected = normalized_xml(caller["root"]).encode("utf-8")
-        if path.exists() and path.read_bytes() not in (
-            {caller["raw"], normalized_snapshot(caller["raw"]), expected}
-            | trusted_printing_bytes(caller["root"])
-        ):
-            raise ValueError("Earlier caller changed after its printing was reviewed")
         roots[path] = caller["root"]
     for project in PROJECTS.values():
         for path in (directory / project).glob("*.xml"):

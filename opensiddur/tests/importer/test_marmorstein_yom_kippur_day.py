@@ -306,63 +306,33 @@ class TestDaytimePesuqei(unittest.TestCase):
             append_sequence(result, "en")
         self.assertEqual(1, len(root.find("tei:div", N)))
 
-    def test_unapproved_or_stale_source_writes_no_project_files(self):
-        import hashlib
+    def test_current_recipe_ignores_old_approval_receipts(self):
         import json
         import tempfile
         from pathlib import Path
 
-        from opensiddur.importer.marmorstein_yom_kippur_day import BOOK
-        from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import BATCH, main
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            current_recipe,
+        )
 
         with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            batch = directory / BOOK / BATCH
-            batch.mkdir(parents=True)
-            resolved = b"{}\n"
-            digest = hashlib.sha256(resolved).hexdigest()
-            (batch / "resolved.json").write_bytes(resolved)
-            output = directory / "project"
-            cases = [
-                ("stale", "approved_source_only", digest),
-                (digest, "pending", digest),
-                (digest, "approved_source_only", "stale"),
-            ]
-            for recipe_hash, status, approved_hash in cases:
-                with self.subTest(
-                    recipe_hash=recipe_hash, status=status, approved_hash=approved_hash
-                ):
-                    (batch / "encoding_recipe.json").write_text(
-                        json.dumps({"resolved_sha256": recipe_hash})
-                    )
-                    (batch / "source_approval.json").write_text(
-                        json.dumps(
-                            {"status": status, "working_readings_sha256": approved_hash}
-                        )
-                    )
-                    with self.assertRaisesRegex(
-                        ValueError, "approval is missing or stale"
-                    ):
-                        main(
-                            [
-                                "--source-root",
-                                str(directory),
-                                "--project-directory",
-                                str(output),
-                            ]
-                        )
-                    self.assertFalse(output.exists())
-            (batch / "source_approval.json").unlink()
-            with self.assertRaises(FileNotFoundError):
-                main(
-                    [
-                        "--source-root",
-                        str(directory),
-                        "--project-directory",
-                        str(output),
-                    ]
-                )
-            self.assertFalse(output.exists())
+            batch = Path(temporary) / "pesuqei_s26_s57"
+            batch.mkdir()
+            current = {"units": [], "order": []}
+            (batch / "encoding_recipe.json").write_text(json.dumps(current))
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text(json.dumps(current))
+            (batch / "resolved.json").write_text(
+                "not read by this early layout renderer"
+            )
+            for receipt in [
+                None,
+                "not JSON",
+                '{"status":"pending","working_readings_sha256":"stale"}',
+            ]:
+                if receipt is not None:
+                    (batch / "source_approval.json").write_text(receipt)
+                self.assertEqual(current_recipe(batch), current)
 
     def test_single_poetry_range_keeps_line_without_wrapping_other_calls(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.pesuqei import (

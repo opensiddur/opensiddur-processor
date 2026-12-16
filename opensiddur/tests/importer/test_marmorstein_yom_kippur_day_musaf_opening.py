@@ -173,6 +173,8 @@ class TestMusafPreflight(unittest.TestCase):
             batch = source / BOOK / BATCH
             batch.mkdir(parents=True)
             (batch / "encoding_recipe.json").write_text("{}", encoding="utf-8")
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text("{}", encoding="utf-8")
             projects = base / "projects"
             for project in PROJECTS.values():
                 directory = projects / project
@@ -190,7 +192,7 @@ class TestMusafPreflight(unittest.TestCase):
             argv = ["--source-root", str(source), "--project-directory", str(projects)]
             with (
                 patch(
-                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.approved_recipe",
+                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.current_recipe",
                     return_value={},
                 ),
                 patch.object(build, "_build", side_effect=failed_build),
@@ -203,7 +205,7 @@ class TestMusafPreflight(unittest.TestCase):
                 )
             with (
                 patch(
-                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.approved_recipe",
+                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.current_recipe",
                     side_effect=ValueError("stale approval"),
                 ),
                 patch.object(build, "_build") as render,
@@ -335,6 +337,11 @@ class MusafFixtures:
             json.dumps(dict(recipe, resolved_sha256=digest), ensure_ascii=False),
             encoding="utf-8",
         )
+        if not (batch / "resolved.json").exists():
+            (batch / "resolved.json").write_text(
+                json.dumps(dict(recipe, resolved_sha256=digest), ensure_ascii=False),
+                encoding="utf-8",
+            )
         (batch / "source_approval.json").write_text(
             json.dumps(
                 {"status": "approved_source_only", "working_readings_sha256": digest}
@@ -460,7 +467,7 @@ class TestMusafEntryPoints(MusafFixtures, unittest.TestCase):
             (batch / "resolved.json").write_text("{}", encoding="utf-8")
             with (
                 patch.object(build, "_build") as stage,
-                self.assertRaisesRegex(ValueError, "stale"),
+                self.assertRaisesRegex(ValueError, "units"),
             ):
                 build.main(argv)
             stage.assert_not_called()
@@ -738,6 +745,13 @@ class TestMusafReviewRegressions(MusafFixtures, unittest.TestCase):
                 json.dumps(dict(recipe, resolved_sha256=digest), ensure_ascii=False),
                 encoding="utf-8",
             )
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text(
+                    json.dumps(
+                        dict(recipe, resolved_sha256=digest), ensure_ascii=False
+                    ),
+                    encoding="utf-8",
+                )
             (batch / "source_approval.json").write_text(
                 json.dumps(
                     {

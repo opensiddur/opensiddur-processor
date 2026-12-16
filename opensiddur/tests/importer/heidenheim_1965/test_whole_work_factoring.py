@@ -151,7 +151,9 @@ class WholeWorkTests(unittest.TestCase):
                 path, root = documents[0]
                 block = root.find(".//{" + T + "}body")[0][0][-1]
                 if case == "stale":
-                    spec["callers"]["he"]["before_c14n_sha256"] = "wrong"
+                    root.find(".//{" + T + "}body")[0].set(
+                        "corresp", "urn:x-opensiddur:text:siddur:another"
+                    )
                 elif case == "collision":
                     documents.append(
                         (Path(spec["providers"]["he"]["path"]), deepcopy(root))

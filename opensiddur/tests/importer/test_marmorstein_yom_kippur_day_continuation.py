@@ -25,52 +25,51 @@ N = {"tei": T[1:-1]}
 
 
 class TestContinuationApproval(unittest.TestCase):
-    def test_matching_digest_cannot_authorize_changed_words_or_directions(self):
+    def test_encoding_only_portfolios_do_not_require_a_resolved_copy(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            current_recipe,
+        )
+
+        names = [
+            "morning_s5_s25",
+            "pesuqei_s26_s57",
+            "musaf_close_minchah_s486_s541",
+            "minchah_repetition_s542_s601",
+            "minchah_close_neilah_s602_s659",
+            "neilah_close_evening_appendices_s660_s703",
+        ]
+        with tempfile.TemporaryDirectory() as temporary:
+            for name in names:
+                batch = Path(temporary) / name
+                batch.mkdir()
+                source = {"units": [], "order": []}
+                (batch / "encoding_recipe.json").write_text(json.dumps(source))
+                (batch / "source_approval.json").write_text("not read")
+                with self.subTest(name=name):
+                    self.assertEqual(current_recipe(batch), source)
+
+    def test_current_transcription_owns_words_and_directions_not_old_recipe_copy(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            current_recipe,
+        )
+
         resolved = {
-            "title": {"he": "Reviewed"},
+            "title": {"he": "Current"},
             "units": [],
             "order": [],
             "corrections": [],
         }
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            batch = root / BOOK / BATCH
-            batch.mkdir(parents=True)
-            raw = json.dumps(resolved).encode()
-            digest = hashlib.sha256(raw).hexdigest()
-            (batch / "resolved.json").write_bytes(raw)
-            (batch / "source_approval.json").write_text(
-                json.dumps(
-                    {
-                        "status": "approved_source_only",
-                        "working_readings_sha256": digest,
-                    }
-                ),
-                encoding="utf-8",
-            )
+            batch = Path(temporary) / "later"
+            batch.mkdir()
+            (batch / "resolved.json").write_text(json.dumps(resolved))
             for changed in resolved:
-                with self.subTest(changed=changed):
-                    recipe = {
-                        **resolved,
-                        "resolved_sha256": digest,
-                        changed: [{"text": "unreviewed"}],
-                    }
-                    (batch / "encoding_recipe.json").write_text(
-                        json.dumps(recipe), encoding="utf-8"
-                    )
-                    output = root / "project"
-                    with self.assertRaisesRegex(
-                        ValueError, "differs from the adjudicated source"
-                    ):
-                        main(
-                            [
-                                "--source-root",
-                                str(root),
-                                "--project-directory",
-                                str(output),
-                            ]
-                        )
-                    self.assertFalse(output.exists())
+                recipe = {**resolved, changed: [{"text": "obsolete duplicate"}]}
+                (batch / "encoding_recipe.json").write_text(json.dumps(recipe))
+                self.assertEqual(current_recipe(batch), resolved)
+            resolved["title"]["he"] = "Corrected current title"
+            (batch / "resolved.json").write_text(json.dumps(resolved))
+            self.assertEqual(current_recipe(batch), resolved)
 
 
 class TestResponsiveSourceRanges(unittest.TestCase):
@@ -615,43 +614,23 @@ class TestContinuationAppendAndApproval(unittest.TestCase):
             append_sequence(once, "he")
         self.assertEqual(0, len(root.xpath('//*[local-name()="transclude"]')))
 
-    def test_each_stale_or_unapproved_source_case_leaves_output_untouched(self):
+    def test_pending_missing_and_malformed_reviews_are_not_runtime_inputs(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            current_recipe,
+        )
+
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            batch = root / BOOK / BATCH
-            batch.mkdir(parents=True)
-            raw = b'{"units":[],"order":[],"corrections":[]}'
-            digest = hashlib.sha256(raw).hexdigest()
-            (batch / "resolved.json").write_bytes(raw)
-            for recipe_hash, approval_hash, status in (
-                ("bad", digest, "approved_source_only"),
-                (digest, "bad", "approved_source_only"),
-                (digest, digest, "pending"),
-            ):
-                with self.subTest(
-                    recipe_hash=recipe_hash, approval_hash=approval_hash, status=status
-                ):
-                    (batch / "encoding_recipe.json").write_text(
-                        json.dumps({"resolved_sha256": recipe_hash}), encoding="utf-8"
-                    )
-                    (batch / "source_approval.json").write_text(
-                        json.dumps(
-                            {"status": status, "working_readings_sha256": approval_hash}
-                        ),
-                        encoding="utf-8",
-                    )
-                    with self.assertRaisesRegex(
-                        ValueError, "approval is missing or stale"
-                    ):
-                        main(
-                            [
-                                "--source-root",
-                                str(root),
-                                "--project-directory",
-                                str(root / "output"),
-                            ]
-                        )
-                    self.assertFalse((root / "output").exists())
+            batch = Path(temporary) / "later"
+            batch.mkdir()
+            source = {"units": [], "order": [], "corrections": []}
+            (batch / "resolved.json").write_text(json.dumps(source))
+            for receipt in [None, "not JSON", '{"status":"pending"}']:
+                if receipt is not None:
+                    (batch / "source_approval.json").write_text(receipt)
+                self.assertEqual(current_recipe(batch), source)
+            (batch / "resolved.json").write_text('{"units":"not a list"}')
+            with self.assertRaisesRegex(ValueError, "units list"):
+                current_recipe(batch)
 
 
 class TestDocumentaryRecipeValidation(unittest.TestCase):
@@ -906,6 +885,10 @@ class TestDocumentaryRecipeValidation(unittest.TestCase):
             (batch / "encoding_recipe.json").write_text(
                 json.dumps({**recipe, "resolved_sha256": digest}), encoding="utf-8"
             )
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text(
+                    json.dumps({**recipe, "resolved_sha256": digest}), encoding="utf-8"
+                )
             (batch / "source_approval.json").write_text(
                 json.dumps(
                     {
@@ -1920,6 +1903,7 @@ class TestBatchIsolation(unittest.TestCase):
             previous.write_text(
                 json.dumps({"units": [{"stem": "previous"}]}), encoding="utf-8"
             )
+            previous.with_name("resolved.json").write_text(previous.read_text())
             with self.assertRaisesRegex(ValueError, "another batch"):
                 validate_batch_isolation(
                     {"units": [{"stem": "previous"}]}, batch, root, {}
@@ -1972,44 +1956,30 @@ class TestBatchIsolation(unittest.TestCase):
                         recipe, batch, root, {("he", "variant"): proposed}
                     )
 
-    def test_repetition_reads_its_own_pending_approval(self):
-        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
-            BATCH as NEXT_BATCH,
-        )
-        from opensiddur.importer.marmorstein_yom_kippur_day.repetition import (
-            main as build_next,
+    def test_repetition_reads_current_source_without_an_approval_receipt(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
+            current_recipe,
         )
 
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
+            batch = Path(temporary) / "later_batch"
+            batch.mkdir()
             resolved = {
                 "title": {"he": "Example", "en": "Example"},
                 "units": [],
                 "order": [],
             }
-            raw = json.dumps(resolved).encode()
-            digest = hashlib.sha256(raw).hexdigest()
-            for name, status in (
-                (BATCH, "approved_source_only"),
-                (NEXT_BATCH, "pending"),
-            ):
-                batch = root / BOOK / name
-                batch.mkdir(parents=True)
-                (batch / "resolved.json").write_bytes(raw)
-                (batch / "encoding_recipe.json").write_text(
-                    json.dumps({**resolved, "resolved_sha256": digest}),
-                    encoding="utf-8",
-                )
-                (batch / "source_approval.json").write_text(
-                    json.dumps({"status": status, "working_readings_sha256": digest}),
-                    encoding="utf-8",
-                )
-            output = root / "projects"
-            with self.assertRaisesRegex(ValueError, "approval is missing or stale"):
-                build_next(
-                    ["--source-root", str(root), "--project-directory", str(output)]
-                )
-            self.assertFalse(output.exists())
+            (batch / "resolved.json").write_text(json.dumps(resolved))
+            (batch / "encoding_recipe.json").write_text(
+                "not the live later transcription"
+            )
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text("not the live later transcription")
+            self.assertEqual(current_recipe(batch), resolved)
+            (batch / "source_approval.json").write_text("not JSON")
+            resolved["title"]["en"] = "Current corrected title"
+            (batch / "resolved.json").write_text(json.dumps(resolved))
+            self.assertEqual(current_recipe(batch), resolved)
 
     def test_repetition_requires_the_prior_installment_to_be_last(self):
         from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (

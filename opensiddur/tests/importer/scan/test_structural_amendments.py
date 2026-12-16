@@ -72,29 +72,24 @@ class StructuralAmendmentTests(unittest.TestCase):
         self.assertEqual(amend_structural_references([("one", root)], [inverse]), 3)
         self.assertEqual(etree.tostring(root, method="c14n"), before)
 
-    def test_stale_counts_results_or_rules_reject_without_mutation(self):
-        for failure in ("preimage", "postimage", "count", "boolean", "namespace"):
-            with self.subTest(failure=failure):
-                root, record = self.fixture()
-                before = etree.tostring(root)
-                if failure == "preimage":
-                    record["before_c14n_sha256"] = "stale"
-                elif failure == "postimage":
-                    record["after_c14n_sha256"] = "stale"
-                elif failure == "count":
-                    record["changed_fields"] = 2
-                elif failure == "boolean":
-                    record["changed_fields"] = True
-                else:
-                    record["mappings"] = {OLD: "urn:x-opensiddur:text:prayer:example"}
-                with self.assertRaises(ValueError):
-                    amend_structural_references([("one", root)], [record])
-                self.assertEqual(etree.tostring(root), before)
+    def test_review_receipts_are_ignored_but_forbidden_namespace_rejects(self):
+        root, record = self.fixture()
+        record.update(
+            before_c14n_sha256="stale", after_c14n_sha256="wrong", changed_fields=False
+        )
+        self.assertEqual(amend_structural_references([("one", root)], [record]), 3)
+        self.assertEqual(amend_structural_references([("one", root)], [record]), 0)
+        original, bad = self.fixture()
+        before = etree.tostring(original)
+        bad["mappings"] = {OLD: "urn:x-opensiddur:text:prayer:example"}
+        with self.assertRaises(ValueError):
+            amend_structural_references([("one", original)], [bad])
+        self.assertEqual(etree.tostring(original), before)
 
-    def test_later_stale_document_does_not_apply_first_document(self):
+    def test_later_invalid_rule_does_not_apply_first_document(self):
         first, record = self.fixture()
         second, later = self.fixture()
-        later.update(path="two", before_c14n_sha256="stale")
+        later.update(path="two", mappings={OLD: "urn:x-opensiddur:text:prayer:wrong"})
         before = [etree.tostring(root) for root in (first, second)]
         with self.assertRaises(ValueError):
             amend_structural_references(

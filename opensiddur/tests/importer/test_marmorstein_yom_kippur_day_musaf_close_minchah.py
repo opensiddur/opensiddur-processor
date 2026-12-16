@@ -117,6 +117,8 @@ def synthetic_batch(tmp_path):
     batch = tmp_path / "sources" / BOOK / stage.BATCH
     batch.mkdir(parents=True)
     (batch / "encoding_recipe.json").write_text(json.dumps(data), encoding="utf-8")
+    if not (batch / "resolved.json").exists():
+        (batch / "resolved.json").write_text(json.dumps(data), encoding="utf-8")
     projects = tmp_path / "project"
     for lang, project in PROJECTS.items():
         directory = projects / project
@@ -208,6 +210,10 @@ class TestMusafCloseMinchah(unittest.TestCase):
                 (tmp_path / "encoding_recipe.json").write_text(
                     json.dumps(data), encoding="utf-8"
                 )
+                if not (tmp_path / "resolved.json").exists():
+                    (tmp_path / "resolved.json").write_text(
+                        json.dumps(data), encoding="utf-8"
+                    )
                 with self.assertRaises(ValueError):
                     load_recipe(tmp_path)
 
@@ -280,6 +286,10 @@ class TestMusafCloseMinchah(unittest.TestCase):
                 (tmp_path / "encoding_recipe.json").write_text(
                     json.dumps(data), encoding="utf-8"
                 )
+                if not (tmp_path / "resolved.json").exists():
+                    (tmp_path / "resolved.json").write_text(
+                        json.dumps(data), encoding="utf-8"
+                    )
                 with self.assertRaisesRegex(ValueError, "Unsupported"):
                     load_recipe(tmp_path)
 
@@ -290,6 +300,8 @@ class TestMusafCloseMinchah(unittest.TestCase):
         (tmp_path / "encoding_recipe.json").write_text(
             json.dumps(data), encoding="utf-8"
         )
+        if not (tmp_path / "resolved.json").exists():
+            (tmp_path / "resolved.json").write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "title in each language"):
             load_recipe(tmp_path)
 
@@ -371,7 +383,6 @@ class TestMusafCloseMinchah(unittest.TestCase):
         tmp_path = self.tmp_path
         from opensiddur.importer.marmorstein_yom_kippur_day import (
             build,
-            repetition_before_selichot,
         )
 
         source = tmp_path / "sources" / BOOK
@@ -395,13 +406,8 @@ class TestMusafCloseMinchah(unittest.TestCase):
         batch = source / stage.BATCH
         batch.mkdir(parents=True)
         (batch / "encoding_recipe.json").write_text("{}")
-        self.enterContext(
-            patch.object(
-                repetition_before_selichot,
-                "preflight_existing_printings",
-                lambda *args: None,
-            )
-        )
+        if not (batch / "resolved.json").exists():
+            (batch / "resolved.json").write_text("{}")
         self.enterContext(
             patch.object(build, "opening_document", lambda lang, *args: provider(lang))
         )

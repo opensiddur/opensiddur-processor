@@ -15,7 +15,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, PROJECTS, ROOT_URN
 from .continuation import (
-    approved_recipe,
+    current_recipe,
     rendered_sources,
     validate_amended_batch_isolation,
     validate_batch_isolation,
@@ -389,7 +389,7 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / BATCH
-    recipe = approved_recipe(batch)
+    recipe = current_recipe(batch)
     if recipe.get("canonical_wrappers") or recipe.get("canonical_verse_projections"):
         raise ValueError(
             "Musaf opening does not render canonical wrapper or projection amendments"

@@ -446,6 +446,16 @@ class TestCanonicalCompositions(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            if not (previous / "resolved.json").exists():
+                (previous / "resolved.json").write_text(
+                    json.dumps(
+                        {
+                            "units": [],
+                            "canonical_wrappers": [{"stem": "example_composition"}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
             for kind in ("units", "canonical_wrappers"):
                 recipe = {
                     "units": [],

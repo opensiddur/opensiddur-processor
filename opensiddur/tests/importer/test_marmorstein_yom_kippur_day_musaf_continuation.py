@@ -74,6 +74,8 @@ class TestMusafContinuation(unittest.TestCase):
                 directory = sources / BOOK / batch
                 directory.mkdir(parents=True)
                 (directory / "encoding_recipe.json").write_text("{}")
+                if not (directory / "resolved.json").exists():
+                    (directory / "resolved.json").write_text("{}")
             project.mkdir()
             existing = project / "existing.xml"
             existing.write_bytes(b"accepted source")
@@ -85,7 +87,7 @@ class TestMusafContinuation(unittest.TestCase):
 
             with (
                 patch(
-                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.approved_recipe",
+                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.current_recipe",
                     side_effect=receipt,
                 ),
                 patch.object(build, "_build") as stage,
@@ -119,7 +121,7 @@ class TestMusafContinuation(unittest.TestCase):
             etree.ElementTree(provider).write(str(destination))
             before = etree.tostring(prior)
             with patch(
-                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation.approved_recipe",
+                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation.current_recipe",
                 return_value={},
             ) as receipt:
                 preserved = preserve_approved_continuation(
@@ -134,7 +136,7 @@ class TestMusafContinuation(unittest.TestCase):
             destination.unlink()
             with (
                 patch(
-                    "opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation.approved_recipe",
+                    "opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation.current_recipe",
                     return_value={},
                 ),
                 self.assertRaisesRegex(ValueError, "provider is missing"),
@@ -148,6 +150,8 @@ class TestMusafContinuation(unittest.TestCase):
             source = Path(temporary) / BOOK / BATCH
             source.mkdir(parents=True)
             (source / "encoding_recipe.json").write_text("{}")
+            if not (source / "resolved.json").exists():
+                (source / "resolved.json").write_text("{}")
             with (
                 patch.object(build, "_build") as stage,
                 self.assertRaisesRegex(ValueError, "approved opening recipe"),
@@ -235,7 +239,7 @@ class TestMusafContinuation(unittest.TestCase):
             original = self.opening()
             etree.ElementTree(original).write(str(directory / (PREVIOUS_STEM + ".xml")))
             with patch(
-                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation.approved_recipe"
+                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_continuation.current_recipe"
             ) as receipt:
                 result = preserve_approved_continuation(
                     original, "he", project / "sources", project
@@ -731,6 +735,10 @@ class TestContinuationEntryPoint(unittest.TestCase):
             (batch / "encoding_recipe.json").write_text(
                 json.dumps(dict(recipe, resolved_sha256=digest))
             )
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text(
+                    json.dumps(dict(recipe, resolved_sha256=digest))
+                )
             (batch / "source_approval.json").write_text(
                 json.dumps(
                     {

@@ -1,7 +1,6 @@
 """Continue daytime Shacharit with independently adjudicated Pesuqei de-Zimrah."""
 
 import argparse
-import hashlib
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -185,14 +184,6 @@ def main(argv=None):
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / BATCH
     recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
-    digest = hashlib.sha256((batch / "resolved.json").read_bytes()).hexdigest()
-    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
-    if (
-        digest != recipe["resolved_sha256"]
-        or approval.get("status") != "approved_source_only"
-        or approval.get("working_readings_sha256") != digest
-    ):
-        raise ValueError("Daytime Pesuqei source approval is missing or stale")
     recipe = edition_contexts(recipe)
     documents = []
     for unit in recipe["units"]:

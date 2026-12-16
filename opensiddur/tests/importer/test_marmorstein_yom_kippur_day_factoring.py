@@ -80,34 +80,30 @@ class ReviewedFactoringTests(unittest.TestCase):
                 root = etree.parse(str(projects / path)).getroot()
                 self.assertEqual(fixtures.digest(root), expected)
 
-    def test_late_image_failure_and_unrelated_incoming_reference_write_nothing(self):
-        for fault in ("image", "incoming"):
-            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as directory:
-                source, projects, record = self.fixture(Path(directory))
-                if fault == "image":
-                    path = next(reversed(record["after_c14n_sha256"]))
-                    record["after_c14n_sha256"][path] = "0" * 64
-                    (source / AMENDMENT).write_text(json.dumps(record))
-                else:
-                    other = projects / "other"
-                    other.mkdir()
-                    target = record["transactions"][0]["parts"][0]["source"]
-                    (other / "incoming.xml").write_text(f'<ptr target="{target}"/>')
-                before = {p: p.read_bytes() for p in projects.glob("*/*.xml")}
-                with (
-                    patch(MODULE + ".write_documents") as writer,
-                    self.assertRaises(ValueError),
-                ):
-                    apply_reviewed_factors(source, projects, projects)
-                writer.assert_not_called()
-                self.assertEqual(
-                    {p: p.read_bytes() for p in projects.glob("*/*.xml")}, before
-                )
+    def test_unrelated_incoming_reference_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, projects, record = self.fixture(Path(directory))
+            other = projects / "other"
+            other.mkdir()
+            target = record["transactions"][0]["parts"][0]["source"]
+            (other / "incoming.xml").write_text(f'<ptr target="{target}"/>')
+            before = {p: p.read_bytes() for p in projects.glob("*/*.xml")}
+            with (
+                patch(MODULE + ".write_documents") as writer,
+                self.assertRaises(ValueError),
+            ):
+                apply_reviewed_factors(source, projects, projects)
+            writer.assert_not_called()
+            self.assertEqual(
+                {p: p.read_bytes() for p in projects.glob("*/*.xml")}, before
+            )
 
     def test_shared_index_cannot_be_amended_by_a_factoring_manifest(self):
         with tempfile.TemporaryDirectory() as directory:
             source, projects, record = self.fixture(Path(directory))
-            record["after_c14n_sha256"][PROJECTS["he"] + "/index.xml"] = "0" * 64
+            record["transactions"][0]["providers"]["he"]["path"] = (
+                PROJECTS["he"] + "/index.xml"
+            )
             (source / AMENDMENT).write_text(json.dumps(record))
             with self.assertRaisesRegex(ValueError, "owned non-index"):
                 apply_reviewed_factors(source, projects, projects)

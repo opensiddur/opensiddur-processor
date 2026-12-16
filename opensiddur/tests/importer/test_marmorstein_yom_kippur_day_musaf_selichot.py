@@ -139,9 +139,11 @@ class TestMusafSelichot(unittest.TestCase):
             directory = sources / BOOK / BATCH
             directory.mkdir(parents=True)
             (directory / "encoding_recipe.json").write_text("{}", encoding="utf-8")
+            if not (directory / "resolved.json").exists():
+                (directory / "resolved.json").write_text("{}", encoding="utf-8")
             with (
                 patch.object(build, "_build") as earlier,
-                self.assertRaises(FileNotFoundError),
+                self.assertRaisesRegex(ValueError, "units list"),
             ):
                 build.main(
                     [
@@ -159,9 +161,11 @@ class TestMusafSelichot(unittest.TestCase):
             directory = sources / BOOK / BATCH
             directory.mkdir(parents=True)
             (directory / "encoding_recipe.json").write_text("{}", encoding="utf-8")
+            if not (directory / "resolved.json").exists():
+                (directory / "resolved.json").write_text("{}", encoding="utf-8")
             with (
                 patch(
-                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.approved_recipe",
+                    "opensiddur.importer.marmorstein_yom_kippur_day.continuation.current_recipe",
                     return_value={},
                 ),
                 patch.object(build, "_build") as earlier,
@@ -188,7 +192,7 @@ class TestMusafSelichot(unittest.TestCase):
             )
             provider = directory / (SERVICE_STEM + ".xml")
             with patch(
-                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.approved_recipe"
+                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.current_recipe"
             ) as approval:
                 with self.assertRaisesRegex(ValueError, "provider is missing"):
                     preserve_approved_selichot(
@@ -198,7 +202,7 @@ class TestMusafSelichot(unittest.TestCase):
             provider.write_bytes(etree.tostring(self.provider(SERVICE_URN, "en")))
             with (
                 patch(
-                    "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.approved_recipe"
+                    "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.current_recipe"
                 ),
                 self.assertRaisesRegex(ValueError, "identity or language"),
             ):
@@ -207,7 +211,7 @@ class TestMusafSelichot(unittest.TestCase):
                 )
             provider.write_bytes(etree.tostring(self.provider(SERVICE_URN)))
             with patch(
-                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.approved_recipe"
+                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.current_recipe"
             ):
                 result = preserve_approved_selichot(
                     original, "he", base / "source", base / "project"
@@ -222,7 +226,7 @@ class TestMusafSelichot(unittest.TestCase):
             base = Path(temporary)
             root = self.provider(PREVIOUS_URN)
             with patch(
-                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.approved_recipe"
+                "opensiddur.importer.marmorstein_yom_kippur_day.musaf_selichot.current_recipe"
             ) as approval:
                 self.assertIs(root, preserve_approved_selichot(root, "he", base, base))
             approval.assert_not_called()

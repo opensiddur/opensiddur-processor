@@ -1,6 +1,5 @@
 """Apply explicit reviewed canonical-part transactions after rich recipe replay."""
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -16,7 +15,7 @@ from opensiddur.importer.util.validation import validate
 
 from .roundtrip import OWNED_PROJECTS, write_documents
 
-AMENDMENT = Path("encoding_amendments/urns_and_sources_20261214/canonical_factors.json")
+AMENDMENT = Path("encoding/canonical_factors.json")
 
 
 def _owned_path(value, *, allow_index=False):
@@ -35,12 +34,7 @@ def _owned_path(value, *, allow_index=False):
 
 
 def include_factored_outputs(generated, factored, managed):
-    """Admit new providers only through the explicit reviewed ownership ledger.
-
-    Factoring still authenticates every preimage and final image before writing.
-    The complete replay subsequently checks the ledger's exact surviving set and
-    all protected inputs; this only records the newly generated provider paths.
-    """
+    """Admit new providers only through explicitly configured file ownership."""
     new = {_owned_path(str(path)) for path in factored - generated}
     if new and (managed is None or not new <= {Path(p) for p in managed}):
         raise ValueError("Canonical factoring changed an ungenerated document")
@@ -48,30 +42,22 @@ def include_factored_outputs(generated, factored, managed):
 
 
 def apply_reviewed_factors(source, project_directory, corpus_directory):
-    """Validate all transactions and final images before writing private outputs.
+    """Apply semantic factoring contracts to freshly generated current witnesses.
 
-    The stage provides the current owned files; the real corpus supplies unrelated
-    providers and incoming references. A later transaction must bind its actual
-    reviewed intermediate preimage, not silently rebind to a preceding result.
-    This function is called only within the complete private replay, after the
-    following-witness guards and identity-source amendment have succeeded.
+    Unrelated corpus providers supply collision and incoming-reference checks.
+    All operations preflight before the validating writer publishes private output.
     """
     manifest = Path(source) / AMENDMENT
     if not manifest.exists():
         return 0
     record = json.loads(manifest.read_text(encoding="utf-8"))
-    if record.get("status") != "reviewed_canonical_factoring":
-        raise ValueError("Canonical factoring transactions are not reviewed")
     transactions = record.get("transactions")
-    expected = record.get("after_c14n_sha256")
-    if not isinstance(transactions, list) or not transactions or not expected:
-        raise ValueError("Canonical factoring requires transactions and final images")
-    expected = {_owned_path(path): digest for path, digest in expected.items()}
+    if not isinstance(transactions, list) or not transactions:
+        raise ValueError("Canonical factoring requires transactions")
     for transaction in transactions:
         for kind in ("providers", "callers"):
             for binding in transaction[kind].values():
-                if _owned_path(binding["path"]) not in expected:
-                    raise ValueError("Factoring binding lacks a reviewed final image")
+                _owned_path(binding["path"])
     project_directory, corpus_directory = (
         Path(project_directory),
         Path(corpus_directory),
@@ -105,12 +91,6 @@ def apply_reviewed_factors(source, project_directory, corpus_directory):
             # shared milestone, Unicode and divine-name normalization.
             root = etree.fromstring(normalized_xml(root).encode("utf-8"))
             documents[path] = changed[path] = root
-    if set(changed) != set(expected):
-        raise ValueError("Factoring outputs differ from the reviewed ownership set")
-    for path, root in changed.items():
-        digest = hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
-        if digest != expected[path]:
-            raise ValueError("Factoring final image differs: " + str(path))
     write_documents(
         [(project_directory / path, root) for path, root in sorted(changed.items())],
         validator=validate,

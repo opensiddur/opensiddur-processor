@@ -1,7 +1,6 @@
 """Render an adjudicated daytime Shacharit continuation and its service order."""
 
 import argparse
-import hashlib
 import json
 import re
 import unicodedata
@@ -1229,26 +1228,27 @@ def validate_documentary_recipe(recipe, sources):
                 )
 
 
-def approved_recipe(batch, *, literal_source=True):
-    """Load only a complete recipe bound to its adjudicated source bytes."""
-    recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
-    resolved_bytes = (batch / "resolved.json").read_bytes()
-    digest = hashlib.sha256(resolved_bytes).hexdigest()
-    resolved = json.loads(resolved_bytes)
-    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
-    if (
-        digest != recipe["resolved_sha256"]
-        or approval.get("status") != "approved_source_only"
-        or approval.get("working_readings_sha256") != digest
-    ):
-        raise ValueError("Daytime continuation source approval is missing or stale")
-    if not literal_source:
-        return recipe
-    if {
-        key: value for key, value in recipe.items() if key != "resolved_sha256"
-    } != resolved:
-        raise ValueError("Continuation recipe differs from the adjudicated source")
-    return resolved
+def current_recipe(batch, *, literal_source=None):
+    """Read current transcription, or the two early batches' separate layout.
+
+    Historical approval receipts are QA evidence, never build dependencies.
+    The source transcription is authoritative for later batches whose recipe
+    duplicated it; the early morning/Pesuqei recipes separately describe layout.
+    """
+    if literal_source is None:
+        literal_source = batch.name not in {
+            "morning_s5_s25",
+            "pesuqei_s26_s57",
+            "musaf_close_minchah_s486_s541",
+            "minchah_repetition_s542_s601",
+            "minchah_close_neilah_s602_s659",
+            "neilah_close_evening_appendices_s660_s703",
+        }
+    name = "resolved.json" if literal_source else "encoding_recipe.json"
+    recipe = json.loads((batch / name).read_text(encoding="utf-8"))
+    if not isinstance(recipe, dict) or not isinstance(recipe.get("units"), list):
+        raise ValueError("Source recipe requires a units list")
+    return recipe
 
 
 def validate_batch_isolation(recipe, batch, project_directory, sources):
@@ -1263,7 +1263,7 @@ def validate_batch_isolation(recipe, batch, project_directory, sources):
     for other in batch.parent.glob("*/encoding_recipe.json"):
         if other.parent == batch:
             continue
-        previous = json.loads(other.read_text(encoding="utf-8"))
+        previous = current_recipe(other.parent)
         for unit in (
             previous.get("units", [])
             + previous.get("canonical_wrappers", [])
@@ -1956,7 +1956,7 @@ def main(
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / batch_name
-    recipe = (recipe_loader or approved_recipe)(batch)
+    recipe = (recipe_loader or current_recipe)(batch)
     if documentary:
         if not previous_urn or not previous_stem:
             raise ValueError(

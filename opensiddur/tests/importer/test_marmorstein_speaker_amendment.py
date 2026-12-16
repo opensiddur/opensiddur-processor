@@ -15,6 +15,7 @@ from opensiddur.importer.marmorstein_yom_kippur_day.encoding import (
 )
 from opensiddur.importer.marmorstein_yom_kippur_day.roundtrip import OWNED_PROJECTS
 from opensiddur.importer.scan.authoring import normalized_xml
+from opensiddur.tests.importer.scan.metadata_fixtures import metadata_binding
 
 
 def digest(root):
@@ -48,7 +49,7 @@ class CaptionReplayTests(unittest.TestCase):
             record["after_c14n_sha256"] = digest(
                 etree.fromstring(normalized_xml(root).encode())
             )
-            folder = source / "encoding_amendments/urns_and_sources_20261214"
+            folder = source / "encoding"
             folder.mkdir(parents=True)
             (folder / "structural_references.json").write_text(
                 json.dumps(
@@ -102,6 +103,7 @@ class CaptionReplayTests(unittest.TestCase):
                 "bindings": [
                     {
                         "element": list(root.iter()).index(note),
+                        **metadata_binding(root, list(root.iter()).index(note)),
                         "attribute": "type",
                         "before": "instruction",
                         "after": "description",
@@ -112,10 +114,7 @@ class CaptionReplayTests(unittest.TestCase):
             record["after_c14n_sha256"] = digest(
                 etree.fromstring(normalized_xml(root).encode())
             )
-            manifest = (
-                source
-                / "encoding_amendments/urns_and_sources_20261214/speaker_captions.json"
-            )
+            manifest = source / "encoding/speaker_captions.json"
             manifest.parent.mkdir(parents=True)
             payload = {
                 "status": "reviewed_speaker_caption_attributes",
@@ -133,7 +132,7 @@ class CaptionReplayTests(unittest.TestCase):
                     ),
                     "urn:x-opensiddur:instruction:role/reader",
                 )
-            record["after_c14n_sha256"] = "wrong"
+            record["bindings"][0]["caption"] = "differentrole"
             manifest.write_text(json.dumps(payload))
             original = target.read_bytes()
             with patch(

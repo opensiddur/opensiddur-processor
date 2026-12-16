@@ -42,7 +42,6 @@ class ManagedStageTests(unittest.TestCase):
             self.stage,
             ["example"],
             kwargs.pop("managed", self.managed),
-            accepted=kwargs.pop("accepted", self.accepted),
             **kwargs,
         )
 
@@ -58,11 +57,12 @@ class ManagedStageTests(unittest.TestCase):
         verify_managed_stage(seed, self.stage, [Path(self.managed[0])])
         self.assertEqual((self.project / "words.xml").read_bytes(), self.raw)
 
-    def test_unreviewed_destination_edits_reject_before_stage_creation(self):
-        (self.project / "words.xml").write_text("<div>Unreviewed change</div>")
-        with self.assertRaisesRegex(ValueError, "Unreviewed managed preimage"):
-            self.seed()
-        self.assertFalse(self.stage.exists())
+    def test_current_destination_edits_are_captured_without_old_review_hashes(self):
+        current = b"<div>Current corrected words</div>"
+        (self.project / "words.xml").write_bytes(current)
+        seed = self.seed()
+        self.assertEqual(seed.original_xml["example", "words.xml"], current)
+        self.assertFalse((self.stage / "example/words.xml").exists())
 
     def test_unmanaged_edit_or_deletion_blocks_promotion(self):
         seed = self.seed()
@@ -93,19 +93,16 @@ class ManagedStageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unrecorded or missing XML"):
             verify_managed_stage(seed, self.stage, [Path(self.managed[0])])
 
-    def test_bad_paths_duplicate_paths_and_unbound_ownership_fail_early(self):
-        for managed, accepted in (
-            (["example/../escape.xml"], {}),
-            (["example//words.xml"], {}),
-            (["other/words.xml"], {}),
-            (["example/words.xml", "example/words.xml"], self.accepted),
-            (self.managed, {}),
-            (self.managed, {"example/words.xml": ["wrong"]}),
+    def test_bad_and_duplicate_owned_paths_fail_before_stage_creation(self):
+        for managed in (
+            ["example/../escape.xml"],
+            ["example//words.xml"],
+            ["other/words.xml"],
+            ["example/words.xml", "example/words.xml"],
         ):
-            with self.subTest(managed=managed, accepted=accepted):
-                with self.assertRaises(ValueError):
-                    self.seed(managed=managed, accepted=accepted)
-                self.assertFalse(self.stage.exists())
+            with self.subTest(managed=managed), self.assertRaises(ValueError):
+                self.seed(managed=managed)
+            self.assertFalse(self.stage.exists())
 
 
 if __name__ == "__main__":

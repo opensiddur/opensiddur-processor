@@ -42,6 +42,8 @@ def fixture(directory):
     batch = source / BOOK / stage.BATCH
     batch.mkdir(parents=True)
     (batch / "encoding_recipe.json").write_text(json.dumps(data))
+    if not (batch / "resolved.json").exists():
+        (batch / "resolved.json").write_text(json.dumps(data))
     for lang, project in PROJECTS.items():
         path = projects / project / (stage.PREVIOUS_STEM + ".xml")
         path.write_bytes(etree.tostring(provider(lang, stage.PREVIOUS_URN)))
@@ -166,9 +168,13 @@ class TestMinchahRepetition(unittest.TestCase):
         data = stage.load_recipe(batch)
         data["units"][0]["languages"]["he"][0]["fragments"][0]["text"] = "תִּקּוּן"
         (batch / "encoding_recipe.json").write_text(json.dumps(data))
+        if not (batch / "resolved.json").exists():
+            (batch / "resolved.json").write_text(json.dumps(data))
         self.assertEqual(stage.load_recipe(batch), data)
         data["service_corrections"] = [{"text": "unsupported"}]
         (batch / "encoding_recipe.json").write_text(json.dumps(data))
+        if not (batch / "resolved.json").exists():
+            (batch / "resolved.json").write_text(json.dumps(data))
         with self.assertRaisesRegex(ValueError, "Unsupported"):
             stage.load_recipe(batch)
 

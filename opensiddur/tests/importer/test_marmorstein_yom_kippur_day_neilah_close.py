@@ -53,6 +53,8 @@ def fixture(directory):
     batch = source / BOOK / stage.BATCH
     batch.mkdir(parents=True)
     (batch / "encoding_recipe.json").write_text(json.dumps(data))
+    if not (batch / "resolved.json").exists():
+        (batch / "resolved.json").write_text(json.dumps(data))
     for lang, project in PROJECTS.items():
         (projects / project / "neilah_service.xml").write_bytes(
             etree.tostring(provider(lang, ROOT_URN + "/neilah"))

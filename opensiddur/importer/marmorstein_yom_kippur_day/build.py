@@ -1,7 +1,6 @@
 """Build the daytime documentary witnesses from adjudicated source evidence."""
 
 import argparse
-import hashlib
 import json
 import shutil
 import tempfile
@@ -26,15 +25,13 @@ from .roundtrip import OWNED_PROJECTS, record_generated_xml, stage_cli, write_do
 
 
 def managed_outputs(source):
-    """Load explicit reviewed file ownership; older source sets keep their guards."""
-    path = source / "encoding_amendments/urns_and_sources_20261214/managed_outputs.json"
+    """Load explicit authoring ownership, preserving all unlisted files."""
+    path = source / "encoding/managed_outputs.json"
     if not path.exists():
         return None
     record = json.loads(path.read_text(encoding="utf-8"))
-    if record.get("status") != "reviewed_generated_xml_ownership" or not isinstance(
-        record.get("managed_xml"), list
-    ):
-        raise ValueError("Complete replay requires reviewed generated-file ownership")
+    if not isinstance(record.get("managed_xml"), list):
+        raise ValueError("Complete replay requires explicit generated-file ownership")
     if not record["managed_xml"]:
         raise ValueError("Generated-file ownership must not be empty")
     return record
@@ -159,9 +156,9 @@ def main(argv=None):
         raise ValueError("Neilah conclusion requires its preceding opening recipe")
     later = source / "batches/musaf_selichot_s430_s485"
     if (later / "encoding_recipe.json").exists():
-        from .continuation import approved_recipe
+        from .continuation import current_recipe
 
-        approved_recipe(later)
+        current_recipe(later)
         if not (
             source / "batches/musaf_continuation_s380_s429/encoding_recipe.json"
         ).exists():
@@ -172,14 +169,14 @@ def main(argv=None):
             source / "batches/musaf_continuation_s380_s429/encoding_recipe.json"
         ).exists():
             raise ValueError("Musaf continuation requires the approved opening recipe")
-    from .continuation import approved_recipe
+    from .continuation import current_recipe
 
     # Later receipts must not fail after earlier stages replace a consolidated index.
     if (batch / "encoding_recipe.json").exists():
-        approved_recipe(batch)
+        current_recipe(batch)
     continuation = source / "batches/musaf_continuation_s380_s429"
     if (continuation / "encoding_recipe.json").exists():
-        approved_recipe(continuation)
+        current_recipe(continuation)
     with tempfile.TemporaryDirectory(prefix="opensiddur-daytime-build-") as temporary:
         staged = copy(args)
         staged.project_directory = Path(temporary) / "project"
@@ -192,7 +189,6 @@ def main(argv=None):
                 staged.project_directory,
                 OWNED_PROJECTS,
                 ledger["managed_xml"],
-                accepted=ledger.get("accepted_c14n_sha256"),
             )
             originals = seed.original_xml
         else:
@@ -213,30 +209,15 @@ def main(argv=None):
                     original_settings[path.relative_to(Path(temporary))] = (
                         path.read_bytes()
                     )
-        from contextlib import nullcontext
-
-        from opensiddur.importer.util.divine_name_contexts import (
-            historical_title_marking,
-        )
-
         from .attributions import amend_final_attributions
         from .continuation import private_complete_replay, reviewed_following_witnesses
         from .neilah_close import BATCH as FINAL_BATCH
         from .neilah_close import SERVICES as FINAL_SERVICES
         from .neilah_close import load_recipe as load_final_recipe
-        from .titles import AMENDMENT as TITLE_AMENDMENT
         from .titles import amend_reviewed_titles
 
-        # Authenticate archive/catalogs and restore only known corrected inputs.
-        amend_reviewed_titles(source, staged.project_directory, restore=True)
-        amend_final_attributions(source, staged.project_directory, restore=True)
-        title_replay = (
-            historical_title_marking
-            if (source / TITLE_AMENDMENT).exists()
-            else nullcontext
-        )
         with record_generated_xml() as generated:
-            with private_complete_replay(), title_replay():
+            with private_complete_replay():
                 _build(staged)
         if (source / FINAL_BATCH / "encoding_recipe.json").is_file():
             reviewed_following_witnesses(
@@ -258,10 +239,10 @@ def main(argv=None):
         include_factored_outputs(
             generated, factored_outputs, ledger["managed_xml"] if ledger else None
         )
-        # Current policy is restored before final cleanup/audit; legacy marking
-        # cannot reach promoted output, even when replay raises an exception.
+        # Apply the current Name policy to generated witnesses only; unrelated
+        # files remain protected by the managed-stage transaction.
         with record_generated_xml() as title_outputs:
-            amend_reviewed_titles(source, staged.project_directory)
+            amend_reviewed_titles(source, staged.project_directory, generated=generated)
         if not title_outputs <= generated:
             raise ValueError("Title cleanup changed an ungenerated document")
         from .encoding import amend_reviewed_captions
@@ -294,7 +275,7 @@ def main(argv=None):
                 seed, staged.project_directory, generated
             )
         # Every generated file was validated in the private build. The final
-        # reviewed attribution and canonical-part amendments are applied only
+        # source attribution and canonical-part operations are applied only
         # after the rich recipe and following-witness checks.
         # Promote only
         # after all stages succeed; preserve unrelated files in the destination.
@@ -359,21 +340,8 @@ def main(argv=None):
 
 def _build(args):
     source = args.source_root / BOOK
-    from .repetition_before_selichot import preflight_existing_printings
-
-    preflight_existing_printings(source, args.project_directory)
     reading_path = source / "front_resolved.json"
     reading = json.loads(reading_path.read_text(encoding="utf-8"))
-    checklist = json.loads(
-        (source / "batches/front_matter_s1_s4/checklist.json").read_text(
-            encoding="utf-8"
-        )
-    )
-    if (
-        hashlib.sha256(reading_path.read_bytes()).hexdigest()
-        != checklist["gates"]["adjudication"]["resolved_sha256"]
-    ):
-        raise ValueError("Stale front-matter adjudication hash")
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
     documents = {
         lang: opening_document(lang, reading["pages"], layouts) for lang in PROJECTS

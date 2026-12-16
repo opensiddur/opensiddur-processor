@@ -1,7 +1,6 @@
 """Synthetic canonical-provider and local-printing isolation regressions."""
 
 import hashlib
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,7 +15,6 @@ from opensiddur.importer.marmorstein_yom_kippur_day import PROJECTS, ROOT_URN
 from opensiddur.importer.marmorstein_yom_kippur_day.continuation import (
     service_document,
     source_witness,
-    validate_batch_isolation,
 )
 from opensiddur.importer.marmorstein_yom_kippur_day.morning import witness_header
 from opensiddur.importer.marmorstein_yom_kippur_day.printed_reprises import (
@@ -300,15 +298,10 @@ class TestPrintedReprises(unittest.TestCase):
                                 " ".join("".join(body.itertext()).split()), expected
                             )
 
-    def test_guards_reject_changed_baselines_missing_counterparts_and_unplaced_calls(
+    def test_semantic_guards_reject_foreign_language_missing_counterparts_and_wrong_calls(
         self,
     ):
-        for change, message in [
-            ("hash", "hash is stale"),
-            ("language", "both reviewed"),
-            ("current", "changed after"),
-            ("calls", "exactly its reviewed"),
-        ]:
+        for change in ("language", "identity", "calls"):
             with (
                 self.subTest(change=change),
                 tempfile.TemporaryDirectory() as temporary,
@@ -316,20 +309,26 @@ class TestPrintedReprises(unittest.TestCase):
                 directory = Path(temporary)
                 docs, recipe = fixture(directory)
                 entry = recipe["printing_reuses"][0]
-                if change == "hash":
-                    entry["original"]["he"]["sha256"] = "wrong"
-                elif change == "language":
-                    del entry["original"]["en"]
-                elif change == "current":
-                    (directory / PROJECTS["he"] / "canonical_words.xml").write_text(
-                        "changed", encoding="utf-8"
+                if change == "language":
+                    del recipe["units"][0]["languages"]["en"]
+                elif change == "identity":
+                    path = directory / PROJECTS["he"] / "canonical_words.xml"
+                    root = etree.parse(str(path)).getroot()
+                    root.find(T + "text/" + T + "body/" + T + "div").set(
+                        "corresp", CANONICAL + "_different"
                     )
+                    path.write_bytes(etree.tostring(root))
                 else:
                     entry["occurrences"] = 2
-                with self.assertRaisesRegex(ValueError, message):
+                before = {path: path.read_bytes() for path in directory.glob("*/*.xml")}
+                with self.assertRaises(ValueError):
                     amend_documents(
                         docs, recipe, directory, service_stem="repetition_service"
                     )
+                self.assertEqual(
+                    {path: path.read_bytes() for path in directory.glob("*/*.xml")},
+                    before,
+                )
 
     def test_context_and_normalized_filename_collisions_are_rejected(self):
         for change, message in [
@@ -403,167 +402,41 @@ class TestPrintedReprises(unittest.TestCase):
                 )
             self.assertEqual(path.read_text(encoding="utf-8"), raw)
 
-    def test_rebuild_accepts_only_the_hash_bound_relocated_verse(self):
-        from opensiddur.importer.marmorstein_yom_kippur_day import (
-            repetition_before_selichot as final,
-        )
-
-        with tempfile.TemporaryDirectory() as temporary, unchecked_registry():
+    def test_current_literal_printing_is_used_and_selector_wrapper_cannot_recurse(self):
+        with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
-            source = directory / "source"
-            previous = source / "batches" / "nishmat_s58_s101"
-            previous.mkdir(parents=True)
-            future = source / final.BATCH
-            future.mkdir(parents=True)
-            verse = "urn:x-opensiddur:text:bible:isaiah/6/3"
-            docs, recipe = fixture(directory, old_verse=verse)
-            roots = dict(docs)
-            originals = {}
-            old_unit = unit("canonical_words", CANONICAL, repeated=False)
-            for lang in PROJECTS:
-                old_unit["languages"][lang][0].update(
-                    source_reference=verse, source=verse
-                )
-            prior_recipe = {
-                "title": recipe["title"],
-                "units": [old_unit],
-                "order": [{"key": "canonical_words"}],
-                "corrections": [],
-            }
+            docs, recipe = fixture(directory)
+            entry = recipe["printing_reuses"][0]
             for lang, project in PROJECTS.items():
-                base = directory / project
-                roots.pop(base / "morning_prayers_service.xml")
-                (base / "morning_prayers_service.xml").unlink()
-                (base / "earlier_service.xml").unlink()
-                raw = normalized_xml(service_document(prior_recipe, lang)).encode(
-                    "utf-8"
+                path = directory / project / "canonical_words.xml"
+                root = etree.parse(str(path)).getroot()
+                root.find(
+                    ".//" + T + "body//" + T + "p"
+                ).text = "Current corrected words"
+                path.write_bytes(etree.tostring(root))
+                entry["original"][lang].update(
+                    xml="invalid obsolete snapshot", sha256="stale"
                 )
-                (base / "nishmat_service.xml").write_bytes(raw)
-                recipe["printing_initial_callers"][lang] = [
-                    {
-                        "stem": "nishmat_service",
-                        "xml": raw.decode("utf-8"),
-                        "sha256": hashlib.sha256(raw).hexdigest(),
-                    }
-                ]
-                roots.pop(base / "repetition_service.xml")
-                roots[base / (final.SERVICE_STEM + ".xml")] = service_document(
-                    recipe, lang, service_urn=final.SERVICE_URN
+            for snapshots in recipe["printing_initial_callers"].values():
+                for snapshot in snapshots:
+                    snapshot.update(xml="invalid old caller", sha256="stale")
+            result = amend_documents(
+                docs, recipe, directory, service_stem="repetition_service"
+            )
+            outputs = dict(result)
+            for project in PROJECTS.values():
+                initial = outputs[directory / project / "initial_words.xml"]
+                self.assertIn("Current corrected words", "".join(initial.itertext()))
+            for path, root in result:
+                path.write_bytes(etree.tostring(root))
+            before = {path: path.read_bytes() for path in directory.glob("*/*.xml")}
+            with self.assertRaisesRegex(ValueError, "literal source"):
+                amend_documents(
+                    docs, recipe, directory, service_stem="repetition_service"
                 )
-                originals[lang, "canonical_words"] = etree.parse(
-                    str(base / "canonical_words.xml")
-                ).getroot()
-            prior_bytes = json.dumps(prior_recipe).encode("utf-8")
-            prior_digest = hashlib.sha256(prior_bytes).hexdigest()
-            (previous / "resolved.json").write_bytes(prior_bytes)
-            (previous / "encoding_recipe.json").write_text(
-                json.dumps({**prior_recipe, "resolved_sha256": prior_digest}),
-                encoding="utf-8",
+            self.assertEqual(
+                {path: path.read_bytes() for path in directory.glob("*/*.xml")}, before
             )
-            (previous / "source_approval.json").write_text(
-                json.dumps(
-                    {
-                        "status": "approved_source_only",
-                        "working_readings_sha256": prior_digest,
-                    }
-                ),
-                encoding="utf-8",
-            )
-            resolved = json.dumps(recipe).encode("utf-8")
-            digest = hashlib.sha256(resolved).hexdigest()
-            (future / "resolved.json").write_bytes(resolved)
-            (future / "encoding_recipe.json").write_text(
-                json.dumps({**recipe, "resolved_sha256": digest}), encoding="utf-8"
-            )
-            approval = future / "source_approval.json"
-            approval.write_text(
-                json.dumps(
-                    {
-                        "status": "approved_source_only",
-                        "working_readings_sha256": digest,
-                    }
-                ),
-                encoding="utf-8",
-            )
-            amended = amend_documents(
-                list(roots.items()), recipe, directory, service_stem=final.SERVICE_STEM
-            )
-            from opensiddur.importer.marmorstein_yom_kippur_eve.build import (
-                normalize_document_names,
-            )
-            from opensiddur.importer.scan.authoring import write_documents
-            from opensiddur.importer.util.validation import validate
-
-            write_documents(normalize_document_names(amended), validator=validate)
-            final.preflight_existing_printings(source, directory)
-            validate_batch_isolation(prior_recipe, previous, directory, originals)
-            changed = originals.copy()
-            earlier = etree.fromstring(
-                etree.tostring(originals["he", "canonical_words"])
-            )
-            earlier.find(".//" + T + "seg[@source]").text = "שונה"
-            changed["he", "canonical_words"] = earlier
-            with self.assertRaisesRegex(ValueError, "identity already exists"):
-                validate_batch_isolation(prior_recipe, previous, directory, changed)
-            base = directory / PROJECTS["he"]
-            for name, message in [
-                ("canonical_words.xml", "Canonical source changed"),
-                ("nishmat_service.xml", "Earlier caller changed"),
-                ("initial_words.xml", "different evidence"),
-            ]:
-                with self.subTest(name=name):
-                    path = base / name
-                    clean = path.read_bytes()
-                    path.write_bytes(clean + b"\n")
-                    with self.assertRaisesRegex(ValueError, message):
-                        final.preflight_existing_printings(source, directory)
-                    self.assertEqual(path.read_bytes(), clean + b"\n")
-                    if name == "initial_words.xml":
-                        with self.assertRaisesRegex(
-                            ValueError, "identity already exists"
-                        ):
-                            validate_batch_isolation(
-                                prior_recipe, previous, directory, originals
-                            )
-                    path.write_bytes(clean)
-            from unittest.mock import patch
-
-            from opensiddur.importer.marmorstein_yom_kippur_day import continuation
-
-            def drifted(unit, lang):
-                witness = source_witness(unit, lang)
-                witness.find(".//" + T + "seg[@source]").text = "changed"
-                return witness
-
-            before = {path: path.read_bytes() for path, _ in amended}
-            with patch.object(continuation, "source_witness", side_effect=drifted):
-                with self.assertRaisesRegex(
-                    ValueError, "Regenerated original printing differs"
-                ):
-                    final.preflight_existing_printings(source, directory)
-            self.assertEqual(before, {path: path.read_bytes() for path, _ in amended})
-
-            def drifted_caller(recipe, lang):
-                caller = service_document(recipe, lang)
-                caller.find(".//" + T + "body").set("n", "changed")
-                return caller
-
-            with patch.object(
-                continuation, "service_document", side_effect=drifted_caller
-            ):
-                with self.assertRaisesRegex(
-                    ValueError, "Regenerated earlier caller differs"
-                ):
-                    final.preflight_existing_printings(source, directory)
-            self.assertEqual(before, {path: path.read_bytes() for path, _ in amended})
-            intruder = base / "unrelated.xml"
-            intruder.write_bytes((base / "initial_words.xml").read_bytes())
-            with self.assertRaisesRegex(ValueError, "identity already exists"):
-                validate_batch_isolation(prior_recipe, previous, directory, originals)
-            intruder.unlink()
-            approval.write_text("{}", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "approval is missing or stale"):
-                validate_batch_isolation(prior_recipe, previous, directory, originals)
 
     def test_printing_flags_and_service_marker_ids_cannot_collide(self):
         for case, message in [

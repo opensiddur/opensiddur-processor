@@ -1,7 +1,6 @@
 """Render daytime opening prayers from the target's reviewed literal witnesses."""
 
 import argparse
-import hashlib
 import json
 import re
 from copy import deepcopy
@@ -294,17 +293,6 @@ def main(argv=None):
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / BATCH
     recipe = json.loads((batch / "encoding_recipe.json").read_text(encoding="utf-8"))
-    if (
-        hashlib.sha256((batch / "resolved.json").read_bytes()).hexdigest()
-        != recipe["resolved_sha256"]
-    ):
-        raise ValueError("Stale daytime morning resolved-source binding")
-    approval = json.loads((batch / "source_approval.json").read_text(encoding="utf-8"))
-    if (
-        approval.get("status") != "approved_source_only"
-        or approval.get("working_readings_sha256") != recipe["resolved_sha256"]
-    ):
-        raise ValueError("Daytime morning source approval is missing or stale")
     plan = json.loads((batch / "morning_order.json").read_text(encoding="utf-8"))
     spellings = load_spellings()
     units = {respell(u["stem"], spellings): u for u in recipe["units"]}

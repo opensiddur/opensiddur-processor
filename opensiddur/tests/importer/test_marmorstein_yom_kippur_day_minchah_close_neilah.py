@@ -54,6 +54,8 @@ def fixture(directory):
     batch = source / BOOK / stage.BATCH
     batch.mkdir(parents=True)
     (batch / "encoding_recipe.json").write_text(json.dumps(data), encoding="utf-8")
+    if not (batch / "resolved.json").exists():
+        (batch / "resolved.json").write_text(json.dumps(data), encoding="utf-8")
     for lang, project in PROJECTS.items():
         for urn, stem in stage.PREDECESSORS.values():
             (projects / project / (stem + ".xml")).write_bytes(
@@ -157,6 +159,8 @@ class TestMinchahCloseNeilah(unittest.TestCase):
         data["units"][0]["languages"]["he"][0]["fragments"][0]["text"] = "שִׁנּוּי"
         data["canonical_verse_projections"] = []
         (batch / "encoding_recipe.json").write_text(json.dumps(data), encoding="utf-8")
+        if not (batch / "resolved.json").exists():
+            (batch / "resolved.json").write_text(json.dumps(data), encoding="utf-8")
         self.assertEqual(stage.load_recipe(batch), data)
 
     def test_every_source_has_one_consecutive_service_in_declared_order(self):
@@ -191,6 +195,10 @@ class TestMinchahCloseNeilah(unittest.TestCase):
                 (batch / "encoding_recipe.json").write_text(
                     json.dumps(data), encoding="utf-8"
                 )
+                if not (batch / "resolved.json").exists():
+                    (batch / "resolved.json").write_text(
+                        json.dumps(data), encoding="utf-8"
+                    )
                 with self.assertRaises(ValueError):
                     stage.load_recipe(batch)
 
@@ -381,7 +389,6 @@ class TestMinchahCloseNeilah(unittest.TestCase):
         from opensiddur.importer.marmorstein_yom_kippur_day import (
             build,
             minchah_repetition,
-            repetition_before_selichot,
         )
 
         source = self.directory / "sources" / BOOK
@@ -406,13 +413,6 @@ class TestMinchahCloseNeilah(unittest.TestCase):
             path = source / batch / "encoding_recipe.json"
             path.parent.mkdir(parents=True)
             path.write_text("{}")
-        self.enterContext(
-            patch.object(
-                repetition_before_selichot,
-                "preflight_existing_printings",
-                lambda *args: None,
-            )
-        )
         self.enterContext(
             patch.object(build, "opening_document", lambda lang, *args: provider(lang))
         )

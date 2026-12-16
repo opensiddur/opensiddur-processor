@@ -158,24 +158,6 @@ def stage_cli(function):
             flag in argv
             for flag in ("--check", "--diff", "--overwrite", "--help", "-h")
         ):
-            module = sys.modules[function.__module__]
-            module_name = getattr(module.__spec__, "name", function.__module__)
-            if module_name != __package__ + ".build":
-                from .attributions import AMENDMENT
-                from .continuation import complete_replay_active
-
-                source_parser = argparse.ArgumentParser(add_help=False)
-                source_parser.add_argument(
-                    "--source-root", type=Path, default=SOURCETEXTS_ROOT
-                )
-                source_args, _ = source_parser.parse_known_args(argv)
-                if (
-                    source_args.source_root / BOOK / AMENDMENT
-                ).is_file() and not complete_replay_active():
-                    raise ValueError(
-                        "This source has a reviewed final attribution amendment; "
-                        "use --overwrite for a complete replay, or --check to verify it"
-                    )
             return function(argv, **kwargs)
         parser = argparse.ArgumentParser(description=function.__doc__)
         parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)

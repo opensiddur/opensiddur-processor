@@ -341,6 +341,8 @@ class TestExpandedClosing(unittest.TestCase):
             recipe = json.loads((batch / "encoding_recipe.json").read_text())
             recipe["expanded_closing"] = specification()
             (batch / "encoding_recipe.json").write_text(json.dumps(recipe))
+            if not (batch / "resolved.json").exists():
+                (batch / "resolved.json").write_text(json.dumps(recipe))
             index = projects / EXPANDED / "index.xml"
             index.parent.mkdir()
             index.write_bytes(INDEX_BYTES)

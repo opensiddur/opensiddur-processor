@@ -1,5 +1,6 @@
 """Marked stanza parts preserve continuous paragraphs and contextual captions."""
 
+import hashlib
 import unittest
 from copy import deepcopy
 from pathlib import Path
@@ -7,7 +8,6 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.importer.heidenheim_1965.factoring import (
-    _digest,
     factor_marked_spans,
 )
 
@@ -18,6 +18,10 @@ WORK = "urn:x-opensiddur:text:poem:example"
 LOCAL = "urn:x-opensiddur:text:siddur:local"
 
 
+def _digest(root):
+    return hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
+
+
 class MarkedFactoringTests(unittest.TestCase):
     def fixture(self):
         provider = etree.fromstring(
@@ -25,7 +29,7 @@ class MarkedFactoringTests(unittest.TestCase):
             <tei:teiHeader><tei:fileDesc><tei:publicationStmt><tei:idno type="urn">{LOCAL}/printing@example-he</tei:idno></tei:publicationStmt></tei:fileDesc></tei:teiHeader>
             <tei:text><tei:body><tei:div corresp="{LOCAL}/printing"><tei:div corresp="{WORK}"><tei:lg>
             <tei:milestone unit="stanza" corresp="{WORK}/first"/>
-            <tei:l><tei:milestone unit="prayer-part" corresp="{LOCAL}/one"/><j:conditional xml:id="caption"><tei:fs type="opensiddur:paratext"><tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f></tei:fs></j:conditional><tei:note type="description">Reader</tei:note><j:endConditional target="#caption"/> <tei:pb facs="scan1"/><tei:seg type="prayer">One stanza.</tei:seg></tei:l>
+            <tei:l><tei:milestone unit="prayer-part" corresp="{LOCAL}/one"/><j:conditional xml:id="caption"><tei:fs type="opensiddur:paratext"><tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f></tei:fs></j:conditional><tei:note type="description" corresp="urn:x-opensiddur:instruction:role/reader">Reader</tei:note><j:endConditional target="#caption"/> <tei:pb facs="scan1"/><tei:seg type="prayer">One stanza.</tei:seg></tei:l>
             <tei:l><tei:milestone unit="stanza"/><tei:milestone unit="stanza" corresp="{WORK}/second"/><tei:milestone unit="prayer-part" corresp="{LOCAL}/two"/><tei:seg type="quotation" source="urn:x-opensiddur:text:bible:ruth/1/1"><tei:milestone unit="verse" corresp="{LOCAL}/quote"/>Two words<tei:milestone unit="verse"/></tei:seg> <tei:milestone unit="prayer-part" corresp="{LOCAL}/three"/><tei:pb facs="scan2"/><tei:seg type="prayer">Three words<tei:anchor xml:id="asterisk"/>.</tei:seg><tei:milestone unit="stanza"/><tei:milestone unit="prayer-part"/></tei:l>
             </tei:lg></tei:div></tei:div></tei:body></tei:text></tei:TEI>'''.encode()
         )
@@ -33,9 +37,6 @@ class MarkedFactoringTests(unittest.TestCase):
             f'''<tei:TEI xmlns:tei="{T}" xmlns:j="{J}" xml:lang="he"><tei:standOff><tei:note target="{LOCAL}/one@example-he">Whole poem commentary</tei:note></tei:standOff><tei:text><tei:body><tei:div><j:declare xml:id="place"><tei:fs type="opensiddur:paratext"><tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f></tei:fs></j:declare><tei:lg>
             <tei:l><j:transclude target="{LOCAL}/one@example-he"/></tei:l><tei:l><j:transclude target="{LOCAL}/two@example-he"/></tei:l><tei:l><j:transclude target="{LOCAL}/three@example-he"/></tei:l>
             </tei:lg><j:endDeclare target="#place"/></tei:div></tei:body></tei:text></tei:TEI>'''.encode()
-        )
-        nodes = provider.xpath(
-            "//j:conditional|//tei:note|//j:endConditional", namespaces=NS
         )
         note = caller.find(".//{" + T + "}note")
         spec = {
@@ -59,7 +60,10 @@ class MarkedFactoringTests(unittest.TestCase):
                     "before_c14n_sha256": _digest(provider),
                     "printing_identity": LOCAL + "/printing",
                     "caption_prefixes": {
-                        LOCAL + "/one": [_digest(node) for node in nodes]
+                        LOCAL + "/one": {
+                            "role": "urn:x-opensiddur:instruction:role/reader",
+                            "caption": "reader",
+                        }
                     },
                     "unmap_quotation_contexts": [LOCAL + "/quote"],
                 }
@@ -136,16 +140,18 @@ class MarkedFactoringTests(unittest.TestCase):
                 documents, spec = self.fixture()
                 provider, caller = (root for _, root in documents)
                 if corruption == "stale":
-                    spec["providers"]["he"]["before_c14n_sha256"] = "0" * 64
+                    provider.xpath("//tei:div[@corresp=$id]", namespaces=NS, id=WORK)[
+                        0
+                    ].set("corresp", WORK + "_different")
                 elif corruption == "incoming":
                     other = etree.fromstring(
                         f'<tei:TEI xmlns:tei="{T}"><tei:ref target="{LOCAL}/two@example-he"/></tei:TEI>'.encode()
                     )
                     documents.append((Path("other-he/other.xml"), other))
                 elif corruption == "caption":
-                    spec["providers"]["he"]["caption_prefixes"][LOCAL + "/one"][0] = (
-                        "0" * 64
-                    )
+                    spec["providers"]["he"]["caption_prefixes"][LOCAL + "/one"][
+                        "caption"
+                    ] = "othercaption"
                 elif corruption == "duplicate":
                     documents.append(
                         (Path("example-he/duplicate.xml"), deepcopy(provider))
@@ -209,12 +215,10 @@ class MarkedFactoringTests(unittest.TestCase):
                 else:
                     etree.SubElement(provider, "{" + T + "}ref", target="#caption")
                 spec["providers"]["he"]["before_c14n_sha256"] = _digest(provider)
-                nodes = provider.xpath(
-                    "//j:conditional|//tei:note|//j:endConditional", namespaces=NS
-                )
-                spec["providers"]["he"]["caption_prefixes"][LOCAL + "/one"] = [
-                    _digest(node) for node in nodes
-                ]
+                spec["providers"]["he"]["caption_prefixes"][LOCAL + "/one"] = {
+                    "role": "urn:x-opensiddur:instruction:role/reader",
+                    "caption": "reader",
+                }
                 before = [etree.tostring(root) for _, root in documents]
                 with self.assertRaises(ValueError):
                     factor_marked_spans(documents, spec)

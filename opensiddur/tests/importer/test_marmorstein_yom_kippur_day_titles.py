@@ -1,9 +1,5 @@
-"""Synthetic authenticated title-cleanup transactions."""
+"""Current Name policy follows current text, independently of archived reviews."""
 
-import hashlib
-import io
-import json
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,126 +8,104 @@ from unittest.mock import patch
 from lxml import etree
 
 from opensiddur.importer.marmorstein_yom_kippur_day import titles
-from opensiddur.importer.util import (
-    divine_name_context_data,
-    divine_name_title_context_data,
-)
-from opensiddur.importer.util.divine_names import unwrap_rejected_titles
+
+T = "http://www.tei-c.org/ns/1.0"
+J = "http://jewishliturgy.org/ns/jlptei/2"
 
 
-class TitleReplayTests(unittest.TestCase):
+class TitlePolicyTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        base = Path(temporary.name)
-        self.source = base / "source"
-        self.project = base / "project"
-        relative = Path(titles.OWNED_PROJECTS[0]) / "synthetic.xml"
-        self.target = self.project / relative
+        self.base = Path(temporary.name)
+        self.source = self.base / "source"
+        self.project = self.base / "project"
+        self.target = self.project / titles.OWNED_PROJECTS[1] / "synthetic.xml"
         self.target.parent.mkdir(parents=True)
-        self.before = b'<TEI xmlns="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="en"><text><body><p>we are Thy people and Thou art our <j:divineName>King</j:divineName>.</p></body></text></TEI>'
-        from opensiddur.importer.scan.authoring import normalized_xml
+        self.raw = f'<TEI xmlns="{T}" xmlns:j="{J}" xml:lang="en"><text><body><p>we are Thy people and Thou art our <j:divineName>King</j:divineName>.</p></body></text></TEI>'
+        self.target.write_text(self.raw)
+        self.enterContext(patch.object(titles, "validate", return_value=(True, [])))
 
-        self.before = normalized_xml(etree.fromstring(self.before)).encode().strip()
-        self.after = etree.fromstring(self.before)
-        self.assertEqual(unwrap_rejected_titles(self.after), 1)
-        self.target.write_bytes(self.before)
-        self.manifest = self.source / titles.AMENDMENT
-        self.manifest.parent.mkdir(parents=True)
-        archive = self.manifest.with_name("cleanup_preimages.tar.gz")
-        with tarfile.open(archive, "w:gz") as stream:
-            member = tarfile.TarInfo(str(relative))
-            member.size = len(self.before)
-            stream.addfile(member, io.BytesIO(self.before))
-        self.record = {
-            "status": "reviewed_divine_title_cleanup",
-            "preimages_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
-            "documents": [
-                {
-                    "path": str(relative),
-                    "before_c14n_sha256": titles._digest(etree.fromstring(self.before)),
-                    "after_c14n_sha256": titles._digest(self.after),
-                    "removed_wrappers": 1,
-                }
+    def apply(self):
+        return titles.amend_reviewed_titles(
+            self.source,
+            self.project,
+            generated=[
+                p.relative_to(self.project) for p in self.target.parent.glob("*.xml")
             ],
-        }
-        for key, module in (
-            ("positive_catalog_sha256", divine_name_context_data),
-            ("rejected_catalog_sha256", divine_name_title_context_data),
-        ):
-            self.record[key] = hashlib.sha256(
-                Path(module.__file__).read_bytes()
-            ).hexdigest()
-        self.save()
-        validator = patch.object(titles, "validate", return_value=(True, []))
-        validator.start()
-        self.addCleanup(validator.stop)
-
-    def save(self):
-        self.manifest.write_text(json.dumps(self.record))
-
-    def apply(self, **kwargs):
-        return titles.amend_reviewed_titles(self.source, self.project, **kwargs)
-
-    def test_forward_inverse_idempotence(self):
-        self.assertEqual(self.apply(), 1)
-        self.assertEqual(self.apply(), 0)
-        self.assertEqual(
-            titles._digest(etree.parse(str(self.target))), titles._digest(self.after)
         )
-        self.assertEqual(self.apply(restore=True), 1)
-        self.assertEqual(self.target.read_bytes().strip(), self.before)
-        self.assertEqual(self.apply(restore=True), 0)
+
+    def test_current_predicate_cleanup_is_idempotent_and_preserves_words(self):
+        self.assertEqual(self.apply(), 1)
+        root = etree.parse(str(self.target))
+        self.assertFalse(root.xpath('//*[local-name()="divineName"]'))
+        self.assertEqual(
+            " ".join("".join(root.getroot().itertext()).split()),
+            "we are Thy people and Thou art our King.",
+        )
+        self.assertEqual(self.apply(), 0)
+
+    def test_current_wording_correction_does_not_need_an_old_receipt(self):
+        self.target.write_text(
+            self.raw.replace("<body>", "<body><p>Current corrected words.</p>")
+        )
+        self.assertEqual(self.apply(), 1)
+        self.assertIn("Current corrected words.", self.target.read_text())
+
+    def test_invalid_historical_review_artifacts_are_not_read(self):
+        evidence = (
+            self.source
+            / "encoding_amendments/urns_and_sources_20261214/divine_title_policy"
+        )
+        evidence.mkdir(parents=True)
+        (evidence / "cleanup.json").write_text("not JSON")
+        (evidence / "cleanup_preimages.tar.gz").write_bytes(b"not a tar archive")
         self.assertEqual(self.apply(), 1)
 
-    def test_stale_input_is_not_written(self):
-        self.target.write_bytes(self.before.replace(b"people", b"children"))
-        prior = self.target.read_bytes()
-        with self.assertRaisesRegex(ValueError, "Unknown title cleanup preimage"):
+    def test_late_malformed_current_tree_prevents_any_first_write(self):
+        other = self.target.with_name("zzz.xml")
+        other.write_text("<malformed")
+        before = self.target.read_bytes()
+        with self.assertRaises(etree.XMLSyntaxError):
             self.apply()
-        self.assertEqual(self.target.read_bytes(), prior)
+        self.assertEqual(self.target.read_bytes(), before)
 
-    def test_catalogs_and_archive_are_authenticated_before_restore(self):
-        for key in (
-            "positive_catalog_sha256",
-            "rejected_catalog_sha256",
-            "preimages_sha256",
-        ):
-            with self.subTest(key=key):
-                saved = self.record[key]
-                self.record[key] = "0" * 64
-                self.save()
-                with self.assertRaises(ValueError):
-                    self.apply(restore=True)
-                self.assertEqual(self.target.read_bytes(), self.before)
-                self.record[key] = saved
-
-    def test_result_hash_and_count_are_exact(self):
-        for key, value in (("after_c14n_sha256", "0" * 64), ("removed_wrappers", 2)):
-            with self.subTest(key=key):
-                saved = self.record["documents"][0][key]
-                self.record["documents"][0][key] = value
-                self.save()
-                with self.assertRaises(ValueError):
-                    self.apply()
-                self.assertEqual(self.target.read_bytes(), self.before)
-                self.record["documents"][0][key] = saved
-
-    def test_unmanifested_wrapper_blocks_all_writes(self):
-        other = self.target.with_name("unexpected.xml")
-        other.write_bytes(self.before)
-        with self.assertRaisesRegex(ValueError, "Unreviewed remaining"):
-            self.apply()
-        self.assertEqual(self.target.read_bytes(), self.before)
-        self.assertEqual(other.read_bytes(), self.before)
-
-    def test_missing_contract_does_not_enable_compatibility(self):
-        self.manifest.unlink()
-        self.assertEqual(self.apply(), 0)
-        self.assertEqual(self.target.read_bytes(), self.before)
-
-    def test_missing_file_allowed_only_during_fresh_restore(self):
+    def test_missing_outputs_are_not_reconstructed_from_archived_xml(self):
         self.target.unlink()
-        self.assertEqual(self.apply(restore=True), 0)
-        with self.assertRaises(OSError):
-            self.apply()
+        self.assertEqual(self.apply(), 0)
+        self.assertFalse(self.target.exists())
+
+    def test_unowned_project_is_not_changed(self):
+        other = self.project / "unrelated" / "text.xml"
+        other.parent.mkdir()
+        other.write_text(self.raw)
+        self.apply()
+        self.assertEqual(other.read_text(), self.raw)
+
+    def test_unmanaged_file_inside_owned_project_is_not_opened_or_changed(self):
+        other = self.target.with_name("unmanaged.xml")
+        other.write_text("not generated XML")
+        self.assertEqual(
+            titles.amend_reviewed_titles(
+                self.source,
+                self.project,
+                generated=[self.target.relative_to(self.project)],
+            ),
+            1,
+        )
+        self.assertEqual(other.read_text(), "not generated XML")
+
+    def test_actual_name_stays_marked(self):
+        self.target.write_text(
+            self.raw.replace(
+                "we are Thy people and Thou art our <j:divineName>King</j:divineName>",
+                "<j:divineName>Lord</j:divineName>",
+            )
+        )
+        self.apply()
+        self.assertEqual(
+            etree.parse(str(self.target)).xpath(
+                '//*[local-name()="divineName"]/text()'
+            ),
+            ["Lord"],
+        )

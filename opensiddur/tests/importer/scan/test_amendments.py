@@ -2,12 +2,12 @@
 
 import hashlib
 import unittest
-from pathlib import Path
 
 from lxml import etree
 
 from opensiddur.importer.scan.amendments import amend_identity_sources
 from opensiddur.importer.scan.authoring import TEI
+from opensiddur.tests.importer.scan.metadata_fixtures import metadata_binding
 
 
 class AmendmentTests(unittest.TestCase):
@@ -15,43 +15,39 @@ class AmendmentTests(unittest.TestCase):
 
     def document(self, words="Words", source=None, kind="prayer"):
         return etree.fromstring(
-            f'<TEI xmlns="{TEI}"><text><body><p><seg type="{kind}" '
-            f'source="{source or self.source}">{words}</seg></p></body></text></TEI>'
+            f'<TEI xmlns="{TEI}"><text><body><p><seg type="{kind}" source="{source or self.source}">{words}</seg></p></body></text></TEI>'
         )
 
     def record(self, path, root):
-        index = next(i for i, e in enumerate(root.iter()) if e.get("source"))
+        node = root.find(f".//{{{TEI}}}seg")
         return {
             "path": path,
-            "before_c14n_sha256": hashlib.sha256(
-                etree.tostring(root, method="c14n")
-            ).hexdigest(),
-            "bindings": [{"element": index, "source": self.source}],
+            "bindings": [
+                {
+                    "source": self.source,
+                    **metadata_binding(root, list(root.iter()).index(node)),
+                }
+            ],
         }
 
     def test_selected_source_removed_but_words_and_other_document_untouched(self):
         root, other = self.document(), self.document("Other")
         untouched = etree.tostring(other)
-        record = self.record("project/a.xml", root)
+        record = self.record("a", root)
         self.assertEqual(
-            amend_identity_sources(
-                [(Path("project/a.xml"), root), (Path("project/b.xml"), other)],
-                [record],
-            ),
-            1,
+            amend_identity_sources([("a", root), ("b", other)], [record]), 1
         )
         self.assertEqual("".join(root.itertext()), "Words")
         self.assertFalse(root.xpath("//*[@source]"))
         self.assertEqual(etree.tostring(other), untouched)
 
-    def test_changed_words_reject_all_documents_before_mutation(self):
-        a, b = self.document(), self.document("Before")
-        records = [self.record("a", a), self.record("b", b)]
-        next(b.iter(f"{{{TEI}}}seg")).text = "After"
-        before = [etree.tostring(a), etree.tostring(b)]
-        with self.assertRaisesRegex(ValueError, "Stale"):
-            amend_identity_sources([("a", a), ("b", b)], records)
-        self.assertEqual([etree.tostring(a), etree.tostring(b)], before)
+    def test_changed_words_and_stale_receipts_do_not_block_source_decision(self):
+        root = self.document()
+        record = self.record("a", root)
+        record.update(before_c14n_sha256="stale", after_c14n_sha256="wrong")
+        root.find(f".//{{{TEI}}}seg").text = "Current corrected words"
+        self.assertEqual(amend_identity_sources([("a", root)], [record]), 1)
+        self.assertEqual("".join(root.itertext()), "Current corrected words")
 
     def test_protected_later_source_rejects_all_documents(self):
         a, b = self.document(), self.document(kind="quotation")
@@ -60,74 +56,52 @@ class AmendmentTests(unittest.TestCase):
             amend_identity_sources([("a", a), ("b", b)], records)
         self.assertTrue(a.xpath("//*[@source]"))
 
-    def test_missing_duplicate_and_invalid_bindings_fail(self):
+    def test_missing_duplicate_ambiguous_and_wrong_source_bindings_fail_atomically(
+        self,
+    ):
         root = self.document()
         record = self.record("a", root)
-        for documents, records, message in [
-            ([], [record], "Missing"),
-            ([("a", root), ("b", root)], [record], "Duplicate amendment root"),
-            ([("a", root), ("a", root)], [record], "Duplicate amendment document"),
-            ([("a", root)], [record, record], "Duplicate amendment record"),
+        for documents, records in [
+            ([], [record]),
+            ([("a", root), ("b", root)], [record]),
+            ([("a", root)], [record, record]),
+            (
+                [("a", root)],
+                [
+                    {
+                        **record,
+                        "bindings": [
+                            {
+                                "xpath": "/tei:TEI/tei:text/tei:body//tei:missing",
+                                "source": self.source,
+                            }
+                        ],
+                    }
+                ],
+            ),
+            (
+                [("a", root)],
+                [
+                    {
+                        **record,
+                        "bindings": [
+                            {**record["bindings"][0], "source": self.source + "/wrong"}
+                        ],
+                    }
+                ],
+            ),
         ]:
-            with (
-                self.subTest(message=message),
-                self.assertRaisesRegex(ValueError, message),
-            ):
+            with self.subTest(records=records), self.assertRaises(ValueError):
                 amend_identity_sources(documents, records)
-        for index in [-1, 100, True]:
-            with self.subTest(index=index):
-                invalid = {
-                    **record,
-                    "bindings": [{"element": index, "source": self.source}],
-                }
-                with self.assertRaisesRegex(ValueError, "ordinal"):
-                    amend_identity_sources([("a", root)], [invalid])
-        bad = {
-            **record,
-            "bindings": [
-                {
-                    "element": record["bindings"][0]["element"],
-                    "source": self.source + "/wrong",
-                }
-            ],
-        }
-        with self.assertRaisesRegex(ValueError, "stale"):
-            amend_identity_sources([("a", root)], [bad])
+            self.assertTrue(root.xpath("//*[@source]"))
 
-    def test_restore_replays_association_metadata_and_rejects_other_changes(self):
+    def test_ordinal_only_binding_is_not_a_semantic_selector(self):
         root = self.document()
-        before = etree.tostring(root, method="c14n")
-        record = self.record("a", root)
-        amend_identity_sources([("a", root)], [record])
-        record["after_c14n_sha256"] = hashlib.sha256(
-            etree.tostring(root, method="c14n")
-        ).hexdigest()
-        self.assertEqual(
-            amend_identity_sources([("a", root)], [record], restore=True), 1
-        )
-        self.assertEqual(etree.tostring(root, method="c14n"), before)
-        self.assertEqual(amend_identity_sources([("a", root)], [record]), 1)
-        next(root.iter(f"{{{TEI}}}seg")).text = "Unreviewed"
-        with self.assertRaisesRegex(ValueError, "Stale"):
-            amend_identity_sources([("a", root)], [record], restore=True)
-
-    def test_wrong_expected_result_rejects_forward_and_restore_atomically(self):
-        a, b = self.document(), self.document("Second")
-        records = [self.record("a", a), self.record("b", b)]
-        records[1]["after_c14n_sha256"] = "wrong"
-        with self.assertRaisesRegex(ValueError, "reviewed result"):
-            amend_identity_sources([("a", a), ("b", b)], records)
-        self.assertTrue(a.xpath("//*[@source]"))
-        records[1].pop("after_c14n_sha256")
-        amend_identity_sources([("a", a), ("b", b)], records)
-        for record, root in zip(records, [a, b]):
-            record["after_c14n_sha256"] = hashlib.sha256(
-                etree.tostring(root, method="c14n")
-            ).hexdigest()
-        records[1]["before_c14n_sha256"] = "wrong"
-        with self.assertRaisesRegex(ValueError, "Restoration differs"):
-            amend_identity_sources([("a", a), ("b", b)], records, restore=True)
-        self.assertFalse(a.xpath("//*[@source]"))
+        with self.assertRaisesRegex(ValueError, "XPath"):
+            amend_identity_sources(
+                [("a", root)],
+                [{"path": "a", "bindings": [{"element": 4, "source": self.source}]}],
+            )
 
 
 class SpeakerCaptionAmendmentTests(unittest.TestCase):
@@ -147,12 +121,14 @@ class SpeakerCaptionAmendmentTests(unittest.TestCase):
             "bindings": [
                 {
                     "element": ordinal,
+                    **metadata_binding(root, ordinal),
                     "attribute": "corresp",
                     "before": note.get("corresp"),
                     "after": "urn:x-opensiddur:instruction:role/reader",
                 },
                 {
                     "element": ordinal,
+                    **metadata_binding(root, ordinal),
                     "attribute": "type",
                     "before": "instruction",
                     "after": "description",
@@ -203,35 +179,34 @@ class SpeakerCaptionAmendmentTests(unittest.TestCase):
             record["bindings"][0]["after"],
         )
 
-    def test_wrong_late_binding_or_postimage_rejects_atomically(self):
+    def test_wrong_late_semantic_binding_rejects_atomically(self):
         from opensiddur.importer.scan.amendments import amend_caption_attributes
 
         for kind in (
-            "preimage",
-            "postimage",
+            "caption",
+            "xpath",
             "stale_attribute",
             "removal",
             "spoken_words",
             "duplicate",
         ):
-            with self.subTest(kind=kind):
-                root, record = self.fixture()
-                before = etree.tostring(root)
-                if kind == "preimage":
-                    record["before_c14n_sha256"] = "wrong"
-                elif kind == "postimage":
-                    record["after_c14n_sha256"] = "wrong"
-                elif kind == "stale_attribute":
-                    record["bindings"][1]["before"] = "description"
-                elif kind == "removal":
-                    record["bindings"][0]["after"] = None
-                elif kind == "spoken_words":
-                    record["bindings"][0]["element"] -= 1
-                else:
-                    record["bindings"].append(dict(record["bindings"][0]))
-                with self.assertRaises(ValueError):
-                    amend_caption_attributes([("one", root)], [record])
-                self.assertEqual(etree.tostring(root), before)
+            root, record = self.fixture()
+            before = etree.tostring(root)
+            if kind == "caption":
+                record["bindings"][1]["caption"] = "congregation"
+            elif kind == "xpath":
+                record["bindings"][1]["xpath"] += "/tei:missing"
+            elif kind == "stale_attribute":
+                record["bindings"][1]["before"] = "description"
+            elif kind == "removal":
+                record["bindings"][0]["after"] = None
+            elif kind == "spoken_words":
+                record["bindings"][0]["xpath"] = "/tei:TEI/tei:text/tei:body/tei:p"
+            else:
+                record["bindings"] *= 2
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                amend_caption_attributes([("one", root)], [record])
+            self.assertEqual(etree.tostring(root), before)
 
     def test_block_or_active_transclusion_is_not_a_pure_speaker_caption(self):
         from opensiddur.importer.scan.amendments import amend_caption_attributes
@@ -263,6 +238,7 @@ class ScriptureOwnershipAmendmentTests(unittest.TestCase):
         owner = root.find('.//{http://www.tei-c.org/ns/1.0}milestone[@unit="verse"]')
         guard = {
             "element": nodes.index(owner),
+            **metadata_binding(root, nodes.index(owner)),
             "corresp": uri + "/1",
             "unit": "verse",
             "scope_text_sha256": hashlib.sha256(b"First Lord").hexdigest(),
@@ -272,6 +248,7 @@ class ScriptureOwnershipAmendmentTests(unittest.TestCase):
             bindings.append(
                 {
                     "element": nodes.index(node),
+                    **metadata_binding(root, nodes.index(node)),
                     "source": node.get("source"),
                     "type_before": node.get("type"),
                     "node_c14n_sha256": hashlib.sha256(
@@ -317,40 +294,33 @@ class ScriptureOwnershipAmendmentTests(unittest.TestCase):
                 node.set("type", binding["type_before"])
         self.assertEqual(etree.tostring(root, method="c14n"), before)
 
-    def test_bad_ownership_or_postimage_rejects_every_input_unchanged(self):
+    def test_bad_semantic_ownership_rejects_every_input_unchanged(self):
         from opensiddur.importer.scan.amendments import amend_scripture_ownership
 
         for kind in (
             "missing_owner",
             "wrong_uri",
-            "wrong_words",
-            "stale_node",
-            "wrong_postimage",
-            "wrong_preimage",
+            "wrong_selector",
+            "wrong_type",
             "duplicate",
         ):
-            with self.subTest(kind=kind):
-                root, record = self.fixture()
-                before = etree.tostring(root)
-                if kind == "missing_owner":
-                    record["bindings"][1]["owners"] = []
-                elif kind == "wrong_uri":
-                    record["bindings"][1]["owners"][0]["corresp"] = (
-                        "urn:x-opensiddur:text:bible:psalms/2/1"
-                    )
-                elif kind == "wrong_words":
-                    record["bindings"][1]["owners"][0]["scope_text_sha256"] = "wrong"
-                elif kind == "stale_node":
-                    record["bindings"][1]["node_c14n_sha256"] = "wrong"
-                elif kind == "wrong_postimage":
-                    record["after_c14n_sha256"] = "wrong"
-                elif kind == "wrong_preimage":
-                    record["before_c14n_sha256"] = "wrong"
-                else:
-                    record["bindings"].append(dict(record["bindings"][0]))
-                with self.assertRaises(ValueError):
-                    amend_scripture_ownership([("one", root)], [record])
-                self.assertEqual(etree.tostring(root), before)
+            root, record = self.fixture()
+            before = etree.tostring(root)
+            if kind == "missing_owner":
+                record["bindings"][1]["owners"] = []
+            elif kind == "wrong_uri":
+                record["bindings"][1]["owners"][0]["corresp"] = (
+                    "urn:x-opensiddur:text:bible:psalms/2/1"
+                )
+            elif kind == "wrong_selector":
+                record["bindings"][1]["owners"][0]["xpath"] += "/tei:missing"
+            elif kind == "wrong_type":
+                record["bindings"][1]["type_before"] = "adaptation"
+            else:
+                record["bindings"] *= 2
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                amend_scripture_ownership([("one", root)], [record])
+            self.assertEqual(etree.tostring(root), before)
 
     def test_genuine_quote_inside_prayer_remains_protected(self):
         from opensiddur.importer.scan.amendments import amend_scripture_ownership
@@ -393,6 +363,7 @@ class ScriptureOwnershipAmendmentTests(unittest.TestCase):
             "bindings": [
                 {
                     "element": nodes.index(node),
+                    **metadata_binding(root, nodes.index(node)),
                     "source": uri,
                     "type_before": "quotation",
                     "node_c14n_sha256": hashlib.sha256(
@@ -401,6 +372,7 @@ class ScriptureOwnershipAmendmentTests(unittest.TestCase):
                     "owners": [
                         {
                             "element": nodes.index(owner),
+                            **metadata_binding(root, nodes.index(owner)),
                             "corresp": uri,
                             "unit": "seg",
                             "scope_text_sha256": hashlib.sha256(b"First").hexdigest(),

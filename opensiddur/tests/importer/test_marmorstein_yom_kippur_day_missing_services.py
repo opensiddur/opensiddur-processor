@@ -55,6 +55,8 @@ class TestAbsentServices(unittest.TestCase):
                 for part in span["parts"]:
                     part["witnesses"] = ["he"]
         (batch / "encoding_recipe.json").write_text(json.dumps(data))
+        if not (batch / "resolved.json").exists():
+            (batch / "resolved.json").write_text(json.dumps(data))
         return source, projects
 
     def run_stage(self, source, projects):
@@ -238,7 +240,7 @@ class TestAbsentServices(unittest.TestCase):
                         part["witnesses"] = ["he"]
             before = {p: p.read_bytes() for p in projects.rglob("*.xml")}
             with (
-                patch.object(continuation, "approved_recipe", return_value=data),
+                patch.object(continuation, "current_recipe", return_value=data),
                 self.assertRaisesRegex(ValueError, "counterpart-aware"),
             ):
                 continuation.main(

@@ -16,7 +16,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, PROJECTS, ROOT_URN
 from .continuation import (
-    approved_recipe,
+    current_recipe,
     rendered_sources,
     validate_amended_batch_isolation,
     validate_batch_isolation,
@@ -150,7 +150,7 @@ def preserve_approved_selichot(root, lang, source_root, project_directory):
     ):
         return root
     append_to_continuation(existing, lang)
-    approved_recipe(Path(source_root) / BOOK / BATCH)
+    current_recipe(Path(source_root) / BOOK / BATCH)
     provider = directory / (SERVICE_STEM + ".xml")
     if not provider.is_file():
         raise ValueError("Reviewed Musaf Selichot provider is missing")
@@ -220,7 +220,7 @@ def main(argv=None):
     parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
     args = parser.parse_args(argv)
     batch = args.source_root / BOOK / BATCH
-    recipe = approved_recipe(batch)
+    recipe = current_recipe(batch)
     if recipe.get("canonical_wrappers") or recipe.get("canonical_verse_projections"):
         raise ValueError(
             "Musaf Selichot does not implicitly amend earlier canonical providers"

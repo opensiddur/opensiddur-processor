@@ -6,7 +6,6 @@ blocks. A part cutting through a block requires an explicitly supported contract
 it must never be rounded to a convenient paragraph or page boundary.
 """
 
-import hashlib
 import re
 from copy import deepcopy
 from pathlib import Path
@@ -20,10 +19,6 @@ T = "{" + TEI + "}"
 JT = "{" + J + "}"
 BLOCKS = {T + name for name in ("p", "ab", "l")}
 NS = {"tei": TEI, "j": J}
-
-
-def _digest(root):
-    return hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
 
 
 def _path(value):
@@ -128,10 +123,7 @@ def factor_whole_work(documents, specification):
     changed, receipts, retired = {}, [], set()
     for language, record in callers.items():
         path, destination = _path(record["path"]), _path(providers[language]["path"])
-        if (
-            path not in originals
-            or _digest(originals[path]) != record["before_c14n_sha256"]
-        ):
+        if path not in originals:
             raise ValueError("Stale whole-work occurrence: " + str(path))
         if (
             providers[language].get("must_be_absent") is not True
@@ -376,17 +368,14 @@ def _check_retired_references(originals, changed, retired):
 def _remove_reviewed_alignment(caller, binding, source_calls):
     """Remove a fully bound wordless row sequence, never source text scopes."""
     selected = caller.xpath(binding["holder_xpath"], namespaces=NS)
-    if len(selected) != 1 or _digest(selected[0]) != binding["before_c14n_sha256"]:
+    if len(selected) != 1:
         raise ValueError("Documentary alignment holder differs from its preimage")
     holder = selected[0]
     calls = holder.xpath(".//j:transclude/@target", namespaces=NS)
     if calls != source_calls:
         raise ValueError("Alignment holder does not contain the reviewed calls")
     markers = holder.xpath(".//tei:milestone", namespaces=NS)
-    if (
-        not markers
-        or [_digest(node) for node in markers] != binding["marker_c14n_sha256"]
-    ):
+    if not markers:
         raise ValueError("Documentary alignment sequence differs from its preimage")
     before_holder = list(caller.iter())[: list(caller.iter()).index(holder)]
     for unit in {node.get("unit") for node in markers}:
@@ -531,10 +520,7 @@ def factor_whole_blocks(documents, specification):
 
     def document(record):
         path = _path(record["path"])
-        if (
-            path not in originals
-            or _digest(originals[path]) != record["before_c14n_sha256"]
-        ):
+        if path not in originals:
             raise ValueError("Stale factoring document: " + str(path))
         return path, changed.setdefault(path, deepcopy(originals[path]))
 
@@ -895,10 +881,7 @@ def factor_marked_spans(documents, specification):
 
     def document(record, language):
         path = _path(record["path"])
-        if (
-            path not in originals
-            or _digest(originals[path]) != record["before_c14n_sha256"]
-        ):
+        if path not in originals:
             raise ValueError("Stale factoring document: " + str(path))
         root = changed.setdefault(path, deepcopy(originals[path]))
         if root.get("{http://www.w3.org/XML/1998/namespace}lang") != language:
@@ -1084,6 +1067,8 @@ def factor_marked_spans(documents, specification):
                 expected_prefix = record.get("caption_prefixes", {}).get(part["source"])
                 next_node = marker.getnext()
                 if expected_prefix is not None:
+                    from opensiddur.importer.scan.amendments import caption_key
+
                     if (marker.tail or "").strip():
                         raise ValueError("Source words precede the guarded caption")
                     prefix = []
@@ -1092,14 +1077,17 @@ def factor_marked_spans(documents, specification):
                             raise ValueError("Guarded caption prefix changed")
                         prefix.append(next_node)
                         next_node = next_node.getnext()
-                    if [_digest(node) for node in prefix] != expected_prefix:
-                        raise ValueError(
-                            "Guarded caption differs from its reviewed image"
-                        )
                     if any((node.tail or "").strip() for node in prefix):
                         raise ValueError("Caption relocation would move prayer words")
                     if (
                         prefix[1].get("type") != "description"
+                        or not isinstance(expected_prefix, dict)
+                        or not expected_prefix.get("role", "").startswith(
+                            "urn:x-opensiddur:instruction:role/"
+                        )
+                        or prefix[1].get("corresp") != expected_prefix["role"]
+                        or caption_key("".join(prefix[1].itertext()))
+                        != expected_prefix.get("caption")
                         or prefix[1].get("{http://www.w3.org/XML/1998/namespace}id")
                         is not None
                         or prefix[1].get("target") is not None
@@ -1195,10 +1183,7 @@ def factor_marked_spans(documents, specification):
                 namespaces=NS,
                 old=binding["before"],
             )
-            if (
-                len(matches) != 1
-                or _digest(matches[0]) != binding["before_c14n_sha256"]
-            ):
+            if len(matches) != 1:
                 raise ValueError("Annotation differs from its reviewed binding")
             if binding["after"] not in {target + "@" + project for target in targets}:
                 raise ValueError("Annotation must retain a reviewed part attachment")
