@@ -1,0 +1,130 @@
+"""Render an external range inside an authored caller block.
+
+Unlike text-only inclusion, this projection keeps Names, choices, page markers,
+anchors, conditions, annotations and provenance. Only source block layout yields
+to the caller's existing paragraph or line.
+"""
+
+import unicodedata
+
+from .constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS
+from .urn import split_project, split_range
+
+T = "{" + TEI_NS + "}"
+J = "{" + JLPTEI_NAMESPACE + "}"
+P = "{" + PROCESSING_NAMESPACE + "}"
+LAYOUT = P + "layout"
+ALIGNMENT_TARGET = P + "alignment-target"
+CALLER_BLOCKS = {T + name for name in ("l", "p", "ab")}
+SOURCE_BLOCKS = CALLER_BLOCKS | {T + name for name in ("body", "div", "lg")}
+BOOKKEEPING = {T + name for name in ("anchor", "milestone", "note", "pb")} | {
+    J + name for name in ("conditional", "endConditional", "declare", "endDeclare")
+}
+NONRECITATION = BOOKKEEPING | {T + "fs", T + "standOff"}
+UNSUPPORTED = {T + name for name in ("head", "list", "table", "figure")} | {
+    P + "parallel"
+}
+CANONICAL_TEXT = tuple(
+    "urn:x-opensiddur:text:" + namespace + ":"
+    for namespace in ("prayer", "poem", "bible")
+)
+
+
+def requested(element):
+    return element.get("layout") == "caller" or element.get(LAYOUT) == "caller"
+
+
+def validate_call(element):
+    """Require a single canonically named call in a wordless authored block."""
+    if not requested(element):
+        return
+    parent = element.getparent()
+    target = element.get("target", "")
+    bare, _ = split_project(target)
+    if (
+        parent is None
+        or parent.tag not in CALLER_BLOCKS
+        or element.get("type") == "inline"
+        or element.get("targetEnd")
+        or not target.startswith(CANONICAL_TEXT)
+        or "#" in target
+        or split_range(bare) is not None
+        or (parent.text or "").strip()
+        or any((child.tail or "").strip() for child in parent)
+        or any(
+            child is not element and child.tag not in BOOKKEEPING for child in parent
+        )
+    ):
+        raise ValueError(
+            "Caller layout requires one external canonical call in a wordless p, ab or l"
+        )
+
+
+def alignment_target(element, open_ancestors=()):
+    """The shared text key for the whole authored row, including its lead-ins."""
+    block = element
+    if element.tag in {T + "lg", T + "div"}:
+        if len(element) != 1 or element[0].tag not in CALLER_BLOCKS:
+            return None
+        block = element[0]
+    elif element.tag in CALLER_BLOCKS:
+        parent = element.getparent()
+        if (
+            parent is not None
+            and parent in open_ancestors
+            and parent.tag in {T + "lg", T + "div"}
+            and len(parent) == 1
+        ):
+            return None  # The one-block wrapper owns the row boundary.
+    else:
+        return None
+    calls = [
+        child for child in block if child.tag == J + "transclude" and requested(child)
+    ]
+    if len(calls) != 1:
+        return None
+    validate_call(calls[0])
+    return split_project(calls[0].get("target"))[0]
+
+
+def project(compiled):
+    """Make compiled source block carriers transparent to display layout."""
+    previous, boundary = "", False
+
+    def field(node, name):
+        nonlocal previous, boundary
+        value = getattr(node, name)
+        if not value:
+            return
+        if (
+            boundary
+            and previous
+            and not previous.isspace()
+            and previous not in "־\u2060\ufeff\u00ad"
+            and not value[0].isspace()
+            and value[0] not in ",.;:!?)]}׃־\u2060\ufeff"
+            and not unicodedata.category(value[0]).startswith("M")
+        ):
+            setattr(node, name, " " + value)
+        previous, boundary = value[-1], False
+
+    def walk(node):
+        nonlocal boundary
+        if node.tag in NONRECITATION or node.get(P + "local-instruction") == "true":
+            return
+        if node.tag in UNSUPPORTED:
+            raise ValueError(
+                "Caller layout cannot flatten a heading, list, table or parallel block"
+            )
+        block = node.tag in SOURCE_BLOCKS
+        if block:
+            node.tag = T + "seg"
+            boundary = True
+        field(node, "text")
+        for child in node:
+            walk(child)
+            field(child, "tail")
+        if block:
+            boundary = True
+
+    walk(compiled)
