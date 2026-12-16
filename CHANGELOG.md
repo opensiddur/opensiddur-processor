@@ -200,6 +200,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two texts with one URN, so the day-one build failed. The Yehi ratzon's two spellings of
   קדמוניות are wordings of the one text, its home's the default. The expanded maḥzor labels the
   cantor and congregation in both languages.
+- **Shared texts printed in the Heidenheim–Marmorstein volumes have `prayer:` names (#451).**
+  The Kohanim Yehi ratzon is `prayer:birkat_kohanim/yehi_ratzon`; the Shacharit Barukh shem and
+  Shema yisrael are printings of `prayer:shema/…`; the verses on entering the synagogue and
+  before prayer are `prayer:entering_synagogue` and `prayer:verses_before_prayer`, on both days.
+  Each printing declares its own wording where the printings differ. A printing that prints the
+  whole of a text transcludes it once, so its Hebrew and English pair verse by verse, and a page
+  it turns inside a verse is that printing's page break in the text's home.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where

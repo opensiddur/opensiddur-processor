@@ -451,6 +451,9 @@ def canonical_text(readings, lang, target, settings, target_end=None):
                 fragment["scan"] != segments[0]["fragments"][0]["scan"]
                 and fragment.get("page_start", True)
                 and host.get("canonical_home", {}).get("context") != "literal"
+                # An in-place host's page turns are its printing's breaks in the
+                # home, named by its section: another printing's caller skips them.
+                and not host.get("in_place")
             ):
                 raise ValueError("Canonical range crosses a printed source page")
             text = fragment["text"]
@@ -579,6 +582,8 @@ def validate_occurrences(readings):
                 if (
                     (
                         len(fragments) != 1
+                        # An in-place printing's page turns are breaks in the home.
+                        and not unit.get("in_place")
                         and not any(
                             v["caller"] == unit["stem"]
                             and v["lang"] == lang

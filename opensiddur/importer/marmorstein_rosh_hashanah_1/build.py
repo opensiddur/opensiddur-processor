@@ -37,6 +37,7 @@ from opensiddur.importer.heidenheim_1965.units import (
     placed_content,
     printed_wording,
     printing_pages,
+    printing_turns,
     rubric_source_pages,
     rubric_words,
     source_page_break,
@@ -146,7 +147,8 @@ def placed_printing(unit, readings, lang):
         n.tag == f"{{{TEI}}}pb" for node in nodes for n in node.iter()
     ):
         return None, nodes
-    return printing_pages(nodes, unit["stem"])
+    pages, rest = printing_pages(nodes, unit["stem"])
+    return printing_turns(pages, context, lang, IDENTIFIER), rest
 
 
 def placed_reuse(unit, lang):
@@ -168,7 +170,16 @@ def reuse_selection(unit, readings, lang):
     The reprint's words must be the home's, with those readings.
     """
     target = placed_reuse(unit, lang)
-    homes = [u for u in readings["units"] if u.get("urn") == target and u is not unit]
+    # The home is the printing with a module of its own under that URN: not a
+    # reprint, and not a printing published under a context of its own.
+    homes = [
+        u
+        for u in readings["units"]
+        if u.get("urn") == target
+        and u is not unit
+        and not u.get("reuse")
+        and not u.get("publication_context")
+    ]
     if len(homes) != 1:
         raise ValueError(f"{unit['stem']}: a reprint needs one home for {target}")
     home = homes[0]
