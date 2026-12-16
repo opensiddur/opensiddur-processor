@@ -1220,6 +1220,13 @@ Do not repair reflow with page-specific breaks or by changing source words.
   block is not automatically a paragraph: check continuations that split a phrase
   and visible paragraph gaps within a single block. Keep reference and performance
   boundaries independent of those paragraphs.
+- In a verse composition, register an authored stanza or response only after
+  checking its full extent in each witness. A stanza can span several printed
+  rows; a part inside it needs evidence from the composition or the performed
+  call and response, not simply from a column break. When coalescing an old
+  layout marker, keep its following text, scan transition, and any conditions;
+  check for incoming references to the retired marker. Keep printed speaker
+  captions local to the occurrence and verify every affected span in parallel.
 - Bind an abbreviated repeat cue after the complete phrase it follows. A source
   part boundary inside that phrase must not move the cue between its words.
   Expand only evidenced repetitions in reusable compositions, using actual source

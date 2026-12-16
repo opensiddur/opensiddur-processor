@@ -10,8 +10,10 @@ from opensiddur.importer.heidenheim_1965.factoring import (
     JT,
     NS,
     T,
+    _bind_authored_groups,
     _composition_signature,
     _mapped_events,
+    _name_reviewed_source_markers,
     factor_complete_container,
 )
 
@@ -21,6 +23,53 @@ CALLER = "urn:x-opensiddur:text:siddur:documentary_example"
 
 
 class CompleteContainerTests(unittest.TestCase):
+    def test_reviewed_stanza_keeps_line_and_each_exact_response(self):
+        root = etree.Element(T + "TEI")
+        poem = etree.SubElement(root, T + "lg", corresp=WORK)
+        stanza = etree.SubElement(poem, T + "l")
+        first = etree.SubElement(
+            stanza, T + "milestone", unit="prayer-part", corresp=SOURCE + "/cue"
+        )
+        first.tail = "Call "
+        second = etree.SubElement(
+            stanza, T + "milestone", unit="prayer-part", corresp=SOURCE + "/reply"
+        )
+        second.tail = "response"
+        stanza_id = WORK + "/opening"
+        rule = {
+            "block": {"xpath": "/tei:TEI/tei:lg/tei:l"},
+            "target": stanza_id,
+            "parts": [
+                {"source": SOURCE + "/cue", "target": stanza_id + "/call"},
+                {"source": SOURCE + "/reply", "target": stanza_id + "/response"},
+            ],
+        }
+        retired = set()
+        _bind_authored_groups(root, poem, WORK, [rule], retired)
+        self.assertEqual(retired, {SOURCE + "/cue", SOURCE + "/reply"})
+        self.assertEqual(poem[0].get("corresp"), stanza_id)
+        self.assertIs(poem[1], stanza)
+        self.assertEqual("".join(stanza.itertext()), "Call response")
+        self.assertEqual((first.tail, second.tail), ("Call ", "response"))
+        self.assertEqual(stanza[-1].get("unit"), "prayer-part")
+        self.assertEqual(poem[-1].get("unit"), "stanza")
+
+    def test_retiring_reviewed_layout_marker_keeps_word_tail(self):
+        poem = etree.Element(T + "lg", corresp=WORK)
+        line = etree.SubElement(poem, T + "l")
+        line.text = "Keep "
+        seam = etree.SubElement(
+            line, T + "milestone", unit="prayer-part", corresp=SOURCE + "/layout"
+        )
+        seam.tail = "this continuation."
+        retired = set()
+        _name_reviewed_source_markers(
+            poem, WORK, [{"source": SOURCE + "/layout", "target": None}], retired
+        )
+        self.assertEqual(retired, {SOURCE + "/layout"})
+        self.assertEqual(line.text, "Keep this continuation.")
+        self.assertEqual(len(line), 0)
+
     def fixture(self):
         def document(body, identity):
             return etree.fromstring(

@@ -665,6 +665,119 @@ def _plain_composition(root, *, allowed_anchors=()):
         raise ValueError("Complete-container controls require explicit ownership")
 
 
+def _bind_authored_groups(root, selected, work, groups, retired):
+    """Name real stanza/part scopes before replacing the independent printed rows."""
+    original_order = list(selected.iter())
+    original_blocks = [node for node in original_order if node.tag in BLOCKS]
+    if not groups or len(groups) != len(original_blocks):
+        raise ValueError("Authored groups must cover the complete source in order")
+    selectors = SourceSelectors(root)
+    seen = set()
+    for rule, block in zip(groups, original_blocks, strict=True):
+        if selectors.select(rule["block"]) is not block:
+            raise ValueError("Authored stanza differs from its reviewed block")
+        stanza = rule["target"]
+        _identity(stanza)
+        if (
+            not stanza.startswith(work + "/")
+            or stanza in seen
+            or selected.xpath(".//*[@corresp=$id]", id=stanza)
+            or block.xpath(".//tei:milestone[@unit='stanza']", namespaces=NS)
+        ):
+            raise ValueError("Authored stanza has a competing or invalid extent")
+        seen.add(stanza)
+        parts = rule["parts"]
+        markers = block.xpath(
+            "./tei:milestone[@unit='prayer-part'][@corresp]", namespaces=NS
+        )
+        closers = block.xpath(
+            "./tei:milestone[@unit='prayer-part'][not(@corresp)]", namespaces=NS
+        )
+        if (
+            len(parts) < 2
+            or [marker.get("corresp") for marker in markers]
+            != [part["source"] for part in parts]
+            or (
+                closers
+                and (
+                    closers != [block[-1]]
+                    or dict(closers[0].attrib) != {"unit": "prayer-part"}
+                    or len(closers[0])
+                    or (closers[0].text or "").strip()
+                    or (closers[0].tail or "").strip()
+                )
+            )
+            or (block.text or "").strip()
+            or block[0] is not markers[0]
+        ):
+            raise ValueError("Authored parts do not identify the original exact spans")
+        for part, marker in zip(parts, markers, strict=True):
+            target = part["target"]
+            _identity(part["source"], namespaces=("siddur",))
+            _identity(target)
+            if (
+                dict(marker.attrib)
+                != {"unit": "prayer-part", "corresp": part["source"]}
+                or not target.startswith(stanza + "/")
+                or target in seen
+                or selected.xpath(".//*[@corresp=$id]", id=target)
+            ):
+                raise ValueError("Authored part has a competing or invalid extent")
+            seen.add(target)
+            retired.add(part["source"])
+            marker.set("corresp", target)
+        begin = etree.Element(T + "milestone", unit="stanza", corresp=stanza)
+        block.addprevious(begin)
+        block.addnext(etree.Element(T + "milestone", unit="stanza"))
+        if not closers:
+            etree.SubElement(block, T + "milestone", unit="prayer-part")
+
+
+def _name_reviewed_source_markers(selected, work, records, retired):
+    """Reuse reviewed source bounds without deriving identity from a display row."""
+    before = _composition_signature(list(_xml_events(selected)))
+    bound, targets = set(), set()
+    for binding in records:
+        old, target = binding["source"], binding["target"]
+        _identity(old, namespaces=("siddur",))
+        markers = selected.xpath(
+            ".//tei:milestone[@corresp=$identity]", namespaces=NS, identity=old
+        )
+        if (
+            len(markers) != 1
+            or markers[0] in bound
+            or markers[0].get("unit") not in {"stanza", "prayer-part"}
+            or dict(markers[0].attrib)
+            != {"unit": markers[0].get("unit"), "corresp": old}
+            or len(markers[0])
+            or (markers[0].text or "").strip()
+        ):
+            raise ValueError(
+                "Reviewed composition marker differs from its source bounds"
+            )
+        marker = markers[0]
+        bound.add(marker)
+        retired.add(old)
+        if target is None:
+            if marker.get("unit") != "prayer-part":
+                raise ValueError("Only an internal part marker may be removed")
+            _drop(marker)
+        else:
+            _identity(target)
+            if (
+                not target.startswith(work + "/")
+                or target in targets
+                or selected.xpath(".//*[@corresp=$identity]", identity=target)
+            ):
+                raise ValueError(
+                    "Reviewed composition name would compete with another scope"
+                )
+            targets.add(target)
+            marker.set("corresp", target)
+    if _composition_signature(list(_xml_events(selected))) != before:
+        raise ValueError("Naming reviewed source markers changes the composition")
+
+
 def factor_complete_container(documents, specification):
     """Keep one rich canonical work and replace complete documentary units.
 
@@ -751,7 +864,7 @@ def factor_complete_container(documents, specification):
             or (body[0].text or "").strip()
             or (body[0].tail or "").strip()
             or (selected.tail or "").strip()
-            or selected.tag != T + "div"
+            or selected.tag not in ({T + "div", T + "lg"} if existing else {T + "div"})
             or selected.get("corresp") != work
             or len(source.find(T + "text")) != 1
             or set(body[0].attrib) - {"corresp", "facs"}
@@ -762,7 +875,7 @@ def factor_complete_container(documents, specification):
             node is not selected
             and selected not in node.iterancestors()
             and (
-                node.tag not in {T + "body", T + "div", T + "pb"}
+                node.tag not in {T + "body", T + "div", T + "lg", T + "pb"}
                 or (node.text or "").strip()
                 or (node.tail or "").strip()
                 or (node is not body[0] and node.get("corresp"))
@@ -772,6 +885,20 @@ def factor_complete_container(documents, specification):
             raise ValueError(
                 "Existing provider contains unbound material outside the work"
             )
+        reviewed_names = binding.get("reviewed_marker_names")
+        if reviewed_names is not None:
+            if not existing or "authored_groups" in binding:
+                raise ValueError(
+                    "Reviewed source names require one existing composition"
+                )
+            _name_reviewed_source_markers(selected, work, reviewed_names, retired)
+        groups = binding.get("authored_groups")
+        if groups is not None:
+            if not existing:
+                raise ValueError(
+                    "Authored group assignment requires an existing complete source"
+                )
+            _bind_authored_groups(source, selected, work, groups, retired)
         retained_verses = {}
         for node in selected.iter():
             if node.get("source") and any(
