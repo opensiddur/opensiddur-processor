@@ -541,6 +541,10 @@ def _scripture_intervals(body):
                     and (
                         other.get("unit") == unit
                         or (unit == "verse" and other.get("unit") == "chapter")
+                        or (
+                            unit in {"half-verse", "verse-part"}
+                            and other.get("unit") in {"chapter", "verse"}
+                        )
                     )
                 ),
                 None,
@@ -567,9 +571,25 @@ def amend_scripture_ownership(documents, records):
     ):
         raise ValueError("Duplicate Scripture amendment document")
     t = "{http://www.tei-c.org/ns/1.0}"
+    from opensiddur.common.subverse import VERSE_PARTS
+
     bible = re.compile(
-        r"urn:x-opensiddur:text:bible:[a-z][a-z0-9_]*(?:/[1-9][0-9]*){1,2}"
+        r"urn:x-opensiddur:text:bible:([a-z][a-z0-9_]*)/([1-9][0-9]*)"
+        r"(?:/([1-9][0-9]*)(?:/([a-z][a-z0-9_]*))?)?"
     )
+
+    def bible_unit(value):
+        match = bible.fullmatch(value) if isinstance(value, str) else None
+        if not match:
+            return None
+        book, chapter, verse, part = match.groups()
+        if part is None:
+            return "verse" if verse else "chapter"
+        if part in {"a", "b"}:
+            return "half-verse"
+        if part in dict(VERSE_PARTS.get((book, int(chapter), int(verse)), ())):
+            return "verse-part"
+        return None
 
     def unsafe_context(node):
         return any(
@@ -611,8 +631,7 @@ def amend_scripture_ownership(documents, records):
             if (
                 node.tag not in {t + "milestone", t + "seg"}
                 or body not in node.iterancestors()
-                or not isinstance(source, str)
-                or not bible.fullmatch(source)
+                or not bible_unit(source)
                 or node.get("source") != source
                 or node.get("type") != binding["type_before"]
                 or node.get("type") not in {None, "quotation"}
@@ -640,14 +659,25 @@ def amend_scripture_ownership(documents, records):
                     body not in owner.iterancestors()
                     or unsafe_context(owner)
                     or owner.get("corresp") != uri
-                    or not isinstance(uri, str)
-                    or not bible.fullmatch(uri)
+                    or not bible_unit(uri)
                     or (owner.get("unit") or etree.QName(owner).localname)
                     != guard["unit"]
+                    or (
+                        bible_unit(uri) in {"half-verse", "verse-part"}
+                        and (
+                            owner.tag != t + "milestone"
+                            or guard["unit"] != bible_unit(uri)
+                        )
+                    )
                     or not (
                         source == uri
-                        or source.startswith(uri + "/")
-                        or uri.startswith(source + "/")
+                        or (
+                            bible_unit(source) in {"chapter", "verse"}
+                            and (
+                                source.startswith(uri + "/")
+                                or uri.startswith(source + "/")
+                            )
+                        )
                     )
                 ):
                     raise ValueError("Scripture owner differs from reviewed reference")

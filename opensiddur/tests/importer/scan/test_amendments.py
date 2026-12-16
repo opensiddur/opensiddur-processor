@@ -294,6 +294,51 @@ class ScriptureOwnershipAmendmentTests(unittest.TestCase):
                 node.set("type", binding["type_before"])
         self.assertEqual(etree.tostring(root, method="c14n"), before)
 
+    def test_exact_subverse_scope_cannot_cross_a_verse_endpoint(self):
+        from opensiddur.importer.scan.amendments import amend_scripture_ownership
+
+        t = "{http://www.tei-c.org/ns/1.0}"
+        for inside in (False, True):
+            root, rec = self.fixture()
+            boundaries = root.xpath("//*[local-name()='milestone' and @unit='verse']")
+            opener, closer = boundaries[:2]
+            part = "urn:x-opensiddur:text:bible:psalms/1/1/a"
+            first = root.xpath("//*[@source and local-name()='seg']")[0]
+            first.set("source", part)
+            owner = etree.Element(t + "milestone", unit="half-verse", corresp=part)
+            opener.addnext(owner)
+            if inside:
+                first.insert(0, closer)
+                closer.tail = "Following verse words"
+            nodes = list(root.iter())
+            record = {
+                "path": rec["path"],
+                "bindings": [
+                    {
+                        **metadata_binding(root, nodes.index(first)),
+                        "source": part,
+                        "type_before": "quotation",
+                        "owners": [
+                            {
+                                **metadata_binding(root, nodes.index(owner)),
+                                "corresp": part,
+                                "unit": "half-verse",
+                            }
+                        ],
+                    }
+                ],
+            }
+            if inside:
+                with self.assertRaisesRegex(ValueError, "does not cover"):
+                    amend_scripture_ownership([("one", root)], [record])
+                self.assertEqual(first.get("source"), part)
+            else:
+                self.assertEqual(
+                    amend_scripture_ownership([("one", root)], [record]), 1
+                )
+                self.assertIsNone(first.get("source"))
+                self.assertEqual(owner.get("corresp"), part)
+
     def test_bad_semantic_ownership_rejects_every_input_unchanged(self):
         from opensiddur.importer.scan.amendments import amend_scripture_ownership
 
