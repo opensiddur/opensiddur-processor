@@ -4514,14 +4514,82 @@ class TestTrailingLineBreak(unittest.TestCase):
         )
         self.assertEqual(1, body.count(self.BREAK))
 
-    def test_a_break_before_a_rubric_is_dropped(self):
-        """The rubric's own macro breaks the line; two breaks set an empty one."""
+    def test_a_break_before_a_run_in_rubric_is_kept(self):
+        """A same-direction caption emits no line break of its own."""
         body = self._body(
             self._single(
                 '<tei:p>one<tei:lb/><tei:note type="instruction">Say:</tei:note>two</tei:p>'
             )
         )
+        self.assertEqual(1, body.count(self.BREAK))
+        self.assertIn(r"\instructionnote{", body)
+
+    def test_a_break_before_a_line_breaking_rubric_is_dropped(self):
+        body = self._body(
+            self._single(
+                '<tei:p>one<tei:lb/><tei:note type="description" xml:lang="he">חזן:</tei:note>two</tei:p>'
+            )
+        )
         self.assertNotIn(self.BREAK, body)
+        self.assertIn(r"\OSInstructionLine{", body)
+
+    def test_verse_rows_stay_separate_before_run_in_speaker_captions(self):
+        body = self._body(
+            self._single(
+                "<tei:lg><tei:l>First row</tei:l>"
+                '<tei:l><tei:note type="description">Reader:</tei:note>Second row</tei:l>'
+                '<tei:l><tei:note type="description">All:</tei:note>Third row</tei:l></tei:lg>'
+            )
+        )
+        self.assertEqual(2, body.count(self.BREAK))
+        self.assertLess(body.index("First row"), body.index(self.BREAK))
+        self.assertLess(body.index(self.BREAK), body.index("Reader:"))
+
+    def test_an_echoed_rubric_is_silent_for_break_lookahead(self):
+        for language in ("en", "he"):
+            for following in ("", "two"):
+                with self.subTest(language=language, following=following):
+                    note = (
+                        '<tei:note xmlns:f="urn:opensiddur:reledmac" '
+                        f'xml:lang="{language}" type="description" f:echoed="true">Hidden</tei:note>'
+                    )
+                    body = self._body(
+                        self._single(
+                            "<tei:p>one<tei:lb/>" + note + following + "</tei:p>"
+                        )
+                    )
+                    self.assertEqual(bool(following), bool(body.count(self.BREAK)))
+                    self.assertNotIn("Hidden", body)
+
+    def test_transcluded_line_or_group_does_not_add_a_blank_row_before_caption(self):
+        for group in (False, True):
+            with self.subTest(group=group):
+                rows = []
+                for role, text in (("Reader:", "First"), ("All:", "Second")):
+                    source = f"<tei:l>{text}<tei:note>Attached.</tei:note></tei:l>"
+                    if group:
+                        source = "<tei:lg>" + source + "</tei:lg>"
+                    rows.append(
+                        '<tei:l><tei:note type="description">' + role + "</tei:note>"
+                        '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+                        + source
+                        + "</p:transclude></tei:l>"
+                    )
+                body = self._body(
+                    self._single("<tei:lg>" + "".join(rows) + "</tei:lg>")
+                )
+                self.assertNotRegex(
+                    body, r"\\pstart[^\\]*\\relax\s*\\leavevmode\\\\\{\}"
+                )
+                # A complete source paragraph may separate the rows itself;
+                # an inline source uses the caller's single line break instead.
+                self.assertEqual(2, body.count(r"\pstart") + body.count(self.BREAK))
+                self.assertEqual(2, body.count("Attached."))
+                self.assertLess(body.index("First"), body.index("Second"))
+
+    def test_two_authored_line_breaks_are_not_collapsed(self):
+        body = self._body(self._single("<tei:p>one<tei:lb/><tei:lb/>two</tei:p>"))
+        self.assertEqual(2, body.count(self.BREAK))
 
     def test_columns_keep_their_pairing(self):
         xml = """<?xml version="1.0" encoding="UTF-8"?>
@@ -5350,6 +5418,13 @@ class TestKeepTogether(unittest.TestCase):
         body = self._body(_transform(xml))
         self.assertIn(r"{\OSKeepAttr=3\relax \instructionnote{", body)
         self.assertEqual(body.count("Reader:"), 1)
+
+    def test_caption_split_from_a_source_line_is_kept_with_paired_words(self):
+        xml = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:p="http://jewishliturgy.org/ns/processing" xml:lang="en"><tei:text><tei:body><tei:div><tei:lg><tei:l><tei:note type="description">Reader:</tei:note></tei:l></tei:lg></tei:div><p:parallel column-order="primary_first"><p:parallelItem role="primary" xml:lang="en"><tei:p>Prayer words.</tei:p></p:parallelItem><p:parallelItem role="parallel" xml:lang="en"><tei:p>Translation.</tei:p></p:parallelItem></p:parallel></tei:body></tei:text></tei:TEI>'
+        body = self._body(_transform(xml, layout="pairs"))
+        self.assertIn(r"{\OSKeepAttr=3\relax \instructionnote{", body)
+        self.assertEqual(body.count("Reader:"), 1)
+        self.assertLess(body.index("Reader:"), body.index(r"\begin{pairs}"))
 
     def test_block_rubric_separates_top_level_directions(self):
         xml = '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he"><tei:text><tei:body><tei:div><j:conditional><tei:note type="instruction" xml:lang="he"><tei:foreign xml:lang="de-Hebr">הוראה</tei:foreign> <tei:foreign xml:lang="en">An English direction.</tei:foreign></tei:note></j:conditional></tei:div></tei:body></tei:text></tei:TEI>'

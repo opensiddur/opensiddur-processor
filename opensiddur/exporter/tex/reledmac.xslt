@@ -2213,6 +2213,18 @@ end
         <xsl:variable name="note-anchor-leaves" as="node()*"
                       select="$leaves[not(f:is-head-note(.)
                           and generate-id(f:head-note-div(.)) = $head-divs)]"/>
+        <!-- Parallel compilation can split a source line into a full-width caption
+             stream followed by paired words. Classify that rendered stream, rather
+             than its original l/p ancestor, for keep-with-next. Genuine run-in cues
+             and all paired streams retain their ordinary line classification. -->
+        <xsl:variable name="rubric-only-stream" as="xs:boolean"
+                      select="not($align-verses or $single-pstart or $has-alt-column)
+                          and exists($leaves[self::tei:note[@type = ('instruction', 'description')]
+                              [not(@f:echoed = 'true')]])
+                          and (every $leaf in $leaves satisfies
+                              ($leaf/self::tei:note or $leaf/self::tei:lb
+                               or $leaf/self::f:para-break or $leaf/self::f:block-break
+                               or f:is-structural-space($leaf) or f:renders-nothing($leaf)))"/>
         <xsl:iterate select="$leaves">
             <xsl:param name="in-pstart" as="xs:boolean" select="$single-pstart"/>
             <xsl:on-completion>
@@ -2744,6 +2756,8 @@ end
                         </xsl:if>
                     </xsl:if>
                     <xsl:apply-templates select="." mode="emit">
+                        <xsl:with-param name="rubric-only-stream" tunnel="yes"
+                            select="$rubric-only-stream"/>
                         <!-- Wrappers disappear when a stream is flattened. Notes from
                              different wrappers can therefore share one printed anchor. -->
                         <xsl:with-param name="note-anchor-leaves" tunnel="yes"
@@ -2826,16 +2840,53 @@ end
          verse milestone that carries no number, or another such break. Anything else
          after it, a note mark included, keeps it, as a line of its own.
 
-         A rubric counts as an end of paragraph here because its macro breaks the line
-         itself before setting the rubric, so a break in front of it also sets an empty
-         line. -->
+         A block rubric counts as an end of paragraph because its macro breaks the line
+         itself. A run-in speaker caption does not: the preceding verse-row break must
+         survive, or two rows run together. -->
     <xsl:function name="f:drop-trailing-lbs" as="node()*">
         <xsl:param name="leaves" as="node()*"/>
         <xsl:sequence select="for $i in 1 to count($leaves)
                               return if (exists($leaves[$i]/self::tei:lb)
-                                         and f:only-silence-follows($leaves, $i + 1))
+                                         and (f:only-silence-follows($leaves, $i + 1)
+                                              or f:redundant-line-end($leaves, $i)))
                                      then ()
                                      else $leaves[$i]"/>
+    </xsl:function>
+
+    <!-- A generated row terminator adds nothing after a closing block or an
+         existing line break. Authored lb elements are not changed by this rule. -->
+    <xsl:function name="f:redundant-line-end" as="xs:boolean">
+        <xsl:param name="leaves" as="node()*"/>
+        <xsl:param name="position" as="xs:integer"/>
+        <xsl:variable name="previous" as="node()?"
+                      select="$leaves[position() lt $position]
+                          [not(f:is-structural-space(.) or f:renders-nothing(.))][last()]"/>
+        <xsl:sequence select="exists($leaves[$position]/self::tei:lb[@f:line-end = 'true'])
+                              and exists($previous[self::tei:lb or self::f:para-break
+                                                   or self::f:block-break])"/>
+    </xsl:function>
+
+    <!-- Classify the macro once for both emission and line-break lookahead.
+         A same-direction run-in caption prints no newline of its own. -->
+    <xsl:function name="f:instruction-command" as="xs:string">
+        <xsl:param name="note" as="element(tei:note)"/>
+        <xsl:variable name="note-lang"
+                      select="if ($note/@f:note-lang) then string($note/@f:note-lang)
+                              else string(($note/ancestor-or-self::*[@xml:lang][1])/@xml:lang)"/>
+        <xsl:variable name="text-lang"
+                      select="if ($note/@f:text-lang) then string($note/@f:text-lang)
+                              else string(($note/ancestor::*[@xml:lang][1])/@xml:lang)"/>
+        <xsl:variable name="crosses"
+                      select="f:is-rtl-lang($note-lang) ne f:is-rtl-lang($text-lang)"/>
+        <xsl:variable name="within" select="exists($note/ancestor::tei:p | $note/ancestor::tei:l)"/>
+        <xsl:sequence select="if ($note/@f:parallel-block = 'true'
+                                 or $note/parent::j:conditional[not(f:is-inline-conditional(.))]
+                                 or (not($within) and $note/descendant::tei:foreign
+                                     [f:is-rtl-lang(string(@xml:lang)) ne f:is-rtl-lang($text-lang)]))
+                              then 'OSInstructionBlock'
+                              else if (not($crosses)) then 'instructionnote'
+                              else if ($within) then 'OSInstructionLine'
+                              else 'OSInstructionBlock'"/>
     </xsl:function>
 
     <xsl:function name="f:only-silence-follows" as="xs:boolean">
@@ -2844,10 +2895,13 @@ end
         <xsl:variable name="next" as="node()?" select="$leaves[$from]"/>
         <xsl:sequence
             select="if (empty($next)) then true()
+                    else if ($next/self::tei:note[@type = ('instruction', 'description')][@f:echoed = 'true'])
+                    then f:only-silence-follows($leaves, $from + 1)
                     else if ($next/self::f:para-break or $next/self::f:block-break
                              or $next/self::f:head or $next/self::f:list-label
                              or $next/self::tei:milestone[@rend = '****']
-                             or $next/self::tei:note[@type = ('instruction', 'description')])
+                             or $next/self::tei:note[@type = ('instruction', 'description')]
+                                [f:instruction-command(.) ne 'instructionnote'])
                     then true()
                     else if (f:is-structural-space($next) or f:renders-nothing($next)
                              or $next/self::tei:lb
@@ -3477,7 +3531,9 @@ end
                                      | .//j:conditional[@type = 'marked'] | .//j:endConditional)
                            or f:sets-text(.))">
             <!-- Hard line break inside the current pstart -->
-            <xsl:element name="tei:lb" namespace="http://www.tei-c.org/ns/1.0"/>
+            <xsl:element name="tei:lb" namespace="http://www.tei-c.org/ns/1.0">
+                <xsl:attribute name="f:line-end">true</xsl:attribute>
+            </xsl:element>
         </xsl:if>
     </xsl:template>
 
@@ -4136,6 +4192,7 @@ end
          attach to a zero-width lemma so the apparatus mark sits at the
          note's textual anchor point. -->
     <xsl:template match="tei:note[@type = ('instruction', 'description')]" mode="emit" priority="10">
+        <xsl:param name="rubric-only-stream" as="xs:boolean" tunnel="yes" select="false()"/>
         <!-- A rubric the other column gives in the same words is one rubric printed twice,
              once per column. f:pair-heads has marked it; which column keeps it is the
              settings' business. Nothing is emitted for the one that does not, and nothing
@@ -4160,17 +4217,11 @@ end
              next block. Do not tag a run-in cue whose division also contains words. -->
         <xsl:variable name="container" select="ancestor::tei:div[1]"/>
         <xsl:variable name="standalone" as="xs:boolean"
-                      select="not($within) and not(ancestor::tei:head) and exists($container)
-                              and empty($container//text()[normalize-space(.)]
-                                  [not(ancestor::tei:note or ancestor::tei:fs)])"/>
-        <xsl:variable name="command" select="if (@f:parallel-block = 'true'
-                                 or parent::j:conditional[not(f:is-inline-conditional(.))]
-                                 or (not($within) and descendant::tei:foreign
-                                     [f:is-rtl-lang(string(@xml:lang)) ne f:is-rtl-lang($text-lang)]))
-                              then 'OSInstructionBlock'
-                              else if (not($crosses)) then 'instructionnote'
-                              else if ($within) then 'OSInstructionLine'
-                              else 'OSInstructionBlock'"/>
+                      select="$rubric-only-stream or
+                              (not($within) and not(ancestor::tei:head) and exists($container)
+                               and empty($container//text()[normalize-space(.)]
+                                   [not(ancestor::tei:note or ancestor::tei:fs)]))"/>
+        <xsl:variable name="command" select="f:instruction-command(.)"/>
         <xsl:if test="$command = 'instructionnote' and (@f:needs-space = 'true'
                       or ($within and matches(string(preceding-sibling::node()[string(.) ne ''][1]), '\S$')))">
             <xsl:text>\ </xsl:text>
