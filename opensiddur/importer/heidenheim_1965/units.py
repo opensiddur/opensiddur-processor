@@ -1341,20 +1341,33 @@ def unit_document(unit, lang, volume):
     return root
 
 
-#: What an in-place occurrence may hold: its pages, its declarations and the
-#: transclusions of the texts it prints. Words of its own would be unique to the
-#: place, and keep a module.
+#: What an in-place occurrence may hold: its pages, its declarations and conditions,
+#: its rubrics (notes, which belong to the place) and the transclusions of the texts
+#: it prints. Words of its own would be unique to the place, and keep a module.
 PLACED_TAGS = frozenset(
     f"{{{ns}}}{name}"
     for ns, names in (
-        (TEI, ("p", "pb", "fs", "f", "binary")),
+        (TEI, ("p", "pb", "fs", "f", "binary", "symbol", "string", "note")),
         (
             "http://jewishliturgy.org/ns/jlptei/2",
-            ("transclude", "declare", "endDeclare"),
+            (
+                "transclude",
+                "declare",
+                "endDeclare",
+                "conditional",
+                "endConditional",
+                "all",
+                "any",
+                "none",
+                "one",
+            ),
         ),
     )
     for name in names
 )
+
+#: A rubric may name the role that says what follows (``instruction:role/...``).
+ROLE_PREFIX = "urn:x-opensiddur:instruction:"
 
 
 def in_place_unit(unit):
@@ -1398,13 +1411,21 @@ def placed_content(root, stem):
     content = divisions[0]
     while len(content) == 1 and content[0].tag == f"{{{TEI}}}div":
         content = content[0]
+    note = f"{{{TEI}}}note"
     for node in content.iter():
         if node is content:
             continue
+        if any(a.tag == note for a in node.iterancestors()):
+            # A rubric's own words and markup.
+            continue
+        names_structure = "corresp" in node.attrib and not (
+            node.tag == note and node.get("corresp").startswith(ROLE_PREFIX)
+        )
         if (
             node.tag not in PLACED_TAGS
-            or "corresp" in node.attrib
+            or names_structure
             or (node.text or "").strip()
+            and node.tag != note
             or (node.tail or "").strip()
         ):
             raise ValueError(
@@ -1415,24 +1436,29 @@ def placed_content(root, stem):
                     if isinstance(node.tag, str)
                     else "a comment"
                 )
-                + (" naming a structure" if "corresp" in node.attrib else "")
+                + (" naming a structure" if names_structure else "")
             )
     for page in content.iter(f"{{{TEI}}}pb"):
         page.set("ed", "1965")
     # A paragraph holding only the text it prints is that text's own: transclude
-    # it whole (external), keeping its structure, large letters and notes.
+    # it whole (external), keeping its structure, large letters and notes. The
+    # rubrics beside it (a speaker's role) are the place's, and stand before it.
     transclude = "{http://jewishliturgy.org/ns/jlptei/2}transclude"
     for paragraph in list(content.findall(f"{{{TEI}}}p")):
+        children = list(paragraph)
+        texts = [c for c in children if c.tag == transclude]
         if (
-            len(paragraph) == 1
-            and paragraph[0].tag == transclude
+            len(texts) == 1
+            and all(c.tag in (transclude, note, f"{{{TEI}}}pb") for c in children)
             and not (paragraph.text or "").strip()
-            and not (paragraph[0].tail or "").strip()
+            and not any((c.tail or "").strip() for c in children)
         ):
-            whole = paragraph[0]
-            whole.set("type", "external")
-            whole.tail = paragraph.tail
-            content.replace(paragraph, whole)
+            texts[0].set("type", "external")
+            index = content.index(paragraph)
+            content.remove(paragraph)
+            for offset, child in enumerate(children):
+                content.insert(index + offset, child)
+            children[-1].tail = paragraph.tail
     placed = list(content)
     for node in placed:
         content.remove(node)
@@ -1493,6 +1519,11 @@ def printing_id(stem, index):
     return "printing_" + stem + (f"_{index + 1}" if index else "")
 
 
+def _related(path, other):
+    """Whether one `/`-separated path is the other or inside it."""
+    return path == other or path.startswith(other + "/") or other.startswith(path + "/")
+
+
 def place_printing_breaks(homes, printings):
     """Put each printing's opening page in the home of the text it prints.
 
@@ -1528,6 +1559,16 @@ def place_printing_breaks(homes, printings):
         root, anchor = hosts[0]
         options = {o.get("corresp") for o in root.iter(f"{{{J_NS}}}option")}
         keys = sorted(wording & options)
+        if len(keys) > 1:
+            # A home may hold the readings of several texts (Attah gibbor's and
+            # Mekhalkel's): the printing's wording is that of the text it opens.
+            text = target.partition(":text:")[2]
+            own = [
+                key
+                for key in keys
+                if _related(key.partition(":condition:")[2].rpartition("/")[0], text)
+            ]
+            keys = own or keys
         if len(keys) > 1:
             raise ValueError(f"{stem}: its printing is more than one wording: {keys}")
         page = deepcopy(page)

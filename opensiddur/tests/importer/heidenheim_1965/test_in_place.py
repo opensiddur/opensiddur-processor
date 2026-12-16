@@ -133,10 +133,28 @@ class PlacedContentTests(unittest.TestCase):
         self.assertEqual(nodes[1].get("ed"), "1965")
         self.assertEqual(nodes[2].get("type"), "external")
 
-    def test_words_or_rubrics_of_its_own_keep_a_module(self):
+    def test_its_rubrics_and_conditions_are_the_places(self):
+        root = rendered(
+            "<div>"
+            '<j:conditional xml:id="c"><fs type="opensiddur:holiday">'
+            '<f name="shabbat"><binary value="true"/></f></fs></j:conditional>'
+            '<note type="instruction">Say <hi>quietly</hi></note>'
+            '<p><note type="description" '
+            'corresp="urn:x-opensiddur:instruction:role/reader">Reader:</note> '
+            f'<j:transclude type="inline" target="{P}@p"/> </p>'
+            '<j:endConditional target="#c"/></div>'
+        )
+        nodes = placed_content(root, "y")
+        self.assertEqual(
+            [etree.QName(n).localname for n in nodes],
+            ["conditional", "note", "note", "transclude", "endConditional"],
+        )
+
+    def test_words_of_its_own_keep_a_module(self):
         for content in [
             "<p>Words of the place</p>",
-            '<note type="instruction">Say quietly</note>',
+            '<note type="instruction" corresp="urn:x-opensiddur:text:siddur:x">'
+            "Say quietly</note>",
             '<head>A heading</head><j:transclude target="x"/>',
             '<div corresp="urn:x-opensiddur:text:siddur:x/y"/><pb n="1"/>',
             '<p corresp="urn:x-opensiddur:text:siddur:x/y"><j:transclude target="x"/></p>',

@@ -1874,7 +1874,10 @@ class EditionWiringTest(unittest.TestCase):
             + T
             + 'note[@corresp="urn:x-opensiddur:instruction:role/reader_and_congregation"]'
         )
-        self.assertEqual(note.text, "קהל וחזן")
+        # The expanded book labels a speaker in both languages.
+        self.assertEqual(
+            [part.text for part in note], ["קהל וחזן:", "Congregation and cantor:"]
+        )
 
     def test_expanded_oleh_is_distinct_from_the_reader(self):
         self.readings["expanded_order"] = [
@@ -3116,3 +3119,127 @@ class RoundTripCheckTest(unittest.TestCase):
         self.assertIn("project/p/changed.xml", out.getvalue())
         self.assertIn("settings/p/v.yaml", out.getvalue())
         self.assertIn("homes.json", out.getvalue())
+
+
+class PlacedReprintTest(unittest.TestCase):
+    """A reprint of an earlier printing is placed in the spine, with its wording (#451)."""
+
+    HOME = "urn:x-opensiddur:text:prayer:invented/home"
+    PLENE = "urn:x-opensiddur:condition:prayer:invented/home/plene"
+    DEFECTIVE = "urn:x-opensiddur:condition:prayer:invented/home/defective"
+
+    def readings(self, printed):
+        def fragment(scan, text, page_start):
+            return {"scan": scan, "text": text, "page_start": page_start}
+
+        return {
+            "units": [
+                {
+                    "stem": "home",
+                    "urn": self.HOME,
+                    "languages": {
+                        "he": [{"fragments": [fragment("s5", "אֵל עוֹלָם:", False)]}]
+                    },
+                },
+                {
+                    "stem": "reprint",
+                    "urn": self.HOME,
+                    "reuse": {"he": self.HOME},
+                    "languages": {
+                        "he": [{"fragments": [fragment("s9", printed, True)]}],
+                        "en": [{"fragments": [fragment("s10", "God eternal.", True)]}],
+                    },
+                },
+            ],
+            "wording_variants": [
+                {
+                    "id": "home_olam",
+                    "host": "home",
+                    "lang": "he",
+                    "identity": None,
+                    "printed": "עוֹלָם:",
+                    "readings": [
+                        {"text": "עוֹלָם:", "corresp": self.PLENE},
+                        {"text": "עֹלָם:", "corresp": self.DEFECTIVE},
+                    ],
+                }
+            ],
+        }
+
+    def test_its_wording_is_the_reading_it_prints(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            reuse_selection,
+        )
+
+        readings = self.readings("אֵל עֹלָם:")
+        reprint = readings["units"][1]
+        self.assertEqual(
+            reuse_selection(reprint, readings, "he"),
+            [
+                {
+                    "type": "opensiddur:variant",
+                    "features": {self.PLENE: False, self.DEFECTIVE: True},
+                }
+            ],
+        )
+
+    def test_words_not_the_homes_are_refused(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            reuse_selection,
+        )
+
+        readings = self.readings("אֵל אַחֵר עֹלָם:")
+        with self.assertRaisesRegex(ValueError, "its home's words"):
+            reuse_selection(readings["units"][1], readings, "he")
+
+    def test_the_spine_places_page_wording_and_home(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            place_reuse,
+            placed_reuse,
+        )
+
+        readings = self.readings("אֵל עֹלָם:")
+        reprint = readings["units"][1]
+        self.assertIsNone(placed_reuse(reprint, "en"))
+        spine = etree.Element(T + "div")
+        place_reuse(spine, reprint, readings, "he", "a-project")
+        self.assertEqual(
+            [etree.QName(e).localname for e in spine],
+            ["pb", "declare", "transclude", "endDeclare"],
+        )
+        self.assertEqual(spine[2].get("target"), self.HOME + "@a-project")
+        # One with a context of its own keeps its module.
+        self.assertIsNone(
+            placed_reuse(
+                dict(reprint, publication_context="urn:x-opensiddur:text:siddur:x"),
+                "he",
+            )
+        )
+
+
+class ExpandedRoleLabelTest(unittest.TestCase):
+    def test_a_known_role_is_labelled_in_both_languages(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            expanded_role_labels,
+        )
+
+        note = etree.Element(
+            T + "note",
+            {
+                "type": "description",
+                "corresp": "urn:x-opensiddur:instruction:role/reader",
+            },
+        )
+        note.text = "חזן"
+        note.tail = " "
+        other = etree.Element(
+            T + "note",
+            {
+                "type": "description",
+                "corresp": "urn:x-opensiddur:instruction:role/oleh",
+            },
+        )
+        (labelled, kept) = expanded_role_labels([note, other])
+        self.assertEqual([p.text for p in labelled], ["חזן:", "Cantor:"])
+        self.assertEqual(labelled.tail, " ")
+        self.assertIs(kept, other)
