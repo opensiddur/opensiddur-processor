@@ -25,7 +25,17 @@ REVIEWED_IDENTITIES = {
 }
 
 
+# Only these thirteen complete article scopes have been reviewed. Extended,
+# combined and translator-specific Yigdal families remain separate.
+REVIEWED_EXACT_IDENTITIES = {
+    "urn:x-opensiddur:text:poem:yigdal_daniel"
+    + suffix: "urn:x-opensiddur:text:poem:yigdal" + suffix
+    for suffix in ("", *("/" + str(n) for n in range(1, 14)))
+}
+
+
 def normalize_text_references(root):
     """Normalize reviewed URI metadata; authenticate historical bytes separately."""
     remap_text_references(root, REVIEWED_IDENTITIES)
+    remap_text_references(root, REVIEWED_EXACT_IDENTITIES, exact=True)
     return root

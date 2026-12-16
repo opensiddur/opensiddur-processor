@@ -2093,6 +2093,34 @@ HISTORICAL_TITLE_CONTEXTS = (
         ),
         None,
     ),
+    (
+        (
+            "he",
+            "הִנּוֹ",
+            "אֲדוֹן",
+            "עוֹלָם וְכָל־נוֹצָר יוֹרֶה גְדֻלָּתוֹ וּמַלְכוּת",
+            None,
+            True,
+            False,
+            False,
+            False,
+        ),
+        None,
+    ),
+    (
+        (
+            "he",
+            "קַדְמוֹן לְכָל־דָּבָר אֲשֶׁר נִבְרָא",
+            "רִאשׁוֹן",
+            "וְאֵין רֵאשִׁית לְרֵאשִׁיתוֹ:",
+            None,
+            True,
+            True,
+            False,
+            False,
+        ),
+        None,
+    ),
 )
 
 REJECTED_TITLE_CONTEXTS = HISTORICAL_TITLE_CONTEXTS + (
@@ -2167,4 +2195,18 @@ REJECTED_TITLE_CONTEXTS = HISTORICAL_TITLE_CONTEXTS + (
         None,
     ),
     (("en", "Thou art our", "potter", ",", None, False, False, False, False), None),
+    (
+        (
+            "en",
+            "Behold He is the",
+            "Master of the world",
+            "and every creature indicates His grandeur and His rule.",
+            None,
+            True,
+            True,
+            False,
+            False,
+        ),
+        None,
+    ),
 )

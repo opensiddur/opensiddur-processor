@@ -110,3 +110,27 @@ class ReferenceAmendmentTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExactReferenceAmendmentTests(unittest.TestCase):
+    def test_only_explicit_units_qualifiers_and_fragments_are_mapped(self):
+        old = "urn:x-opensiddur:text:poem:example"
+        new = "urn:x-opensiddur:text:poem:common"
+        root = etree.Element(
+            "span",
+            corresp=f"{old}@edition#point {old}/1 {old}/1@other {old}/14 {old}_variant/1 {old}/1/unknown",
+        )
+        root.text = old + "/1"
+        self.assertEqual(
+            remap_text_references(root, {old: new, old + "/1": new + "/1"}, exact=True),
+            1,
+        )
+        self.assertEqual(
+            root.get("corresp"),
+            f"{new}@edition#point {new}/1 {new}/1@other {old}/14 {old}_variant/1 {old}/1/unknown",
+        )
+        self.assertEqual(root.text, old + "/1")
+        self.assertEqual(
+            remap_text_references(root, {old: new, old + "/1": new + "/1"}, exact=True),
+            0,
+        )

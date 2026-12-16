@@ -882,20 +882,6 @@
 {"urn": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur/2", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur", "label_en": "Yom Yom Eftaḥ Pi — a piyyuṭ before Nishmat (of Shaḥarit) of Shabbat Ḥanukkah by Yaaqov ibn Tsur / 2"}
 {"urn": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur/3", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur", "label_en": "Yom Yom Eftaḥ Pi — a piyyuṭ before Nishmat (of Shaḥarit) of Shabbat Ḥanukkah by Yaaqov ibn Tsur / 3"}
 {"urn": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur/4", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yom_yom_eftach_pi_tzur", "label_en": "Yom Yom Eftaḥ Pi — a piyyuṭ before Nishmat (of Shaḥarit) of Shabbat Ḥanukkah by Yaaqov ibn Tsur / 4"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel", "status": "canonical", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski)", "label_he": "יִגְדַּל (אשכנז)‏"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/1", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 1"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/2", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 2"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/3", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 3"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/4", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 4"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/5", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 5"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/6", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 6"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/7", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 7"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/8", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 8"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/9", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 9"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/10", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 10"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/11", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 11"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/12", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 12"}
-{"urn": "urn:x-opensiddur:text:poem:yigdal_daniel/13", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal_daniel", "label_en": "Yigdal, by Daniel ben Yehudah (German translation by Chajm Guski) / 13"}
 {"urn": "urn:x-opensiddur:text:poem:motzi_arlin", "status": "canonical", "label_en": "Motzi, a kavvanah before eating ḥallah by Trisha Arlin"}
 {"urn": "urn:x-opensiddur:text:poem:motzi_arlin/1", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:motzi_arlin", "label_en": "Motzi, a kavvanah before eating ḥallah by Trisha Arlin / 1"}
 {"urn": "urn:x-opensiddur:text:poem:motzi_arlin/2", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:motzi_arlin", "label_en": "Motzi, a kavvanah before eating ḥallah by Trisha Arlin / 2"}
@@ -12062,3 +12048,16 @@
 {"urn": "urn:x-opensiddur:text:poem:adabberah_tachanunim/stanza_32/mizeh_umizeh", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:adabberah_tachanunim/stanza_32", "label_he": "מִזֶּה וּמִזֶּה", "note": "Shared coherent couplet within its four-colon parent stanza. Hebrew/English extent independently reviewed against accepted text; not an edition row or page identity. Heidenheim–Marmorstein daytime scans248–255."}
 {"urn": "urn:x-opensiddur:text:poem:adabberah_tachanunim/stanza_34/qol_gadol", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:adabberah_tachanunim/stanza_34", "label_he": "קוֹל גָּדוֹל", "note": "Shared coherent couplet within its four-colon parent stanza. Hebrew/English extent independently reviewed against accepted text; not an edition row or page identity. Heidenheim–Marmorstein daytime scans248–255."}
 {"urn": "urn:x-opensiddur:text:poem:adabberah_tachanunim/stanza_34/yizkor_hayom", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:adabberah_tachanunim/stanza_34", "label_he": "יִזְכּוֹר הַיּוֹם", "note": "Shared coherent couplet within its four-colon parent stanza. Hebrew/English extent independently reviewed against accepted text; not an edition row or page identity. Heidenheim–Marmorstein daytime scans248–255."}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/1", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 1"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/2", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 2"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/3", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 3"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/4", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 4"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/5", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 5"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/6", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 6"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/7", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 7"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/8", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 8"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/9", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 9"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/10", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 10"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/11", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 11"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/12", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 12"}
+{"urn": "urn:x-opensiddur:text:poem:yigdal/13", "status": "canonical", "parent": "urn:x-opensiddur:text:poem:yigdal", "label_en": "Yigdal / 13"}

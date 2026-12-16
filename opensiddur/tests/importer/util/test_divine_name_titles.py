@@ -273,3 +273,51 @@ class CurrentPolicyPrecedenceTests(unittest.TestCase):
                     )
         finally:
             contexts.compiled_contexts.cache_clear()
+
+
+class YigdalPredicateVocabularyTests(unittest.TestCase):
+    def test_predicate_exclusion_preserves_names_and_direct_address(self):
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        ending = "and every creature indicates His grandeur and His rule."
+        for title in (
+            "Master of the world",
+            '<hi rend="italic">Master of the world</hi>',
+            'Master of <hi rend="italic">the world</hi>',
+        ):
+            with self.subTest(title=title):
+                root = etree.fromstring(
+                    f'<div xmlns="{T}" xmlns:j="{J}" xml:lang="en">'
+                    f"<p>Behold He is the {title} {ending}</p>"
+                    "<p>God. O Master of the world, hear us, Lord.</p></div>"
+                )
+                words = "".join(root.itertext())
+                mark_divine_names(root)
+                self.assertEqual("".join(root.itertext()), words)
+                self.assertEqual(
+                    ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)],
+                    ["God", "Master of the world", "Lord"],
+                )
+                self.assertFalse(check(root))
+                before = etree.tostring(root)
+                mark_divine_names(root)
+                self.assertEqual(etree.tostring(root), before)
+
+    def test_historical_vocabulary_exclusion_does_not_leak(self):
+        from opensiddur.importer.util.divine_name_contexts import (
+            historical_title_marking,
+        )
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        text = (
+            "Behold He is the Master of the world and every creature indicates "
+            "His grandeur and His rule."
+        )
+        for legacy, count in ((False, 0), (True, 1), (False, 0)):
+            root = paragraph(text)
+            if legacy:
+                with historical_title_marking():
+                    mark_divine_names(root)
+            else:
+                mark_divine_names(root)
+            self.assertEqual(len(list(root.iter(DIVINE_NAME))), count)

@@ -5,6 +5,7 @@ retain their own literal layout; expanded calls select the same canonical homes.
 """
 
 import argparse
+import hashlib
 import json
 import re
 from copy import deepcopy
@@ -13,6 +14,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.identities import normalize_text_references
 from opensiddur.importer.heidenheim_1965.units import words
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
@@ -202,7 +204,13 @@ def shared_documents(recipe, units):
         unit = units[item["unit"]]
         for lang in unit["languages"]:
             baseline = item["templates"].get(lang) or item["templates"]["he"]
-            root = etree.fromstring(baseline["xml"].encode())
+            raw = baseline["xml"].encode()
+            if hashlib.sha256(raw).hexdigest() != baseline.get("sha256"):
+                raise ValueError(
+                    "Shared template differs from its authenticated snapshot"
+                )
+            root = etree.fromstring(raw)
+            normalize_text_references(root)
             original_div = root.find(".//" + T + "body/" + T + "div")
             div = deepcopy(original_div)
             if lang not in item["templates"] or baseline.get("donor"):

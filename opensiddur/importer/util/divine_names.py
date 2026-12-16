@@ -1786,6 +1786,37 @@ def _explicit_context_exclusions(root, exceptions, by_verse, project):
     return excluded
 
 
+def _outside_excluded_intervals(slot, spans, excluded):
+    """Project block-scoped negative decisions onto an unmarked text field."""
+    if not spans or not excluded:
+        return spans
+    from .divine_name_contexts import BLOCKS, text_fields
+
+    owner = slot.element if slot.attribute == "text" else slot.element.getparent()
+    block = next((n for n in (owner, *owner.iterancestors()) if n.tag in BLOCKS), None)
+    intervals = excluded.get(block, ())
+    if not intervals:
+        return spans
+    fields, _ = text_fields(block)
+    offset = next(
+        (
+            a
+            for node, attr, a, _ in fields
+            if node is slot.element and attr == slot.attribute
+        ),
+        None,
+    )
+    if offset is None:
+        raise ValueError("Excluded Divine Name field lost its block position")
+    return [
+        span
+        for span in spans
+        if not any(
+            offset + span.start < b and offset + span.end > a for a, b in intervals
+        )
+    ]
+
+
 def mark_divine_names(
     root,
     *,
@@ -1818,7 +1849,9 @@ def mark_divine_names(
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
     for slot, scoped in list(_scoped(root, exceptions, verse_exceptions, project)):
         string = getattr(slot.element, slot.attribute)
-        spans = spans_for(slot, string, scoped)
+        spans = _outside_excluded_intervals(
+            slot, spans_for(slot, string, scoped), excluded
+        )
         if spans:
             _wrap(slot, spans)
             added += len(spans)
@@ -2015,7 +2048,9 @@ def check(
                         slot.element.sourceline,
                     )
                 )
-        for span in spans_for(slot, string, scoped):
+        for span in _outside_excluded_intervals(
+            slot, spans_for(slot, string, scoped), excluded
+        ):
             context = string[max(0, span.start - 30) : span.end + 30].strip()
             findings.append(
                 Finding(

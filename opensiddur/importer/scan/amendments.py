@@ -13,7 +13,7 @@ from lxml import etree
 from .authoring import remove_identity_source_attributes
 
 
-def remap_text_references(root, mappings):
+def remap_text_references(root, mappings, *, exact=False):
     """Apply explicit canonical identity changes to XML reference fields only.
 
     This does not infer genre, change words, or authenticate a snapshot. Callers
@@ -42,7 +42,7 @@ def remap_text_references(root, mappings):
                 raise ValueError("Identity amendment requires plain liturgical URNs")
     for old, new in rules:
         for other, _ in rules:
-            if old != other and old.startswith(other + "/"):
+            if not exact and old != other and old.startswith(other + "/"):
                 raise ValueError("Overlapping identity amendment roots")
             if new == other or new.startswith(other + "/"):
                 raise ValueError("Chained identity amendments are ambiguous")
@@ -53,7 +53,8 @@ def remap_text_references(root, mappings):
         for old, new in rules:
             if text == old or (
                 text.startswith(old)
-                and text[len(old) : len(old) + 1] in {"/", "@", "#"}
+                and text[len(old) : len(old) + 1]
+                in ({"@", "#"} if exact else {"/", "@", "#"})
             ):
                 text = new + text[len(old) :]
                 break
