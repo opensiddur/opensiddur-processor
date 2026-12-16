@@ -833,9 +833,30 @@ def documentary_order(div, order, readings, by_stem, lang, project, printings=No
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 
 
-def build_documents(source, project_directory):
-    """Every generated (path, root), the readings and the files to remove; writes nothing."""
+def built_standalone(readings, standalone):
+    """Give each in-place unit ``standalone`` names (stem -> URN) its own module again.
+
+    The unit keeps its URN as a module's (a host's, as its home's context) and
+    stops being a printing in the spine.
+    """
+    for unit in readings["units"]:
+        if unit["stem"] in standalone and unit.pop("in_place", False):
+            unit.pop("printing", None)
+            if "canonical_home" in unit:
+                unit["canonical_home"]["context_urn"] = standalone[unit["stem"]]
+            else:
+                unit["urn"] = standalone[unit["stem"]]
+
+
+def build_documents(source, project_directory, standalone=None):
+    """Every generated (path, root), the readings and the files to remove; writes nothing.
+
+    ``standalone`` maps the stem of an in-place unit to the URN of a module built
+    for it anyway, as another volume that reprints the unit asks (the second
+    day's appendices): the unit is built as it was before it was placed.
+    """
     readings = json.loads((source / "readings.json").read_text(encoding="utf-8"))
+    built_standalone(readings, standalone or {})
     validate_occurrences(readings)
     corrections_path = source / "corrections.json"
     correction_items = (

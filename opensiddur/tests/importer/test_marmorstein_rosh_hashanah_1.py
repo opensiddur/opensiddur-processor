@@ -3243,3 +3243,32 @@ class ExpandedRoleLabelTest(unittest.TestCase):
         self.assertEqual([p.text for p in labelled], ["חזן:", "Cantor:"])
         self.assertEqual(labelled.tail, " ")
         self.assertIs(kept, other)
+
+
+class BuiltStandaloneTest(unittest.TestCase):
+    """A volume that reprints an in-place unit as a module gets one built (#451)."""
+
+    def test_the_unit_gets_its_urn_back(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            built_standalone,
+        )
+
+        readings = {
+            "units": [
+                {"stem": "placed", "in_place": True, "printing": "day/x"},
+                {"stem": "host", "in_place": True, "canonical_home": {"file": "h"}},
+                {"stem": "other", "in_place": True},
+            ]
+        }
+        built_standalone(readings, {"placed": "urn:a", "host": "urn:b"})
+        self.assertEqual(
+            readings["units"],
+            [
+                {"stem": "placed", "urn": "urn:a"},
+                {
+                    "stem": "host",
+                    "canonical_home": {"file": "h", "context_urn": "urn:b"},
+                },
+                {"stem": "other", "in_place": True},
+            ],
+        )
