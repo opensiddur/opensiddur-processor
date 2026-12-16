@@ -551,8 +551,14 @@ def _match_documentary_variant_notes(source, caller, bindings, originals, path):
                 or len(found[0])
                 or found[0].text
                 or len(notes) != 1
-                or dict(notes[0].attrib)
-                != {"type": "commentary", "target": "#" + identifier}
+                or notes[0].get("type") != "commentary"
+                or set(notes[0].attrib)
+                - {
+                    "type",
+                    "target",
+                    "facs",
+                    "{http://www.w3.org/XML/1998/namespace}lang",
+                }
                 or not notes[0].xpath(".//tei:seg[@type='variant']", namespaces=NS)
                 or notes[0].xpath(".//*[@xml:id]|.//j:condition", namespaces=NS)
             ):
@@ -628,7 +634,7 @@ def _has_document_selector(root, token):
     )
 
 
-def _plain_composition(root, *, allowed_anchors=()):
+def _plain_composition(root, *, allowed_anchors=(), guards=()):
     """The initial container seam excludes annotations and setting scopes.
 
     More complex forms need explicit ownership support, rather than dropping
@@ -636,9 +642,12 @@ def _plain_composition(root, *, allowed_anchors=()):
     """
     ids = set(root.xpath(".//*[@xml:id]/@xml:id", namespaces=NS))
     anchors = set(root.xpath(".//tei:anchor/@xml:id", namespaces=NS))
+    guard_ids = {
+        start.get("{http://www.w3.org/XML/1998/namespace}id") for start, _ in guards
+    }
     if (
-        ids != set(allowed_anchors)
-        or anchors != ids
+        ids != set(allowed_anchors) | guard_ids
+        or anchors != set(allowed_anchors)
         or len(root.xpath(".//tei:anchor", namespaces=NS)) != len(anchors)
         or any(
             node.tag != T + "note"
@@ -661,12 +670,54 @@ def _plain_composition(root, *, allowed_anchors=()):
             "endDeclare",
         )
     }
-    if any(node.tag in unsupported for node in root.iter()):
+    allowed_controls = {node for pair in guards for node in pair}
+    if any(
+        node.tag in unsupported and node not in allowed_controls for node in root.iter()
+    ):
         raise ValueError("Complete-container controls require explicit ownership")
+
+
+def _intrinsic_guard(tree, binding, id_key):
+    """Verify one complete, explicitly bound conditional phrase."""
+    xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+    identifier = binding[id_key]
+    token = "#" + identifier
+    starts = tree.xpath(".//j:conditional[@xml:id=$id]", namespaces=NS, id=identifier)
+    ends = tree.xpath(".//j:endConditional[@target=$id]", namespaces=NS, id=token)
+    if len(starts) != 1 or len(ends) != 1 or starts[0].getnext() is not ends[0]:
+        raise ValueError("Reviewed intrinsic conditional no longer encloses its phrase")
+    start, end = starts[0], ends[0]
+    expected = [
+        (JT + "conditional", {xml_id: identifier, "type": binding["type"]}),
+        (JT + "all", {}),
+        (T + "fs", {"type": binding["fs_type"]}),
+        (T + "f", {"name": binding["feature"]}),
+        (T + "binary", {"value": binding["value"]}),
+    ]
+    controls = list(start.iter())
+    if (
+        binding["operator"] != "all"
+        or [(n.tag, dict(n.attrib)) for n in controls] != expected
+        or any(len(n) != (i < len(controls) - 1) for i, n in enumerate(controls))
+        or any(
+            (n.text or "").strip() or (n is not start and (n.tail or "").strip())
+            for n in controls
+        )
+        or dict(end.attrib) != {"target": token}
+        or len(end)
+        or (end.text or "").strip()
+        or (start.tail or "").strip() != binding["exact_text"]
+        or not binding["exact_text"]
+    ):
+        raise ValueError(
+            "Reviewed intrinsic conditional differs in markup, setting or text"
+        )
+    return start, end
 
 
 def _bind_authored_groups(root, selected, work, groups, retired):
     """Name real stanza/part scopes before replacing the independent printed rows."""
+    before = _composition_signature(list(_xml_events(selected)))
     original_order = list(selected.iter())
     original_blocks = [node for node in original_order if node.tag in BLOCKS]
     if not groups or len(groups) != len(original_blocks):
@@ -687,6 +738,9 @@ def _bind_authored_groups(root, selected, work, groups, retired):
             raise ValueError("Authored stanza has a competing or invalid extent")
         seen.add(stanza)
         parts = rule["parts"]
+        part_sources = [
+            [part["source"], *part.get("interior_sources", ())] for part in parts
+        ]
         markers = block.xpath(
             "./tei:milestone[@unit='prayer-part'][@corresp]", namespaces=NS
         )
@@ -696,7 +750,7 @@ def _bind_authored_groups(root, selected, work, groups, retired):
         if (
             len(parts) < 2
             or [marker.get("corresp") for marker in markers]
-            != [part["source"] for part in parts]
+            != [identity for sources in part_sources for identity in sources]
             or (
                 closers
                 and (
@@ -711,26 +765,39 @@ def _bind_authored_groups(root, selected, work, groups, retired):
             or block[0] is not markers[0]
         ):
             raise ValueError("Authored parts do not identify the original exact spans")
-        for part, marker in zip(parts, markers, strict=True):
+        starts = iter(markers)
+        for part, sources in zip(parts, part_sources, strict=True):
             target = part["target"]
-            _identity(part["source"], namespaces=("siddur",))
             _identity(target)
             if (
-                dict(marker.attrib)
-                != {"unit": "prayer-part", "corresp": part["source"]}
-                or not target.startswith(stanza + "/")
+                not target.startswith(stanza + "/")
                 or target in seen
                 or selected.xpath(".//*[@corresp=$id]", id=target)
             ):
                 raise ValueError("Authored part has a competing or invalid extent")
             seen.add(target)
-            retired.add(part["source"])
-            marker.set("corresp", target)
+            for i, identity in enumerate(sources):
+                marker = next(starts)
+                _identity(identity, namespaces=("siddur",))
+                if (
+                    dict(marker.attrib) != {"unit": "prayer-part", "corresp": identity}
+                    or len(marker)
+                    or (marker.text or "").strip()
+                    or identity in retired
+                ):
+                    raise ValueError("Reviewed layout marker differs from its source")
+                retired.add(identity)
+                if i:
+                    _drop(marker)
+                else:
+                    marker.set("corresp", target)
         begin = etree.Element(T + "milestone", unit="stanza", corresp=stanza)
         block.addprevious(begin)
         block.addnext(etree.Element(T + "milestone", unit="stanza"))
         if not closers:
             etree.SubElement(block, T + "milestone", unit="prayer-part")
+    if _composition_signature(list(_xml_events(selected))) != before:
+        raise ValueError("Naming authored groups changes the composition")
 
 
 def _name_reviewed_source_markers(selected, work, records, retired):
@@ -841,8 +908,55 @@ def factor_complete_container(documents, specification):
         )
         if pairs and not existing:
             raise ValueError("Variant reuse requires an existing composition provider")
-        _plain_composition(source, allowed_anchors=allowed.values())
-        _plain_composition(caller, allowed_anchors=allowed.values())
+        units = callers[language]["units"]
+        xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+        guard_pairs = {}
+        source_guards, caller_guards = [], []
+        for unit in units:
+            for guard in unit.get("intrinsic_conditions", ()):
+                if not existing:
+                    raise ValueError(
+                        "Intrinsic condition reuse requires an existing provider"
+                    )
+                src = _intrinsic_guard(source, guard, "source_start")
+                row = _intrinsic_guard(caller, guard, "caller_start")
+                if src in source_guards or row in caller_guards:
+                    raise ValueError("Duplicate intrinsic condition binding")
+                source_guards.append(src)
+                caller_guards.append(row)
+                guard_pairs.setdefault(unit["holder_xpath"], []).append((src, row))
+                token = "#" + guard["caller_start"]
+                for other_path, other in originals.items():
+                    references = other.xpath(
+                        "//*[contains(@target,$id) or contains(@targetEnd,$id) or contains(@corresp,$id) or contains(@source,$id) or contains(@ref,$id)]",
+                        id=token,
+                    )
+                    if any(
+                        value.endswith(token)
+                        and not (
+                            other_path == caller_path
+                            and node.tag == JT + "endConditional"
+                            and value == token
+                        )
+                        for node in references
+                        for attribute in (
+                            "target",
+                            "targetEnd",
+                            "corresp",
+                            "source",
+                            "ref",
+                        )
+                        for value in node.get(attribute, "").split()
+                    ):
+                        raise ValueError(
+                            "Intrinsic conditional has an outside fragment reference"
+                        )
+        _plain_composition(
+            source, allowed_anchors=allowed.values(), guards=source_guards
+        )
+        _plain_composition(
+            caller, allowed_anchors=allowed.values(), guards=caller_guards
+        )
         if source.xpath(
             "./tei:text/tei:body//tei:note | ./tei:text/tei:body//tei:head",
             namespaces=NS,
@@ -942,7 +1056,6 @@ def factor_complete_container(documents, specification):
                 _identity(value)
         if list(retained_verses) != binding.get("retained_quote_verses", []):
             raise ValueError("Composition quotation bindings differ from the source")
-        units = callers[language]["units"]
         whole_events = list(_xml_events(selected))
         fields = {
             (kind, node): position
@@ -1069,6 +1182,17 @@ def factor_complete_container(documents, specification):
                 raise ValueError(
                     "Complete-container caller requires disjoint complete blocks"
                 )
+            for (source_start, _), (start, end) in guard_pairs.get(
+                unit["holder_xpath"], ()
+            ):
+                if block not in start.iterancestors() or unit["target"] == work:
+                    raise ValueError(
+                        "Intrinsic conditional is outside the reviewed caller part"
+                    )
+                # The condition is removed with this duplicate row payload. The
+                # canonical source retains its original id and closed extent.
+                start.set(xml_id, source_start.get(xml_id))
+                end.set("target", "#" + source_start.get(xml_id))
             if _composition_signature(list(_xml_events(block))) != signature:
                 raise ValueError(
                     "Documentary unit differs in words, markup, language or page provenance"
@@ -1106,6 +1230,11 @@ def factor_complete_container(documents, specification):
                 target=unit["target"] + "@" + path.parent.name,
             )
         caller_body = caller.find("./" + T + "text/" + T + "body")
+        if any(
+            (start.getparent() is not None and caller in start.iterancestors())
+            for start, _ in caller_guards
+        ):
+            raise ValueError("Wordless occurrence retains a copied intrinsic condition")
         remaining = _composition_signature(list(_xml_events(caller_body)))
         if any(remaining[:4]):
             raise ValueError(

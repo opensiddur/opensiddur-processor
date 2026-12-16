@@ -1227,6 +1227,11 @@ Do not repair reflow with page-specific breaks or by changing source words.
   layout marker, keep its following text, scan transition, and any conditions;
   check for incoming references to the retired marker. Keep printed speaker
   captions local to the occurrence and verify every affected span in parallel.
+- When a complete source and a documentary row carry the same intrinsic
+  conditional phrase, compare the predicate and exact closed phrase before
+  reusing the source condition. Keep independent caller conditions local. Test
+  each explicit setting and the unset case in both languages; an untranslated
+  optional phrase must not add or suppress words in its facing witness.
 - Bind an abbreviated repeat cue after the complete phrase it follows. A source
   part boundary inside that phrase must not move the cue between its words.
   Expand only evidenced repetitions in reusable compositions, using actual source

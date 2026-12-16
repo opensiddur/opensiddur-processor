@@ -12,6 +12,7 @@ from opensiddur.importer.heidenheim_1965.factoring import (
     T,
     _bind_authored_groups,
     _composition_signature,
+    _intrinsic_guard,
     _mapped_events,
     _name_reviewed_source_markers,
     factor_complete_container,
@@ -31,6 +32,10 @@ class CompleteContainerTests(unittest.TestCase):
             stanza, T + "milestone", unit="prayer-part", corresp=SOURCE + "/cue"
         )
         first.tail = "Call "
+        interior = etree.SubElement(
+            stanza, T + "milestone", unit="prayer-part", corresp=SOURCE + "/turn_page"
+        )
+        etree.SubElement(stanza, T + "pb", facs="scan2").tail = "continues "
         second = etree.SubElement(
             stanza, T + "milestone", unit="prayer-part", corresp=SOURCE + "/reply"
         )
@@ -40,17 +45,25 @@ class CompleteContainerTests(unittest.TestCase):
             "block": {"xpath": "/tei:TEI/tei:lg/tei:l"},
             "target": stanza_id,
             "parts": [
-                {"source": SOURCE + "/cue", "target": stanza_id + "/call"},
+                {
+                    "source": SOURCE + "/cue",
+                    "interior_sources": [SOURCE + "/turn_page"],
+                    "target": stanza_id + "/call",
+                },
                 {"source": SOURCE + "/reply", "target": stanza_id + "/response"},
             ],
         }
         retired = set()
         _bind_authored_groups(root, poem, WORK, [rule], retired)
-        self.assertEqual(retired, {SOURCE + "/cue", SOURCE + "/reply"})
+        self.assertEqual(
+            retired, {SOURCE + "/cue", SOURCE + "/turn_page", SOURCE + "/reply"}
+        )
         self.assertEqual(poem[0].get("corresp"), stanza_id)
         self.assertIs(poem[1], stanza)
-        self.assertEqual("".join(stanza.itertext()), "Call response")
+        self.assertEqual("".join(stanza.itertext()), "Call continues response")
         self.assertEqual((first.tail, second.tail), ("Call ", "response"))
+        self.assertIsNone(interior.getparent())
+        self.assertEqual(stanza.find(T + "pb").get("facs"), "scan2")
         self.assertEqual(stanza[-1].get("unit"), "prayer-part")
         self.assertEqual(poem[-1].get("unit"), "stanza")
 
@@ -69,6 +82,37 @@ class CompleteContainerTests(unittest.TestCase):
         self.assertEqual(retired, {SOURCE + "/layout"})
         self.assertEqual(line.text, "Keep this continuation.")
         self.assertEqual(len(line), 0)
+
+    def test_intrinsic_guard_rejects_shifted_phrase_or_different_setting(self):
+        parent = etree.Element(T + "seg")
+        start = etree.SubElement(parent, JT + "conditional", type="marked")
+        start.set("{http://www.w3.org/XML/1998/namespace}id", "condition_a")
+        operator = etree.SubElement(start, JT + "all")
+        fs = etree.SubElement(operator, T + "fs", type="opensiddur:variant")
+        feature = etree.SubElement(fs, T + "f", name="include_phrase")
+        binary = etree.SubElement(feature, T + "binary", value="true")
+        start.tail = " optional phrase"
+        end = etree.SubElement(parent, JT + "endConditional", target="#condition_a")
+        end.tail = " required phrase"
+        binding = {
+            "source_start": "condition_a",
+            "type": "marked",
+            "operator": "all",
+            "fs_type": "opensiddur:variant",
+            "feature": "include_phrase",
+            "value": "true",
+            "exact_text": "optional phrase",
+        }
+        self.assertEqual(
+            _intrinsic_guard(parent, binding, "source_start"), (start, end)
+        )
+        binary.set("value", "false")
+        with self.assertRaisesRegex(ValueError, "differs in markup, setting or text"):
+            _intrinsic_guard(parent, binding, "source_start")
+        binary.set("value", "true")
+        start.tail += end.tail
+        with self.assertRaisesRegex(ValueError, "differs in markup, setting or text"):
+            _intrinsic_guard(parent, binding, "source_start")
 
     def fixture(self):
         def document(body, identity):
@@ -192,8 +236,13 @@ class CompleteContainerTests(unittest.TestCase):
             notes = etree.Element(T + "standOff", type="notes")
             root.find(T + "text").addprevious(notes)
             note = etree.SubElement(
-                notes, T + "note", type="commentary", target="#" + name
+                notes,
+                T + "note",
+                type="commentary",
+                target="#" + name,
+                facs="scan2",
             )
+            note.set("{http://www.w3.org/XML/1998/namespace}lang", "he")
             paragraph = etree.SubElement(note, T + "p")
             etree.SubElement(paragraph, T + "seg", type="variant").text = "Variant"
 
@@ -204,6 +253,7 @@ class CompleteContainerTests(unittest.TestCase):
         self.assertEqual(
             source.xpath("//tei:note/@target", namespaces=NS), ["#work_variant"]
         )
+        self.assertEqual(source.xpath("//tei:note/@facs", namespaces=NS), ["scan2"])
         self.assertEqual(
             [
                 kind
@@ -223,6 +273,11 @@ class CompleteContainerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not the same printed note"):
             factor_complete_container(documents.items(), spec)
         duplicate.text = "Variant"
+        note = caller.find(".//" + T + "standOff/" + T + "note")
+        note.set("facs", "other_scan")
+        with self.assertRaisesRegex(ValueError, "not the same printed note"):
+            factor_complete_container(documents.items(), spec)
+        note.set("facs", "scan2")
         linked = deepcopy(caller)
         etree.SubElement(
             linked.find(".//" + T + "body"),
