@@ -7,6 +7,7 @@ These operations accept synthetic text/data and are covered independently of boo
 import re
 import unicodedata
 from copy import deepcopy
+from pathlib import Path
 
 from lxml import etree
 
@@ -214,7 +215,7 @@ def remove_identity_source_attributes(root, bookkeeping=()):
     return len(selected)
 
 
-def normalized_xml(root, *, normalize_unicode=True):
+def normalized_xml(root, *, normalize_unicode=True, project=None):
     """Normalize source glyphs while preserving binding spaces before phrase dots.
 
     Physical line-wrap whitespace immediately after a maqaf is removed from
@@ -227,7 +228,7 @@ def normalized_xml(root, *, normalize_unicode=True):
     """
     root = deepcopy(root)
     hoist_block_milestones(root)
-    mark_divine_names(root)
+    mark_divine_names(root, project=project)
     xml = etree.tostring(root, encoding="unicode", pretty_print=True)
     if normalize_unicode:
         # Formatting can itself add whitespace between inline-only children.
@@ -871,7 +872,10 @@ def write_documents(
 
     prepared = []
     if validator is validate:
-        prepared = [(path, normalized_xml(root)) for path, root in documents]
+        prepared = [
+            (path, normalized_xml(root, project=Path(path).parent.name))
+            for path, root in documents
+        ]
         results = validate_many([xml for _, xml in prepared])
         for (path, _), (valid, errors) in zip(prepared, results, strict=True):
             if not valid:
@@ -879,7 +883,7 @@ def write_documents(
     else:
         # Custom validators retain their call order and short-circuit behavior.
         for path, root in documents:
-            xml = normalized_xml(root)
+            xml = normalized_xml(root, project=Path(path).parent.name)
             valid, errors = validator(xml)
             if not valid:
                 raise ValueError(f"{path}: " + "\n".join(errors))

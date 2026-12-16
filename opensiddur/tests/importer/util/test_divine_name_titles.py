@@ -321,3 +321,57 @@ class YigdalPredicateVocabularyTests(unittest.TestCase):
             else:
                 mark_divine_names(root)
             self.assertEqual(len(list(root.iter(DIVINE_NAME))), count)
+
+
+class SharedCurrentPolicyEntryTests(unittest.TestCase):
+    def test_remove_only_transformation_is_reported_and_serialized(self):
+        from opensiddur.importer.util.divine_names import (
+            mark_divine_names,
+            mark_divine_names_in_text,
+        )
+
+        root = paragraph(
+            "we are Thy people and Thou art our <j:divineName>King</j:divineName>."
+        )
+        original = etree.tostring(root, encoding="unicode")
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertFalse(list(root.iter(DIVINE_NAME)))
+        output = mark_divine_names_in_text(original)
+        self.assertNotIn("<j:divineName>", output)
+        self.assertEqual(
+            "".join(etree.fromstring(output).itertext()), "".join(root.itertext())
+        )
+        self.assertEqual(mark_divine_names_in_text(output), output)
+
+    def test_historical_scope_does_not_remove_premarked_titles(self):
+        from opensiddur.importer.util.divine_name_contexts import (
+            historical_title_marking,
+        )
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        root = paragraph(
+            "we are Thy people and Thou art our <j:divineName>King</j:divineName>."
+        )
+        with historical_title_marking():
+            self.assertEqual(mark_divine_names(root), 0)
+            self.assertEqual(len(list(root.iter(DIVINE_NAME))), 1)
+        self.assertEqual(mark_divine_names(root), 1)
+        self.assertFalse(list(root.iter(DIVINE_NAME)))
+
+
+class FullEpithetExpansionTests(unittest.TestCase):
+    def test_premaked_core_expands_to_epithet_without_its_sentence_stop(self):
+        from opensiddur.importer.util.divine_names import mark_divine_names
+
+        root = etree.fromstring(
+            f'<p xmlns="{T}" xmlns:j="{J}" xml:lang="he">'
+            "מִי כָמֽוֹךָ <j:divineName>אַב</j:divineName> הָרַחֲמִים. "
+            "זוֹכֵר יְצוּרָיו לַחַיִּים בְּרַחֲמִים.</p>"
+        )
+        text = "".join(root.itertext())
+        mark_divine_names(root)
+        (name,) = root.iter(DIVINE_NAME)
+        self.assertEqual("".join(name.itertext()), "אַב הָרַחֲמִים")
+        self.assertTrue(name.tail.startswith(". "))
+        self.assertEqual("".join(root.itertext()), text)
+        self.assertEqual(mark_divine_names(root), 0)

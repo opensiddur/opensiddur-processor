@@ -278,7 +278,7 @@ def check(
             )
 
     for path, root in documents:
-        built = normalized_xml(root)
+        built = normalized_xml(root, project=path.parent.name)
         if not path.exists():
             report("missing", path)
             continue

@@ -1830,7 +1830,8 @@ def mark_divine_names(
     A word split across elements is not marked. ``verse_exceptions`` holds the exceptions
     of single verses, by ``bible:`` URN: an edition of Scripture passes the reviewed list,
     :func:`verse_exceptions`. Translated-edition readings follow publication metadata
-    or an explicit ``project`` for detached fragments. Returns the number of marks added."""
+    or an explicit ``project`` for detached fragments. Returns the number of Name changes,
+    including removal of a complete rejected title wrapper."""
     exceptions = _compile(exceptions)
     normalize_marks(root)
     from .divine_name_contexts import mark_context_names
@@ -1838,14 +1839,18 @@ def mark_divine_names(
     excluded = _explicit_context_exclusions(root, exceptions, verse_exceptions, project)
     from .divine_name_contexts import title_exclusions
 
-    for block, intervals in title_exclusions(
+    title_intervals = title_exclusions(
         root,
         skipped=_context_skipped,
         language=_language,
         project_for_field=_project_for_field(root, project),
-    ).items():
+    )
+    # Explicit current decisions apply to rich inputs as well as unmarked text.
+    # Historical mode has no title exclusions and remains an isolated QA facility.
+    removed = unwrap_rejected_titles(root, project=project) if title_intervals else 0
+    for block, intervals in title_intervals.items():
         excluded.setdefault(block, []).extend(intervals)
-    added = 0
+    added = removed
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
     for slot, scoped in list(_scoped(root, exceptions, verse_exceptions, project)):
         string = getattr(slot.element, slot.attribute)

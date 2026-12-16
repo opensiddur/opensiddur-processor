@@ -6,6 +6,8 @@ must never become historical positive rules. Source companion evidence lives
 under encoding_amendments/urns_and_sources_20261214/divine_title_policy.
 """
 
+from .divine_name_policy_context_data import REJECTED_CONTEXTS
+
 HISTORICAL_TITLE_CONTEXTS = (
     (
         (
@@ -2210,3 +2212,6 @@ REJECTED_TITLE_CONTEXTS = HISTORICAL_TITLE_CONTEXTS + (
         None,
     ),
 )
+
+# Current semantic decisions also suppress new inference in those exact contexts.
+REJECTED_TITLE_CONTEXTS += REJECTED_CONTEXTS

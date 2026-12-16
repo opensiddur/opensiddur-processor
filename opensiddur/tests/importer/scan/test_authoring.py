@@ -943,3 +943,30 @@ class AuthoringTests(unittest.TestCase):
             self.assertEqual(target.read_text(), validator.call_args.args[0])
             self.assertFalse(obsolete.exists())
             self.assertTrue(keep.exists())
+
+
+class ProjectScopedNameSerializationTests(unittest.TestCase):
+    def test_headerless_writer_and_check_use_same_known_output_project(self):
+        from unittest.mock import patch
+
+        from opensiddur.importer.scan.roundtrip import check
+
+        project = "synthetic-author-2026-en"
+        row = ("en", "You are our", "King", ".", None, True, True, False, False)
+        root = etree.fromstring(
+            f'<TEI xmlns="{a.TEI}" xmlns:j="{a.J}" xml:lang="en">'
+            "<text><body><p>You are our <j:divineName>King</j:divineName>.</p></body></text></TEI>"
+        )
+        before = etree.tostring(root)
+        with patch(
+            "opensiddur.importer.util.divine_name_title_context_data.REJECTED_TITLE_CONTEXTS",
+            ((row, project),),
+        ):
+            self.assertIn("divineName", a.normalized_xml(root))
+            self.assertNotIn("divineName>", a.normalized_xml(root, project=project))
+            with TemporaryDirectory() as tmp:
+                path = Path(tmp) / project / "words.xml"
+                a.write_documents([(path, root)], validator=lambda text: (True, []))
+                self.assertNotIn("divineName>", path.read_text())
+                self.assertEqual(check([(path, root)], base=Path(tmp)), {"equal": 1})
+        self.assertEqual(etree.tostring(root), before)

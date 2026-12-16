@@ -1158,6 +1158,11 @@ Do not repair reflow with page-specific breaks or by changing source words.
   edition. Identical Hebrew can have different grammatical readings in its own
   translations. Narrow a literal context to the evidenced nominal reading rather
   than extending it to predicate attributes in another occurrence.
+- Leave descriptive titles in apposition unmarked, including blessing endings
+  such as מלך העולם or מחיה המתים after ברוך אתה יי, and צורי in יי צורי.
+  Apply the same distinction in translation. User clarification of 2026-12-16
+  resolves these cases; proximity to a marked Name is not evidence of another
+  Name. Preserve actual names, substitutes and independent forms of address.
 
 - Verify real word spaces on both sides of run-in instruction and description
   notes, including a cue immediately after a closing quotation or colon. Adjacent

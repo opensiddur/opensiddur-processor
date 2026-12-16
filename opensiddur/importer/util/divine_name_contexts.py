@@ -115,6 +115,9 @@ def compiled_contexts(historical=False):
         for project, contexts in EDITION_CONTEXT_NAMES.items()
         for row in contexts
     )
+    from .divine_name_policy_context_data import EXPANDED_CONTEXTS
+
+    rows.extend(EXPANDED_CONTEXTS)
     if historical:
         from .divine_name_title_context_data import HISTORICAL_TITLE_CONTEXTS
 
