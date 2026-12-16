@@ -527,13 +527,128 @@ def _composition_signature(events):
     )
 
 
-def _plain_composition(root):
+def _match_documentary_variant_notes(source, caller, bindings, originals, path):
+    """Retire only proven copies of variant notes already carried by the canon."""
+    xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+    anchors = {}
+    for binding in bindings:
+        intrinsic, duplicate = binding["source"], binding["row"]
+        if intrinsic in anchors.values() or duplicate in anchors:
+            raise ValueError("A documentary annotation needs a unique source pair")
+
+        def select(root, identifier):
+            found = root.xpath(
+                ".//tei:anchor[@xml:id=$id]", namespaces=NS, id=identifier
+            )
+            notes = root.xpath(
+                "./tei:standOff[@type='notes']/tei:note[@target=$target]",
+                namespaces=NS,
+                target="#" + identifier,
+            )
+            if (
+                len(found) != 1
+                or dict(found[0].attrib) != {xml_id: identifier}
+                or len(found[0])
+                or found[0].text
+                or len(notes) != 1
+                or dict(notes[0].attrib)
+                != {"type": "commentary", "target": "#" + identifier}
+                or not notes[0].xpath(".//tei:seg[@type='variant']", namespaces=NS)
+                or notes[0].xpath(".//*[@xml:id]|.//j:condition", namespaces=NS)
+            ):
+                raise ValueError(
+                    "Documentary variant attachment differs from its binding"
+                )
+            return found[0], notes[0]
+
+        _, source_note = select(source, intrinsic)
+        anchor, duplicate_note = select(caller, duplicate)
+        # Scan all original files for references to the exact retired fragment.
+        # Purely local uses of the same ID in another file are unrelated.
+        for other_path, root in originals.items():
+            for node in root.xpath(
+                "//*[contains(@target, $term) or contains(@targetEnd, $term) or contains(@corresp, $term) or contains(@source, $term) or contains(@ref, $term)]",
+                term="#" + duplicate,
+            ):
+                for value in node.attrib.values():
+                    for token in value.split():
+                        stem, sep, fragment = token.partition("#")
+                        if not sep or fragment != duplicate:
+                            continue
+                        addressed = (
+                            stem.split("@", 1)[0].lstrip("/")
+                            in {str(path), str(path.with_suffix(""))}
+                            or (
+                                other_path.parent == path.parent
+                                and stem.lstrip("./") in {path.name, path.stem}
+                            )
+                            or (other_path == path and not stem)
+                            or (
+                                stem.startswith("urn:x-opensiddur:")
+                                and _has_document_selector(caller, stem)
+                            )
+                        )
+                        if addressed and not (
+                            other_path == path
+                            and node.tag == T + "note"
+                            and token == "#" + duplicate
+                            and node.get("target") == token
+                        ):
+                            raise ValueError(
+                                "Documentary variant has another fragment reference"
+                            )
+        copy = deepcopy(duplicate_note)
+        copy.set("target", "#" + intrinsic)
+        if etree.tostring(copy, method="c14n", exclusive=True) != etree.tostring(
+            source_note, method="c14n", exclusive=True
+        ):
+            raise ValueError("Documentary variant is not the same printed note")
+        anchor.set(xml_id, intrinsic)  # Only for exact signature comparison.
+        anchors[duplicate] = intrinsic
+        group = duplicate_note.getparent()
+        _drop(duplicate_note)
+        if not len(group):
+            if ((group.text or "") + (group.tail or "")).strip():
+                raise ValueError(
+                    "Unexpected literal text around the documentary note group"
+                )
+            group.getparent().remove(group)
+    return anchors
+
+
+def _has_document_selector(root, token):
+    bare = token.split("@", 1)[0]
+    return bool(
+        root.xpath(
+            ".//*[@corresp=$urn]|.//tei:idno[@type='urn' and (text()=$token or text()=$urn)]",
+            urn=bare,
+            token=token,
+            namespaces=NS,
+        )
+    )
+
+
+def _plain_composition(root, *, allowed_anchors=()):
     """The initial container seam excludes annotations and setting scopes.
 
     More complex forms need explicit ownership support, rather than dropping
     their notes, choices of recitation, or dependencies to fit this contract.
     """
-    if root.xpath(".//tei:standOff | .//tei:anchor | .//*[@xml:id]", namespaces=NS):
+    ids = set(root.xpath(".//*[@xml:id]/@xml:id", namespaces=NS))
+    anchors = set(root.xpath(".//tei:anchor/@xml:id", namespaces=NS))
+    if (
+        ids != set(allowed_anchors)
+        or anchors != ids
+        or len(root.xpath(".//tei:anchor", namespaces=NS)) != len(anchors)
+        or any(
+            node.tag != T + "note"
+            or node.get("type") != "commentary"
+            or node.get("target", "").removeprefix("#") not in ids
+            for stand in root.xpath(".//tei:standOff", namespaces=NS)
+            for node in stand
+        )
+        or (not allowed_anchors and root.xpath(".//tei:standOff", namespaces=NS))
+    ):
         raise ValueError("Complete-container annotation ownership is not configured")
     unsupported = {
         JT + name
@@ -573,15 +688,23 @@ def factor_complete_container(documents, specification):
             _path(binding["source_path"]),
             _path(callers[language]["path"]),
         )
+        existing = binding.get("reuse_existing") is True
         if (
-            len({path, caller_path, destination}) != 3
+            path == caller_path
             or len({path.parent, caller_path.parent, destination.parent}) != 1
-            or binding.get("must_be_absent") is not True
-            or destination in originals
             or destination in changed
+            or (
+                (destination != path or destination not in originals)
+                if existing
+                else (
+                    destination in {path, caller_path}
+                    or binding.get("must_be_absent") is not True
+                    or destination in originals
+                )
+            )
         ):
             raise ValueError(
-                "Complete-container provider needs a new same-edition file"
+                "Complete-container provider needs an exact same-edition file"
             )
         occurrence, caller = (deepcopy(originals[p]) for p in (path, caller_path))
         source = deepcopy(occurrence)
@@ -590,8 +713,18 @@ def factor_complete_container(documents, specification):
             for r in (source, caller)
         ):
             raise ValueError("Complete-container language differs from its binding")
-        _plain_composition(source)
-        _plain_composition(caller)
+        pairs = callers[language].get("variant_notes", [])
+        allowed = (
+            _match_documentary_variant_notes(
+                source, caller, pairs, originals, caller_path
+            )
+            if pairs and existing
+            else {}
+        )
+        if pairs and not existing:
+            raise ValueError("Variant reuse requires an existing composition provider")
+        _plain_composition(source, allowed_anchors=allowed.values())
+        _plain_composition(caller, allowed_anchors=allowed.values())
         if source.xpath(
             "./tei:text/tei:body//tei:note | ./tei:text/tei:body//tei:head",
             namespaces=NS,
@@ -607,7 +740,8 @@ def factor_complete_container(documents, specification):
             or body[0].get("corresp") != context
             or not context.startswith("urn:x-opensiddur:text:siddur:")
             or len(body[0]) != 1
-            or body[0][0] is not selected
+            or (not existing and body[0][0] is not selected)
+            or (existing and body[0] not in selected.iterancestors())
             or (body.text or "").strip()
             or (body[0].text or "").strip()
             or (body[0].tail or "").strip()
@@ -619,6 +753,20 @@ def factor_complete_container(documents, specification):
             or (body[0].get("facs") and body[0].get("facs") != selected.get("facs"))
         ):
             raise ValueError("Complete-container source is not the complete bound work")
+        if existing and any(
+            node is not selected
+            and selected not in node.iterancestors()
+            and (
+                node.tag not in {T + "body", T + "div", T + "pb"}
+                or (node.text or "").strip()
+                or (node.tail or "").strip()
+                or (node is not body[0] and node.get("corresp"))
+            )
+            for node in body.iter()
+        ):
+            raise ValueError(
+                "Existing provider contains unbound material outside the work"
+            )
         retained_verses = {}
         for node in selected.iter():
             if node.get("source") and any(
@@ -817,9 +965,13 @@ def factor_complete_container(documents, specification):
                     raise ValueError(
                         "Canonical composition unit has a competing provider"
                     )
-        body.remove(body[0])
-        selected.tail = None
-        body.append(selected)
+        if existing:
+            del body[0].attrib["corresp"]
+            retired.add(context)
+        else:
+            body.remove(body[0])
+            selected.tail = None
+            body.append(selected)
         for identity, signature in scopes.items():
             if _composition_signature(_mapped_events(source, identity)) != signature:
                 raise ValueError(
@@ -843,17 +995,20 @@ def factor_complete_container(documents, specification):
         ):
             raise ValueError("Complete-container publication differs from its source")
         publication[0].text = work + "@" + path.parent.name
-        occurrence_body = occurrence.find("./" + T + "text/" + T + "body")
-        occurrence_root = occurrence_body[0]
-        occurrence_root.remove(occurrence_root[0])
-        occurrence_root.text = None
-        etree.SubElement(
-            occurrence_root,
-            JT + "transclude",
-            type="external",
-            target=work + "@" + path.parent.name,
-        )
-        changed.update({path: occurrence, destination: source, caller_path: caller})
+        if existing:
+            changed.update({destination: source, caller_path: caller})
+        else:
+            occurrence_body = occurrence.find("./" + T + "text/" + T + "body")
+            occurrence_root = occurrence_body[0]
+            occurrence_root.remove(occurrence_root[0])
+            occurrence_root.text = None
+            etree.SubElement(
+                occurrence_root,
+                JT + "transclude",
+                type="external",
+                target=work + "@" + path.parent.name,
+            )
+            changed.update({path: occurrence, destination: source, caller_path: caller})
         receipts.append(
             {
                 "language": language,

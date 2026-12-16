@@ -125,6 +125,65 @@ class CompleteContainerTests(unittest.TestCase):
             before, {path: etree.tostring(root) for path, root in documents.items()}
         )
 
+    def test_existing_stanza_reuse_keeps_exactly_one_note_at_its_anchor(self):
+        documents, spec = self.fixture()
+        spec["providers"]["he"].update(
+            path="example-he/words.xml", must_be_absent=False, reuse_existing=True
+        )
+        spec["callers"]["he"]["variant_notes"] = [
+            {"source": "work_variant", "row": "row_variant"}
+        ]
+        for root, name in zip(documents.values(), ("work_variant", "row_variant")):
+            span = root.xpath("//tei:seg[j:divineName]", namespaces=NS)[1]
+            anchor = etree.Element(
+                T + "anchor", {"{http://www.w3.org/XML/1998/namespace}id": name}
+            )
+            span[0].addnext(anchor)
+            anchor.tail, span[0].tail = span[0].tail, None
+            notes = etree.Element(T + "standOff", type="notes")
+            root.find(T + "text").addprevious(notes)
+            note = etree.SubElement(
+                notes, T + "note", type="commentary", target="#" + name
+            )
+            paragraph = etree.SubElement(note, T + "p")
+            etree.SubElement(paragraph, T + "seg", type="variant").text = "Variant"
+
+        outputs, _ = factor_complete_container(documents.items(), spec)
+        source, rows = (
+            dict((str(p), r) for p, r in outputs)[file] for file in documents
+        )
+        self.assertEqual(
+            source.xpath("//tei:note/@target", namespaces=NS), ["#work_variant"]
+        )
+        self.assertEqual(
+            [
+                kind
+                for kind, node, _ in _mapped_events(source, WORK + "/second")
+                if node.tag == T + "anchor" and kind != "tail"
+            ],
+            ["open", "close"],
+        )
+        self.assertFalse(rows.xpath("//tei:standOff|//tei:anchor", namespaces=NS))
+        self.assertEqual(
+            rows.xpath("//tei:note/text()", namespaces=NS), ["Reader:", "Reader:"]
+        )
+
+        caller = documents["example-he/rows.xml"]
+        duplicate = caller.find(".//" + T + "seg[@type='variant']")
+        duplicate.text = "Different wording"
+        with self.assertRaisesRegex(ValueError, "not the same printed note"):
+            factor_complete_container(documents.items(), spec)
+        duplicate.text = "Variant"
+        linked = deepcopy(caller)
+        etree.SubElement(
+            linked.find(".//" + T + "body"),
+            T + "ref",
+            target="/example-he/rows#row_variant",
+        )
+        documents["other-he/example.xml"] = linked
+        with self.assertRaisesRegex(ValueError, "another fragment reference"):
+            factor_complete_container(documents.items(), spec)
+
     def test_anonymous_marker_still_terminates_the_refrain(self):
         documents, spec = self.fixture()
         outputs, _ = factor_complete_container(documents.items(), spec)
