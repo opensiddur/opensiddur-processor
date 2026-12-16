@@ -79,11 +79,13 @@ class OptionalPoetryLayoutTests(unittest.TestCase):
                     + marker
                     + "</tei:l><tei:l>last</tei:l>"
                 )
+                self.assertEqual(body.count(r"\leavevmode\\{}"), 2)
                 if "Rubric" in marker:
-                    self.assertIn(r"\instructionnote", body)
-                    self.assertLess(body.index("Rubric"), body.index(r"\leavevmode"))
-                else:
-                    self.assertEqual(body.count(r"\leavevmode\\{}"), 2)
+                    before, rubric, after = body.split(r"\leavevmode\\{}")
+                    self.assertIn("first", before)
+                    self.assertIn(r"\instructionnote", rubric)
+                    self.assertIn("Rubric", rubric)
+                    self.assertIn("last", after)
 
     def marked_insert(self, language="en", after=":"):
         return etree.fromstring(f'''<t:p xmlns:t="{T}" xmlns:j="{J}" xml:lang="{language}">
