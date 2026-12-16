@@ -9,6 +9,7 @@ from lxml import etree
 from opensiddur.importer.heidenheim_1965.factoring import (
     factor_marked_spans,
     factor_whole_blocks,
+    factor_whole_work,
 )
 from opensiddur.importer.scan.authoring import normalized_xml
 from opensiddur.importer.util.validation import validate
@@ -31,6 +32,19 @@ def _owned_path(value):
     ):
         raise ValueError("Factoring output is not an owned non-index XML document")
     return path
+
+
+def include_factored_outputs(generated, factored, managed):
+    """Admit new providers only through the explicit reviewed ownership ledger.
+
+    Factoring still authenticates every preimage and final image before writing.
+    The complete replay subsequently checks the ledger's exact surviving set and
+    all protected inputs; this only records the newly generated provider paths.
+    """
+    new = {_owned_path(str(path)) for path in factored - generated}
+    if new and (managed is None or not new <= {Path(p) for p in managed}):
+        raise ValueError("Canonical factoring changed an ungenerated document")
+    generated.update(new)
 
 
 def apply_reviewed_factors(source, project_directory, corpus_directory):
@@ -80,6 +94,7 @@ def apply_reviewed_factors(source, project_directory, corpus_directory):
         contracts = {
             "whole-blocks": factor_whole_blocks,
             "marked-spans": factor_marked_spans,
+            "whole-work": factor_whole_work,
         }
         contract = transaction.get("contract", "whole-blocks")
         if contract not in contracts:

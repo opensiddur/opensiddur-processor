@@ -108,6 +108,248 @@ def _content_follows(marker, block):
     return False
 
 
+def factor_whole_work(documents, specification):
+    """Extract a reviewed complete one-paragraph work into its sole provider.
+
+    The existing edition occurrence keeps its structural stanza/part selectors
+    around an external call. Only explicitly reviewed quotation correspondences
+    are unmapped; their citations, delimiters and wording stay intact. Unknown
+    providers, paths, note ownership or references fail before returning outputs.
+    """
+    documents = list(documents)
+    originals = {Path(path): root for path, root in documents}
+    if len(originals) != len(documents):
+        raise ValueError("Duplicate factoring document path")
+    work = specification["work"]
+    _identity(work)
+    providers, callers = specification["providers"], specification["callers"]
+    if not providers or set(providers) != set(callers):
+        raise ValueError("Every whole-work language requires its occurrence")
+    changed, receipts, retired = {}, [], set()
+    for language, record in callers.items():
+        path, destination = _path(record["path"]), _path(providers[language]["path"])
+        if (
+            path not in originals
+            or _digest(originals[path]) != record["before_c14n_sha256"]
+        ):
+            raise ValueError("Stale whole-work occurrence: " + str(path))
+        if (
+            providers[language].get("must_be_absent") is not True
+            or destination in originals
+            or destination in changed
+            or destination.parent != path.parent
+        ):
+            raise ValueError("Whole-work provider requires a new same-project path")
+        source = originals[path]
+        if source.get("{http://www.w3.org/XML/1998/namespace}lang") != language:
+            raise ValueError("Whole-work language differs from its binding")
+        bodies = source.xpath("./tei:text/tei:body", namespaces=NS)
+        if len(bodies) != 1 or source.xpath(".//tei:standOff", namespaces=NS):
+            raise ValueError("Whole-work note ownership is not supported")
+        body = bodies[0]
+        if (
+            len(source.find(T + "text")) != 1
+            or len(body) != 1
+            or (source.find(T + "text").text or "").strip()
+            or (body.text or "").strip()
+            or (body.tail or "").strip()
+            or (body[0].tail or "").strip()
+        ):
+            raise ValueError("Whole-work requires one structural source division")
+        outer = body[0]
+        context, group, part = (
+            record[key] for key in ("structural_root", "source_group", "source_part")
+        )
+        if (
+            outer.tag != T + "div"
+            or outer.get("corresp") != context
+            or not context.startswith("urn:x-opensiddur:text:siddur:")
+            or any(not value.startswith(context + "/") for value in (group, part))
+            or group == part
+            or len(outer) != 1
+            or (outer.text or "").strip()
+        ):
+            raise ValueError("Whole-work occurrence wrapper is not exact")
+        whole = outer[0]
+        if (
+            whole.tag != T + "div"
+            or whole.get("corresp") != work
+            or (whole.tail or "").strip()
+            or (whole.text or "").strip()
+            or any(node.tag != T + "pb" for node in list(whole)[:-1])
+            or not len(whole)
+            or whole[-1].tag not in {T + "p", T + "ab"}
+            or whole.xpath(".//tei:note|.//tei:head|.//j:transclude", namespaces=NS)
+        ):
+            raise ValueError("Whole-work requires a complete plain source paragraph")
+        for other_path, root in originals.items():
+            if other_path.parent == path.parent and other_path != path:
+                if root.xpath(".//*[@corresp=$work]", namespaces=NS, work=work):
+                    raise ValueError("Whole-work already has a competing provider")
+        block = whole[-1]
+        children = list(block)
+        if len(children) < 4:
+            raise ValueError("Whole-work scope lacks its complete boundaries")
+        starts, ends = children[:2], children[-2:]
+        expected = (("stanza", group), ("prayer-part", part))
+        if (block.text or "").strip():
+            raise ValueError("Whole-work words precede its selected scope")
+        for marker, (unit, identity) in zip(starts, expected, strict=True):
+            if (
+                marker.tag != T + "milestone"
+                or dict(marker.attrib) != {"unit": unit, "corresp": identity}
+                or len(marker)
+                or (marker.text or "").strip()
+                or (marker.tail or "").strip()
+            ):
+                raise ValueError("Whole-work source scope starts inside its words")
+        for marker, (unit, _) in zip(ends, expected, strict=True):
+            if (
+                marker.tag != T + "milestone"
+                or dict(marker.attrib) != {"unit": unit}
+                or len(marker)
+                or (marker.text or "").strip()
+                or (marker.tail or "").strip()
+            ):
+                raise ValueError("Whole-work source scope ends before its words")
+        quotes = record.get("quote_corresp", [])
+        if (
+            not isinstance(quotes, list)
+            or any(not isinstance(value, str) for value in quotes)
+            or len(set(quotes)) != len(quotes)
+        ):
+            raise ValueError(
+                "Whole-work quotations require distinct reviewed identities"
+            )
+        local = [
+            node
+            for node in whole.iter()
+            if (node.get("corresp") or "").startswith(context + "/")
+        ]
+        if sorted(node.get("corresp") for node in local) != sorted(
+            [group, part, *quotes]
+        ):
+            raise ValueError("Whole-work has unreviewed structural text mappings")
+        for node in local:
+            if node.get("corresp") in quotes and (
+                node.tag != T + "milestone"
+                or node.get("unit") not in {"chapter", "verse"}
+                or node.get("{http://www.w3.org/XML/1998/namespace}id")
+            ):
+                raise ValueError("Whole-work quotation correspondence is not a marker")
+        ids = {
+            node.get("{http://www.w3.org/XML/1998/namespace}id")
+            for node in whole.iter()
+            if node.get("{http://www.w3.org/XML/1998/namespace}id")
+        }
+        # Moving a note/condition target must not strand an outside document link.
+        references = {"/" + str(path.with_suffix("")), "/" + str(path)}
+        local_selectors = {context, group, part}
+        references.update(local_selectors)
+        references.update(value + "@" + path.parent.name for value in local_selectors)
+        if ids:
+            for other_path, root in originals.items():
+                for node in root.iter():
+                    if other_path == path and (
+                        node is whole or whole in node.iterancestors()
+                    ):
+                        continue
+                    for value in node.attrib.values():
+                        for token in value.split():
+                            stem, sep, fragment = token.partition("#")
+                            if (
+                                sep
+                                and fragment in ids
+                                and (
+                                    (other_path == path and not stem)
+                                    or stem in references
+                                    or (
+                                        other_path.parent == path.parent
+                                        and stem
+                                        in {
+                                            path.name,
+                                            path.stem,
+                                            "./" + path.name,
+                                            "./" + path.stem,
+                                        }
+                                    )
+                                )
+                            ):
+                                raise ValueError(
+                                    "Whole-work has an outside fragment reference"
+                                )
+        provider = deepcopy(source)
+        provider_body = provider.find("./" + T + "text/" + T + "body")
+        for child in list(provider_body):
+            provider_body.remove(child)
+        pure = deepcopy(whole)
+        pure.tail = None
+        provider_body.append(pure)
+        pure_block = pure[-1]
+        for marker in [*list(pure_block)[:2], *list(pure_block)[-2:]]:
+            _drop(marker)
+        for node in pure.iter():
+            if node.get("corresp") in quotes:
+                del node.attrib["corresp"]
+        publications = provider.xpath(
+            "./tei:teiHeader/tei:fileDesc/tei:publicationStmt/tei:idno[@type='urn']",
+            namespaces=NS,
+        )
+        if len(publications) != 1:
+            raise ValueError("Whole-work requires one publication identity")
+        publications[0].text = work + "@" + path.parent.name
+        retained_ids = {
+            node.get("{http://www.w3.org/XML/1998/namespace}id")
+            for node in provider.iter()
+            if node.get("{http://www.w3.org/XML/1998/namespace}id")
+        }
+        for node in pure.iter():
+            for value in node.attrib.values():
+                for token in value.split():
+                    stem, sep, fragment = token.partition("#")
+                    if sep and (
+                        (not stem and fragment not in retained_ids)
+                        or stem in references
+                        or stem
+                        in {path.name, path.stem, "./" + path.name, "./" + path.stem}
+                    ):
+                        raise ValueError(
+                            "Whole-work has an outgoing occurrence fragment reference"
+                        )
+        caller = deepcopy(source)
+        holder = caller.find("./" + T + "text/" + T + "body")[0][0]
+        del holder.attrib["corresp"]
+        for child in list(holder):
+            holder.remove(child)
+        holder.text = None
+        for marker in starts:
+            copy = deepcopy(marker)
+            copy.tail = None
+            holder.append(copy)
+        etree.SubElement(
+            holder,
+            JT + "transclude",
+            type="external",
+            target=work + "@" + path.parent.name,
+        )
+        for marker in ends:
+            copy = deepcopy(marker)
+            copy.tail = None
+            holder.append(copy)
+        changed[path], changed[destination] = caller, provider
+        retired.update(quotes)
+        receipts.append(
+            {
+                "source": str(path),
+                "provider": str(destination),
+                "work": work,
+                "unmapped_quotes": quotes,
+            }
+        )
+    _check_retired_references(originals, changed, retired)
+    return sorted(changed.items()), {"work": work, "witnesses": receipts}
+
+
 def _check_retired_references(originals, changed, retired):
     """Check both definitions and incoming references, including publications."""
     for path, original in originals.items():

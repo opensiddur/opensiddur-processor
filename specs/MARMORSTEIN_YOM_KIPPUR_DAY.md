@@ -623,3 +623,31 @@ they occur on a milestone or cite a particular namespace. Preserve genuine
 quotation/adaptation attribution and unclassified cases. Run amendments only
 after association and canonical projection, then repeat encoding, alignment and
 PDF/HTML review before recording current acceptance.
+
+### Complete canonical prayer providers
+
+The shared Heidenheim factoring pass supports a reviewed `whole-work` contract
+for a complete one-paragraph prayer. Its bilingual bindings authenticate each
+rich XML preimage, the existing canonical prayer identity, the edition's exact
+structural root/stanza/part selectors, and a previously absent same-project
+provider path. It moves the complete canonical division into that provider,
+retaining the header's source and licence, paragraph, page breaks, divine names,
+quotation/adaptation provenance, textual choices and intrinsic conditions.
+Only the provider's publication identity changes to the canonical edition URN.
+
+The original file remains a wordless structural occurrence. Its existing
+selectors surround an external call to the canonical provider, so service files
+and their local captions keep their current targets. A reviewed list can unmap
+unused local quotation correspondences without removing the quotation, its
+`source`, its boundaries or its words. Partial quotations are never promoted to
+whole Bible verses by this operation.
+
+The pass rejects unknown scopes, competing providers, destination collisions,
+notes requiring a separate ownership decision, and incoming or outgoing local
+fragment references that would become dangling. Both language outputs and their
+final serialized hashes are checked before writing. Newly created providers
+also require explicit managed-output ledger entries; the complete replay still
+checks the exact surviving generated inventory and byte-identical protected
+inputs. Existing title-cleanup guards follow a moved provider through separately
+reviewed preimages and hashes. This contract does not authorize a new source
+reading, replacement translation, service order or unreviewed canonical part.

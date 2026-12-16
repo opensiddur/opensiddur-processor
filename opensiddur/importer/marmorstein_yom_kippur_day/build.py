@@ -249,14 +249,15 @@ def main(argv=None):
                 staged.project_directory,
             )
         amend_final_attributions(source, staged.project_directory)
-        from .factoring import apply_reviewed_factors
+        from .factoring import apply_reviewed_factors, include_factored_outputs
 
         with record_generated_xml() as factored_outputs:
             apply_reviewed_factors(
                 source, staged.project_directory, args.project_directory
             )
-        if not factored_outputs <= generated:
-            raise ValueError("Canonical factoring changed an ungenerated document")
+        include_factored_outputs(
+            generated, factored_outputs, ledger["managed_xml"] if ledger else None
+        )
         # Current policy is restored before final cleanup/audit; legacy marking
         # cannot reach promoted output, even when replay raises an exception.
         with record_generated_xml() as title_outputs:

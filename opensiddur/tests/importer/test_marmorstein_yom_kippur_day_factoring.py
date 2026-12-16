@@ -132,3 +132,26 @@ class ReviewedFactoringTests(unittest.TestCase):
             self.assertEqual(
                 {p: p.read_bytes() for p in projects.glob("*/*.xml")}, before
             )
+
+
+class FactoredOwnershipTests(unittest.TestCase):
+    def test_only_explicitly_managed_new_provider_is_admitted(self):
+        from opensiddur.importer.marmorstein_yom_kippur_day.factoring import (
+            include_factored_outputs,
+        )
+        from opensiddur.importer.marmorstein_yom_kippur_day.roundtrip import (
+            OWNED_PROJECTS,
+        )
+
+        old = Path(OWNED_PROJECTS[0]) / "occurrence.xml"
+        new = Path(OWNED_PROJECTS[0]) / "provider.xml"
+        for managed in (None, [str(old)]):
+            generated = {old}
+            with self.assertRaises(ValueError):
+                include_factored_outputs(generated, {old, new}, managed)
+            self.assertEqual(generated, {old})
+        generated = {old}
+        include_factored_outputs(
+            generated, {old, new}, [str(old), str(new), str(old.parent / "index.xml")]
+        )
+        self.assertEqual(generated, {old, new})
