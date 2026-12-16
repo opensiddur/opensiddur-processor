@@ -308,9 +308,10 @@ rather than failing loudly, so they are asserted in the parallel test suites.
 
 1. **A `p:parallel` never has a `p:parallel` ancestor.** Parallel blocks do not nest.
 
-2. **A `p:parallelItem` never contains an external `p:transclude`.** A parallel block *ends* at
-   every external transclusion boundary. The content on either side of the boundary belongs to
-   separate blocks.
+2. **A `p:parallelItem` never contains a block-bearing external `p:transclude`.** A parallel
+   block ends at an ordinary external call. An explicit caller-layout projection is inline
+   within its authored row: its source blocks are transparent spans, and it cannot open a
+   nested parallel block.
 
 3. **An external `p:transclude` may contain `p:parallel` blocks.** The wrapper is a display
    no-op carrying provenance (`p:project` / `p:file_name`); the TeX stage flattens it away. The
@@ -362,19 +363,26 @@ Three mechanisms, all required:
 
 - `_assemble_parallel_streams` splits each flat stream at `p:transclude` before building any
   row, and recurses into the boundary transclude with the same split. `make_rows` is therefore
-  the only producer of `p:parallel`, and only ever receives segments from which every
-  `p:transclude` has been removed — so invariants (1) and (2) hold by construction.
+  the only producer of `p:parallel`, and receives segments from which block-bearing
+  transclusions have been removed — so invariants (1) and (2) hold by construction.
 
 - **Marker mode is document-wide whenever `parallel.projects` is configured**, switched on for
-  the root processor in `ExternalCompilerProcessor.process` and propagated to every nested one.
+  the root processor in `ExternalCompilerProcessor.process` and propagated to ordinary nested
+  external calls. Caller-layout ranges compile as rich trees before their blocks become spans.
   Structural elements then compile to `p:start`/`p:end` marker pairs everywhere, and
-  `_process_element_as_marker` brackets each external transclusion with `p:suspend`/`p:resume`
+  `_process_element_as_marker` brackets each block-bearing external call with `p:suspend`/`p:resume`
   for every open frame — which is what leaves the transclusion, and so the `p:parallel` inside
   it, a *sibling* of the enclosing element's segments rather than a child. `marker_reconstruct`
   then rebuilds the nesting: `reconstruct_container` runs over each `p:parallelItem` and over
   the surrounding flow (`tei:body` and the `p:transclude` wrappers), deepest first and sharing
   one `pid_state`, and `normalize_segment_parts` prunes empty segments and assigns `p:part`.
   This is what invariant (4) rests on.
+
+- A caller-layout block carries its canonical target as an alignment hint on the owning
+  structural opener, before its leading directions. Existing shared occurrence keys take
+  precedence; a unique common canonical target also pairs it with another edition's literal
+  unit. Repeated targets keep their separate occurrence boundaries. The hint is compiled
+  metadata; it does not create another `@corresp` provider.
 
   Enabling marker mode only inside `_transclude_parallel` is not enough, and was the bug: every
   container *above* the first parallel-triggering transclusion stayed an ordinary nested

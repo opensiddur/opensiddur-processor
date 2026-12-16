@@ -2,12 +2,14 @@
 
 import difflib
 import logging
+from collections import Counter
 from contextlib import contextmanager
 from typing import Any
 
 from lxml import etree
 from lxml.etree import ElementBase
 
+from opensiddur.exporter import caller_layout
 from opensiddur.exporter.annotation_placement import (
     place_structural_annotations,
     place_structural_annotations_in_stream,
@@ -55,7 +57,9 @@ class _EmptyParallelCounterpart(Exception):
     """A resolved counterpart has no body content under the current settings."""
 
 
-def _alignment_boundaries(elements: list[ElementBase]) -> list[AlignmentKey | None]:
+def _alignment_boundaries(
+    elements: list[ElementBase], overrides=None
+) -> list[AlignmentKey | None]:
     """Keys before milestones and the opening/closing markers of bounded units."""
     structural: dict[str, str] = {}
     boundaries = []
@@ -63,6 +67,8 @@ def _alignment_boundaries(elements: list[ElementBase]) -> list[AlignmentKey | No
         corresp = el.get("corresp")
         start = el.get(f"{{{PROCESSING_NAMESPACE}}}start")
         resume = el.get(f"{{{PROCESSING_NAMESPACE}}}resume")
+        if overrides and (start or resume):
+            corresp = overrides.get(start or resume, corresp)
         end = el.get(f"{{{PROCESSING_NAMESPACE}}}end")
         key = None
         if el.tag == f"{{{TEI_NS}}}milestone":
@@ -161,9 +167,63 @@ def _has_parallel_content(elements: list[ElementBase]) -> bool:
     )
 
 
-def _alignment_corresps(elements: list[ElementBase]) -> set[AlignmentKey]:
+def _alignment_corresps(
+    elements: list[ElementBase], overrides=None
+) -> set[AlignmentKey]:
     """The alignment boundaries declared in a flat marker stream."""
-    return {key for key in _alignment_boundaries(elements) if key is not None}
+    return {
+        key for key in _alignment_boundaries(elements, overrides) if key is not None
+    }
+
+
+def _canonical_row_overrides(primary, parallel):
+    """Match caller rows to other editions by a unique canonical unit.
+
+    Existing shared occurrence keys win. An ambiguous repeated canonical target
+    never replaces an occurrence key or causes a repeated recital to disappear.
+    """
+    if not any(
+        element.get(caller_layout.ALIGNMENT_TARGET)
+        for stream in (primary, parallel)
+        for element in stream
+    ):
+        return {}, {}
+
+    def candidates(elements):
+        boundaries = _alignment_boundaries(elements)
+        counts = Counter(key for key in boundaries if isinstance(key, str))
+        hints = []
+        for element in elements:
+            target = element.get(caller_layout.ALIGNMENT_TARGET)
+            start = element.get(f"{{{PROCESSING_NAMESPACE}}}start")
+            # Alignment may move the opening boundary onto an earlier rubric.
+            # The declared row identity still belongs to this opener.
+            key = element.get("corresp")
+            if target and start and target != key:
+                hints.append((start, key, target))
+                counts[target] += 1
+        return set(boundaries), counts, hints
+
+    first, second = candidates(primary), candidates(parallel)
+    shared = (first[0] & second[0]) - {None}
+    overrides = tuple(
+        {
+            start: target
+            for start, key, target in side[2]
+            if key not in shared and first[1][target] == second[1][target] == 1
+        }
+        for side in (first, second)
+    )
+    if any(overrides):
+        primary_keys = _alignment_boundaries(primary, overrides[0])
+        parallel_keys = _alignment_boundaries(parallel, overrides[1])
+        common = (set(primary_keys) & set(parallel_keys)) - {None}
+        if [k for k in primary_keys if k in common] != [
+            k for k in parallel_keys if k in common
+        ]:
+            # A cross-edition hint may split a row, never reorder recitation.
+            return {}, {}
+    return overrides
 
 
 def _shared_split_points(
@@ -392,6 +452,10 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 continue
             start_marker.set(key, value)
         start_marker.set(f"{{{p_ns}}}start", p_id)
+        if target := caller_layout.alignment_target(
+            element, [node for _, node in self.marker_stack]
+        ):
+            start_marker.set(caller_layout.ALIGNMENT_TARGET, target)
         # text before first child moves to start_marker.tail
         start_marker.tail = element.text if copy_text else None
 
@@ -419,6 +483,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
             is_external_transclude = (
                 child.tag == f"{{{JLPTEI_NAMESPACE}}}transclude"
                 and transclusion_type_of(child) == "external"
+                and not caller_layout.requested(child)
             )
             if is_external_transclude:
                 child_context = self._update_processing_context_before(child)
@@ -528,6 +593,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
         elements: list[ElementBase],
         ns_map: dict,
         split_at: set[AlignmentKey] | None = None,
+        overrides=None,
     ) -> list[tuple[AlignmentKey | None, list[ElementBase]]]:
         """Split at shared milestone and bounded structural correspondences.
 
@@ -543,7 +609,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
         open_stack: list[dict[str, Any]] = []  # id, tag, attrs (no xml:id, no p:*)
         result: list[tuple[AlignmentKey | None, list]] = [(None, [])]
 
-        for el, boundary in zip(elements, _alignment_boundaries(elements)):
+        for el, boundary in zip(elements, _alignment_boundaries(elements, overrides)):
             p_start = el.get(f"{{{p_ns}}}start")
             p_end = el.get(f"{{{p_ns}}}end")
             p_suspend = el.get(f"{{{p_ns}}}suspend")
@@ -616,6 +682,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 if (
                     el.tag == f"{{{p_ns}}}transclude"
                     and transclusion_type_of(el) == "external"
+                    and not caller_layout.requested(el)
                 ):
                     transcludes.append(el)
                     segments.append([])
@@ -669,8 +736,11 @@ class ExternalCompilerProcessor(CompilerProcessor):
             # rows afterwards matters too: every split suspends and resumes the structure
             # open across it, and those carriers would survive a merge and break the verse
             # into pieces inside its row.
-            prim_corresps = _alignment_corresps(prim_flat)
-            par_corresps = _alignment_corresps(par_flat)
+            prim_overrides, par_overrides = _canonical_row_overrides(
+                prim_flat, par_flat
+            )
+            prim_corresps = _alignment_corresps(prim_flat, prim_overrides)
+            par_corresps = _alignment_corresps(par_flat, par_overrides)
             split_at = _shared_split_points(prim_corresps, par_corresps)
             if prim_corresps and par_corresps and not split_at:
                 logger.warning(
@@ -686,10 +756,10 @@ class ExternalCompilerProcessor(CompilerProcessor):
                     min(par_corresps, key=str),
                 )
             prim_sub = ExternalCompilerProcessor._split_at_milestones(
-                prim_flat, ns_map, split_at
+                prim_flat, ns_map, split_at, prim_overrides
             )
             par_sub = ExternalCompilerProcessor._split_at_milestones(
-                par_flat, ns_map, split_at
+                par_flat, ns_map, split_at, par_overrides
             )
 
             def by_key(segments, source):
