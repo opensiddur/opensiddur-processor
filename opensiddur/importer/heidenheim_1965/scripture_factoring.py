@@ -312,6 +312,23 @@ def _empty_note_groups(root):
             _drop(group)
 
 
+def _tidy_chapter_indentation(root):
+    """Remove blank layout lines left by deleted block-only markers or notes."""
+    for parent in root.iter(*(T + name for name in ("TEI", "text", "body", "div"))):
+        if any(
+            ancestor.get(X + "space") == "preserve"
+            for ancestor in (parent, *parent.iterancestors())
+        ):
+            continue
+        fields = [(parent, "text"), *((child, "tail") for child in parent)]
+        if any((getattr(node, attr) or "").strip(" \t\r\n") for node, attr in fields):
+            continue
+        for node, attr in fields:
+            value = getattr(node, attr)
+            if value and value.count("\n") > 1:
+                setattr(node, attr, "\n" + value.rsplit("\n", 1)[-1])
+
+
 def _wordless_rows(node):
     # Only explicit inline instructions may retain literal words in the spine.
     if node.tag == T + "note" and node.get("type") in {"instruction", "description"}:
@@ -789,6 +806,8 @@ def factor_scripture_work(documents, specification):
                     )
         for tree in (source, row, provider):
             _empty_note_groups(tree)
+        if inline:
+            _tidy_chapter_indentation(provider)
         changed.update({provider_path: provider, source_path: source, row_path: row})
         receipts.append(
             {
