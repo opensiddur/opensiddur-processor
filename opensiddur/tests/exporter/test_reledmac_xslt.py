@@ -632,6 +632,25 @@ class TestParallelMapping(unittest.TestCase):
         )
         self.assertNotIn(r"}}\pstart", out)
 
+    def test_empty_source_anchor_before_chapter_does_not_move_numbered_text(self):
+        skeleton = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">'
+            '<tei:text><tei:body><tei:div type="book"><tei:head>תהלים</tei:head>'
+            '<tei:p><tei:milestone unit="prayer-part"/>{} '
+            '<tei:milestone unit="chapter" n="2"/><tei:milestone unit="verse" n="1"/>'
+            "התחלה</tei:p></tei:div></tei:body></tei:text></tei:TEI>"
+        )
+        self.assertEqual(
+            _transform(skeleton.format('<tei:anchor xml:id="hidden-caption"/>')),
+            _transform(skeleton.format("")),
+        )
+        self.assertIn(
+            r"\label{source-page}",
+            _transform(
+                skeleton.format('<tei:anchor type="page-label" n="source-page"/>')
+            ),
+        )
+
     def test_chapter_number_mark_forces_ltr_digits(self):
         """A slot declaring Hebrew forces RTL, and \\textdir forces a direction
         rather than running the bidi algorithm, so bare digits are laid out
