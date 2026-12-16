@@ -119,6 +119,7 @@ class WholeWorkTests(unittest.TestCase):
                 documents.append((Path("example-he/another.xml"), ref))
                 with self.assertRaises(ValueError):
                     factor_whole_work(documents, spec)
+
         for case in ("outside_word", "outgoing_fragment"):
             with self.subTest(case=case):
                 documents, spec = self.fixture()
@@ -134,6 +135,26 @@ class WholeWorkTests(unittest.TestCase):
                 spec["callers"]["he"]["before_c14n_sha256"] = digest(root)
                 with self.assertRaises(ValueError):
                     factor_whole_work(documents, spec)
+
+    def test_occurrence_scope_can_differ_from_the_structural_publication(self):
+        documents, spec = self.fixture()
+        scope = LOCAL + "_performance"
+        for path, root in documents:
+            record = spec["callers"][path.parent.name.rsplit("-", 1)[-1]]
+            record["source_scope"] = scope
+            for field in ("source_group", "source_part"):
+                before = record[field]
+                node = root.xpath("//*[@corresp=$identity]", identity=before)[0]
+                record[field] = scope + before[len(LOCAL) :]
+                node.set("corresp", record[field])
+        outputs, _ = factor_whole_work(documents, spec)
+        self.assertEqual(len(outputs), 4)
+        for path, root in outputs:
+            if path.name == "occurrence.xml":
+                self.assertEqual(
+                    root.xpath("//tei:milestone/@corresp", namespaces=NS),
+                    [scope + "/stanza_1", scope + "/1/part_1"],
+                )
 
     def test_rejects_stale_collision_unknown_mapping_and_incomplete_scope(self):
         for case in (

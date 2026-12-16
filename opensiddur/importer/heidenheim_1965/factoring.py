@@ -156,11 +156,13 @@ def factor_whole_work(documents, specification):
         context, group, part = (
             record[key] for key in ("structural_root", "source_group", "source_part")
         )
+        scope = record.get("source_scope", context)
+        for identity in (context, scope, group, part):
+            _identity(identity, namespaces=("siddur",))
         if (
             outer.tag != T + "div"
             or outer.get("corresp") != context
-            or not context.startswith("urn:x-opensiddur:text:siddur:")
-            or any(not value.startswith(context + "/") for value in (group, part))
+            or any(not value.startswith(scope + "/") for value in (group, part))
             or group == part
             or len(outer) != 1
             or (outer.text or "").strip()
@@ -220,8 +222,13 @@ def factor_whole_work(documents, specification):
         local = [
             node
             for node in whole.iter()
-            if (node.get("corresp") or "").startswith(context + "/")
+            if any(
+                value.startswith("urn:x-opensiddur:text:siddur:")
+                for value in node.get("corresp", "").split()
+            )
         ]
+        for identity in quotes:
+            _identity(identity, namespaces=("siddur",))
         if sorted(node.get("corresp") for node in local) != sorted(
             [group, part, *quotes]
         ):
@@ -291,8 +298,11 @@ def factor_whole_work(documents, specification):
             "./tei:teiHeader/tei:fileDesc/tei:publicationStmt/tei:idno[@type='urn']",
             namespaces=NS,
         )
-        if len(publications) != 1:
-            raise ValueError("Whole-work requires one publication identity")
+        if (
+            len(publications) != 1
+            or publications[0].text != context + "@" + path.parent.name
+        ):
+            raise ValueError("Whole-work publication differs from its bound occurrence")
         publications[0].text = work + "@" + path.parent.name
         retained_ids = {
             node.get("{http://www.w3.org/XML/1998/namespace}id")
