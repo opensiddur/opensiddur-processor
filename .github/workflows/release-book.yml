@@ -129,9 +129,18 @@ jobs:
         run: sudo bash opensiddur/exporter/tex/install-tex.sh
 
       # For a book whose settings choose print.engine: typst. A few seconds.
+      # This workflow runs from main, but the code is the processor_ref release's. A release
+      # from before Typst (v0.9.0 and earlier) has no install script and cannot choose Typst,
+      # so there is nothing to install.
       - name: Install Typst
         if: ${{ !cancelled() && contains(fromJSON(steps.forms.outputs.formats), 'pdf') }}
-        run: sudo bash opensiddur/exporter/typst/install-typst.sh
+        run: |
+          script=opensiddur/exporter/typst/install-typst.sh
+          if [ ! -f "$script" ]; then
+            echo "This opensiddur-processor release has no Typst engine; skipping."
+            exit 0
+          fi
+          sudo bash "$script"
 
       - name: Build the printed book
         id: pdf
