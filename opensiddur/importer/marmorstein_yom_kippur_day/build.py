@@ -282,6 +282,13 @@ def main(argv=None):
             amend_reviewed_structural_references(source, staged.project_directory)
         if not structural_outputs <= generated:
             raise ValueError("Structural amendment changed an ungenerated document")
+        from .encoding import repair_reviewed_captions, restore_reviewed_captions
+
+        with record_generated_xml() as restored_caption_outputs:
+            restore_reviewed_captions(source, staged.project_directory)
+            repair_reviewed_captions(source, staged.project_directory)
+        if not restored_caption_outputs <= generated:
+            raise ValueError("Caption restoration changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated

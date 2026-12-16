@@ -92,6 +92,12 @@ witnesses they describe.
   Do not invent a speaker use of `@ana` on prayer words or give those words an
   instruction-role `@corresp`. Check compiler warnings and actual captions under
   both the source edition's settings and explicit cross-edition priorities.
+  Keep a literal footnote caller outside the reusable caption, so selecting
+  another instruction set cannot replace the caller. Preserve its printed
+  punctuation. A newly added link must reach a destination available in the
+  selected sequence or use an established conditional-navigation fallback.
+  Check the actual alternative selected by the source conditions: one route
+  can replace the entire caption that carries the marker.
 
 ## Inventory and documentary fidelity
 
@@ -576,6 +582,13 @@ witnesses they describe.
   Open the electronic Contents panel and follow a nested entry. A heading in
   the DOM or a correct PDF outline does not establish that the menu exposes it
   or that its link lands correctly. Repeat with the relevant reader settings.
+- For long HTML books with deferred row layout, verify the actual viewport after
+  scrolling. Use instant positioning in the capture harness and wait for it to
+  settle. Recompute the live document height as rows become laid out, and assert
+  that the final prayer text and page bottom were reached. Nonempty element
+  rectangles do not prove that the element appears in a screenshot. Preserve
+  incomplete capture attempts; review changed captures afresh and carry earlier
+  image reviews only with exact pixel equivalence and an applicable review scope.
 - Freeze complete reports and artifact hashes before final independent export
   review. A still-running test log or screenshots from an earlier artifact do
   not certify the current output. Re-render after relevant changes.

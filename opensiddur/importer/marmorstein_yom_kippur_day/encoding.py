@@ -10,7 +10,7 @@ from opensiddur.importer.scan.authoring import ROLE, TEI
 def normalize_document_names(documents):
     """Keep Name normalization and omit spoken-role analyses from this edition.
 
-    Speaker captions remain local description notes. A legacy caption's role,
+    Speaker captions are reusable description instructions at their occurrence. A legacy caption's role,
     if present in ana, is a correspondence; prayer words never become providers
     for an instruction-role identity. Other analysis URNs are retained.
     """
@@ -130,4 +130,30 @@ def amend_reviewed_structural_references(source, project_directory):
         "reviewed_structural_references",
         amend_structural_references,
         allow_index=True,
+    )
+
+
+def restore_reviewed_captions(source, project_directory):
+    """Restore reviewed reusable instruction correspondences after legacy replay."""
+    from opensiddur.importer.scan.amendments import amend_caption_attributes
+
+    return _amend_reviewed_attributes(
+        source,
+        project_directory,
+        "speaker_caption_restorations.json",
+        "reviewed_speaker_caption_restorations",
+        amend_caption_attributes,
+    )
+
+
+def repair_reviewed_captions(source, project_directory):
+    """Keep caption labels separate from exact source callers and role clauses."""
+    from opensiddur.importer.scan.amendments import amend_caption_notes
+
+    return _amend_reviewed_attributes(
+        source,
+        project_directory,
+        "speaker_caption_scopes.json",
+        "reviewed_speaker_caption_scopes",
+        amend_caption_notes,
     )

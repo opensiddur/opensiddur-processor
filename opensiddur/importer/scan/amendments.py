@@ -264,7 +264,7 @@ def amend_caption_attributes(documents, records):
             raise ValueError("Duplicate or missing caption amendment document")
         selected.add(key)
         root = roots[key]
-        if root.getparent() is not None:
+        if root.getparent() is not None or root.tag != t + "TEI":
             raise ValueError("Caption amendment requires a whole document")
         if (
             hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
@@ -290,8 +290,18 @@ def amend_caption_attributes(documents, records):
                 node.tag != t + "note"
                 or node.get("type") not in {"description", "instruction"}
                 or not any(a.tag == t + "body" for a in node.iterancestors())
-                or any(a.tag == t + "standOff" for a in node.iterancestors())
-                or not role.fullmatch(node.get("corresp", ""))
+                or any(
+                    a.tag in {t + "standOff", t + "note"} for a in node.iterancestors()
+                )
+                or not (
+                    role.fullmatch(node.get("corresp", ""))
+                    or (
+                        attribute == "corresp"
+                        and before is None
+                        and node.get("corresp") is None
+                        and node.get("type") == "description"
+                    )
+                )
                 or not "".join(node.itertext()).strip()
                 or node.get("target") is not None
                 or node.get("targetEnd") is not None
@@ -346,6 +356,224 @@ def amend_caption_attributes(documents, records):
         for index, attribute, after in changes:
             nodes[index].set(attribute, after)
             count += 1
+    return count
+
+
+def amend_caption_notes(documents, records):
+    """Apply authenticated caption repairs without patching prayer words.
+
+    The three supported shapes preserve exact caption branches, separators,
+    non-role attributes and the outside tail. Only an explicitly evidenced
+    plain-note transcription correction can change letters. All documents are
+    preflighted on copies before changing any caller's tree.
+    """
+    from copy import deepcopy
+
+    t = "{http://www.tei-c.org/ns/1.0}"
+    role = re.compile(
+        r"urn:x-opensiddur:instruction:role/[a-z][a-z_]*(?:/[a-z][a-z_]*)*"
+    )
+    documents = list(documents)
+    roots = {str(path): root for path, root in documents}
+    if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
+        roots
+    ):
+        raise ValueError("Duplicate caption repair document")
+
+    def digest(node):
+        return hashlib.sha256(
+            etree.tostring(node, method="c14n", with_tail=False)
+        ).hexdigest()
+
+    def signature(node, *, with_tail=True):
+        # Compare expanded names, not inherited namespace declarations. The
+        # complete postimage still binds serialization and namespace context.
+        return (
+            node.tag,
+            tuple(sorted(node.attrib.items())),
+            node.text,
+            node.tail if with_tail else None,
+            tuple(signature(child) for child in node),
+        )
+
+    def safe_note(note):
+        return (
+            note.tag == t + "note"
+            and note.get("type") == "description"
+            and (note.get("corresp") is None or role.fullmatch(note.get("corresp", "")))
+            and any(a.tag == t + "body" for a in note.iterancestors())
+            and not any(
+                a.tag in {t + "standOff", t + "note"} for a in note.iterancestors()
+            )
+            and not any(
+                k in note.attrib
+                for k in (
+                    "target",
+                    "targetEnd",
+                    "{http://www.w3.org/XML/1998/namespace}id",
+                )
+            )
+            and bool("".join(note.itertext()).strip())
+            and all(
+                n.tag
+                in {
+                    t + "choice",
+                    t + "abbr",
+                    t + "expan",
+                    t + "foreign",
+                    t + "hi",
+                    t + "seg",
+                    t + "lb",
+                    t + "pc",
+                    t + "num",
+                }
+                for n in note.iterdescendants()
+            )
+        )
+
+    prepared, selected, count = [], set(), 0
+    for record in records:
+        path = record["path"]
+        if path in selected or path not in roots:
+            raise ValueError("Duplicate or missing caption repair document")
+        selected.add(path)
+        root = roots[path]
+        if (
+            root.getparent() is not None
+            or root.tag != t + "TEI"
+            or digest(root) != record["before_c14n_sha256"]
+        ):
+            raise ValueError("Stale caption repair preimage")
+        probe = deepcopy(root)
+        nodes, bound, seen = list(probe.iter()), [], set()
+        for binding in record["bindings"]:
+            index = binding["element"]
+            if (
+                type(index) is not int
+                or index < 0
+                or index >= len(nodes)
+                or index in seen
+            ):
+                raise ValueError("Invalid or duplicate caption repair ordinal")
+            seen.add(index)
+            original = nodes[index]
+            if (
+                not safe_note(original)
+                or digest(original) != binding["before_node_c14n_sha256"]
+            ):
+                raise ValueError("Unsafe or stale caption repair note")
+            if any(
+                original in n.iterancestors() or n in original.iterancestors()
+                for n, _ in bound
+            ):
+                raise ValueError("Overlapping caption repairs")
+            fragment = binding["after_fragment_xml"]
+            if not isinstance(fragment, str) or "<!" in fragment or "<?" in fragment:
+                raise ValueError("Unsafe caption repair fragment")
+            try:
+                wrapper = etree.fromstring(
+                    ("<fragment>" + fragment + "</fragment>").encode(),
+                    etree.XMLParser(resolve_entities=False, no_network=True),
+                )
+            except etree.XMLSyntaxError as exc:
+                raise ValueError("Malformed caption repair fragment") from exc
+            replacement = list(wrapper)
+            if (
+                wrapper.text is not None
+                or not replacement
+                or replacement[-1].tail is not None
+            ):
+                raise ValueError("Unexpected caption fragment whitespace")
+            kind = binding["kind"]
+            expected = {
+                "correct_transcription": [t + "note"],
+                "split_caption": [t + "note", t + "note"],
+                "extract_caller": [t + "note", t + "pc"],
+            }
+            if kind not in expected or [n.tag for n in replacement] != expected[kind]:
+                raise ValueError("Unsupported caption repair shape")
+            note_attrs = {k: v for k, v in original.attrib.items() if k != "corresp"}
+            for note in (n for n in replacement if n.tag == t + "note"):
+                if {
+                    k: v for k, v in note.attrib.items() if k != "corresp"
+                } != note_attrs or not role.fullmatch(note.get("corresp", "")):
+                    raise ValueError("Caption repair changed attributes or lost role")
+            if kind == "correct_transcription":
+                change = binding.get("allowed_reading_change", {})
+                if (
+                    len(original)
+                    or len(replacement[0])
+                    or set(change) != {"before", "after", "evidence_sha256"}
+                    or not isinstance(change["evidence_sha256"], str)
+                    or not re.fullmatch(r"[a-f0-9]{64}", change["evidence_sha256"])
+                    or original.text != change["before"]
+                    or replacement[0].text != change["after"]
+                    or change["before"] == change["after"]
+                ):
+                    raise ValueError("Unproved caption reading correction")
+            else:
+                if "allowed_reading_change" in binding:
+                    raise ValueError(
+                        "Reading correction not allowed in caption scope repair"
+                    )
+                if kind == "split_caption":
+                    if (
+                        len(original)
+                        or any(len(n) for n in replacement)
+                        or not all(n.text for n in replacement)
+                    ):
+                        raise ValueError("Split requires two plain caption clauses")
+                    if (
+                        original.text
+                        != replacement[0].text
+                        + (replacement[0].tail or "")
+                        + replacement[1].text
+                        or replacement[0].tail != "\n"
+                    ):
+                        raise ValueError("Caption split changed text or separator")
+                else:
+                    note, caller = replacement
+                    if (
+                        "reference_target" in binding
+                        or caller.attrib
+                        or len(caller)
+                        or caller.text != "*)"
+                        or note.tail != " "
+                    ):
+                        raise ValueError(
+                            "Caption caller must remain literal punctuation"
+                        )
+                    restored = deepcopy(note)
+                    restored.tail = None
+                    if len(restored):
+                        restored[-1].tail = (restored[-1].tail or "") + " *)"
+                    else:
+                        restored.text = (restored.text or "") + " *)"
+                    restored.attrib.clear()
+                    restored.attrib.update(original.attrib)
+                    if signature(restored, with_tail=False) != signature(
+                        original, with_tail=False
+                    ):
+                        raise ValueError(
+                            "Caption caller changed the label or its branches"
+                        )
+            replacement[-1].tail = original.tail
+            bound.append((original, replacement))
+        for original, replacement in bound:
+            parent = original.getparent()
+            index = parent.index(original)
+            parent.remove(original)
+            for offset, node in enumerate(replacement):
+                parent.insert(index + offset, node)
+        if digest(probe) != record["after_c14n_sha256"]:
+            raise ValueError("Caption repair differs from reviewed postimage")
+        prepared.append((root, probe))
+        count += len(bound)
+    for root, probe in prepared:
+        root.attrib.clear()
+        root.attrib.update(probe.attrib)
+        root.text, root.tail = probe.text, probe.tail
+        root[:] = list(probe)
     return count
 
 

@@ -551,6 +551,13 @@ urn:x-opensiddur:instruction:role/reader_and_congregation
 urn:x-opensiddur:instruction:role/reader_then_congregation
 urn:x-opensiddur:instruction:role/congregation_then_reader
 urn:x-opensiddur:instruction:role/kohanim
+urn:x-opensiddur:instruction:role/congregation/during_torah_procession
+urn:x-opensiddur:instruction:role/reader/holds_torah
+urn:x-opensiddur:instruction:role/congregation/responds
+urn:x-opensiddur:instruction:role/kohanim/bless
+urn:x-opensiddur:instruction:role/reader/sings
+urn:x-opensiddur:instruction:role/reader/recites_shema
+urn:x-opensiddur:instruction:role/congregation/repeats_shema
 ```
 
 A caption that also specifies delivery or an action uses its complete semantic
