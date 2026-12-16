@@ -15,6 +15,8 @@ from opensiddur.importer.birnbaum_scan.build.common import PROJECT_EN, PROJECT_H
 
 from .xml import NS, TEXT, XID, J, T, feature, parse_fragment, serialize, transclude
 
+SIDDUR = TEXT + "siddur:"
+
 
 def unpinned(urn):
     """`urn` without an `@project` suffix naming the edition it must come from."""
@@ -38,6 +40,10 @@ class Composer:
                 root = E.parse(str(path))
                 for div in root.xpath("//tei:body/tei:div[@corresp]", namespaces=NS):
                     target[div.get("corresp")] = div
+
+    def structural(self, urn):
+        """Whether `urn` is one of the edition's containers, which this book expands."""
+        return urn in self.units and not self.has_words(self.units[urn])
 
     def has_words(self, node):
         for e in node.iter():
@@ -183,9 +189,10 @@ class Composer:
         if not counterpart.xpath(".//tei:head", namespaces=NS):
             return
         # Directions may be present on only one side; they do not identify a
-        # prayer's position. Keep the primary directions, and align the other
+        # prayer's position, nor does a page break, which each edition places where
+        # its own page turns. Keep the primary directions, and align the other
         # structural nodes (including conditional boundaries).
-        ignored = {heading, f"{{{T}}}note"}
+        ignored = {heading, f"{{{T}}}note", f"{{{T}}}pb"}
         left = [e for e in primary if e.tag not in ignored]
         right = [e for e in counterpart if e.tag not in ignored]
 
@@ -271,13 +278,32 @@ class Composer:
             if not include_heading:
                 for heading in list(root.findall("tei:head", NS)):
                     root.remove(heading)
-            # Wrapper identities are the source edition's. Reusing them here would
-            # compete with that edition and select its unexpanded parallel container.
+            # A section (`siddur:`) names a place, which the expanded book shares with
+            # the edition: `scan_links` reads it to link the page of the printing the
+            # edition makes there. Other wrapper identities are the edition's texts.
+            # Reusing them here would compete with that edition and select its
+            # unexpanded parallel container.
             for element in root.iter():
-                if element.tag == f"{{{T}}}div" or element.get(
-                    "corresp", ""
-                ).startswith(TEXT):
+                corresp = element.get("corresp", "")
+                if corresp.startswith(SIDDUR) and element.tag == f"{{{T}}}div":
+                    continue
+                if element.tag == f"{{{T}}}div" or corresp.startswith(TEXT):
                     element.attrib.pop("corresp", None)
+            # A page that begins with one of the edition's texts begins in that text's
+            # own file, as one break per printing. A break left before it in the edition's
+            # outline is a page of the edition, not of whatever text this book sets.
+            for e in list(root.iter(f"{{{J}}}transclude")):
+                if self.structural(unpinned(e.get("target") or "")):
+                    continue
+                previous = e.getprevious()
+                while (
+                    previous is not None
+                    and previous.tag == f"{{{T}}}pb"
+                    and not (previous.tail or "").strip()
+                ):
+                    earlier = previous.getprevious()
+                    previous.getparent().remove(previous)
+                    previous = earlier
             for e in list(root.xpath(".//tei:note", namespaces=NS)):
                 text = " ".join("".join(e.itertext()).split())
                 if (

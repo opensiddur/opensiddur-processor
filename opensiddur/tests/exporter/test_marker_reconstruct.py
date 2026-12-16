@@ -323,6 +323,19 @@ class TestMarkerReconstruct(unittest.TestCase):
             len(root.xpath("//tei:div[@corresp=$c]", c=inner, namespaces=ns)), 1
         )
 
+    def test_a_pruned_division_set_again_is_named_by_same_as(self):
+        section = "urn:x-opensiddur:text:siddur:a"
+        xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">
+          <tei:text><tei:body>
+            <tei:div p:logical-id="o" sameAs="{section}"/>
+            <p:transclude target="t1"><tei:p>one</tei:p></p:transclude>
+            <tei:div p:logical-id="o" sameAs="{section}"/>
+          </tei:body></tei:text></tei:TEI>"""
+        root = etree.fromstring(xml.encode())
+        mr.normalize_segment_parts(root)
+        transclusion = next(root.iter(f"{{{P_NS}}}transclude"))
+        self.assertEqual(transclusion.get(f"{{{P_NS}}}sections"), section)
+
     def test_strip_processing_markers_from_header(self):
         ns = {"tei": TEI_NS, "p": P_NS}
         xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">

@@ -754,6 +754,24 @@ class Builder:
         }
 
 
+def unique_sections(tree):
+    """Keep each section (`siddur:`) URN on the first division of `tree` that carries it.
+
+    The book may set one of the edition's sections more than once in a file (an Amidah
+    container on several occasions), and a text URN names one element per document. A
+    later setting says it is the same place with `@sameAs`, which `scan_links` reads too.
+    """
+    seen = set()
+    for div in tree.iter(f"{{{T}}}div"):
+        urn = div.get("corresp", "")
+        if not urn.startswith(TEXT + "siddur:"):
+            continue
+        if urn in seen:
+            del div.attrib["corresp"]
+            div.set("sameAs", urn)
+        seen.add(urn)
+
+
 def build(project_directory, source_root):
     builder = Builder(project_directory, source_root)
     documents = builder.build()
@@ -761,6 +779,7 @@ def build(project_directory, source_root):
     destination.mkdir(parents=True, exist_ok=True)
     for name, xml in documents.items():
         tree = E.fromstring(xml.encode())
+        unique_sections(tree)
         E.indent(tree, space="  ")
         path = destination / (name + ".xml")
         content = E.tostring(
