@@ -179,7 +179,9 @@ def amend_caption_attributes(documents, records):
         raise ValueError("Duplicate caption amendment document")
     prepared, selected = [], set()
     t = "{http://www.tei-c.org/ns/1.0}"
-    role = re.compile(r"urn:x-opensiddur:instruction:role/[a-z][a-z_]*")
+    role = re.compile(
+        r"urn:x-opensiddur:instruction:role/[a-z][a-z_]*(?:/[a-z][a-z_]*)*"
+    )
     for record in records:
         key = record["path"]
         if key in selected or key not in roots:
@@ -267,5 +269,210 @@ def amend_caption_attributes(documents, records):
         nodes = list(root.iter())
         for index, attribute, after in changes:
             nodes[index].set(attribute, after)
+            count += 1
+    return count
+
+
+def _scripture_intervals(body):
+    """Bind existing Scripture references to their actual document event ranges."""
+    t = "{http://www.tei-c.org/ns/1.0}"
+    events, starts, ends = [], {}, {}
+
+    def walk(node):
+        starts[node] = len(events)
+        events.append(None)
+        if node.text:
+            events.append(node.text)
+        for child in node:
+            walk(child)
+            if child.tail:
+                events.append(child.tail)
+        ends[node] = len(events)
+        events.append(None)
+
+    walk(body)
+    nodes = list(body.iter())
+
+    def span(node):
+        start, end = starts[node], ends[node]
+        if node.tag == t + "milestone":
+            unit = node.get("unit")
+            following = next(
+                (
+                    other
+                    for other in nodes
+                    if starts[other] > start
+                    and other.tag == t + "milestone"
+                    and (
+                        other.get("unit") == unit
+                        or (unit == "verse" and other.get("unit") == "chapter")
+                    )
+                ),
+                None,
+            )
+            container = next(
+                (a for a in node.iterancestors() if a.tag == t + "div"), body
+            )
+            end = starts[following] if following is not None else ends[container]
+        return start, end
+
+    return events, span, starts
+
+
+def amend_scripture_ownership(documents, records):
+    """Remove only reviewed self-attributions already owned by Bible references.
+
+    This deliberately separate API does not weaken identity-source protection
+    for genuine Scripture quotations. Each selected node has a full-document
+    pre/postimage, its own hash and explicit existing canonical owner guards.
+    No owner, correspondence, scope or text is created or changed. A standalone
+    verse lacking canonical ownership must first undergo a factoring review.
+    """
+    documents = list(documents)
+    roots = {str(path): root for path, root in documents}
+    if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
+        roots
+    ):
+        raise ValueError("Duplicate Scripture amendment document")
+    t = "{http://www.tei-c.org/ns/1.0}"
+    bible = re.compile(
+        r"urn:x-opensiddur:text:bible:[a-z][a-z0-9_]*(?:/[1-9][0-9]*){1,2}"
+    )
+
+    def unsafe_context(node):
+        return any(
+            a.tag in {t + "note", t + "head"}
+            or a.get("type") == "adaptation"
+            or any(
+                value.startswith(
+                    ("urn:x-opensiddur:text:prayer:", "urn:x-opensiddur:text:poem:")
+                )
+                for value in a.get("corresp", "").split()
+            )
+            for a in (node, *node.iterancestors())
+        )
+
+    prepared, selected = [], set()
+    for record in records:
+        key = record["path"]
+        if key in selected or key not in roots:
+            raise ValueError("Duplicate or missing Scripture amendment document")
+        selected.add(key)
+        root = roots[key]
+        if (
+            root.getparent() is not None
+            or hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
+            != record["before_c14n_sha256"]
+        ):
+            raise ValueError("Stale Scripture amendment preimage")
+        probe = etree.fromstring(etree.tostring(root))
+        nodes = list(probe.iter())
+        bodies = probe.findall("./" + t + "text/" + t + "body")
+        if len(bodies) != 1:
+            raise ValueError("Scripture amendment requires one body")
+        body = bodies[0]
+        events, span, starts = _scripture_intervals(body)
+        changes, seen = [], set()
+        for binding in record["bindings"]:
+            index = binding["element"]
+            if (
+                type(index) is not int
+                or index < 0
+                or index >= len(nodes)
+                or index in seen
+            ):
+                raise ValueError("Invalid or duplicate Scripture amendment ordinal")
+            seen.add(index)
+            node, source = nodes[index], binding["source"]
+            if (
+                node.tag not in {t + "milestone", t + "seg"}
+                or body not in node.iterancestors()
+                or not isinstance(source, str)
+                or not bible.fullmatch(source)
+                or node.get("source") != source
+                or node.get("type") != binding["type_before"]
+                or node.get("type") not in {None, "quotation"}
+                or (node.get("type") == "quotation" and node.tag != t + "seg")
+                or unsafe_context(node)
+                or hashlib.sha256(etree.tostring(node, method="c14n")).hexdigest()
+                != binding["node_c14n_sha256"]
+            ):
+                raise ValueError("Unsafe or stale Scripture ownership binding")
+            start, end = span(node)
+            if not any(s is not None and s.strip() for s in events[start:end]):
+                raise ValueError("Scripture ownership requires literal recitation text")
+            if any(
+                start <= position < end
+                and child.tag == "{http://jewishliturgy.org/ns/jlptei/2}transclude"
+                for child, position in starts.items()
+            ):
+                raise ValueError("Scripture ownership cannot infer transcluded words")
+            guards = binding["owners"]
+            if not guards:
+                raise ValueError("Scripture attribution lacks a canonical owner")
+            owned_ranges = []
+            for guard in guards:
+                owner_index, uri = guard["element"], guard["corresp"]
+                if type(owner_index) is not int or not 0 <= owner_index < len(nodes):
+                    raise ValueError("Invalid Scripture owner ordinal")
+                owner = nodes[owner_index]
+                if (
+                    body not in owner.iterancestors()
+                    or unsafe_context(owner)
+                    or owner.get("corresp") != uri
+                    or not isinstance(uri, str)
+                    or not bible.fullmatch(uri)
+                    or (owner.get("unit") or etree.QName(owner).localname)
+                    != guard["unit"]
+                    or not (
+                        source == uri
+                        or source.startswith(uri + "/")
+                        or uri.startswith(source + "/")
+                    )
+                ):
+                    raise ValueError("Scripture owner differs from reviewed reference")
+                a, z = span(owner)
+                if not ((a <= start and end <= z) or (start <= a and z <= end)):
+                    raise ValueError("Scripture owner does not cover the selected span")
+                words = " ".join(
+                    "".join(s for s in events[a:z] if s is not None).split()
+                )
+                if (
+                    hashlib.sha256(words.encode()).hexdigest()
+                    != guard["scope_text_sha256"]
+                ):
+                    raise ValueError(
+                        "Scripture owner text differs from its reviewed scope"
+                    )
+                owned_ranges.append((a, z))
+            if any(
+                word is not None
+                and word.strip()
+                and not any(a <= position < z for a, z in owned_ranges)
+                for position, word in enumerate(events[start:end], start)
+            ):
+                raise ValueError(
+                    "Canonical Scripture owners leave selected words uncovered"
+                )
+            changes.append(index)
+        for index in changes:
+            node = nodes[index]
+            del node.attrib["source"]
+            if node.get("type") == "quotation":
+                del node.attrib["type"]
+        if (
+            hashlib.sha256(etree.tostring(probe, method="c14n")).hexdigest()
+            != record["after_c14n_sha256"]
+        ):
+            raise ValueError("Scripture ownership differs from its reviewed result")
+        prepared.append((root, changes))
+    count = 0
+    for root, changes in prepared:
+        nodes = list(root.iter())
+        for index in changes:
+            node = nodes[index]
+            del node.attrib["source"]
+            if node.get("type") == "quotation":
+                del node.attrib["type"]
             count += 1
     return count

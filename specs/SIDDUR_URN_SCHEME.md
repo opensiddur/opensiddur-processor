@@ -508,12 +508,22 @@ style them:
 
 ```
 urn:x-opensiddur:instruction:role/reader
+urn:x-opensiddur:instruction:role/reader/aloud
+urn:x-opensiddur:instruction:role/reader/concludes
+urn:x-opensiddur:instruction:role/reader/prompts
 urn:x-opensiddur:instruction:role/congregation
 urn:x-opensiddur:instruction:role/reader_and_congregation
 urn:x-opensiddur:instruction:role/reader_then_congregation
 urn:x-opensiddur:instruction:role/congregation_then_reader
 urn:x-opensiddur:instruction:role/kohanim
 ```
+
+A caption that also specifies delivery or an action uses its complete semantic
+identity: `role/reader/aloud` for audible recitation, `role/reader/concludes` when
+the reader concludes the passage, and `role/reader/prompts` when the reader
+calls out the following words. Keep the printed abbreviation and wording in the
+note. A bare `role/reader` replacement must not erase that additional direction.
+These children are reusable instructions, independent of an edition or page.
 
 `role/kohanim` is not a fourth way of dividing reader from congregation: the priestly
 blessing is said by the kohanim present and by nobody else, and a siddur that marked it

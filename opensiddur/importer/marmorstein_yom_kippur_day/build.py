@@ -270,6 +270,12 @@ def main(argv=None):
             amend_reviewed_captions(source, staged.project_directory)
         if not caption_outputs <= generated:
             raise ValueError("Caption amendment changed an ungenerated document")
+        from .encoding import amend_reviewed_scripture
+
+        with record_generated_xml() as scripture_outputs:
+            amend_reviewed_scripture(source, staged.project_directory)
+        if not scripture_outputs <= generated:
+            raise ValueError("Scripture amendment changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated
