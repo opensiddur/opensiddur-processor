@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Default wordings.** A wording condition in `specs/urn_registry/condition.jsonl` may carry
+  `"default": true`; where nothing declares which of a text's alternate wordings to use, the
+  compiler sets that one instead of keeping them all. Birnbaum's reprintings that differ from
+  their home only in spelling, pointing or punctuation (Al ha-nissim, Modim de-rabbanan, Elohai
+  netzor, Mimeqomekha, Psalm 67) are now one text with those readings as wordings, the book's
+  own declared at each place that printed it.
+- **`siddur:` URN rules are checked.** `urn_registry --check` rejects a `siddur:` occasion
+  off the closed list in `specs/SIDDUR_URN_SCHEME.md`, a listed service spelled another way
+  (`maariv` for `arvit`), and a URN filed in another namespace's registry file. It warns,
+  per project, about words printed inside a `siddur:` scope, which holds only headings,
+  pagination and transclusions.
+- **Off-list `siddur:` places renamed.** `regalim` is `shalosh_regalim`; Hallel, Yizkor and
+  the Omer are under `hosafot/`; Pirqei Avot is `all/pirqei_avot`; the life-cycle services are
+  under `lifecycle/` (the wedding is `lifecycle/nissuin`); meals and the traveller's prayer
+  under `berakhot/`; the bedtime Shema and Birnbaum's concluding prayers under `bayit`; Musaf
+  of Hol ha-Moed is `shalosh_regalim/musaf/chol_hamoed`; Metsudah's Rosh Chodesh Hallel is
+  `rosh_chodesh/hallel`; and `maariv` is `arvit` in the Yom Kippur eve and second-day books.
+  A Sefaria grouping node with no place of its own now passes its children to its parent.
 - **Typst as a second PDF engine.** `print.engine: typst` in a settings file (or `--engine
   typst` on the PDF stage) typesets the PDF with Typst instead of LuaLaTeX, which stays the
   default (#86). A backup backend for now: it honours every typography setting, though its
@@ -153,6 +171,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Changed
+- **Scan links follow every printing of a Birnbaum text (#453).** The Birnbaum build names
+  each page break by the section that prints it, and a page that begins with a shared text
+  breaks in the text's own file, once per printing, instead of in the outline before it.
+  The expanded siddur keeps Birnbaum's `siddur:` sections and drops the outline breaks it
+  used to copy (752 to 121), so its scan links now point at the printing of the section it
+  sets a text in (Hebrew pages linked: 263 distinct to 325). Its sections also bring in
+  Birnbaum's notes on them. A one-word printing (`ed="1949 purim"`) is read as a path.
 - **`poem:` and `prayer:` by form.** JLPTEI-3 said `poem:` was for poems outside a prayer
   service, and the URN scheme for poems outside its *fixed* order, with examples (Adon Olam,
   Yigdal, the Hoshanot) both rules contradicted; each importer guessed its own way. Now a text
@@ -167,6 +192,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
+  stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
+  stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where
+  they are transcluded. The English's scripture citations are notes, no longer "[9] Joshua
+  24:2-4" in the running text. Addir hu is given in full, as the 1822 print sets it: the
+  refrain after each of its six stanzas, each stanza marked for alignment.
 - **A shared text links one scan page per place** (#453). Where a book sets a text that its
   printings' sections do not name, the scan link goes to the nearest printing (the longest
   shared `siddur:` path), else the first, instead of to every printing; scan links now also

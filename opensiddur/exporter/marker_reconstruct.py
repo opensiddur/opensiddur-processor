@@ -404,7 +404,8 @@ def _record_lost_sections(buckets: dict[str, list[etree.ElementBase]]) -> None:
         kept = [substantive_content(e) for e in elems]
         single = sum(kept) <= 1
         for index, e in enumerate(elems):
-            corresp = e.get("corresp")
+            # A section set again in the same file names itself with `@sameAs`.
+            corresp = e.get("corresp") or e.get("sameAs")
             if not corresp or (kept[index] and not single):
                 continue
             column = _column(e)

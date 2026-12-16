@@ -22,7 +22,7 @@ TARGETS = {
     95: "prayer:amidah/shalom/sim_shalom",
     565: "prayer:hallel/blessing",
     575: "siddur:rosh_chodesh/musaf",
-    609: "siddur:regalim/musaf",
+    609: "siddur:shalosh_regalim/musaf",
     105: "siddur:chol/shacharit/tachanun/long/opening",
     117: "siddur:chol/shacharit/kaddish_after_tachanun",
     119: "siddur:chol/shacharit/torah",
@@ -32,7 +32,7 @@ TARGETS = {
     191: "siddur:chol/arvit/blessings_before_shema",
     465: "bible:psalms/104",
     135: "siddur:chol/shacharit/conclusion/aleinu",
-    585: "siddur:regalim/amidah",
+    585: "siddur:shalosh_regalim/amidah",
     257: "siddur:shabbat/arvit",
     341: "prayer:yotzer_or/titbarakh",
     365: "prayer:shema/torah_procession",
@@ -83,9 +83,9 @@ def dynamic_instructions(text, project):
                     number = 405
                 target = TARGETS[number]
                 if "continue with Musaf" in part:
-                    target = "siddur:regalim/musaf"
+                    target = "siddur:shalosh_regalim/musaf"
                 if "Thou sustainest" in part or "מכלכל חיים" in part:
-                    target = "siddur:regalim/musaf/text/mekhalkel"
+                    target = "prayer:amidah/gevurot/mekhalkel_chayyim"
                 replacement = m[1] + ref(target)
                 if m[3]:
                     replacement += "–" + ref(

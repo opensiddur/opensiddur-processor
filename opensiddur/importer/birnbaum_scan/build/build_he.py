@@ -32,6 +32,8 @@ from .he_tallith import PRAYERS as TALLITH_PRAYERS
 from .he_tefillin import PRAYERS as TEFILLIN_PRAYERS
 from .he_yeladim import PRAYERS as YELADIM_PRAYERS
 from .index import index
+from .printing_breaks import place_files
+from .second_printings import fold as fold_second_printings
 from .shema import prayers as shema_prayers
 
 SHEMA_PRAYERS = shema_prayers("he")
@@ -189,6 +191,9 @@ from .concluding_prayers import shared as concluding_shared
 
 PRAYERS = concluding_shared("he", PRAYERS)
 PRAYERS += concluding_prayers("he")
+
+# A passage printed again has one home, which its other printings transclude.
+PRAYERS = fold_second_printings(PRAYERS, "he")
 
 
 U, S = PRAYER, SIDDUR
@@ -1171,6 +1176,8 @@ def main(argv=None):
                 ),
             )
         )
+    for line in place_files(written):
+        print(line, file=sys.stderr)
     print(f"{len(written)} files")
     for w in written:
         print(" ", w.name)

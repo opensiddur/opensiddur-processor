@@ -87,7 +87,7 @@ class TestMorningTorahOpening(unittest.TestCase):
                 "weekday-opening",
                 "vayehi_binsoa",
                 "berikh_shemeh",
-                "gaddelu",
+                "gaddelu_ladonai_itti",
                 "lekha_adonai",
                 "hu_yerachem",
                 "vetiggaleh",

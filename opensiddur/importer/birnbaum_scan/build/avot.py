@@ -7,7 +7,7 @@ from .common import PROJECT_HE, SIDDUR, cond, endcond, feature, pb
 from .conclusion import transclude
 from .milestones import Correspondences
 
-ROOT = SIDDUR + "pirqei_avot"
+ROOT = SIDDUR + "all/pirqei_avot"
 MISHNAH = "urn:x-opensiddur:text:mishnah:avot"
 OPENING = "urn:x-opensiddur:text:mishnah:sanhedrin/10/1/kol_yisrael"
 CLOSING = "urn:x-opensiddur:text:mishnah:makkot/3/16"
@@ -263,19 +263,9 @@ def units(project):
         ]:
             if key == "closing":
                 chapter += transclude(f"{MISHNAH}/{c}")
-            content = (
-                '<tei:p><tei:seg source="'
-                + shared
-                + '">'
-                + text_xml(row["text"])
-                + "</tei:seg></tei:p>"
-            )
-            chapter += (
-                f'<tei:div corresp="{urn}/{key}">'
-                + pb(row["page"], sigil=SIGIL)
-                + content
-                + "</tei:div>"
-            )
+            # Printed before and after every chapter: one home (prayers()), whose
+            # printings list these pages; each chapter keeps its page break.
+            chapter += pb(row["page"], sigil=SIGIL) + transclude(shared)
         chapter += "</tei:div>"
         result.append(
             dict(

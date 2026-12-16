@@ -12,14 +12,14 @@ from .notes_motzaei_shabbat import xml as note_xml
 from .shacharit_end import editorial_head
 from .tachanun_conditions import holiday
 
-ROOT = SIDDUR + "concluding_prayers"
-MARRIAGE = SIDDUR + "marriage"
+ROOT = SIDDUR + "bayit"
+MARRIAGE = SIDDUR + "lifecycle/nissuin"
 SEVEN = PRAYER + "sheva_berakhot"
 GRACE = PRAYER + "birkat_hamazon"
-MEALS = SIDDUR + "meals"
+MEALS = SIDDUR + "berakhot/meals"
 ABRIDGED = PRAYER + "meein_shalosh"
 BLESSINGS = SIDDUR + "berakhot/various"
-BED = SIDDUR + "qeriat_shema_al_hamittah"
+BED = SIDDUR + "bayit/qeriat_shema_al_hamittah"
 CHILD = BED + "/yeladim"
 ISRAEL = PRAYER + "tefillah_lishlom_medinat_yisrael"
 SIGIL = "1949 concluding_prayers"
@@ -110,8 +110,8 @@ REUSE = {
     "blessing_besamim": PRAYER + "borei_minei_vesamim",
     "blessing_shehecheyanu": PRAYER + "shehecheyanu",
     "blessing_bread": URNS["hamotzi"],
-    "zimmun_invitation": SIDDUR + "lifecycle/text/milah_grace_invitation",
-    "zimmun_name": SIDDUR + "lifecycle/text/milah_grace_response",
+    "zimmun_invitation": PRAYER + "birkat_hamazon/zimmun/berit_milah/invitation",
+    "zimmun_name": PRAYER + "birkat_hamazon/zimmun/berit_milah/response",
     "bed_el_melekh": PRAYER + "torah_tzivvah/el_melekh_neeman",
     "bed_shema": BIBLE + "deuteronomy/6/4",
     "child_shema": BIBLE + "deuteronomy/6/4",
@@ -287,8 +287,8 @@ BIBLICAL = {
 RANGES = {
     "bed_veahavta": (BIBLE + "deuteronomy/6/5", BIBLE + "deuteronomy/6/9"),
     "bed_barukh": (
-        SIDDUR + "chol/arvit/barukh_adonai/by_day",
-        SIDDUR + "chol/arvit/barukh_adonai/eloheinu",
+        PRAYER + "barukh_adonai_leolam/by_day",
+        PRAYER + "barukh_adonai_leolam/eloheinu",
     ),
     "child_commit": (BIBLE + "psalms/31/6", None),
     "child_salvation": (BIBLE + "genesis/49/18", None),

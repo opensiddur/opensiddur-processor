@@ -212,8 +212,13 @@ def write(project: str, name: str, text: str) -> Path:
 
     # A unit that is a whole paragraph or stanza keeps its block when transcluded only when
     # its milestones are outside it. Every name of God is marked by the shared marker.
+    from .second_printings import rewrite as fold_reprintings
+    from .text_urns import rewrite as text_urns
+
     text = mark_divine_names_in_text(
-        hoist_block_milestones_in_text(dynamic_instructions(text, project))
+        hoist_block_milestones_in_text(
+            text_urns(dynamic_instructions(fold_reprintings(text), project))
+        )
     )
     path.write_text(text, encoding="utf-8")
     return path

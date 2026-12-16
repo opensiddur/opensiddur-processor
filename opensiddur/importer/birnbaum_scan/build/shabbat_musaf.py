@@ -570,7 +570,7 @@ def units(project, by_name):
     ):
         if key == "yehe_shelama":
             kad += transclude(
-                SIDDUR + "shabbat/qabbalat_shabbat/study_kaddish/yehe_shelama"
+                PRAYER + "qabbalat_shabbat/kaddish_derabbanan/yehe_shelama"
             )
         else:
             kad += p(

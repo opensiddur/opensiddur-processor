@@ -120,11 +120,16 @@ class TestFestival(unittest.TestCase):
 
     def test_shared_passages_do_not_inherit_weekday_rubrics(self):
         from opensiddur.importer.birnbaum_scan.build import build_en, build_he
+        from opensiddur.importer.birnbaum_scan.build.text_urns import RENAME
 
+        # A home this book names by its place is renamed to its text URN on writing.
+        place = {new: old for old, new in RENAME.items()}
         for module in (build_he, build_en):
             for urn in dict.fromkeys(f.REUSE.values()):
                 owners = [
-                    p for p in module.PRAYERS if 'corresp="' + urn + '"' in p["body"]
+                    p
+                    for p in module.PRAYERS
+                    if 'corresp="' + place.get(urn, urn) + '"' in p["body"]
                 ]
                 self.assertEqual(len(owners), 1, urn)
                 self.assertNotIn("<j:conditional", owners[0]["body"], urn)

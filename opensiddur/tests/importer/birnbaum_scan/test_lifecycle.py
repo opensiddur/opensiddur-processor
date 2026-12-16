@@ -136,6 +136,7 @@ class TestLifecycle(unittest.TestCase):
     def test_both_languages_preserve_every_reading_and_reused_text(self):
         from opensiddur.importer.birnbaum_scan.build.build_en import PRAYERS as EN
         from opensiddur.importer.birnbaum_scan.build.build_he import PRAYERS as HE
+        from opensiddur.importer.birnbaum_scan.build.second_printings import FOLD
 
         def norm(text):
             return re.sub(
@@ -148,7 +149,9 @@ class TestLifecycle(unittest.TestCase):
             bodies = {p["urn"]: p["body"] for p in prayers}
             for row in r.ROWS:
                 with self.subTest(lang=lang, key=row["key"]):
-                    actual = "".join(fragment(bodies[r.URNS[row["key"]]]).itertext())
+                    # A word-for-word reprinting is folded into its home.
+                    urn = FOLD.get(r.URNS[row["key"]], r.URNS[row["key"]])
+                    actual = "".join(fragment(bodies[urn]).itertext())
                     self.assertEqual(norm(actual), norm(row[lang]))
 
     def test_parenthetical_hebrew_catchword_is_one_rtl_run(self):

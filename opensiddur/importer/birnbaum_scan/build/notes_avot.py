@@ -2,13 +2,12 @@
 
 import re
 
-from .avot import READINGS, ROOT, records, reference, text_xml
+from .avot import CLOSING, OPENING, READINGS, ROOT, reference, text_xml
 
 
 def notes():
     grouped = {}
-    rows = records("he")
-    for page, pair in READINGS.items():
+    for pair in READINGS.values():
         for entry in re.split(r"\n(?=[\w.]+\|)", pair["notes"]):
             if not entry:
                 continue
@@ -16,12 +15,8 @@ def notes():
             if key == "intro":
                 target = ROOT
             elif key in ("opening", "closing"):
-                chapter = next(
-                    r["chapter"]
-                    for r in rows
-                    if r["page"] == int(page) and r["key"] == key
-                )
-                target = f"{ROOT}/{chapter}/{key}"
+                # Printed with every chapter; the notes belong to the one home.
+                target = OPENING if key == "opening" else CLOSING
             else:
                 target = reference(key)
             kind = "source" if lemma == "cite" else "commentary"
@@ -34,9 +29,9 @@ def notes():
                 else '<tei:label xml:lang="he">' + text_xml(lemma) + "</tei:label> "
             )
             for n, para in enumerate(text.split("\n\n")):
-                group["paras"].append(
-                    dict(text=(prefix if n == 0 else "") + text_xml(para))
-                )
+                para = dict(text=(prefix if n == 0 else "") + text_xml(para))
+                if para not in group["paras"]:
+                    group["paras"].append(para)
     return list(grouped.values())
 
 

@@ -11,7 +11,7 @@ from .shabbat_arvit import REGALIM, SHABBAT
 from .shacharit_end import editorial_head
 from .tachanun_conditions import DIASPORA, ISRAEL, holiday
 
-ROOT = SIDDUR + "regalim"
+ROOT = SIDDUR + "shalosh_regalim"
 AMIDAH = ROOT + "/amidah"
 SIGIL = "1949 regalim"
 SHACHARIT = feature(SERVICE, "shaharit")
@@ -49,11 +49,11 @@ REUSE = {
     "gevurot": "urn:x-opensiddur:text:prayer:amidah/gevurot/attah_gibbor",
     "mekhalkel": "urn:x-opensiddur:text:prayer:amidah/gevurot/mekhalkel_chayyim",
     "veneeman": "urn:x-opensiddur:text:prayer:amidah/gevurot/mechayyeh_hametim",
-    "neqaddesh_shacharit": "urn:x-opensiddur:text:siddur:shabbat/shacharit/amidah/qedushah/neqaddesh",
+    "neqaddesh_shacharit": "urn:x-opensiddur:text:prayer:amidah/shabbat_shacharit/neqaddesh",
     "qadosh_shacharit": "urn:x-opensiddur:text:prayer:amidah/qedushah/qadosh",
     "barukh_shacharit": "urn:x-opensiddur:text:prayer:amidah/qedushah/barukh_kevod",
     "yimlokh_shacharit": "urn:x-opensiddur:text:prayer:amidah/qedushah/yimlokh",
-    "neqaddesh_minchah": "urn:x-opensiddur:text:siddur:shabbat/shacharit/amidah/qedushah/neqaddesh",
+    "neqaddesh_minchah": "urn:x-opensiddur:text:prayer:amidah/shabbat_shacharit/neqaddesh",
     "qadosh_minchah": "urn:x-opensiddur:text:prayer:amidah/qedushah/qadosh",
     "leummatam": "urn:x-opensiddur:text:prayer:amidah/qedushah/leummatam",
     "barukh_minchah": "urn:x-opensiddur:text:prayer:amidah/qedushah/barukh_kevod",

@@ -3,6 +3,7 @@
 import argparse
 import sys
 
+from . import common
 from .common import (
     FRONT,
     NOTES,
@@ -29,6 +30,9 @@ from .en_tefillin import PRAYERS as TEFILLIN_PRAYERS
 from .en_yeladim import PRAYERS as YELADIM_PRAYERS
 from .front import SECTIONS, front_block, section_body
 from .index import index
+from .printing_breaks import place_files
+from .second_printings import fold as fold_second_printings
+from .second_printings import move_notes
 from .shema import prayers as shema_prayers
 
 SHEMA_PRAYERS = shema_prayers("en")
@@ -190,6 +194,9 @@ from .concluding_prayers import shared as concluding_shared
 
 PRAYERS = concluding_shared("en", PRAYERS)
 PRAYERS += concluding_prayers("en")
+
+# A passage printed again has one home, which its other printings transclude.
+PRAYERS = fold_second_printings(PRAYERS, "en")
 
 
 U, S = PRAYER, SIDDUR
@@ -511,6 +518,12 @@ APPARATUS = {
     ),
 }
 
+# A note on a reprinting is a note on the text it reprints, which is now its home.
+for _apparatus, _entries in zip(
+    APPARATUS.values(), move_notes([a["entries"] for a in APPARATUS.values()])
+):
+    _apparatus["entries"] = _entries
+
 
 def unit_body():
     lines = [
@@ -582,8 +595,13 @@ def main(argv=None):
     args = parsed.parse_args(argv)
     if args.project_directory:
         set_project_directory(args.project_directory)
+    written = []
+
+    def record(*args):
+        written.append(write(*args))
+
     n = 0
-    write(
+    record(
         PROJECT_EN,
         "index",
         index(project=PROJECT_EN, lang="en", front=front_block(PROJECT_EN)),
@@ -592,7 +610,7 @@ def main(argv=None):
     # The prose front matter is realised here and transcluded by both indexes:
     # Birnbaum wrote it in English and the print has no Hebrew counterpart.
     for s in SECTIONS:
-        write(
+        record(
             PROJECT_EN,
             s["name"],
             document(
@@ -608,7 +626,7 @@ def main(argv=None):
         )
         n += 1
     for unit in build_he.units(PROJECT_EN, EN_UNIT_PAGES, BY_NAME, unit_body()):
-        write(
+        record(
             PROJECT_EN,
             unit["name"],
             document(
@@ -626,7 +644,7 @@ def main(argv=None):
     for name, a in APPARATUS.items():
         if not a["entries"]:
             continue
-        write(
+        record(
             PROJECT_EN,
             name,
             standoff_document(
@@ -642,7 +660,7 @@ def main(argv=None):
         )
         n += 1
     for p in PRAYERS:
-        write(
+        record(
             PROJECT_EN,
             p["name"],
             document(
@@ -658,6 +676,9 @@ def main(argv=None):
             ),
         )
         n += 1
+    # The English names each printing as the Hebrew does, so the Hebrew is built first.
+    for line in place_files(written, leading=common.OUT / common.PROJECT_HE):
+        print(line, file=sys.stderr)
     print(f"{n} files")
 
 

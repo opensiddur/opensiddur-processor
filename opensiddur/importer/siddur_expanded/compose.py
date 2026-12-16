@@ -15,6 +15,8 @@ from opensiddur.importer.birnbaum_scan.build.common import PROJECT_EN, PROJECT_H
 
 from .xml import NS, TEXT, XID, J, T, feature, parse_fragment, serialize, transclude
 
+SIDDUR = TEXT + "siddur:"
+
 
 def unpinned(urn):
     """`urn` without an `@project` suffix naming the edition it must come from."""
@@ -38,6 +40,10 @@ class Composer:
                 root = E.parse(str(path))
                 for div in root.xpath("//tei:body/tei:div[@corresp]", namespaces=NS):
                     target[div.get("corresp")] = div
+
+    def structural(self, urn):
+        """Whether `urn` is one of the edition's containers, which this book expands."""
+        return urn in self.units and not self.has_words(self.units[urn])
 
     def has_words(self, node):
         for e in node.iter():
@@ -83,6 +89,44 @@ class Composer:
                     previous.getparent().remove(previous)
             elif previous.tag not in transparent:
                 break
+
+    @staticmethod
+    def unwrap_before_heads(root):
+        """Splice in an expanded container that a later heading must not follow.
+
+        A heading may not follow a division among its siblings. An expanded unit
+        arrives as an anonymous division; where its parent goes on to a heading,
+        its contents take its place, provided every scope inside it is closed.
+        """
+        for parent in list(root.iter()):
+            children = list(parent)
+            heads = [i for i, c in enumerate(children) if c.tag == f"{{{T}}}head"]
+            if not heads:
+                continue
+            for div in children[: heads[-1]]:
+                if (
+                    div.tag != f"{{{T}}}div"
+                    or div.attrib
+                    or div.find("tei:head", NS) is not None
+                ):
+                    continue
+                opened = {
+                    e.get(XID)
+                    for e in div.iter(f"{{{J}}}conditional", f"{{{J}}}declare")
+                }
+                closed = {
+                    e.get("target", "")[1:]
+                    for e in div.iter(f"{{{J}}}endConditional", f"{{{J}}}endDeclare")
+                }
+                if None in opened or not opened <= closed:
+                    continue
+                index = parent.index(div)
+                if div.text and div.text.strip():
+                    continue
+                parent.remove(div)
+                for child in list(div):
+                    parent.insert(index, child)
+                    index += 1
 
     @staticmethod
     def declare_public_context(root):
@@ -145,9 +189,10 @@ class Composer:
         if not counterpart.xpath(".//tei:head", namespaces=NS):
             return
         # Directions may be present on only one side; they do not identify a
-        # prayer's position. Keep the primary directions, and align the other
+        # prayer's position, nor does a page break, which each edition places where
+        # its own page turns. Keep the primary directions, and align the other
         # structural nodes (including conditional boundaries).
-        ignored = {heading, f"{{{T}}}note"}
+        ignored = {heading, f"{{{T}}}note", f"{{{T}}}pb"}
         left = [e for e in primary if e.tag not in ignored]
         right = [e for e in counterpart if e.tag not in ignored]
 
@@ -233,13 +278,32 @@ class Composer:
             if not include_heading:
                 for heading in list(root.findall("tei:head", NS)):
                     root.remove(heading)
-            # Wrapper identities are the source edition's. Reusing them here would
-            # compete with that edition and select its unexpanded parallel container.
+            # A section (`siddur:`) names a place, which the expanded book shares with
+            # the edition: `scan_links` reads it to link the page of the printing the
+            # edition makes there. Other wrapper identities are the edition's texts.
+            # Reusing them here would compete with that edition and select its
+            # unexpanded parallel container.
             for element in root.iter():
-                if element.tag == f"{{{T}}}div" or element.get(
-                    "corresp", ""
-                ).startswith(TEXT):
+                corresp = element.get("corresp", "")
+                if corresp.startswith(SIDDUR) and element.tag == f"{{{T}}}div":
+                    continue
+                if element.tag == f"{{{T}}}div" or corresp.startswith(TEXT):
                     element.attrib.pop("corresp", None)
+            # A page that begins with one of the edition's texts begins in that text's
+            # own file, as one break per printing. A break left before it in the edition's
+            # outline is a page of the edition, not of whatever text this book sets.
+            for e in list(root.iter(f"{{{J}}}transclude")):
+                if self.structural(unpinned(e.get("target") or "")):
+                    continue
+                previous = e.getprevious()
+                while (
+                    previous is not None
+                    and previous.tag == f"{{{T}}}pb"
+                    and not (previous.tail or "").strip()
+                ):
+                    earlier = previous.getprevious()
+                    previous.getparent().remove(previous)
+                    previous = earlier
             for e in list(root.xpath(".//tei:note", namespaces=NS)):
                 text = " ".join("".join(e.itertext()).split())
                 if (
@@ -314,6 +378,7 @@ class Composer:
                 for child in list(frag):
                     parent.insert(index, child)
                     index += 1
+            self.unwrap_before_heads(root)
             # Every occurrence has its own IDs, including source declaration markers.
             prefix = "occurrence_" + str(next(self.occurrences)) + "_"
             ids = {e.get(XID) for e in root.iter() if e.get(XID)}

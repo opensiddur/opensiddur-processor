@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from html import unescape
 from pathlib import Path
 from typing import Any, Literal
 
+from opensiddur.importer.feinstein_haggadah.conditionals import (
+    CONDITIONALS,
+    Transclusion,
+)
 from opensiddur.importer.feinstein_haggadah.sections import (
     BARECH_SUBSECTION_PREFIXES,
     H3_SLUGS,
@@ -16,7 +20,12 @@ from opensiddur.importer.feinstein_haggadah.sections import (
     INDEX_NODES,
     MAGID_SUBSECTION_PREFIXES,
     NIRTZAH_SUBSECTION_PREFIXES,
+    REFRAIN_EXPANSIONS,
+    STANZA_BREAK_CORRECTIONS,
+    STANZAIC_SECTIONS,
+    RefrainExpansion,
     SectionContent,
+    StanzaBreakCorrection,
     TextBlock,
     match_subsection_by_incipit,
     match_subsection_slug,
@@ -61,6 +70,10 @@ class CompilationRow:
     english: str
     h3_title: str | None = None
     h3_boundary: bool = False
+    #: The cell's text divided where the source leaves a blank line (``&nbsp;``), which is
+    #: how it sets the stanzas of a song apart. Empty for a row made by splitting another.
+    hebrew_stanzas: list[str] = field(default_factory=list)
+    english_stanzas: list[str] = field(default_factory=list)
 
 
 #: Private-use sentinels standing in for the boundaries of a ``<span class="instruction">``
@@ -74,6 +87,37 @@ _INSTRUCTION_SPAN_OPEN = re.compile(
     r'<span[^>]*class="instruction"[^>]*>', re.IGNORECASE
 )
 _SPAN_TAG = re.compile(r"<(/?)span\b[^>]*>", re.IGNORECASE)
+
+#: Private-use sentinels around the text of a footnote, standing where its reference mark
+#: stood. The source's footnotes are its scripture citations; the builder turns each into an
+#: anchor in the text and a standoff note (see ``tei_builder.footnote_standoff``).
+NOTE_OPEN = "\ue010"
+NOTE_CLOSE = "\ue011"
+
+#: The footnote plugin's markup: a reference mark (``<sup>[9]</sup>``), the note's text in a
+#: tooltip span, and a script that drives the tooltip.
+_FOOTNOTE = re.compile(
+    r'<span[^>]*class="footnote_referrer"[^>]*>.*?'
+    r'<span[^>]*class="footnote_tooltip"[^>]*>(.*?)</span>\s*</span>'
+    r"(?:\s*<script[^>]*>.*?</script>)?",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+#: Private-use sentinel opening a stanza inside a paragraph; the builder turns each into a
+#: stanza milestone (see ``tei_builder.stanza_milestones``).
+STANZA_MARK = "\ue012"
+
+
+def _mark_footnotes(raw: str) -> str:
+    """Replace each footnote's markup with its text between sentinels, dropping the mark."""
+
+    def note(match: re.Match[str]) -> str:
+        text = re.sub(r"<[^>]+>", "", match.group(1))
+        text = unescape(text).replace("\xa0", " ").strip()
+        return f"{NOTE_OPEN}{text}{NOTE_CLOSE}"
+
+    return _FOOTNOTE.sub(note, raw)
 
 
 def _mark_instruction_spans(raw: str) -> str:
@@ -103,16 +147,39 @@ def _mark_instruction_spans(raw: str) -> str:
         cursor = position
 
 
-def _clean_html_cell(raw: str) -> str:
-    text = _mark_instruction_spans(raw)
+def _clean_lines(raw: str) -> list[str | None]:
+    """The cell's lines, stripped, with ``None`` for each blank line the source spells
+    ``&nbsp;``. Empty lines, which are only the HTML's own line breaks, are dropped."""
+    text = _mark_instruction_spans(_mark_footnotes(raw))
     text = re.sub(r"<br\s*/?>", "\n", text)
     text = re.sub(r"<[^>]+>", "", text)
     text = unescape(text)
     text = re.sub(
         r"\s*jQuery\([^)]*\)\.tooltip\(\{.*?\}\)\s*;?", "", text, flags=re.DOTALL
     )
-    lines = [ln.strip() for ln in text.split("\n")]
-    return "\n".join(ln for ln in lines if ln and ln != "\xa0")
+    lines: list[str | None] = []
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if stripped:
+            lines.append(stripped)
+        elif "\xa0" in line:
+            lines.append(None)
+    return lines
+
+
+def _clean_html_cell(raw: str) -> str:
+    return "\n".join(line for line in _clean_lines(raw) if line is not None)
+
+
+def _clean_stanzas(raw: str) -> list[str]:
+    """The cell's text, divided at its blank lines."""
+    stanzas: list[list[str]] = [[]]
+    for line in _clean_lines(raw):
+        if line is None:
+            stanzas.append([])
+        else:
+            stanzas[-1].append(line)
+    return ["\n".join(stanza) for stanza in stanzas if stanza]
 
 
 def _first_line(text: str) -> str:
@@ -158,6 +225,8 @@ def parse_rows(compilation: dict[str, Any]) -> list[CompilationRow]:
                 english=_clean_html_cell(en_raw),
                 h3_title=current_h3,
                 h3_boundary=h3_boundary,
+                hebrew_stanzas=_clean_stanzas(he_raw),
+                english_stanzas=_clean_stanzas(en_raw),
             )
         )
     return rows
@@ -306,6 +375,128 @@ def _append_body_row(section: SectionContent, row: CompilationRow) -> None:
         _append_english_segments(section, english, starts_paragraph=True)
 
 
+def _with_corrected_breaks(
+    stanzas: list[str], correction: StanzaBreakCorrection | None
+) -> list[str]:
+    """Divide ``stanzas`` again where the source misplaces a blank line: before each line
+    the correction says opens a stanza, and not before one it says continues one."""
+    if correction is None:
+        return stanzas
+    out: list[list[str]] = []
+    for stanza in stanzas:
+        for position, line in enumerate(stanza.split("\n")):
+            opens = line in correction.opens or (
+                position == 0 and line not in correction.continues
+            )
+            if opens or not out:
+                out.append([])
+            out[-1].append(line)
+    return ["\n".join(stanza) for stanza in out]
+
+
+def _split_row_into_stanzas(row: CompilationRow, slug: str) -> list[CompilationRow]:
+    """One row per stanza for a song whose stanzas the source sets apart by blank lines.
+
+    The compilation gives a song in one cell, so without this its stanzas run together in
+    one paragraph and the Hebrew and English can only be aligned for the song as a whole.
+    Stanza *n* of the Hebrew is stanza *n* of the English; refuse to guess if the two sides
+    ever have different numbers of stanzas.
+    """
+    if slug not in STANZAIC_SECTIONS or not row.hebrew_stanzas:
+        return [row]
+    hebrew = _with_corrected_breaks(
+        row.hebrew_stanzas, STANZA_BREAK_CORRECTIONS.get((slug, "he"))
+    )
+    english = _with_corrected_breaks(
+        row.english_stanzas, STANZA_BREAK_CORRECTIONS.get((slug, "en"))
+    )
+    if len(hebrew) != len(english):
+        raise ValueError(
+            f"section {slug}: {len(hebrew)} Hebrew and {len(english)} English stanzas"
+        )
+    return [
+        CompilationRow(
+            hebrew=he,
+            english=en,
+            h3_title=row.h3_title,
+            h3_boundary=row.h3_boundary and index == 0,
+        )
+        for index, (he, en) in enumerate(zip(hebrew, english))
+    ]
+
+
+def _expand_refrain(text: str, expansion: RefrainExpansion, slug: str) -> str:
+    """Write the refrain out after every stanza, each stanza opened by :data:`STANZA_MARK`."""
+    lines = text.split("\n")
+    start, end = expansion.refrain
+    refrain = lines[start:end]
+    if end + sum(expansion.groups) != len(lines):
+        raise ValueError(
+            f"section {slug}: expected {end + sum(expansion.groups)} lines to expand the "
+            f"refrain, found {len(lines)}"
+        )
+    stanzas = [lines[:end]]
+    position = end
+    for size in expansion.groups:
+        stanzas.append(lines[position : position + size] + refrain)
+        position += size
+    return "\n".join(STANZA_MARK + "\n".join(stanza) for stanza in stanzas)
+
+
+def _with_expanded_refrain(row: CompilationRow, slug: str) -> CompilationRow:
+    expansion = REFRAIN_EXPANSIONS.get(slug)
+    if expansion is None:
+        return row
+    return replace(
+        row,
+        hebrew=_expand_refrain(row.hebrew, expansion, slug),
+        english=_expand_refrain(row.english, expansion, slug),
+        hebrew_stanzas=[],
+        english_stanzas=[],
+    )
+
+
+def drop_relocated_rubrics(contents: dict[str, SectionContent]) -> None:
+    """Remove the rubric the source repeats at the top of a conditionally transcluded text.
+
+    The 2009 English opens Sefirat HaOmer and the two piyyutim of the seder nights with the
+    rubric that says when they are said. That rubric belongs to the place that transcludes
+    them, where the conditionals table already sets it inside the conditional (AGENTS.md,
+    "Context belongs to the place, not the text"); left in the text as well, it is printed
+    twice.
+    """
+    for entry in CONDITIONALS:
+        for lang in ("he", "en"):
+            scope = entry.scope_for(lang)
+            rubric = entry.rubric_for(lang)
+            if not isinstance(scope, Transclusion) or not rubric:
+                continue
+            section = contents.get(scope.child_slug)
+            if section is None:
+                continue
+            attr = "hebrew" if lang == "he" else "english"
+            blocks = section.blocks
+            index = next(
+                (
+                    i
+                    for i, block in enumerate(blocks)
+                    if block.kind != "head" and getattr(block, attr).strip()
+                ),
+                None,
+            )
+            if index is None:
+                continue
+            block = blocks[index]
+            if block.kind != "instruction" or getattr(block, attr).strip() != rubric:
+                continue
+            del blocks[index]
+            # The rubric opened the paragraph; the text after it does now.
+            if block.starts_paragraph and index < len(blocks):
+                following = blocks[index]
+                if getattr(following, attr).strip():
+                    blocks[index] = replace(following, starts_paragraph=True)
+
+
 def _split_row_at_incipits(
     row: CompilationRow,
     prefixes: list[tuple[str, str]] = ROW_SPLIT_PREFIXES,
@@ -450,6 +641,9 @@ def build_section_contents(rows: list[CompilationRow]) -> dict[str, SectionConte
                 _append_english_segments(section, extra, starts_paragraph=False)
             continue
 
-        _append_body_row(section, row)
+        row = _with_expanded_refrain(row, current_slug)
+        for stanza in _split_row_into_stanzas(row, current_slug):
+            _append_body_row(section, stanza)
 
+    drop_relocated_rubrics(contents)
     return contents

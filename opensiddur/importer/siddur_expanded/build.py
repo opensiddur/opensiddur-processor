@@ -187,7 +187,7 @@ class Builder:
             for u in [
                 prefix + "vayehi_binsoa",
                 "prayer:berikh_shemeh",
-                prefix + "gaddelu",
+                "prayer:gaddelu_ladonai_itti",
                 prefix + "lekha_adonai",
                 "prayer:av_harachamim/hu_yerachem",
                 prefix + "vetiggaleh",
@@ -218,7 +218,9 @@ class Builder:
             # opening and communal prayers differ; the selected aliyot do not
             # need to be compiled twice under those alternatives.
             replacements[TEXT + prefix + "asher_bachar"] = (
-                self.gate(holiday("shavuot", 1), self.s("siddur:regalim/aqdamut"))
+                self.gate(
+                    holiday("shavuot", 1), self.s("siddur:shalosh_regalim/aqdamut")
+                )
                 + reading["torah"]
             )
             replacements[TEXT + "prayer:kaddish/chatzi"] = (
@@ -250,7 +252,7 @@ class Builder:
                 )
             body += self.gate(
                 MAJOR,
-                self.s("siddur:yizkor")
+                self.s("siddur:hosafot/yizkor")
                 + self.s("siddur:shabbat/shacharit/torah/ashrei"),
             )
             body += self.gate(
@@ -311,7 +313,8 @@ class Builder:
             self.amidah("siddur:shabbat/musaf/amidah", "musaf"),
         )
         body += self.gate(
-            any_of(FESTIVAL, CH), self.amidah("siddur:regalim/musaf/amidah", "musaf")
+            any_of(FESTIVAL, CH),
+            self.amidah("siddur:shalosh_regalim/musaf/amidah", "musaf"),
         )
         body += self.gate(
             all_of(RC, none_of(SHABBAT)),
@@ -339,7 +342,9 @@ class Builder:
             all_of(SHABBAT, none_of(YT)),
             self.amidah("siddur:shabbat/shacharit/amidah", "shaharit"),
         )
-        body += self.gate(FESTIVAL, self.amidah("siddur:regalim/amidah", "shaharit"))
+        body += self.gate(
+            FESTIVAL, self.amidah("siddur:shalosh_regalim/amidah", "shaharit")
+        )
         body += self.gate(
             none_of(MAJOR),
             self.s("siddur:chol/shacharit/avinu_malkenu")
@@ -349,7 +354,7 @@ class Builder:
             all_of(holiday("sukkot", 1, 7), none_of(SHABBAT)),
             self.s("prayer:netilat_lulav"),
         )
-        body += self.gate(HALLEL, self.s("siddur:hallel"))
+        body += self.gate(HALLEL, self.s("siddur:hosafot/hallel"))
         body += self.gate(
             none_of(HALLEL),
             self.gate(MAJOR, self.s("siddur:shabbat/shacharit/kaddish"))
@@ -390,7 +395,7 @@ class Builder:
             instruction(
                 "Birnbaum does not contain a complete Rosh Hashanah or Yom Kippur morning service; use a mahzor."
             )
-            + self.gate(holiday("yom-kippur"), self.s("siddur:yizkor")),
+            + self.gate(holiday("yom-kippur"), self.s("siddur:hosafot/yizkor")),
         )
         return self.gate(
             service("shaharit"), self.section("תפילת שחרית", "Morning service", body)
@@ -425,27 +430,27 @@ class Builder:
         return self.section(
             "קידוש וסעודת היום",
             "Daytime Kiddush and meal",
-            self.gate(FESTIVAL, self.s("siddur:regalim/morning_meal"))
+            self.gate(FESTIVAL, self.s("siddur:shalosh_regalim/morning_meal"))
             + self.gate(
                 all_of(SHABBAT, none_of(FESTIVAL)),
                 self.s("siddur:shabbat/day_meal/kiddush"),
             )
-            + self.s("siddur:meals/before")
+            + self.s("siddur:berakhot/meals/before")
             + self.gate(SHABBAT, self.s("siddur:shabbat/day_meal/zemirot"))
-            + self.s("siddur:meals/before_grace")
+            + self.s("siddur:berakhot/meals/before_grace")
             + self.s("prayer:birkat_hamazon"),
         )
 
     def afternoon(self):
         ordinary = self.amidah("siddur:chol/minchah/amidah", "minha")
         major = self.amidah("siddur:shabbat/minchah/amidah", "minha")
-        festival = self.amidah("siddur:regalim/amidah", "minha")
+        festival = self.amidah("siddur:shalosh_regalim/amidah", "minha")
         rh = self.amidah("siddur:rosh_hashanah/minchah_maariv/amidah", "minha")
         replace = {
             TEXT + "siddur:chol/minchah/amidah": self.gate(none_of(RH), ordinary)
             + self.gate(RH, rh),
             TEXT + "siddur:shabbat/minchah/amidah": major,
-            TEXT + "siddur:regalim/amidah": festival,
+            TEXT + "siddur:shalosh_regalim/amidah": festival,
             TEXT + "siddur:shabbat/minchah/torah": self.torah("afternoon"),
         }
         replace[TEXT + "siddur:shabbat/minchah/uva_letziyyon"] = self.s(
@@ -492,7 +497,7 @@ class Builder:
         )
         body += self.gate(
             all_of(SHABBAT, feature("pirkei-avot", "season")),
-            self.s("siddur:pirqei_avot"),
+            self.s("siddur:all/pirqei_avot"),
         )
         body += self.gate(
             holiday("yom-kippur"),
@@ -543,7 +548,7 @@ class Builder:
         seasonal = (
             self.gate(holiday("purim-observed"), self.purim())
             + self.gate(all_of(HAN, none_of(SHABBAT)), self.s("siddur:chanukah"))
-            + self.gate(holiday("omer", 1, 49), self.s("siddur:sefirat_haomer"))
+            + self.gate(holiday("omer", 1, 49), self.s("siddur:hosafot/sefirat_haomer"))
             + self.gate(SIMCHAT, self.s("prayer:haqqafot_simchat_torah"))
         )
         replace = {
@@ -552,8 +557,8 @@ class Builder:
             TEXT + "siddur:shabbat/arvit/amidah": self.amidah(
                 "siddur:shabbat/arvit/amidah", "maariv", False
             ),
-            TEXT + "siddur:regalim/amidah": self.amidah(
-                "siddur:regalim/amidah", "maariv", False
+            TEXT + "siddur:shalosh_regalim/amidah": self.amidah(
+                "siddur:shalosh_regalim/amidah", "maariv", False
             ),
         }
         for u in ["siddur:chol/arvit/conclusion", "siddur:shabbat/arvit/conclusion"]:
@@ -590,8 +595,8 @@ class Builder:
             "siddur:rosh_hashanah/kiddush"
         )
         rh_service += (
-            self.s("siddur:meals/before")
-            + self.s("siddur:meals/before_grace")
+            self.s("siddur:berakhot/meals/before")
+            + self.s("siddur:berakhot/meals/before_grace")
             + self.s("prayer:birkat_hamazon")
         )
         body += self.gate(RH, rh_service)
@@ -610,11 +615,11 @@ class Builder:
                     omit=(TEXT + "siddur:shabbat/leil_shabbat/zemirot",),
                 ),
             )
-            + self.gate(FESTIVAL, self.s("siddur:regalim/kiddush"))
+            + self.gate(FESTIVAL, self.s("siddur:shalosh_regalim/kiddush"))
             + self.gate(holiday("sukkot", 1, 7), self.s("prayer:ushpizin"))
-            + self.s("siddur:meals/before")
+            + self.s("siddur:berakhot/meals/before")
             + self.gate(SHABBAT, self.s("siddur:shabbat/leil_shabbat/zemirot"))
-            + self.s("siddur:meals/before_grace")
+            + self.s("siddur:berakhot/meals/before_grace")
             + self.s("prayer:birkat_hamazon")
         )
         body += self.gate(
@@ -655,8 +660,8 @@ class Builder:
         )
         self.modules["musaf"] = ("מוסף", "Musaf selected separately", standalone)
         roots = [
-            "siddur:regalim/eruv_tavshilin",
-            "siddur:regalim/candles",
+            "siddur:shalosh_regalim/eruv_tavshilin",
+            "siddur:shalosh_regalim/candles",
             "siddur:rosh_hashanah/tashlikh",
             "siddur:yom_kippur/kapparot",
             "prayer:hadlaqat_ner_yom_kippur",
@@ -679,10 +684,10 @@ class Builder:
                     self.s(u),
                 )
                 continue
-            if u == "siddur:regalim/eruv_tavshilin":
+            if u == "siddur:shalosh_regalim/eruv_tavshilin":
                 occasion += self.gate(aggregate("eruv-tavshilin"), self.s(u))
                 continue
-            if u == "siddur:regalim/candles":
+            if u == "siddur:shalosh_regalim/candles":
                 occasion += self.gate(all_of(FESTIVAL, service("maariv")), self.s(u))
                 continue
             target = TEXT + u
@@ -707,17 +712,17 @@ class Builder:
             occasion += self.s(u)
         self.modules["occasions"] = ("מועדים ומנהגים", "Occasional rites", occasion)
         roots = [
-            "siddur:meals",
-            "siddur:marriage",
-            "siddur:berit_milah",
-            "siddur:pidyon_haben",
-            "siddur:tefillat_haderekh",
-            "siddur:tefillah_lecholeh",
+            "siddur:berakhot/meals",
+            "siddur:lifecycle/nissuin",
+            "siddur:lifecycle/berit_milah",
+            "siddur:lifecycle/pidyon_haben",
+            "siddur:berakhot/tefillat_haderekh",
+            "siddur:lifecycle/tefillah_lecholeh",
             "siddur:viddui_shekhiv_mera",
-            "siddur:burial",
+            "siddur:lifecycle/burial",
             "siddur:berakhot/various",
-            "siddur:qeriat_shema_al_hamittah",
-            "siddur:qeriat_shema_al_hamittah/yeladim",
+            "siddur:bayit/qeriat_shema_al_hamittah",
+            "siddur:bayit/qeriat_shema_al_hamittah/yeladim",
             "prayer:tefillah_lishlom_medinat_yisrael",
             "prayer:amidah/havinenu",
         ]
@@ -749,6 +754,24 @@ class Builder:
         }
 
 
+def unique_sections(tree):
+    """Keep each section (`siddur:`) URN on the first division of `tree` that carries it.
+
+    The book may set one of the edition's sections more than once in a file (an Amidah
+    container on several occasions), and a text URN names one element per document. A
+    later setting says it is the same place with `@sameAs`, which `scan_links` reads too.
+    """
+    seen = set()
+    for div in tree.iter(f"{{{T}}}div"):
+        urn = div.get("corresp", "")
+        if not urn.startswith(TEXT + "siddur:"):
+            continue
+        if urn in seen:
+            del div.attrib["corresp"]
+            div.set("sameAs", urn)
+        seen.add(urn)
+
+
 def build(project_directory, source_root):
     builder = Builder(project_directory, source_root)
     documents = builder.build()
@@ -756,6 +779,7 @@ def build(project_directory, source_root):
     destination.mkdir(parents=True, exist_ok=True)
     for name, xml in documents.items():
         tree = E.fromstring(xml.encode())
+        unique_sections(tree)
         E.indent(tree, space="  ")
         path = destination / (name + ".xml")
         content = E.tostring(

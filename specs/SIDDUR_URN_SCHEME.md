@@ -73,13 +73,21 @@ urn:x-opensiddur:text:siddur:chol/shacharit/amidah@hasiddur_hashalem-birnbaum-19
 
 **occasion** — `all`, `chol`, `shabbat`, `rosh_chodesh`, `shalosh_regalim`, `pesach`,
 `sukkot`, `shavuot`, `rosh_hashanah`, `yom_kippur`, `chanukah`, `purim`, `taanit`,
-`berakhot`, `bayit`, `lifecycle`, `hosafot`.
+`berakhot`, `bayit`, `lifecycle`, `hosafot`, `selichot`.
+
+`selichot` is the occasion of a book, or a section, of selichot ordered by the days they
+are said: the days before Rosh Hashanah, the Ten Days of Repentance, the fast days, BeHaB
+and Yom Kippur Katan, which no other occasion covers. Its units are those days
+(`siddur:selichot/tzom_gedaliah`). `selichot` stays on the service list too, for the
+selichot said inside another occasion's service.
 
 `all` is for a unit said at its service **whatever the occasion** — not a unit said on
 every occasion *in addition* to what the occasion calls for, which is `hosafot`. Prefer a
 named occasion wherever the book confines a unit to one. Birnbaum's Shaḥarith li-Yladim is
 the first of these — a child says it every morning, Sabbaths and festivals included, so
-filing it under `chol` would say something the book does not.
+filing it under `chol` would say something the book does not. `all` also holds a unit
+read whatever the occasion and at no particular service, such as Pirqei Avot, which is
+study material as well as the Sabbath afternoon custom (`siddur:all/pirqei_avot`).
 
 **`all` is about which unit stands there, not about whether anything inside it varies.**
 This once read "`all` is a claim that no occasion changes the unit, and it is wrong the
@@ -111,6 +119,21 @@ Two siddurim sharing a `siddur:` URN is correct and wanted: alignment joins on t
 with `@project` stripped, so a translation of this book emits identical `siddur:` URNs
 under its own project id and aligns unit for unit with no further work. Adding to the
 closed lists is a change to this document, not a local decision.
+
+`python -m opensiddur.common.urn_registry --check` holds the registry to these lists: an
+occasion off the list, or a listed service spelled another way anywhere in the path
+(`maariv` for `arvit`), is an error. It also reads the projects and warns, one line per
+project, about words printed inside a `siddur:` scope, the test above applied to every
+file: a word belongs to the scope that started most recently before it, an ancestor's
+`@corresp` or a milestone's, and only headings, notes, pagination, transclusions and the
+feature structures of declarations and conditions may sit there. A test keeps the lists
+in `urn_registry.py` the same as the ones here.
+
+Until #453 is finished, two roots are exempt: `siddur:expanded/...` and
+`siddur:machzor_expanded/...`, the roots of the composed books' own files. Such a file needs
+a root URN that no source project has, because the compiler pairs a whole file with the
+parallel project's file that shares its root, so a shared root would pair an expanded file
+with a documentary spine. The shared section URNs nested inside those roots follow the lists.
 
 ## `prayer:` — shared liturgy
 
@@ -258,8 +281,20 @@ so a book that prints a source's text links its pages wherever it sets it: an ex
 book names its sections with the same `siddur:` URNs as the source's spine (#453). The
 book's file keeps a root division of its own (`siddur:machzor_expanded/…`) around them: a
 parallel compile pairs a whole file with the file in the parallel project that shares its
-root URN, so a shared root would set the source's own spine beside the book's. An older sigil written in words with no slash
-(`ed="1949 sukkot rites"`) is read as one printing, not one per word.
+root URN, so a shared root would set the source's own spine beside the book's. An older sigil written in words
+(`ed="1949 sukkot rites"`) is read as one printing, not one per word; a single token is a
+path even with no slash (`ed="1949 purim"`).
+
+A page that *begins* with a shared text breaks inside the text's home, at its start, one
+break per printing, not in the spine before its transclusion: a book that sets the text in
+its own outline then links the page too. An expanded book keeps the source's sections
+(`siddur:` divisions) but none of the breaks of its spine that stand before a text. In the
+Birnbaum build, `birnbaum_scan/build/printing_breaks.py` settles this once every file is
+written: it renames a break named in words, or for a section that does not print its text,
+by the section whose printing its page falls in; moves opening breaks into the home; and,
+where one section prints a text twice, names each printing by its narrower section. The
+English names each break as the Hebrew names the facing page, since a parallel compile
+reads both columns' breaks of a text together.
 
 **A text needs its own file per context only when the words differ.** Where they are
 identical, the second unit transcludes the same URN, and its page breaks sit beside the

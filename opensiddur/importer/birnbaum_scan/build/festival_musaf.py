@@ -11,12 +11,13 @@ from .shabbat_amidah import READER
 from .shabbat_arvit import REGALIM, SHABBAT
 from .shacharit_end import editorial_head
 from .tachanun_conditions import DIASPORA, ISRAEL, holiday
+from .text_urns import RENAME
 
-ROOT = SIDDUR + "regalim/musaf"
+ROOT = SIDDUR + "shalosh_regalim/musaf"
 AMIDAH = ROOT + "/amidah"
-KOHANIM = SIDDUR + "regalim/birkat_kohanim"
+KOHANIM = SIDDUR + "shalosh_regalim/birkat_kohanim"
 TAL = PRAYER + "tefillat_tal"
-KIDDUSH = SIDDUR + "regalim/kiddush_morning"
+KIDDUSH = SIDDUR + "shalosh_regalim/kiddush_morning"
 SIGIL = "1949 festival musaf"
 CHOL = feature(AGG, "chol-hamoed")
 OCCASION = "<j:any>" + REGALIM + CHOL + "</j:any>"
@@ -29,11 +30,11 @@ REPEAT = feature("opensiddur:practice", "uminchatam-after-each-day")
 URNS = {r["key"]: ROOT + "/text/" + r["key"] for r in ROWS}
 REUSE = {
     "veneeman": PRAYER + "amidah/gevurot/mechayyeh_hametim",
-    "neqaddesh": SIDDUR + "shabbat/shacharit/amidah/qedushah/neqaddesh",
-    "ledor": SIDDUR + "regalim/text/ledor",
-    "attah_qadosh": SIDDUR + "regalim/text/attah_qadosh",
+    "neqaddesh": PRAYER + "amidah/shabbat_shacharit/neqaddesh",
+    "ledor": PRAYER + "amidah/shalosh_regalim/ledor",
+    "attah_qadosh": PRAYER + "amidah/shalosh_regalim/attah_qadosh",
     **{
-        "amidah_" + k: SIDDUR + "regalim/text/amidah_" + k
+        "amidah_" + k: SIDDUR + "shalosh_regalim/text/amidah_" + k
         for k in ("pesach", "shavuot", "sukkot", "shemini")
     },
     "vetechezeinah": PRAYER + "amidah/avodah/vetechezeinah",
@@ -49,7 +50,9 @@ def shared(lang, prayers_):
     result = [dict(p) for p in prayers_]
     side = int(lang == "en")
     for p in result:
-        pages = {r["page"] + side for r in ROWS if REUSE.get(r["key"]) == p["urn"]}
+        # A passage named by its place before text_urns renames it is still its home.
+        urns = {p["urn"], RENAME.get(p["urn"])}
+        pages = {r["page"] + side for r in ROWS if REUSE.get(r["key"]) in urns}
         p["printings"] = (*p.get("printings", ()), *((n, n) for n in sorted(pages)))
     return result
 
@@ -586,7 +589,7 @@ def units(project):
         kiddush,
         True,
     )
-    caller = SIDDUR + "regalim/morning_meal"
+    caller = SIDDUR + "shalosh_regalim/morning_meal"
     out.append(
         dict(
             name="festival_musaf_morning_meal",

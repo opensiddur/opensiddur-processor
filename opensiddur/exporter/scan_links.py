@@ -18,7 +18,8 @@ not where it is being used, so it is read only above the text's wrapper too.
 The rule, for the breaks of one edition directly inside one transclusion (their *group*):
 
 1. A break with no printing token is marked outright. A multi-word printing with no slash
-   (``"1949 sukkot rites"``) is read whole, as one printing.
+   (``"1949 sukkot rites"``) is read whole, as one printing in words; a single token is a
+   path, though it may have only one segment (``"1949 purim"``).
 2. Otherwise the context is read nearest first: the ``siddur:`` paths of the enclosing
    transclusions and divisions. The nearest unit the edition prints anywhere in the book (a
    printing equal to it, or of a unit enclosing it) decides: the group's breaks of
@@ -170,7 +171,9 @@ def _siddur_path(element: etree.ElementBase) -> str | None:
     if element.tag == _TRANSCLUDE:
         urn = element.get("target") or ""
     elif element.tag == _DIV:
-        urn = element.get("corresp") or ""
+        # A book that sets one section twice in a file names it once; the later setting
+        # says it is the same place (`@sameAs`).
+        urn = element.get("corresp") or element.get("sameAs") or ""
     else:
         return None
     return _urn_path(urn)
@@ -211,8 +214,9 @@ def _prints(printing: str, context: str) -> bool:
 
 
 def _is_path(printing: str) -> bool:
-    """A printing named by a `siddur:` path, not in words (`sukkot rites`, `regalim`)."""
-    return "/" in printing
+    """A printing named by a `siddur:` path (`purim`, `chol/arvit`), not in words
+    (`sukkot rites`)."""
+    return " " not in printing
 
 
 def _best(printings: list[str], contexts: set[str]) -> str | None:

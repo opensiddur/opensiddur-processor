@@ -65,7 +65,7 @@ def test_quoted_response_keeps_role_inside_hebrew_column():
         parent,
         row,
         stream,
-        "siddur:yom_kippur/eve/maariv/ending/kaddish_titkabbal/row07",
+        "siddur:yom_kippur/eve/arvit/ending/kaddish_titkabbal/row07",
         "he",
         "p",
     )

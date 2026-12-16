@@ -12,17 +12,17 @@ from .shacharit_end import editorial_head
 from .tachanun_conditions import COMMON_OMISSIONS, TISHREI, date, holiday
 
 ROOT = SIDDUR + "lifecycle"
-JOURNEY = SIDDUR + "tefillat_haderekh"
-SICK = SIDDUR + "tefillah_lecholeh"
-BURIAL = SIDDUR + "burial"
+JOURNEY = SIDDUR + "berakhot/tefillat_haderekh"
+SICK = SIDDUR + "lifecycle/tefillah_lecholeh"
+BURIAL = SIDDUR + "lifecycle/burial"
 TZIDDUK = PRAYER + "tzidduq_hadin"
 KADDISH = PRAYER + "kaddish/deitchadata"
 CHAPEL = BURIAL + "/chapel"
-MILAH = SIDDUR + "berit_milah"
+MILAH = SIDDUR + "lifecycle/berit_milah"
 GRACE = MILAH + "/grace"
 RESHUT = POEM + "birshut_el_ayom"
 HARACHAMAN = POEM + "harachaman_berit_milah"
-PIDYON = SIDDUR + "pidyon_haben"
+PIDYON = SIDDUR + "lifecycle/pidyon_haben"
 SIGIL = "1949 lifecycle"
 # Date-only Tachanun calendar. A funeral itself must not suppress Tzidduk
 # Hadin through the contextual house-of-mourning or brit-milah overrides.
@@ -71,7 +71,7 @@ for key in [r["key"] for r in ROWS if r["key"].startswith("chapel_")]:
     suffix = key.removeprefix("chapel_")
     URNS[key] = (
         SIDDUR
-        + "yizkor/text/opening_"
+        + "hosafot/yizkor/text/opening_"
         + ("ecclesiastes_12_7" if suffix == "ecclesiastes" else suffix)
     )
 REUSED = {"sick_refaenu", "milah_wine", "pidyon_shehecheyanu"} | {
