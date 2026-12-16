@@ -1045,6 +1045,24 @@ The following rules apply to anchors:
 ### Inclusions
 To include one text inside another, use the `j:transclude` tag inline in the text. Preferentially, use the URN reference of the text to be included, using the `target` attribute for the pointer target.
 
+An annotation about one occurrence may target the `xml:id` of its transclusion
+call. The annotation stays with that occurrence; it is not added to the reusable
+text or to other calls of it. This local identifier is not a canonical identity
+or a correspondence for parallel alignment.
+
+```xml
+<tei:p><j:transclude xml:id="reading_opening"
+  target="urn:x-opensiddur:text:bible:jonah/1/1"/></tei:p>
+<!-- In tei:standOff type="notes": -->
+<tei:note type="citation" target="#reading_opening"><tei:p>The Book of Jonah.</tei:p></tei:note>
+```
+
+The compiler puts the caller's apparatus beside the first included words. If the
+included text starts with an unresolved condition, the caller's apparatus stays
+before that condition; it does not acquire a condition belonging to the source.
+If the selected call has no words, its apparatus remains at the empty occurrence;
+it is never moved onto another column's words or onto a later call.
+
 Two types of inclusions are supported. The intended type is indicated by the `type` attribute on the `j:transclude` element:
 * `external` (the default, when `type` is absent): The text and its XML hierarchy are to be included in place.
 * `inline`: The text is to be included in place. Any XML hierarchy (including paragraphs, line groups, etc)
