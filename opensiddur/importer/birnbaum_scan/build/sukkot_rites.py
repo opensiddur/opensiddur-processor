@@ -33,7 +33,6 @@ SIMCHAT_TORAH = (
     + date(7, 23)
     + "</j:all></j:any>"
 )
-URNS = {r["key"]: ROOT + "/text/" + r["key"] for r in ROWS}
 BIBLICAL = {
     "hoshanot_a_add": "psalms/89/3",
     "hoshanot_b_add": "psalms/89/14",
@@ -59,6 +58,30 @@ BIBLICAL = {
     "haqqafot_shema": "deuteronomy/6/4",
     "haqqafot_exalt": "psalms/34/4",
 }
+#: Each group's texts are parts of the rite's own text URN (a `siddur:` place holds no
+#: words): a verse the rite quotes is named by its reference, as other quoted verses are.
+GROUPS = {
+    "ushpizin": USHPIZIN,
+    "lulav": LULAV,
+    "hoshanot": HOSHANOT,
+    "geshem": GESHEM,
+    "haqqafot": HAKAFOT,
+}
+
+
+def text_urn(key):
+    group, _, rest = key.partition("_")
+    if key == "haqqafot_sisu":
+        return POEM + "sisu_vesimchu/text"
+    if key in BIBLICAL:
+        rest = BIBLICAL[key].replace("/", "_")
+    elif rest[0].isdigit():
+        # (the Hakkafah's litany, apart from the Hakkafah division that transcludes it)
+        rest = "litany_" + rest
+    return GROUPS[group] + "/" + rest
+
+
+URNS = {r["key"]: text_urn(r["key"]) for r in ROWS}
 SOURCES = {
     "lulav_shehecheyanu": PRAYER + "shehecheyanu",
     "geshem_avot": PRAYER + "amidah/avot",
@@ -109,7 +132,9 @@ def anthology(raw, key):
         starts = ["לך", "והיה", "ובתורתך", "שמע", "ברוך שם"]
     chunks = split_starts(raw, starts)
     return "".join(
-        marked(URNS[key] + "/" + ref, quoted(v, ref), unit="verse") if ref else xml(v)
+        marked(URNS[key] + "/" + ref.replace("/", "_"), quoted(v, ref), unit="verse")
+        if ref
+        else xml(v)
         for ref, v in zip(refs, chunks)
     )
 
@@ -129,7 +154,9 @@ def lulav_quotations(raw, lang, key):
     chunks = split_starts(raw, starts)
     refs = [None, "leviticus/23/40", None, "psalms/90/17", "psalms/89/53"]
     return "".join(
-        marked(URNS[key] + "/" + ref, quoted(v, ref), unit="verse") if ref else xml(v)
+        marked(URNS[key] + "/" + ref.replace("/", "_"), quoted(v, ref), unit="verse")
+        if ref
+        else xml(v)
         for ref, v in zip(refs, chunks)
     )
 

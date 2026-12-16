@@ -8,6 +8,7 @@ from .milestones import Correspondences
 from .pesukei_data import PASSAGES
 
 BIBLE = "urn:x-opensiddur:text:bible:"
+PRAYER = "urn:x-opensiddur:text:prayer:"
 ROOT = SIDDUR + "chol/shacharit/pesuqei_dezimrah/"
 READER = '<tei:note type="instruction" xml:lang="en">Reader</tei:note>'
 TITLES = {
@@ -72,7 +73,15 @@ def prayers(lang):
             if name == "mizmor_letodah" and lang == "en" and ref.endswith("/1"):
                 # The English gives the psalm superscription a paragraph of its own.
                 xml = xml.replace("thank-offering. ", "thank-offering.<tei:lb/>")
-            if attr == "source":
+            if attr == "source" and name == "yehi_khevod":
+                # A verse printed again inside the collage is part of the collage's
+                # text; the place (a siddur: URN) holds no words.
+                quoted = PRAYER + "yehi_khevod/" + ref.replace("/", "_")
+                body.append(
+                    marks.start(quoted)
+                    + f'<tei:seg source="{verse_urn}">{xml}</tei:seg>'
+                )
+            elif attr == "source":
                 body.append(
                     marks.close() + f'<tei:seg source="{verse_urn}">{xml}</tei:seg>'
                 )

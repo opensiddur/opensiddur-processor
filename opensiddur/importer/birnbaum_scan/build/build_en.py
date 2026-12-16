@@ -29,6 +29,8 @@ from .en_tefillin import PRAYERS as TEFILLIN_PRAYERS
 from .en_yeladim import PRAYERS as YELADIM_PRAYERS
 from .front import SECTIONS, front_block, section_body
 from .index import index
+from .second_printings import fold as fold_second_printings
+from .second_printings import move_notes
 from .shema import prayers as shema_prayers
 
 SHEMA_PRAYERS = shema_prayers("en")
@@ -190,6 +192,9 @@ from .concluding_prayers import shared as concluding_shared
 
 PRAYERS = concluding_shared("en", PRAYERS)
 PRAYERS += concluding_prayers("en")
+
+# A passage printed again has one home, which its other printings transclude.
+PRAYERS = fold_second_printings(PRAYERS)
 
 
 U, S = PRAYER, SIDDUR
@@ -510,6 +515,12 @@ APPARATUS = {
         last=98,
     ),
 }
+
+# A note on a reprinting is a note on the text it reprints, which is now its home.
+for _apparatus, _entries in zip(
+    APPARATUS.values(), move_notes([a["entries"] for a in APPARATUS.values()])
+):
+    _apparatus["entries"] = _entries
 
 
 def unit_body():
