@@ -3380,6 +3380,11 @@ end
         <xsl:sequence select="."/>
     </xsl:template>
 
+    <!-- A source anchor with no attached note sets nothing. Keep its following
+         text as a separate leaf, but do not let the anchor start a numbered
+         paragraph before its first reference marker. Page labels still emit TeX. -->
+    <xsl:template match="tei:anchor[not(@type='page-label')][empty(node())]" mode="leaves"/>
+
     <!-- Retained conditional markers must survive flattening to be rendered; see
          \OSCondStartInline and friends in the preamble. -->
     <xsl:template match="j:conditional | j:endConditional" mode="leaves">
