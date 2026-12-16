@@ -53,6 +53,49 @@ def _xml_escape(text: str) -> str:
 _pb = pb_markup
 
 
+_FOOTNOTE_SENTINELS = re.compile(r"\ue010(.*?)\ue011", re.DOTALL)
+
+
+def footnote_standoff(body: str) -> tuple[str, str]:
+    """Turn the footnotes left in ``body`` as sentinels into anchors and standoff notes.
+
+    The source's footnotes are its scripture citations. Each becomes a ``tei:anchor`` where
+    its reference mark stood and a note in ``tei:standOff[@type="notes"]`` that targets it, so
+    that an output stage sets it as a note rather than in the running text. Returns the body
+    and the standOff, which is empty if the body has no notes.
+    """
+    notes: list[str] = []
+
+    def anchor(match: re.Match[str]) -> str:
+        number = len(notes) + 1
+        notes.append(
+            f'  <tei:note type="commentary" n="{number}" target="#note_{number}">'
+            f"<tei:p>{match.group(1).strip()}</tei:p></tei:note>"
+        )
+        return f'<tei:anchor xml:id="note_{number}"/>'
+
+    body = _FOOTNOTE_SENTINELS.sub(anchor, body)
+    if not notes:
+        return body, ""
+    return body, '<tei:standOff type="notes">\n' + "\n".join(
+        notes
+    ) + "\n</tei:standOff>"
+
+
+def stanza_milestones(body: str, slug: str) -> str:
+    """Turn the stanza marks left in ``body`` into numbered stanza milestones."""
+    count = 0
+
+    def milestone(_match: re.Match[str]) -> str:
+        nonlocal count
+        count += 1
+        urn = urn_for_section(slug, paragraph=count)
+        corresp = f' corresp="{urn}"' if urn else ""
+        return f'<tei:milestone unit="stanza" n="{count}"{corresp}/>'
+
+    return re.sub("\ue012", milestone, body)
+
+
 def _paragraph_spans(text: str) -> list[tuple[int, int]]:
     """Return the (start, end) span in ``text`` of each rendered paragraph."""
     spans: list[tuple[int, int]] = []
@@ -611,10 +654,13 @@ def section_body(
             )
         content = _indent(transcludes)
 
-    return f"""<tei:body>
+    return stanza_milestones(
+        f"""<tei:body>
   <tei:div corresp="{urn}">
 {leading}{content}  </tei:div>
-</tei:body>"""
+</tei:body>""",
+        slug,
+    )
 
 
 def printed_verse_body(psalm: PrintedPsalm) -> str:

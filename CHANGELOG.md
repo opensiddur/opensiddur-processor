@@ -192,6 +192,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
+  stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
+  stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where
+  they are transcluded. The English's scripture citations are notes, no longer "[9] Joshua
+  24:2-4" in the running text. Addir hu is given in full, as the 1822 print sets it: the
+  refrain after each of its six stanzas, each stanza marked for alignment.
 - **A shared text links one scan page per place** (#453). Where a book sets a text that its
   printings' sections do not name, the scan link goes to the nearest printing (the longest
   shared `siddur:` path), else the first, instead of to every printing; scan links now also
