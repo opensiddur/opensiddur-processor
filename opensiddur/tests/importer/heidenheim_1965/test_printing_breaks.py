@@ -6,9 +6,11 @@ from lxml import etree
 
 from opensiddur.importer.heidenheim_1965.canonical_printings import in_place_breaks
 from opensiddur.importer.heidenheim_1965.units import (
+    in_place_unit,
     place_printing_breaks,
     printed_wording,
     printing_pages,
+    printing_turns,
 )
 from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.marmorstein_rosh_hashanah_2.assembly import Spine
@@ -277,6 +279,94 @@ class TestPrintedIn(unittest.TestCase):
         paragraph = self.spine().find(".//tei:p", NS)
         with self.assertRaisesRegex(ValueError, "printed in day/shacharit/blessings"):
             Spine.printed_in(paragraph, {"stem": "x", "printing": "day/shacharit"})
+
+
+FRAGMENT = "urn:x-opensiddur:text:bible:invented/1"
+SECOND = "urn:x-opensiddur:text:bible:invented/2"
+
+
+def host(**extra):
+    """An in-place host printing two verses, the first across a page turn."""
+    return {
+        "stem": "verses",
+        "urn": URN,
+        "printing": "day/shacharit",
+        "in_place": True,
+        "canonical_home": {"file": "verses_home", "urn": URN, "title": {"he": "x"}},
+        "languages": {
+            "he": [
+                {
+                    "paragraph": 1,
+                    "canonical": FRAGMENT,
+                    "fragments": [
+                        {"scan": "s4", "printed_page": "2", "text": "אב"},
+                        {"scan": "s6", "printed_page": "3", "text": "גד הו"},
+                    ],
+                },
+                {
+                    "paragraph": 1,
+                    "canonical": SECOND,
+                    "fragments": [{"scan": "s6", "printed_page": "3", "text": "זח"}],
+                },
+            ]
+        },
+        **extra,
+    }
+
+
+def verses_home():
+    return etree.fromstring(
+        f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body><div corresp="{URN}">'
+        f'<p><milestone unit="verse" corresp="{FRAGMENT}"/>אב <note>אב גד</note>'
+        f'<j:divineName>גד</j:divineName> הו <milestone unit="verse" corresp="{SECOND}"/>'
+        "זח</p></div></body></text></TEI>"
+    )
+
+
+class TestPageTurnsInsideAText(unittest.TestCase):
+    def test_a_host_naming_its_printing_transcludes_its_whole_home(self):
+        unit = in_place_unit(host())
+        (segment,) = unit["languages"]["he"]
+        self.assertEqual(segment["canonical"], URN)
+        self.assertEqual(len(segment["fragments"]), 1)
+        self.assertTrue(segment["fragments"][0]["page_start"])
+
+    def test_its_opening_is_its_first_text_and_its_turns_follow(self):
+        pages = printing_turns([(page(2), URN)], host(), "he", "invented")
+        self.assertEqual([p[1] for p in pages], [FRAGMENT, FRAGMENT])
+        self.assertEqual(pages[1][0].get("n"), "3")
+        self.assertEqual(pages[1][2:], ("אב", "גד הו"))
+
+    def test_a_caller_keeps_turns_between_texts_in_the_spine(self):
+        caller = host()
+        del caller["canonical_home"]
+        pages = printing_turns(
+            [(page(2), FRAGMENT), (page(3), SECOND)], caller, "he", "invented"
+        )
+        self.assertEqual([len(p) for p in pages], [2, 4, 2])
+
+    def test_the_turn_is_set_at_its_word_in_the_home(self):
+        root = verses_home()
+        pages = printing_turns([(page(2), URN)], host(), "he", "invented")
+        place_printing_breaks([root], [("verses", pages, "day/shacharit", set())])
+        breaks = root.findall(".//tei:pb", NS)
+        self.assertEqual(
+            [b.get(X + "id") for b in breaks], ["printing_verses", "printing_verses_2"]
+        )
+        self.assertEqual(breaks[1].getnext().tag, f"{{{J}}}divineName")
+        self.assertEqual(breaks[1].getprevious().tail, None)
+        self.assertEqual(root.find(".//tei:note", NS).text, "אב גד")
+
+    def test_a_turn_inside_optional_words_is_refused(self):
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body><div corresp="{URN}">'
+            f'<p><milestone unit="verse" corresp="{FRAGMENT}"/>אב '
+            f'<choice><j:option corresp="{NIGHT}">גד הו</j:option></choice></p>'
+            "</div></body></text></TEI>"
+        )
+        pages = printing_turns([(page(2), URN)], host(), "he", "invented")
+        with self.assertRaisesRegex(ValueError, "inside optional words"):
+            place_printing_breaks([root], [("verses", pages, "day/shacharit", set())])
 
 
 if __name__ == "__main__":

@@ -500,7 +500,9 @@ def unit_document(unit, lang, volume):
             for fragment in segment["fragments"]
         }
         for citation in citations:
-            if citation["scan"] not in passage_scans:
+            # A citation set only with another printing's wording is printed on
+            # that printing's page.
+            if citation["scan"] not in passage_scans and not citation.get("conditions"):
                 raise ValueError("Citation scan is outside the passage")
             note = element(
                 notes,
@@ -1390,6 +1392,32 @@ def in_place_unit(unit):
     if not unit.get("canonical_home") and "urn" in unit:
         raise ValueError(f"{unit['stem']}: an in-place occurrence has no URN")
     copy = deepcopy(unit)
+    if unit.get("canonical_home") and unit.get("printing"):
+        # A host that names its printing prints its whole home there: the spine
+        # transcludes the home once, and the pages it turns are breaks inside it
+        # (`printing_turns`).
+        home = unit["canonical_home"]["urn"]
+        copy["languages"] = {
+            lang: [
+                {
+                    "canonical": home,
+                    "paragraph": segments[0]["paragraph"],
+                    "fragments": segments[0]["fragments"][:1],
+                }
+            ]
+            for lang, segments in copy["languages"].items()
+            if segments
+        }
+    # A text it prints across a page turn is transcluded once: the turn is its
+    # printing's break in the text's home (`in_place_breaks`).
+    for segments in copy["languages"].values():
+        for segment in segments:
+            if segment.get("canonical"):
+                segment["fragments"] = segment["fragments"][:1]
+        # A printing opens with its page, even one already open in the spine: the
+        # break goes to the home, named by the printing.
+        if copy.get("printing") and segments:
+            segments[0]["fragments"][0]["page_start"] = True
     copy.setdefault("urn", targets[0])
     copy["map_root"] = False
     copy.pop("publication_context", None)
@@ -1503,6 +1531,126 @@ def printing_pages(nodes, stem):
     return pages, rest
 
 
+def printing_turns(pages, context, lang, identifier):
+    """A printing's `pages` (`printing_pages`), with the pages it turns inside the texts
+    it prints, in book order.
+
+    `context` is the in-place occurrence before `in_place_unit` keeps only the opening
+    of each text it transcludes. A page turned inside a text is
+    ``(break, the text's identity, the text printed before it on the previous page, the
+    words it opens with)``: `place_printing_breaks` sets it at that word in the home. A
+    host that names its printing transcludes its whole home, so every page it turns
+    after its opening one is inside it.
+    """
+    from .realizations import join_source_fragments
+
+    whole = context.get("canonical_home") and context.get("printing")
+    queue, result, previous = list(pages), [], None
+    if whole:
+        # Its opening page is set where its first text begins, as another printing's
+        # of that text is, so that printings of different wording share one choice.
+        home = context["canonical_home"]["urn"]
+        first = context["languages"][lang][0]["canonical"]
+        while queue and queue[0][1] == home:
+            result.append((queue.pop(0)[0], first))
+    holder = etree.Element("holder")
+    for segment in context["languages"].get(lang, []):
+        target = segment.get("canonical")
+        placed = not whole and target is not None
+        if placed:
+            while queue and queue[0][1] == target:
+                result.append(queue.pop(0))
+        fragments = segment["fragments"]
+        for index, fragment in enumerate(fragments):
+            turn = previous is not None and previous["scan"] != fragment["scan"]
+            previous = fragment
+            if not turn or placed and index == 0:
+                continue
+            if target is None:
+                raise ValueError(
+                    f"{context['stem']}: a printing turns a page in words it does not transclude"
+                )
+            page = page_break(
+                holder,
+                identifier,
+                int(fragment["scan"][1:]),
+                printed=fragment.get("printed_page"),
+                ed="1965",
+                size="",
+            )
+            holder.remove(page)
+            result.append(
+                (
+                    page,
+                    target,
+                    join_source_fragments(fragments[:index]),
+                    fragment["text"],
+                )
+            )
+    if queue:
+        raise ValueError(f"{context['stem']}: a printing's pages are out of book order")
+    return result
+
+
+def _place_inside(root, anchor, prefix, words, marker, stem):
+    """Set `marker` in `root` where `words` begin, after `prefix` from `anchor` on."""
+    squeeze = lambda text: "".join(text.split())
+    needle = words.split()[0]
+    want = squeeze(prefix)
+    option = f"{{{J_NS}}}option"
+    note = f"{{{TEI}}}note"
+    started, seen, skipping = False, "", None
+    for event, node in etree.iterwalk(root, events=("start", "end")):
+        if not isinstance(node.tag, str):
+            continue
+        if node is anchor and event == "start":
+            started = True
+            slot = "text" if anchor.tag == f"{{{TEI}}}div" else None
+            if slot is None:
+                continue
+        elif not started:
+            continue
+        elif skipping is not None:
+            if node is skipping and event == "end":
+                skipping, slot = None, "tail"
+            else:
+                continue
+        elif node.tag == note and event == "start":
+            skipping = node
+            continue
+        else:
+            slot = "text" if event == "start" else "tail"
+        value = getattr(node, slot) or ""
+        inside = node if slot == "text" else node.getparent()
+        position = value.find(needle)
+        while position >= 0:
+            if squeeze(seen + value[:position]) == want:
+                if inside is not None and (
+                    inside.tag == option
+                    or any(a.tag == option for a in inside.iterancestors())
+                ):
+                    raise ValueError(
+                        f"{stem}: a printing turns its page inside optional words"
+                    )
+                if slot == "text" and not position and node is not anchor:
+                    # The word opens an element (a divine name): the page turns
+                    # before it.
+                    node.addprevious(marker)
+                    return
+                setattr(node, slot, value[:position])
+                marker.tail = value[position:]
+                if slot == "text":
+                    node.insert(0, marker)
+                else:
+                    node.addnext(marker)
+                return
+            position = value.find(needle, position + 1)
+        seen += value
+        if len(squeeze(seen)) > len(want):
+            raise ValueError(f"{stem}: a printing's page turn is not at its word")
+    raise ValueError(f"{stem}: a printing's page turn is not in its home")
+
+
 def printed_wording(nodes):
     """The wording features a printing's placed content declares true."""
     return {
@@ -1541,11 +1689,11 @@ def place_printing_breaks(homes, printings):
     """
     anchors = {}
     turns = [
-        (stem, page, section, target, wording, index)
+        (stem, entry[0], section, entry[1], wording, index, entry[2:])
         for stem, pages, section, wording in printings
-        for index, (page, target) in enumerate(pages)
+        for index, entry in enumerate(pages)
     ]
-    for stem, page, section, target, wording, index in turns:
+    for stem, page, section, target, wording, index, inside in turns:
         hosts = [
             (root, node)
             for root in homes
@@ -1578,6 +1726,10 @@ def place_printing_breaks(homes, printings):
             raise ValueError(f"{stem}: a printing is named by its siddur: section")
         page.set("ed", f"{edition} {section}")
         page.set(f"{XML}id", printing_id(stem, index))
+        if inside and inside[0].strip():
+            # A page it turns inside the text, at the word that opens it.
+            _place_inside(root, anchor, *inside, page, stem)
+            continue
         # Holding the anchor keeps its proxy, and so its id, alive.
         anchors.setdefault(id(anchor), (anchor, []))[1].append(
             (page, keys[0] if keys else None)
