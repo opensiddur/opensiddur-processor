@@ -218,6 +218,69 @@ class CompleteContainerTests(unittest.TestCase):
             before, {path: etree.tostring(root) for path, root in documents.items()}
         )
 
+    def test_interior_caption_and_suffix_stay_with_the_documentary_call(self):
+        documents, spec = self.fixture()
+        source = documents["example-he/words.xml"]
+        rows = documents["example-he/rows.xml"]
+        block = rows.xpath("//tei:l", namespaces=NS)[0]
+        second_piece = block.xpath("./tei:seg", namespaces=NS)[-1]
+        role = "urn:x-opensiddur:instruction:role/congregation"
+        caption = etree.Element(
+            T + "note", type="description", corresp=role, facs="scan1"
+        )
+        caption.text = "Congregation:"
+        second_piece.addprevious(caption)
+        cue = etree.SubElement(block, T + "note", type="instruction")
+        target = "urn:x-opensiddur:text:prayer:example"
+        etree.SubElement(cue, T + "ref", target=target).text = "Repeat the prayer."
+        provider_page = source.xpath("//tei:l[2]/tei:pb", namespaces=NS)[0]
+        bindings = [
+            {
+                "xpath": rows.getroottree().getpath(caption),
+                "position": "interior",
+                "caption": "Congregation:",
+                "type": "description",
+                "facs": "scan1",
+                "role": role,
+                "offset": len("First words"),
+                "references": [],
+                "provider_page": {
+                    "xpath": source.getroottree().getpath(provider_page),
+                    "facs": "scan1",
+                },
+                "anchor": "local_response_caption",
+            },
+            {
+                "xpath": rows.getroottree().getpath(cue),
+                "position": "suffix",
+                "caption": "Repeat the prayer.",
+                "type": "instruction",
+                "facs": None,
+                "role": None,
+                "offset": len("First words response"),
+                "references": [target],
+            },
+        ]
+        spec["callers"]["he"]["units"][0]["local_notes"] = bindings
+        output, _ = factor_complete_container(documents.items(), spec)
+        roots = {str(path): root for path, root in output}
+        provider = roots["example-he/complete_example.xml"]
+        self.assertFalse(provider.xpath("//tei:note", namespaces=NS))
+        (anchor,) = provider.xpath("//tei:anchor", namespaces=NS)
+        self.assertEqual(anchor.getprevious().get("facs"), "scan1")
+        row = roots["example-he/rows.xml"].xpath("//tei:l", namespaces=NS)[0]
+        (call,) = row.findall(JT + "transclude")
+        (attached,) = call.xpath("./tei:standOff/tei:note", namespaces=NS)
+        self.assertEqual(
+            attached.get("target"),
+            "/example-he/complete_example#local_response_caption",
+        )
+        self.assertEqual(attached.get("corresp"), role)
+        self.assertEqual(call.getnext().find(T + "ref").get("target"), target)
+        bindings[0]["provider_page"]["facs"] = "wrong_scan"
+        with self.assertRaisesRegex(ValueError, "no exact reviewed source attachment"):
+            factor_complete_container(documents.items(), spec)
+
     def test_existing_stanza_reuse_keeps_exactly_one_note_at_its_anchor(self):
         documents, spec = self.fixture()
         spec["providers"]["he"].update(

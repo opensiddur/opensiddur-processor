@@ -845,6 +845,79 @@ def _name_reviewed_source_markers(selected, work, records, retired):
         raise ValueError("Naming reviewed source markers changes the composition")
 
 
+def _local_note_offset(events, target):
+    for index, (kind, node, _) in enumerate(events):
+        if kind == "open" and node is target:
+            return len(_composition_signature(events[:index])[0])
+    raise ValueError("Local note lies outside its selected source scope")
+
+
+def _review_container_local_notes(source, caller, caller_selectors, block, unit):
+    """Bind printed interior captions and suffix cues without making new text parts."""
+    bindings = unit.get("local_notes", ())
+    if not bindings:
+        return []
+    xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+    events = list(_xml_events(block))
+    canonical = _mapped_events(source, unit["target"])
+    length = len(_composition_signature(events)[0])
+    source_selectors = SourceSelectors(source)
+    reported, prepared = set(), []
+    for rule in bindings:
+        note = caller_selectors.select(rule)
+        offset = _local_note_offset(events, note)
+        if (
+            note in reported
+            or note.tag != T + "note"
+            or note.get("type") != rule["type"]
+            or note.get("facs") != rule["facs"]
+            or note.get("corresp") != rule["role"]
+            or note.get("source") is not None
+            or "".join(note.itertext()).strip() != rule["caption"]
+            or offset != rule["offset"]
+            or any(k in note.attrib for k in (xml_id, "target", "targetEnd", "ana"))
+            or note.xpath(
+                ".//*[@xml:id]|.//j:conditional|.//j:transclude", namespaces=NS
+            )
+            or [n.get("target") for n in note.iter(T + "ref")] != rule["references"]
+        ):
+            raise ValueError("Local documentary note differs from its reviewed binding")
+        reported.add(note)
+        if rule["position"] == "suffix":
+            if (
+                offset != length
+                or "provider_page" in rule
+                or rule["type"] != "instruction"
+            ):
+                raise ValueError(
+                    "Reviewed documentary suffix is not after the whole unit"
+                )
+            prepared.append((note, None, None))
+            continue
+        page = source_selectors.select(rule["provider_page"])
+        anchor = rule["anchor"]
+        if (
+            rule["position"] != "interior"
+            or not 0 < offset < length
+            or rule["type"] != "description"
+            or not (rule["role"] or "").startswith("urn:x-opensiddur:instruction:role/")
+            or rule["references"]
+            or page.tag != T + "pb"
+            or page.get("facs") != rule["provider_page"]["facs"]
+            or (page.tail or "").strip()
+            or _local_note_offset(canonical, page) != offset
+            or not COMPONENT_RE.fullmatch(anchor)
+            or any(
+                r.xpath(".//*[@xml:id=$id]", namespaces=NS, id=anchor)
+                for r in (source, caller)
+            )
+            or any(p is page or a == anchor for _, p, a in prepared)
+        ):
+            raise ValueError("Interior caption has no exact reviewed source attachment")
+        prepared.append((note, page, anchor))
+    return prepared
+
+
 def factor_complete_container(documents, specification):
     """Keep one rich canonical work and replace complete documentary units.
 
@@ -1129,6 +1202,7 @@ def factor_complete_container(documents, specification):
                 if (
                     len(units) != 1
                     or unit["target"] != work
+                    or unit.get("local_notes")
                     or block.tag != T + "div"
                     or dict(block.attrib) != {"type": "documentary-row"}
                     or (block.text or "").strip()
@@ -1197,6 +1271,9 @@ def factor_complete_container(documents, specification):
                 raise ValueError(
                     "Documentary unit differs in words, markup, language or page provenance"
                 )
+            local_notes = _review_container_local_notes(
+                source, caller, selectors, block, unit
+            )
             prefix = []
             for child in block:
                 if child.tag in {T + "milestone", T + "pb"} or child.tag == T + "note":
@@ -1214,7 +1291,11 @@ def factor_complete_container(documents, specification):
                     prefix.append(child)
                 else:
                     break
-            if any(note not in prefix for note in block.iter(T + "note")):
+            moved_notes = {note for note, _, _ in local_notes}
+            if (moved_notes & set(prefix)) or any(
+                note not in prefix and note not in moved_notes
+                for note in block.iter(T + "note")
+            ):
                 raise ValueError(
                     "Interior occurrence captions need explicit anchored ownership"
                 )
@@ -1222,13 +1303,31 @@ def factor_complete_container(documents, specification):
                 block.remove(child)
             block.text = None
             block.extend(prefix)
-            etree.SubElement(
+            call = etree.SubElement(
                 block,
                 JT + "transclude",
                 type="external",
                 layout="caller",
                 target=unit["target"] + "@" + path.parent.name,
             )
+            attached = None
+            for note, page, anchor in local_notes:
+                note.tail = None
+                if page is None:
+                    block.append(note)
+                    continue
+                page.addnext(
+                    etree.Element(
+                        T + "anchor",
+                        {"{http://www.w3.org/XML/1998/namespace}id": anchor},
+                    )
+                )
+                note.set(
+                    "target", f"/{destination.parent.name}/{destination.stem}#{anchor}"
+                )
+                if attached is None:
+                    attached = etree.SubElement(call, T + "standOff", type="notes")
+                attached.append(note)
         caller_body = caller.find("./" + T + "text/" + T + "body")
         if any(
             (start.getparent() is not None and caller in start.iterancestors())
