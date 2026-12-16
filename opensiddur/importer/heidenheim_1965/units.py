@@ -500,7 +500,9 @@ def unit_document(unit, lang, volume):
             for fragment in segment["fragments"]
         }
         for citation in citations:
-            if citation["scan"] not in passage_scans:
+            # A citation set only with another printing's wording is printed on
+            # that printing's page.
+            if citation["scan"] not in passage_scans and not citation.get("conditions"):
                 raise ValueError("Citation scan is outside the passage")
             note = element(
                 notes,
