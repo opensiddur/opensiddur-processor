@@ -7,7 +7,7 @@ to the caller's existing paragraph or line.
 
 import unicodedata
 
-from .constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS
+from .constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS, XML_NS
 from .urn import split_project, split_range
 
 T = "{" + TEI_NS + "}"
@@ -15,8 +15,10 @@ J = "{" + JLPTEI_NAMESPACE + "}"
 P = "{" + PROCESSING_NAMESPACE + "}"
 LAYOUT = P + "layout"
 ALIGNMENT_TARGET = P + "alignment-target"
+XML_SPACE = "{" + XML_NS + "}space"
 CALLER_BLOCKS = {T + name for name in ("l", "p", "ab")}
-SOURCE_BLOCKS = CALLER_BLOCKS | {T + name for name in ("body", "div", "lg")}
+COMPOSITION_BLOCKS = {T + name for name in ("body", "div", "lg")}
+SOURCE_BLOCKS = CALLER_BLOCKS | COMPOSITION_BLOCKS
 BOOKKEEPING = {T + name for name in ("anchor", "milestone", "note", "pb")} | {
     J + name for name in ("conditional", "endConditional", "declare", "endDeclare")
 }
@@ -108,7 +110,12 @@ def project(compiled):
             setattr(node, name, " " + value)
         previous, boundary = value[-1], False
 
-    def walk(node):
+    def discard_indentation(node, name):
+        value = getattr(node, name)
+        if value and "\n" in value and not value.strip(" \t\n\r"):
+            setattr(node, name, None)
+
+    def walk(node, preserve_space):
         nonlocal boundary
         if node.tag in NONRECITATION or node.get(P + "local-instruction") == "true":
             return
@@ -116,15 +123,35 @@ def project(compiled):
             raise ValueError(
                 "Caller layout cannot flatten a heading, list, table or parallel block"
             )
+        word_layout = node.get(XML_SPACE)
+        preserve_space = (
+            preserve_space if word_layout is None else word_layout == "preserve"
+        )
+        # These source containers are about to become inline. Formatting
+        # between their children would then turn into visible word space,
+        # especially immediately after a source backlink.
+        structural_indent = node.tag in COMPOSITION_BLOCKS and not preserve_space
+        if structural_indent:
+            discard_indentation(node, "text")
         block = node.tag in SOURCE_BLOCKS
         if block:
             node.tag = T + "seg"
             boundary = True
         field(node, "text")
         for child in node:
-            walk(child)
+            walk(child, preserve_space)
+            if structural_indent:
+                discard_indentation(child, "tail")
             field(child, "tail")
         if block:
             boundary = True
 
-    walk(compiled)
+    inherited_space = next(
+        (
+            parent.get(XML_SPACE)
+            for parent in compiled.iterancestors()
+            if XML_SPACE in parent.attrib
+        ),
+        None,
+    )
+    walk(compiled, inherited_space == "preserve")
