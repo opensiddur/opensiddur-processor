@@ -689,6 +689,11 @@ def factor_complete_container(documents, specification):
             _path(callers[language]["path"]),
         )
         existing = binding.get("reuse_existing") is True
+        retain_occurrence = binding.get("retain_occurrence_identity") is True
+        if retain_occurrence and not existing:
+            raise ValueError(
+                "Only a live provider can retain an existing occurrence identity"
+            )
         if (
             path == caller_path
             or len({path.parent, caller_path.parent, destination.parent}) != 1
@@ -870,6 +875,69 @@ def factor_complete_container(documents, specification):
                 "Composition callers must be in their bound root and in order"
             )
         for unit, signature, block in zip(units, signatures, blocks, strict=True):
+            if unit.get("layout") == "source":
+                payload = []
+                for child in block:
+                    payload.extend(_xml_events(child))
+                    if child.tail:
+                        payload.append(("tail", child, child.tail))
+                source_blocks = [
+                    node.tag
+                    for kind, node, _ in _mapped_events(source, unit["target"])
+                    if kind == "open" and node.tag in BLOCKS
+                ]
+                if (
+                    len(units) != 1
+                    or unit["target"] != work
+                    or block.tag != T + "div"
+                    or dict(block.attrib) != {"type": "documentary-row"}
+                    or (block.text or "").strip()
+                    or block.xpath(
+                        ".//tei:note|.//tei:head|.//*[@corresp]", namespaces=NS
+                    )
+                    or source_blocks
+                    != [node.tag for node in block.iter() if node.tag in BLOCKS]
+                    or _composition_signature(payload) != signature
+                ):
+                    raise ValueError(
+                        "Complete documentary container differs from its source blocks"
+                    )
+                block[:] = []
+                block.text = None
+                etree.SubElement(
+                    block,
+                    JT + "transclude",
+                    type="external",
+                    target=work + "@" + path.parent.name,
+                )
+                scope = unit.get("retain_row_scope")
+                if scope:
+                    wrapper = block.getparent()
+                    if (
+                        not scope.startswith(callers[language]["structural_root"] + "/")
+                        or wrapper.tag != T + "div"
+                        or dict(wrapper.attrib) != {"corresp": scope}
+                        or list(wrapper) != [block]
+                        or (wrapper.text or "").strip()
+                        or (block.tail or "").strip()
+                        or caller.xpath(
+                            ".//tei:milestone[@unit='stanza']", namespaces=NS
+                        )
+                    ):
+                        raise ValueError(
+                            "Whole documentary row has an unbound structural scope"
+                        )
+                    # Preserve this existing exact row in both projections. An
+                    # outer div may disappear when the compiler hoists the
+                    # nested parallel stream; a bounded milestone survives.
+                    del wrapper.attrib["corresp"]
+                    wrapper.insert(
+                        0, etree.Element(T + "milestone", unit="stanza", corresp=scope)
+                    )
+                    wrapper.append(etree.Element(T + "milestone", unit="stanza"))
+                continue
+            if unit.get("layout") is not None:
+                raise ValueError("Unknown documentary unit layout")
             if block.tag not in BLOCKS or (block.text or "").strip():
                 raise ValueError(
                     "Complete-container caller requires disjoint complete blocks"
@@ -966,8 +1034,9 @@ def factor_complete_container(documents, specification):
                         "Canonical composition unit has a competing provider"
                     )
         if existing:
-            del body[0].attrib["corresp"]
-            retired.add(context)
+            if not retain_occurrence:
+                del body[0].attrib["corresp"]
+                retired.add(context)
         else:
             body.remove(body[0])
             selected.tail = None
@@ -994,7 +1063,8 @@ def factor_complete_container(documents, specification):
             or publication[0].text != context + "@" + path.parent.name
         ):
             raise ValueError("Complete-container publication differs from its source")
-        publication[0].text = work + "@" + path.parent.name
+        if not retain_occurrence:
+            publication[0].text = work + "@" + path.parent.name
         if existing:
             changed.update({destination: source, caller_path: caller})
         else:

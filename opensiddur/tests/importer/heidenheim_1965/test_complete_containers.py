@@ -184,6 +184,52 @@ class CompleteContainerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "another fragment reference"):
             factor_complete_container(documents.items(), spec)
 
+    def test_whole_doc_row_keeps_its_identity_around_unflattened_source_blocks(self):
+        documents, spec = self.fixture()
+        provider = spec["providers"]["he"]
+        provider.update(
+            path="example-he/words.xml",
+            reuse_existing=True,
+            retain_occurrence_identity=True,
+        )
+        rows = documents["example-he/rows.xml"]
+        outer = rows.find(".//" + T + "body")[0]
+        outer[:] = []
+        identity = CALLER + "/row_1"
+        row = etree.SubElement(outer, T + "div", corresp=identity)
+        holder = etree.SubElement(row, T + "div", type="documentary-row")
+        (original,) = documents["example-he/words.xml"].xpath(
+            ".//tei:div[@corresp=$work]/tei:lg", namespaces=NS, work=WORK
+        )
+        holder.append(deepcopy(original))
+        for node in holder.iter(T + "milestone"):
+            node.attrib.pop("corresp", None)
+        for node in list(holder.iter(T + "milestone")):
+            if node.get("unit") == "stanza":
+                node.getparent().remove(node)
+        unit = {
+            "target": WORK,
+            "layout": "source",
+            "retain_row_scope": identity,
+            "holder_xpath": "/tei:TEI/tei:text/tei:body/tei:div/tei:div/tei:div",
+        }
+        spec["callers"]["he"]["units"] = [unit]
+        result, _ = factor_complete_container(documents.items(), spec)
+        output = next(r for p, r in result if p.name == "rows.xml")
+        events = _mapped_events(output, identity)
+        self.assertEqual(
+            [
+                node.get("target")
+                for kind, node, _ in events
+                if kind == "open" and node.tag == JT + "transclude"
+            ],
+            [WORK + "@example-he"],
+        )
+        self.assertEqual(output.xpath("//j:transclude/@layout", namespaces=NS), [])
+        unit["retain_row_scope"] = CALLER + "/row_2"
+        with self.assertRaisesRegex(ValueError, "unbound structural scope"):
+            factor_complete_container(documents.items(), spec)
+
     def test_anonymous_marker_still_terminates_the_refrain(self):
         documents, spec = self.fixture()
         outputs, _ = factor_complete_container(documents.items(), spec)
