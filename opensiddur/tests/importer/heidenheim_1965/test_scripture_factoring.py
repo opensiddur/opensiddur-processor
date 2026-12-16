@@ -13,11 +13,135 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     T,
     _release_embedded_verse,
     add_aligned_verse_parts,
+    factor_scripture_printings,
     factor_scripture_work,
 )
 
 
 class ScriptureFactoringTests(unittest.TestCase):
+    def test_chapter_printings_keep_distinct_source_pages_and_call_local_citations(
+        self,
+    ):
+        documents, base = self.fixture()
+        first = documents["edition-he/reading.xml"]
+        row = documents["edition-he/rows.xml"]
+        other = deepcopy(first)
+        documents["edition-he/alternate.xml"] = other
+        chapter = base["extent"]["chapters"][0]["target"]
+        verses = base["extent"]["chapters"][0]["verses"]
+        primary_root = first.find(".//" + T + "body")[0]
+        alternate_root = other.find(".//" + T + "body")[0]
+        alt_urn = SID + "test/other_printing"
+        alternate_root.set("corresp", alt_urn)
+        other.find(".//" + T + "idno").text = alt_urn + "@edition-he"
+        aliases = []
+        for n, verse in enumerate(verses, 1):
+            marker = alternate_root.xpath("//*[@corresp=$verse]", verse=verse)[0]
+            alias = alt_urn + f"/verse_{n}"
+            marker.set("corresp", alias)
+            aliases.append({"alias": alias, "verse": verse})
+            marker.getnext().set("facs", "alternate_scan")
+            span = marker.getnext().getnext()
+            span.attrib.update({"type": "quotation", "source": verse})
+            span.text = f"Alternate{n} "
+            row_spans = row.xpath(
+                "//tei:seg[@source=$verse]", namespaces=NS, verse=verse
+            )
+            row_spans[0][0].set("facs", "alternate_scan")
+            row_spans[0][1].text = span.text
+        for node in alternate_root.iter(T + "milestone"):
+            if node.get("corresp", "").startswith(primary_root.get("corresp") + "/"):
+                node.set(
+                    "corresp",
+                    node.get("corresp").replace(primary_root.get("corresp"), alt_urn),
+                )
+        chapter_div = etree.SubElement(
+            primary_root, T + "div", corresp=chapter, facs="primary_scan"
+        )
+        duplicate = etree.SubElement(chapter_div, T + "pb", facs="primary_scan")
+        p = None
+        for child in list(primary_root[0]):
+            if child.get("unit") == "prayer-part":
+                p = etree.SubElement(chapter_div, T + "p")
+            if child.tag == T + "pb":
+                child.set("facs", "primary_scan")
+            p.append(child)
+        primary_root.remove(primary_root[0])
+        anchor = etree.Element(
+            T + "anchor",
+            {"{http://www.w3.org/XML/1998/namespace}id": "alternate_title"},
+        )
+        alternate_root[0].insert(0, anchor)
+        notes = {}
+        for key, edition, target in (
+            ("primary", first, verses[0] + "@edition-he"),
+            ("alternate", other, "#alternate_title"),
+        ):
+            note = etree.SubElement(
+                etree.SubElement(edition, T + "standOff", type="notes"),
+                T + "note",
+                type="citation",
+                target=target,
+            )
+            note.text = key
+            notes[key] = {
+                "xpath": note.getroottree().getpath(note),
+                "target": target,
+                "owner": "caller",
+            }
+        flags = {
+            name: chapter.replace(":text:", ":condition:") + "/" + name
+            for name in ("primary", "alternate")
+        }
+        spec = {
+            "work": chapter,
+            "extent": dict(base["extent"], kind="chapter"),
+            "printing_flags": flags,
+            "witnesses": {
+                "he": {
+                    "provider": "edition-he/jonah.xml",
+                    "primary": dict(base["callers"]["he"], citation=notes["primary"]),
+                    "alternate": {
+                        "path": "edition-he/alternate.xml",
+                        "root": alt_urn,
+                        "notes": [notes["alternate"]],
+                        "verses": aliases,
+                    },
+                    "rows": base["documentary_callers"]["he"],
+                }
+            },
+        }
+        changed, _ = factor_scripture_printings(documents.items(), spec)
+        result = {str(path): root for path, root in changed}
+        provider = result["edition-he/jonah.xml"]
+        self.assertFalse(
+            provider.xpath(
+                "//tei:standOff|//tei:pb[not(ancestor::j:option)]", namespaces=NS
+            )
+        )
+        for label in flags:
+            self.assertEqual(
+                provider.xpath(
+                    "//j:option[@corresp=$flag]//tei:pb/@facs",
+                    namespaces=NS,
+                    flag=flags[label],
+                ),
+                [label + "_scan"] * 2,
+            )
+        self.assertEqual(
+            result["edition-he/alternate.xml"].xpath(
+                "//j:transclude/@target", namespaces=NS
+            ),
+            [chapter + "@edition-he"],
+        )
+        self.assertEqual(
+            result["edition-he/reading.xml"].xpath("//tei:note/@target", namespaces=NS),
+            ["#primary_printing_opening"],
+        )
+        duplicate.set("facs", "unowned_page")
+        with self.assertRaisesRegex(ValueError, "not a redundant primary scan marker"):
+            factor_scripture_printings(documents.items(), spec)
+
     def test_aligned_clauses_cover_one_complete_verse_in_order(self):
         reference = BIBLE + "isaiah/6/2"
         names = [

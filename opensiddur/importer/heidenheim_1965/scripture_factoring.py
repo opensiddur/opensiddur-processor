@@ -11,6 +11,7 @@ from lxml import etree
 
 from opensiddur.common.subverse import VERSE_PARTS
 from opensiddur.exporter.urn import split_project, split_range
+from opensiddur.importer.scan.authoring import feature_structures
 from opensiddur.importer.scan.selectors import SourceSelectors
 
 from .factoring import (
@@ -492,7 +493,9 @@ def _source_occurrence(source, provider, binding, work, project):
     holder.append(call)
 
 
-def _row_occurrences(row, binding, expected, ranges, project, provider_notes):
+def _row_occurrences(
+    row, binding, expected, ranges, project, provider_notes, *, caller_layout=False
+):
     holder = _one(row, "./tei:text/tei:body/tei:div")
     if holder.get("corresp") != binding["root"]:
         raise ValueError("Unexpected documentary Scripture occurrence root")
@@ -570,6 +573,8 @@ def _row_occurrences(row, binding, expected, ranges, project, provider_notes):
         call = etree.Element(
             JT + "transclude", target=record["target"] + "@" + project, type="external"
         )
+        if caller_layout:
+            call.set("layout", "caller")
         for anchor in list(parent.iter(T + "anchor")):
             if anchor.get(X + "id") in caller_ids:
                 if call.get(X + "id"):
@@ -1007,3 +1012,317 @@ def factor_scripture_work(documents, specification):
         "work": specification["work"],
         "witnesses": receipts,
     }
+
+
+def _select_scripture_printing(call, flags, *, alternate, identifier):
+    """Bind a documentary call without changing its neighbors' wording."""
+    declare = etree.Element(JT + "declare", {X + "id": identifier})
+    feature_structures(
+        declare,
+        [
+            {
+                "type": "opensiddur:variant",
+                "features": {
+                    flags["primary"]: not alternate,
+                    flags["alternate"]: alternate,
+                },
+            }
+        ],
+    )
+    tail, call.tail = call.tail, None
+    call.addprevious(declare)
+    end = etree.Element(JT + "endDeclare", target="#" + identifier)
+    end.tail = tail
+    call.addnext(end)
+
+
+def _alternate_scripture_ranges(source, binding, expected):
+    """Recognize the second literal chapter without relying on its source labels alone."""
+    root = _one(
+        _body(source), "./tei:div[@corresp=$identity]", identity=binding["root"]
+    )
+    starts = root.xpath(".//tei:milestone[@unit='verse'][@corresp]", namespaces=NS)
+    if (
+        [r["verse"] for r in binding["verses"]] != expected
+        or [r["alias"] for r in binding["verses"]] != [n.get("corresp") for n in starts]
+        or any(not n.get("corresp").startswith(binding["root"] + "/") for n in starts)
+    ):
+        raise ValueError("Alternative chapter differs from its bound verse sequence")
+    for marker, verse in zip(starts, expected, strict=True):
+        marker.set("corresp", verse)
+    ranges = _verses(source, expected)
+    for (start, _, payload), verse in zip(ranges, expected, strict=True):
+        spans = [n for n in payload if n.tag == T + "seg" and n.get("source") == verse]
+        if len(spans) != 1 or dict(spans[0].attrib) != {
+            "source": verse,
+            "type": "quotation",
+        }:
+            raise ValueError("Alternative verse lacks its literal transport envelope")
+        if any(n.get("source") for n in spans[0].iterdescendants()):
+            raise ValueError("Alternative verse includes an unowned real quotation")
+        spans[0].attrib.clear()
+        if not _signature(payload, start.tail or "")[0]:
+            raise ValueError("Alternative Scripture reading has an empty verse")
+    return ranges
+
+
+def _check_literal_printing(root, ranges):
+    """Require the full recited chapter to be partitioned by the bound verses."""
+    if _composition_signature(list(_xml_events(_body(root))))[0] != " ".join(
+        _signature(payload, start.tail or "")[0] for start, _, payload in ranges
+    ):
+        raise ValueError("Scripture printing includes words outside its bound verses")
+    allowed = {
+        T + name
+        for name in (
+            "body",
+            "div",
+            "p",
+            "milestone",
+            "seg",
+            "anchor",
+            "pb",
+            "choice",
+            "sic",
+            "corr",
+        )
+    } | {JT + name for name in ("divineName", "read", "written")}
+    if any(node.tag not in allowed for node in _body(root).iter()):
+        raise ValueError("Scripture printing contains unbound source markup")
+
+
+def factor_scripture_printings(documents, specification):
+    """Set two complete printings under one canonical chapter per language."""
+    originals = {_path(path): root for path, root in documents}
+    expected, _ = _extent(originals, specification)
+    work = specification["work"]
+    flags = specification["printing_flags"]
+    if (
+        specification["extent"]["kind"] != "chapter"
+        or set(flags) != {"primary", "alternate"}
+        or len(set(flags.values())) != 2
+        or any(
+            not re.fullmatch(
+                re.escape(work.replace(":text:", ":condition:"))
+                + r"(?:/[a-z][a-z0-9_]*)+",
+                flag,
+            )
+            for flag in flags.values()
+        )
+    ):
+        raise ValueError(
+            "Complete Scripture printings require two chapter-local variants"
+        )
+    changed, retired, receipts = {}, set(), []
+    for language, binding in specification["witnesses"].items():
+        primary, alternate, rows = (
+            binding[key] for key in ("primary", "alternate", "rows")
+        )
+        primary_path, alt_path, row_path = (
+            _path(r["path"]) for r in (primary, alternate, rows)
+        )
+        destination = _path(binding["provider"])
+        paths = {primary_path, alt_path, row_path, destination}
+        if (
+            len(paths) != 4
+            or paths.intersection(changed)
+            or len({p.parent for p in paths}) != 1
+            or destination in originals
+        ):
+            raise ValueError(
+                "Scripture printings require four distinct same-edition paths"
+            )
+        canonical, second, row = (
+            deepcopy(originals[p]) for p in (primary_path, alt_path, row_path)
+        )
+        if any(root.get(X + "lang") != language for root in (canonical, second, row)):
+            raise ValueError("Scripture printing languages differ from their bindings")
+        project = destination.parent.name
+        first_context = _one(
+            _body(canonical), "./tei:div[@corresp=$id]", id=primary["root"]
+        )
+        first_chapter = _one(first_context, "./tei:div[@corresp=$work]", work=work)
+        if list(first_context) != [first_chapter] or (first_context.text or "").strip():
+            raise ValueError("Primary chapter is not the complete printing")
+        primary_ranges = _verses(canonical, expected)
+        if len({start.getparent() for start, _, _ in primary_ranges}) != len(expected):
+            raise ValueError("Primary printings need one paragraph per verse")
+        alternate_ranges = _alternate_scripture_ranges(second, alternate, expected)
+        _check_literal_printing(canonical, primary_ranges)
+        _check_literal_printing(second, alternate_ranges)
+        occurrence = deepcopy(canonical)
+        primary_old_ranges = _verses(occurrence, expected)
+        primary_note = _note(occurrence, primary["citation"])
+        if (
+            primary_note.get("type") != "citation"
+            or primary_note.get("target") != expected[0] + "@" + project
+            or len(occurrence.xpath(".//tei:standOff/tei:note", namespaces=NS)) != 1
+        ):
+            raise ValueError(
+                "Primary citation must bind exactly to the opening reading"
+            )
+        alt_notes = _notes(second, alternate["notes"])
+        if len(alt_notes) != 1 or alt_notes[0][1]["owner"] != "caller":
+            raise ValueError("Alternative chapter needs its original local citation")
+        alt_anchor = _anchor(second, alt_notes[0][0].get("target"))
+        p_alt = alternate_ranges[0][0].getparent()
+        if any(start.getparent() is not p_alt for start, _, _ in alternate_ranges):
+            raise ValueError("Alternative standalone printing paragraph shape changed")
+        if alt_anchor.getparent() is not p_alt or p_alt.index(
+            alt_anchor
+        ) >= p_alt.index(alternate_ranges[0][0]):
+            raise ValueError("Alternative citation is not at its original opening")
+        retired.update(
+            _row_occurrences(
+                row,
+                rows,
+                expected,
+                alternate_ranges,
+                project,
+                alt_notes,
+                caller_layout=True,
+            )
+        )
+        row_calls = _body(row).xpath(".//j:transclude", namespaces=NS)
+        for number, call in enumerate(row_calls, 1):
+            _select_scripture_printing(
+                call, flags, alternate=True, identifier=f"alternate_printing_{number}"
+            )
+        for number, (verse, first, other, previous) in enumerate(
+            zip(
+                expected,
+                primary_ranges,
+                alternate_ranges,
+                primary_old_ranges,
+                strict=True,
+            ),
+            1,
+        ):
+            start, end, content = first
+            other_start, _, other_content = other
+            if any(n.get("source") for node in content for n in node.iter()):
+                raise ValueError("Primary verse is not its own literal Scripture text")
+            choice = etree.Element(T + "choice")
+            first_option = etree.SubElement(
+                choice, JT + "option", corresp=flags["primary"]
+            )
+            first_option.text, start.tail = start.tail, None
+            first_option.extend(content)
+            other_option = etree.SubElement(
+                choice, JT + "option", corresp=flags["alternate"]
+            )
+            other_option.text = other_start.tail
+            other_option.extend(deepcopy(n) for n in other_content)
+            end.addprevious(choice)
+            old_start, old_end, old_content = previous
+            old_start.tail = None
+            for child in old_content:
+                child.getparent().remove(child)
+            call = etree.Element(
+                JT + "transclude", target=verse + "@" + project, layout="caller"
+            )
+            old_end.addprevious(call)
+            _drop(old_start)
+            _drop(old_end)
+            if number == 1:
+                identifier = "primary_printing_opening"
+                primary_note.set("target", "#" + identifier)
+                call.set(X + "id", identifier)
+            _select_scripture_printing(
+                call, flags, alternate=False, identifier=f"primary_printing_{number}"
+            )
+        # The transmission envelopes on the secondary pure reading are obsolete;
+        # its printed chapter remains one paragraph and keeps its local citation.
+        retired.update(x["alias"] for x in alternate["verses"])
+        for node in list(p_alt):
+            if node is alt_anchor:
+                continue
+            if node.tag == T + "milestone" and node.get("corresp"):
+                identity = node.get("corresp")
+                if identity not in expected and not identity.startswith(
+                    alternate["root"] + "/"
+                ):
+                    raise ValueError(
+                        "Alternative chapter contains an unrelated local identity"
+                    )
+                if identity not in expected:
+                    retired.add(identity)
+            p_alt.remove(node)
+        p_alt.text = None
+        alt_anchor.tail = None
+        chapter_call = etree.SubElement(
+            p_alt, JT + "transclude", target=work + "@" + project, layout="caller"
+        )
+        _select_scripture_printing(
+            chapter_call, flags, alternate=True, identifier="alternate_whole_printing"
+        )
+        # The canonical publication carries the two text printings, without the
+        # service-position mappings or Torah citation in the primary occurrence.
+        primary_pages = {
+            tuple(sorted(node.attrib.items()))
+            for node in first_chapter.xpath(
+                ".//j:option[@corresp=$flag]//tei:pb",
+                namespaces=NS,
+                flag=flags["primary"],
+            )
+        }
+        for page in first_chapter.xpath(
+            ".//tei:pb[not(ancestor::j:option)]", namespaces=NS
+        ):
+            if (
+                len(primary_pages) != 1
+                or tuple(sorted(page.attrib.items())) not in primary_pages
+            ):
+                raise ValueError(
+                    "Fixed page marker is not a redundant primary scan marker"
+                )
+            _drop(page)
+        first_chapter.attrib.pop("facs", None)
+        for node in list(first_chapter.iter(T + "milestone")):
+            identity = node.get("corresp", "")
+            if identity.startswith(primary["root"] + "/"):
+                _drop(node)
+            elif identity and identity not in expected:
+                raise ValueError("Primary chapter carries a foreign text mapping")
+        if any(n.tag == T + "head" for n in first_chapter.iter()):
+            raise ValueError("Primary chapter has unreviewed local paratext")
+        first_chapter.tail = None
+        first_context.getparent().replace(first_context, first_chapter)
+        for standoff in list(canonical.findall(T + "standOff")):
+            if standoff.get("type") != "notes":
+                raise ValueError("Unexpected primary Scripture standoff content")
+            canonical.remove(standoff)
+        _publication(canonical, primary["root"] + "@" + project, work + "@" + project)
+        _one(_body(occurrence), "./tei:div/tei:div[@corresp=$id]", id=work).attrib.pop(
+            "corresp"
+        )
+        identities = {work, *expected}
+        for path, root in originals.items():
+            if (
+                path != primary_path
+                and path.parent == destination.parent
+                and any(
+                    identities.intersection(node.get("corresp", "").split())
+                    for node in root.iter()
+                )
+            ):
+                raise ValueError(
+                    "Scripture variant would create a competing canonical provider"
+                )
+        _verses(canonical, expected)
+        _wordless_rows(_body(occurrence))
+        _wordless_rows(_body(second))
+        _tidy_chapter_indentation(canonical)
+        changed.update(
+            {
+                primary_path: occurrence,
+                alt_path: second,
+                row_path: row,
+                destination: canonical,
+            }
+        )
+        receipts.append(
+            {"language": language, "chapter": work, "verses": len(expected)}
+        )
+    _check_retired_references(originals, changed, retired)
+    return sorted(changed.items()), {"work": work, "witnesses": receipts}
