@@ -20,6 +20,7 @@ from .roundtrip import OWNED_PROJECTS, write_documents
 
 AMENDMENT = Path("encoding/canonical_factors.json")
 SCRIPTURE_FACTORS = Path("encoding/scripture_factors.json")
+COMPOSITION_FACTORS = Path("encoding/composition_factors.json")
 
 
 def _owned_path(value, *, allow_index=False):
@@ -53,7 +54,7 @@ def apply_reviewed_factors(
     Unrelated corpus providers supply collision and incoming-reference checks.
     All operations preflight before the validating writer publishes private output.
     """
-    if manifest not in {AMENDMENT, SCRIPTURE_FACTORS}:
+    if manifest not in {AMENDMENT, SCRIPTURE_FACTORS, COMPOSITION_FACTORS}:
         raise ValueError("Unsupported factoring authoring input")
     manifest = Path(source) / manifest
     if not manifest.exists():

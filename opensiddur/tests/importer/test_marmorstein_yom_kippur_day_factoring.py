@@ -13,6 +13,8 @@ from opensiddur.importer.heidenheim_1965.factoring import factor_whole_blocks
 from opensiddur.importer.marmorstein_yom_kippur_day import PROJECTS
 from opensiddur.importer.marmorstein_yom_kippur_day.factoring import (
     AMENDMENT,
+    COMPOSITION_FACTORS,
+    SCRIPTURE_FACTORS,
     apply_reviewed_factors,
 )
 from opensiddur.importer.scan.authoring import normalized_xml
@@ -66,9 +68,25 @@ class ReviewedFactoringTests(unittest.TestCase):
 
     def test_no_manifest_keeps_older_source_sets_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(
-                apply_reviewed_factors(Path(directory), Path("absent"), Path("absent")),
-                0,
+            for manifest in (AMENDMENT, SCRIPTURE_FACTORS, COMPOSITION_FACTORS):
+                with self.subTest(manifest=manifest):
+                    self.assertEqual(
+                        apply_reviewed_factors(
+                            Path(directory),
+                            Path("absent"),
+                            Path("absent"),
+                            manifest=manifest,
+                        ),
+                        0,
+                    )
+
+    def test_unrecognized_manifest_cannot_select_an_arbitrary_authoring_file(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported factoring authoring"):
+            apply_reviewed_factors(
+                Path("absent"),
+                Path("absent"),
+                Path("absent"),
+                manifest=Path("../arbitrary.json"),
             )
 
     def test_real_factor_and_writer_match_all_reviewed_final_images(self):
@@ -79,6 +97,23 @@ class ReviewedFactoringTests(unittest.TestCase):
             for path, expected in record["after_c14n_sha256"].items():
                 root = etree.parse(str(projects / path)).getroot()
                 self.assertEqual(fixtures.digest(root), expected)
+
+    def test_late_compositions_use_the_same_semantic_dispatcher_and_writer(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source, projects, record = self.fixture(Path(directory))
+            (source / AMENDMENT).rename(source / COMPOSITION_FACTORS)
+            with patch(MODULE + ".validate", return_value=(True, [])):
+                self.assertEqual(
+                    apply_reviewed_factors(
+                        source, projects, projects, manifest=COMPOSITION_FACTORS
+                    ),
+                    4,
+                )
+            for path, expected in record["after_c14n_sha256"].items():
+                self.assertEqual(
+                    fixtures.digest(etree.parse(str(projects / path)).getroot()),
+                    expected,
+                )
 
     def test_unrelated_incoming_reference_writes_nothing(self):
         with tempfile.TemporaryDirectory() as directory:

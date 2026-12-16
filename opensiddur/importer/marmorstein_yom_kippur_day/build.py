@@ -272,17 +272,18 @@ def main(argv=None):
             raise ValueError("Caption restoration changed an ungenerated document")
         # Complete Bible ownership follows the source/quotation amendments;
         # their semantic selectors bind current rich source trees first.
-        from .factoring import SCRIPTURE_FACTORS
+        from .factoring import COMPOSITION_FACTORS, SCRIPTURE_FACTORS
 
-        with record_generated_xml() as scripture_factors:
-            apply_reviewed_factors(
-                source,
-                staged.project_directory,
-                args.project_directory,
-                manifest=SCRIPTURE_FACTORS,
-            )
+        with record_generated_xml() as final_factors:
+            for manifest in (SCRIPTURE_FACTORS, COMPOSITION_FACTORS):
+                apply_reviewed_factors(
+                    source,
+                    staged.project_directory,
+                    args.project_directory,
+                    manifest=manifest,
+                )
         include_factored_outputs(
-            generated, scripture_factors, ledger["managed_xml"] if ledger else None
+            generated, final_factors, ledger["managed_xml"] if ledger else None
         )
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
