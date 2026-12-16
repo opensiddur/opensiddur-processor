@@ -15,6 +15,7 @@ one that differs keeps its own text until it is decided as a variant.
 
 import re
 
+from . import printing_variants as variants
 from .shared_passages import detach_division
 
 SIDDUR = "urn:x-opensiddur:text:siddur:"
@@ -162,8 +163,6 @@ FOLD = {
     SIDDUR + "shalosh_regalim/musaf/text/sim_shalom": SIDDUR
     + "shalosh_regalim/text/sim_shalom",
     SIDDUR + "shalosh_regalim/musaf/text/miqra": SIDDUR + "shalosh_regalim/text/miqra",
-    SIDDUR + "shalosh_regalim/musaf/text/modim_derabbanan": SIDDUR
-    + "rosh_hashanah/text/modim_derabbanan",
     SIDDUR + "shalosh_regalim/musaf/text/sukkot_day3_repeat": SIDDUR
     + "shalosh_regalim/musaf/text/sukkot_day3",
     SIDDUR + "shalosh_regalim/musaf/text/sukkot_day4_repeat": SIDDUR
@@ -187,6 +186,46 @@ FOLD = {
     SIDDUR + "shabbat/arvit/kiddush/savri": SIDDUR + "shalosh_regalim/text/savri",
 }
 
+# Reprintings that differ from their home in spelling, pointing or punctuation: their
+# readings are choices in the home (:mod:`.printing_variants`), declared where they print.
+VARIANT_FOLD = {
+    SIDDUR + "rosh_chodesh/musaf/amidah/bimei": (
+        variants.BIMEI,
+        "rosh_chodesh_musaf_bimei",
+    ),
+    SIDDUR + "bayit/text/grace_chanukah": (
+        (variants.AL_HANISSIM, variants.BIMEI),
+        "grace_chanukah",
+    ),
+    SIDDUR + "rosh_hashanah/text/modim_derabbanan": (
+        variants.MODIM_DERABBANAN,
+        "modim_derabbanan",
+    ),
+    SIDDUR + "shalosh_regalim/musaf/text/modim_derabbanan": (
+        variants.MODIM_DERABBANAN,
+        "modim_derabbanan",
+    ),
+    SIDDUR + "shalosh_regalim/musaf/text/elohai_netzor": (
+        variants.ELOHAI_NETZOR,
+        "festival_elohai_netzor",
+    ),
+    SIDDUR + "shalosh_regalim/text/mimeqomekha": (
+        variants.MIMEQOMEKHA,
+        "festival_mimeqomekha",
+    ),
+}
+FOLD.update({old: homes for old, (homes, _key) in VARIANT_FOLD.items()})
+
+#: Printings of a home inside a larger text, which the home lists among its own: Birkat
+#: halevanah prints Psalm 67 on page 565 (:mod:`.motzaei_shabbat`).
+INNER_PRINTINGS = {variants.PSALM_67: (565,)}
+
+
+def _homes(old):
+    homes = FOLD[old]
+    return homes if isinstance(homes, tuple) else (homes,)
+
+
 PB_RE = re.compile(r"<tei:pb\b[^>]*/>")
 
 #: The page break each folded reprinting began with, by its URN, for its callers.
@@ -200,8 +239,12 @@ def _home(prayers, urn):
     raise ValueError(f"No home for {urn} among this project's files")
 
 
-def fold(prayers):
-    """The prayer files to write once every reprinting in FOLD is folded into its home."""
+def fold(prayers, lang):
+    """The prayer files to write once every reprinting in FOLD is folded into its home.
+
+    `lang` is the project's language, whose readings (:mod:`.printing_variants`) are
+    written into their homes as choices.
+    """
     result = [p for p in prayers if p["urn"] not in FOLD]
     detached = {}
     for p in prayers:
@@ -212,18 +255,31 @@ def fold(prayers):
         if len(breaks) > 1:
             raise ValueError(f"{old} turns a page; its home cannot stand for it")
         _PAGE_BREAKS[old] = breaks[0] if breaks else ""
-        new = FOLD[old]
-        home = detached.get(new) or _home(result, new)
-        if home["urn"] != new and f'<tei:div corresp="{new}">' in home["body"]:
-            # A division inside a larger file inherits that file's conditions where
-            # it is transcluded; give it a file of its own, as shared() does.
-            home = detach_division(
-                home, new, "shared_" + new.rsplit(":", 1)[1].replace("/", "_")
-            )
-            result.append(home)
-            detached[new] = home
-        home["printings"] = (*home.get("printings", ()), (p["first"], p["last"]))
+        for new in _homes(old):
+            home = _detached_home(result, detached, new)
+            home["printings"] = (*home.get("printings", ()), (p["first"], p["last"]))
+    side = int(lang == "en")
+    for urn in variants.WORDINGS:
+        home = _detached_home(result, detached, urn)
+        home["body"] = variants.apply(home["body"], urn, lang)
+        home["printings"] = (
+            *home.get("printings", ()),
+            *((n + side, n + side) for n in INNER_PRINTINGS.get(urn, ())),
+        )
     return result
+
+
+def _detached_home(result, detached, new):
+    home = detached.get(new) or _home(result, new)
+    if home["urn"] != new and f'<tei:div corresp="{new}">' in home["body"]:
+        # A division inside a larger file inherits that file's conditions where
+        # it is transcluded; give it a file of its own, as shared() does.
+        home = detach_division(
+            home, new, "shared_" + new.rsplit(":", 1)[1].replace("/", "_")
+        )
+        result.append(home)
+        detached[new] = home
+    return home
 
 
 _TRANSCLUDE_RE = re.compile(r'<j:transclude\b([^>]*?)target="([^"]+)"([^>]*)/>')
@@ -232,14 +288,20 @@ _TRANSCLUDE_RE = re.compile(r'<j:transclude\b([^>]*?)target="([^"]+)"([^>]*)/>')
 def rewrite(text):
     """Point every transclusion of a folded reprinting at its home."""
 
+    places = iter(range(1, 1000))
+
     def replace(match):
         old = match[2]
         if old not in FOLD:
             return match[0]
-        return (
-            _PAGE_BREAKS.get(old, "")
-            + f'<j:transclude{match[1]}target="{FOLD[old]}"{match[3]}/>'
+        homes = "".join(
+            f'<j:transclude{match[1]}target="{home}"{match[3]}/>'
+            for home in _homes(old)
         )
+        if old in VARIANT_FOLD:
+            key = VARIANT_FOLD[old][1]
+            homes = variants.declared(key, f"printing_{key}_{next(places)}", homes)
+        return _PAGE_BREAKS.get(old, "") + homes
 
     return _TRANSCLUDE_RE.sub(replace, text)
 
@@ -267,7 +329,7 @@ def move_notes(apparatuses):
         moved = []
         for entry in entries:
             if entry["target"] in FOLD:
-                entry = dict(entry, target=FOLD[entry["target"]])
+                entry = dict(entry, target=_homes(entry["target"])[0])
                 if key(entry) in kept:
                     continue
                 kept.add(key(entry))

@@ -31,6 +31,7 @@ from lxml import etree
 from lxml.etree import ElementBase
 
 from opensiddur.common.constants import PROJECT_DIRECTORY
+from opensiddur.common.urn_registry import wording_defaults
 from opensiddur.exporter.annotation_placement import (
     place_structural_annotations_in_tree,
 )
@@ -1548,6 +1549,12 @@ class CompilerProcessor:
             )
         if selected:
             return selected
+        if len(possible) > 1:
+            # Nothing decides between the readings: the text's default reading, named
+            # in the condition registry, is set (specs/urn_registry/condition.jsonl).
+            defaults = [o for o in possible if o.get("corresp") in wording_defaults()]
+            if len(defaults) == 1:
+                return defaults
         if not possible:
             raise ValueError(
                 f"No alternate wording is selected in {self.project}/{self.file_name}"

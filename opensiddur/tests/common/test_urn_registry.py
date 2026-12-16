@@ -27,6 +27,7 @@ from opensiddur.common.urn_registry import (
     main,
     parse_urn,
     validate,
+    wording_defaults,
 )
 
 PRAYER = "urn:x-opensiddur:text:prayer:"
@@ -189,6 +190,26 @@ class ValidateTestCase(unittest.TestCase):
         # '-' marks a range, so a name containing one is unaddressable.
         problems = self.check(canonical("yaaleh-veyavo"))
         self.assertTrue(any("range" in p.message for p in severities(problems, ERROR)))
+
+    def test_a_default_is_a_wording_condition_set_true(self):
+        cond = "urn:x-opensiddur:condition:prayer:x/"
+        write(
+            self.dir,
+            "condition",
+            {"urn": cond + "a", "kind": "wording", "default": True},
+            {"urn": cond + "b", "kind": "wording"},
+            {"urn": cond + "c", "kind": "practice", "default": True},
+            {"urn": cond + "d", "kind": "wording", "default": "yes"},
+        )
+        registry, problems = load_registry(self.dir)
+        problems += validate(registry, use_refdb=False, use_projects=False)
+        bad = [p.message for p in severities(problems, ERROR) if "default" in p.message]
+        self.assertEqual(len(bad), 2)
+        self.assertTrue(any(cond + "c" in m for m in bad))
+        self.assertTrue(any(cond + "d" in m for m in bad))
+        self.assertEqual(
+            wording_defaults(self.dir), frozenset({cond + "a", cond + "c"})
+        )
 
     def test_an_unknown_status_is_rejected(self):
         problems = self.check({"urn": PRAYER + "avot", "status": "provisional"})

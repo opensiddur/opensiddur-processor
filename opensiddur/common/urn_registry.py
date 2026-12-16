@@ -20,6 +20,7 @@ Run as::
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import logging
 import re
@@ -304,6 +305,7 @@ class Record:
     references: list[str] = field(default_factory=list)
     note: str | None = None
     context_urn: str | None = None
+    default: Any = None
     source_file: str = ""
     line: int = 0
     extra: dict[str, Any] = field(default_factory=dict)
@@ -337,6 +339,7 @@ KNOWN_FIELDS = {
     "references",
     "note",
     "context_urn",
+    "default",
 }
 
 
@@ -389,10 +392,24 @@ def _iter_records(path: Path) -> Iterator[Record]:
             references=list(references),
             note=payload.get("note"),
             context_urn=payload.get("context_urn"),
+            default=payload.get("default"),
             source_file=path.name,
             line=number,
             extra={k: v for k, v in payload.items() if k not in KNOWN_FIELDS},
         )
+
+
+@functools.cache
+def wording_defaults(directory: Path | None = None) -> frozenset[str]:
+    """The wording conditions the registry marks as their text's default reading.
+
+    Where nothing declares which of a text's readings to use, the compiler sets the one
+    whose condition record carries ``"default": true``.
+    """
+    path = (directory or REGISTRY_DIRECTORY) / "condition.jsonl"
+    if not path.exists():
+        return frozenset()
+    return frozenset(r.urn for r in _iter_records(path) if r.default is True)
 
 
 def load_registry(directory: Path | None = None) -> tuple[Registry, list[Problem]]:
@@ -435,6 +452,14 @@ def _check_grammar(record: Record, registry: Registry) -> Iterator[Problem]:
         )
     if urn.fragment:
         yield Problem(ERROR, f"{record.urn} carries a #fragment", record.where)
+    if record.default is not None and (
+        record.default is not True or record.kind != "wording"
+    ):
+        yield Problem(
+            ERROR,
+            f"{record.urn}: only a wording condition may be a default, as `true`",
+            record.where,
+        )
 
     if urn.type == CONTRIBUTOR_TYPE:
         # A contributor identifier is not ours to lowercase: it is a wiki username, or a

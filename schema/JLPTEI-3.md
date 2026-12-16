@@ -793,6 +793,12 @@ that is either said or omitted, whereas alternates are always said — the quest
 wording. Text that some communities add and others omit is a condition, not an alternate; see
 [Conditional text](#conditional-text).
 
+Where nothing declares which wording to use, every alternate is kept and shown. A text whose
+printings differ only in spelling, pointing or punctuation has one reading that should stand
+when nothing is declared: its condition record in `specs/urn_registry/condition.jsonl` carries
+`"default": true` (only a `wording` record may), and the compiler sets that option. A place that
+prints another reading declares it before its transclusion.
+
 A passage that the masorah carries with both cantillations — the Decalogue in Exodus 20 and
 Deuteronomy 5, and Genesis 35:22 — is an alternate of this kind: the words are the same and only
 the accentuation differs, so the two readings are `j:option`s selected by a fixed pair of URNs

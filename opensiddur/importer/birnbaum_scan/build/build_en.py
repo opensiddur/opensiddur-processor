@@ -194,7 +194,7 @@ PRAYERS = concluding_shared("en", PRAYERS)
 PRAYERS += concluding_prayers("en")
 
 # A passage printed again has one home, which its other printings transclude.
-PRAYERS = fold_second_printings(PRAYERS)
+PRAYERS = fold_second_printings(PRAYERS, "en")
 
 
 U, S = PRAYER, SIDDUR

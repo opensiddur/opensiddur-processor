@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 from lxml import etree
@@ -158,6 +159,29 @@ class WordingOptionTest(unittest.TestCase):
                     )
                     self.assertIn("FIRSTTOKEN", text)
                     self.assertEqual("SECONDTOKEN" in text, kind != "inline")
+
+    def test_undecided_choice_sets_the_registry_default(self):
+        with mock.patch(
+            "opensiddur.exporter.compiler.wording_defaults",
+            return_value=frozenset({C + "second"}),
+        ):
+            for kind in ["base", "external", "inline"]:
+                with self.subTest(kind=kind):
+                    text = "".join(
+                        self.compile(kind, "<tei:p>" + CHOICE + "</tei:p>").itertext()
+                    )
+                    self.assertNotIn("FIRSTTOKEN", text)
+                    self.assertIn("SECONDTOKEN", text)
+            # A declaration still decides against the default.
+            body = (
+                declaration(True, False)
+                + "<tei:p>"
+                + CHOICE
+                + '</tei:p><j:endDeclare target="#selection"/>'
+            )
+            text = "".join(self.compile("external", body).itertext())
+            self.assertIn("FIRSTTOKEN", text)
+            self.assertNotIn("SECONDTOKEN", text)
 
     def test_false_first_option_does_not_override_the_remaining_unknown_option(self):
         for kind in ["base", "external", "inline"]:
