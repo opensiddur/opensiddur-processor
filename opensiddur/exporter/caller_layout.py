@@ -5,6 +5,7 @@ anchors, conditions, annotations and provenance. Only source block layout yields
 to the caller's existing paragraph or line.
 """
 
+import re
 import unicodedata
 
 from .constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS, XML_NS
@@ -30,10 +31,28 @@ CANONICAL_TEXT = tuple(
     "urn:x-opensiddur:text:" + namespace + ":"
     for namespace in ("prayer", "poem", "bible")
 )
+_BIBLE_VERSE = re.compile(
+    r"(urn:x-opensiddur:text:bible:[a-z][a-z0-9_]*/[1-9][0-9]*)/([1-9][0-9]*)"
+)
 
 
 def requested(element):
     return element.get("layout") == "caller" or element.get(LAYOUT) == "caller"
+
+
+def _one_chapter_range(target, end):
+    start, project = split_project(target)
+    finish, end_project = split_project(end)
+    first = _BIBLE_VERSE.fullmatch(start)
+    last = _BIBLE_VERSE.fullmatch(finish)
+    return (
+        first is not None
+        and last is not None
+        and "#" not in end
+        and project == end_project
+        and first[1] == last[1]
+        and int(first[2]) < int(last[2])
+    )
 
 
 def validate_call(element):
@@ -47,7 +66,10 @@ def validate_call(element):
         parent is None
         or parent.tag not in CALLER_BLOCKS
         or element.get("type") == "inline"
-        or element.get("targetEnd")
+        or (
+            element.get("targetEnd")
+            and not _one_chapter_range(target, element.get("targetEnd"))
+        )
         or not target.startswith(CANONICAL_TEXT)
         or "#" in target
         or split_range(bare) is not None
@@ -58,7 +80,7 @@ def validate_call(element):
         )
     ):
         raise ValueError(
-            "Caller layout requires one external canonical call in a wordless p, ab or l"
+            "Caller layout requires one exact external canonical call in a wordless p, ab or l"
         )
 
 
@@ -86,6 +108,10 @@ def alignment_target(element, open_ancestors=()):
     if len(calls) != 1:
         return None
     validate_call(calls[0])
+    if calls[0].get("targetEnd"):
+        # Its first verse does not name the whole row; retain any genuinely
+        # shared occurrence correspondence, but do not infer verse alignment.
+        return None
     return split_project(calls[0].get("target"))[0]
 
 
