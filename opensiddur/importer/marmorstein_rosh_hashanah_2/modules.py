@@ -52,6 +52,7 @@ from opensiddur.importer.heidenheim_1965.units import (
     placed_content,
     printed_wording,
     printing_pages,
+    printing_turns,
     unit_document,
 )
 from opensiddur.importer.heidenheim_1965.volume import Volume
@@ -779,7 +780,8 @@ def placed_printing(unit, readings, lang):
     nodes = placed_content(module_document(in_place_unit(context), lang), unit["stem"])
     if not unit.get("printing"):
         return None, nodes
-    return printing_pages(nodes, unit["stem"])
+    pages, rest = printing_pages(nodes, unit["stem"])
+    return printing_turns(pages, context, lang, IDENTIFIER), rest
 
 
 def printing_breaks(generated, readings):

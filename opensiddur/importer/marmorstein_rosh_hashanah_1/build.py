@@ -37,6 +37,7 @@ from opensiddur.importer.heidenheim_1965.units import (
     placed_content,
     printed_wording,
     printing_pages,
+    printing_turns,
     rubric_source_pages,
     rubric_words,
     source_page_break,
@@ -146,7 +147,8 @@ def placed_printing(unit, readings, lang):
         n.tag == f"{{{TEI}}}pb" for node in nodes for n in node.iter()
     ):
         return None, nodes
-    return printing_pages(nodes, unit["stem"])
+    pages, rest = printing_pages(nodes, unit["stem"])
+    return printing_turns(pages, context, lang, IDENTIFIER), rest
 
 
 def placed_reuse(unit, lang):
