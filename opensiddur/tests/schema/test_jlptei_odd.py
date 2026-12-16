@@ -319,6 +319,18 @@ class TestSubverseValidation(unittest.TestCase):
             is_valid, valid, f"{message}\n{errors if is_valid != valid else ''}"
         )
 
+    def test_transclusion_occurrence_id_validates_without_canonical_corresp(self):
+        self.assertValidity(
+            True,
+            '<j:transclude xml:id="reading_opening" target="urn:x-opensiddur:text:bible:jonah/1/1"/>',
+            "A local annotation may identify a transclusion occurrence",
+        )
+        self.assertValidity(
+            False,
+            '<j:transclude corresp="urn:x-opensiddur:text:prayer:another" target="urn:x-opensiddur:text:bible:jonah/1/1"/>',
+            "Identifying a call does not create another canonical provider",
+        )
+
     def test_a_well_formed_half_verse_validates(self):
         for n in ("a", "b"):
             with self.subTest(n):
