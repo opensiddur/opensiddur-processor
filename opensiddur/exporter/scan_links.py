@@ -261,7 +261,15 @@ def _choose(
         # printing somewhere inside a broad unit (a whole service) does not make it one.
         if not any(_prints(p, c) for p in printed for c in level):
             continue
-        best = _best(paths, level)
+        # A unit the edition prints by its own name (a service's repetition) is not
+        # where a printing of the unit enclosing it (the service) stands: of the
+        # group's printings, only its own, or of units inside it, are its pages.
+        candidates = paths
+        if any(p == c for p in printed for c in level):
+            candidates = [
+                p for p in paths if any(p == c or p.startswith(c + "/") for c in level)
+            ]
+        best = _best(candidates, level)
         return {best} if best else set()
     best = _best(paths, set(earlier))
     if best:

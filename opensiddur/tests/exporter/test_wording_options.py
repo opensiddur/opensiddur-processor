@@ -214,6 +214,26 @@ class WordingOptionTest(unittest.TestCase):
                     self.assertFalse(self.last_data.conditional_settings)
                     self.assertFalse(self.last_data.processing_context)
 
+    def test_page_breaks_of_printings_in_other_words_are_left_out(self):
+        # A choice of printings' page breaks: a book setting none of their words sets
+        # none of their pages, rather than failing.
+        breaks = (
+            f'<tei:choice><j:option corresp="{C}first"><tei:pb n="8" ed="1965 x/y"/>'
+            f'</j:option><j:option corresp="{C}second"><tei:pb n="9" ed="1965 x/z"/>'
+            "</j:option></tei:choice>"
+        )
+        for kind in ["base", "external", "inline"]:
+            with self.subTest(kind=kind):
+                body = (
+                    declaration(False, False)
+                    + "<tei:p>"
+                    + breaks
+                    + 'words</tei:p><j:endDeclare target="#selection"/>'
+                )
+                result = self.compile(kind, body)
+                self.assertIn("words", "".join(result.itertext()))
+                self.assertEqual(result.findall(f".//{{{T}}}pb"), [])
+
     def test_explicit_range_inside_an_option_still_addresses_that_option(self):
         choice = CHOICE.replace(
             "FIRSTTOKEN", '<tei:seg xml:id="literal">FIRSTTOKEN</tei:seg>'

@@ -18,6 +18,8 @@ PLAIN_SEGMENT_KEYS = {
     "source_reference_corresp",
     "chapter_corresp",
     "reference_unit",
+    # The part this one divides (#451): a "prayer" milestone around its parts.
+    "container",
     "end_reference",
     "source_reference_end",
     "source_reference_part",
@@ -226,7 +228,11 @@ def overlay_fragment(unit, segment, item):
             raise ValueError("Single-fragment overlay cannot specify a fragment index")
         return 0, fragments[0]
     if (
-        unit.get("canonical_home", {}).get("context") != "literal"
+        # A literal context, or an in-place host, keeps the page turn between them.
+        (
+            unit.get("canonical_home", {}).get("context") != "literal"
+            and not unit.get("in_place")
+        )
         or type(item.get("fragment")) is not int
         or not 0 <= item["fragment"] < len(fragments)
     ):
@@ -406,6 +412,13 @@ def _range_segments(readings, lang, target, target_end=None):
                 raise ValueError("A whole-text identity cannot take a second endpoint")
             matches.append((unit, segments))
             continue
+        # A part divided into parts is the run of segments it contains.
+        contained = [i for i, s in enumerate(segments) if s.get("container") == target]
+        if contained:
+            if target_end or contained != list(range(contained[0], contained[-1] + 1)):
+                raise ValueError("A divided part is one contiguous run: " + target)
+            matches.append((unit, segments[contained[0] : contained[-1] + 1]))
+            continue
         starts = [i for i, s in enumerate(segments) if segment_identity(s) == target]
         for start in starts:
             ends = [
@@ -563,6 +576,16 @@ def validate_occurrences(readings):
                             if item.get("kind") == "optional"
                             else [reading["corresp"] for reading in item["readings"]]
                         )
+        # A text printed in one language here and translated in another place of
+        # the same printing (#451) also decides its translation's wording.
+        printed = {
+            segment.get("canonical") or segment_identity(segment)
+            for segments in effective["languages"].values()
+            for segment in segments
+        }
+        for item in readings.get("wording_variants", []):
+            if item.get("kind") != "optional" and item["identity"] in printed:
+                used_features.update(reading["corresp"] for reading in item["readings"])
         if set(settings) - used_features or any(
             not isinstance(v, bool) for v in settings.values()
         ):
@@ -797,6 +820,7 @@ def prepare_documents(unit, readings):
         "instructions_in_context",
         "language_conditions",
         "citations",
+        "translated_wording",
     }
     if set(home_config) - allowed:
         raise ValueError("Canonical home configuration contains occurrence controls")
@@ -874,6 +898,7 @@ def prepare_documents(unit, readings):
                 identity = segment_identity(segment)
                 for key in (
                     "corresp",
+                    "container",
                     "reference_unit",
                     "source",
                     "source_type",
@@ -911,6 +936,32 @@ def prepare_documents(unit, readings):
             context["wording_selection"] = [
                 {"type": "opensiddur:variant", "features": guards}
             ]
+    # A host printing one language of a text whose other language another unit
+    # prints at the same place (#451) declares that printing's wording too, so
+    # each language's spine selects the same printing (`translated_wording`).
+    translated = home_config.get("translated_wording", {})
+    if translated:
+        homes = {segment_identity(s) for ss in unit["languages"].values() for s in ss}
+        options = {
+            reading["corresp"]
+            for item in readings.get("wording_variants", [])
+            if item.get("kind") != "optional"
+            and item["identity"] in homes
+            and item["lang"] not in unit["languages"]
+            for reading in item["readings"]
+        }
+        if set(translated) - options or any(
+            not isinstance(v, bool) for v in translated.values()
+        ):
+            raise ValueError(
+                "A translated wording names another language's options of its text"
+            )
+        if context["wording_selection"]:
+            context["wording_selection"][0]["features"].update(translated)
+        else:
+            context["wording_selection"] = [
+                {"type": "opensiddur:variant", "features": dict(translated)}
+            ]
     if home_config.get("text_corresp"):
         context["canonical_whole"] = home_config["text_corresp"]
         context = prepare_unit(context, dict(readings, wording_variants=[]))
@@ -924,6 +975,7 @@ def prepare_documents(unit, readings):
                     )
                 for key in (
                     "corresp",
+                    "container",
                     "reference_unit",
                     "source",
                     "source_type",
@@ -1019,7 +1071,11 @@ def validate_generated(documents, readings, volume):
         context, home = prepare_documents(unit, readings)
         config = unit["canonical_home"]
         for path, root in documents:
-            if path.stem == config["file"]:
+            # The same text's home in another language may share the file name.
+            if (
+                path.stem == config["file"]
+                and root.get(X + "lang") in unit["languages"]
+            ):
                 from .canonical_printings import in_place_breaks, permitted_breaks
 
                 expected = permitted_breaks(

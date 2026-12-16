@@ -1206,6 +1206,9 @@ def build_documents(source, project_directory, standalone=None):
     paths_to_write = [path for path, _ in documents]
     if len(paths_to_write) != len(set(paths_to_write)):
         raise ValueError("Generated canonical home collides with another project file")
+    # A home in one language may share its file name with another unit that lacks
+    # that language (Aleinu's English home, #451): the file written is not obsolete.
+    obsolete = [path for path in obsolete if path not in paths_to_write]
     return documents, readings, obsolete
 
 

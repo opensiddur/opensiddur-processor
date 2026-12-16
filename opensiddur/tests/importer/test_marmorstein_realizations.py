@@ -83,6 +83,54 @@ def fixture():
 
 
 class RealizationTest(unittest.TestCase):
+    def divided_fixture(self):
+        """The host's part divided into two parts of its own (#451)."""
+        r = fixture()
+        host, caller = r["units"]
+        (segment,) = host["languages"]["en"]
+        fragment = segment["fragments"][0]
+        host["languages"]["en"] = [
+            dict(
+                segment,
+                corresp=P + "/part/a",
+                container=P + "/part",
+                fragments=[dict(fragment, text="for")],
+            ),
+            dict(
+                segment,
+                corresp=P + "/part/b",
+                container=P + "/part",
+                fragments=[dict(fragment, text="ever", page_start=False)],
+            ),
+        ]
+        r["wording_variants"] = []
+        caller.pop("wording_selection")
+        caller["languages"]["en"][0]["fragments"][0]["text"] = "for ever"
+        return r
+
+    def test_a_divided_part_is_a_prayer_milestone_around_its_parts(self):
+        r = self.divided_fixture()
+        root = unit_document(prepare_unit(r["units"][0], r), "en")
+        markers = [
+            (m.get("unit"), m.get("corresp"))
+            for m in root.iterfind(".//tei:milestone", NS)
+        ]
+        self.assertEqual(
+            markers[:3],
+            [
+                ("prayer", P + "/part"),
+                ("prayer-part", P + "/part/a"),
+                ("prayer-part", P + "/part/b"),
+            ],
+        )
+
+    def test_a_caller_of_a_divided_part_prints_all_its_parts(self):
+        r = self.divided_fixture()
+        validate_occurrences(r)
+        r["units"][1]["languages"]["en"][0]["fragments"][0]["text"] = "for"
+        with self.assertRaises(ValueError):
+            validate_occurrences(r)
+
     def marked_fixture(self):
         r = fixture()
         r["wording_variants"] = []

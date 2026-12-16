@@ -139,6 +139,9 @@ def bindings(readings):
             index
         )
     for caller in readings["units"]:
+        if caller.get("in_place"):
+            # An in-place caller's page turns are the home's printing breaks.
+            continue
         for lang, parts in caller["languages"].items():
             for part in parts:
                 if part.get("canonical") and len(part["fragments"]) > 1:
