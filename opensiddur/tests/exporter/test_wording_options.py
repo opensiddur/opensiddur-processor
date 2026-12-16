@@ -2,8 +2,8 @@
 
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 import yaml
 from lxml import etree
@@ -161,7 +161,7 @@ class WordingOptionTest(unittest.TestCase):
                     self.assertEqual("SECONDTOKEN" in text, kind != "inline")
 
     def test_undecided_choice_sets_the_registry_default(self):
-        with mock.patch(
+        with unittest.mock.patch(
             "opensiddur.exporter.compiler.wording_defaults",
             return_value=frozenset({C + "second"}),
         ):

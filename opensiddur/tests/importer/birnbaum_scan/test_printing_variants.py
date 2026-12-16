@@ -1,5 +1,5 @@
 import unittest
-from unittest import mock
+import unittest.mock
 
 from opensiddur.importer.birnbaum_scan.build import printing_variants as v
 
@@ -14,8 +14,8 @@ WORDINGS = {
 PRINTED = {"other": {HOME: ("plene", "selah")}}
 
 
-@mock.patch.dict(v.WORDINGS, WORDINGS, clear=True)
-@mock.patch.dict(v.PRINTED, PRINTED, clear=True)
+@unittest.mock.patch.dict(v.WORDINGS, WORDINGS, clear=True)
+@unittest.mock.patch.dict(v.PRINTED, PRINTED, clear=True)
 class PrintingVariantsTest(unittest.TestCase):
     def test_each_reading_becomes_a_choice_inside_the_home_only(self):
         body = (
@@ -60,6 +60,6 @@ class PrintingVariantsTest(unittest.TestCase):
         self.assertTrue(xml.endswith('<j:transclude/><j:endDeclare target="#id1"/>'))
 
     def test_a_reading_the_home_does_not_have_fails(self):
-        with mock.patch.dict(v.PRINTED, {"bad": {HOME: ("unknown",)}}):
+        with unittest.mock.patch.dict(v.PRINTED, {"bad": {HOME: ("unknown",)}}):
             with self.assertRaises(ValueError):
                 v.declaration("bad", "x")
