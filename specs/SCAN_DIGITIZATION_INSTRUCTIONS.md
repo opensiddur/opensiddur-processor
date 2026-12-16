@@ -192,6 +192,12 @@ witnesses they describe.
 - Shared identity does not authorize replacing this edition's wording with
   another edition's text. Record compatible external witnesses when a referenced
   text is not printed in the book.
+- When this edition prints both a complete Scripture reading and a quotation
+  of one of its verses, let the reading own the edition's canonical verse.
+  Keep the quotation's printed words, pointing and `@source` at its occurrence.
+  Check incoming verse and range calls before transferring ownership. Treat two
+  distinct standalone readings separately: both need explicit printing
+  selection under the shared canonical identity.
 - Alignment boundaries must use shared URNs for corresponding text extents
   across projects, including other editions of the same text. Edition-local
   file anchors cannot replace those correspondences. Identify coherent prayer
@@ -1280,6 +1286,11 @@ Do not repair reflow with page-specific breaks or by changing source words.
   or separator inside a maqaf-linked word. Inspect the actual resolved text with
   strict whitespace checks: a letters-and-points comparison alone misses this
   defect. Keep the page marker and identify same-word continuations explicitly.
+- After projecting source text into an authored caller block, check the first
+  word after each changed scan boundary in both PDF and HTML. A backlink can
+  retain its correct URL and even its position on the same line while moving
+  past that word. Check the textual neighbor and confirm that a later repeat
+  marker for that scan was suppressed.
 - Re-query live navigation controls after opening a dialog. A reader can replace
   its Contents dialog on each opening; clicking an anchor retained from a removed
   dialog tests a detached element rather than the reader. Preserve that invalid

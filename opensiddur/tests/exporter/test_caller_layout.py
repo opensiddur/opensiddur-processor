@@ -4,7 +4,7 @@ import unittest
 
 from lxml import etree
 
-from opensiddur.exporter.caller_layout import ALIGNMENT_TARGET, LAYOUT
+from opensiddur.exporter.caller_layout import ALIGNMENT_TARGET, LAYOUT, project
 from opensiddur.exporter.compiler import UnresolvedTarget
 from opensiddur.exporter.external_compiler import _canonical_row_overrides
 from opensiddur.importer.util.validation import validate
@@ -160,6 +160,38 @@ class TestCallerLayout(unittest.TestCase):
         self.fixture(maqaf=True)
         output = self.compile()
         self.assertIn("FIRST-he־ECHO-he", "".join(output.itertext()))
+
+    def test_source_indentation_does_not_become_space_after_page_backlink(self):
+        self.write(
+            "he",
+            "words.xml",
+            f'<tei:div corresp="{WORK}">\n  '
+            '<tei:pb facs="source_scan"/>\n  '
+            "<tei:p>First <tei:hi>real space</tei:hi>.</tei:p>\n</tei:div>",
+        )
+        self.write(
+            "he",
+            "index.xml",
+            f'<tei:p><j:transclude layout="caller" target="{WORK}@he"/></tei:p>',
+        )
+        compiled = self.compile()
+        call = compiled.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)[0]
+        self.assertEqual("".join(call.itertext()), "First real space.")
+        self.assertEqual(call.xpath(".//tei:pb/@facs", namespaces=NS), ["source_scan"])
+
+    def test_projection_respects_xml_space_and_mixed_paragraph_content(self):
+        tei = NS["tei"]
+        root = etree.fromstring(
+            f'<tei:div xmlns:tei="{tei}" xml:space="preserve">\n'
+            '<tei:div>\n<tei:p><tei:pb facs="scan"/> First</tei:p>\n</tei:div>'
+            '<tei:div xml:space="default">\n<tei:p>Second</tei:p>\n</tei:div>'
+            "</tei:div>"
+        )
+        project(root)
+        self.assertEqual(root[0].text, "\n")
+        self.assertEqual(root[0][0][0].tail, " First")
+        self.assertIsNone(root[1].text)
+        self.assertIsNone(root[1][0].tail)
 
     def test_interior_instruction_does_not_hide_source_line_seam(self):
         self.write(

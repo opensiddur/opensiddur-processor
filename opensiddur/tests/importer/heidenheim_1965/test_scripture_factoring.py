@@ -2,6 +2,7 @@
 
 import unittest
 from copy import deepcopy
+from pathlib import Path
 
 from lxml import etree
 
@@ -10,6 +11,7 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     NS,
     SID,
     T,
+    _release_embedded_verse,
     add_aligned_verse_parts,
     factor_scripture_work,
 )
@@ -287,6 +289,44 @@ class ScriptureFactoringTests(unittest.TestCase):
         documents["edition-he/competing.xml"] = competitor
         with self.assertRaisesRegex(ValueError, "already has an edition provider"):
             factor_scripture_work(documents.items(), spec)
+
+    def test_release_leaves_the_printed_quotation_and_rejects_existing_calls(self):
+        verse = BIBLE + "psalms/121/2"
+        path = Path("edition-he/kaddish.xml")
+        donor = etree.fromstring(
+            f'<tei:TEI xmlns:tei="{T[1:-1]}"><tei:text><tei:body><tei:p>'
+            f'<tei:milestone unit="verse" corresp="{verse}"/>'
+            '<tei:pb facs="source_scan"/>'
+            f'<tei:seg type="quotation" source="{verse}">Printed words.</tei:seg>'
+            '<tei:milestone unit="verse"/></tei:p></tei:body></tei:text></tei:TEI>'
+        )
+        binding = {
+            "path": str(path),
+            "verse": verse,
+            "xpath": "/tei:TEI/tei:text/tei:body/tei:p/tei:milestone[1]",
+        }
+        source = Path("edition-he/moon.xml")
+        originals = {path: donor}
+        changed = {}
+        _release_embedded_verse(originals, changed, binding, source, [verse])
+        expected = deepcopy(donor)
+        del expected.find(".//" + T + "milestone").attrib["corresp"]
+        self.assertEqual(etree.tostring(changed[path]), etree.tostring(expected))
+        changed.clear()
+        for target in (
+            verse + "@edition-he",
+            verse + "/a",
+            BIBLE + "psalms/121/1-2@edition-he",
+        ):
+            with self.subTest(target=target):
+                originals[Path("other-he/prayer.xml")] = etree.Element(
+                    T + "ref", target=target
+                )
+                with self.assertRaisesRegex(ValueError, "existing verse caller"):
+                    _release_embedded_verse(
+                        originals, changed, binding, source, [verse]
+                    )
+                self.assertFalse(changed)
 
     def test_local_citation_and_intrinsic_note_have_distinct_owners(self):
         documents, spec = self.fixture()

@@ -10,6 +10,7 @@ from copy import deepcopy
 from lxml import etree
 
 from opensiddur.common.subverse import VERSE_PARTS
+from opensiddur.exporter.urn import split_project, split_range
 from opensiddur.importer.scan.selectors import SourceSelectors
 
 from .factoring import (
@@ -657,6 +658,65 @@ def _check_inline_verse_bounds(root, ranges):
             )
 
 
+def _release_embedded_verse(originals, changed, binding, source_path, expected):
+    """Leave an exact quotation in place when the complete chapter takes ownership."""
+    path = _path(binding["path"])
+    verse = binding["verse"]
+    if (
+        path.parent != source_path.parent
+        or path == source_path
+        or path not in originals
+        or verse not in expected
+    ):
+        raise ValueError(
+            "Embedded verse release must stay within the edition and extent"
+        )
+    probe = changed.get(path)
+    if probe is None:
+        probe = deepcopy(originals[path])
+    marker = SourceSelectors(probe).select(binding)
+    if (
+        marker.tag != T + "milestone"
+        or marker.get("unit") != "verse"
+        or marker.get("corresp") != verse
+    ):
+        raise ValueError("Embedded quotation does not own the bound canonical verse")
+    scope = _mapped_events(probe, verse)
+    quote = [
+        node
+        for kind, node, _ in scope
+        if kind == "open"
+        and node.tag == T + "seg"
+        and node.get("type") == "quotation"
+        and node.get("source") == verse
+    ]
+    if len(quote) != 1:
+        raise ValueError("Released verse must be one precisely attributed quotation")
+    quoted_words = _composition_signature(list(_xml_events(quote[0])))[0]
+    if not quoted_words or _composition_signature(scope)[0] != quoted_words:
+        raise ValueError("The embedded verse includes words outside its quotation")
+    work_prefix = verse.split("/", 1)[0] + "/"
+    for other in originals.values():
+        for node in other.iter():
+            for key in ("target", "targetEnd"):
+                # Do not silently switch an already-authored reference to a
+                # distinct literal printing. It needs a reviewed selection.
+                for token in (node.get(key) or "").split():
+                    if not token.startswith(work_prefix):
+                        continue
+                    bare, _ = split_project(token)
+                    bare = bare.split("#", 1)[0]
+                    if any(
+                        endpoint == verse or endpoint.startswith(verse + "/")
+                        for endpoint in (split_range(bare) or (bare,))
+                    ):
+                        raise ValueError(
+                            "Embedded verse release has an existing verse caller"
+                        )
+    del marker.attrib["corresp"]
+    changed[path] = probe
+
+
 def _whole_chapter_row(row, binding, source, ranges, work, project, source_notes):
     """Replace one authored paragraph containing a complete Scripture chapter."""
     root = _one(_body(row), "./tei:div[@corresp=$identity]", identity=binding["root"])
@@ -857,7 +917,14 @@ def factor_scripture_work(documents, specification):
             *expected,
             *(c["target"] for c in chapters),
         }
-        for path, root in originals.items():
+        relinquished = providers[lang].get("release_embedded_verses", [])
+        if relinquished and not inline:
+            raise ValueError(
+                "Embedded verse release requires a complete inline chapter"
+            )
+        for binding in relinquished:
+            _release_embedded_verse(originals, changed, binding, source_path, expected)
+        for path, root in (originals | changed).items():
             if path.parent != source_path.parent or path in {source_path, row_path}:
                 continue
             if any(
