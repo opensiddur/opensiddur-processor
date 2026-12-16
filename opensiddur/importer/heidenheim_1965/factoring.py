@@ -619,6 +619,7 @@ def factor_complete_container(documents, specification):
             or (body[0].get("facs") and body[0].get("facs") != selected.get("facs"))
         ):
             raise ValueError("Complete-container source is not the complete bound work")
+        retained_verses = {}
         for node in selected.iter():
             if node.get("source") and any(
                 v == work or v.startswith(work + "/")
@@ -633,9 +634,34 @@ def factor_complete_container(documents, specification):
                 or value.startswith(work + "/")
                 or value.startswith(context + "/")
             ):
-                raise ValueError("Composition has an unconfigured foreign text scope")
+                quote = node.getparent()
+                if (
+                    node.tag != T + "milestone"
+                    or node.get("unit") != "verse"
+                    or quote.tag != T + "seg"
+                    or quote.get("type") != "quotation"
+                    or quote.get("source") != value
+                    or not any(
+                        sibling.tag == T + "milestone"
+                        and sibling.get("unit") == "verse"
+                        and not sibling.get("corresp")
+                        for sibling in node.itersiblings()
+                    )
+                ):
+                    raise ValueError(
+                        "Composition has an unconfigured foreign text scope"
+                    )
+                _identity(value, namespaces=("bible",))
+                if value in retained_verses:
+                    raise ValueError("Composition contains a duplicate quoted verse")
+                retained_verses[value] = (
+                    quote,
+                    _composition_signature(list(_xml_events(quote))),
+                )
             if value and (value == work or value.startswith(work + "/")):
                 _identity(value)
+        if list(retained_verses) != binding.get("retained_quote_verses", []):
+            raise ValueError("Composition quotation bindings differ from the source")
         units = callers[language]["units"]
         whole_events = list(_xml_events(selected))
         fields = {
@@ -799,6 +825,14 @@ def factor_complete_container(documents, specification):
                 raise ValueError(
                     f"Extraction changes the canonical scope of {identity}"
                 )
+        for verse, (quote, signature) in retained_verses.items():
+            if (
+                not source.xpath(
+                    ".//tei:milestone[@corresp=$verse]", namespaces=NS, verse=verse
+                )
+                or _composition_signature(list(_xml_events(quote))) != signature
+            ):
+                raise ValueError(f"Extraction changes the quoted verse {verse}")
         publication = source.xpath(
             "./tei:teiHeader/tei:fileDesc/tei:publicationStmt/tei:idno[@type='urn']",
             namespaces=NS,

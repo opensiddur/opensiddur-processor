@@ -141,6 +141,35 @@ class CompleteContainerTests(unittest.TestCase):
             "response",
         )
 
+    def test_extraction_preserves_an_explicitly_bound_quoted_verse(self):
+        documents, spec = self.fixture()
+        verse = "urn:x-opensiddur:text:bible:psalms/1/1"
+        source, caller = documents.values()
+        for root in (source, caller):
+            span = root.xpath("//tei:l/tei:seg[j:divineName]", namespaces=NS)[0]
+            span.set("type", "quotation")
+            span.set("source", verse)
+        quoted = source.xpath("//tei:seg[@source]", namespaces=NS)[0]
+        quoted.insert(0, etree.Element(T + "milestone", unit="verse", corresp=verse))
+        quoted.append(etree.Element(T + "milestone", unit="verse"))
+        with self.assertRaisesRegex(ValueError, "quotation bindings"):
+            factor_complete_container(documents.items(), spec)
+        spec["providers"]["he"]["retained_quote_verses"] = [verse]
+        outputs, _ = factor_complete_container(documents.items(), spec)
+        result = {str(path): root for path, root in outputs}
+        self.assertEqual(
+            etree.tostring(
+                result["example-he/complete_example.xml"].xpath(
+                    "//tei:seg[@source=$verse]", namespaces=NS, verse=verse
+                )[0]
+            ),
+            etree.tostring(quoted),
+        )
+        self.assertFalse(result["example-he/rows.xml"].xpath("//*[@source]"))
+        quoted.remove(quoted[-1])
+        with self.assertRaisesRegex(ValueError, "unconfigured foreign text scope"):
+            factor_complete_container(documents.items(), spec)
+
     def test_scope_cannot_hide_words_or_semantics_outside_its_container(self):
         for kind in (
             "outer_tail",
