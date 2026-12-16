@@ -22933,13 +22933,11 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/veteerav", "status": "canonical", "label_en": "amidah — avodah — veteerav", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/ki_shem", "status": "canonical", "label_en": "amidah — ki shem", "parent": "urn:x-opensiddur:text:prayer:amidah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh", "status": "canonical", "label_en": "amidah — musaf rosh chodesh", "parent": "urn:x-opensiddur:text:prayer:amidah"}
-{"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh/bimei", "status": "canonical", "label_en": "amidah — musaf rosh chodesh — bimei", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh/modim", "status": "canonical", "label_en": "amidah — musaf rosh chodesh — modim", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh/modim_derabbanan", "status": "canonical", "label_en": "amidah — musaf rosh chodesh — modim derabbanan", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh/offerings", "status": "canonical", "label_en": "amidah — musaf rosh chodesh — offerings", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_rosh_chodesh"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim", "status": "canonical", "label_en": "amidah — musaf shalosh regalim", "parent": "urn:x-opensiddur:text:prayer:amidah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim/avinu_malkenu", "status": "canonical", "label_en": "amidah — musaf shalosh regalim — avinu malkenu", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim"}
-{"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim/elohai_netzor", "status": "canonical", "label_en": "amidah — musaf shalosh regalim — elohai netzor", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim/melekh_rachaman", "status": "canonical", "label_en": "amidah — musaf shalosh regalim — melekh rachaman", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim/musaf_intro", "status": "canonical", "label_en": "amidah — musaf shalosh regalim — musaf intro", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim/naaseh", "status": "canonical", "label_en": "amidah — musaf shalosh regalim — naaseh", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim"}
@@ -22972,7 +22970,6 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim/umippenei", "status": "canonical", "label_en": "amidah — musaf shalosh regalim — umippenei", "parent": "urn:x-opensiddur:text:prayer:amidah/musaf_shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/qedushah/addir_adirenu", "status": "canonical", "label_en": "amidah — qedushah — addir adirenu", "parent": "urn:x-opensiddur:text:prayer:amidah/qedushah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah", "status": "canonical", "label_en": "amidah — rosh hashanah", "parent": "urn:x-opensiddur:text:prayer:amidah"}
-{"urn": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah/modim_derabbanan", "status": "canonical", "label_en": "amidah — rosh hashanah — modim derabbanan", "parent": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah/vattitten_lanu", "status": "canonical", "label_en": "amidah — rosh hashanah — vattitten lanu", "parent": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah/yaaleh_veyavo", "status": "canonical", "label_en": "amidah — rosh hashanah — yaaleh veyavo", "parent": "urn:x-opensiddur:text:prayer:amidah/rosh_hashanah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shabbat_arvit", "status": "canonical", "label_en": "amidah — shabbat arvit", "parent": "urn:x-opensiddur:text:prayer:amidah"}
@@ -22981,7 +22978,6 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/attah_qadosh", "status": "canonical", "label_en": "amidah — shalosh regalim — attah qadosh", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/elohai", "status": "canonical", "label_en": "amidah — shalosh regalim — elohai", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/ledor", "status": "canonical", "label_en": "amidah — shalosh regalim — ledor", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
-{"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/mimeqomekha", "status": "canonical", "label_en": "amidah — shalosh regalim — mimeqomekha", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/miqra", "status": "canonical", "label_en": "amidah — shalosh regalim — miqra", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/pesach", "status": "canonical", "label_en": "amidah — shalosh regalim — pesach", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim/shalom_rav", "status": "canonical", "label_en": "amidah — shalosh regalim — shalom rav", "parent": "urn:x-opensiddur:text:prayer:amidah/shalosh_regalim"}
@@ -23034,19 +23030,10 @@
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_150_4", "status": "canonical", "label_en": "birkat halevanah — psalms 150 4", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_150_5", "status": "canonical", "label_en": "birkat halevanah — psalms 150 5", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_150_6", "status": "canonical", "label_en": "birkat halevanah — psalms 150 6", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_1", "status": "canonical", "label_en": "birkat halevanah — psalms 67 1", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_2", "status": "canonical", "label_en": "birkat halevanah — psalms 67 2", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_3", "status": "canonical", "label_en": "birkat halevanah — psalms 67 3", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_4", "status": "canonical", "label_en": "birkat halevanah — psalms 67 4", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_5", "status": "canonical", "label_en": "birkat halevanah — psalms 67 5", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_6", "status": "canonical", "label_en": "birkat halevanah — psalms 67 6", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_7", "status": "canonical", "label_en": "birkat halevanah — psalms 67 7", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/psalms_67_8", "status": "canonical", "label_en": "birkat halevanah — psalms 67 8", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/simman_tov", "status": "canonical", "label_en": "birkat halevanah — simman tov", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/tana", "status": "canonical", "label_en": "birkat halevanah — tana", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/tippol", "status": "canonical", "label_en": "birkat halevanah — tippol", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_halevanah/yehi_ratzon", "status": "canonical", "label_en": "birkat halevanah — yehi ratzon", "parent": "urn:x-opensiddur:text:prayer:birkat_halevanah"}
-{"urn": "urn:x-opensiddur:text:prayer:birkat_hamazon/chanukah", "status": "canonical", "label_en": "birkat hamazon — chanukah", "parent": "urn:x-opensiddur:text:prayer:birkat_hamazon"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_hamazon/migdol", "status": "canonical", "label_en": "birkat hamazon — migdol", "parent": "urn:x-opensiddur:text:prayer:birkat_hamazon"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_hamazon/psalms_126_1", "status": "canonical", "label_en": "birkat hamazon — psalms 126 1", "parent": "urn:x-opensiddur:text:prayer:birkat_hamazon"}
 {"urn": "urn:x-opensiddur:text:prayer:birkat_hamazon/psalms_126_2", "status": "canonical", "label_en": "birkat hamazon — psalms 126 2", "parent": "urn:x-opensiddur:text:prayer:birkat_hamazon"}

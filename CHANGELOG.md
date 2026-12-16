@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Default wordings.** A wording condition in `specs/urn_registry/condition.jsonl` may carry
+  `"default": true`; where nothing declares which of a text's alternate wordings to use, the
+  compiler sets that one instead of keeping them all. Birnbaum's reprintings that differ from
+  their home only in spelling, pointing or punctuation (Al ha-nissim, Modim de-rabbanan, Elohai
+  netzor, Mimeqomekha, Psalm 67) are now one text with those readings as wordings, the book's
+  own declared at each place that printed it.
 - **`siddur:` URN rules are checked.** `urn_registry --check` rejects a `siddur:` occasion
   off the closed list in `specs/SIDDUR_URN_SCHEME.md`, a listed service spelled another way
   (`maariv` for `arvit`), and a URN filed in another namespace's registry file. It warns,

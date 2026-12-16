@@ -7,6 +7,7 @@ from .common import AGG, POEM, PRAYER, PROJECT_HE, SIDDUR, feature, pb
 from .conclusion import BIBLE, MINYAN, instruction, text_xml, transclude
 from .milestones import marked
 from .motzaei_data import READINGS
+from .printing_variants import PSALM_67, declared
 from .shabbat_minchah import conditional, kaddish
 from .shacharit_end import editorial_head
 from .tachanun_conditions import holiday
@@ -537,11 +538,17 @@ def units(project, by_name):
             if key == "greetings":
                 moon += instruction(READINGS[str(page + side)]["rubrics"][0])
             moon += pb(page + side, sigil=SIGIL) if idx == 0 else ""
-            moon += (
-                psalm(int(key[5:]), value, lang, LEVANAH + "/" + key, seen)
-                if key.startswith("psalm")
-                else passage(key, value, source, root=LEVANAH)
-            )
+            if key == "psalm67":
+                # The Omer's Psalm 67, as this page prints it (printing_variants).
+                moon += declared(
+                    "levanah_psalm_67",
+                    "printing_levanah_psalm_67",
+                    transclude(PSALM_67),
+                )
+            elif key.startswith("psalm"):
+                moon += psalm(int(key[5:]), value, lang, LEVANAH + "/" + key, seen)
+            else:
+                moon += passage(key, value, source, root=LEVANAH)
     moon += conditional(
         "levanah_kaddish", "When a minyan holds service:", MINYAN, kaddish(mourner=True)
     )
