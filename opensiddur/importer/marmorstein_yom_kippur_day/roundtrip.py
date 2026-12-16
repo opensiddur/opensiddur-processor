@@ -92,6 +92,14 @@ def check_pipeline(args, *, label):
             settings = args.project_directory.parent / "settings" / project
             if settings.exists():
                 shutil.copytree(settings, base / "settings" / project)
+        # Foreign projects are current read-only dependencies for canonical
+        # extent, collision and incoming-reference checks, not generated output.
+        project_directory.mkdir(parents=True, exist_ok=True)
+        for project in args.project_directory.iterdir():
+            if project.is_dir() and project.name not in OWNED_PROJECTS:
+                (project_directory / project.name).symlink_to(
+                    project.resolve(), target_is_directory=True
+                )
         copied_xml = {
             path.relative_to(project_directory)
             for path in project_directory.rglob("*.xml")

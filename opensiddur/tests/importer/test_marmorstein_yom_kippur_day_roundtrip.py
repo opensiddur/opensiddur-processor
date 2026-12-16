@@ -118,6 +118,42 @@ class TestConsolidatedRoundtrip(unittest.TestCase):
             self.assertEqual(roundtrip.check_pipeline(self.args, label="synthetic"), 0)
         self.assertEqual(self.target.read_bytes(), before)
 
+    def test_check_preserves_current_foreign_corpus_without_claiming_ownership(self):
+        foreign = self.base / "foreign"
+        foreign.mkdir()
+        dependency = foreign / "reference.xml"
+        dependency.write_text("<reference>Current canonical dependency</reference>")
+        (self.projects / "reference-project").symlink_to(
+            foreign, target_is_directory=True
+        )
+
+        def replay(argv):
+            staged = Path(argv[argv.index("--project-directory") + 1])
+            linked = staged / "reference-project"
+            self.assertTrue(linked.is_symlink())
+            self.assertEqual(
+                (linked / "reference.xml").read_bytes(), dependency.read_bytes()
+            )
+            return self.replay(argv)
+
+        with (
+            patch(
+                "opensiddur.importer.marmorstein_yom_kippur_day.build.main",
+                side_effect=replay,
+            ),
+            patch.object(
+                roundtrip.roundtrip, "check", wraps=roundtrip.roundtrip.check
+            ) as checker,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(roundtrip.check_pipeline(self.args, label="synthetic"), 0)
+        outputs = checker.call_args.args[0]
+        self.assertEqual([path for path, _ in outputs], [self.target])
+        self.assertEqual(
+            dependency.read_text(),
+            "<reference>Current canonical dependency</reference>",
+        )
+
     def test_changed_committed_words_fail_and_diff_is_read_only(self):
         self.target.write_text(normalized_xml(paragraph("Corrupt words")))
         before = self.target.read_bytes()

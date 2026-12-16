@@ -270,6 +270,20 @@ def main(argv=None):
             repair_reviewed_captions(source, staged.project_directory)
         if not restored_caption_outputs <= generated:
             raise ValueError("Caption restoration changed an ungenerated document")
+        # Complete Bible ownership follows the source/quotation amendments;
+        # their semantic selectors bind current rich source trees first.
+        from .factoring import SCRIPTURE_FACTORS
+
+        with record_generated_xml() as scripture_factors:
+            apply_reviewed_factors(
+                source,
+                staged.project_directory,
+                args.project_directory,
+                manifest=SCRIPTURE_FACTORS,
+            )
+        include_factored_outputs(
+            generated, scripture_factors, ledger["managed_xml"] if ledger else None
+        )
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated

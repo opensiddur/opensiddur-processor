@@ -10,12 +10,16 @@ from opensiddur.importer.heidenheim_1965.factoring import (
     factor_whole_blocks,
     factor_whole_work,
 )
+from opensiddur.importer.heidenheim_1965.scripture_factoring import (
+    factor_scripture_work,
+)
 from opensiddur.importer.scan.authoring import normalized_xml
 from opensiddur.importer.util.validation import validate
 
 from .roundtrip import OWNED_PROJECTS, write_documents
 
 AMENDMENT = Path("encoding/canonical_factors.json")
+SCRIPTURE_FACTORS = Path("encoding/scripture_factors.json")
 
 
 def _owned_path(value, *, allow_index=False):
@@ -41,13 +45,17 @@ def include_factored_outputs(generated, factored, managed):
     generated.update(new)
 
 
-def apply_reviewed_factors(source, project_directory, corpus_directory):
+def apply_reviewed_factors(
+    source, project_directory, corpus_directory, *, manifest=AMENDMENT
+):
     """Apply semantic factoring contracts to freshly generated current witnesses.
 
     Unrelated corpus providers supply collision and incoming-reference checks.
     All operations preflight before the validating writer publishes private output.
     """
-    manifest = Path(source) / AMENDMENT
+    if manifest not in {AMENDMENT, SCRIPTURE_FACTORS}:
+        raise ValueError("Unsupported factoring authoring input")
+    manifest = Path(source) / manifest
     if not manifest.exists():
         return 0
     record = json.loads(manifest.read_text(encoding="utf-8"))
@@ -55,7 +63,9 @@ def apply_reviewed_factors(source, project_directory, corpus_directory):
     if not isinstance(transactions, list) or not transactions:
         raise ValueError("Canonical factoring requires transactions")
     for transaction in transactions:
-        for kind in ("providers", "callers"):
+        for kind in ("providers", "callers", "documentary_callers"):
+            if kind not in transaction:
+                continue
             for binding in transaction[kind].values():
                 _owned_path(binding["path"])
     project_directory, corpus_directory = (
@@ -81,6 +91,7 @@ def apply_reviewed_factors(source, project_directory, corpus_directory):
             "whole-blocks": factor_whole_blocks,
             "marked-spans": factor_marked_spans,
             "whole-work": factor_whole_work,
+            "scripture-work": factor_scripture_work,
         }
         contract = transaction.get("contract", "whole-blocks")
         if contract not in contracts:
@@ -89,7 +100,9 @@ def apply_reviewed_factors(source, project_directory, corpus_directory):
         for path, root in outputs:
             # Bind the actual validating writer's serialized image, including
             # shared milestone, Unicode and divine-name normalization.
-            root = etree.fromstring(normalized_xml(root).encode("utf-8"))
+            root = etree.fromstring(
+                normalized_xml(root, project=path.parent.name).encode("utf-8")
+            )
             documents[path] = changed[path] = root
     write_documents(
         [(project_directory / path, root) for path, root in sorted(changed.items())],

@@ -1295,3 +1295,11 @@ Do not repair reflow with page-specific breaks or by changing source words.
   beside an atomic button alone may not prevent a browser break. Preserve native
   keyboard activation and focus, configured mark typography, conditional hiding
   without extra spaces, and print visibility in regression checks.
+- A private regeneration check needs the same current foreign projects as the
+  normal build. Keep canonical extent references and incoming-reference checks
+  available without claiming those dependencies as generated output. Test a
+  dependency project that is itself a symbolic link outside the corpus directory.
+- A bounded range includes the opening marker's tail and every selected child's
+  tail before its terminator. The last selected child's tail can contain verse
+  words; do not discard it as formatting when comparing a canonical provider
+  with its documentary occurrence. Reject unmatched words before publishing.

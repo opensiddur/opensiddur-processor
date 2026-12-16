@@ -1,0 +1,289 @@
+"""Complete Scripture ownership, independent of source paragraph/page layout."""
+
+import unittest
+from copy import deepcopy
+
+from lxml import etree
+
+from opensiddur.importer.heidenheim_1965.scripture_factoring import (
+    BIBLE,
+    NS,
+    SID,
+    T,
+    factor_scripture_work,
+)
+
+
+class ScriptureFactoringTests(unittest.TestCase):
+    def fixture(self):
+        book = BIBLE + "jonah"
+        old, rows = SID + "test/reading", SID + "test/rows"
+        verses = [book + "/1/1", book + "/1/2"]
+
+        def document(body, identity):
+            return etree.fromstring(
+                f'<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" '
+                f'xmlns:j="http://jewishliturgy.org/ns/jlptei/2" xml:lang="he">'
+                f"<tei:teiHeader><tei:fileDesc><tei:publicationStmt>"
+                f'<tei:idno type="urn">{identity}@edition-he</tei:idno>'
+                f"</tei:publicationStmt></tei:fileDesc></tei:teiHeader>"
+                f"<tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>"
+            )
+
+        source_parts, row_parts = [], []
+        for i, verse in enumerate(verses, 1):
+            words = f'<tei:pb facs="scan{i}"/><tei:seg>Word{i} <j:divineName>Name</j:divineName>.</tei:seg>'
+            source_parts.append(
+                f'<tei:milestone unit="prayer-part" corresp="{old}/part_{i}"/>'
+                f'<tei:milestone unit="chapter" corresp="{old}/chapter_{i}"/>'
+                f'<tei:milestone unit="verse" corresp="{verse}"/>{words}'
+                '<tei:milestone unit="verse"/><tei:milestone unit="chapter"/> '
+            )
+            row_parts.append(
+                f'<tei:div corresp="{rows}/row_{i}"><tei:p>'
+                f'<tei:milestone unit="chapter" corresp="{rows}/chapter_{i}" source="{book}/1"/>'
+                f'<tei:milestone unit="verse" corresp="{rows}/verse_{i}"/>'
+                f'<tei:seg source="{verse}" type="quotation">{words}</tei:seg>'
+                '<tei:milestone unit="verse"/><tei:milestone unit="chapter"/>'
+                "</tei:p></tei:div>"
+            )
+        source = document(
+            f'<tei:div corresp="{old}"><tei:p>{"".join(source_parts)}</tei:p></tei:div>',
+            old,
+        )
+        row = document(
+            f'<tei:div corresp="{rows}">{"".join(row_parts)}</tei:div>', rows
+        )
+        reference = document(
+            f'<tei:div corresp="{book}">'
+            + "".join(
+                f'<tei:milestone unit="verse" corresp="{verse}"/>' for verse in verses
+            )
+            + "</tei:div>",
+            book,
+        )
+        documents = {
+            "edition-he/reading.xml": source,
+            "edition-he/rows.xml": row,
+            "reference-he/jonah.xml": reference,
+        }
+        specification = {
+            "work": book,
+            "extent": {
+                "kind": "book",
+                "reference_path": "reference-he/jonah.xml",
+                "chapters": [{"target": book + "/1", "verses": verses}],
+            },
+            "providers": {"he": {"path": "edition-he/jonah.xml"}},
+            "callers": {
+                "he": {
+                    "path": "edition-he/reading.xml",
+                    "root": old,
+                    "retire_subordinate_aliases": True,
+                    "notes": [],
+                }
+            },
+            "documentary_callers": {
+                "he": {
+                    "path": "edition-he/rows.xml",
+                    "root": rows,
+                    "verses": [
+                        {"identity": rows + f"/row_{i}", "target": verse}
+                        for i, verse in enumerate(verses, 1)
+                    ],
+                    "notes": [],
+                }
+            },
+        }
+        return documents, specification
+
+    def test_complete_book_keeps_continuous_paragraph_and_shared_rows(self):
+        documents, spec = self.fixture()
+        before = {p: etree.tostring(r) for p, r in documents.items()}
+        outputs, receipt = factor_scripture_work(documents.items(), spec)
+        result = {str(p): r for p, r in outputs}
+        provider = result["edition-he/jonah.xml"]
+        self.assertEqual(len(provider.xpath("//tei:body//tei:p", namespaces=NS)), 1)
+        self.assertEqual(
+            provider.xpath("//tei:milestone[@unit='chapter']/@corresp", namespaces=NS),
+            [BIBLE + "jonah/1"],
+        )
+        self.assertEqual(len(provider.xpath("//tei:pb", namespaces=NS)), 2)
+        self.assertEqual(
+            len(result["edition-he/rows.xml"].xpath("//j:transclude", namespaces=NS)), 2
+        )
+        self.assertEqual(receipt["witnesses"][0]["verses"], 2)
+        self.assertEqual(before, {p: etree.tostring(r) for p, r in documents.items()})
+
+    def test_mismatched_words_points_pages_or_names_fail_without_mutation(self):
+        for kind in ("word", "page", "name"):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                row = documents["edition-he/rows.xml"]
+                if kind == "word":
+                    row.find(".//" + T + "seg").text = "Other"
+                elif kind == "page":
+                    row.find(".//" + T + "pb").set("facs", "wrong")
+                else:
+                    row.xpath("//j:divineName", namespaces=NS)[0].tag = T + "seg"
+                before = {p: etree.tostring(r) for p, r in documents.items()}
+                with self.assertRaises(ValueError):
+                    factor_scripture_work(documents.items(), spec)
+                self.assertEqual(
+                    before, {p: etree.tostring(r) for p, r in documents.items()}
+                )
+
+    def test_incoming_retired_reference_and_incomplete_extent_fail(self):
+        for kind in ("incoming", "extent", "collision"):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                if kind == "incoming":
+                    documents["reference-he/jonah.xml"].set(
+                        "source", SID + "test/reading/part_1@edition-he"
+                    )
+                elif kind == "extent":
+                    spec["extent"]["chapters"][0]["verses"].pop()
+                else:
+                    documents["edition-he/jonah.xml"] = deepcopy(
+                        documents["edition-he/reading.xml"]
+                    )
+                with self.assertRaises(ValueError):
+                    factor_scripture_work(documents.items(), spec)
+
+    def test_new_filename_does_not_allow_a_competing_same_edition_provider(self):
+        documents, spec = self.fixture()
+        competitor = deepcopy(documents["reference-he/jonah.xml"])
+        documents["edition-he/competing.xml"] = competitor
+        with self.assertRaisesRegex(ValueError, "already has an edition provider"):
+            factor_scripture_work(documents.items(), spec)
+
+    def test_local_citation_and_intrinsic_note_have_distinct_owners(self):
+        documents, spec = self.fixture()
+        source, row = (
+            documents["edition-he/" + name + ".xml"] for name in ("reading", "rows")
+        )
+        xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+        for root, prefix, kind in (
+            (source, "", "callers"),
+            (row, "row_", "documentary_callers"),
+        ):
+            first_block = root.find(".//" + T + "p")
+            citation = etree.Element(T + "anchor", {xml_id: prefix + "citation"})
+            first_block.insert(0, citation)
+            inner = root.xpath("//j:divineName", namespaces=NS)[0]
+            anchor = etree.Element(T + "anchor", {xml_id: prefix + "intrinsic"})
+            inner.addnext(anchor)
+            # Preserve the note position inside the exact verse/quotation payload.
+            notes = etree.SubElement(root, T + "standOff", type="notes")
+            for name, note_type, wording in (
+                ("citation", "citation", "Book title"),
+                ("intrinsic", "commentary", "Printed spelling"),
+            ):
+                note = etree.SubElement(
+                    notes, T + "note", type=note_type, target="#" + prefix + name
+                )
+                note.text = wording
+                binding = {
+                    "xpath": f"/tei:TEI/tei:standOff/tei:note[@target='{note.get('target')}']",
+                    "target": note.get("target"),
+                    "owner": "caller"
+                    if name == "citation"
+                    else ("provider" if kind == "callers" else "duplicate"),
+                }
+                if binding["owner"] == "duplicate":
+                    binding["provider_target"] = "#intrinsic"
+                spec[kind]["he"]["notes"].append(binding)
+        instruction = etree.SubElement(
+            row.find(".//" + T + "body").find(T + "div"), T + "note", type="instruction"
+        )
+        instruction.text = "Stop here"
+        outputs, _ = factor_scripture_work(documents.items(), spec)
+        result = {str(p): r for p, r in outputs}
+        provider = result["edition-he/jonah.xml"]
+        self.assertEqual(
+            provider.xpath("//tei:standOff/tei:note/text()", namespaces=NS),
+            ["Printed spelling"],
+        )
+        self.assertEqual(
+            result["edition-he/reading.xml"].xpath(
+                "//j:transclude/@xml:id", namespaces=NS
+            ),
+            ["citation"],
+        )
+        self.assertEqual(
+            result["edition-he/rows.xml"].xpath(
+                "//tei:note[@type='instruction']/text()", namespaces=NS
+            ),
+            ["Stop here"],
+        )
+        self.assertEqual(
+            result["edition-he/rows.xml"].xpath(
+                "//tei:standOff/tei:note/text()", namespaces=NS
+            ),
+            ["Book title"],
+        )
+
+    def test_unknown_notes_and_words_outside_verses_fail(self):
+        for kind in ("note", "word"):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                source = documents["edition-he/reading.xml"]
+                if kind == "note":
+                    notes = etree.SubElement(source, T + "standOff", type="notes")
+                    etree.SubElement(
+                        notes, T + "note", target="#unbound"
+                    ).text = "Unaccounted"
+                else:
+                    source.find(".//" + T + "p").text = "Unaccounted words"
+                with self.assertRaises(ValueError):
+                    factor_scripture_work(documents.items(), spec)
+
+    def test_wordless_foreign_content_and_empty_verses_are_not_complete_scripture(self):
+        for kind in ("call", "scope", "empty"):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                source = documents["edition-he/reading.xml"]
+                body = source.find(".//" + T + "body").find(T + "div")
+                if kind == "call":
+                    etree.SubElement(
+                        body,
+                        "{http://jewishliturgy.org/ns/jlptei/2}transclude",
+                        target="urn:x-opensiddur:text:prayer:unrelated",
+                    )
+                elif kind == "scope":
+                    etree.SubElement(
+                        body,
+                        T + "milestone",
+                        unit="prayer-part",
+                        corresp="urn:x-opensiddur:text:prayer:unrelated",
+                    )
+                else:
+                    for segment in source.xpath("//tei:seg", namespaces=NS):
+                        segment.clear()
+                with self.assertRaises(ValueError):
+                    factor_scripture_work(documents.items(), spec)
+
+    def test_row_words_outside_mapped_verses_and_foreign_publication_fail(self):
+        for kind in ("words", "publication"):
+            with self.subTest(kind=kind):
+                documents, spec = self.fixture()
+                row = documents["edition-he/rows.xml"]
+                if kind == "words":
+                    etree.SubElement(
+                        row.find(".//" + T + "body"), T + "p"
+                    ).text = "Unowned prayer words"
+                else:
+                    row.find(".//" + T + "idno").text = SID + "foreign@foreign-edition"
+                with self.assertRaises(ValueError):
+                    factor_scripture_work(documents.items(), spec)
+
+    def test_words_in_the_final_payload_tail_are_part_of_the_verse(self):
+        documents, spec = self.fixture()
+        source = documents["edition-he/reading.xml"]
+        source.find(".//" + T + "seg").tail = " More verse words"
+        with self.assertRaisesRegex(ValueError, "differs in words"):
+            factor_scripture_work(documents.items(), spec)
+
+
+if __name__ == "__main__":
+    unittest.main()
