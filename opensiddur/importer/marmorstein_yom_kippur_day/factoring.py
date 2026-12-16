@@ -80,6 +80,11 @@ def apply_reviewed_factors(
                 raise ValueError("Scripture printings require bound edition witnesses")
             for binding in witnesses.values():
                 _owned_path(binding["provider"])
+                if transaction.get("shape") == "paired_groups":
+                    _owned_path(binding["source"])
+                    if alternate := binding.get("default_reading"):
+                        _owned_path(alternate["source"])
+                    continue
                 keys = (
                     ("primary", "alternate")
                     if transaction["extent"]["kind"] == "scalar_verse"

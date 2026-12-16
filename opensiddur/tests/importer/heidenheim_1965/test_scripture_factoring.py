@@ -21,6 +21,7 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     factor_scripture_printings,
     factor_scripture_work,
 )
+from opensiddur.importer.scan.selectors import SourceSelectors
 
 
 class ScriptureFactoringTests(unittest.TestCase):
@@ -96,6 +97,130 @@ class ScriptureFactoringTests(unittest.TestCase):
                 rejected["extent"]["excerpt"] = ordered
                 with self.assertRaisesRegex(ValueError, "proper consecutive"):
                     _excerpt_extent({path: reference}, rejected)
+
+    def test_paired_excerpt_does_not_promote_reprise_or_unbound_layout(self):
+        chapter = BIBLE + "psalms/24"
+        verses = [chapter + f"/{i}" for i in range(1, 5)]
+        exact = verses[:3]
+        old = SID + "test/song"
+        names = [old + "/opening", exact[1], exact[2], old + "/reprise"]
+        words = ["First verse.", "Second verse.", "Third verse.", "Third verse."]
+        refs = "".join(f'<milestone unit="verse" corresp="{urn}"/>' for urn in verses)
+        documents = {
+            "canonical-he/psalms.xml": etree.fromstring(
+                f'<TEI xmlns="{T[1:-1]}"><div corresp="{BIBLE}psalms">{refs}</div></TEI>'
+            )
+        }
+        spec = {
+            "contract": "scripture-printings",
+            "shape": "paired_groups",
+            "work": chapter,
+            "extent": {
+                "kind": "excerpt",
+                "reference_path": "canonical-he/psalms.xml",
+                "chapters": [{"target": chapter, "verses": verses}],
+                "excerpt": exact,
+            },
+            "printing_flags": {
+                "primary": chapter.replace(":text:", ":condition:") + "/primary",
+                "alternate": chapter.replace(":text:", ":condition:") + "/alternate",
+            },
+            "default_printing": "primary",
+            "conditional_verse": exact[2],
+            "groups": [
+                {"first": exact[0], "last": exact[0]},
+                {"first": exact[1], "last": exact[2]},
+            ],
+            "witnesses": {},
+        }
+        for language in ("he", "en"):
+            owner = f"edition-{language}"
+            stanza = "".join(
+                f'<tei:milestone unit="verse" corresp="{name}"/>{text} '
+                for name, text in zip(names, words, strict=True)
+            )
+            root = etree.fromstring(
+                f'<tei:TEI xmlns:tei="{T[1:-1]}" xml:lang="{language}">'
+                f'<tei:teiHeader><tei:fileDesc><tei:publicationStmt><tei:idno type="urn">{old}@{owner}</tei:idno>'
+                f'</tei:publicationStmt></tei:fileDesc></tei:teiHeader><tei:text><tei:body><tei:div corresp="{old}"><tei:p>'
+                f'<tei:milestone unit="chapter" corresp="{old}/chapter" source="{chapter}"/>'
+                f'{stanza}<tei:milestone unit="verse"/><tei:milestone unit="chapter"/>'
+                "</tei:p></tei:div></tei:body></tei:text></tei:TEI>"
+            )
+            source = f"{owner}/song.xml"
+            documents[source] = root
+            si = SourceSelectors(root)
+
+            def binding(node, si=si):
+                return {
+                    "xpath": si.path_for(node),
+                    "tag": etree.QName(node).localname,
+                    **dict(node.attrib),
+                }
+
+            paragraph = root.find(".//" + T + "p")
+            ranges = [
+                {
+                    "start": binding(paragraph[i + 1]),
+                    "terminator": binding(paragraph[i + 2]),
+                    "include_final_tail": True,
+                    "text": word,
+                    "pages": [],
+                    "attributions": [],
+                    "target": target,
+                }
+                for i, (word, target) in enumerate(
+                    zip(words, [*exact, exact[-1]], strict=True)
+                )
+            ]
+            spec["witnesses"][language] = {
+                "source": source,
+                "provider": f"{owner}/excerpt.xml",
+                "root": binding(paragraph.getparent()),
+                "publication": binding(root.find(".//" + T + "idno")),
+                "printed_container": binding(paragraph),
+                "local_chapter": binding(paragraph[0]),
+                "structural_markers": [binding(paragraph[-1])],
+                "format": {"provider": "single_p", "caller": "single_p"},
+                "source_verses": ranges[:3],
+                "closing_repeat": ranges[-1],
+                "preserved_notes": [],
+                "caller_retained_aliases": [names[0], names[-1]],
+            }
+        outputs, _ = factor_scripture_printings(documents.items(), spec)
+        result = {str(path): value for path, value in outputs}
+        for lang in ("he", "en"):
+            provider = result[f"edition-{lang}/excerpt.xml"]
+            self.assertEqual(
+                provider.xpath("//tei:milestone/@corresp", namespaces=NS), exact
+            )
+            caller = result[f"edition-{lang}/song.xml"]
+            calls = caller.xpath("//j:transclude", namespaces=NS)
+            self.assertEqual(
+                [n.get("target") for n in calls],
+                [v + f"@edition-{lang}" for v in exact[:2]],
+            )
+            self.assertEqual(calls[-1].get("targetEnd"), exact[-1] + f"@edition-{lang}")
+            self.assertIsNotNone(
+                caller.find(f".//{T}milestone[@corresp='{names[-1]}']")
+            )
+        english = documents["edition-en/song.xml"].find(".//" + T + "p")
+        blank = etree.Element(T + "lb")
+        english.insert(0, blank)
+        with self.assertRaisesRegex(ValueError, "unbound body markup"):
+            factor_scripture_printings(documents.items(), spec)
+        english.remove(blank)
+        bad = deepcopy(spec)
+        reprise = bad["witnesses"]["en"]["closing_repeat"]["start"]
+        node = SourceSelectors(documents["edition-en/song.xml"]).select(reprise)
+        node.set("corresp", verses[-1])
+        reprise["corresp"] = verses[-1]
+        bad["witnesses"]["en"]["caller_retained_aliases"][-1] = verses[-1]
+        bad["witnesses"]["en"]["source_verses"][-1]["terminator"]["corresp"] = verses[
+            -1
+        ]
+        with self.assertRaisesRegex(ValueError, "legacy occurrence identity"):
+            factor_scripture_printings(documents.items(), bad)
 
     def test_half_verse_row_reuses_exact_extent_and_refuses_word_drift(self):
         work = BIBLE + "song_of_songs/8/5/a"

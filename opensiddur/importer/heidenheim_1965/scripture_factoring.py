@@ -10,6 +10,7 @@ from copy import deepcopy
 from lxml import etree
 
 from opensiddur.common.subverse import VERSE_PARTS
+from opensiddur.exporter.refdb import find_end_of_mapping, milestone_terminates
 from opensiddur.exporter.urn import split_project, split_range
 from opensiddur.importer.scan.authoring import feature_structures
 from opensiddur.importer.scan.selectors import SourceSelectors
@@ -1337,6 +1338,331 @@ def _excerpt_extent(originals, specification):
     return excerpt
 
 
+def _reviewed_scripture_node(selectors, binding):
+    node = selectors.select(binding)
+    if node.tag != T + binding["tag"] or any(
+        node.get(key) != value
+        for key, value in binding.items()
+        if key not in {"xpath", "tag", "literal", "references"}
+    ):
+        raise ValueError("Reviewed Scripture source attributes differ")
+    return node
+
+
+def _reviewed_scripture_range(root, selectors, binding, *, envelope=None):
+    """Verify source words and page and attribution events before moving them."""
+    start, stop = (
+        _reviewed_scripture_node(selectors, binding[key])
+        for key in ("start", "terminator")
+    )
+    actual_stop = next(
+        (
+            node
+            for node in start.xpath("following::tei:milestone", namespaces=NS)
+            if milestone_terminates(start, node)
+        ),
+        None,
+    )
+    last_path, include_tail = find_end_of_mapping(start)
+    if envelope is None:
+        events = _mapped_events(root, start.get("corresp"))
+    else:
+        # The default is an actual quotation. Take only the closed payload
+        # proven inside this exact source span, leaving the quotation in place.
+        if start.getparent() is not envelope or stop.getparent() is not envelope:
+            raise ValueError("Reviewed Scripture quotation is not a bounded span")
+        last_node = _one(root, last_path)
+        stream = list(_xml_events(envelope))
+        i = stream.index(("open", start, None))
+        j = stream.index(("close", last_node, None)) + 1
+        if include_tail and j < len(stream) and stream[j][:2] == ("tail", last_node):
+            j += 1
+        events = stream[i:j]
+    if (
+        start.get("unit") != "verse"
+        or actual_stop is not stop
+        or include_tail != binding["include_final_tail"]
+        or not events
+    ):
+        raise ValueError("Reviewed Scripture verse no longer has the bound extent")
+    for key, predicate in (
+        ("pages", lambda n: n.tag == T + "pb"),
+        ("attributions", lambda n: n.get("source") is not None),
+    ):
+        reported = [_reviewed_scripture_node(selectors, item) for item in binding[key]]
+        found = [n for kind, n, _ in events if kind == "open" and predicate(n)]
+        if reported != found:
+            raise ValueError("Reviewed Scripture range has different provenance")
+    words = " ".join("".join(value for _, _, value in events if value).split())
+    if not words or words != binding["text"]:
+        raise ValueError("Reviewed Scripture range has different words")
+    return start, stop, events
+
+
+def _paired_scripture_excerpt(originals, binding, work, expected, flags, spec):
+    """Keep the same inclusion boundaries in both translations of an excerpt."""
+    source_path, destination = (_path(binding[k]) for k in ("source", "provider"))
+    if source_path.parent != destination.parent or destination in originals:
+        raise ValueError("Paired excerpt requires a new same-edition provider")
+    source = deepcopy(originals[source_path])
+    selectors = SourceSelectors(source)
+    root, container, chapter, publication = (
+        _reviewed_scripture_node(selectors, binding[k])
+        for k in ("root", "printed_container", "local_chapter", "publication")
+    )
+    project = source_path.parent.name
+    old = root.get("corresp", "")
+    lined = container.tag == T + "lg"
+    fmt = (
+        {"provider": "flat_l_under_div", "caller": "single_lg"}
+        if lined
+        else {"provider": "single_p", "caller": "single_p"}
+    )
+    if (
+        not old.startswith(SID)
+        or publication.text != old + "@" + project
+        or root is not _one(_body(source), "./tei:div")
+        or container.getparent() is not root
+        or container.tag not in {T + "lg", T + "p"}
+        or binding["format"] != fmt
+        or chapter.get("source") != work
+    ):
+        raise ValueError("Paired Scripture excerpt differs from its printed container")
+    records = binding["source_verses"]
+    if [r["target"] for r in records] != expected:
+        raise ValueError("Paired Scripture excerpt must cover its complete subset")
+    readings = [_reviewed_scripture_range(source, selectors, r) for r in records]
+    starts = [start for start, _, _ in readings]
+    reprise = _reviewed_scripture_range(source, selectors, binding["closing_repeat"])
+    repeat = reprise[0]
+    start_blocks = {start.getparent() for start in [*starts, repeat]}
+    furniture = [
+        _reviewed_scripture_node(selectors, record)
+        for record in binding["structural_markers"]
+    ]
+    if any(
+        not (
+            node.tag == T + "pb"
+            and set(node.attrib) == {"ed", "facs", "n"}
+            or node.tag == T + "milestone"
+            and dict(node.attrib) == {"unit": "chapter"}
+        )
+        or len(node)
+        or (node.text or "").strip()
+        for node in furniture
+    ) or any(block.attrib for block in start_blocks):
+        raise ValueError("Paired Scripture excerpt has unbound structural markup")
+    structural = {
+        _body(source),
+        root,
+        container,
+        chapter,
+        reprise[1],
+        *start_blocks,
+        *furniture,
+    }
+    attested = {
+        node
+        for _, _, events in [*readings, reprise]
+        for kind, node, _ in events
+        if kind == "open"
+    }
+    if set(_body(source).iter()) != structural | attested:
+        raise ValueError("Paired Scripture excerpt has unbound body markup")
+    if container.xpath(".//tei:milestone[@unit='verse'][@corresp]", namespaces=NS) != [
+        *starts,
+        repeat,
+    ]:
+        raise ValueError("Paired Scripture excerpt has an unexpected verse or reprise")
+    assigned = [
+        (kind, node)
+        for _, _, events in [*readings, reprise]
+        for kind, node, value in events
+        if value and value.strip()
+    ]
+    if assigned != [
+        (kind, node)
+        for kind, node, value in _xml_events(_body(source))
+        if value and value.strip()
+    ] or _body(source).xpath(".//*[@xml:id]|.//tei:anchor", namespaces=NS):
+        raise ValueError("Paired Scripture excerpt has unbound words or local anchors")
+    aliases = {
+        r["target"]: n.get("corresp")
+        for r, n in zip(records, starts, strict=True)
+        if n.get("corresp") != r["target"]
+    }
+    if (
+        any(not value.startswith(old + "/") for value in aliases.values())
+        or not repeat.get("corresp", "").startswith(old + "/")
+        or [*aliases.values(), repeat.get("corresp")]
+        != binding["caller_retained_aliases"]
+        or binding["closing_repeat"]["target"] != expected[-1]
+    ):
+        raise ValueError(
+            "Paired Scripture excerpt changes a legacy occurrence identity"
+        )
+    notes = []
+    for notespec in binding["preserved_notes"]:
+        note = _reviewed_scripture_node(selectors, notespec)
+        notes.append(note)
+        refs = [_reviewed_scripture_node(selectors, r) for r in notespec["references"]]
+        if " ".join("".join(note.itertext()).split()) != notespec[
+            "literal"
+        ] or refs != list(note.iter(T + "ref")):
+            raise ValueError("Paired Scripture citation differs from the printed note")
+    stands = source.findall(T + "standOff")
+    if any(
+        dict(group.attrib) != {"type": "notes"}
+        or not len(group)
+        or (group.text or "").strip()
+        or (group.tail or "").strip()
+        for group in stands
+    ) or notes != [note for stand in stands for note in stand]:
+        raise ValueError("Paired Scripture source has an unbound note")
+    excerpt = work + "/" + _bible(expected[0])[-1] + "-" + _bible(expected[-1])[-1]
+    provider = deepcopy(source)
+    pp = SourceSelectors(provider)
+    body = _reviewed_scripture_node(pp, binding["root"])
+    view = _reviewed_scripture_node(pp, binding["printed_container"])
+    provider_starts = [_reviewed_scripture_node(pp, r["start"]) for r in records]
+    provider_repeat = _reviewed_scripture_node(pp, binding["closing_repeat"]["start"])
+    _publication(provider, old + "@" + project, excerpt + "@" + project)
+    body.attrib.pop("corresp")
+    for annotation in list(provider.findall(T + "standOff")):
+        provider.remove(annotation)
+    _drop(_reviewed_scripture_node(pp, binding["local_chapter"]))
+    for item, marker in zip(records, provider_starts, strict=True):
+        marker.set("corresp", item["target"])
+        for target in item["attributions"]:
+            envelope = _reviewed_scripture_node(pp, target)
+            if envelope.tag != T + "seg" or envelope.get("source") != item["target"]:
+                raise ValueError("Paired Scripture excerpt has unowned attribution")
+            del envelope.attrib["source"]
+    terminal = etree.Element(T + "milestone", unit="verse")
+    if lined:
+        if list(view) != [n.getparent() for n in [*provider_starts, provider_repeat]]:
+            raise ValueError("Paired Scripture lines have an unowned block")
+        view.remove(provider_repeat.getparent())
+        at = body.index(view)
+        body[at : at + 1] = [*view, terminal]
+    else:
+        if provider_repeat.getparent() is not view or any(
+            n.getparent() is not view for n in provider_starts
+        ):
+            raise ValueError("Paired Scripture paragraph has an unowned block")
+        view[view.index(provider_repeat) :] = [terminal]
+    changed = {source_path: source, destination: provider}
+    alternate = binding.get("default_reading")
+    qualified = spec["conditional_verse"]
+    if alternate:
+        if {"first": qualified, "last": qualified} not in spec["groups"]:
+            raise ValueError(
+                "Paired Scripture printing choice requires its exact scalar call"
+            )
+        quote_path = _path(alternate["source"])
+        if (
+            quote_path.parent != source_path.parent
+            or quote_path in changed
+            or not lined
+            or qualified != expected[-1]
+        ):
+            raise ValueError(
+                "Paired Scripture option needs the exact final-verse default"
+            )
+        quote = deepcopy(originals[quote_path])
+        qs = SourceSelectors(quote)
+        span = _reviewed_scripture_node(qs, alternate["quotation"])
+        op, cl, _ = _reviewed_scripture_range(
+            quote, qs, alternate["selection"], envelope=span
+        )
+        if (
+            op.getparent() is not span
+            or cl.getparent() is not span
+            or span.get("source") != qualified
+            or op.get("corresp") != qualified
+            or alternate["operation"] != "release_only_canonical_corresp"
+        ):
+            raise ValueError("Paired Scripture default has changed its exact quotation")
+        payload = list(span)[span.index(op) + 1 : span.index(cl)]
+        mark = provider_starts[-1]
+        closer = etree.SubElement(mark.getparent(), T + "milestone", unit="verse")
+        _scripture_printing_choice(
+            (mark, closer, list(mark.itersiblings())[:-1]),
+            (op, cl, payload),
+            {"primary": flags["alternate"], "alternate": flags["primary"]},
+        )
+        mark.getparent().remove(closer)
+        del op.attrib["corresp"]
+        changed[quote_path] = quote
+    if lined:
+        for part in starts:
+            container.remove(part.getparent())
+        container.insert(0, chapter)
+        before = repeat.getparent()
+    else:
+        suffix = list(container)[container.index(repeat) :]
+        container.text = None
+        container[:] = [chapter, *suffix]
+        before = repeat
+    groups = spec["groups"]
+    covered, exposed = [], set()
+    for group in groups:
+        first, last = group["first"], group["last"]
+        if first not in expected or last not in expected:
+            raise ValueError("Paired Scripture group lies outside the excerpt")
+        group_extent = expected[expected.index(first) : expected.index(last) + 1]
+        legacy = aliases.get(first)
+        if (
+            not group_extent
+            or set(group_extent) & aliases.keys() != ({first} if legacy else set())
+            or (legacy and first != last)
+        ):
+            raise ValueError("Paired Scripture grouping would widen a legacy scalar")
+        covered.extend(group_extent)
+        call = etree.Element(
+            JT + "transclude", type="external", target=first + "@" + project
+        )
+        if first != last:
+            call.set("targetEnd", last + "@" + project)
+        if legacy:
+            before.addprevious(
+                etree.Element(T + "milestone", unit="prayer-part", corresp=legacy)
+            )
+            exposed.add(first)
+        before.addprevious(call)
+        if alternate and first == qualified:
+            _select_scripture_printing(
+                call, flags, alternate=True, identifier=alternate["declaration_id"]
+            )
+        if not lined:
+            call.tail = " "
+        if legacy:
+            before.addprevious(etree.Element(T + "milestone", unit="prayer-part"))
+    if covered != expected or exposed != set(aliases):
+        raise ValueError(
+            "Paired Scripture groups do not exhaust their attested verses in order"
+        )
+    if [
+        n.get("corresp")
+        for n in body.iter()
+        if n.get("corresp", "").startswith("urn:x-opensiddur:text:")
+    ] != expected:
+        raise ValueError(
+            "Paired Scripture provider claims material beyond its exact verses"
+        )
+    for path, other in (originals | changed).items():
+        if (
+            path.parent == source_path.parent
+            and path != destination
+            and any(
+                set(expected).intersection(n.get("corresp", "").split())
+                for n in other.iter()
+            )
+        ):
+            raise ValueError("Paired Scripture excerpt has a competing verse provider")
+    return changed, set()
+
+
 def _excerpt_payloads(root, expected, work):
     """Bind a printing's exact verse payload, without its quotation envelope."""
     ranges, provenance = [], set()
@@ -1886,13 +2212,26 @@ def factor_scripture_printings(documents, specification):
             "Complete Scripture printings require two chapter-local variants"
         )
     changed, retired, receipts = {}, set(), []
+    if specification.get("shape") == "paired_groups" and (
+        not excerpt
+        or len(specification["witnesses"]) != 2
+        or specification.get("default_printing") != "primary"
+    ):
+        raise ValueError(
+            "Paired Scripture excerpt requires two complete witnesses and an explicit default"
+        )
     for language, binding in specification["witnesses"].items():
         if excerpt or scalar or binding.get("shape") == "continuous":
             handler = {
                 "excerpt": _excerpt_scripture_printing,
                 "scalar_verse": _scalar_scripture_printing,
             }.get(kind, _continuous_scripture_alternative)
-            outputs, aliases = handler(originals, binding, work, expected, flags)
+            if excerpt and specification.get("shape") == "paired_groups":
+                outputs, aliases = _paired_scripture_excerpt(
+                    originals, binding, work, expected, flags, specification
+                )
+            else:
+                outputs, aliases = handler(originals, binding, work, expected, flags)
             if outputs.keys() & changed.keys() or any(
                 root.get(X + "lang") != language for root in outputs.values()
             ):

@@ -1216,6 +1216,12 @@ Do not repair reflow with page-specific breaks or by changing source words.
   in another edition is no reason to suppress this edition's correspondence for
   a newly complete work. Expose the existing identity once; distinguish a complete
   prayer from an opening stanza, and an exact biblical half from a whole verse.
+- A Scripture excerpt must not claim an unprinted chapter or map a printed
+  reprise as a different verse. When both documentary witnesses reuse the excerpt
+  in groups, align the groups by their actual canonical verse extents. Preserve
+  any live local selectors and citations, and keep a distinct printed reprise
+  in its service occurrence. Verify the previously preferred bare verse reading
+  if introducing an occurrence-specific variant.
 - Preserve logical paragraphs through scan-page boundaries. A physical reading
   block is not automatically a paragraph: check continuations that split a phrase
   and visible paragraph gaps within a single block. Keep reference and performance
