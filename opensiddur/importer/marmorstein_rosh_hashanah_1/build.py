@@ -23,12 +23,20 @@ from opensiddur.importer.heidenheim_1965.canonical_printings import (
 )
 from opensiddur.importer.heidenheim_1965.header import source_bibl
 from opensiddur.importer.heidenheim_1965.realizations import (
+    overlays,
     prepare_documents,
+    same_words,
     validate_generated,
     validate_occurrences,
 )
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
+    ROLE_PREFIX,
+    in_place_unit,
+    place_printing_breaks,
+    placed_content,
+    printed_wording,
+    printing_pages,
     rubric_source_pages,
     rubric_words,
     source_page_break,
@@ -116,6 +124,118 @@ EXPANDED_EDITION_PINS = frozenset(
 #: Day one as a Heidenheim–Marmorstein volume (`heidenheim_1965.volume.Volume`).
 VOLUME = Volume(IDENTIFIER, PROJECTS, document, EXPANDED)
 
+SIDDUR = "urn:x-opensiddur:text:siddur:"
+
+
+def placed_printing(unit, readings, lang):
+    """(its pages, the content it places) for an in-place occurrence (#451).
+
+    An in-place occurrence (``"in_place": true``) prints other texts and has no module or
+    URN of its own: the spine that prints it places its rubrics, conditions, declarations
+    and the transclusions of those texts (`units.placed_content`). One that names the
+    section printing it (``"printing"``) keeps the pages it opens in the homes of the
+    texts it prints (`units.place_printing_breaks`); a page it begins on, already open in
+    the spine, puts no break there. Another's pages are placed with it, and its pages are
+    None.
+    """
+    context, _ = prepare_documents(unit, readings)
+    nodes = placed_content(
+        unit_document(in_place_unit(context), lang, VOLUME), unit["stem"]
+    )
+    if not unit.get("printing") or not any(
+        n.tag == f"{{{TEI}}}pb" for node in nodes for n in node.iter()
+    ):
+        return None, nodes
+    return printing_pages(nodes, unit["stem"])
+
+
+def placed_reuse(unit, lang):
+    """The text a reprint's `lang` prints, when the spine places it (#451), else None.
+
+    A reprint (``"reuse"``) of a text printed earlier in the book has no module in that
+    language: the spine transcludes the earlier printing, its home, declaring the
+    home's wording this printing shows. One with a ``publication_context`` keeps its
+    module.
+    """
+    if unit.get("publication_context"):
+        return None
+    return unit.get("reuse", {}).get(lang)
+
+
+def reuse_selection(unit, readings, lang):
+    """The home's wording a reprint shows: the reading of each home option it prints.
+
+    The reprint's words must be the home's, with those readings.
+    """
+    target = placed_reuse(unit, lang)
+    homes = [u for u in readings["units"] if u.get("urn") == target and u is not unit]
+    if len(homes) != 1:
+        raise ValueError(f"{unit['stem']}: a reprint needs one home for {target}")
+    home = homes[0]
+    printed = same_words(
+        " ".join(f["text"] for s in unit["languages"][lang] for f in s["fragments"])
+    )
+    expected = same_words(
+        " ".join(f["text"] for s in home["languages"][lang] for f in s["fragments"])
+    )
+    features = {}
+    for item in overlays(readings, home["stem"], lang):
+        if item.get("kind") == "optional":
+            raise ValueError(f"{unit['stem']}: a reprint of optional words")
+        shown = [r for r in item["readings"] if same_words(r["text"]) in printed]
+        if len(shown) != 1:
+            raise ValueError(f"{unit['stem']}: no one reading of {item['id']} printed")
+        for reading in item["readings"]:
+            features[reading["corresp"]] = reading is shown[0]
+        expected = expected.replace(
+            same_words(item["printed"]), same_words(shown[0]["text"])
+        )
+    if expected != printed:
+        raise ValueError(f"{unit['stem']}: a reprint must print its home's words")
+    return [{"type": "opensiddur:variant", "features": features}] if features else []
+
+
+def place_reuse(parent, unit, readings, lang, project=None):
+    """Place a reprint in a spine: its page, its wording and a transclusion of its home."""
+    opening = unit["languages"][lang][0]["fragments"][0]
+    if project and opening.get("page_start", True):
+        source_page_break(parent, opening, IDENTIFIER)
+    settings = reuse_selection(unit, readings, lang)
+    identifier = unit["stem"] + "_wording"
+    if settings:
+        declaration(parent, identifier, settings)
+    target = placed_reuse(unit, lang) + (f"@{project}" if project else "")
+    element(parent, "j:transclude", type="external", target=target)
+    if settings:
+        element(parent, "j:endDeclare", target="#" + identifier)
+
+
+def place_nodes(parent, nodes):
+    """Append an in-place occurrence's content to `parent`, in a spine.
+
+    A paragraph of the texts it prints, after a division, goes in a division of its own:
+    a division's paragraphs come before its divisions.
+    """
+    for node in nodes:
+        if node.tag == f"{{{TEI}}}p" and parent.find(f"{{{TEI}}}div") is not None:
+            element(parent, "div").append(node)
+        else:
+            parent.append(node)
+
+
+def printed_in(parent, unit):
+    """Refuse a printing placed outside the section it names."""
+    sections = [
+        div.get("corresp")[len(SIDDUR) :]
+        for div in (parent, *parent.iterancestors())
+        if div.tag == f"{{{TEI}}}div" and (div.get("corresp") or "").startswith(SIDDUR)
+    ]
+    if not sections or sections[0] != unit["printing"]:
+        raise ValueError(
+            f"{unit['stem']}: printed in {unit['printing']}, placed in "
+            f"{sections[0] if sections else 'no section'}"
+        )
+
 
 def expanded_reference(reference):
     """The attributes of a transclusion in the expanded order, naming no edition.
@@ -162,6 +282,7 @@ def expanded_order(parent, order, readings, by_stem):
                 except KeyError:
                     raise ValueError(f"Unknown speaker role: {role}") from None
                 role_note(content, role, "he", label)
+                expanded_role_labels([content])
             for language, rubric in occurrence.get("rubrics", {}).items():
                 for text in rubric if isinstance(rubric, list) else [rubric]:
                     kind = (
@@ -220,8 +341,162 @@ def expanded_order(parent, order, readings, by_stem):
                 type="external",
                 **expanded_reference(occurrence["reference"]),
             )
+        elif placed_reuse(by_stem[occurrence["unit"]], "he"):
+            place_reuse(parent, by_stem[occurrence["unit"]], readings, "he")
+        elif by_stem[occurrence["unit"]].get("in_place"):
+            place_expanded(parent, by_stem[occurrence["unit"]], readings)
         else:
             transclude_unit(parent, by_stem[occurrence["unit"]], readings)
+
+
+def place_expanded(parent, unit, readings):
+    """Place an in-place occurrence in the expanded order, as its Hebrew prints it.
+
+    The expanded book names no edition and links its pages through the homes, so the
+    placed content loses its page breaks and the project of each target; the English
+    printing's declarations are added to the Hebrew's, as the translation's choices.
+    """
+    _, nodes = placed_printing(unit, readings, "he")
+    english = {}
+    if unit["languages"].get("en"):
+        _, translated = placed_printing(unit, readings, "en")
+        english = {
+            d.get(XML + "id"): d
+            for node in translated
+            for d in node.iter(f"{{{J}}}declare")
+        }
+        nodes = bilingual_rubrics(nodes, translated)
+    nodes = expanded_role_labels(nodes)
+    # Each text it prints is set whole (external), beside its translation: a paragraph
+    # of the documentary print joining several texts is not kept.
+    unwrapped = []
+    for node in nodes:
+        if node.tag == f"{{{TEI}}}pb":
+            continue
+        if node.tag != f"{{{TEI}}}p":
+            unwrapped.append(node)
+            continue
+        unwrapped.extend(node)
+    nodes = unwrapped
+    for node in nodes:
+        for e in node.iter(f"{{{J}}}transclude"):
+            e.set("type", "external")
+    # A text the book places more than once (the closing Kaddish's preface): each
+    # placement's scopes get identifiers of their own.
+    used = {
+        e.get(XML + "id")
+        for e in parent.getroottree().getroot().iter()
+        if e.get(XML + "id")
+    }
+    renamed = {}
+    for node in nodes:
+        for e in node.iter():
+            identifier = e.get(XML + "id")
+            if identifier and identifier in used:
+                count = 2
+                while f"{identifier}_{count}" in used:
+                    count += 1
+                renamed[identifier] = f"{identifier}_{count}"
+                e.set(XML + "id", renamed[identifier])
+            used.add(e.get(XML + "id"))
+    for node in nodes:
+        for e in node.iter():
+            if e.get("target", "").startswith("#") and e.get("target")[1:] in renamed:
+                e.set("target", "#" + renamed[e.get("target")[1:]])
+    for node in nodes:
+        for e in node.iter(f"{{{J}}}transclude"):
+            e.attrib.update(expanded_reference(dict(e.attrib)))
+        for declare in node.iter(f"{{{J}}}declare"):
+            other = english.pop(declare.get(XML + "id"), None)
+            if other is None:
+                continue
+            fs = declare.find(f"{{{TEI}}}fs")
+            names = {f.get("name") for f in fs}
+            for f in other.iter(f"{{{TEI}}}f"):
+                if f.get("name") not in names:
+                    fs.append(deepcopy(f))
+    place_nodes(parent, nodes)
+    if english:
+        raise ValueError(f"{unit['stem']}: English declarations with no Hebrew place")
+
+
+# The expanded book's speaker labels, in both languages, as its second day prints them
+# (and as the compiled book showed them while these occurrences had modules of their own).
+EXPANDED_ROLE_LABELS = {
+    "reader": ("חזן:", "Cantor:"),
+    "congregation": ("קהל:", "Congregation:"),
+    "reader_and_congregation": ("קהל וחזן:", "Congregation and cantor:"),
+}
+CODEX = "urn:x-opensiddur:contributor:opensiddur.org/codex"
+
+
+def expanded_role_labels(nodes):
+    """Give each speaker's role the expanded book places its label in both languages.
+
+    The English printing names no speakers, so a role note of the Hebrew would stand
+    alone; the expanded book labels the roles it knows as its second day does.
+    """
+    note = f"{{{TEI}}}note"
+    nodes = list(nodes)
+    for node in list(nodes):
+        for h in [n for n in node.iter(note)]:
+            role = (h.get("corresp") or "").removeprefix(ROLE_PREFIX)
+            if not role.startswith("role/") or role[5:] not in EXPANDED_ROLE_LABELS:
+                continue
+            labels = EXPANDED_ROLE_LABELS[role[5:]]
+            both = etree.Element(
+                note,
+                {"type": h.get("type"), "corresp": h.get("corresp"), "resp": CODEX},
+            )
+            both.tail = h.tail
+            for lang, label in zip(("he", "en"), labels):
+                part = etree.SubElement(both, f"{{{TEI}}}foreign")
+                part.set(XML + "lang", lang)
+                part.text = label
+                part.tail = " / " if lang == "he" else None
+            if h.getparent() is None:
+                nodes[nodes.index(h)] = both
+            else:
+                h.getparent().replace(h, both)
+    return nodes
+
+
+def bilingual_rubrics(nodes, translated):
+    """Give each Hebrew rubric of a placement its English, as the expanded book shows both.
+
+    The two printings place the same rubrics in the same order (a speaker's role, when to
+    say it); each Hebrew one becomes a note of both languages (``tei:foreign``). Where the
+    printings' rubrics do not pair, the Hebrew stands alone.
+    """
+    note = f"{{{TEI}}}note"
+
+    def rubric(n):
+        return not (n.get("corresp") or "").startswith(ROLE_PREFIX)
+
+    hebrew = [n for node in nodes for n in node.iter(note) if rubric(n)]
+    english = [n for node in translated for n in node.iter(note) if rubric(n)]
+    if len(hebrew) != len(english) or any(
+        (h.get("type"), h.get("corresp")) != (e.get("type"), e.get("corresp"))
+        for h, e in zip(hebrew, english)
+    ):
+        return nodes
+    nodes = list(nodes)
+    for h, e in zip(hebrew, english):
+        both = etree.Element(
+            note, {k: v for k, v in h.attrib.items() if k != XML + "lang"}
+        )
+        both.tail = h.tail
+        for source in (h, e):
+            part = etree.SubElement(both, f"{{{TEI}}}foreign")
+            part.set(XML + "lang", source.get(XML + "lang"))
+            part.text = source.text
+            part.extend(deepcopy(c) for c in source)
+            part.tail = " "
+        if h.getparent() is None:
+            nodes[nodes.index(h)] = both
+        else:
+            h.getparent().replace(h, both)
+    return nodes
 
 
 def paratext_gate(parent, identifier, feature):
@@ -327,7 +602,9 @@ def validate_documentary_transclusions(readings):
     by_identity = {
         unit["urn"]: unit
         for unit in readings["units"]
-        if unit.get("map_root", True) and not unit.get("canonical_parts")
+        if unit.get("map_root", True)
+        and not unit.get("canonical_parts")
+        and "urn" in unit
     }
     for unit in readings["units"]:
         for lang, segments in unit["languages"].items():
@@ -348,8 +625,12 @@ def validate_documentary_transclusions(readings):
                         )
 
 
-def documentary_order(div, order, readings, by_stem, lang, project):
-    """Preserve source sections without attaching service headings to reusable prayers."""
+def documentary_order(div, order, readings, by_stem, lang, project, printings=None):
+    """Preserve source sections without attaching service headings to reusable prayers.
+
+    The pages of the in-place printings placed here are appended to `printings`, in
+    book order, as (stem, pages, section, wording) (`units.place_printing_breaks`).
+    """
     for occurrence in order:
         if "section" in occurrence:
             if lang not in occurrence.get("witnesses", PROJECTS):
@@ -407,7 +688,13 @@ def documentary_order(div, order, readings, by_stem, lang, project):
                     occurrence["declarations"],
                 )
             documentary_order(
-                section, occurrence["order"], readings, by_stem, lang, project
+                section,
+                occurrence["order"],
+                readings,
+                by_stem,
+                lang,
+                project,
+                printings,
             )
             if occurrence.get("declarations"):
                 element(
@@ -528,7 +815,21 @@ def documentary_order(div, order, readings, by_stem, lang, project):
             element(div, "j:transclude", type="external", **attributes)
         else:
             unit = by_stem[occurrence["unit"]]
-            if lang in unit["languages"]:
+            if lang not in unit["languages"]:
+                continue
+            if placed_reuse(unit, lang):
+                place_reuse(div, unit, readings, lang, project)
+            elif unit.get("in_place"):
+                pages, nodes = placed_printing(unit, readings, lang)
+                place_nodes(div, nodes)
+                if pages is not None:
+                    printed_in(div, unit)
+                    if printings is None:
+                        raise ValueError(f"{unit['stem']}: a printing outside the book")
+                    printings.append(
+                        (unit["stem"], pages, unit["printing"], printed_wording(nodes))
+                    )
+            else:
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 
 
@@ -554,7 +855,7 @@ def build_documents(source, project_directory):
         raise ValueError("URN registry cannot be loaded cleanly")
     for unit in readings["units"]:
         identities = (
-            [unit["urn"]]
+            ([unit["urn"]] if "urn" in unit else [])
             + [
                 s[key]
                 for segments in unit["languages"].values()
@@ -714,7 +1015,9 @@ def build_documents(source, project_directory):
                     yield occurrence
                 yield from service_sections(occurrence["order"])
 
+    printings = {}
     for lang, project in PROJECTS.items():
+        printings[lang] = []
         root, body = document(
             lang,
             project,
@@ -743,7 +1046,13 @@ def build_documents(source, project_directory):
             inline_section = deepcopy(section)
             inline_section.pop("file")
             documentary_order(
-                service_body, [inline_section], readings, by_stem, lang, project
+                service_body,
+                [inline_section],
+                readings,
+                by_stem,
+                lang,
+                project,
+                printings[lang],
             )
             documents.append(
                 (project_directory / project / (section["file"] + ".xml"), service_root)
@@ -762,16 +1071,18 @@ def build_documents(source, project_directory):
             by_stem,
             lang,
             project,
+            printings[lang],
         )
         for unit in readings["units"]:
             if lang in unit["languages"]:
                 context_unit, home_unit = prepare_documents(unit, readings)
-                documents.append(
-                    (
-                        project_directory / project / (unit["stem"] + ".xml"),
-                        unit_document(context_unit, lang, VOLUME),
+                if not unit.get("in_place") and not placed_reuse(unit, lang):
+                    documents.append(
+                        (
+                            project_directory / project / (unit["stem"] + ".xml"),
+                            unit_document(context_unit, lang, VOLUME),
+                        )
                     )
-                )
                 if home_unit is not None:
                     documents.append(
                         (
@@ -827,6 +1138,11 @@ def build_documents(source, project_directory):
         for lang, project in PROJECTS.items()
         for unit in readings["units"]
         if lang not in unit["languages"]
+        # A reprint the spine places has no module in that language (#451).
+        or placed_reuse(unit, lang)
+        # An in-place occurrence has no module (#451); a host's home keeps its own file.
+        or unit.get("in_place")
+        and unit.get("canonical_home", {}).get("file") != unit["stem"]
     ]
     obsolete += [
         project_directory / project / (section["file"] + ".xml")
@@ -834,6 +1150,25 @@ def build_documents(source, project_directory):
         for section in service_sections(readings.get("source_order", []))
         if lang not in section.get("witnesses", PROJECTS)
     ]
+    # Each in-place printing's pages, in the homes of the texts it prints.
+    homes = {
+        unit["canonical_home"]["file"]
+        for unit in readings["units"]
+        if unit.get("canonical_home")
+    } | {
+        unit["stem"]
+        for unit in readings["units"]
+        if not unit.get("canonical_home") and not unit.get("in_place")
+    }
+    for lang, project in PROJECTS.items():
+        place_printing_breaks(
+            [
+                root
+                for path, root in documents
+                if path.parent.name == project and path.stem in homes
+            ],
+            printings[lang],
+        )
     apply_canonical_printings(documents, readings, VOLUME)
     validate_generated(documents, readings, VOLUME)
     paths_to_write = [path for path, _ in documents]

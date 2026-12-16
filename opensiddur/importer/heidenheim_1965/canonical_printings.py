@@ -264,10 +264,13 @@ def in_place_breaks(readings, lang, volume):
             for segment in unit["languages"].get(lang, [])
             for fragment in segment["fragments"]
         ]
+        # A printing that begins, or turns, onto a page already open in the spine
+        # (``"page_start": false``) puts no break of its own there.
         pages = [
             fragment
             for previous, fragment in zip([None, *fragments], fragments)
-            if previous is None or previous["scan"] != fragment["scan"]
+            if (previous is None or previous["scan"] != fragment["scan"])
+            and fragment.get("page_start", True)
         ]
         for index, fragment in enumerate(pages):
             breaks.add(
