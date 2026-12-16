@@ -12,6 +12,7 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     SID,
     T,
     _continuous_printing_separator,
+    _excerpt_extent,
     _release_embedded_verse,
     _scripture_printing_choice,
     _verses,
@@ -68,6 +69,32 @@ class ScriptureFactoringTests(unittest.TestCase):
         for flag, expected in (("first", "First Second"), ("other", "Other:\nNext")):
             readings = parent.xpath(".//*[@corresp=$flag]", flag=flag)
             self.assertEqual("".join("".join(n.itertext()) for n in readings), expected)
+
+    def test_excerpt_must_be_a_proper_consecutive_canonical_run(self):
+        book = BIBLE + "psalms"
+        chapter = book + "/24"
+        verses = [chapter + f"/{i}" for i in range(1, 6)]
+        marks = "".join(f'<milestone unit="verse" corresp="{urn}"/>' for urn in verses)
+        reference = etree.fromstring(
+            f'<TEI xmlns="{T[1:-1]}"><div corresp="{book}">{marks}</div></TEI>'
+        )
+        path = Path("example-he/psalms.xml")
+        spec = {
+            "work": chapter,
+            "extent": {
+                "kind": "excerpt",
+                "reference_path": str(path),
+                "chapters": [{"target": chapter, "verses": verses}],
+                "excerpt": verses[2:],
+            },
+        }
+        self.assertEqual(_excerpt_extent({path: reference}, spec), verses[2:])
+        for ordered in (verses, verses[2::2], verses[2:][::-1], verses[2:3]):
+            with self.subTest(ordered=ordered):
+                rejected = deepcopy(spec)
+                rejected["extent"]["excerpt"] = ordered
+                with self.assertRaisesRegex(ValueError, "proper consecutive"):
+                    _excerpt_extent({path: reference}, rejected)
 
     def test_chapter_printings_keep_distinct_source_pages_and_call_local_citations(
         self,

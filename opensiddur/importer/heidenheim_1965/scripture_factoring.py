@@ -1318,14 +1318,187 @@ def _continuous_scripture_alternative(originals, binding, work, expected, flags)
     }, retired
 
 
+def _excerpt_extent(originals, specification):
+    """Attest a proper consecutive subset against the complete Bible chapter."""
+    reference = deepcopy(specification)
+    extent = reference["extent"]
+    excerpt = extent.pop("excerpt")
+    extent["kind"] = "chapter"
+    whole, chapters = _extent(originals, reference)
+    if (
+        len(chapters) != 1
+        or chapters[0]["target"] != specification["work"]
+        or not 2 <= len(excerpt) < len(whole)
+        or excerpt[0] not in whole
+        or whole[whole.index(excerpt[0]) : whole.index(excerpt[0]) + len(excerpt)]
+        != excerpt
+    ):
+        raise ValueError("Scripture excerpt must be a proper consecutive chapter range")
+    return excerpt
+
+
+def _excerpt_payloads(root, expected, work):
+    """Bind a printing's exact verse payload, without its quotation envelope."""
+    ranges, provenance = [], set()
+    for start, end, nodes in _verses(root, expected):
+        chapter = next(
+            (n for n in start.itersiblings(preceding=True) if n.tag != T + "pb"),
+            None,
+        )
+        envelopes = [n for n in nodes if n.tag == T + "seg"]
+        if (
+            chapter is None
+            or chapter.tag != T + "milestone"
+            or chapter.get("unit") != "chapter"
+            or chapter.get("source") != work
+            or not chapter.get("corresp", "").startswith(SID)
+            or end.getnext() is None
+            or dict(end.getnext().attrib) != {"unit": "chapter"}
+            or (end.tail or "").strip()
+            or len(envelopes) != 1
+            or dict(envelopes[0].attrib)
+            != {"source": start.get("corresp"), "type": "quotation"}
+            or any(n.tag not in {T + "seg", T + "pb"} for n in nodes)
+        ):
+            raise ValueError("Unexpected source envelope at an excerpt verse")
+        provenance.update((chapter, envelopes[0]))
+        payload = [deepcopy(n) for n in nodes]
+        next(n for n in payload if n.tag == T + "seg").attrib.clear()
+        if not _signature(payload, start.tail or "")[0]:
+            raise ValueError("Scripture excerpt contains an empty verse")
+        ranges.append((start, end, payload))
+    return ranges, provenance
+
+
+def _excerpt_scripture_printing(originals, binding, work, expected, flags):
+    primary, alternate, rows = (binding[k] for k in ("primary", "alternate", "rows"))
+    primary_path, alt_path, row_path = (
+        _path(r["path"]) for r in (primary, alternate, rows)
+    )
+    destination = _path(binding["provider"])
+    paths = {primary_path, alt_path, row_path, destination}
+    if (
+        len(paths) != 4
+        or len({p.parent for p in paths}) != 1
+        or destination in originals
+    ):
+        raise ValueError("Scripture excerpt needs a separate same-edition provider")
+    coda, direct, row = (
+        deepcopy(originals[p]) for p in (primary_path, alt_path, row_path)
+    )
+    for root, record in ((coda, primary), (direct, alternate)):
+        if _one(_body(root), "./tei:div").get("corresp") != record["root"]:
+            raise ValueError("Scripture excerpt occurrence differs from its binding")
+        _notes(root, [])
+    defaults, _ = _excerpt_payloads(coda, expected, work)
+    starts = _body(direct).xpath(
+        ".//tei:milestone[@unit='verse'][@corresp]", namespaces=NS
+    )
+    aliases = [start.get("corresp") for start in starts]
+    if (
+        aliases != alternate["verse_aliases"]
+        or len(aliases) != len(expected)
+        or len(set(aliases)) != len(expected)
+        or any(not a.startswith(alternate["root"] + "/") for a in aliases)
+    ):
+        raise ValueError("Scripture excerpt transport aliases differ from the source")
+    for marker, identity in zip(starts, expected, strict=True):
+        marker.set("corresp", identity)
+    alternatives, transport = _excerpt_payloads(direct, expected, work)
+    if (
+        set(_body(direct).xpath(".//*[@source]")) != transport
+        or len({start.getparent() for start, _, _ in alternatives}) != 1
+    ):
+        raise ValueError("Direct Scripture excerpt must be one bound literal paragraph")
+    _check_literal_printing(direct, alternatives)
+    publication = binding["publication"]
+    if publication in (primary["root"], alternate["root"], rows["root"]):
+        raise ValueError("Scripture excerpt needs a distinct structural publication")
+    if not publication.startswith(SID) or not _LOCAL_SUFFIX.fullmatch(
+        "/" + publication.removeprefix(SID)
+    ):
+        raise ValueError("Invalid structural publication for a Scripture excerpt")
+    for path, root in originals.items():
+        if path.parent != destination.parent:
+            continue
+        if any(
+            publication in node.get("corresp", "").split()
+            or (
+                path != primary_path
+                and set(expected).intersection(node.get("corresp", "").split())
+            )
+            for node in root.iter()
+        ):
+            raise ValueError("Scripture excerpt would create a competing provider")
+    project = destination.parent.name
+    retired = _row_occurrences(
+        row, rows, expected, alternatives, project, [], caller_layout=True
+    )
+    retired.update(aliases)
+    for node in _body(direct).iter(T + "milestone"):
+        identity = node.get("corresp")
+        if identity and identity not in expected:
+            if not identity.startswith(alternate["root"] + "/"):
+                raise ValueError("Scripture excerpt would remove a foreign mapping")
+            retired.add(identity)
+    for number, call in enumerate(_body(row).iter(JT + "transclude"), 1):
+        _select_scripture_printing(
+            call, flags, alternate=True, identifier=f"excerpt_row_{number}"
+        )
+    provider = deepcopy(direct)
+    section = _one(_body(provider), "./tei:div")
+    _publication(
+        provider, alternate["root"] + "@" + project, publication + "@" + project
+    )
+    section.set("corresp", publication)
+    section[:] = []
+    for verse, default, other in zip(expected, defaults, alternatives, strict=True):
+        original, _, payload = default
+        block = etree.SubElement(section, T + "p")
+        start = etree.SubElement(block, T + "milestone", unit="verse", corresp=verse)
+        start.tail = original.tail
+        block.extend(payload)
+        end = etree.SubElement(block, T + "milestone", unit="verse")
+        _scripture_printing_choice((start, end, payload), other, flags)
+        # Leave the coda's own text and actual quotation markup at its place.
+        del original.attrib["corresp"]
+    holder = _one(_body(direct), "./tei:div")
+    holder[:] = []
+    block = etree.SubElement(holder, T + "p")
+    call = etree.SubElement(
+        block,
+        JT + "transclude",
+        type="external",
+        layout="caller",
+        target=expected[0] + "@" + project,
+        targetEnd=expected[-1] + "@" + project,
+    )
+    _select_scripture_printing(
+        call, flags, alternate=True, identifier="excerpt_printing"
+    )
+    _wordless_rows(_body(direct))
+    _verses(provider, expected)
+    return {
+        primary_path: coda,
+        alt_path: direct,
+        row_path: row,
+        destination: provider,
+    }, retired
+
+
 def factor_scripture_printings(documents, specification):
     """Set two complete printings under one canonical chapter per language."""
     originals = {_path(path): root for path, root in documents}
-    expected, _ = _extent(originals, specification)
+    excerpt = specification["extent"]["kind"] == "excerpt"
+    expected = (
+        _excerpt_extent(originals, specification)
+        if excerpt
+        else _extent(originals, specification)[0]
+    )
     work = specification["work"]
     flags = specification["printing_flags"]
     if (
-        specification["extent"]["kind"] != "chapter"
+        specification["extent"]["kind"] not in {"chapter", "excerpt"}
         or set(flags) != {"primary", "alternate"}
         or len(set(flags.values())) != 2
         or any(
@@ -1342,10 +1515,13 @@ def factor_scripture_printings(documents, specification):
         )
     changed, retired, receipts = {}, set(), []
     for language, binding in specification["witnesses"].items():
-        if binding.get("shape") == "continuous":
-            outputs, aliases = _continuous_scripture_alternative(
-                originals, binding, work, expected, flags
+        if excerpt or binding.get("shape") == "continuous":
+            handler = (
+                _excerpt_scripture_printing
+                if excerpt
+                else _continuous_scripture_alternative
             )
+            outputs, aliases = handler(originals, binding, work, expected, flags)
             if outputs.keys() & changed.keys() or any(
                 root.get(X + "lang") != language for root in outputs.values()
             ):
