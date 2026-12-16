@@ -952,12 +952,23 @@ def validate_generated(documents, readings, volume):
     for path, root in documents:
         by_project.setdefault(path.parent.name, []).append(root)
     pure = {u["stem"]: u for u in readings["units"] if u.get("canonical_parts")}
+    from .canonical_printings import in_place_breaks
+
+    printed = {
+        lang: {b[0] for b in in_place_breaks(readings, lang, volume)}
+        for lang in volume.projects
+    }
     for path, root in documents:
         if path.stem not in pure:
             continue
-        if (
+        # The only pages a pure part holds are those of the in-place printings of
+        # its texts, one per printing (#451).
+        if any(
+            pb.get(X + "id") not in printed.get(root.get(X + "lang"), ())
+            for pb in root.iter(T + "pb")
+        ) or (
             root.xpath(
-                ".//tei:pb | .//tei:body//tei:note | .//tei:body//j:conditional | "
+                ".//tei:body//tei:note | .//tei:body//j:conditional | "
                 ".//tei:body//j:declare | .//tei:body//j:transclude | .//tei:body//tei:head",
                 namespaces={"tei": T[1:-1], "j": J[1:-1]},
             )

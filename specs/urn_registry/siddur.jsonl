@@ -48847,3 +48847,8 @@
 {"urn": "urn:x-opensiddur:text:siddur:yom_kippur/eve/reader_prayers/quotation/psalms/35", "status": "canonical", "label_en": "35"}
 {"urn": "urn:x-opensiddur:text:siddur:yom_kippur/eve/reader_prayers/quotation/psalms/55", "status": "canonical", "label_en": "55"}
 {"urn": "urn:x-opensiddur:text:siddur:yom_kippur/kapparot", "status": "canonical", "label_en": "yom kippur — kapparot", "parent": "urn:x-opensiddur:text:siddur:yom_kippur"}
+{"urn": "urn:x-opensiddur:text:siddur:rosh_hashanah/musaf/repetition", "status": "canonical", "kind": "structure", "parent": "urn:x-opensiddur:text:siddur:rosh_hashanah/musaf", "label_en": "Rosh Hashanah: the reader's repetition of the Musaf Amidah"}
+{"urn": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot", "status": "canonical", "kind": "structure", "parent": "urn:x-opensiddur:text:siddur:rosh_hashanah", "label_en": "Rosh Hashanah: the additions a mahzor prints after the services"}
+{"urn": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot/birkat_kohanim", "status": "canonical", "kind": "structure", "parent": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot", "label_en": "Rosh Hashanah: the priestly blessing, as a mahzor prints it after the services"}
+{"urn": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot/daily_psalms", "status": "canonical", "kind": "structure", "parent": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot", "label_en": "Rosh Hashanah: the psalms of the day, as a mahzor prints them after the services"}
+{"urn": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot/kaddish", "status": "canonical", "kind": "structure", "parent": "urn:x-opensiddur:text:siddur:rosh_hashanah/hosafot", "label_en": "Rosh Hashanah: the closing Kaddish, as a mahzor prints it after the services"}

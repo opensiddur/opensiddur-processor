@@ -192,6 +192,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **Day one places its printings of shared texts in the spines (#451).** The Heidenheim–Marmorstein
+  first-day volume no longer writes a `siddur:` wrapper module for a place that only prints a shared
+  text: 53 caller modules and 12 host context modules became `"in_place": true` units, whose page
+  break, rubrics, conditions, declarations and transclusions the spine places itself. Its reprints
+  of the evening Adonai sefatai and Yehi ratzon transclude their homes: the second gave the book
+  two texts with one URN, so the day-one build failed. The Yehi ratzon's two spellings of
+  קדמוניות are wordings of the one text, its home's the default. The expanded maḥzor labels the
+  cantor and congregation in both languages.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where
