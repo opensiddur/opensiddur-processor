@@ -36,13 +36,13 @@ def _path(value):
     return path
 
 
-def _identity(value):
+def _identity(value, *, namespaces=("prayer", "poem")):
     if not isinstance(value, str):
         raise ValueError("Canonical identity must be a string")
     urn = parse_urn(value)
     if (
         urn.type != "text"
-        or urn.namespace not in {"prayer", "poem"}
+        or urn.namespace not in namespaces
         or not urn.path
         or any(not COMPONENT_RE.fullmatch(part) for part in urn.path)
         or urn.project is not None
@@ -1288,6 +1288,23 @@ def factor_whole_blocks(documents, specification):
     return sorted(changed.items()), {"work": work, "witnesses": receipts}
 
 
+def _marked_spoken_signature(root, identity, ignored_anchors=()):
+    """Keep the recitation comparison independent of a moved caption guard."""
+    controls = {JT + "conditional", JT + "endConditional"}
+    return _composition_signature(
+        (kind, node, value)
+        for kind, node, value in _mapped_events(root, identity)
+        if (kind == "tail" or node.tag not in controls)
+        and not any(ancestor.tag in controls for ancestor in node.iterancestors())
+        and (
+            kind == "tail"
+            or node.tag != T + "anchor"
+            or node.get("{http://www.w3.org/XML/1998/namespace}id")
+            not in ignored_anchors
+        )
+    )
+
+
 def factor_marked_spans(documents, specification):
     """Factor reviewed whole stanzas and their already marked internal parts.
 
@@ -1295,8 +1312,9 @@ def factor_marked_spans(documents, specification):
     paragraphs intact. Every group occupies one complete p/ab/l; an internal
     part must already start at a direct child milestone. Only explicitly bound
     guarded captions may move to their corresponding service occurrence.
-    Full document preimages and the caller's final-image guard authenticate
-    the text; this helper never infers a new boundary from layout or words.
+    The canonical targets are supplied for complete, independently identified
+    stanzas and their authored parts. This helper never infers a boundary from a
+    documentary row or a role change.
     """
     documents = list(documents)
     originals = {Path(path): root for path, root in documents}
@@ -1317,14 +1335,15 @@ def factor_marked_spans(documents, specification):
         _identity(group["target"])
         if not group["target"].startswith(work + "/"):
             raise ValueError("Canonical stanza lies outside its work")
-        if len(group["parts"]) not in {1, 2}:
-            raise ValueError("Marked contract supports whole stanzas or two children")
+        if not group["parts"]:
+            raise ValueError(
+                "Marked contract requires a complete stanza or authored children"
+            )
         for part in group["parts"]:
             _identity(part["target"])
             if part["target"] in set(parents) and part["target"] != group["target"]:
                 raise ValueError("A canonical child cannot duplicate another stanza")
-            if not part["source"].startswith("urn:x-opensiddur:text:siddur:"):
-                raise ValueError("Source part must be an explicit structural identity")
+            _identity(part["source"], namespaces=("siddur",))
             if len(group["parts"]) == 1:
                 if part["target"] != group["target"]:
                     raise ValueError("A complete stanza must reuse its parent identity")
@@ -1402,8 +1421,7 @@ def factor_marked_spans(documents, specification):
                 raise ValueError("Canonical work already has another publication")
         # The sole printing wrapper is metadata, not a second provider of words.
         old_printing = record["printing_identity"]
-        if not old_printing.startswith("urn:x-opensiddur:text:siddur:"):
-            raise ValueError("Printing identity must be explicit")
+        _identity(old_printing, namespaces=("siddur",))
         wrapper = whole.getparent()
         if (
             wrapper is None
@@ -1435,12 +1453,13 @@ def factor_marked_spans(documents, specification):
         blocks = whole.xpath(".//tei:p|.//tei:ab|.//tei:l", namespaces=NS)
         if len(blocks) != len(groups):
             raise ValueError("Marked groups must cover every complete source block")
-        moves, calls = [], []
+        moves, calls, rewritten_scopes = [], [], {}
         for group, block in zip(groups, blocks, strict=True):
+            stanza = group.get("source_stanza", group["target"])
             group_markers = whole.xpath(
                 ".//tei:milestone[@unit='stanza'][@corresp=$target]",
                 namespaces=NS,
-                target=group["target"],
+                target=stanza,
             )
             if len(group_markers) != 1:
                 raise ValueError("Missing or repeated canonical stanza")
@@ -1453,6 +1472,21 @@ def factor_marked_spans(documents, specification):
                 )
             ):
                 raise ValueError("Stanza marker is not adjacent to its complete block")
+            if stanza != group["target"]:
+                _identity(stanza, namespaces=("siddur",))
+                if set(group_marker.attrib) != {"unit", "corresp"}:
+                    raise ValueError(
+                        "Superseded stanza requires its original structural marker"
+                    )
+                if stanza in retired:
+                    raise ValueError(
+                        "Superseded stanza cannot also name a recitation part"
+                    )
+                group_marker.set("corresp", group["target"])
+                rewritten_scopes[stanza] = group["target"]
+                rewritten_scopes.update(
+                    (part["source"], part["target"]) for part in group["parts"]
+                )
             markers = block.xpath(
                 "./tei:milestone[@unit='prayer-part'][@corresp]", namespaces=NS
             )
@@ -1585,7 +1619,7 @@ def factor_marked_spans(documents, specification):
                     marker.set("corresp", part["target"])
             # End each child before the next whole stanza. Parent markers stay
             # separate, so the two children never truncate their enclosing unit.
-            if len(group["parts"]) == 2:
+            if len(group["parts"]) > 1:
                 for old_end in block.xpath(
                     ".//tei:milestone[@unit='prayer-part'][not(@corresp)]",
                     namespaces=NS,
@@ -1598,7 +1632,32 @@ def factor_marked_spans(documents, specification):
                     parent.index(block) + 1,
                     etree.Element(T + "milestone", unit="prayer-part"),
                 )
+        caption_anchors = set()
         for call, prefix in moves:
+            attached = caller_record.get("attach_captions_to_calls") is True
+            if attached:
+                xml_id = "{http://www.w3.org/XML/1998/namespace}id"
+                guard, note, _ = prefix
+                identity = guard.get(xml_id)
+                if (
+                    set(guard.attrib) != {xml_id}
+                    or (guard.text or "").strip()
+                    or not len(guard)
+                    or call.find(T + "standOff") is not None
+                ):
+                    raise ValueError("Cannot attach this caption guard to the call")
+                anchor = etree.Element(T + "anchor", {xml_id: identity})
+                guard.addprevious(anchor)
+                caption_anchors.add(identity)
+                local = deepcopy(note)
+                local.tail = None
+                local.set("target", f"/{project}/{path.stem}#{identity}")
+                leading, local.text = local.text, None
+                condition = etree.Element(JT + "condition")
+                condition.extend(deepcopy(child) for child in guard)
+                condition.tail = leading
+                local.insert(0, condition)
+                etree.SubElement(call, T + "standOff", type="notes").append(local)
             for node in prefix:
                 # Whitespace belongs to its original text position. Leave that
                 # tail there, and move the entire guarded caption's elements.
@@ -1609,7 +1668,8 @@ def factor_marked_spans(documents, specification):
                     parent.text = (parent.text or "") + (tail or "")
                 else:
                     previous.tail = (previous.tail or "") + (tail or "")
-                call.addprevious(node)
+                if not attached:
+                    call.addprevious(node)
         if whole.xpath(
             ".//j:conditional|.//j:declare|.//tei:note[@type='description' or @type='instruction']",
             namespaces=NS,
@@ -1651,6 +1711,13 @@ def factor_marked_spans(documents, specification):
             for token in (node.get("corresp") or "").split()
         ):
             raise ValueError("Unmapped structural text remains in provider")
+        for original, target in rewritten_scopes.items():
+            if _marked_spoken_signature(
+                originals[path], original
+            ) != _marked_spoken_signature(provider, target, caption_anchors):
+                raise ValueError(
+                    f"Marked factoring changes the selected source scope of {target}"
+                )
         receipts.append(
             {
                 "language": language,
@@ -1659,5 +1726,10 @@ def factor_marked_spans(documents, specification):
                 "moved_captions": len(moves),
             }
         )
+    retired.update(
+        group["source_stanza"]
+        for group in groups
+        if "source_stanza" in group and group["source_stanza"] != group["target"]
+    )
     _check_retired_references(originals, changed, retired)
     return sorted(changed.items()), {"work": work, "witnesses": receipts}

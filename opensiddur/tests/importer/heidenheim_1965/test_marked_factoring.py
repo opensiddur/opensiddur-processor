@@ -127,6 +127,41 @@ class MarkedFactoringTests(unittest.TestCase):
             {path: etree.tostring(root) for path, root in documents}, before
         )
 
+    def test_old_stanza_labels_can_be_replaced_without_losing_native_rows(self):
+        documents, spec = self.fixture()
+        source = documents[0][1]
+        for group in spec["groups"]:
+            marker = source.xpath("//*[@corresp=$value]", value=group["target"])[0]
+            alias = LOCAL + "/stanza_" + group["target"].rsplit("/", 1)[1]
+            marker.set("corresp", alias)
+            group["source_stanza"] = alias
+        spec["callers"]["he"]["attach_captions_to_calls"] = True
+        changed, _ = factor_marked_spans(documents, spec)
+        result = {path.name: root for path, root in changed}
+        self.assertEqual(
+            result["words.xml"].xpath(
+                "//tei:milestone[@unit='stanza']/@corresp", namespaces=NS
+            ),
+            [group["target"] for group in spec["groups"]],
+        )
+        self.assertEqual(
+            result["service.xml"].xpath(
+                "//j:transclude/tei:standOff/tei:note/@target", namespaces=NS
+            ),
+            ["/example-he/words#caption"],
+        )
+        foreign = etree.Element("caller", target=spec["groups"][0]["source_stanza"])
+        with self.assertRaisesRegex(ValueError, "incoming retired reference"):
+            factor_marked_spans(
+                [*documents, (Path("foreign/incoming.xml"), foreign)], spec
+            )
+        first = spec["groups"][0]
+        marker = source.xpath("//*[@corresp=$value]", value=first["source_stanza"])[0]
+        first["source_stanza"] += " " + LOCAL + "/other_alias"
+        marker.set("corresp", first["source_stanza"])
+        with self.assertRaises(ValueError):
+            factor_marked_spans(documents, spec)
+
     def test_rejects_stale_preimages_and_unknown_incoming_references_atomically(self):
         for corruption in (
             "stale",
