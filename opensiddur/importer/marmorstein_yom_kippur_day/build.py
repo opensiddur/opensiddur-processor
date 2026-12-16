@@ -276,6 +276,12 @@ def main(argv=None):
             amend_reviewed_scripture(source, staged.project_directory)
         if not scripture_outputs <= generated:
             raise ValueError("Scripture amendment changed an ungenerated document")
+        from .encoding import amend_reviewed_structural_references
+
+        with record_generated_xml() as structural_outputs:
+            amend_reviewed_structural_references(source, staged.project_directory)
+        if not structural_outputs <= generated:
+            raise ValueError("Structural amendment changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated

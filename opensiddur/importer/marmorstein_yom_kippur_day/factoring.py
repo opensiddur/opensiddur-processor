@@ -19,7 +19,7 @@ from .roundtrip import OWNED_PROJECTS, write_documents
 AMENDMENT = Path("encoding_amendments/urns_and_sources_20261214/canonical_factors.json")
 
 
-def _owned_path(value):
+def _owned_path(value, *, allow_index=False):
     if not isinstance(value, str):
         raise ValueError("Factoring output path must be a string")
     path = Path(value)
@@ -28,7 +28,7 @@ def _owned_path(value):
         or len(path.parts) != 2
         or path.parent.name not in OWNED_PROJECTS
         or path.suffix != ".xml"
-        or path.name == "index.xml"
+        or (path.name == "index.xml" and not allow_index)
     ):
         raise ValueError("Factoring output is not an owned non-index XML document")
     return path

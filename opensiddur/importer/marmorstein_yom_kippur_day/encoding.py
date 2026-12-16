@@ -41,7 +41,9 @@ def omit_spoken_roles(root):
     return root
 
 
-def _amend_reviewed_attributes(source, project_directory, filename, status, amender):
+def _amend_reviewed_attributes(
+    source, project_directory, filename, status, amender, *, allow_index=False
+):
     """Share manifest, serializer and atomic-write guards for reviewed metadata."""
     import hashlib
     import json
@@ -68,7 +70,10 @@ def _amend_reviewed_attributes(source, project_directory, filename, status, amen
         (
             binding["path"],
             etree.parse(
-                str(Path(project_directory) / _owned_path(binding["path"]))
+                str(
+                    Path(project_directory)
+                    / _owned_path(binding["path"], allow_index=allow_index)
+                )
             ).getroot(),
         )
         for binding in bindings
@@ -111,4 +116,18 @@ def amend_reviewed_scripture(source, project_directory):
         "scripture_ownership.json",
         "reviewed_scripture_ownership",
         amend_scripture_ownership,
+    )
+
+
+def amend_reviewed_structural_references(source, project_directory):
+    """Normalize reviewed structural spellings after frozen metadata stages."""
+    from opensiddur.importer.scan.amendments import amend_structural_references
+
+    return _amend_reviewed_attributes(
+        source,
+        project_directory,
+        "structural_references.json",
+        "reviewed_structural_references",
+        amend_structural_references,
+        allow_index=True,
     )

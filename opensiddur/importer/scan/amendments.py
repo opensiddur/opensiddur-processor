@@ -13,16 +13,30 @@ from lxml import etree
 from .authoring import remove_identity_source_attributes
 
 
-def remap_text_references(root, mappings, *, exact=False):
+def remap_text_references(
+    root,
+    mappings,
+    *,
+    exact=False,
+    namespaces=("prayer", "poem"),
+    mirror_conditions=True,
+):
     """Apply explicit canonical identity changes to XML reference fields only.
 
     This does not infer genre, change words, or authenticate a snapshot. Callers
     must verify historical bytes before normalizing them. Descendants and witness
     qualifiers retain their suffixes; unrelated longer incipits are untouched.
     Reject ambiguous or chained rules before changing any field.
+    Structural spellings require an explicit siddur-only opt-in and never infer
+    corresponding condition identities.
     """
     from opensiddur.common.urn_registry import COMPONENT_RE, parse_urn
 
+    allowed = frozenset(namespaces)
+    if not allowed or not (allowed <= {"prayer", "poem"} or allowed == {"siddur"}):
+        raise ValueError("Reference mapping requires an explicit supported namespace")
+    if allowed == {"siddur"} and mirror_conditions:
+        raise ValueError("Structural mappings must not infer condition identities")
     rules = tuple(mappings.items())
     for old, new in rules:
         for value in (old, new):
@@ -31,7 +45,7 @@ def remap_text_references(root, mappings, *, exact=False):
             urn = parse_urn(value)
             if (
                 urn.type != "text"
-                or urn.namespace not in {"prayer", "poem"}
+                or urn.namespace not in allowed
                 or not urn.path
                 or any(not COMPONENT_RE.fullmatch(part) for part in urn.path)
                 or str(urn) != value
@@ -49,6 +63,8 @@ def remap_text_references(root, mappings, *, exact=False):
 
     def token(value):
         condition = value.startswith("urn:x-opensiddur:condition:")
+        if condition and not mirror_conditions:
+            return value
         text = value.replace(":condition:", ":text:", 1) if condition else value
         for old, new in rules:
             if text == old or (
@@ -78,6 +94,66 @@ def remap_text_references(root, mappings, *, exact=False):
         ):
             node.text = after
             count += 1
+    return count
+
+
+def amend_structural_references(documents, records):
+    """Apply reviewed structural spelling changes after authenticated replay.
+
+    Full pre/postimages and exact changed-field counts bind the transaction.
+    Only explicit siddur URI mappings are allowed; condition identities and
+    recitation text are never inferred or changed. Preflight every copy before
+    changing any input document.
+    """
+    documents = list(documents)
+    roots = {str(path): root for path, root in documents}
+    if len(roots) != len(documents) or len({id(r) for r in roots.values()}) != len(
+        roots
+    ):
+        raise ValueError("Duplicate structural amendment document")
+    prepared, selected, count = [], set(), 0
+    for record in records:
+        path = record["path"]
+        if path in selected or path not in roots:
+            raise ValueError("Duplicate or missing structural amendment document")
+        selected.add(path)
+        root = roots[path]
+        if (
+            root.getparent() is not None
+            or hashlib.sha256(etree.tostring(root, method="c14n")).hexdigest()
+            != record["before_c14n_sha256"]
+        ):
+            raise ValueError("Stale structural amendment preimage")
+        probe = etree.fromstring(etree.tostring(root))
+        t = "{http://www.tei-c.org/ns/1.0}"
+        before_body = root.find("./" + t + "text/" + t + "body")
+        after_body = probe.find("./" + t + "text/" + t + "body")
+        if before_body is None or after_body is None:
+            raise ValueError("Structural amendment requires a text body")
+        changed = remap_text_references(
+            probe,
+            record["mappings"],
+            namespaces=("siddur",),
+            mirror_conditions=False,
+        )
+        if "".join(before_body.itertext()) != "".join(after_body.itertext()):
+            raise ValueError("Structural amendment changed literal text")
+        if (
+            type(record["changed_fields"]) is not int
+            or changed != record["changed_fields"]
+            or changed <= 0
+            or hashlib.sha256(etree.tostring(probe, method="c14n")).hexdigest()
+            != record["after_c14n_sha256"]
+        ):
+            raise ValueError("Structural amendment differs from reviewed result")
+        prepared.append((path, probe))
+        count += changed
+    for path, probe in prepared:
+        root = roots[path]
+        root.attrib.clear()
+        root.attrib.update(probe.attrib)
+        root.text, root.tail = probe.text, probe.tail
+        root[:] = list(probe)
     return count
 
 
