@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Typst version to test (default: the newest release)
+        description: "Typst version to test (default: the newest release)"
         required: false
         default: latest
 
