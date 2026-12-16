@@ -219,9 +219,15 @@ def amend_caption_attributes(documents, records):
         for binding in record["bindings"]:
             index = nodes.index(selectors.select(binding))
             attribute = binding["attribute"]
-            if (index, attribute) in seen:
+            classify = attribute == "role_classification"
+            keys = (
+                {(index, "type"), (index, "corresp")}
+                if classify
+                else {(index, attribute)}
+            )
+            if keys & seen:
                 raise ValueError("Duplicate caption amendment binding")
-            seen.add((index, attribute))
+            seen.update(keys)
             node = nodes[index]
             _check_caption(node, binding)
             before, after = binding["before"], binding["after"]
@@ -233,7 +239,15 @@ def amend_caption_attributes(documents, records):
                     a.tag in {t + "standOff", t + "note"} for a in node.iterancestors()
                 )
                 or not (
-                    role.fullmatch(node.get("corresp", ""))
+                    (
+                        classify
+                        and before == "instruction"
+                        and node.get("corresp") is None
+                        and node.get("type") == before
+                        and node.get("source") is None
+                        and node.get("ana") is None
+                    )
+                    or (not classify and role.fullmatch(node.get("corresp", "")))
                     or (
                         attribute == "corresp"
                         and before is None
@@ -266,11 +280,11 @@ def amend_caption_attributes(documents, records):
                     }
                     for child in node.iterdescendants()
                 )
-                or node.get(attribute) != before
+                or (not classify and node.get(attribute) != before)
                 or before == after
             ):
                 raise ValueError("Unsafe or stale speaker caption binding")
-            if attribute == "corresp":
+            if attribute == "corresp" or classify:
                 if not isinstance(after, str) or not role.fullmatch(after):
                     raise ValueError(
                         "Speaker caption requires a reusable role identity"
@@ -280,7 +294,12 @@ def amend_caption_attributes(documents, records):
                     raise ValueError("Unsupported speaker caption type correction")
             else:
                 raise ValueError("Unsupported speaker caption attribute")
-            changes.append((index, attribute, after))
+            if classify:
+                changes.extend(
+                    ((index, "type", "description"), (index, "corresp", after))
+                )
+            else:
+                changes.append((index, attribute, after))
         for index, attribute, after in changes:
             nodes[index].set(attribute, after)
         prepared.append((root, changes))

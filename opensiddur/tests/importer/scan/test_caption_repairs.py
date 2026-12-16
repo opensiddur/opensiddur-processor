@@ -104,6 +104,40 @@ class CaptionRestorationTests(unittest.TestCase):
                     amend_caption_attributes([(PATH, root)], records)
                 self.assertIsNone(original.get("corresp"))
 
+    def test_exact_role_can_be_classified_as_one_metadata_operation(self):
+        for extra in ("", 'source="bibl.xml"', 'ana="tag"', 'corresp=""'):
+            with self.subTest(extra=extra):
+                root = document(
+                    note("ח׳", extra).replace(
+                        'type="description"', 'type="instruction"'
+                    )
+                )
+                target = root.find(f".//{{{T}}}note")
+                record = {
+                    "path": PATH,
+                    "bindings": [
+                        {
+                            **metadata_binding(root, list(root.iter()).index(target)),
+                            "attribute": "role_classification",
+                            "before": "instruction",
+                            "after": ROLE + "reader",
+                        }
+                    ],
+                }
+                before = digest(root)
+                if extra:
+                    with self.assertRaises(ValueError):
+                        amend_caption_attributes([(PATH, root)], [record])
+                    self.assertEqual(digest(root), before)
+                else:
+                    self.assertEqual(
+                        amend_caption_attributes([(PATH, root)], [record]), 2
+                    )
+                    self.assertEqual(target.get("type"), "description")
+                    self.assertEqual(target.get("corresp"), ROLE + "reader")
+                    self.assertEqual(target.text, "ח׳")
+                    self.assertEqual(target.tail, " prayer words")
+
     def test_caption_key_preserves_repetition_counts(self):
         from opensiddur.importer.scan.amendments import caption_key
 
