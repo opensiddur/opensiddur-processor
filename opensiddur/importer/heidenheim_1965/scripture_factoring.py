@@ -1486,6 +1486,150 @@ def _excerpt_scripture_printing(originals, binding, work, expected, flags):
     }, retired
 
 
+def align_partial_scripture_verse(documents, specification):
+    """Share an attested half-verse without claiming the missing translation."""
+    originals = {_path(path): root for path, root in documents}
+    verse = specification["work"]
+    _bible(verse)
+    if len(_bible(verse)) != 3 or specification["half"] != "b":
+        raise ValueError(
+            "Partial Scripture alignment requires the attested second half"
+        )
+    target = verse + "/b"
+    source_binding, partial_binding = (
+        specification["witnesses"][lang] for lang in ("he", "en")
+    )
+    original_path, partial_path = (
+        _path(record["path"]) for record in (source_binding, partial_binding)
+    )
+    bible = originals[_path(specification["reference_path"])]
+    attest = _one(
+        bible, ".//tei:milestone[@unit='half-verse'][@corresp=$target]", target=target
+    )
+    if (
+        not _composition_signature(_mapped_events(bible, target))[0]
+        or not _composition_signature(_mapped_events(bible, verse))[0]
+    ):
+        raise ValueError("Partial verse has no attested canonical extent")
+    if any(n.get("corresp") == target for n in attest.iterancestors()):
+        raise ValueError("Bible reference has a competing half-verse carrier")
+    original, partial = (
+        deepcopy(originals[path]) for path in (original_path, partial_path)
+    )
+    for path, lang, root in (
+        (original_path, "he", original),
+        (partial_path, "en", partial),
+    ):
+        if root.get(X + "lang") != lang:
+            raise ValueError(
+                "Partial Scripture witness differs from its reviewed language"
+            )
+        if any(
+            (
+                target in node.get("corresp", "").split()
+                or (lang == "en" and verse in node.get("corresp", "").split())
+            )
+            for other_path, other in originals.items()
+            if other_path.parent == path.parent
+            for node in other.iter()
+        ):
+            raise ValueError(
+                "Partial Scripture alignment would compete with an existing provider"
+            )
+    before = _composition_signature(_mapped_events(original, verse))
+    selections = SourceSelectors(original)
+    boundary = selections.select(source_binding["boundary"])
+    page = selections.select(source_binding["page"])
+    if (
+        boundary.tag != T + "seg"
+        or boundary.attrib
+        or page.tag != T + "pb"
+        or page.get("facs") != source_binding["page"]["facs"]
+        or page not in {node for _, node, _ in _mapped_events(original, verse)}
+        or not page.get("facs")
+        or (page.tail or "").strip()
+        or set(page.attrib) - {"ed", "facs", "n"}
+    ):
+        raise ValueError(
+            "Partial Scripture boundary is not in its literal source verse"
+        )
+    incipit = source_binding["boundary"]["incipit"]
+    prefix = source_binding["boundary"]["before"]
+    if not incipit or not prefix or not prefix[-1].isspace():
+        raise ValueError("Partial Scripture boundary requires an exact word break")
+    matches = []
+    for node, attr in ((boundary, "text"), *((child, "tail") for child in boundary)):
+        value = getattr(node, attr) or ""
+        matches.extend(
+            (node, attr, value, m.start() + len(prefix))
+            for m in re.finditer(re.escape(prefix + incipit), value)
+        )
+    if len(matches) != 1:
+        raise ValueError(
+            "Partial Scripture boundary must match its exact start in the source"
+        )
+    node, attr, value, position = matches[0]
+    begin = etree.Element(T + "milestone", unit="half-verse", n="b", corresp=target)
+    page_copy = etree.Element(T + "pb", attrib=dict(page.attrib))
+    setattr(node, attr, value[:position])
+    page_copy.tail = value[position:]
+    index = 0 if node is boundary else boundary.index(node) + 1
+    boundary.insert(index, begin)
+    boundary.insert(index + 1, page_copy)
+    etree.SubElement(boundary, T + "milestone", unit="half-verse")
+    if (
+        _composition_signature(_mapped_events(original, verse)) != before
+        or _composition_signature(_mapped_events(original, target))[0]
+        != source_binding["words"]
+    ):
+        raise ValueError("Hebrew half-verse differs from the reviewed source coverage")
+    selectors = SourceSelectors(partial)
+    marker, closer, envelope, context = (
+        selectors.select(partial_binding[key])
+        for key in ("start", "end", "span", "chapter")
+    )
+    alias = partial_binding["alias"]
+    chapter = verse.rsplit("/", 1)[0]
+    if (
+        not alias.startswith(SID)
+        or dict(marker.attrib) != {"unit": "verse", "corresp": alias}
+        or marker.tag != T + "milestone"
+        or dict(closer.attrib) != {"unit": "verse"}
+        or closer.tag != T + "milestone"
+        or dict(envelope.attrib) != {"type": "quotation", "source": verse}
+        or envelope.tag != T + "seg"
+        or context.tag != T + "milestone"
+        or context.get("unit") != "chapter"
+        or context.get("source") != chapter
+        or not context.get("corresp", "").startswith(SID)
+        or any(
+            node.getparent() is not marker.getparent()
+            for node in (closer, envelope, context)
+        )
+        or envelope.getnext() is not closer
+    ):
+        raise ValueError("Partial translation differs from its reviewed literal span")
+    before = _composition_signature(_mapped_events(partial, alias))
+    if before[0] != partial_binding["words"]:
+        raise ValueError("Partial translation has different wording or extent")
+    marker.set("unit", "half-verse")
+    marker.set("n", "b")
+    marker.set("corresp", target)
+    closer.set("unit", "half-verse")
+    envelope.attrib.clear()
+    del context.attrib["source"]
+    after = _composition_signature(_mapped_events(partial, target))
+    if tuple(after[i] for i in (0, 1, 2, 4, 6, 7)) != tuple(
+        before[i] for i in (0, 1, 2, 4, 6, 7)
+    ):
+        raise ValueError(
+            "Partial translation changes its literal words, Names, or source pages"
+        )
+    changed = {original_path: original, partial_path: partial}
+    _check_retired_references(originals, changed, {alias})
+    return sorted(changed.items()), {"work": verse, "partial": target}
+
+
 def factor_scripture_printings(documents, specification):
     """Set two complete printings under one canonical chapter per language."""
     originals = {_path(path): root for path, root in documents}
