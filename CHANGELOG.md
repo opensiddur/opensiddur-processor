@@ -165,6 +165,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Changed
+- **Scan links follow every printing of a Birnbaum text (#453).** The Birnbaum build names
+  each page break by the section that prints it, and a page that begins with a shared text
+  breaks in the text's own file, once per printing, instead of in the outline before it.
+  The expanded siddur keeps Birnbaum's `siddur:` sections and drops the outline breaks it
+  used to copy (752 to 121), so its scan links now point at the printing of the section it
+  sets a text in (Hebrew pages linked: 263 distinct to 325). Its sections also bring in
+  Birnbaum's notes on them. A one-word printing (`ed="1949 purim"`) is read as a path.
 - **`poem:` and `prayer:` by form.** JLPTEI-3 said `poem:` was for poems outside a prayer
   service, and the URN scheme for poems outside its *fixed* order, with examples (Adon Olam,
   Yigdal, the Hoshanot) both rules contradicted; each importer guessed its own way. Now a text
