@@ -8,6 +8,7 @@ from lxml import etree
 from opensiddur.importer.util.divine_names import (
     DIVINE_NAME,
     check,
+    mark_divine_names,
     unwrap_rejected_titles,
 )
 
@@ -37,6 +38,36 @@ class DescriptiveTitleCleanupTests(unittest.TestCase):
         before = etree.tostring(root)
         self.assertEqual(unwrap_rejected_titles(root), 0)
         self.assertEqual(etree.tostring(root), before)
+
+    def test_el_elyon_apposition_keeps_god_and_independent_address(self):
+        root = paragraph(
+            "cry out in their trouble to <j:divineName>God</j:divineName> the "
+            "<j:divineName>Most High</j:divineName>. O "
+            "<j:divineName>Most High</j:divineName>, save Thy poor people."
+        )
+        project = "prayerbook_for_the_day_of_atonement-marmorstein-1965-en"
+        words = "".join(root.itertext())
+        self.assertEqual(unwrap_rejected_titles(root, project=project), 1)
+        mark_divine_names(root, project=project)
+        self.assertEqual(
+            ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)],
+            ["God", "Most High"],
+        )
+        self.assertEqual("".join(root.itertext()), words)
+
+    def test_nameless_hineni_seal_preserves_the_title_as_plain_words(self):
+        root = paragraph(
+            "Israel in compassion. Blessed art Thou, "
+            "<j:divineName>hearer of prayer</j:divineName>."
+        )
+        project = "prayerbook_for_the_day_of_atonement-marmorstein-1965-en"
+        self.assertEqual(unwrap_rejected_titles(root, project=project), 1)
+        mark_divine_names(root, project=project)
+        self.assertFalse(list(root.iter(DIVINE_NAME)))
+        self.assertEqual(
+            "".join(root.itertext()),
+            "Israel in compassion. Blessed art Thou, hearer of prayer.",
+        )
 
     def test_inline_style_and_tail_are_preserved(self):
         root = paragraph(

@@ -767,6 +767,10 @@ HaMakom does. A descriptive or predicative title stays unmarked even when it
 clearly refers to God: “You are our King”, “You are the First and Last” and
 “we have no King but You”. In “the Lord is King”, mark Lord only. Do not infer
 name status merely from capitalization, parallel Hebrew, or a God-reference.
+In אל עליון / “God Most High”, mark only אל / “God”. Keep the same title
+eligible when it stands on its own as a true name or address, as in
+“O Most High”. In the name-less Hineni closing blessing ברוך אתה שומע תפלה,
+leave שומע תפלה / “hearer of prayer” unmarked as a blessing title.
 Pronouns are never names. This applies to new transcription, older regenerated
 material, and both automatic positive inventories and audits of existing marks.
 
