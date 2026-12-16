@@ -11,7 +11,10 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     NS,
     SID,
     T,
+    _continuous_printing_separator,
     _release_embedded_verse,
+    _scripture_printing_choice,
+    _verses,
     add_aligned_verse_parts,
     factor_scripture_printings,
     factor_scripture_work,
@@ -19,6 +22,53 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
 
 
 class ScriptureFactoringTests(unittest.TestCase):
+    def test_a_continuous_chapter_ends_each_verse_at_the_next_named_start(self):
+        chapter = BIBLE + "psalms/148"
+        root = etree.fromstring(
+            f'<tei:TEI xmlns:tei="{T[1:-1]}"><tei:text><tei:body><tei:p>'
+            f'<tei:milestone unit="verse" corresp="{chapter}/1"/>First '
+            f'<tei:milestone unit="verse" corresp="{chapter}/2"/>Second '
+            '<tei:milestone unit="verse"/>Unrelated.</tei:p></tei:body></tei:text></tei:TEI>'
+        )
+        expected = [chapter + "/1", chapter + "/2"]
+        with self.assertRaisesRegex(ValueError, "explicit same-block closer"):
+            _verses(root, expected)
+        ranges = _verses(root, expected, adjacent=True)
+        self.assertEqual([start.tail for start, _, _ in ranges], ["First ", "Second "])
+        self.assertIs(ranges[0][1], ranges[1][0])
+        self.assertEqual(ranges[1][1].tail, "Unrelated.")
+
+    def test_continuous_alternate_carries_its_own_interverse_space(self):
+        def source(content):
+            return etree.fromstring(
+                f'<TEI xmlns="{T[1:-1]}"><text><body><p>{content}</p>'
+                "</body></text></TEI>"
+            )
+
+        one = '<milestone unit="verse" corresp="one"/>'
+        two = '<milestone unit="verse" corresp="two"/>'
+        end = '<milestone unit="verse"/>'
+        first = _verses(
+            source(one + "First " + two + "Second" + end), ["one", "two"], adjacent=True
+        )
+        other = _verses(
+            source(
+                f"<seg>{one}Other<hi>:</hi>{end}"
+                f'<milestone unit="chapter"/></seg>\n'
+                f"<seg>{two}Next{end}</seg>"
+            ),
+            ["one", "two"],
+            inline=True,
+        )
+        seam = _continuous_printing_separator(*other)
+        flags = {"primary": "first", "alternate": "other"}
+        _scripture_printing_choice(first[0], other[0], flags, separator=seam)
+        _scripture_printing_choice(first[1], other[1], flags)
+        parent = first[0][0].getparent()
+        for flag, expected in (("first", "First Second"), ("other", "Other:\nNext")):
+            readings = parent.xpath(".//*[@corresp=$flag]", flag=flag)
+            self.assertEqual("".join("".join(n.itertext()) for n in readings), expected)
+
     def test_chapter_printings_keep_distinct_source_pages_and_call_local_citations(
         self,
     ):

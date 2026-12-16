@@ -224,6 +224,12 @@ witnesses they describe.
   layout. Check that captions remain on their correct side of a parallel row,
   that other editions can align by the same canonical unit, and that differences
   in stanza order or repetition do not rearrange either edition.
+- A printed selection of consecutive Bible verses may use one caller-layout
+  call with explicit same-chapter `target` and `targetEnd` verse identities.
+  Do not register a partial selection as the complete chapter or use the first
+  verse as an alignment key for the whole selection. In a Hebrew-only
+  occurrence, check that the documentary call does not pull in an English
+  printing from elsewhere in the book.
 - A review excerpt must retain the occurrence's enclosing declarations and
   matching end markers. Keep its actual edition/project identity in private
   export fixtures: an unrelated host project can select substitute instruction

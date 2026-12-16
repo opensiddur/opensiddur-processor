@@ -1098,10 +1098,12 @@ The same provider keeps its own layout in every ordinary external call.
 The call stays in its enclosing parallel row. A unique shared canonical unit
 can align it with another edition's stanza even when that edition has different
 documentary row identities. Repeated occurrences retain their distinct shared
-structural keys. Alignment hints never reorder either edition. Name a single
-exact unit: a caller-layout call cannot widen an unavailable subverse to its
-whole verse. This projection does not start another parallel block inside
-the authored line, or flatten headings, tables, lists or figures.
+structural keys. Alignment hints never reorder either edition. Name an exact
+unit or give two explicit verse endpoints in the same Bible chapter and
+edition with `target` and `targetEnd`. The first verse of a range does not
+identify the entire row for alignment. A caller-layout call cannot widen an
+unavailable scope, start another parallel block inside the authored line,
+or flatten headings, tables, lists or figures.
 
 `target` attributes may reference ranges, such as `urn:x-opensiddur:text:bible:genesis/1/1-1/3`, as long as both ends are
 in one file and the end does not come before the start; the compiler reports either error. A range may start and end

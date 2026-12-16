@@ -74,6 +74,8 @@ def apply_reviewed_factors(
                 _owned_path(binding["provider"])
                 for key in ("primary", "alternate", "rows"):
                     _owned_path(binding[key]["path"])
+                if binding.get("shape") == "continuous":
+                    _owned_path(binding["primary"]["caller"])
         for kind in ("providers", "callers", "documentary_callers"):
             if kind not in transaction:
                 continue

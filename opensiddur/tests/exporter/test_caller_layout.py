@@ -194,6 +194,49 @@ class TestCallerLayout(unittest.TestCase):
         self.assertIsNone(root[1].text)
         self.assertIsNone(root[1][0].tail)
 
+    def test_explicit_bible_range_keeps_one_block_and_does_not_fill_english(self):
+        chapter = "urn:x-opensiddur:text:bible:psalms/148"
+        for project, words in (
+            ("he", ("אבג", "דהו", "זחט")),
+            ("en", ("ONE", "TWO", "THREE")),
+        ):
+            verses = "".join(
+                f'<tei:p><tei:milestone unit="verse" corresp="{chapter}/{i}"/>'
+                f'<tei:pb facs="{project}{i}"/>{word}<tei:milestone unit="verse"/></tei:p>'
+                for i, word in enumerate(words, 1)
+            )
+            self.write(
+                project, "psalm.xml", f'<tei:div corresp="{chapter}">{verses}</tei:div>'
+            )
+        body = (
+            f'<tei:div corresp="{ROOT}"><tei:p><j:transclude layout="caller"'
+            f' target="{chapter}/1@he" targetEnd="{chapter}/2@he"/>'
+            "</tei:p></tei:div>"
+        )
+        self.write("he", "index.xml", body)
+        result = self.compile(parallel=True)
+        calls = result.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(" ".join("".join(calls[0].itertext()).split()), "אבג דהו")
+        self.assertEqual(
+            calls[0].xpath(".//tei:pb/@facs", namespaces=NS), ["he1", "he2"]
+        )
+        self.assertFalse(result.xpath(".//p:parallel", namespaces=NS))
+        self.write("he", "index.xml", body.replace("@he", "@edition-he"))
+        valid, errors = validate((self.base / "he/index.xml").read_text())
+        self.assertTrue(valid, errors)
+        for wrong in (
+            f"{chapter}/1@he",
+            f"{chapter}/2@en",
+            chapter.replace("/148", "/149") + "/2@he",
+        ):
+            with self.subTest(wrong=wrong):
+                self.write("he", "index.xml", body.replace(f"{chapter}/2@he", wrong))
+                with self.assertRaisesRegex(
+                    ValueError, "one exact external canonical call"
+                ):
+                    self.compile(parallel=True)
+
     def test_interior_instruction_does_not_hide_source_line_seam(self):
         self.write(
             "he",

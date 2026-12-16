@@ -168,7 +168,7 @@ def _body(root):
     return _one(root, "./tei:text/tei:body")
 
 
-def _verses(root, expected, *, inline=False):
+def _verses(root, expected, *, inline=False, adjacent=False):
     markers = root.xpath(
         "./tei:text/tei:body//tei:milestone[@unit='verse'][@corresp]", namespaces=NS
     )
@@ -177,13 +177,20 @@ def _verses(root, expected, *, inline=False):
             "Scripture verses must match the complete canonical extent in order"
         )
     ranges = []
-    for start in markers:
+    for position, start in enumerate(markers):
         following = [
             n
             for n in start.itersiblings()
             if n.tag == T + "milestone" and n.get("unit") == "verse"
         ]
-        if not following or following[0].get("corresp"):
+        if not following or (
+            following[0].get("corresp")
+            and not (
+                adjacent
+                and position + 1 < len(markers)
+                and following[0] is markers[position + 1]
+            )
+        ):
             raise ValueError("A Scripture verse needs an explicit same-block closer")
         end = following[0]
         container = start.getparent()
@@ -722,7 +729,9 @@ def _release_embedded_verse(originals, changed, binding, source_path, expected):
     changed[path] = probe
 
 
-def _whole_chapter_row(row, binding, source, ranges, work, project, source_notes):
+def _whole_chapter_row(
+    row, binding, source, ranges, work, project, source_notes, *, bounds=None
+):
     """Replace one authored paragraph containing a complete Scripture chapter."""
     root = _one(_body(row), "./tei:div[@corresp=$identity]", identity=binding["root"])
     paragraph = SourceSelectors(row).select({"xpath": binding["whole_chapter"]})
@@ -807,9 +816,15 @@ def _whole_chapter_row(row, binding, source, ranges, work, project, source_notes
             "Complete chapter page transitions differ from the documentary row"
         )
     notes = _notes(row, binding.get("notes", []))
+    target = bounds[0] if bounds else work
     call = etree.Element(
-        JT + "transclude", type="external", layout="caller", target=work + "@" + project
+        JT + "transclude",
+        type="external",
+        layout="caller",
+        target=target + "@" + project,
     )
+    if bounds:
+        call.set("targetEnd", bounds[1] + "@" + project)
     if len(notes) > 1 or len(source_notes) != len(notes):
         raise ValueError("Complete chapter supports one matched local citation")
     for (note, rule), (original, original_rule) in zip(
@@ -1016,6 +1031,10 @@ def factor_scripture_work(documents, specification):
 
 def _select_scripture_printing(call, flags, *, alternate, identifier):
     """Bind a documentary call without changing its neighbors' wording."""
+    if call.getroottree().xpath("//*[@xml:id=$id]", id=identifier):
+        raise ValueError(
+            "Scripture printing selection ID already belongs to another scope"
+        )
     declare = etree.Element(JT + "declare", {X + "id": identifier})
     feature_structures(
         declare,
@@ -1091,6 +1110,214 @@ def _check_literal_printing(root, ranges):
         raise ValueError("Scripture printing contains unbound source markup")
 
 
+def _continuous_printing_separator(current, following):
+    """Read the source whitespace between two adjacent inline verse wrappers."""
+    start, end, _ = current
+    envelope = start.getparent()
+    # Neither the closer nor its wrapper's tail is part of the verse payload.
+    suffix = list(end.itersiblings())
+    separator = "".join((node.tail or "") for node in (end, *suffix, envelope))
+    if (
+        envelope.getnext() is not following[0].getparent()
+        or len(suffix) > 1
+        or any(
+            node.tag != T + "milestone"
+            or dict(node.attrib) != {"unit": "chapter"}
+            or len(node)
+            or node.text
+            for node in suffix
+        )
+        or separator.strip(" \t\r\n")
+    ):
+        raise ValueError("Continuous Scripture has material between its verse ranges")
+    return separator
+
+
+def _scripture_printing_choice(first, other, flags, *, separator=""):
+    start, end, content = first
+    other_start, _, other_content = other
+    if any(n.get("source") for node in content for n in node.iter()):
+        raise ValueError("Primary verse is not its own literal Scripture text")
+    choice = etree.Element(T + "choice")
+    first_option = etree.SubElement(choice, JT + "option", corresp=flags["primary"])
+    first_option.text, start.tail = start.tail, None
+    first_option.extend(content)
+    other_option = etree.SubElement(choice, JT + "option", corresp=flags["alternate"])
+    other_option.text = other_start.tail
+    other_option.extend(deepcopy(n) for n in other_content)
+    if separator:
+        if len(other_option):
+            last = other_option[-1]
+            last.tail = (last.tail or "") + separator
+        else:
+            other_option.text = (other_option.text or "") + separator
+    end.addprevious(choice)
+
+
+def _continuous_scripture_alternative(originals, binding, work, expected, flags):
+    """Keep the already canonical paragraph and reuse it in a bounded local printing."""
+    primary, alternate, rows = (
+        binding[key] for key in ("primary", "alternate", "rows")
+    )
+    primary_path, alt_path, row_path = (
+        _path(r["path"]) for r in (primary, alternate, rows)
+    )
+    caller_path = _path(primary["caller"])
+    paths = {primary_path, alt_path, row_path, caller_path}
+    if (
+        _path(binding["provider"]) != primary_path
+        or len(paths) != 4
+        or len({p.parent for p in paths}) != 1
+    ):
+        raise ValueError(
+            "Continuous Scripture requires its current same-edition provider"
+        )
+    canonical, second, row, caller = (
+        deepcopy(originals[p]) for p in (primary_path, alt_path, row_path, caller_path)
+    )
+    project = primary_path.parent.name
+    _publication(canonical, work + "@" + project, work + "@" + project)
+    primary_ranges = _verses(canonical, expected, adjacent=True)
+    if len({start.getparent() for start, _, _ in primary_ranges}) != 1:
+        raise ValueError("Continuous Scripture primary must be one complete paragraph")
+    requested = [record["target"] for record in alternate["source_verses"]]
+    if not requested or requested[0] not in expected:
+        raise ValueError("Continuous Scripture alternative has no canonical start")
+    first = expected.index(requested[0])
+    if (
+        list(requested) != expected[first : first + len(requested)]
+        or len(requested) < 2
+    ):
+        raise ValueError(
+            "Continuous Scripture alternative must be a contiguous canonical range"
+        )
+    _check_literal_printing(canonical, primary_ranges)
+    chapter = SourceSelectors(second).select(alternate["chapter"])
+    if chapter.get("corresp"):
+        raise ValueError(
+            "Continuous alternate source must not already claim the chapter"
+        )
+    chapter.set("corresp", work)
+    _, retired = _inline_chapter_division(
+        second, alternate, work, requested, alternate["root"]
+    )
+    starts = chapter.xpath(".//tei:milestone[@unit='verse'][@corresp]", namespaces=NS)
+    envelopes = chapter.xpath(
+        ".//tei:seg[@source=$chapter]", namespaces=NS, chapter=work
+    )
+    if envelopes:
+        if (
+            len(envelopes) != 1
+            or dict(envelopes[0].attrib) != {"type": "quotation", "source": work}
+            or any(envelopes[0] not in start.iterancestors() for start in starts)
+        ):
+            raise ValueError(
+                "Continuous alternate chapter has an ambiguous transport span"
+            )
+        envelopes[0].attrib.clear()
+    for start, verse in zip(starts, requested, strict=True):
+        envelope = start.getparent()
+        # Handle the same literal wrappers used by complete chapter rows.
+        # The bounded verse helper sees a structural seg after this metadata is cleared.
+        if dict(envelope.attrib) != {"type": "quotation", "source": verse}:
+            raise ValueError(
+                "Continuous alternate verse envelope differs from its source"
+            )
+        envelope.attrib.clear()
+        provenance = _one(envelope, "./tei:milestone[@unit='chapter'][@source]")
+        if provenance.get("source") != work:
+            raise ValueError(
+                "Continuous alternate source chapter differs from its text"
+            )
+        del provenance.attrib["source"]
+    ranges = _verses(second, requested, inline=True)
+    _check_literal_printing(second, ranges)
+    _check_inline_verse_bounds(second, ranges)
+    bounds = (requested[0], requested[-1]) if requested != expected else None
+    notes = _notes(second, alternate["notes"])
+    retired.update(
+        _whole_chapter_row(
+            row, rows, second, ranges, work, project, notes, bounds=bounds
+        )
+    )
+    row_call = _one(_body(row), ".//j:transclude")
+    _select_scripture_printing(
+        row_call, flags, alternate=True, identifier="alternate_printing"
+    )
+    original_holder = _one(_body(second), "./tei:div")
+    for node in original_holder.iter():
+        identity = node.get("corresp") or ""
+        if identity.startswith(alternate["root"] + "/"):
+            retired.add(identity)
+    _source_occurrence(second, deepcopy(second), alternate, work, project)
+    alt_call = _one(original_holder, "./j:transclude")
+    if bounds:
+        alt_call.set("target", bounds[0] + "@" + project)
+        alt_call.set("targetEnd", bounds[1] + "@" + project)
+    alt_call.set("layout", "caller")
+    etree.SubElement(original_holder, T + "p").append(alt_call)
+    _select_scripture_printing(
+        alt_call, flags, alternate=True, identifier="alternate_printing"
+    )
+    morning_call = SourceSelectors(caller).select(primary["call"])
+    if (
+        morning_call.tag != JT + "transclude"
+        or morning_call.get("target") != work + "@" + project
+    ):
+        raise ValueError("Continuous primary source has a different occurrence call")
+    suffix = work.rsplit(":", 1)[1].replace("/", "_")
+    _select_scripture_printing(
+        morning_call, flags, alternate=False, identifier=f"primary_printing_{suffix}"
+    )
+    note = _note(canonical, primary["citation"])
+    if note.get("type") != "citation" or note.get("target") != expected[0]:
+        raise ValueError("Continuous primary citation must bind to the opening verse")
+    identifier = f"primary_printing_citation_{suffix}"
+    if morning_call.get(X + "id") or caller.xpath("//*[@xml:id=$id]", id=identifier):
+        raise ValueError("Continuous primary opening already has a citation anchor")
+    morning_call.set(X + "id", identifier)
+    note.set("target", "#" + identifier)
+    groups = caller.findall(T + "standOff")
+    group = next((n for n in groups if n.get("type") == "notes"), None)
+    if group is None:
+        group = etree.Element(T + "standOff", type="notes")
+        caller.find(T + "text").addprevious(group)
+    _drop(note)
+    group.append(note)
+    _empty_note_groups(canonical)
+    for index, (verse_range, other) in enumerate(
+        zip(primary_ranges[first : first + len(requested)], ranges, strict=True)
+    ):
+        separator = (
+            _continuous_printing_separator(other, ranges[index + 1])
+            if index + 1 < len(ranges)
+            else ""
+        )
+        _scripture_printing_choice(verse_range, other, flags, separator=separator)
+    # The opening physical marker is redundant with the first primary option.
+    # Do not emit that scan when the whole alternate chapter is selected.
+    first_primary_page = _body(canonical).find(".//" + JT + "option/" + T + "pb")
+    for page in _body(canonical).xpath(
+        ".//tei:pb[not(ancestor::tei:p)]", namespaces=NS
+    ):
+        if first_primary_page is None or dict(page.attrib) != dict(
+            first_primary_page.attrib
+        ):
+            raise ValueError("Continuous printing has an unaccounted fixed source page")
+        _drop(page)
+    for division in _body(canonical).iter(T + "div"):
+        division.attrib.pop("facs", None)
+    _tidy_chapter_indentation(canonical)
+    _wordless_rows(_body(second))
+    _verses(canonical, expected, adjacent=True)
+    return {
+        primary_path: canonical,
+        alt_path: second,
+        row_path: row,
+        caller_path: caller,
+    }, retired
+
+
 def factor_scripture_printings(documents, specification):
     """Set two complete printings under one canonical chapter per language."""
     originals = {_path(path): root for path, root in documents}
@@ -1115,6 +1342,20 @@ def factor_scripture_printings(documents, specification):
         )
     changed, retired, receipts = {}, set(), []
     for language, binding in specification["witnesses"].items():
+        if binding.get("shape") == "continuous":
+            outputs, aliases = _continuous_scripture_alternative(
+                originals, binding, work, expected, flags
+            )
+            if outputs.keys() & changed.keys() or any(
+                root.get(X + "lang") != language for root in outputs.values()
+            ):
+                raise ValueError("Continuous printing differs from its bound edition")
+            changed.update(outputs)
+            retired.update(aliases)
+            receipts.append(
+                {"language": language, "chapter": work, "verses": len(expected)}
+            )
+            continue
         primary, alternate, rows = (
             binding[key] for key in ("primary", "alternate", "rows")
         )
@@ -1198,22 +1439,7 @@ def factor_scripture_printings(documents, specification):
             ),
             1,
         ):
-            start, end, content = first
-            other_start, _, other_content = other
-            if any(n.get("source") for node in content for n in node.iter()):
-                raise ValueError("Primary verse is not its own literal Scripture text")
-            choice = etree.Element(T + "choice")
-            first_option = etree.SubElement(
-                choice, JT + "option", corresp=flags["primary"]
-            )
-            first_option.text, start.tail = start.tail, None
-            first_option.extend(content)
-            other_option = etree.SubElement(
-                choice, JT + "option", corresp=flags["alternate"]
-            )
-            other_option.text = other_start.tail
-            other_option.extend(deepcopy(n) for n in other_content)
-            end.addprevious(choice)
+            _scripture_printing_choice(first, other, flags)
             old_start, old_end, old_content = previous
             old_start.tail = None
             for child in old_content:
