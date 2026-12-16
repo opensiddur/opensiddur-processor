@@ -1630,19 +1630,247 @@ def align_partial_scripture_verse(documents, specification):
     return sorted(changed.items()), {"work": verse, "partial": target}
 
 
+def factor_scripture_half_row(documents, specification):
+    """Use a complete existing half-verse for a word-for-word documentary row."""
+    originals = {_path(path): root for path, root in documents}
+    target = specification["work"]
+    verse, _, half = target.rpartition("/")
+    if len(_bible(verse)) != 3 or half not in {"a", "b"}:
+        raise ValueError("Documentary Scripture row needs an exact half-verse")
+    source_binding, row_binding = (specification[key] for key in ("provider", "row"))
+    source_path, row_path = (
+        _path(record["path"]) for record in (source_binding, row_binding)
+    )
+    if source_path == row_path or source_path.parent != row_path.parent:
+        raise ValueError(
+            "Scripture half-verse and row must be distinct same-edition files"
+        )
+    source, row = originals[source_path], deepcopy(originals[row_path])
+    if row.get(X + "lang") != source.get(X + "lang"):
+        raise ValueError("Scripture half-verse and row languages differ")
+    _one(
+        _body(source),
+        ".//tei:milestone[@unit='half-verse'][@corresp=$target]",
+        target=target,
+    )
+    expected = _composition_signature(_mapped_events(source, target))
+    row_root = _one(
+        _body(row), "./tei:div[@corresp=$identity]", identity=row_binding["root"]
+    )
+    block = SourceSelectors(row).select(row_binding["block"])
+    if (
+        block.tag != T + "p"
+        or row_root not in block.iterancestors()
+        or (block.text or "").strip()
+        or row.xpath(
+            ".//tei:standOff|.//tei:note|.//j:conditional|.//j:declare", namespaces=NS
+        )
+    ):
+        raise ValueError("Scripture half-row has unowned content or paratext")
+    quote = _one(block, ".//tei:seg[@source=$target]", target=target)
+    if dict(quote.attrib) != {"source": target, "type": "quotation"}:
+        raise ValueError(
+            "Scripture half-row transport envelope differs from its binding"
+        )
+    markers = list(quote.iter(T + "milestone"))
+    active = [m for m in markers if m.get("corresp")]
+    if (
+        [m.get("unit") for m in active] != ["chapter", "verse", "half-verse"]
+        or [m.get("corresp") for m in active] != row_binding["retired"]
+        or any(
+            not m.get("corresp").startswith(row_binding["root"] + "/") for m in active
+        )
+        or [m.get("source") for m in active] != [verse.rsplit("/", 1)[0], verse, None]
+        or active[-1].get("n") != half
+        or set(_body(row).xpath(".//*[@source]")) != {quote, *active[:2]}
+    ):
+        raise ValueError(
+            "Scripture half-row boundaries differ from reviewed local scopes"
+        )
+    quote.attrib.clear()
+    for node in active[:2]:
+        del node.attrib["source"]
+    payload = _composition_signature(_mapped_events(row, active[-1].get("corresp")))
+    archival = (0, 1, 2, 3, 4, 6, 7)
+    if (
+        tuple(payload[i] for i in archival) != tuple(expected[i] for i in archival)
+        or _composition_signature(list(_xml_events(_body(row))))[0] != expected[0]
+        or not expected[0]
+    ):
+        raise ValueError(
+            "Scripture half-row differs in wording, markup or page provenance"
+        )
+    wrappers = [
+        child for child in block if child is quote or child in quote.iterancestors()
+    ]
+    if len(wrappers) != 1:
+        raise ValueError("Scripture half-row lacks one reviewed quotation wrapper")
+    wrapper = wrappers[0]
+    past = False
+    for child in block:
+        if child is wrapper:
+            past = True
+        elif (
+            child.tag
+            not in ({T + "milestone"} if past else {T + "pb", T + "milestone"})
+            or child.get("corresp")
+            or (child.tail or "").strip()
+        ):
+            raise ValueError("Unbound material around the Scripture half-row")
+    if (wrapper.tail or "").strip():
+        raise ValueError("Scripture half-row extends beyond its exact quotation")
+    call = etree.Element(
+        JT + "transclude",
+        type="external",
+        layout="caller",
+        target=target + "@" + source_path.parent.name,
+    )
+    call.tail = wrapper.tail
+    block.replace(wrapper, call)
+    _wordless_rows(_body(row))
+    changed = {row_path: row}
+    _check_retired_references(originals, changed, set(row_binding["retired"]))
+    return sorted(changed.items()), {"work": target, "documentary": str(row_path)}
+
+
+def _scalar_scripture_extent(originals, specification):
+    """Attest one real verse without treating it as a chapter range."""
+    work = specification["work"]
+    if len(_bible(work)) != 3:
+        raise ValueError("A scalar Scripture printing requires one canonical verse")
+    reference = deepcopy(specification)
+    reference["work"] = work.rsplit("/", 1)[0]
+    reference["extent"]["kind"] = "chapter"
+    verses, _ = _extent(originals, reference)
+    if work not in verses:
+        raise ValueError("The canonical reference does not contain the reviewed verse")
+    return [work]
+
+
+def _scalar_scripture_printing(originals, binding, verse, expected, flags):
+    printings = [binding[k] for k in ("primary", "alternate")]
+    paths = [_path(r["path"]) for r in printings]
+    primary_path, alt_path = paths
+    target_path = _path(binding["provider"])
+    if (
+        len(set(paths + [target_path])) != 3
+        or len({path.parent for path in paths + [target_path]}) != 1
+        or target_path in originals
+    ):
+        raise ValueError("Scalar printing needs a separate same-edition provider")
+    original, alternate = (deepcopy(originals[path]) for path in paths)
+    for root, record in zip((original, alternate), printings, strict=True):
+        if _one(_body(root), "./tei:div").get("corresp") != record["root"]:
+            raise ValueError("Scalar Scripture occurrence differs from its binding")
+        _notes(root, [])
+    primary_start, _, nodes = _verses(original, expected)[0]
+    segments = [node for node in nodes if node.tag == T + "seg"]
+    if (
+        len(segments) != 1
+        or segments[0].get("source") != verse
+        or set(segments[0].attrib) - {"source", "type"}
+        or any(node.tag not in {T + "seg", T + "pb"} for node in nodes)
+    ):
+        raise ValueError(
+            "Scalar Scripture default is not one complete literal quotation"
+        )
+    defaults = deepcopy(nodes)
+    next(node for node in defaults if node.tag == T + "seg").attrib.clear()
+    if any(
+        verse in node.get("corresp", "").split()
+        for path, root in originals.items()
+        if path.parent == target_path.parent and path != primary_path
+        for node in root.iter()
+    ):
+        raise ValueError("Scalar Scripture printing would create competing providers")
+    quote = _one(_body(alternate), ".//tei:seg[@source=$verse]", verse=verse)
+    if dict(quote.attrib) != {"source": verse, "type": "quotation"}:
+        raise ValueError(
+            "Scalar Scripture alternate is not the reviewed literal reading"
+        )
+    alt_start = _one(
+        quote,
+        "./tei:milestone[@unit='verse'][@corresp=$id]",
+        id=binding["alternate"]["verse_alias"],
+    )
+    alt_start.set("corresp", verse)
+    quote.attrib.clear()
+    [other] = _verses(alternate, expected, inline=True)
+    _check_literal_printing(alternate, [other])
+    if _body(alternate).xpath(".//*[@source]"):
+        raise ValueError("Scalar direct reading contains unaccounted attributions")
+    block = next((n for n in quote.iterancestors() if n.tag == T + "p"), None)
+    if block is None or set(_body(alternate).iter(T + "p")) != {block}:
+        raise ValueError("Scalar direct reading must occupy one literal paragraph")
+    wrappers = [n for n in block if n is quote or n in quote.iterancestors()]
+    if len(wrappers) != 1 or (block.text or "").strip():
+        raise ValueError("Scalar direct reading has an unbound row wrapper")
+    wrapper = wrappers[0]
+    if (wrapper.tail or "").strip() or any(
+        node is not wrapper
+        and (node.tag not in {T + "pb", T + "milestone"} or (node.tail or "").strip())
+        for node in block
+    ):
+        raise ValueError("Scalar direct reading has words outside the approved span")
+    prefix = [node for node in block if node is not wrapper and node.tag == T + "pb"]
+    other_start, other_end, other_nodes = other
+    if not any(node.tag == T + "pb" for node in other_nodes):
+        if len(prefix) != 1:
+            raise ValueError("Scalar direct reading has no unique facsimile")
+        other = (other_start, other_end, [deepcopy(prefix[0]), *other_nodes])
+    project = target_path.parent.name
+    provider = deepcopy(alternate)
+    section = _one(_body(provider), "./tei:div")
+    _publication(provider, printings[1]["root"] + "@" + project, verse + "@" + project)
+    section.attrib.pop("corresp")
+    section[:] = []
+    p = etree.SubElement(section, T + "p")
+    start = etree.SubElement(p, T + "milestone", unit="verse", corresp=verse)
+    start.tail = primary_start.tail
+    p.extend(defaults)
+    end = etree.SubElement(p, T + "milestone", unit="verse")
+    _scripture_printing_choice((start, end, defaults), other, flags)
+    del primary_start.attrib["corresp"]
+    retired = {binding["alternate"]["verse_alias"]}
+    for node in wrapper.iter(T + "milestone"):
+        identity = node.get("corresp")
+        if not identity or identity == verse:
+            continue
+        if not identity.startswith(printings[1]["root"] + "/"):
+            raise ValueError("Scalar direct reading would remove an unrelated identity")
+        retired.add(identity)
+    call = etree.Element(
+        JT + "transclude",
+        type="external",
+        layout="caller",
+        target=verse + "@" + project,
+    )
+    call.tail = wrapper.tail
+    block.replace(wrapper, call)
+    _select_scripture_printing(
+        call, flags, alternate=True, identifier="scalar_printing"
+    )
+    _wordless_rows(_body(alternate))
+    _verses(provider, expected)
+    return {primary_path: original, alt_path: alternate, target_path: provider}, retired
+
+
 def factor_scripture_printings(documents, specification):
     """Set two complete printings under one canonical chapter per language."""
     originals = {_path(path): root for path, root in documents}
-    excerpt = specification["extent"]["kind"] == "excerpt"
+    kind = specification["extent"]["kind"]
+    excerpt = kind == "excerpt"
+    scalar = kind == "scalar_verse"
+    handlers = {"excerpt": _excerpt_extent, "scalar_verse": _scalar_scripture_extent}
     expected = (
-        _excerpt_extent(originals, specification)
-        if excerpt
+        handlers[kind](originals, specification)
+        if kind in handlers
         else _extent(originals, specification)[0]
     )
     work = specification["work"]
     flags = specification["printing_flags"]
     if (
-        specification["extent"]["kind"] not in {"chapter", "excerpt"}
+        kind not in {"chapter", "excerpt", "scalar_verse"}
         or set(flags) != {"primary", "alternate"}
         or len(set(flags.values())) != 2
         or any(
@@ -1659,12 +1887,11 @@ def factor_scripture_printings(documents, specification):
         )
     changed, retired, receipts = {}, set(), []
     for language, binding in specification["witnesses"].items():
-        if excerpt or binding.get("shape") == "continuous":
-            handler = (
-                _excerpt_scripture_printing
-                if excerpt
-                else _continuous_scripture_alternative
-            )
+        if excerpt or scalar or binding.get("shape") == "continuous":
+            handler = {
+                "excerpt": _excerpt_scripture_printing,
+                "scalar_verse": _scalar_scripture_printing,
+            }.get(kind, _continuous_scripture_alternative)
             outputs, aliases = handler(originals, binding, work, expected, flags)
             if outputs.keys() & changed.keys() or any(
                 root.get(X + "lang") != language for root in outputs.values()

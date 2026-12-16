@@ -17,6 +17,7 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     _scripture_printing_choice,
     _verses,
     add_aligned_verse_parts,
+    factor_scripture_half_row,
     factor_scripture_printings,
     factor_scripture_work,
 )
@@ -95,6 +96,59 @@ class ScriptureFactoringTests(unittest.TestCase):
                 rejected["extent"]["excerpt"] = ordered
                 with self.assertRaisesRegex(ValueError, "proper consecutive"):
                     _excerpt_extent({path: reference}, rejected)
+
+    def test_half_verse_row_reuses_exact_extent_and_refuses_word_drift(self):
+        work = BIBLE + "song_of_songs/8/5/a"
+        context = SID + "test/song_row"
+        row_path = "edition-he/song_row.xml"
+        provider_path = "edition-he/song.xml"
+
+        def doc(body):
+            return etree.fromstring(
+                f'<tei:TEI xmlns:tei="{T[1:-1]}" xml:lang="he">'
+                f"<tei:text><tei:body>{body}</tei:body></tei:text></tei:TEI>"
+            )
+
+        provider = doc(
+            f'<tei:div><tei:p><tei:milestone unit="half-verse" corresp="{work}"/>'
+            '<tei:pb facs="source.jpg"/>Exact half.'
+            '<tei:milestone unit="half-verse"/></tei:p></tei:div>'
+        )
+        chapter, verse = work.rsplit("/", 2)[0], work.rsplit("/", 1)[0]
+        aliases = [context + f"/text_{n}" for n in range(3)]
+        row = doc(
+            f'<tei:div corresp="{context}"><tei:p>'
+            f'<tei:seg type="quotation" source="{work}">'
+            f'<tei:milestone unit="chapter" source="{chapter}" corresp="{aliases[0]}"/>'
+            f'<tei:milestone unit="verse" source="{verse}" corresp="{aliases[1]}"/>'
+            f'<tei:milestone unit="half-verse" n="a" corresp="{aliases[2]}"/>'
+            '<tei:pb facs="source.jpg"/>Exact half.'
+            '<tei:milestone unit="half-verse"/><tei:milestone unit="verse"/>'
+            '<tei:milestone unit="chapter"/></tei:seg>'
+            '<tei:milestone unit="prayer-part"/></tei:p></tei:div>'
+        )
+        docs = [(provider_path, provider), (row_path, row)]
+        spec = {
+            "work": work,
+            "provider": {"path": provider_path},
+            "row": {
+                "path": row_path,
+                "root": context,
+                "retired": aliases,
+                "block": {"xpath": "/tei:TEI/tei:text/tei:body/tei:div/tei:p"},
+            },
+        }
+        [(_, after)], _ = factor_scripture_half_row(docs, spec)
+        self.assertEqual(
+            after.xpath(".//j:transclude/@target", namespaces=NS),
+            [work + "@edition-he"],
+        )
+        self.assertTrue(
+            after.xpath(".//tei:milestone[@unit='prayer-part']", namespaces=NS)
+        )
+        row.find(".//" + T + "pb").tail = "Different words."
+        with self.assertRaisesRegex(ValueError, "differs in wording"):
+            factor_scripture_half_row(docs, spec)
 
     def test_chapter_printings_keep_distinct_source_pages_and_call_local_citations(
         self,

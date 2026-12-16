@@ -1012,7 +1012,7 @@ class TestCanonicalVerseProjection(unittest.TestCase):
                     (verse, "ראש־שם rest"),
                     (verse + "/a", "ראש־שם"),
                     (verse + "/b", "rest"),
-                    (verse + "/adonai_adonai", "שם"),
+                    (verse + "/adonai_adonai", "שם rest"),
                 ]:
                     with self.subTest(identity=identity):
                         [mapping] = UrnResolver(database).resolve(
@@ -1302,7 +1302,7 @@ class TestCanonicalVerseProjection(unittest.TestCase):
                         (verse, "First. Name Name mercy rest."),
                         (verse + "/a", "First. Name Name mercy"),
                         (verse + "/b", "rest."),
-                        (verse + "/adonai_adonai", "Name Name mercy"),
+                        (verse + "/adonai_adonai", "Name Name mercy rest."),
                         (nextverse + "/notzer_chesed", "Keep"),
                         (nextverse + "/venakeh", "Clean."),
                     ]:

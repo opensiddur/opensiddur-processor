@@ -13,6 +13,7 @@ from opensiddur.importer.heidenheim_1965.factoring import (
 )
 from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     align_partial_scripture_verse,
+    factor_scripture_half_row,
     factor_scripture_printings,
     factor_scripture_work,
 )
@@ -67,6 +68,9 @@ def apply_reviewed_factors(
     if not isinstance(transactions, list) or not transactions:
         raise ValueError("Canonical factoring requires transactions")
     for transaction in transactions:
+        if transaction.get("contract") == "scripture-half-row":
+            for role in ("provider", "row"):
+                _owned_path(transaction[role]["path"])
         if transaction.get("contract") == "scripture-partial":
             for binding in transaction["witnesses"].values():
                 _owned_path(binding["path"])
@@ -76,7 +80,12 @@ def apply_reviewed_factors(
                 raise ValueError("Scripture printings require bound edition witnesses")
             for binding in witnesses.values():
                 _owned_path(binding["provider"])
-                for key in ("primary", "alternate", "rows"):
+                keys = (
+                    ("primary", "alternate")
+                    if transaction["extent"]["kind"] == "scalar_verse"
+                    else ("primary", "alternate", "rows")
+                )
+                for key in keys:
                     _owned_path(binding[key]["path"])
                 if binding.get("shape") == "continuous":
                     _owned_path(binding["primary"]["caller"])
@@ -114,6 +123,7 @@ def apply_reviewed_factors(
             "scripture-work": factor_scripture_work,
             "scripture-printings": factor_scripture_printings,
             "scripture-partial": align_partial_scripture_verse,
+            "scripture-half-row": factor_scripture_half_row,
         }
         contract = transaction.get("contract", "whole-blocks")
         if contract not in contracts:

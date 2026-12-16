@@ -450,10 +450,9 @@ def append_verse_projections(documents, recipe, project_directory):
                         "Verse projection needs one evidenced half-verse boundary"
                     )
                 _marker_at(quotes[1], cut, "half-verse", spec["verse"] + "/b")
-                _marker_at(quotes[1], cut, "verse-part")
                 _marker_at(quotes[1], 0, "verse-part", spec["verse"] + "/adonai_adonai")
             endings = (
-                ("half-verse", "verse", "chapter")
+                ("half-verse", "verse-part", "verse", "chapter")
                 if "second_half_starts" in spec
                 else ("verse", "chapter")
             )
