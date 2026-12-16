@@ -154,7 +154,7 @@ class PlacedContentTests(unittest.TestCase):
         for content in [
             "<p>Words of the place</p>",
             '<note type="instruction" corresp="urn:x-opensiddur:text:siddur:x">'
-            "Say quietly</note>",
+            + "Say quietly</note>",
             '<head>A heading</head><j:transclude target="x"/>',
             '<div corresp="urn:x-opensiddur:text:siddur:x/y"/><pb n="1"/>',
             '<p corresp="urn:x-opensiddur:text:siddur:x/y"><j:transclude target="x"/></p>',
