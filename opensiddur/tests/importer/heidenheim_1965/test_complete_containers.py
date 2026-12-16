@@ -293,6 +293,17 @@ class CompleteContainerTests(unittest.TestCase):
         self.assertNotIn("example-he/service.xml", {str(path) for path, _ in outputs})
         self.assertEqual(etree.tostring(other), before)
 
+    def test_retired_reference_in_new_provider_prevents_extraction(self):
+        documents, spec = self.fixture()
+        for root in documents.values():
+            segment = root.find(".//" + T + "seg")
+            segment.tag = T + "ref"
+            segment.set("target", SOURCE + "/part_1@example-he")
+        with self.assertRaisesRegex(
+            ValueError, "incoming retired reference: example-he/complete_example.xml"
+        ):
+            factor_complete_container(documents.items(), spec)
+
     def test_mismatch_unknown_content_or_incoming_alias_fails_atomically(self):
         for kind in (
             "words",

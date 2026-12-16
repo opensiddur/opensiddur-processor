@@ -348,17 +348,21 @@ def factor_whole_work(documents, specification):
 
 def _check_retired_references(originals, changed, retired):
     """Check both definitions and incoming references, including publications."""
-    for path, original in originals.items():
-        root = changed.get(path, original)
+    if not retired:
+        return
+    prefix = "urn:x-opensiddur:text:siddur:"
+    for path, root in (originals | changed).items():
         for node in root.iter():
             values = list(node.attrib.values())
             if node.tag == T + "idno" and node.get("type") == "urn":
                 values.append(node.text or "")
             for value in values:
+                if prefix not in value:
+                    continue
                 for token in value.split():
                     # Compare real URI boundaries, not every retired identity
                     # against every attribute in a full project corpus.
-                    if not token.startswith("urn:x-opensiddur:text:siddur:"):
+                    if not token.startswith(prefix):
                         continue
                     if token in retired or any(
                         token[: boundary.start()] in retired
