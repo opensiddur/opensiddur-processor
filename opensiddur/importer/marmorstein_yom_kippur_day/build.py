@@ -285,6 +285,12 @@ def main(argv=None):
         include_factored_outputs(
             generated, final_factors, ledger["managed_xml"] if ledger else None
         )
+        from .encoding import amend_scripture_alignment
+
+        with record_generated_xml() as aligned_scripture:
+            amend_scripture_alignment(source, staged.project_directory)
+        if not aligned_scripture <= generated:
+            raise ValueError("Scripture alignment changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated

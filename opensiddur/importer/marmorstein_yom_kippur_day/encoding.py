@@ -104,6 +104,20 @@ def amend_reviewed_scripture(source, project_directory):
     )
 
 
+def amend_scripture_alignment(source, project_directory):
+    """Expose reviewed canonical verse parts without deriving them from layout."""
+    from opensiddur.importer.heidenheim_1965.scripture_factoring import (
+        add_aligned_verse_parts,
+    )
+
+    return _amend_reviewed_attributes(
+        source,
+        project_directory,
+        "scripture_alignment.json",
+        add_aligned_verse_parts,
+    )
+
+
 def amend_reviewed_structural_references(source, project_directory):
     """Normalize reviewed structural spellings after source generation."""
     from opensiddur.importer.scan.amendments import amend_structural_references

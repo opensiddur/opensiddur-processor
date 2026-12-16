@@ -10,11 +10,70 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     NS,
     SID,
     T,
+    add_aligned_verse_parts,
     factor_scripture_work,
 )
 
 
 class ScriptureFactoringTests(unittest.TestCase):
+    def test_aligned_clauses_cover_one_complete_verse_in_order(self):
+        reference = BIBLE + "isaiah/6/2"
+        names = [
+            "serafim",
+            "shesh_kenafayim",
+            "bishtayim",
+            "uvishtayim_yekhasseh",
+            "uvishtayim_yeofef",
+        ]
+        verse = etree.fromstring(
+            f'<tei:TEI xmlns:tei="{T[1:-1]}"><tei:text><tei:body><tei:div>'
+            f'<tei:p><tei:milestone unit="verse" corresp="{reference}"/><tei:pb facs="scan_one"/><tei:seg>Clause one</tei:seg> </tei:p>'
+            + "".join(
+                f"<tei:p><tei:seg>Clause {word}</tei:seg> </tei:p>"
+                for word in ("two", "three", "four")
+            )
+            + '<tei:p><tei:seg>Clause five</tei:seg><tei:milestone unit="verse"/><tei:pb facs="later_scan"/></tei:p></tei:div></tei:body></tei:text></tei:TEI>'
+        )
+        parts = [
+            {
+                "name": name,
+                "xpath": f"/tei:TEI/tei:text/tei:body/tei:div/tei:p[{i}]/tei:seg",
+                "incipit": "Clause",
+            }
+            for i, name in enumerate(names, 1)
+        ]
+        record = {"path": "edition-en/isaiah.xml", "verse": reference, "parts": parts}
+        for part in parts[1:]:
+            part["resume_facs"] = "scan_one"
+        documents = [(record["path"], verse)]
+        before = etree.tostring(verse)
+        del parts[3]["resume_facs"]
+        with self.assertRaisesRegex(ValueError, "requires its verified source page"):
+            add_aligned_verse_parts(documents, [record])
+        parts[3]["resume_facs"] = "scan_one"
+        self.assertEqual(etree.tostring(verse), before)
+        parts[1]["xpath"], parts[2]["xpath"] = parts[2]["xpath"], parts[1]["xpath"]
+        with self.assertRaisesRegex(ValueError, "original verse in order"):
+            add_aligned_verse_parts(documents, [record])
+        self.assertEqual(etree.tostring(verse), before)
+        parts[1]["xpath"], parts[2]["xpath"] = parts[2]["xpath"], parts[1]["xpath"]
+        self.assertEqual(add_aligned_verse_parts(documents, [record]), 5)
+        self.assertEqual(
+            verse.xpath("//tei:milestone[@unit='verse-part']/@corresp", namespaces=NS),
+            [reference + "/" + name for name in names],
+        )
+        self.assertEqual(
+            verse.xpath("//tei:p[5]/tei:pb/@facs", namespaces=NS),
+            ["scan_one", "later_scan"],
+        )
+        self.assertEqual(
+            verse.xpath(
+                "//tei:seg[text()='Clause five']/following-sibling::*[1]/@unit",
+                namespaces=NS,
+            ),
+            ["verse-part"],
+        )
+
     def fixture(self):
         book = BIBLE + "jonah"
         old, rows = SID + "test/reading", SID + "test/rows"

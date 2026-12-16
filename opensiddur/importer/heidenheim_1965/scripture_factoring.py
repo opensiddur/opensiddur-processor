@@ -9,6 +9,7 @@ from copy import deepcopy
 
 from lxml import etree
 
+from opensiddur.common.subverse import VERSE_PARTS
 from opensiddur.importer.scan.selectors import SourceSelectors
 
 from .factoring import (
@@ -36,6 +37,122 @@ def _bible(value):
     if not isinstance(value, str) or not _BIBLE.fullmatch(value):
         raise ValueError("Scripture identity must be a plain canonical Bible URN")
     return value[len(BIBLE) :].split("/")
+
+
+def add_aligned_verse_parts(documents, records):
+    """Expose registered clauses in exact, edition-specific source scopes."""
+    roots = dict(documents)
+    prepared, paths, count = [], set(), 0
+
+    def word_fields(events):
+        return [
+            (kind, node)
+            for kind, node, value in events
+            if kind in {"text", "tail"} and value.strip()
+        ]
+
+    for record in records:
+        path = record["path"]
+        if path in paths or path not in roots:
+            raise ValueError("Duplicate or absent verse-part source document")
+        paths.add(path)
+        original = roots[path]
+        probe = deepcopy(original)
+        verse = record["verse"]
+        components = _bible(verse)
+        if len(components) != 3:
+            raise ValueError("Verse-part alignment requires a complete canonical verse")
+        book, chapter, number = components
+        names = [
+            name for name, _ in VERSE_PARTS.get((book, int(chapter), int(number)), ())
+        ]
+        parts = record["parts"]
+        if not names or names != [part["name"] for part in parts]:
+            raise ValueError(
+                "Verse-part alignment must follow its complete declared clause sequence"
+            )
+        before = _mapped_events(probe, verse)
+        original_nodes = {node for _, node, _ in before}
+        markers = set()
+        selectors = SourceSelectors(probe)
+        blocks, signatures = set(), []
+        for part in parts:
+            element = selectors.select(part)
+            block = element.getparent()
+            words = " ".join("".join(element.itertext()).split())
+            if (
+                element.tag != T + "seg"
+                or block is None
+                or block.tag not in {T + "p", T + "ab", T + "l"}
+                or block in blocks
+                or not part["incipit"]
+                or not (
+                    words == part["incipit"] or words.startswith(part["incipit"] + " ")
+                )
+            ):
+                raise ValueError("Aligned verse clause differs from its bound source")
+            blocks.add(block)
+            target = verse + "/" + part["name"]
+            if probe.xpath(".//*[@corresp=$identity]", identity=target):
+                raise ValueError("Verse clause already has a correspondence")
+            position = block.index(element)
+            while position and block[position - 1].tag == T + "pb":
+                position -= 1
+            marker = etree.Element(
+                T + "milestone", unit="verse-part", n=part["name"], corresp=target
+            )
+            block.insert(position, marker)
+            markers.add(marker)
+            leading_page = marker.getnext() is not element
+            preceding = [
+                node
+                for node in element.xpath("preceding::tei:pb", namespaces=NS)
+                if node in original_nodes and node.get("facs")
+            ]
+            if not leading_page and preceding and not part.get("resume_facs"):
+                raise ValueError(
+                    "Verse clause continuation requires its verified source page"
+                )
+            if resume := part.get("resume_facs"):
+                # A standalone clause needs the source page even where the
+                # complete verse has already displayed that page's link.
+                if leading_page:
+                    raise ValueError("Verse clause already has a source page marker")
+                if (
+                    not preceding
+                    or preceding[-1].get("facs") != resume
+                    or set(preceding[-1].attrib) - {"ed", "facs", "n"}
+                ):
+                    raise ValueError(
+                        "Verse clause continuation differs from the reviewed source page"
+                    )
+                page = etree.Element(T + "pb", attrib=dict(preceding[-1].attrib))
+                marker.addnext(page)
+                markers.add(page)
+            signatures.append((target, words))
+        closer = etree.Element(T + "milestone", unit="verse-part")
+        element.addnext(closer)
+        markers.add(closer)
+        assigned = []
+        for target, expected in signatures:
+            events = _mapped_events(probe, target)
+            if _composition_signature(events)[0] != expected or any(
+                node not in original_nodes and node not in markers
+                for _, node, _ in events
+            ):
+                raise ValueError("Aligned verse clause does not select its exact words")
+            assigned.extend(word_fields(events))
+        if assigned != word_fields(before) or _composition_signature(
+            before
+        ) != _composition_signature(_mapped_events(probe, verse)):
+            raise ValueError(
+                "Aligned verse clauses do not cover the original verse in order"
+            )
+        prepared.append((original, probe))
+        count += len(parts)
+    for original, probe in prepared:
+        original[:] = list(probe)
+    return count
 
 
 def _one(root, expression, **variables):
