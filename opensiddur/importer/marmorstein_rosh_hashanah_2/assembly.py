@@ -24,7 +24,10 @@ documentary spine). A step is
 - an explicit item (sections read back from a spine): ``{"transclude": urn,
   "end"?, "project"?}``, ``{"note": xml, "type", "language", "scan"?, ...}``,
   ``{"pb": scan}``, ``{"conditional": id, "condition": xml}``,
-  ``{"end_conditional": id}`` and ``{"xml": fragment}`` for anything else.
+  ``{"end_conditional": id}`` and ``{"xml": fragment}`` for anything else;
+- ``{"remapped": stem}``: the content of a first-day text the rows stage reprints
+  in place (its remapped module with ``in_place``), set in the Hebrew spine with
+  no file of its own (#451).
   Such a section is stored per language (``{"he": [groups], "en": [groups]}``).
 
 Heading modules (``headings`` in the manifest) hold a printed heading per
@@ -32,9 +35,11 @@ language. ``--check`` compares each built file with the committed one.
 """
 
 import argparse
+import functools
 import json
 import re
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 from lxml import etree
@@ -71,6 +76,8 @@ NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
 #: Rubric kinds the documentary spine leaves out (headings are their own modules).
 SKIPPED_KINDS = {"heading", "running_header"}
 SIDDUR = "urn:x-opensiddur:text:siddur:"
+#: Elements whose spaces are the text's.
+MIXED = {f"{{{TEI}}}{name}" for name in ("p", "l", "head", "note", "seg", "ab")}
 FRAGMENT = f'<f xmlns:tei="{TEI}" xmlns:j="{J}" xmlns="{TEI}">{{}}</f>'
 
 
@@ -98,6 +105,21 @@ def place_nodes(parent, nodes):
     return started
 
 
+def own_ids(root, stem):
+    """Give the ids in a placed module's content its stem, so that they stay unique
+    in the spine (a module numbers its own declarations from 0)."""
+    renamed = {}
+    for node in root.iter():
+        identifier = node.get(XML + "id") if isinstance(node.tag, str) else None
+        if identifier and not identifier.startswith(stem):
+            renamed[identifier] = f"{stem}_{identifier}"
+            node.set(XML + "id", renamed[identifier])
+    for node in root.iter():
+        target = node.get("target") if isinstance(node.tag, str) else None
+        if target and target.startswith("#") and target[1:] in renamed:
+            node.set("target", "#" + renamed[target[1:]])
+
+
 def scan_number(page):
     """The scan (1-based) of a page break's image: Archive leaf ``n`` is scan n+1."""
     match = re.search(r"/n(\d+)(?:_[a-z]+)?\.jpg$", page.get("facs", ""))
@@ -121,8 +143,10 @@ def fragment(parent, xml):
 class Spine:
     """One language of one documentary spine."""
 
-    def __init__(self, lang, units, folios, headings, readings=None):
+    def __init__(self, lang, units, folios, headings, readings=None, placed=None):
         self.lang = lang
+        #: ``placed()``: stem -> root of each reprint printed in place.
+        self.placed = placed
         self.readings = readings
         self.project = PROJECTS[lang]
         self.units = units
@@ -244,6 +268,28 @@ class Spine:
                 )
             elif "note" in step:
                 self.explicit_note(parent, step)
+            elif "remapped" in step:
+                if self.lang == "he":
+                    # Its module's content, without the module: a place's
+                    # declarations, rubrics and transclusions of its texts.
+                    root = self.placed()[step["remapped"]]
+                    div = deepcopy(
+                        root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
+                    )
+                    own_ids(div, step["remapped"])
+                    # Its file's layout is not the spine's: the spine is laid
+                    # out anew, but for the words' own spaces.
+                    for node in div.iter():
+                        if not isinstance(node.tag, str) or any(
+                            a.tag in MIXED for a in (node, *node.iterancestors())
+                        ):
+                            continue
+                        if not (node.text or "").strip():
+                            node.text = None
+                        for child in node:
+                            if not (child.tail or "").strip():
+                                child.tail = None
+                    self.place(parent, list(div))
             elif "pb" in step:
                 self.page_break(parent, step["pb"])
                 self.page = step["pb"]
@@ -374,8 +420,10 @@ def index_root(spec, lang, source):
     return root, root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
 
 
-def spine_document(spec, lang, recipes, units, pages, headings, source=None):
-    spine = Spine(lang, units, pages, headings, recipes["readings"])
+def spine_document(
+    spec, lang, recipes, units, pages, headings, source=None, placed=None
+):
+    spine = Spine(lang, units, pages, headings, recipes["readings"], placed)
     if spec.get("index"):
         root, body = index_root(spec, lang, source)
     else:
@@ -428,6 +476,16 @@ def documents(source, project_directory):
     manifest, recipes, units = load(source)
     pages = folios(source)
     headings = {heading["file"]: heading for heading in manifest.get("headings", [])}
+
+    @functools.cache
+    def placed():
+        from .rows import documents as row_documents
+
+        return {
+            path.stem: root
+            for _, path, root in row_documents(source, project_directory, placed=True)
+        }
+
     built = []
     for heading in headings.values():
         for lang in heading["head"]:
@@ -449,7 +507,9 @@ def documents(source, project_directory):
             built.append(
                 (
                     path,
-                    spine_document(spec, lang, recipes, units, pages, headings, source),
+                    spine_document(
+                        spec, lang, recipes, units, pages, headings, source, placed
+                    ),
                 )
             )
     # The spines are the callers of the modules: as day one's build does for its

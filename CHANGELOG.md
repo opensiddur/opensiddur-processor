@@ -243,6 +243,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   caller cannot hold citations (the Sunday psalm's number moved to its home, as the other daily
   psalms have it), and a reprint of a range may name the whole text its own module transcludes
   (`standalone_transclude`).
+- **Day two's appendix reprints are placed in its spine (#451).** The Kohanim appendix
+  (Retzeh, Modim, Modim de-rabbanan, Ve-al kullam, U-khetov, Ve-khol ha-chayyim, the call to the
+  priests, their blessing, the three responses, Yehi ratzon and its Amen, Addir ba-marom, Sim
+  shalom, Be-sefer), the Sunday, Friday and Shabbat psalms and the closing Kaddish's preface no
+  longer have `siddur:` wrapper files: 20 files are gone. A rows-stage reprint marked `in_place`
+  writes no file; the assembly places its content with a `{"remapped": stem}` step (its ids
+  prefixed with its stem). Day two's own appendix Modim and Yehi ratzon are in-place printings of
+  the Kohanim appendix section, as on day one, and the modules stage finds printing homes as day
+  one's build does.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where

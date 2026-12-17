@@ -495,3 +495,43 @@ class CheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlacedReprintTests(unittest.TestCase):
+    """A reprint printed in place is built apart from the files (#451)."""
+
+    def test_in_place_reprints_are_built_only_when_asked(self):
+        from types import SimpleNamespace
+
+        from opensiddur.importer.marmorstein_rosh_hashanah_2.rows import (
+            batch_documents,
+        )
+
+        donor = etree.fromstring(
+            '<TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader/><text><body>'
+            '<div corresp="urn:x-opensiddur:text:siddur:invented"><p>א</p></div>'
+            "</body></text></TEI>"
+        )
+        recipe = {
+            "remapped_modules": [
+                {"stem": "filed", "donor": "d", "scans": {}, "opening_page": False},
+                {
+                    "stem": "placed",
+                    "donor": "d",
+                    "scans": {},
+                    "opening_page": False,
+                    "in_place": True,
+                },
+            ]
+        }
+        builder = SimpleNamespace(folios={})
+        stems = {
+            placed: [
+                Path(key).stem
+                for key in batch_documents(
+                    recipe, builder, {"d": donor}, Path("p"), placed=placed
+                )
+            ]
+            for placed in (False, True)
+        }
+        self.assertEqual(stems, {False: ["filed"], True: ["placed"]})
