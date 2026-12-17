@@ -222,13 +222,22 @@ def _is_path(printing: str) -> bool:
 
 
 def _best(printings: list[str], contexts: set[str]) -> str | None:
-    """The printing matching a context most closely, the first in document order on a tie."""
+    """The printing matching a context most closely, the first in document order on a tie.
+
+    Of printings sharing as much of a context, the context's own printing comes before
+    a printing of a unit inside it (a service's own page before its repetition's).
+    """
     matched = [
-        (max(_shared(p, c) for c in contexts if _matches(p, c)), -i, p)
+        (
+            max(_shared(p, c) for c in contexts if _matches(p, c)),
+            p in contexts,
+            -i,
+            p,
+        )
         for i, p in enumerate(printings)
         if any(_matches(p, c) for c in contexts)
     ]
-    return max(matched)[2] if matched else None
+    return max(matched)[3] if matched else None
 
 
 def _choose(
@@ -263,7 +272,15 @@ def _choose(
         # printing somewhere inside a broad unit (a whole service) does not make it one.
         if not any(_prints(p, c) for p in printed for c in level):
             continue
-        best = _best(paths, level)
+        # A unit the edition prints by its own name (a service's repetition) is not
+        # where a printing of the unit enclosing it (the service) stands: of the
+        # group's printings, only its own, or of units inside it, are its pages.
+        candidates = paths
+        if any(p == c for p in printed for c in level):
+            candidates = [
+                p for p in paths if any(p == c or p.startswith(c + "/") for c in level)
+            ]
+        best = _best(candidates, level)
         return {best} if best else set()
     best = _best(paths, set(earlier))
     if best:
