@@ -228,6 +228,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Yom Kippur eve's closing Aleinu names its rows by the parts of `prayer:aleinu`. A page turned
   inside a printing's own option is a plain break there. Scan links: where printings share as
   much of a place, the place's own printing comes before one of a unit inside it.
+- **Day one's closing Aleinu is a printing too (#451).** The Aleinu after Musaf (also said
+  after Minchah) prints `prayer:aleinu` with its own pointing instead of a copy under
+  `siddur:rosh_hashanah/musaf/conclusion/aleinu`. Day one's Aleinu wordings are now one condition
+  per segment and printing, as on day two (`prayer:aleinu/aleinu/opening/he/first_day_*_printing`
+  and the like), replacing the maqaf and divine-name word choices.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where
