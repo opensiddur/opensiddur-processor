@@ -6,10 +6,12 @@ Every importer marks names with :func:`mark_divine_names` instead of a rule of i
 * every name of the God of Israel, with its suffixes; a prefix letter stays outside;
 * substitute spellings (kuf for heh, a hyphen inside the name, ``ה׳``/``ד׳``, G-d, Hashem)
   get ``type="circumlocution"``; ``יְיָ`` is the name as printed and is untyped;
-* curated epithets (HaMakom, the Holy One, blessed be He…), and the acronyms that are a
+* curated epithets standing as names or forms of address (HaMakom, the Holy One, blessed
+  be He…), and the acronyms that are a
   whole epithet (``הקב״ה``, ``רבש״ע``);
 * never part of an acronym (the ``י`` of ``בא״י``: the ``tei:expan`` beside it is marked) or
-  of a word; never pronouns, other gods, or text inside ``tei:title``.
+  of a word; never pronouns, other gods, merely descriptive/predicative titles, or text
+  inside ``tei:title``. Referring to God alone does not make a title a name.
 
 Hebrew words are matched by consonant skeleton, with the pointing deciding the words whose
 consonants are shared with other words: El (``אֵל``, tsere) against the preposition ``אֶל``,
@@ -53,6 +55,7 @@ TEI_NS = "http://www.tei-c.org/ns/1.0"
 J_NS = "http://jewishliturgy.org/ns/jlptei/2"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+PROCESSING_NS = "http://jewishliturgy.org/ns/processing"
 DIVINE_NAME = f"{{{J_NS}}}divineName"
 CIRCUMLOCUTION = "circumlocution"
 #: A word that is a name on one reading of its verse (``קֹלֹת אֱלֹהִים``, "mighty thunderings").
@@ -233,6 +236,8 @@ _NUMBER_CONTEXT_AFTER = frozenset(
         "ברכות",
         "מזמורים",
         "חרוזים",
+        "תנועות",
+        "אבנים",
         "בתים",
         "טורים",
         "סימנים",
@@ -488,6 +493,8 @@ def _stem_of_text(text: str) -> str:
 #: Phrases in which a word that looks like a name is not one: other gods, and El in the
 #: names of places and people (Bethel, Asahel).
 DEFAULT_EXCEPTIONS: tuple[str, ...] = (
+    # Psalm 34:17: "evildoers", not the Creator. Also audit an older mistaken mark.
+    "*עשי* רע",
     "*אלהים* אחרים",
     "*אלהים* אחר",
     "*אלהי* העמים",
@@ -518,6 +525,7 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "כל *אלהים*",
     "כל *האלהים*",
     "אלהי *האלהים*",
+    "אלהי *אלהים*",
     "*באלהיהם*",
     "*ובאלהיהם*",
     "השמש *אלהיהם*",
@@ -554,6 +562,9 @@ HEBREW_EPITHETS: tuple[str | Pattern, ...] = (
     "*הקדוש ברוך הוא*",
     "*רבונו של עולם*",
     "*רבון העולמים*",
+    "*רבון העולם*",
+    "*רבון כל המעשים*",
+    "*אדון כל הנשמות*",
     "*רבון כל העולמים*",
     "ברוך *המקום*",
     "*המקום* ברוך הוא",
@@ -740,11 +751,12 @@ def _is_number(words: list[Word], i: int) -> bool:
 #: English names, case-sensitive (lowercase "god" and "lord" are not the name). The article
 #: of "the Almighty", "the Eternal" and "the Holy One" stays outside.
 _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
-    (r"Holy One,? [Bb]lessed (?:be|is) He", None),
-    (r"(?<=\b[Tt]he )[Bb]lessed Holy One\b", None),
-    (r"(?<=\b[Tt]he )Holy One\b", None),
-    (r"Master of the [Uu]niverse\b", None),
-    (r"Master of the [Ww]orlds?\b", None),
+    (r"Holy\s+One,?\s+[Bb]lessed\s+(?:be|is)\s+He", None),
+    (r"(?<=\b[Tt]he )[Bb]lessed\s+Holy\s+One\b", None),
+    (r"\bHoly\s+One\b", None),
+    (r"Master\s+of\s+the\s+[Uu]niverse\b", None),
+    (r"Master\s+of\s+(?:the\s+)?[Ww]orlds?\b", None),
+    (r"Master\s+of\s+(?:all\s+souls|might|wonders)\b", None),
     (r"Ribbono [Ss]hel [Oo]lam", None),
     (r"[Hh]a-?[Kk]adosh,? [Bb]aru(?:ch|kh) [Hh]u", None),
     (r"(?<=\b[Tt]he )Omnipresent\b", None),
@@ -766,6 +778,29 @@ _ENGLISH_NAMES: tuple[tuple[str, str | None], ...] = (
     (r"\bAdon(?:ai|oy)\b", None),
     (r"\bElohim\b", None),
     (r"\b(?:El )?Shadd?ai\b", None),
+    (r"(?:(?<=\bthe )|(?<=\bThe ))Cause\b", None),
+    ("(?:(?<=\\bour )|(?<=\\bOur )|(?<=\\bmy )|(?<=\\bMy )|(?<=\\bO ))Rock\\b", None),
+    (
+        "\\bRock(?=\\s+of\\s+(?:(?:my|our)\\s+(?:salvation|life|fortress)|the\\s+worlds|Jacob|Israel|Ages|eternit(?:y|ies)|all\\s+eternity)\\b)",
+        None,
+    ),
+    ("\\bRock(?=\\s+(?:who\\s+is\\s+perfect|whose\\s+work\\s+is\\s+perfect)\\b)", None),
+    ("\\bRock(?=\\s+is\\s+righteous\\s+and\\s+abundant\\s+in\\s+deeds\\b)", None),
+    ("\\bRock(?=\\s+knows\\s+those\\s+who\\s+trust\\s+in\\s+Him\\b)", None),
+    ("\\bRock(?=\\s+has\\s+clothed\\s+the\\s+creatures\\b)", None),
+    ("(?<=\\bwill of the )Rock\\b", None),
+    ("(?<=\\bserve their )Rock(?=,\\s+call\\s+their\\s+Creator\\b)", None),
+    ("(?<=\\bconfess his sins and those of his tribe before the )Rock\\b", None),
+    ("(?<=\\bkindnesses of the eternal )Rock\\b", None),
+    (
+        r"(?:(?<=\btheir )|(?<=\bour )|(?<=\bOur )|(?<=\bhis )|(?<=\bmy )|(?<=\bMy )|(?<=\bthe )|(?<=\bThe ))Creator\b",
+        None,
+    ),
+    (
+        r"\bCreator(?=\s+of\s+(?:dawn|the\s+beginning|the\s+great\s+lights|all|holy\s+beings)\b)",
+        None,
+    ),
+    (r"(?:(?<=\bhis )|(?<=\bmy )|(?<=\bMy )|(?<=\bits ))Maker\b", None),
     (r"\bYH[VW]H\b", None),
     (r"\bYah\b", None),
 )
@@ -810,13 +845,26 @@ def _english_compound(name: str, after: str) -> bool:
     return name in ("God", "GOD") and bool(_ENGLISH_COMPOUND_AFTER.match(after))
 
 
-def english_spans(text: str) -> list[Span]:
+def english_spans(text: str, *, before: str = "", after: str = "") -> list[Span]:
     spans = []
-    for m in _ENGLISH.finditer(text):
-        if _english_compound(m.group(), text[m.end() :]):
+    context = before + text + after
+    # A source line wrap is whitespace, including in a lookbehind such as "our Rock".
+    # Keep an exact map so the marked span retains every original character.
+    letters, offsets = [], []
+    for index, character in enumerate(context):
+        normalized = " " if character.isspace() else character
+        if normalized == " " and letters and letters[-1] == " ":
+            continue
+        letters.append(normalized)
+        offsets.append(index)
+    for m in _ENGLISH.finditer("".join(letters)):
+        start, end = offsets[m.start()], offsets[m.end() - 1] + 1
+        if start < len(before) or end > len(before) + len(text):
+            continue
+        if _english_compound(m.group(), context[end:]):
             continue
         typ = _ENGLISH_NAMES[int(m.lastgroup[1:])][1]
-        spans.append(Span(m.start(), m.end(), typ))
+        spans.append(Span(start - len(before), end - len(before), typ))
     return spans
 
 
@@ -1025,7 +1073,7 @@ DECLARATION_ELEMENTS = frozenset(
 )
 
 
-def _slots(root) -> Iterator[Slot]:
+def _slots(root, *, include_marked: bool = False) -> Iterator[Slot]:
     """Every text and tail string in the outermost ``tei:text`` and ``tei:standOff``
     elements (or in ``root`` itself if it has neither) that the marker may look at."""
     scopes = [
@@ -1035,7 +1083,9 @@ def _slots(root) -> Iterator[Slot]:
     ] or [root]
 
     def skipped(element) -> bool:
-        return _skipped(element) or any(
+        return (
+            _context_skipped(element) if include_marked else _skipped(element)
+        ) or any(
             e.tag in DECLARATION_ELEMENTS for e in [element, *element.iterancestors()]
         )
 
@@ -1071,6 +1121,13 @@ _CONTINUING = frozenset(
 _HEBREW_CHARACTER = re.compile(rf"[{LETTER}{MARK}]")
 
 
+def _continuing(node) -> bool:
+    """An acrostic grapheme is part of its word, just like inline highlighting."""
+    return node.tag in _CONTINUING or (
+        node.tag == f"{{{TEI_NS}}}seg" and node.get("type") == "acrostic"
+    )
+
+
 def _transparent(node) -> bool:
     """Elements and nodes that a word runs across: a page break, an anchor, a comment."""
     if not isinstance(node.tag, str):
@@ -1091,7 +1148,7 @@ def _text_before(node) -> str:
         if _transparent(previous):
             previous = previous.getprevious()
             continue
-        if isinstance(previous.tag, str) and previous.tag in _CONTINUING:
+        if isinstance(previous.tag, str) and _continuing(previous):
             return "".join(previous.itertext())
         return ""
     parent = node.getparent()
@@ -1105,7 +1162,7 @@ def _text_after_start(element) -> str:
             if child.tail:
                 return child.tail
             continue
-        if isinstance(child.tag, str) and child.tag in _CONTINUING:
+        if isinstance(child.tag, str) and _continuing(child):
             return "".join(child.itertext())
         return ""
     return ""
@@ -1120,11 +1177,11 @@ def _text_after(node) -> str:
                 return following.tail
             following = following.getnext()
             continue
-        if isinstance(following.tag, str) and following.tag in _CONTINUING:
+        if isinstance(following.tag, str) and _continuing(following):
             return "".join(following.itertext())
         return ""
     parent = node.getparent()
-    if parent is not None and parent.tag in _CONTINUING:
+    if parent is not None and _continuing(parent):
         return parent.tail or ""
     return ""
 
@@ -1133,10 +1190,10 @@ def _left(slot: Slot) -> str:
     """The text that a string continues, if a word can run across from it."""
     element = slot.element
     if slot.attribute == "text":
-        return _text_before(element) if element.tag in _CONTINUING else ""
+        return _text_before(element) if _continuing(element) else ""
     if _transparent(element):
         return _text_before(element)
-    if element.tag in _CONTINUING:
+    if _continuing(element):
         return "".join(element.itertext())
     return ""
 
@@ -1147,7 +1204,7 @@ def _right(slot: Slot) -> str:
     if slot.attribute == "text":
         if len(element):
             return _text_after_start(element)
-        return (element.tail or "") if element.tag in _CONTINUING else ""
+        return (element.tail or "") if _continuing(element) else ""
     return _text_after(element)
 
 
@@ -1185,7 +1242,7 @@ def _element_text(node) -> str:
 
 
 def _inline(node) -> bool:
-    return _transparent(node) or node.tag in _CONTINUING
+    return _transparent(node) or _continuing(node)
 
 
 def _context_before(slot: Slot) -> str:
@@ -1434,7 +1491,9 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
     if lang.startswith("en"):
         spans += [
             span
-            for span in english_spans(string)
+            for span in english_spans(
+                string, before=_context_before(slot), after=_context_after(slot)
+            )
             if not _english_excepted(
                 string, span, _default_exceptions() + _compile(exceptions)
             )
@@ -1527,6 +1586,14 @@ def normalize_marks(root) -> int:
     return changed
 
 
+def _context_skipped(element) -> bool:
+    return any(
+        isinstance(e.tag, str)
+        and e.tag in (SKIPPED_ELEMENTS | DECLARATION_ELEMENTS) - {DIVINE_NAME}
+        for e in [element, *element.iterancestors()]
+    )
+
+
 #: Exceptions that hold in one verse of Scripture, by the verse's path in the ``bible:``
 #: namespace (``exodus/21/6``).
 VERSE_EXCEPTIONS_PATH = Path(__file__).with_name("divine_names_verses.yaml")
@@ -1580,16 +1647,174 @@ def _verses(root) -> dict[tuple[object, str], str]:
     return found
 
 
+EDITION_EXCEPTIONS_PATH = Path(__file__).with_name("divine_names_editions.yaml")
+
+
+@cache
+def edition_exceptions(
+    path: Path = EDITION_EXCEPTIONS_PATH,
+) -> dict[str, list[Pattern]]:
+    """Reviewed readings of translated editions, separate from Scripture decisions."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {
+        project: [
+            Pattern.parse(entry["pattern"], entry.get("type")) for entry in entries
+        ]
+        for project, entries in data.items()
+    }
+
+
+def _document_project(root) -> str | None:
+    document = root.getroottree().getroot()
+    if project := document.get(f"{{{PROCESSING_NS}}}project"):
+        return project
+    publication = document.find(
+        f"{{{TEI_NS}}}teiHeader/{{{TEI_NS}}}fileDesc/{{{TEI_NS}}}publicationStmt"
+    )
+    if publication is not None:
+        for identity in publication.findall(f"{{{TEI_NS}}}idno[@type='urn']"):
+            value = "".join(identity.itertext()).strip()
+            if "@" in value:
+                return value.rsplit("@", 1)[1]
+    return None
+
+
+def _project_for_field(root, project=None):
+    """Resolve edition ownership identically for vocabulary and bounded contexts."""
+    default = _document_project(root)
+
+    def resolve(node, attribute):
+        if project is not None:
+            return project
+        owner = node if attribute == "text" else node.getparent()
+        return next(
+            (
+                ancestor.get(f"{{{PROCESSING_NS}}}project")
+                for ancestor in [owner, *owner.iterancestors()]
+                if ancestor.get(f"{{{PROCESSING_NS}}}project")
+            ),
+            default,
+        )
+
+    return resolve
+
+
 def _scoped(
-    root, exceptions, by_verse: Mapping[str, list[Pattern]] | None
+    root,
+    exceptions,
+    by_verse: Mapping[str, list[Pattern]] | None,
+    project: str | None = None,
+    *,
+    include_marked: bool = False,
 ) -> Iterator[tuple[Slot, list[Pattern]]]:
     """Every slot of ``root`` with the exceptions that hold in it: ``exceptions`` and
     those of its verse."""
     by_verse = by_verse or {}
     verses = _verses(root) if by_verse else {}
-    for slot in list(_slots(root)):
+    by_edition = edition_exceptions()
+    resolve_project = _project_for_field(root, project)
+    for slot in list(_slots(root, include_marked=include_marked)):
+        nearest = resolve_project(slot.element, slot.attribute)
         verse = verses.get((slot.element, slot.attribute), "")
-        yield slot, exceptions + by_verse.get(verse, [])
+        yield slot, exceptions + by_edition.get(nearest, []) + by_verse.get(verse, [])
+
+
+def _explicit_context_exclusions(root, exceptions, by_verse, project):
+    """Keep explicit negatives authoritative across inline name-context matches.
+
+    Ranges use the unchanged block text, so wrapping names and moving tails does
+    not invalidate them. Each range keeps its own slot's edition/verse scope;
+    exceptions in a neighboring verse or nested note cannot leak into the match.
+    Default vocabulary exceptions remain available to contextual disambiguation.
+    """
+    from bisect import bisect_left
+
+    from .divine_name_contexts import BLOCKS, block_view
+
+    scoped = {
+        (slot.element, slot.attribute): [
+            pattern for pattern in patterns if not pattern.type
+        ]
+        for slot, patterns in _scoped(
+            root, exceptions, by_verse, project, include_marked=True
+        )
+    }
+    excluded = {}
+    for block in root.iter():
+        if block.tag not in BLOCKS:
+            continue
+        view, positions, fields, _ranges = block_view(block)
+        if not positions:
+            continue
+        patterns = {}
+        for node, attr, lo, hi in fields:
+            at = bisect_left(positions, lo)
+            if at == len(positions) or positions[at] >= hi:
+                continue
+            for pattern in scoped.get((node, attr), ()):
+                key = (pattern.words, pattern.first, pattern.last)
+                patterns.setdefault(key, (pattern, []))[1].append((lo, hi))
+        words = _hyphens_split(hebrew_words(view)) if patterns else []
+        for pattern, active_fields in patterns.values():
+            ranges = []
+            if any(re.search(f"[{LETTER}]", word) for word in pattern.words):
+                for start in range(len(words) - len(pattern.words) + 1):
+                    if _matches_at(pattern, words, start):
+                        ranges.append(
+                            (
+                                words[start + pattern.first].start,
+                                words[start + pattern.last].end,
+                            )
+                        )
+            else:
+                parts = [re.escape(word) for word in pattern.words]
+                inside = r"\s+".join(parts[pattern.first : pattern.last + 1])
+                regex = r"\s+".join(
+                    [*parts[: pattern.first], f"({inside})", *parts[pattern.last + 1 :]]
+                )
+                ranges.extend(
+                    match.span(1) for match in re.finditer(rf"\b{regex}\b", view)
+                )
+            for a, b in ranges:
+                for lo, hi in active_fields:
+                    first = max(a, bisect_left(positions, lo))
+                    last = min(b, bisect_left(positions, hi))
+                    if first < last:
+                        excluded.setdefault(block, []).append(
+                            (positions[first], positions[last - 1] + 1)
+                        )
+    return excluded
+
+
+def _outside_excluded_intervals(slot, spans, excluded):
+    """Project block-scoped negative decisions onto an unmarked text field."""
+    if not spans or not excluded:
+        return spans
+    from .divine_name_contexts import BLOCKS, text_fields
+
+    owner = slot.element if slot.attribute == "text" else slot.element.getparent()
+    block = next((n for n in (owner, *owner.iterancestors()) if n.tag in BLOCKS), None)
+    intervals = excluded.get(block, ())
+    if not intervals:
+        return spans
+    fields, _ = text_fields(block)
+    offset = next(
+        (
+            a
+            for node, attr, a, _ in fields
+            if node is slot.element and attr == slot.attribute
+        ),
+        None,
+    )
+    if offset is None:
+        raise ValueError("Excluded Divine Name field lost its block position")
+    return [
+        span
+        for span in spans
+        if not any(
+            offset + span.start < b and offset + span.end > a for a, b in intervals
+        )
+    ]
 
 
 def mark_divine_names(
@@ -1597,23 +1822,53 @@ def mark_divine_names(
     *,
     exceptions: Iterable[str | Pattern] = (),
     verse_exceptions: Mapping[str, list[Pattern]] | None = None,
+    project: str | None = None,
 ) -> int:
     """Wrap every unmarked name in ``root``'s text and standOff in ``j:divineName``.
 
     Existing marks are kept, brought to the guide's form first (:func:`normalize_marks`).
     A word split across elements is not marked. ``verse_exceptions`` holds the exceptions
     of single verses, by ``bible:`` URN: an edition of Scripture passes the reviewed list,
-    :func:`verse_exceptions`. Returns the number of marks added."""
+    :func:`verse_exceptions`. Translated-edition readings follow publication metadata
+    or an explicit ``project`` for detached fragments. Returns the number of Name changes,
+    including removal of a complete rejected title wrapper."""
     exceptions = _compile(exceptions)
     normalize_marks(root)
-    added = 0
+    from .divine_name_contexts import mark_context_names
+
+    excluded = _explicit_context_exclusions(root, exceptions, verse_exceptions, project)
+    from .divine_name_contexts import title_exclusions
+
+    title_intervals = title_exclusions(
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        project_for_field=_project_for_field(root, project),
+    )
+    # Explicit current decisions apply to rich inputs as well as unmarked text.
+    # Historical mode has no title exclusions and remains an isolated QA facility.
+    removed = unwrap_rejected_titles(root, project=project) if title_intervals else 0
+    for block, intervals in title_intervals.items():
+        excluded.setdefault(block, []).extend(intervals)
+    added = removed
     # Collect first: wrapping adds elements, and the tails of new marks are already done.
-    for slot, scoped in list(_scoped(root, exceptions, verse_exceptions)):
+    for slot, scoped in list(_scoped(root, exceptions, verse_exceptions, project)):
         string = getattr(slot.element, slot.attribute)
-        spans = spans_for(slot, string, scoped)
+        spans = _outside_excluded_intervals(
+            slot, spans_for(slot, string, scoped), excluded
+        )
         if spans:
             _wrap(slot, spans)
             added += len(spans)
+    # General whole-name vocabulary wins over a shorter reviewed contextual core.
+    # Contexts can enlarge a whole mark but may never narrow it.
+    added += mark_context_names(
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        excluded=excluded,
+        project_for_field=_project_for_field(root, project),
+    )
     return added
 
 
@@ -1722,7 +1977,9 @@ def _excepted_nearby(mark, exceptions: list[Pattern]) -> bool:
     patterns = _default_exceptions() + [e for e in exceptions if not e.type]
     words = _hyphens_split(hebrew_words(text))
     if words:
-        if len(words) != 1 or _name_in_word(words[0], False) is None:
+        # A reviewed contextual mark need not belong to the general bare-name
+        # vocabulary. Explicit negative patterns must audit those marks too.
+        if len(words) != 1:
             return False
         before_words = _hyphens_split(hebrew_words(before))[-4:]
         context = before_words + words + _hyphens_split(hebrew_words(after))[:4]
@@ -1739,13 +1996,51 @@ def check(
     *,
     exceptions: Iterable[str | Pattern] = (),
     verse_exceptions: Mapping[str, list[Pattern]] | None = None,
+    project: str | None = None,
 ) -> list[Finding]:
     """The names :func:`mark_divine_names` would mark, marks that hold a pronoun, marks
     :func:`normalize_marks` would change, and Yiddish ligatures in Hebrew and Aramaic
     text."""
     exceptions = _compile(exceptions)
-    findings = []
-    for slot, scoped in _scoped(root, exceptions, verse_exceptions):
+    from .divine_name_contexts import context_matches
+
+    excluded = _explicit_context_exclusions(root, exceptions, verse_exceptions, project)
+    from .divine_name_contexts import title_exclusions
+
+    for block, intervals in title_exclusions(
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        project_for_field=_project_for_field(root, project),
+    ).items():
+        excluded.setdefault(block, []).extend(intervals)
+    findings = [
+        Finding(
+            "descriptive-title",
+            "".join(mark.itertext()),
+            "".join(mark.getparent().itertext()),
+            mark.sourceline,
+        )
+        for mark in rejected_title_marks(root, project=project)
+    ]
+    for block, a, b, typ in context_matches(
+        root,
+        skipped=_context_skipped,
+        language=_language,
+        excluded=excluded,
+        project_for_field=_project_for_field(root, project),
+    ):
+        text = "".join(block.itertext())
+        findings.append(
+            Finding(
+                "unmarked",
+                text[a:b],
+                text[max(0, a - 30) : b + 30],
+                block.sourceline,
+                typ,
+            )
+        )
+    for slot, scoped in _scoped(root, exceptions, verse_exceptions, project):
         string = getattr(slot.element, slot.attribute)
         if slot.lang.lower().split("-")[0] in LIGATURE_FREE_LANGUAGES:
             for m in re.finditer(f"[{LIGATURES}]", string):
@@ -1758,7 +2053,9 @@ def check(
                         slot.element.sourceline,
                     )
                 )
-        for span in spans_for(slot, string, scoped):
+        for span in _outside_excluded_intervals(
+            slot, spans_for(slot, string, scoped), excluded
+        ):
             context = string[max(0, span.start - 30) : span.end + 30].strip()
             findings.append(
                 Finding(
@@ -1791,6 +2088,57 @@ def check(
         if typ:
             findings.append(Finding("untyped", text, text, mark.sourceline, typ))
     return findings
+
+
+def rejected_title_marks(root, *, project=None):
+    """Find whole existing marks in reviewed descriptive-title contexts.
+
+    No tree is changed. A partial overlap or metadata-bearing mark requires
+    explicit adjudication instead of discarding another name or an anchor.
+    """
+    from .divine_name_contexts import context_matches, text_fields
+    from .divine_name_title_context_data import REJECTED_TITLE_CONTEXTS
+
+    matches = list(
+        context_matches(
+            root,
+            skipped=_context_skipped,
+            language=_language,
+            project_for_field=_project_for_field(root, project),
+            rows=REJECTED_TITLE_CONTEXTS,
+            include_marked=True,
+            all_matches=True,
+        )
+    )
+    intervals = {}
+    for block, a, b, _ in matches:
+        intervals.setdefault(block, set()).add((a, b))
+    found = []
+    for block, rejected in intervals.items():
+        _, ranges = text_fields(block)
+        for mark in block.iter(DIVINE_NAME):
+            lo, hi = ranges[mark]
+            if not any(lo < b and hi > a for a, b in rejected):
+                continue
+            # A shorter wrapper and its complete descriptive phrase may both
+            # have reviewed contexts. Require one exact whole-wrapper match;
+            # a broader context never authorizes narrowing another mark.
+            if (lo, hi) not in rejected:
+                raise ValueError("Rejected title overlaps a larger divine-name mark")
+            if set(mark.attrib) - {"type"}:
+                raise ValueError("Rejected title mark has semantic attributes")
+            if mark not in found:
+                found.append(mark)
+    return found
+
+
+def unwrap_rejected_titles(root, *, project=None):
+    """Remove only complete reviewed title wrappers; preserve all text/children."""
+    marks = rejected_title_marks(root, project=project)
+    for mark in marks:
+        mark.tag = "_unwrap_rejected_title_"
+    etree.strip_tags(root, "_unwrap_rejected_title_")
+    return len(marks)
 
 
 def unwrap_pronouns(root) -> int:

@@ -116,6 +116,9 @@ def file_hash(file_path: Path | str) -> str:
 # merely by encountering a chapter or verse.
 UNIT_CONTAINED_BY: dict[str, frozenset[str]] = {
     "stanza": frozenset(),
+    # A row of a documentary printing: the words a facing Hebrew and English row share,
+    # which may hold stanzas, prayer parts and quoted verses without being ended by them.
+    "row": frozenset(),
     "prayer-part": frozenset({"stanza"}),
     "verse": frozenset({"chapter"}),
     "half-verse": frozenset({"verse", "chapter"}),

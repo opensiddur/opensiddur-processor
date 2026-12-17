@@ -67,12 +67,12 @@ from opensiddur.exporter.constants import (
 
 #: Set on each page break that links to its scan.
 SCAN_LINK = f"{{{PROCESSING_NAMESPACE}}}scan-link"
-# A break `_move` has moved, while the links are marked.
-_MOVED = f"{{{PROCESSING_NAMESPACE}}}moved"
 
 _PB = f"{{{TEI_NS}}}pb"
 _DIV = f"{{{TEI_NS}}}div"
+_SEG = f"{{{TEI_NS}}}seg"
 _TRANSCLUDE = f"{{{PROCESSING_NAMESPACE}}}transclude"
+_LAYOUT = f"{{{PROCESSING_NAMESPACE}}}layout"
 #: Ordinary notes, standoff annotations and headers do not mark the running text.
 #: Visible instruction/description notes are handled explicitly by _candidates.
 _EXCLUDED = frozenset(
@@ -366,9 +366,12 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     for brk in reversed(candidates):
         if brk.element.get(SCAN_LINK):
             _attach(brk.element, columns, rubric_ids)
-    for brk in candidates:
-        _unmark_if_empty_page(brk.element)
-        brk.element.attrib.pop(_MOVED, None)
+    # Attachment can reorder breaks when their shared first word is inside an
+    # inline wrapper. Collapse the moved chain in its current document order;
+    # the original candidate order can unmark its middle before its predecessor
+    # is visited, leaving two links to the same scan beside one word.
+    for pb in root.iter(_PB):
+        _unmark_if_empty_page(pb)
     _suppress_repeated_pages(root)
 
 
@@ -741,27 +744,43 @@ def _move(pb: etree.ElementBase, element: etree.ElementBase, where: str) -> None
     otherwise turn into a space at the start of the line.
     """
     host = element if where == "text" else element.getparent()
+    # Caller layout projects source paragraphs to ordinary seg carriers. Do
+    # not lift a break out of a carrier that already encloses both the break
+    # and its next word: that would put it before the carrier's earlier words.
+    # Only stop within unstyled segment ancestors of the same projected call;
+    # links, choices, highlights and names still need to be escaped intact.
+    common_carriers = set()
+    call = next(pb.iterancestors(_TRANSCLUDE), None)
+    if call is not None and call.get(_LAYOUT) == "caller":
+        for carrier in pb.iterancestors():
+            if carrier is call:
+                break
+            if carrier.tag != _SEG or any(
+                carrier.get(attr) for attr in ("rend", "rendition", "style")
+            ):
+                common_carriers.clear()
+            else:
+                common_carriers.add(carrier)
     outermost_inline = None
     for candidate in (host, *host.iterancestors()):
-        if candidate.tag in _BLOCKS:
+        if candidate.tag in _BLOCKS or candidate in common_carriers:
             break
         outermost_inline = candidate
     _remove(pb)
-    pb.set(_MOVED, "true")
     if where == "tail" and element.tag == _PB:
         # Moved up to a break moved there before it: the earlier page goes first.
         element.addprevious(pb)
     elif outermost_inline is not None:
-        # Breaks moved there before it are of later pages (they are moved last first):
-        # this one goes before them.
-        before = outermost_inline
-        while (
-            (previous := before.getprevious()) is not None
-            and previous.tag == _PB
-            and previous.get(_MOVED)
-        ):
-            before = previous
-        before.addprevious(pb)
+        # Breaks are attached in reverse source order. Prepend this earlier one
+        # before the chain already attached to the same inline first word;
+        # appending would reverse the chain and let an unqualified ancestor
+        # break override the authored edition used by the following line.
+        first = outermost_inline
+        while (previous := first.getprevious()) is not None:
+            if previous.tag != _PB or (previous.tail or "").strip():
+                break
+            first = previous
+        first.addprevious(pb)
     elif where == "text":
         pb.tail, element.text = (element.text or "").lstrip(), None
         element.insert(0, pb)

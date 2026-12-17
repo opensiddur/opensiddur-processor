@@ -1,5 +1,6 @@
 """Synthetic printing/provenance and documentary scope regressions."""
 
+import hashlib
 import unittest
 from copy import deepcopy
 
@@ -53,7 +54,12 @@ def fixture():
                 "urn": IDENTITY,
                 "xpath": ".//tei:seg",
                 "new_english": True,
-                "templates": {"he": {"xml": xml}},
+                "templates": {
+                    "he": {
+                        "xml": xml,
+                        "sha256": hashlib.sha256(xml.encode()).hexdigest(),
+                    }
+                },
             }
         ],
         "units": [],
@@ -166,3 +172,13 @@ class TestMorningInputs(unittest.TestCase):
         recipe["night_callers"] = {"/tmp/escape.xml": "<TEI/>"}
         with self.assertRaisesRegex(ValueError, "Unsafe night"):
             shared_documents(recipe, units)
+
+
+class TestAuthenticatedSharedTemplate(unittest.TestCase):
+    def test_stale_snapshot_fails_without_changing_source_record(self):
+        recipe, units = fixture()
+        recipe["libraries"][0]["templates"]["he"]["xml"] += " "
+        before = deepcopy(recipe)
+        with self.assertRaisesRegex(ValueError, "authenticated snapshot"):
+            shared_documents(recipe, units)
+        self.assertEqual(recipe, before)

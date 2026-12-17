@@ -632,6 +632,25 @@ class TestParallelMapping(unittest.TestCase):
         )
         self.assertNotIn(r"}}\pstart", out)
 
+    def test_empty_source_anchor_before_chapter_does_not_move_numbered_text(self):
+        skeleton = (
+            '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0" xml:lang="he">'
+            '<tei:text><tei:body><tei:div type="book"><tei:head>תהלים</tei:head>'
+            '<tei:p><tei:milestone unit="prayer-part"/>{} '
+            '<tei:milestone unit="chapter" n="2"/><tei:milestone unit="verse" n="1"/>'
+            "התחלה</tei:p></tei:div></tei:body></tei:text></tei:TEI>"
+        )
+        self.assertEqual(
+            _transform(skeleton.format('<tei:anchor xml:id="hidden-caption"/>')),
+            _transform(skeleton.format("")),
+        )
+        self.assertIn(
+            r"\label{source-page}",
+            _transform(
+                skeleton.format('<tei:anchor type="page-label" n="source-page"/>')
+            ),
+        )
+
     def test_chapter_number_mark_forces_ltr_digits(self):
         """A slot declaring Hebrew forces RTL, and \\textdir forces a direction
         rather than running the bidi algorithm, so bare digits are laid out
@@ -5795,6 +5814,75 @@ class TestInlineRoles(unittest.TestCase):
           <tei:text><tei:body>{content}</tei:body></tei:text>
         </tei:TEI>""")
         return out.split("\\begin{document}")[1]
+
+    def test_complete_transcluded_line_rows_keep_cues_and_note_attachments(self):
+        outputs = []
+        for source_group in (True, False):
+            rows = []
+            for role, text in [
+                ("Congregation:", "First line."),
+                ("Reader:", "Second line."),
+            ]:
+                source = f"<tei:l>{text}<tei:note>Attached note.</tei:note></tei:l>"
+                if source_group:
+                    source = "<tei:lg>" + source + "</tei:lg>"
+                else:
+                    source = '<tei:milestone unit="stanza"/>' + source
+                rows.append(
+                    f'<tei:l><tei:note type="description">{role}</tei:note>'
+                    '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+                    + source
+                    + "</p:transclude></tei:l>"
+                )
+            body = self._body("<tei:lg>" + "".join(rows) + "</tei:lg>")
+            self.assertEqual(body.count(r"\pstart"), 2)
+            self.assertEqual(body.count(r"\pend"), 2)
+            self.assertNotIn(r"\leavevmode\\{}", body)
+            self.assertEqual(body.count("Attached note."), 2)
+            self.assertLess(body.index("First line."), body.index("Second line."))
+            outputs.append(body)
+        self.assertEqual(outputs[0], outputs[1])
+
+    def test_speaker_wrapped_source_group_keeps_its_boundary_before_quote(self):
+        bodies = []
+        for source_group in (True, False):
+            source = "<tei:l>Response words.</tei:l>"
+            if source_group:
+                source = "<tei:lg>" + source + "</tei:lg>"
+            else:
+                source = '<tei:milestone unit="prayer-part"/>' + source
+            body = self._body(
+                '<tei:lg><tei:l><tei:note type="description">Congregation:</tei:note>'
+                '<tei:seg ana="urn:x-opensiddur:instruction:role/congregation">'
+                '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+                + source
+                + "</p:transclude></tei:seg></tei:l>"
+                '<tei:l><tei:note type="description">Reader:</tei:note>Quote words.</tei:l></tei:lg>'
+            )
+            self.assertEqual(body.count(r"\pstart"), 2)
+            bodies.append(body)
+        self.assertEqual(bodies[0], bodies[1])
+
+    def test_partial_or_mixed_source_lines_do_not_gain_row_paragraphs(self):
+        start = '<p:transclude xmlns:p="http://jewishliturgy.org/ns/processing" type="external">'
+        cases = [
+            start
+            + '<tei:l>Words.</tei:l></p:transclude><p:transclude xmlns:p="http://jewishliturgy.org/ns/processing">More.</p:transclude>',
+            start + "<tei:l>Words.</tei:l><tei:l>More.</tei:l></p:transclude>",
+            start + "Prefix <tei:l>Words.</tei:l></p:transclude>",
+            start + "<tei:l>Words.</tei:l><tei:seg>Suffix.</tei:seg></p:transclude>",
+            start
+            + '<tei:l p:part="first" xmlns:p="http://jewishliturgy.org/ns/processing">Words.</tei:l></p:transclude>',
+            start.replace('type="external"', 'type="inline"')
+            + "<tei:l>Words.</tei:l></p:transclude>",
+        ]
+        for source in cases:
+            with self.subTest(source=source):
+                body = self._body(
+                    "<tei:lg><tei:l>" + source + "</tei:l><tei:l>Next.</tei:l></tei:lg>"
+                )
+                self.assertEqual(body.count(r"\pstart"), 1)
+                self.assertEqual(body.count(r"\pend"), 1)
 
     def test_a_poetry_line_is_set_in_its_role(self):
         body = self._body(

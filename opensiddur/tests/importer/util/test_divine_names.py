@@ -1020,3 +1020,133 @@ class TestCharactersInsideWords(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestReviewedLiturgicalContexts(unittest.TestCase):
+    def marked(self, text, lang, **kwargs):
+        root = document(f"<tei:p>{text}</tei:p>", lang)
+        before = "".join(root.itertext())
+        mark_divine_names(root, **kwargs)
+        self.assertEqual("".join(root.itertext()), before)
+        return ["".join(n.itertext()) for n in root.iter(f"{{{J}}}divineName")]
+
+    def test_god_of_gods_and_none_among_gods(self):
+        self.assertEqual(
+            self.marked(
+                "אֱלֹהֵי אֱלֹהִים וְאֵין כָּמוֹךָ בָּאֱלֹהִים יְיָ",
+                "he",
+                project="prayerbook_for_the_day_of_atonement-heidenheim-1965-he",
+            ),
+            ["אֱלֹהֵי", "יְיָ"],
+        )
+        self.assertEqual(self.marked("יְיָ הוּא הָאֱלֹהִים", "he"), ["יְיָ", "אֱלֹהִים"])
+
+    def test_complete_epithets_and_wrapped_source_lines(self):
+        self.assertEqual(
+            self.marked(
+                "O Holy\nOne, our\nRock, my Maker and the Creator of all. He is our God.",
+                "en",
+            ),
+            ["Holy\nOne", "Rock", "Maker", "Creator", "God"],
+        )
+        self.assertEqual(
+            self.marked("רִבּוֹן הָעוֹלָם אֲדוֹן כָּל־הַנְּשָׁמוֹת רִבּוֹן כָּל־הַמַּעֲשִׂים", "he"),
+            ["רִבּוֹן הָעוֹלָם", "אֲדוֹן כָּל־הַנְּשָׁמוֹת", "רִבּוֹן כָּל־הַמַּעֲשִׂים"],
+        )
+
+    def test_ordinary_nouns_and_pronouns_are_not_titles(self):
+        self.assertEqual(
+            self.marked(
+                "Rock formations and a rock. A creator and a maker. He, His, Thou, Thy.",
+                "en",
+            ),
+            [],
+        )
+        self.assertEqual(
+            self.marked("The people of Rock City called their ordinary maker.", "en"),
+            [],
+        )
+
+    def test_epithet_context_can_precede_an_inline_element(self):
+        self.assertEqual(
+            self.marked(
+                "our <tei:hi>Rock</tei:hi> and my <tei:hi>Maker</tei:hi>", "en"
+            ),
+            ["Rock", "Maker"],
+        )
+
+
+class TestBoundedRockEpithets(unittest.TestCase):
+    def test_other_gods_comparison_and_physical_rock_are_not_names(self):
+        root = document(
+            "<tei:p>The Rock is a boulder. Their Rock is not like our Rock.</tei:p>",
+            lang="en",
+        )
+        mark_divine_names(root)
+        self.assertEqual(len(root.findall(f".//{{{J}}}divineName")), 1)
+        self.assertIn(
+            "Their Rock is not like our <j:divineName>Rock</j:divineName>",
+            body_xml(root),
+        )
+
+    def test_descriptive_titles_are_not_names(self):
+        for words, expected in (
+            ("You are our King.", []),
+            ("You are the First and Last.", []),
+            ("We have no King but You.", []),
+            ("The Lord is King.", ["Lord"]),
+            (
+                "and Thy rule over every generation. The Lord is King, the Lord has reigned, the Lord will reign for ever.",
+                ["Lord", "Lord", "Lord"],
+            ),
+            ("we are Thy people and Thou art our King.", []),
+        ):
+            with self.subTest(words=words):
+                root = document(f"<tei:p>{words}</tei:p>", lang="en")
+                mark_divine_names(root)
+                self.assertEqual(
+                    ["".join(n.itertext()) for n in root.iter(DIVINE_NAME)], expected
+                )
+                self.assertEqual("".join(root.find(f".//{{{TEI}}}p").itertext()), words)
+                self.assertEqual(mark_divine_names(root), 0)
+
+    def test_reviewed_liturgical_predicates_mark_only_name(self):
+        root = document(
+            "<tei:p>The Rock whose work is perfect knows all. Hear the will of the Rock.</tei:p>",
+            lang="en",
+        )
+        mark_divine_names(root)
+        self.assertEqual(
+            [n.text for n in root.findall(f".//{{{J}}}divineName")], ["Rock", "Rock"]
+        )
+
+
+def test_marmorstein_sailors_and_demonstrative_do_not_hide_nearby_god_names():
+    import unicodedata
+
+    root = document(
+        "<tei:p>וַיִּזְעֲקוּ אִישׁ אֶל־אֱלֹהָיו וַיָּטִלוּ אֶת־הַכֵּלִים</tei:p>"
+        "<tei:p>וַיִּתְפַּלֵּל יוֹנָה אֶל־יְהֹוָה אֱלֹהָיו</tei:p>"
+        "<tei:p>וְנִינְוֵה הָיְתָה עִיר־גְּדוֹלָה לֵאלֹהִים</tei:p>"
+        "<tei:p>כָּל־הַתּוֹעֵבֹת הָאֵל עָשׂוּ אַנְשֵׁי־הָאָרֶץ</tei:p>"
+        "<tei:p>אַתָּה אֵל־חַנּוּן וְרַחוּם</tei:p>"
+    )
+    original = "".join(root.itertext())
+    mark_divine_names(
+        root, project="prayerbook_for_the_day_of_atonement-heidenheim-1965-he"
+    )
+    paragraphs = root.findall(f".//{{{TEI}}}p")
+    assert not paragraphs[0].findall(f".//{DIVINE_NAME}")
+    assert len(paragraphs[1].findall(f".//{DIVINE_NAME}")) == 2
+    assert paragraphs[2].findall(f".//{DIVINE_NAME}")
+    assert not paragraphs[3].findall(f".//{DIVINE_NAME}")
+    assert paragraphs[4].findall(f".//{DIVINE_NAME}")
+    assert unicodedata.normalize("NFD", "".join(root.itertext())) == (
+        unicodedata.normalize("NFD", original)
+    )
+
+
+def test_marmorstein_exclusion_is_not_a_rule_for_other_editions():
+    root = document("<tei:p>כָּל־הַתּוֹעֵבֹת הָאֵל עָשׂוּ</tei:p>")
+    mark_divine_names(root, project="another-edition-he")
+    assert root.findall(f".//{DIVINE_NAME}")

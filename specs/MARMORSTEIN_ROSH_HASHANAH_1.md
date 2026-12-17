@@ -535,7 +535,8 @@ pointing replaces the earlier canonical witness.
 
 The generic Gabirol poem root is retained; its four already registered stanza
 identities come from the legacy _39123 root. Likewise the generic Yigdal root
-reuses the existing thirteen yigdal_daniel part identities. These are shared
+uses the thirteen shared `poem:yigdal/1`–`poem:yigdal/13` article identities,
+consolidated from the duplicate `yigdal_daniel` root. These are shared
 text extents, not newly named translations. Hebrew poetic lines use lg/l;
 English printed prose paragraphs keep their own boundaries. Verse milestones
 remain independent of paragraphs and page breaks. The short Numbers15:38

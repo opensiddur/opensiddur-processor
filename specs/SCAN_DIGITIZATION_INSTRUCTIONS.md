@@ -22,9 +22,82 @@ witnesses they describe.
 - Persist readings, corrections, alignment decisions, unresolved questions and
   adjudications in versioned source evidence. Keep large image caches outside
   Git. Do not leave decisions solely in chat or temporary QA scripts.
+- Keep physical page readings distinct from rendered prayer fragments. A source
+  extent can include a variant encoded in apparatus; retain its printed words in
+  the page reading and record the disjoint prayer ranges. An empty expansion
+  fragment must not erase its printed repeat cue. Preserve page-break hyphens
+  and graphic note markers as source typography when they are absent from the
+  logical prayer reading.
+- Rebind current source, paratext and apparatus offsets after reading changes,
+  including alternate locator schemas. Mark original-primary and draft offsets
+  as historical. Preserve the original readers' provenance separately from the
+  adjudicated page's review status; verify physical exceptions as well as the
+  text-bearing spans before freezing the batch.
 - Record reusable lessons here, edition rules in the book specification, and
   individual readings in source evidence. Do not generalize a confirmed mark
   from one occurrence to other occurrences of the same word.
+
+## Documentary parallel row targets
+
+- Verify alignment in the actual compiled parallel output. Shared caller milestones
+  do not pair external calls whose target URNs differ between languages. A logical
+  bilingual row may contain several speaker parts in Hebrew and one English
+  translation. Give the complete documentary occurrence a shared row target;
+  retain its internal role changes and all genuine missing counterparts.
+- When deriving structural row renditions from verified pure-work files, preserve
+  exact words, page markers, quotation provenance, notes, conditions and credits.
+  Keep canonical work/stanza providers in the unchanged pure files; local row
+  targets identify only documentary occurrences. Record ordered source-part
+  membership, reject omissions/duplicates/reordering, remap local note IDs, and
+  send reprise links to anchors actually displayed by the row rendition, including
+  links already embedded in literal source repeat cues. Verify that these become
+  internal PDF/HTML destinations; an unresolved `urn:` URI is not a usable in-book link.
+  The expanded compilation continues to use canonical edition-independent selectors.
+- Check a second build after apparatus transclusions have been written. A
+  literal witness can transclude an alternate reading inside `tei:standOff`;
+  that does not make it a service spine. Keep identity and ownership checks,
+  and continue rejecting unintended transclusions in the recitation body.
+- A source-span inventory that classifies a signed variant as paratext is not
+  evidence that its words were encoded. Check every source variant against its
+  actual apparatus note or transclusion, including parentheses split across
+  physical lines. Remove both delimiters from the recitation when moving the
+  reading into apparatus, and preserve punctuation outside them.
+- Keep documentary row identities separate from pure-source paragraph numbers.
+  A joined translation sentence can contain a call and response with distinct
+  shared alignment boundaries. Split at independently verified clause extents,
+  retaining punctuation and case, and repack only the documentary copy. Preserve
+  quotations, conditional words, note anchors and page markers with their exact
+  source parts; reject outer setting scopes that cannot safely be split.
+- Before selecting or regrouping documentary rows, account for headings and
+  annotations outside the prayer-word containers. Keep a place-specific heading
+  at its actual service boundary, and retain biblical source captions as notes.
+  Resolve both endpoints of a note against the original source extent before
+  omitting rows; two surviving endpoints alone do not prove its interior survives.
+  Preserve unrelated analysis and source attributes, or reject an unsafe regrouping.
+- Determine prose or verse independently for each printed language. A prose
+  translation of Hebrew poetry uses source paragraphs, even when its documentary
+  rendition uses verse rows for bilingual alignment. Preserve continuous source
+  paragraphs and poetic clauses across page breaks, with page markers and
+  reference milestones inside them. Record the source grouping separately from
+  documentary rows and verify exact words, canonical ranges and compiled-output
+  equivalence after regrouping.
+- Speaker captions such as קהל וחזן are reusable instructions. Use the shared
+  instruction-role `@corresp` on their description notes, following `JLPTEI-3.md`
+  and `SIDDUR_URN_SCHEME.md`. Abbreviated equivalents such as קו״ח and חו״ק can
+  share that role identity; preserve each edition's exact abbreviation/expansion,
+  punctuation and facsimile. Different printed forms alone do not justify
+  removing the correspondence. Check that the role matches the actual speakers
+  and that a role-only substitution does not discard an additional action or
+  vocal direction. Keep place-specific captions at their service occurrence.
+  Do not invent a speaker use of `@ana` on prayer words or give those words an
+  instruction-role `@corresp`. Check compiler warnings and actual captions under
+  both the source edition's settings and explicit cross-edition priorities.
+  Keep a literal footnote caller outside the reusable caption, so selecting
+  another instruction set cannot replace the caller. Preserve its printed
+  punctuation. A newly added link must reach a destination available in the
+  selected sequence or use an established conditional-navigation fallback.
+  Check the actual alternative selected by the source conditions: one route
+  can replace the entire caption that carries the marker.
 
 ## Inventory and documentary fidelity
 
@@ -64,6 +137,12 @@ witnesses they describe.
   Approximate line coordinates do not establish page coverage. Check the first
   and last actual source lines; before accepting any claim that text is absent,
   inspect the complete page. Preserve rejected crop-based reviews as history.
+- A large upscaled image can still be downscaled by the reviewer's image viewer.
+  For disputed marks, supply a tight word or phrase crop with every upper/lower
+  point and enough neighboring text, rather than enlarging a whole page or wide
+  band. Verify the target itself is present. An empty mark inventory accompanied
+  by a resolution limitation is incomplete review, not evidence that marks are
+  absent; preserve it as such and repeat with suitable crops.
 - Preserve immutable independent readings even after adjudication. Encode clear
   source mistakes with `tei:choice/tei:sic` and `tei:corr`, retaining the printed
   reading and an evidenced correction. Do not silently modernize archaic forms.
@@ -92,9 +171,98 @@ witnesses they describe.
   identities. Differences of edition, pointing or placement alone do not create
   new prayer identities. Reuse the canonical URN in `@corresp`; distinguish the
   publication through edition-qualified URNs.
+- Do not mint a duplicate text identity merely to improve a legacy canonical
+  URN's namespace. Record the existing registry status and providers. If a
+  coordinated rename is warranted, replace that identity and its providers
+  together; preserve the rationale for any user-directed legacy exception.
+- Determine `poem:` versus `prayer:` from the composition, not its service,
+  typography or a catalogue tag. Author-composed lines or stanzas held together
+  by meter, rhyme or stanza-and-refrain pattern, and author-lineated free verse,
+  use `poem:`. Prose and litanies repeating a petition, confession or response
+  with each list item use `prayer:`, including alphabetical litanies. Acrostic
+  lists of praises or divine epithets are verse (`poem:`), even with one frame
+  or recurring end-word: La-El Orekh Din and Ha-Aderet ve-ha-Emunah. Scripture
+  stays `bible:`. A verse passage within a prose prayer stays part of that
+  prayer. Check the full work when this edition prints an excerpt or refrain.
+- Keep a text's identity in `@corresp`; `@source` attributes a genuine quotation
+  or adaptation. It must not stand in for a missing canonical correspondence,
+  disguise a repeated printing as a different text, or label a text with its
+  own identity. Literal words belong to text providers; `siddur:` identifies
+  their service order and transcludes them.
 - Shared identity does not authorize replacing this edition's wording with
   another edition's text. Record compatible external witnesses when a referenced
   text is not printed in the book.
+- When this edition prints both a complete Scripture reading and a quotation
+  of one of its verses, let the reading own the edition's canonical verse.
+  Keep the quotation's printed words, pointing and `@source` at its occurrence.
+  Check incoming verse and range calls before transferring ownership. Treat two
+  distinct standalone readings separately: both need explicit printing
+  selection under the shared canonical identity.
+- Alignment boundaries must use shared URNs for corresponding text extents
+  across projects, including other editions of the same text. Edition-local
+  file anchors cannot replace those correspondences. Identify coherent prayer
+  parts, stanzas, calls or responses by the text; keep physical page and layout
+  boundaries independent. A documentary row may order transclusions of these
+  shared parts, but its page position does not create a new canonical text.
+- A change of speaker can divide one stanza without creating two stanzas.
+  Read the complete rhyme, acrostic and sentence structure before assigning
+  boundaries. Keep the whole stanza addressable across its source blocks and,
+  where the text supports coherent couplets, give those shared child identities
+  for the separate calls. Keep the speaker direction at the occurrence. Verify
+  that the compiled parent equals its ordered children in each language, and
+  test alignment against a project that has none of the edition's row identities.
+- Wordless does not mean structureless: documentary `lg/l` rows can contain
+  only transclusions and still determine verse spacing and speaker positions.
+  Retain those authored rows when factoring out their words. Inspect both
+  single-language and parallel exports; matching compiled words and a correct
+  parallel layout alone will not detect compressed verse rows in a Hebrew-only
+  PDF. The text providers retain their own shared canonical part boundaries.
+- For one exact canonical unit that already has a documentary paragraph or
+  line, use an external `j:transclude` with `layout="caller"` inside that block.
+  This retains inline semantics, notes and page markers without importing a
+  second set of line breaks. An ordinary external call still uses the source's
+  layout. Check that captions remain on their correct side of a parallel row,
+  that other editions can align by the same canonical unit, and that differences
+  in stanza order or repetition do not rearrange either edition.
+- A printed selection of consecutive Bible verses may use one caller-layout
+  call with explicit same-chapter `target` and `targetEnd` verse identities.
+  Do not register a partial selection as the complete chapter or use the first
+  verse as an alignment key for the whole selection. In a Hebrew-only
+  occurrence, check that the documentary call does not pull in an English
+  printing from elsewhere in the book.
+- A review excerpt must retain the occurrence's enclosing declarations and
+  matching end markers. Keep its actual edition/project identity in private
+  export fixtures: an unrelated host project can select substitute instruction
+  wordings instead of preserving this edition's literal captions. Check the
+  rendered caption count and scan-link destinations, and identify the result
+  as an excerpt rather than a complete-volume export.
+- Retiring a structural reference requires an incoming-reference check against
+  the complete current project corpus, not only the changed files. Bind the
+  corpus inventory and the changed preimages to the review. Reject source text
+  after a claimed part terminator or a group marker attached to another block;
+  neither can be absorbed into a wider part merely to simplify transclusion.
+  Re-resolve every retained nested unit after the change, even if no current
+  service calls it: a marker's loss of `@corresp` can change which milestone
+  closes a nested refrain. Verify the order of caller blocks independently from
+  text equality, since different occurrences can print exactly the same words.
+- When correcting canonical identities, preserve historical XML snapshots and
+  authenticate their original hashes before comparison. Apply only explicitly
+  reviewed identity mappings through the shared reference normalizer; never
+  rewrite printed words or normalize arbitrary destination XML to make it pass
+  a trusted-snapshot check. Preserve the prior inputs and current amendment
+  authority separately. A coarse old milestone range alone does not prove that
+  every paragraph it includes is compositionally owned by its opening incipit.
+  Check the complete text and other occurrences before choosing a parent. If a
+  shared range is narrowed, update every caller that depended on its old extent
+  and verify the actual compiled concatenation in both languages.
+- A correction that relocates canonical text needs a fresh replay of its
+  explicitly managed generated XML, rather than an inverse rewrite of an old
+  final body. Bind existing managed files to reviewed canonical preimages before
+  omitting them from private staging. Copy and protect unlisted dependencies,
+  assets and shared indexes. Compare the actual validating writer's surviving
+  outputs with the ownership ledger and reject unrecorded XML before promotion.
+  Retain the existing source-review and concurrent-edit checks. Verify fresh
+  generation and replay of the already corrected outputs through the same path.
 - Encode repeated prayer parts, stanzas and biblical chapters/verses with
   correspondence milestones, independently of paragraphs, line breaks and page
   breaks. End a scope before unrelated text using a same-unit milestone without
@@ -114,6 +282,34 @@ witnesses they describe.
   extent. Omit Hebrew linkage words from English prayer text; use milestones
   for linkage and retain the cues in reading evidence. Split modules at genuine
   omissions so neighboring translations cannot drift into untranslated text.
+- Give responsive stanzas and each repeated response stable identities derived
+  from their textual occurrence, not positions in language-specific arrays.
+  A missing translated reader line must not shift later response identities or
+  discard an extant translated response. Verify the compiler extracts the reader
+  and response ranges separately, including their first words and page provenance.
+  Bound spoken text where adjacent milestones would otherwise leave only a text
+  tail for the range processor to extract.
+- A complete responsive poem can stay in one source file while its service spine
+  supplies shared stanza boundaries for paired rows. Check every row in both
+  languages, including longer translations and Hebrew-only cues. Do not mix
+  aligned and unaligned ranges in one row group or silently drop every part of
+  an aligned row in one language.
+- For responsive bilingual poetry, a stanza-level row can be too coarse when a
+  translation wraps. Give each coherent call, response or refrain its own shared
+  service alignment boundary, while retaining the complete source poem in one
+  file and its stanza identities. Do not split a complete quoted response at a
+  physical source line break. Check the actual PDF, including long English
+  lines and page transitions; matching words in the compiled XML does not prove
+  that their visible counterparts stay together. Reject alignment boundaries
+  with missing language counterparts or colliding occurrence identities.
+- A printed condition label governs its complete passage, including consecutive
+  continuation files. Keep its scope open through those files when the condition
+  is identical; do not print the closing rule after the first fragment alone.
+  Keep scope markers outside sibling structural divisions.
+- Align bilingual range boundaries by textual extent, not each language's page
+  wrap. Preserve the original scan marker on any fragment moved into the coherent
+  continuation. A below-rule alternative does not justify aligning half a clause
+  against an unrelated translation; record how its documentary position is kept.
 - Leave missing English absent. Do not supply another translator, placeholder
   prayer text or empty counterpart merely to make parallel output symmetrical.
   When a later batch adds a translation of the same canonical text, recheck earlier
@@ -142,9 +338,35 @@ witnesses they describe.
   A verse correspondence does not require a printed verse numeral: omit
   `tei:milestone/@n` where it would display a number that the source does not
   print. Treat a printed Psalm identifier as a citation, not a verse number.
+- Preserve abbreviated reprise cues that fall between planned stanza spans; a
+  word-span ledger must account for these directions and whole alternate prefaces,
+  not just the spoken rows. Match repeated quotations by source coordinates, while
+  giving corresponding Hebrew and English occurrences shared semantic identities.
+- Put reusable alternate words with chapter/verse milestones in a source text
+  module and transclude that module from apparatus. Milestone scopes in a
+  `standOff` note do not have the same text-container boundaries as body text.
+- If two printed occurrences differ in punctuation or page provenance, preserve
+  both readings and select them with local declarations at their service places.
+  Verify that the declarations close and do not change later repetitions.
 - Derive or verify bibliographic end pages through nested quotations and optional
   spans. A span beginning with a page marker needs the following page's `facs`,
   even when selected without its preceding source paragraph.
+- Check navigation against anchors in the compiled book, not just source URN
+  resolution. If the service transcludes only a part, link a repeat cue to that
+  displayed edition occurrence; the canonical whole may have no output anchor.
+- Review a role label together with the response it introduces. Nested source
+  poetry inside an arranged line must not force a break between them in HTML.
+  Check prose-preface callers too: a single transcluded source paragraph can
+  otherwise become a block below its label. Geometry checks must include both
+  caller shapes; a passing inventory of poetry rows does not cover prose rows.
+  Preserve standalone and multiple-paragraph boundaries when fixing this case.
+  After removing inline apparatus from spoken words, remove its separator gap
+  before punctuation without normalizing unrelated source spacing.
+- Distinguish confirming a visible mark from deciding its editorial treatment.
+  Before export, classify anomalous punctuation as intentional text, an obvious
+  source error requiring `sic`/`corr`, or a printing blemish omitted from logical
+  text. Preserve its physical evidence and the reason; a literal reading alone
+  does not settle that classification.
 - Put a condition's printed label inside its `j:conditional` note, so a decided
   condition suppresses the label. Combine bilingual labels in that one note.
   Keep speaker/how descriptions distinct from directives. In a shared expanded
@@ -251,6 +473,9 @@ witnesses they describe.
   or qamatz, then meteg U+05BD, CGJ U+034F, hiriq U+05B4. If a printed yod carries
   the hiriq, encode lamed + its vowel/meteg, then yod + hiriq, without that CGJ.
   Read patah versus qamatz from each occurrence.
+  Keep physical readings distinct from logical normalization: if the source has
+  no visible meteg but the required encoding convention supplies one, record that
+  addition as normalization rather than claiming the readers saw a printed mark.
 - Choose cantillation codepoints by the printed sign and placement, not only
   Unicode character names. Postpositive zarqa uses U+05AE (named ZINOR);
   U+0598 (named ZARQA) is used for above-letter tsinnorit. See
@@ -277,6 +502,20 @@ witnesses they describe.
 - Preserve word boundaries across line breaks, except `break="no"`; do not add
   spaces inside a word or after a source maqaf. Verify quotation and verse
   boundaries without destroying coherent stanza alignment.
+- A milestone range can extract words without their source paragraph wrapper.
+  When a service recites that range as a complete paragraph, supply the paragraph
+  at the caller; verify that consecutive works remain separate in both monolingual
+  and parallel exports. Do not add nested source paragraphs to solve a caller issue.
+- Check the paragraph direction of foreign-language conditional rubrics, not only
+  their inline language spans. A block instruction needs its own paragraph direction.
+  Inside running text, keep phrasing markup so the source paragraph and conditional
+  scopes remain intact. Give an opposite-direction instruction its own wrapping
+  display block when needed to preserve source order, and reset inherited poetry
+  hanging indents. Check adjacent instructions at phone and desktop widths;
+  `dir` on separate inline spans alone can still interleave their words.
+- Check apparent punctuation-spacing defects against the source before normalizing
+  them. A gap printed before a period may be documentary typography rather than an
+  exporter-inserted space; record the image evidence and preserve the reading.
 - Carry page-marker-only fragments into the next non-empty fragment in the
   same column while preserving order, facsimile identity and conditional scope.
   Do not discard leading markers or manufacture empty parallel rows. A marker
@@ -289,6 +528,12 @@ witnesses they describe.
   changing between columns and full width is not a source-page change. Test a
   Hebrew-only gap between bilingual passages, including an optional page change
   followed by a required return to the previous page.
+- When a physical page begins inside an optional clause, keep its marker at
+  that exact word boundary. Repeat the same page event after the condition where
+  necessary so unconditional following words retain their source when the clause
+  is omitted. Do not move the original marker beyond the optional words. A
+  resumption names the final page inside that scope, once; check true, false and
+  undecided output. Redundant visible backlinks remain the exporter's concern.
 - Use `typography.markers.scan_links.placement: margin` for marginal backlinks
   when desired. Check both PDF outer margins and HTML gutters, including RTL,
   LTR, narrow displays, link targets and annotation bounds. Preserve source
@@ -331,6 +576,18 @@ witnesses they describe.
   synthetic regressions for reusable changes. Cover repeated page labels,
   missing/partial counterparts, conditional destinations, repeated transclusions
   and mixed ritual/navigation clauses. Test shared algorithms with invented data.
+- Run the final registry check against the actual refreshed reference database
+  and project tree. A registry-only `--no-refdb --no-projects` pass does not check
+  emitted identities or contributor credits. Register documentary occurrence
+  and alignment URNs as contexts, including their parents, without inventing
+  canonical prayer identities. Reconcile merged upstream registry records
+  when companion CI validates against a newer project tree, including newly
+  registered text identities as well as contributors.
+- Compare every new recitation range with its expected source words through the
+  actual resolver and compiler, including inner performance parts and outer
+  stanzas containing Bible quotations. Count the tails of returned sibling nodes
+  as text. Nonempty output and a valid reference database do not prove complete
+  extraction; recognized liturgical units must survive nested biblical milestones.
 - After creating or renaming projects, refresh the reference database before
   exporting. Assert actual counterpart discovery and parallel output mode; a
   warning about fallback to per-transclusion parallels can hide missing English
@@ -348,6 +605,13 @@ witnesses they describe.
   Open the electronic Contents panel and follow a nested entry. A heading in
   the DOM or a correct PDF outline does not establish that the menu exposes it
   or that its link lands correctly. Repeat with the relevant reader settings.
+- For long HTML books with deferred row layout, verify the actual viewport after
+  scrolling. Use instant positioning in the capture harness and wait for it to
+  settle. Recompute the live document height as rows become laid out, and assert
+  that the final prayer text and page bottom were reached. Nonempty element
+  rectangles do not prove that the element appears in a screenshot. Preserve
+  incomplete capture attempts; review changed captures afresh and carry earlier
+  image reviews only with exact pixel equivalence and an applicable review scope.
 - Freeze complete reports and artifact hashes before final independent export
   review. A still-running test log or screenshots from an earlier artifact do
   not certify the current output. Re-render after relevant changes.
@@ -429,6 +693,11 @@ specification and source records retain their detailed evidence and exceptions.
 
 - Reuse the shared scan utilities and Archive client. Keep reusable algorithms
   tested separately from edition recipes and data. Read/write text as UTF-8.
+- Keep batch-specific material in source data and configuration. Extend the
+  existing shared authoring, rendering, continuation and validation code when
+  another batch needs a capability; do not copy these into competing batch
+  implementations. Check earlier batch output equivalence when extracting a
+  shared helper, as well as the new batch's behavior.
 - Keep exporter fixes in separate focused PRs. For dependent registry/schema
   and project changes, follow the paired-branch merge order in AGENTS.md and
   rerun project validation after the processor dependency reaches main.
@@ -449,7 +718,16 @@ including full-width RTL paragraphs. Correct numbering and note order alone
 do not prove attachment. When the default interlinear placement drifts, test
 the existing `typography.notes.anchor: superscript` setting and independently
 review the rebuilt configured outputs before accepting them. Record the chosen
-book setting and preserve the rejected-output evidence.
+book setting and preserve the rejected-output evidence. A variant of a final
+word needs an anchor beside that word, rather than the containing paragraph's
+start. When using a literal anchor, match a complete printed word and reject
+absent or ambiguous occurrences; unprinted expansions and corrections are not
+additional printed occurrences. Check trailing spaces at conditional brackets
+in both PDF and HTML, including source page markers between the closer and the
+following word. A separating space can belong after the conditional closer but
+before the next canonical boundary: keeping it at the start of a separately
+transcluded part can indent a new PDF row after its margin source marker. Check
+both continuous prayer text and the independently selected parts.
 
 ### Dedicated readers before human pointing questions
 
@@ -470,6 +748,84 @@ two yods can wrongly mark an ordinary word such as בחיים without changing i
 visible letters. Identify actual Divine Name tokens, inspect surrounding words
 and legitimate attached prefixes, and review every generated `j:divineName`.
 Exact-text comparison alone cannot catch this error.
+
+Use the current “Special inline tags” instructions in `schema/JLPTEI-3.md` and
+`opensiddur/importer/util/divine_names.py` for every batch, including regenerated
+older material. Mark all names of the God of Israel in each language; keep
+attached prefixes outside, suffixes inside, and use `type="circumlocution"` for
+substitute spellings. For translated liturgy, decide ambiguous names from that
+edition’s own translation. Keep edition-specific exceptions scoped to its project;
+do not apply Scripture verse decisions globally to quoted liturgy. Reserve
+`type="interpretation"` for the Scripture ambiguity described in the current
+guidelines; do not use it to override an edition’s clear translation.
+Leave pronouns, other gods, human judges, document titles,
+and numerical abbreviations unmarked. Encode decided letter-numbers as
+`tei:num/@value`; do not rely on the marker’s fallback vocabulary.
+
+Mark titles only when they stand as a divine name or a form of address, as
+HaMakom does. A descriptive or predicative title stays unmarked even when it
+clearly refers to God: “You are our King”, “You are the First and Last” and
+“we have no King but You”. In “the Lord is King”, mark Lord only. Do not infer
+name status merely from capitalization, parallel Hebrew, or a God-reference.
+In אל עליון / “God Most High”, mark only אל / “God”. Keep the same title
+eligible when it stands on its own as a true name or address, as in
+“O Most High”. In the name-less Hineni closing blessing ברוך אתה שומע תפלה,
+leave שומע תפלה / “hearer of prayer” unmarked as a blessing title.
+Pronouns are never names. This applies to new transcription, older regenerated
+material, and both automatic positive inventories and audits of existing marks.
+
+When a reviewed annotation policy changes, preserve the authenticated historical
+recipe inputs. A compatibility replay may reproduce their old annotations only
+inside an explicitly scoped private build, after verifying the complete
+correction contract, catalog hashes and archived preimages. Key cached matchers
+by policy mode and reset the scope on exceptions. Before promotion, apply the
+current policy through exact pre/postimage corrections and audit the complete
+generated set for unrecorded rejected annotations. Historical compatibility is
+never the default for new authoring. Keep negative-only scope extensions out of
+the historical positive inventory.
+
+Review contextual epithets independently. Acrostic graphemes must not divide a
+name into unmarked fragments: identify the whole name with the shared marker
+before inserting the acrostic markup. Verify both the name and the acrostic
+survive regeneration and transclusion. Run the shared name checker, then review
+semantic exceptions; zero automatic findings alone is not semantic acceptance.
+Audit nominal epithets in **both** languages, not only the literal names already
+known to the checker. Compare Creator/Maker, Rock, Redeemer, Father, King and
+functional titles against their Hebrew counterparts. Distinguish God from a
+human office, Messiah, another god, ordinary metaphor, attribute or finite verb;
+pointing can distinguish a noun from a verb with identical consonants. Keep a
+reviewed positive inventory and explicit exclusions. Add ambiguous cases to the
+shared bounded-context catalog only after independent semantic review; retain
+word boundaries and exact source vowels. Never infer every occurrence of a bare
+“King”, “Father” or “Redeemer” from its spelling. Recheck copied fragments and
+transclusions as well as the complete source modules. Preserve existing inline
+attributes when wrapping names; reject a crossing or conflicting annotation
+rather than silently discarding markup.
+Keep positive readings that depend on an edition's translation in the shared
+catalog's `EDITION_CONTEXT_NAMES`, scoped to that project. Verify marking and
+audit with inherited publication metadata, explicit fragment ownership and
+nested processing-project changes; an edition exclusion still takes precedence.
+
+Explicit edition and verse exclusions also take precedence over contextual
+positive rules, in both marking and audit. Verify inline splits, neighboring
+verse/project scopes, existing manual attributes and idempotence. When a shared
+rule changes, regenerate earlier occurrences and compare the edition's own
+translations rather than accepting an inherited name wrapper as evidence.
+
+After adding name wrappers, compare the complete exported source-link URL sequence,
+not only the number of links near the changed word. Moving several page markers
+before an inline first word must preserve which source edition wins, including
+on the following line. Compound epithets must wrap at ordinary word boundaries;
+check each visible name against its own mobile column, not only the viewport.
+
+After milestone hoisting, compare introductory rubrics in verse and prose
+witnesses. A free-standing heading before a whole-stanza paragraph stays in the
+paired preamble; an explicit conditional introduction stays with its stanza.
+Correct the compiler's row association while retaining source correspondences.
+
+When upstream normalization changes accepted files, retain the earlier receipts
+and add a hash-bound convention amendment proving source words, points, page
+provenance, identities and conditions are preserved.
 
 ### Small Rashi-script glyphs
 
@@ -558,3 +914,448 @@ and preserve the occurrence-specific evidence for both decisions.
   On narrow screens both headings must precede either column's preface.
   Exercise actual date-aware branches in the browser with a fixed time and
   place, separately from the volume's declared day and print defaults.
+
+
+### Complete fine-mark and range-layout checks
+
+- A blind transcription that omits a class of marks, such as metegs or
+  cantillation, does not independently verify that class. Complete an explicit
+  image comparison across the affected leaves, using enlarged word or half-line
+  crops and the authorized replacement reader when necessary. Keep qualified
+  or failed reviews alongside the supplement; do not relabel them as approval.
+- Preserve the distinction between a chapter opener and an empty scope
+  terminator before suppressing unprinted chapter numbers. A later bounded
+  Scripture quotation must not turn a terminator into a new chapter scope.
+- Inspect actual compiled range boundaries. A singleton verse can lose its
+  source line container even when a longer range from the same poem preserves
+  it. Supply a caller line group/line where necessary. Preserve explicit
+  untranslated rows rather than joining them to neighboring translations to
+  repair layout. A poetry flag alone is insufficient: check that the generated
+  line structure represents the poem, rather than one line containing the whole
+  work. Distinguish responsive logical verse lines from exact printed brickwork.
+- The shared page inventory takes zero-based `facing_leaf` input and derives
+  one-based `facing_scan_page` output. Record reciprocal source evidence, then
+  regenerate and inspect the derived map. An unrecognized correction key can
+  silently leave verified pairs unset. Keep metadata-only repairs to previously
+  accepted leaves explicit and separate from changes to their words.
+
+
+## Repeated printings and review reproducibility
+
+- Preserve distinct printings under one canonical prayer identity, with local
+  selection at every documentary occurrence. Keep each printing's words and
+  facsimile. If just one printing is translated, gate that translation on its
+  evidenced occurrence; do not invent an empty translated alternate or let it
+  fill the other occurrence. Test the actual source under each selection.
+- When consolidating an earlier provider, retain its complete quotation markup
+  and reference scopes. Bind both the original provider and its earlier callers
+  to immutable source snapshots. Before a full rebuild writes anything,
+  regenerate both from their owning recipes with the same correction pipeline
+  and compare them. Permit an apparent duplicate only when its relocated source
+  is exactly the reviewed derivation; unrelated or edited providers still fail.
+- Check normalized filenames against all earlier batches even in temporary
+  preview scripts. Use the production isolation checks before writing a draft.
+  Check structural correspondences across service files too: two installments
+  must not compete for one whole-group reference. Give partial sections distinct
+  identities and assemble their order explicitly.
+- A separate printed role block and speaker metadata can describe the same
+  physical label. Emit that label once, combining its source provenance with its
+  role and abbreviation semantics. Preserve labels repeated at different places.
+- Parse a transclusion range into its endpoint identities before registry lookup.
+  The range expression itself and truncated range prefixes are not new identities.
+- Give every external reader attempt a separate output file and explicit image
+  filenames. Do not restart an interrupted attempt into a file an earlier child
+  may still write. Preserve failed attempts; a failed image open is not a reading.
+  If recovering a complete first result from overlapping output, retain the raw
+  bytes and record the exact recovery and hashes rather than silently repairing
+  its transcription.
+- Preserve optional fields when preparing review extracts. An absent field and
+  an explicit empty list can have different behavior. Freeze the extract against
+  its full input and correct any review-only transformation errors explicitly.
+
+
+### Reflowed words, roles and actual bilingual rows
+
+- Preserve physical end-of-line hyphens in reading evidence, but join ordinary
+  words when generating reflowed text. Retain genuine compound hyphens while
+  removing the physical line-wrap whitespace. Audit every English fragment for
+  letter-hyphen-whitespace-letter, including same-fragment breaks; checking only
+  cross-page joins misses these. Do not use sic/corr for ordinary layout reflow.
+- Bind each citation to its actual source phrase and bounded target. After
+  export, check its occurrence count and visible attachment, not only that its
+  target exists. A citation with no bounded anchor can repeat in every stanza;
+  valid XML and consecutive note numbering do not establish correct ownership.
+- A source block's speaker metadata can describe a label later inside the block.
+  Do not automatically repeat it at the start of every extracted span. Bind
+  printed labels to their actual positions. An unlabeled continuation does not
+  justify another printed cue or an undocumented speaker analysis attribute.
+  Column headings govern their own first utterances, rather than both preceding
+  the first column's text. Regional prelude rubrics precede the role and its words.
+- Verify actual compiled bilingual row membership for every shared performance
+  part. Exact per-language words and valid shared URNs alone do not establish
+  pairing. A one-sided continuation can disrupt later alignment; inspect the
+  paired resumption and ensure each expected Hebrew/English part occupies the
+  same actual parallel row. Recheck mobile role-to-words attachment separately.
+- A selected installed font can still lack a source punctuation glyph. Inspect
+  the rendered glyph and missing-character logs; font-family availability alone
+  does not prove character coverage. Preserve documentary punctuation when
+  addressing fallback, and verify the surrounding Hebrew face and pointing.
+
+- Audit every abbreviated role cue, rather than only a sample of known failures.
+  Verify its printed position and semantic speaker separately. At a mid-line
+  speaker change, retain the inherited speaker before the cue, split both
+  languages at the evidenced transition, and keep the outer stanza identity.
+- A bare milestone can correctly end a reference range without starting a new
+  parallel row. A heading-only extraction test therefore does not establish that
+  both headings precede a one-sided preface. Give the following content a bounded
+  shared structural container and test actual parallel compilation and mobile
+  reading order. Preserve the enclosing section's full content range.
+- Keep regional captions inside their conditions, and give each regional entry
+  a shared structural boundary before its caption. Check all such captions at
+  both widths: a caption correctly positioned on desktop can interrupt the
+  preceding Hebrew/English pair on mobile.
+
+
+### Performance turns, bounded reuse and acrostics
+
+- A translated clause can reverse the order of two Hebrew performance turns.
+  Align the complete coherent clause; retain the printed Hebrew speaker change
+  at its exact lexical boundary. Strophes follow the poem's acrostic, rhyme and
+  punctuation, independently of speaker turns and bilingual display rows.
+- Test initial labels beside their words in the actual parallel output. A label
+  outside a direct transclusion can become a separate row; wrapping that
+  transclusion in an opaque inline element can instead disrupt later pairing.
+  Where this demonstrably prevents keeping the label outside the source, use
+  the documented local `performance-rubrics` exception for that literal label
+  alone. Default it off for standalone reuse, select it locally in the source
+  performance, and keep it outside any nested canonical Bible range.
+- In Heidenheim–Marmorstein acrostic captions, the user superseded earlier
+  readings of ע״ם with ע״ס (על סדר). Check current authoring inputs and generated
+  output across volumes, and record a superseding adjudication beside immutable
+  reading history. Preserve original OCR and independent-reader reports. This
+  correction does not replace a genuinely printed ע״פ caption.
+- Mark verified acrostic letters as complete graphemes, including their points.
+  Bind repeated words to source offsets and exact fragments, preserving Divine
+  Name and quotation markup. Record an undecoded closing signature honestly;
+  retain its caption and do not invent letter selections from the author's name.
+- Prefer known milestone units for repeated reference units. A bounded,
+  nonrepeated canonical opening phrase can use an inline `seg/@corresp`.
+  An unknown milestone unit can invoke path-depth fallback and truncate an
+  enclosing source part. Test the enclosing part, stanza, phrase and quotation
+  through the actual resolver and compiler, including root-level text tails.
+- Audit a whole biblical verse across consecutive performance fragments, rather
+  than rejecting each fragment separately as incomplete. If the containment
+  hierarchy prevents a complete verse range across those turns, expose a
+  separately verified canonical source projection from the exact same printing.
+  Preserve its paragraphs, pointing, facsimiles and credits; do not transclude
+  that projection into the service a second time. Reuse existing half-verse and
+  subverse identities at their actual extents, not merely their incipit words.
+- Check numbered Bible book identities against actual canonical providers.
+  English display names such as “1 Kings” do not establish the URN spelling;
+  the existing corpus uses `kings_1`, `samuel_2`, and analogous names.
+- Standalone compiler checks must initialize the public default-settings path.
+  Constructing a raw `LinearData` object alone does not apply static defaults.
+  Distinguish that uninitialized state from a book's deliberately undefined
+  reader setting when testing the three conditional states.
+- Matching alignment markers do not prove that words are present or that labels
+  share their actual row. Verify words, label attachment, link rectangles and
+  final desktop/mobile geometry. Keep independently printed reprise blocks
+  outside a long poetry line when their documentary structure permits it.
+
+- Verify source-page provenance for every directly reusable range, including
+  half-verses, subverses and bounded opening phrases. A page marker preceding
+  the range is excluded when that range is extracted. Resume the same verified
+  page inside the range before its first word, without duplicating visible
+  backlinks when the page has not changed.
+- Validate canonical provider uniqueness after all source amendments and
+  projections have run, covering both earlier files and distinct files generated
+  in the current batch. Include reused identities from translation collections
+  such as Metsudah. A resolver can warn and discard one duplicate provider;
+  resolving to one mapping therefore does not prove uniqueness.
+- Give an independently printed closing reprise cue an explicit paragraph when
+  it otherwise joins the following composition in export. Preserve its position,
+  wording, destination and conditional ownership. Inspect the generated TeX and
+  rendered page: a standalone note in source XML need not become a standalone
+  printed paragraph.
+
+- Put counterpart condition captions in their own shared alignment context.
+  A caption-only `tei:div/@corresp` can contain the existing `j:conditional`,
+  retaining its instruction note and the original explicit closer after the
+  governed words. Verify true, false and undefined states through the actual
+  compiler; the closing division must not shorten the conditional scope.
+- Recognize Hebrew condition rubrics without their combining marks when testing
+  wording, while preserving every mark in transcription. A literal unpointed
+  substring such as שבת will not match the pointed שַׁבָּת and can misclassify
+  a ritual instruction as explanatory commentary.
+- A caller anchor before an external transclusion can remain in an empty
+  parallel row even when it follows the alignment milestone. Use the existing
+  standoff annotation mechanism to target the exact edition-qualified source
+  range, keeping commentary in its annotation project. Verify every caption
+  survives inside the intended lexical paragraph, appears in the correct
+  language column and retains source order; do not silently broaden its target
+  by dropping an edition qualifier.
+
+- Test Contents landings against every visible counterpart heading, including
+  the toolbar edge, rather than only the primary heading. An opening paired
+  heading can use its shared row as the scroll target; later nested headings
+  and ordinary word anchors must retain their own positions.
+- Inspect decided caption scopes on mobile as well as desktop. Hiding rubric
+  text alone can leave a grid gap and a translated-column divider. Pure
+  marker-only rows must collapse when no undecided marker remains visible,
+  while unknown closing rules, commentary and source controls stay intact.
+  Include false outer scopes around unknown inner captions in the tests.
+
+- A conditional's own instruction note describes when the passage is selected;
+  it disappears when that condition is true. Keep ritual actions, speaker cues,
+  reprise directions and other instructions that still apply inside the selected
+  passage as ordinary notes at their exact source positions. Removing a redundant
+  nested condition must not move an end instruction to the beginning, or turn an
+  action into a condition caption. Test both the chosen and undecided routes.
+- A transparent speaker wrapper around an external transclusion can change the
+  compiler's parallel-stream boundaries when an untranslated paragraph intervenes.
+  Where the printed paragraph contains one source call, keep its literal speaker
+  description with that paragraph and the transclusion directly accessible. Do
+  not add spoken-role `@ana` metadata. Verify every
+  counterpart row through the actual compiler; shared identities alone do not
+  prove that a long translated response stays beside its Hebrew counterpart.
+- Evaluate scan-link repetition against the text actually displayed. Keep
+  candidates needed by alternative electronic routes, then suppress repeats on
+  the reader's visible route after every settings change. The static HTML
+  fallback must also show only page transitions. For PDF, decide after instruction
+  selection: a link inside an omitted instruction must not suppress a later body
+  link. Keep edition and column histories separate, including full-width
+  continuations, and preserve every documentary page marker in source XML.
+
+- End a reusable stanza before the following line's page marker and conditional
+  entry, rather than merely before its next prayer-part milestone. Check every
+  page event in the compiled range, including empty trailing markers; correct
+  words and word-bearing facsimiles alone do not exclude a later page leak.
+- Equivalent caller and source conditions must not print nested copies of the
+  same undecided delimiters. Inside a positive caller gate, a locally scoped
+  declaration may assert only the predicate that gate already entails, allowing
+  the source gate to resolve without removing its standalone behavior. Restore
+  the declaration at the gate's end and test true, false and unset states,
+  including unrelated conditions afterward and each printed language's marks.
+- Review every signed source variant, including those no reader asked about.
+  Keep independently optional phrases distinct from signed alternative readings.
+  Put signed alternatives in anchored apparatus and preserve the main reading;
+  do not leave an incidental second spelling among the recited prayer words.
+- Where competing orders share a full refrain, select one order and recite the
+  shared refrain and continuation once. Link a printed abbreviated reprise to
+  that displayed full occurrence. Retain a second physical translation printing
+  with its own provenance; collapse it in the service only with an explicit,
+  verified equivalence record, never by assuming that two translations agree.
+- Exact Bible projections must identify their enclosing chapter and verse before
+  a half-verse or named subverse, without claiming missing words. Verify each
+  continuation belongs to that same source identity; reject an explicitly
+  foreign-source paragraph even when it lacks a new correspondence marker.
+  Test the actual resolver and compiler across paragraph and page boundaries.
+
+- Check later-service appends on both freshly rendered trees and parsed XML.
+  Appending before versus after serialization can change otherwise unchanged
+  predecessor files on the next full rebuild. Use the same serialization boundary
+  before an absent call is added, preserve an existing valid call, and test exact
+  bytes, scoped content, pointing and binding spaces on both paths. Retain failed
+  equivalence records; do not hide a semantic change behind a formatting exemption.
+
+
+### Hoisted units, source links and poetry rows
+
+After whole-unit milestones move outside their blocks, verify enclosing canonical
+stanza destinations still compile when a range starts at the first point of an
+empty line carrier. Carry only a containing boundary through that empty entry
+chain; never include preceding words or verse markers. Check the resulting PDF
+link action: an internal canonical reference must retain a local destination,
+not fall back to a `urn:` URI.
+
+A complete source poetry line may be transcluded directly or inside a speaker
+segment. Preserve both the source group boundary and the caller's authored row,
+including its cues and attachments. Compare actual paragraph counts and group
+spacing after upstream changes, then inspect page boundaries for stranded lines.
+Do not repair reflow with page-specific breaks or by changing source words.
+
+- Revisit paratext classification after source adjudication. A block originally read
+  as a translation cue can turn out to be part of a performance caption. Bind all
+  of its physical pieces to that caption and remove it from metadata-only coverage;
+  a character ledger must verify the kind of coverage as well as its count.
+- A narrowed projection bibliography must establish the opening page before the
+  first selected word. A later page change cannot supply that opening page;
+  preserve an evidenced leading marker or reject the projection until supplied.
+- Audit new edition-wide Name contexts against every earlier occurrence in that
+  edition. Identical Hebrew can have different grammatical readings in its own
+  translations. Narrow a literal context to the evidenced nominal reading rather
+  than extending it to predicate attributes in another occurrence.
+- Leave descriptive titles in apposition unmarked, including blessing endings
+  such as מלך העולם or מחיה המתים after ברוך אתה יי, and צורי in יי צורי.
+  Apply the same distinction in translation. User clarification of 2026-12-16
+  resolves these cases; proximity to a marked Name is not evidence of another
+  Name. Preserve actual names, substitutes and independent forms of address.
+
+- Verify real word spaces on both sides of run-in instruction and description
+  notes, including a cue immediately after a closing quotation or colon. Adjacent
+  rubrics need one separator. Test copied text as well as CSS appearance, and keep
+  opening punctuation attached; do not change prayer words to repair export layout.
+- Let virtualized browser rows finish painting before hit-testing source links.
+  Recheck a failed first hit after layout and paint settle, without changing CSS.
+  Preserve the initial observation and the stable result so a premature QA probe
+  is not reported as a product regression.
+
+- Search shorter incipits as well as complete normalized strings. A full-string
+  search can miss an existing prayer because one witness prints a mater lectionis
+  that another omits. Inspect the complete existing milestone extent, including
+  its translations, before deciding that a hit is merely a shared phrase. Keep
+  provisional registry additions out of an independent review's preexisting
+  registry evidence; otherwise the review can circularly approve the proposal.
+- A page marker's XML tail can contain prayer words. When copying a marker only
+  to resume verified page context, clear the copy's tail and retain the original
+  words in place. Verify exact word order and occurrence counts after adding
+  captions, on every route that displays those captions and their prayer words.
+
+- A canonical `@source` attribution does not make a resolvable canonical provider.
+  Check providers separately in each language of the current project. A provider
+  in another edition is no reason to suppress this edition's correspondence for
+  a newly complete work. Expose the existing identity once; distinguish a complete
+  prayer from an opening stanza, and an exact biblical half from a whole verse.
+- A Scripture excerpt must not claim an unprinted chapter or map a printed
+  reprise as a different verse. When both documentary witnesses reuse the excerpt
+  in groups, align the groups by their actual canonical verse extents. Preserve
+  any live local selectors and citations, and keep a distinct printed reprise
+  in its service occurrence. Verify the previously preferred bare verse reading
+  if introducing an occurrence-specific variant.
+- Preserve logical paragraphs through scan-page boundaries. A physical reading
+  block is not automatically a paragraph: check continuations that split a phrase
+  and visible paragraph gaps within a single block. Keep reference and performance
+  boundaries independent of those paragraphs.
+- In a verse composition, register an authored stanza or response only after
+  checking its full extent in each witness. A stanza can span several printed
+  rows; a part inside it needs evidence from the composition or the performed
+  call and response, not simply from a column break. When coalescing an old
+  layout marker, keep its following text, scan transition, and any conditions;
+  check for incoming references to the retired marker. Keep printed speaker
+  captions local to the occurrence and verify every affected span in parallel.
+- When a complete source and a documentary row carry the same intrinsic
+  conditional phrase, compare the predicate and exact closed phrase before
+  reusing the source condition. Keep independent caller conditions local. Test
+  each explicit setting and the unset case in both languages; an untranslated
+  optional phrase must not add or suppress words in its facing witness.
+- Bind an abbreviated repeat cue after the complete phrase it follows. A source
+  part boundary inside that phrase must not move the cue between its words.
+  Expand only evidenced repetitions in reusable compositions, using actual source
+  text targets; speaker notes, citations and other annotations are not repeatable
+  prayer parts. Keep the documentary cue and its source evidence separately.
+- Before adding source citation notes, inventory the existing notes and their
+  owners. A wrong-owner note needs relocation, not a second copy. Check exactly
+  one rendered occurrence per physical source caption, and retain its raw wording
+  separately when the generated reference normalizes chapter:verse punctuation.
+- A dedicated reading question must name its precise target and occurrence in
+  neutral unpointed text. An unnamed word pair or an enlargement of a neighboring
+  occurrence is a locator failure, even when its reader supplies a confident
+  answer. Preserve that failure and dispatch a separately preflighted repair.
+- Exercise the complete documentary pipeline, including derived row construction,
+  before final exports. A successful source renderer or intermediate view does
+  not prove complete row membership, per-occurrence rubric ownership, or subverse
+  handling. Rebuild range lists after splitting source units; keep different local
+  directions in their service occurrences rather than a reused row.
+- Check actual resolved ranges for edition-only words between canonical phrases.
+  Use a known liturgical milestone unit such as `prayer-part` when local and
+  canonical URI depths differ; an unknown unit can invoke the legacy depth
+  fallback and enlarge the preceding range. Include XML root tails when comparing
+  compiled fragment text, since a page marker can carry prayer words in its tail.
+- A generated module must not overwrite another book's settings profile or root
+  index, or introduce another filename for the same existing provider identity.
+  Verify both XML and settings ownership and test atomic promotion across every
+  project the importer owns, retaining unrelated files unchanged.
+- Validate synthetic renderer outputs against the actual RelaxNG and compiled
+  Schematron as well as checking their XML shape. A mapped `half-verse` requires
+  `@n="a"` or `@n="b"` as its semantic discriminator; these values are not printed.
+  Keep that required attribute while omitting unprinted chapter and verse numbers.
+  Exact halves may use local chapter and verse contexts with canonical `@source`
+  attribution, without claiming the missing whole verse as a provider.
+- Review the writer's final XML, not only the renderer's in-memory preview.
+  Shared normalization moves whole-unit milestones outside their blocks, marks
+  Names, applies naming conventions and normalizes Unicode. Recheck actual
+  compiled ranges from those final bytes and preserve their artifact hashes.
+- Inspect untranslated service structure as well as prayer words. An English
+  service with no source content needs neither an addressable empty file nor an
+  index call; empty occurrence divisions in a partly translated service are not
+  counterparts. Preserve real source headings, directions and later translations.
+  Remove stale empty providers through checked ownership and the shared atomic
+  writer, so a failed build cannot leave index changes or deletions behind.
+- Verify links in the rendered artifacts, including literal references whose
+  displayed occurrence overrides their semantic target. A pure-source identity
+  can resolve in the reference database yet be absent from documentary output.
+  Link that instruction to the surviving displayed occurrence, and check its
+  actual landing words rather than accepting an unresolved URI or plain text.
+- A printed instruction can span several source-reading blocks because English
+  embeds Hebrew prayer titles. If their image coordinates and grammar form one
+  sentence, encode one instruction with inline `tei:foreign` labels or language
+  metadata on its links. Keep every block's exact provenance, wording, punctuation
+  and source marker; do not turn each language fragment into a new paragraph.
+
+- Align complete translation clauses with their corresponding Hebrew clauses.
+  A common outer row does not prevent a one-sided internal paragraph separator
+  from dividing an English word or sentence in the PDF. Split documentary rows
+  at verified bilingual clause boundaries while retaining the continuous logical
+  source paragraph and exact word sequence in reusable files. Inspect the actual
+  parallel PDF, including row gaps and line-end hyphenation.
+- A repeat cue consisting of a prayer title or incipit uses a named text reference
+  with its printed wording. Empty `ref type="page"` elements replace printed
+  navigational numbers; do not convert an entire lexical cue to a bare generated
+  page number. Verify both the readable label and the actual internal landing.
+
+- Reflow physical maqaf line wraps in the shared logical writer, after inline
+  markup and serialization formatting have been accounted for. The preceding
+  maqaf and following newline can occupy different XML fields around page or
+  reference markers. Keep notes and setting values out of the main-text stream;
+  preserve their own text and explicit paragraph, poetry and alternative-reading
+  boundaries. Check selected links' earlier destinations as well as the new pages.
+- Preserve the original paragraph grouping when assembling a canonical verse
+  from several quoted pieces. A physical page turn must not create a paragraph
+  or separator inside a maqaf-linked word. Inspect the actual resolved text with
+  strict whitespace checks: a letters-and-points comparison alone misses this
+  defect. Keep the page marker and identify same-word continuations explicitly.
+- After projecting source text into an authored caller block, check the first
+  word after each changed scan boundary in both PDF and HTML. A backlink can
+  retain its correct URL and even its position on the same line while moving
+  past that word. Check the textual neighbor and confirm that a later repeat
+  marker for that scan was suppressed.
+- Re-query live navigation controls after opening a dialog. A reader can replace
+  its Contents dialog on each opening; clicking an anchor retained from a removed
+  dialog tests a detached element rather than the reader. Preserve that invalid
+  attempt, then repeat against the newly attached dialog before classifying a
+  landing or open-overlay observation as a product failure.
+- After extracting an inline alternative into apparatus, check the punctuation
+  that follows its closing delimiter. A colon-only continuation still belongs
+  to the preceding phrase; use the existing explicit join boundary rather than
+  adding a word space when adjoining physical source blocks.
+- Verify that an approved boundary change is actually written over an existing
+  file. XML equivalence checks must preserve meaningful whitespace between inline
+  children; ignoring all blank text nodes can hide a word-space correction. Test
+  the existing-file write path as well as a fresh in-memory rendering, while
+  retaining a no-op check for harmless indentation between structural blocks.
+- When a source-citation caller is stranded in an empty row, audit the entire
+  book for that pattern in both languages before regenerating exports. Attach
+  each note to its actual printing after chapter/verse boundaries. If the
+  canonical verse belongs to an earlier printing, use the existing local verse
+  correspondence with this edition's qualifier; do not send the note elsewhere
+  or create a duplicate canonical provider.
+- A note caller in the correct paragraph can still wrap onto a line alone.
+  Check its actual lexical neighbor in desktop and mobile browser output across
+  the whole book. Use the shared renderer to keep callers attached; a word joiner
+  beside an atomic button alone may not prevent a browser break. Preserve native
+  keyboard activation and focus, configured mark typography, conditional hiding
+  without extra spaces, and print visibility in regression checks.
+- A private regeneration check needs the same current foreign projects as the
+  normal build. Keep canonical extent references and incoming-reference checks
+  available without claiming those dependencies as generated output. Test a
+  dependency project that is itself a symbolic link outside the corpus directory.
+- A bounded range includes the opening marker's tail and every selected child's
+  tail before its terminator. The last selected child's tail can contain verse
+  words; do not discard it as formatting when comparing a canonical provider
+  with its documentary occurrence. Reject unmatched words before publishing.
+- When a documentary row prints the exact words of one block in its own
+  edition, it can use a caller-layout pointer to that block's XML ID. Keep the
+  row's existing alignment correspondence and give the block a canonical URN
+  only when the block is itself a shared text unit. Keep invocation, coda and
+  speaker directions at their reviewed service positions. Check the context
+  and the standalone poem independently, including any unpaired printed repeat.

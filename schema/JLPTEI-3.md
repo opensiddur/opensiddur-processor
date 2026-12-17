@@ -840,6 +840,21 @@ erase). It is used for:
   Gotenyu, Eybershter and Bashefer. Not `אַ גאָט` or `קײן גאָט` ("a god", "no god"; but `אָ גאָט`, "O God", is
   marked), nor the `גאָט` of `גאָט־פֿאָרכטיק`.
 
+A title is marked only when it stands as a divine name or a form of address,
+like `הַמָּקוֹם`. Referring to God does not by itself make a title a name.
+Thus “You are our King”, “You are the First and Last” and “we have no King but
+You” leave those titles unmarked. In “the Lord is King”, mark “Lord” but not
+“King”. Apply the same distinction in Hebrew and every translation; pronouns
+remain unmarked even in a direct address.
+
+Descriptive titles in apposition stay unmarked as well. This includes
+`מֶלֶךְ הָעוֹלָם` and `מְחַיֵּה הַמֵּתִים` after `בָּרוּךְ אַתָּה יְיָ`,
+and `צוּרִי` in `יְיָ צוּרִי`, and their translated equivalents. Their position
+after a marked name does not turn them into additional names or vocatives.
+This does not remove an actual name, abbreviation or established substitute
+such as HaMakom; a title used independently as a name or form of address is
+still marked.
+
 It is **not** used for:
 
 * pronouns referring to God ("He", "His", "Thou", "They"), even when the source capitalizes them;
@@ -1063,6 +1078,42 @@ Two types of inclusions are supported. The intended type is indicated by the `ty
   only one is included: the `j:read` (qere), or the `j:option` selected by a decided
   `opensiddur:variant` setting. When no wording is decided, the first remaining option
   is the inline fallback. A known false option is excluded before choosing that fallback.
+
+An external call may use `layout="caller"` when a documentary paragraph or
+line already supplies the layout for the text being included. Put the
+call directly in a wordless `tei:p`, `tei:ab` or `tei:l`, with any printed
+opening directions and source markers. The external range retains its Names,
+choices, genuine quotation markup, apparatus, page markers and provenance;
+its source paragraphs and lines do not add breaks inside the authored row.
+The same provider keeps its own layout in every ordinary external call.
+
+```xml
+<tei:l>
+  <tei:note type="description">Reader and congregation:</tei:note>
+  <j:transclude layout="caller"
+                target="urn:x-opensiddur:text:poem:example/stanza_01@edition-he"/>
+</tei:l>
+```
+
+The call stays in its enclosing parallel row. A unique shared canonical unit
+can align it with another edition's stanza even when that edition has different
+documentary row identities. Repeated occurrences retain their distinct shared
+structural keys. Alignment hints never reorder either edition. Name an exact
+unit or give two explicit endpoints with `target` and `targetEnd`: verses in
+one Bible chapter, or disjoint parts of one poem. For a poem, qualify both
+endpoints with the same edition. Resolve the parts in source order; never
+assign a canonical identity just to bound a row. The first part of a range does not
+identify the entire row for alignment. A caller-layout call cannot widen an
+unavailable scope, start another parallel block inside the authored line,
+or flatten headings, tables, lists or figures.
+
+A documentary row can also point to one exact block in its own project using
+`target="/project/file_stem#xml_id"`. Omit the file extension and
+`targetEnd`. The ID must identify one `tei:p`, `tei:ab` or `tei:l` in
+the source body, outside notes. The compiler neither searches another
+project nor infers an alignment key from this pointer. The surrounding row's
+correspondence still governs its alignment. Use a canonical URN to name a
+reusable text or part across editions.
 
 `target` attributes may reference ranges, such as `urn:x-opensiddur:text:bible:genesis/1/1-1/3`, as long as both ends are
 in one file and the end does not come before the start; the compiler reports either error. A range may start and end

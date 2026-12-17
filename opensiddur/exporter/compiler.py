@@ -32,7 +32,7 @@ from lxml.etree import ElementBase
 
 from opensiddur.common.constants import PROJECT_DIRECTORY
 from opensiddur.common.urn_registry import wording_defaults
-from opensiddur.exporter import local_instructions
+from opensiddur.exporter import caller_layout, local_instructions
 from opensiddur.exporter.annotation_placement import (
     place_structural_annotations_in_tree,
 )
@@ -87,6 +87,7 @@ from opensiddur.exporter.refdb import (
     local_instruction_scope,
 )
 from opensiddur.exporter.urn import (
+    ResolvedUrn,
     ResolvedUrnRange,
     UrnResolver,
     coarsen,
@@ -504,10 +505,20 @@ class CompilerProcessor:
                 linear_data=self.linear_data,
                 reference_database=self._refdb,
             )
-            # Propagate marker mode to nested processor
-            if hasattr(self, "marker_stack") and self.marker_stack is not None:
+            projected = caller_layout.requested(processing_element)
+            # An authored row takes its range as one rich inline projection.
+            # Its provider must not suspend the row or open a nested parallel.
+            if (
+                not projected
+                and hasattr(self, "marker_stack")
+                and self.marker_stack is not None
+            ):
                 processor.marker_stack = []
-            processed_list = processor.process()
+            if projected:
+                with processor._parallel_sub_compilation():
+                    processed_list = processor.process()
+            else:
+                processed_list = processor.process()
             # External transclusions should contribute textual content only (tei:text),
             # never teiHeader/sourceDesc metadata.
             tei_ns = self.ns_map.get("tei", "http://www.tei-c.org/ns/1.0")
@@ -543,6 +554,10 @@ class CompilerProcessor:
                 include_tail_after_end=transclude_range.end.end_includes_tail,
                 linear_data=self.linear_data,
                 reference_database=self._refdb,
+                strict_end=caller_layout.exact_block_pointer(
+                    processing_element.get("target")
+                )
+                is not None,
             )
             processed = processor.process()
             processing_element.text = processed.text
@@ -574,6 +589,10 @@ class CompilerProcessor:
             target_end = element.get("targetEnd")
             # Default transclusion type is external (schema default)
             transclusion_type = type_override or transclusion_type_of(element)
+            caller_layout.validate_call(element)
+            projected = transclusion_type == "external" and caller_layout.requested(
+                element
+            )
 
             processing_element = etree.Element(
                 f"{{{PROCESSING_NAMESPACE}}}transclude", nsmap=self.ns_map
@@ -583,10 +602,14 @@ class CompilerProcessor:
             if target_end:
                 processing_element.set("targetEnd", target_end)
             processing_element.set("type", transclusion_type)
+            if projected:
+                processing_element.set(caller_layout.LAYOUT, "caller")
 
             try:
                 transclude_range = self._get_start_and_end_from_ranges(
-                    target, target_end
+                    target,
+                    target_end,
+                    allow_coarsening=not caller_layout.requested(element),
                 )
             except UnresolvedTarget as error:
                 if not self._settle_unavailable_scope(error):
@@ -599,6 +622,7 @@ class CompilerProcessor:
             # Parallel trigger: delegate to subclass if parallel projects are configured
             if (
                 transclusion_type == "external"
+                and not projected
                 and self.linear_data.parallel_projects
                 and not self._in_parallel_compilation
                 and hasattr(self, "_transclude_parallel")
@@ -646,6 +670,8 @@ class CompilerProcessor:
                 )
 
             self._annotate_transclusion(element, processing_element)
+            if projected:
+                caller_layout.project(processing_element)
             return processing_element
 
     def _annotate_transclusion(self, source, compiled):
@@ -971,7 +997,9 @@ class CompilerProcessor:
             return None
         return stack[depth]["project"], stack[depth]["file_name"]
 
-    def _resolve_or_coarsen(self, urn: str, project_priority: list[str]):
+    def _resolve_or_coarsen(
+        self, urn: str, project_priority: list[str], *, allow_coarsening: bool = True
+    ):
         """``urn`` resolved in the first project of ``project_priority`` that carries it.
 
         If none does, but a project carries the verse that contains a sub-verse point the URN
@@ -986,7 +1014,7 @@ class CompilerProcessor:
         chosen = UrnResolver.prioritize_range(resolved, project_priority)
         if chosen:
             return chosen, urn
-        coarser = coarsen(
+        coarser = allow_coarsening and coarsen(
             urn,
             resolves=lambda one: bool(
                 UrnResolver.prioritize_range(
@@ -1023,12 +1051,51 @@ class CompilerProcessor:
         target: str,
         target_end: str | None = None,
         project_priority: list[str] | None = None,
+        *,
+        allow_coarsening: bool = True,
     ) -> ResolvedUrnRange:
         """The start and end, inclusive, of what ``target`` (through ``target_end``) names.
 
         The one resolver of transclusion targets, for the primary text and for each parallel
         column alike (``project_priority`` is then the column's project).
         """
+        pointer = caller_layout.exact_block_pointer(target)
+        if pointer is not None and not allow_coarsening:
+            if target_end is not None or pointer.project != self.project:
+                raise ValueError(
+                    "Caller-layout block must be one exact part of its own project"
+                )
+            file_name = pointer.file_stem + ".xml"
+            try:
+                tree = self.linear_data.xml_cache.parse_xml(pointer.project, file_name)
+            except FileNotFoundError as error:
+                raise ValueError(
+                    f"Caller-layout source file is missing: {target}"
+                ) from error
+            nodes = tree.xpath("//*[@xml:id=$id]", id=pointer.fragment)
+            ancestors = (
+                {node.tag for node in nodes[0].iterancestors()}
+                if len(nodes) == 1
+                else set()
+            )
+            if (
+                len(nodes) != 1
+                or nodes[0].tag not in caller_layout.CALLER_BLOCKS
+                or f"{{{TEI_NS}}}body" not in ancestors
+                or any(
+                    f"{{{TEI_NS}}}{name}" in ancestors for name in ("note", "standOff")
+                )
+            ):
+                raise ValueError(
+                    "Caller-layout fragment must name one exact p, l or ab in the source body"
+                )
+            endpoint = ResolvedUrn(
+                project=pointer.project,
+                file_name=file_name,
+                urn=target,
+                element_path=tree.getpath(nodes[0]),
+            )
+            return ResolvedUrnRange(start=endpoint, end=endpoint)
         if project_priority is None:
             project_priority = self.linear_data.project_priority
         named_project = split_project(target)[1]
@@ -1037,7 +1104,9 @@ class CompilerProcessor:
             # targets that leave the choice open.
             project_priority = [named_project]
 
-        range_start, target = self._resolve_or_coarsen(target, project_priority)
+        range_start, target = self._resolve_or_coarsen(
+            target, project_priority, allow_coarsening=allow_coarsening
+        )
 
         if isinstance(range_start, ResolvedUrnRange):
             if target_end is not None:
@@ -1049,7 +1118,9 @@ class CompilerProcessor:
         if target_end is None:
             return ResolvedUrnRange(start=start, end=start)
         # The end may name a division the start's project lacks just as the start may.
-        end, _ = self._resolve_or_coarsen(target_end, [start.project])
+        end, _ = self._resolve_or_coarsen(
+            target_end, [start.project], allow_coarsening=allow_coarsening
+        )
         if isinstance(end, ResolvedUrnRange):
             raise ValueError(
                 f"targetEnd {target_end!r} names a range; it must name one point"

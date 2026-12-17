@@ -1391,7 +1391,7 @@ def write_project(files: ProjectFiles, project_dir: Path) -> list[Path]:
     project_dir.mkdir(parents=True, exist_ok=True)
     for stem, xml in files.files.items():
         validate_and_write(
-            mark_divine_names_in_text(xml),
+            mark_divine_names_in_text(xml, project=project_dir.name),
             stem,
             project_dir,
             keep_blank_text_in=MIXED_CONTENT,

@@ -243,6 +243,75 @@ def relaxng_validate_files(
     return errors
 
 
+def validate_many(
+    documents: list[str],
+    schema_file: Path | None = None,
+    schematron_xslt_file: Path | None = None,
+) -> list[tuple[bool, list[str]]]:
+    """Validate every document with one Jing run and one compiled stylesheet.
+
+    This performs both validators on the current XML. It neither caches past
+    approvals nor compares the documents with historical review artifacts.
+    Results retain input order, including duplicate documents.
+    """
+    if not documents:
+        return []
+    schema_file = schema_file or SCHEMA_RNG_PATH
+    schematron_xslt_file = schematron_xslt_file or SCHEMA_SCH_XSLT_PATH
+    errors = [[] for _ in documents]
+    with tempfile.TemporaryDirectory(prefix="opensiddur-validation-") as temporary:
+        paths = []
+        indices = {}
+        for index, xml in enumerate(documents):
+            try:
+                etree.fromstring(xml)
+            except (etree.XMLSyntaxError, ValueError) as error:
+                errors[index].append(f"XML syntax error: {error}")
+                continue
+            path = Path(temporary) / f"{index}.xml"
+            path.write_text(xml, encoding="utf-8")
+            paths.append(path)
+            indices[path] = index
+        # Keep the argv bounded even for a whole-volume transaction.
+        for start in range(0, len(paths), 256):
+            for path, failures in relaxng_validate_files(
+                paths[start : start + 256], schema_file
+            ).items():
+                errors[indices[path]].extend(failures)
+        if paths:
+            try:
+                with PySaxonProcessor(license=False) as processor:
+                    xslt = processor.new_xslt30_processor()
+                    executable = xslt.compile_stylesheet(
+                        stylesheet_file=str(schematron_xslt_file)
+                    )
+                    if executable is None:
+                        raise ValueError("Schematron stylesheet compilation failed")
+                    for path in paths:
+                        index = indices[path]
+                        try:
+                            document = processor.parse_xml(xml_text=documents[index])
+                            result = executable.transform_to_string(xdm_node=document)
+                            output = etree.fromstring(
+                                re.sub(r"^<\?xml[^>]*\?>\s*", "", result)
+                            )
+                            failures = output.xpath(
+                                ".//svrl:failed-assert|.//svrl:successful-report",
+                                namespaces={"svrl": "http://purl.oclc.org/dsdl/svrl"},
+                            )
+                            errors[index].extend(
+                                f"{failure.get('location')}: "
+                                + "".join(failure.itertext()).strip()
+                                for failure in failures
+                            )
+                        except Exception as error:
+                            errors[index].append(f"Error during validation: {error}")
+            except Exception as error:
+                for path in paths:
+                    errors[indices[path]].append(f"Error during validation: {error}")
+    return [(not failures, failures) for failures in errors]
+
+
 def _rng_with_start(start_element: str) -> str:
     # make sure the new start exists. It may be named s/:/_/
 

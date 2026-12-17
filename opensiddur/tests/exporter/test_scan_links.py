@@ -654,6 +654,40 @@ class TestStayingInItsOwnText(unittest.TestCase):
         mark_scan_links(root)
         self.assertEqual(f"{TEI}p", root.find(f".//{TEI}pb").getparent().tag)
 
+    def test_a_break_inside_caller_layout_stays_before_the_first_new_page_word(self):
+        root = _tree(
+            '<tei:p><p:transclude target="urn:text" p:layout="caller">'
+            "<tei:seg><tei:seg>"
+            + _pb("1")
+            + "<tei:seg>Prior page words. </tei:seg>"
+            + _pb("2")
+            + "<tei:seg><tei:seg>New page begins. </tei:seg></tei:seg>"
+            + _pb("2")
+            + "<tei:seg>Later quotation.</tei:seg>"
+            "</tei:seg></tei:seg></p:transclude></tei:p>"
+        )
+        mark_scan_links(root)
+        self.assertEqual(["1", "2"], _linked(root))
+        page_two = next(
+            break_ for break_ in root.iter(f"{TEI}pb") if break_.get("n") == "2"
+        )
+        self.assertTrue(page_two.get(SCAN_LINK))
+        self.assertEqual("Prior page words. ", page_two.getprevious().text)
+        self.assertEqual("New page begins. ", "".join(page_two.getnext().itertext()))
+
+    def test_caller_layout_does_not_put_a_scan_link_inside_a_reference(self):
+        root = _tree(
+            '<tei:p><p:transclude target="urn:text" p:layout="caller">'
+            "<tei:seg>"
+            + _pb("1")
+            + '<tei:ref target="https://x.example"><tei:seg>Linked words</tei:seg>'
+            "</tei:ref></tei:seg></p:transclude></tei:p>"
+        )
+        mark_scan_links(root)
+        pb = root.find(f".//{TEI}pb")
+        self.assertFalse(list(pb.iterancestors(f"{TEI}ref")))
+        self.assertEqual(["1"], _linked(root))
+
     def test_a_break_opening_a_paragraph_takes_none_of_its_layout_space(self):
         root = _tree(_pb("1") + "<tei:p>\n        words</tei:p>")
         mark_scan_links(root)
@@ -1172,3 +1206,34 @@ class TestFixedPageSequence(unittest.TestCase):
         self.assertEqual(lanes[0], lanes[2])
         self.assertNotEqual(lanes[0], lanes[1])
         self.assertNotEqual(lanes[0], lanes[3])
+
+
+class TestInlineFirstWordDeduplication(unittest.TestCase):
+    def test_nested_opening_breaks_keep_authored_order_and_following_edition(self):
+        j = "http://jewishliturgy.org/ns/jlptei/2"
+        for first_word in (
+            "אדון",
+            f'<j:divineName xmlns:j="{j}">אדון</j:divineName>',
+            '<tei:hi rend="bold">אדון</tei:hi>',
+        ):
+            with self.subTest(first_word=first_word):
+                page = ' facs="https://scan.example/leaf9" n="4"'
+                body = (
+                    '<p:transclude type="external" p:project="he"><tei:div>'
+                    f"<tei:pb{page}/><tei:head>Shacharit</tei:head>"
+                    '<p:transclude type="external" p:project="he"><tei:div>'
+                    f'<tei:pb ed="1965"{page}/><tei:lg><tei:l>'
+                    f'<tei:milestone unit="stanza"/><tei:pb ed="1965"{page}/>'
+                    f'{first_word} עולם</tei:l><tei:l><tei:pb ed="1965"{page}/>לְעֵת נַעֲשָׂה</tei:l></tei:lg>'
+                    "</tei:div></p:transclude></tei:div></p:transclude>"
+                )
+                root = _tree(body)
+                mark_scan_links(root)
+                self.assertEqual(_linked(root), ["4"])
+                self.assertEqual(len(list(root.iter(TEI + "pb"))), 4)
+                first_line = next(root.iter(TEI + "l"))
+                editions = [n.get("ed") for n in first_line if n.tag == TEI + "pb"]
+                self.assertEqual(editions[-1], "1965")
+                if first_word != "אדון":
+                    self.assertEqual(editions, [None, "1965", "1965"])
+                self.assertEqual("".join(root.itertext()), "Shacharitאדון עולםלְעֵת נַעֲשָׂה")

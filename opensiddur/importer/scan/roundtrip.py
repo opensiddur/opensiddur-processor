@@ -19,8 +19,12 @@ Statuses:
 """
 
 import difflib
+import hashlib
 import re
+import shutil
 import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
 
 from lxml import etree
 
@@ -35,6 +39,120 @@ STATUSES = (
     "missing",
     "obsolete",
 )
+
+
+@dataclass(frozen=True)
+class ManagedStage:
+    """Original XML and protected inputs of one isolated complete replay."""
+
+    original_xml: dict
+    managed: frozenset
+    protected: dict
+    projects: tuple
+
+
+def seed_managed_stage(base, destination, projects, managed):
+    """Copy dependencies/assets while omitting explicitly generated XML.
+
+    An owned project directory does not make all its files generated. The
+    authoring configuration lists flat project/XML paths; unlisted files must survive
+    unchanged. Capture original XML for the caller's optimistic promotion checks.
+    This function does not delete or write anything in the source projects.
+    """
+    base, destination = Path(base), Path(destination)
+    projects, managed = tuple(projects), tuple(managed)
+    if any(
+        not isinstance(project, str)
+        or not project
+        or project in {".", ".."}
+        or Path(project).name != project
+        for project in projects
+    ) or len(set(projects)) != len(projects):
+        raise ValueError("Managed stage requires distinct plain project names")
+    paths = []
+    for value in managed:
+        if not isinstance(value, (str, Path)):
+            raise ValueError("Managed output path must be a string or Path")
+        path = Path(value)
+        if (
+            str(path) != str(value)
+            or len(path.parts) != 2
+            or path.parts[0] not in projects
+            or path.parts[1] in {".", ".."}
+            or path.suffix != ".xml"
+        ):
+            raise ValueError("Managed output must be an explicit project/XML path")
+        paths.append(path)
+    if len(set(paths)) != len(paths):
+        raise ValueError("Duplicate managed output path")
+    if (
+        destination.exists()
+        or destination.resolve() == base.resolve()
+        or base.resolve() in destination.resolve().parents
+        or destination.resolve() in base.resolve().parents
+    ):
+        raise ValueError("Managed stage requires a fresh isolated destination")
+    managed = frozenset(paths)
+    original_xml, protected = {}, {}
+    for project in projects:
+        current = base / project
+        if not current.exists():
+            continue
+        for file in current.rglob("*"):
+            if not file.is_file():
+                continue
+            relative = file.relative_to(base)
+            data = file.read_bytes()
+            if file.parent == current and file.suffix == ".xml":
+                original_xml[project, file.name] = data
+            if relative not in managed:
+                protected[relative] = hashlib.sha256(data).hexdigest()
+    destination.mkdir(parents=True)
+    for project in projects:
+        current = base / project
+        if current.exists():
+            shutil.copytree(
+                current,
+                destination / project,
+                ignore=lambda directory, names: [
+                    name
+                    for name in names
+                    if (Path(directory) / name).relative_to(base) in managed
+                ],
+            )
+    return ManagedStage(original_xml, managed, protected, projects)
+
+
+def verify_managed_stage(seed, destination, generated):
+    """Reject lost dependencies, unreviewed ownership and incomplete replay."""
+    destination = Path(destination)
+    for relative, digest in seed.protected.items():
+        path = destination / relative
+        if (
+            not path.is_file()
+            or hashlib.sha256(path.read_bytes()).hexdigest() != digest
+        ):
+            raise ValueError("Replay changed an unmanaged input: " + str(relative))
+    surviving = frozenset(
+        Path(path) for path in generated if (destination / path).is_file()
+    )
+    if surviving != seed.managed:
+        missing = sorted(str(path) for path in seed.managed - surviving)
+        extra = sorted(str(path) for path in surviving - seed.managed)
+        raise ValueError(
+            f"Generated ownership differs: missing={missing}, extra={extra}"
+        )
+    known_xml = seed.managed | {
+        path for path in seed.protected if path.suffix == ".xml"
+    }
+    actual_xml = {
+        path.relative_to(destination)
+        for project in seed.projects
+        for path in (destination / project).rglob("*.xml")
+        if path.is_file()
+    }
+    if actual_xml != known_xml:
+        raise ValueError("Replay contains unrecorded or missing XML")
 
 
 def canonical(xml):
@@ -160,7 +278,7 @@ def check(
             )
 
     for path, root in documents:
-        built = normalized_xml(root)
+        built = normalized_xml(root, project=path.parent.name)
         if not path.exists():
             report("missing", path)
             continue
