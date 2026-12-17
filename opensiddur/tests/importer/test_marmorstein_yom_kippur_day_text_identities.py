@@ -76,9 +76,7 @@ class TestRowsAsTransclusions(unittest.TestCase):
         }
         for root in documents.values():
             ti.rename(root, ti.renamer(NAMES))
-        result = ti.rows_as_transclusions(
-            documents, set(NAMES.values()), "book-he", keep=keep
-        )
+        result = ti.rows_as_transclusions(documents, "book-he", keep=keep)
         return documents, result
 
     def test_rows_transclude_language_neutral_row_ranges(self):

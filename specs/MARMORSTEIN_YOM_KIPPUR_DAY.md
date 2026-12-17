@@ -671,10 +671,13 @@ changes nothing the recipes or their hashes bind:
   the same `<text>/row_<n>`, so the columns pair row by row as before. The `row` unit
   is in `refdb.UNIT_CONTAINED_BY` with no containers, so stanzas, prayer parts
   and quoted verses inside it do not end it; the stage checks every row scope.
-- A row keeps its words when they match no run of its passage's parts, when it
-  carries a note of its own between its words (a speaker mark between two
-  half-lines), or when the row of the same name in the other language keeps its
-  words.
+- A note of the row's own between its words (a speaker mark between two
+  half-lines) stays with this occurrence: the passage gets a `tei:anchor` where
+  it is set, and the row's `j:transclude` carries the note in its own notes
+  `tei:standOff`, targeting that anchor (JLPTEI-3, "Instructions at interior
+  positions of one transclusion"). Other uses of the passage show no mark.
+- A row keeps its words when they match no run of its passage's parts, or when
+  the row of the same name in the other language keeps its words.
 
 The Hebrew documentary compile is word-identical before and after the stage.
 In the parallel compile the same rows pair; inside a row, both columns are now

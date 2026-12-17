@@ -761,3 +761,15 @@ yom_kippur/daytime/appendices/moon/occurrences/shalom_alekhem	prayer:birkat_hale
 yom_kippur/daytime/appendices/moon/occurrences/siman_tov	prayer:birkat_halevanah/siman_tov	review	9	סמן טוב ומזל טוב יהי לנו ולכל
 yom_kippur/daytime/appendices/moon/occurrences/tanna_devei	prayer:birkat_halevanah/tanna_devei	review	23	תנא דבי רבי ישמעאל אלמלא לא זכו
 yom_kippur/daytime/appendices/moon/occurrences/tippol	prayer:birkat_halevanah/tippol	review	8	כאבן ידמו זרועך בגדל ופחד אימתה עליהם
+yom_kippur/daytime/morning_barekhu	prayer:barekhu/shacharit_yom_kippur_2	review+place		
+yom_kippur/daytime/morning_kaddish	prayer:chatzi_kaddish/shacharit_yom_kippur	review+place		
+yom_kippur/daytime/morning_song_shema	prayer:uvetoratekha_katuv_lemor	review		
+yom_kippur/daytime/morning_psalm_146	prayer:psalm_146_repeat	review		
+yom_kippur/daytime/psalm_150_repeat	prayer:psalm_150_repeat	review		
+yom_kippur/daytime/shacharit/yotzer/malkhuto_reprise	poem:malkhuto_biqhal_adati/reprise	review		
+yom_kippur/daytime/shacharit/yotzer/selach_reprise	poem:selach_legoy_qadosh/reprise	review		
+yom_kippur/daytime/shacharit/yotzer_opening	prayer:yotzer_or/hapoteach_lanu	review		
+yom_kippur/daytime/shacharit/barukh_shem	prayer:shema/shacharit_yom_kippur/barukh_shem_2	review+place		
+yom_kippur/daytime/shacharit/shema_yisrael	prayer:shema/shacharit_yom_kippur/shema_yisrael	review+place		
+yom_kippur/daytime/morning_blessings/womens_blessing	prayer:birkhot_hashachar/shacharit_yom_kippur/sheasani_kirtzono	review+place		
+selichot/yom_kippur_katan/chatanu_tzurenu	prayer:chatanu_tzurenu/shacharit_yom_kippur	review+place		

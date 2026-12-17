@@ -19697,7 +19697,10 @@
 {"urn": "urn:x-opensiddur:text:poem:qadosh_addir_baaliyyato/response_7", "status": "canonical", "label_en": "Daytime Shacharit documentary context", "parent": "urn:x-opensiddur:text:poem:qadosh_addir_baaliyyato"}
 {"urn": "urn:x-opensiddur:text:poem:qadosh_addir_baaliyyato/response_8", "status": "canonical", "label_en": "Daytime Shacharit documentary context", "parent": "urn:x-opensiddur:text:poem:qadosh_addir_baaliyyato"}
 {"urn": "urn:x-opensiddur:text:poem:qadosh_addir_baaliyyato/response_9", "status": "canonical", "label_en": "Daytime Shacharit documentary context", "parent": "urn:x-opensiddur:text:poem:qadosh_addir_baaliyyato"}
+{"urn": "urn:x-opensiddur:text:poem:malkhuto_biqhal_adati/reprise", "status": "canonical", "label_en": "Daytime Shacharit documentary context", "parent": "urn:x-opensiddur:text:poem:malkhuto_biqhal_adati"}
+{"urn": "urn:x-opensiddur:text:poem:selach_legoy_qadosh/reprise", "status": "canonical", "label_en": "Daytime Shacharit documentary context", "parent": "urn:x-opensiddur:text:poem:selach_legoy_qadosh"}
 {"urn": "urn:x-opensiddur:text:poem:elleh_ezkerah/minchah_yom_kippur_repetition", "status": "canonical", "label_en": "elleh ezkerah — minchah yom kippur repetition", "parent": "urn:x-opensiddur:text:poem:elleh_ezkerah"}
+{"urn": "urn:x-opensiddur:text:poem:malkhuto_biqhal_adati", "status": "canonical", "label_en": "malkhuto biqhal adati"}
 {"urn": "urn:x-opensiddur:text:poem:adon_ketiqach_moed/row_1", "status": "canonical", "label_en": "adon ketiqach moed — row 1", "parent": "urn:x-opensiddur:text:poem:adon_ketiqach_moed"}
 {"urn": "urn:x-opensiddur:text:poem:adon_ketiqach_moed/row_10", "status": "canonical", "label_en": "adon ketiqach moed — row 10", "parent": "urn:x-opensiddur:text:poem:adon_ketiqach_moed"}
 {"urn": "urn:x-opensiddur:text:poem:adon_ketiqach_moed/row_11", "status": "canonical", "label_en": "adon ketiqach moed — row 11", "parent": "urn:x-opensiddur:text:poem:adon_ketiqach_moed"}

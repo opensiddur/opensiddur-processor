@@ -14,8 +14,10 @@ two:
   language-neutral ``row`` milestone ``<text>/row_<n>`` around those parts, and the row
   transcludes it instead of reprinting it. Hebrew and English rows then name the same
   range, so the columns still pair row by row. Captions the row adds before or after its
-  words stay in the row; a row with a caption of its own between its words, or whose
-  other-language row cannot be transcluded, keeps its words.
+  words stay in the row. A caption of its own between its words (a speaker between two
+  half-lines) becomes a call-local caption: the passage gets an anchor there and the
+  row's call carries the note. A row whose other-language row cannot be transcluded
+  keeps its words.
 
 The stage runs after every reviewed amendment, so the hash-bound recipe chain is
 unchanged; it only renames and deduplicates what that chain produced.
@@ -367,7 +369,7 @@ def _check_scope(opener, end):
             )
 
 
-def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=False):
+def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
     """Rewrite documentary rows in ``documents`` ({name: root}) of one project.
 
     Rows named in ``keep`` keep their words (the other language could not transclude
@@ -399,7 +401,8 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
         stem = name[: -len("_service_rows.xml")]
         provider = stem + ".xml"
         text, candidates, every = providers.get(provider) or (None, [], [])
-        if text is None or text not in texts:
+        if text is None or text.startswith("siddur:"):
+            # a place, not a text: its rows keep their words
             continue
         for row in [e for e in root.iter(T + "div", T + "lg", T + "p", T + "ab")]:
             match = _ROW.search(row.get("corresp") or "")
@@ -521,7 +524,6 @@ def amend_text_identities(project_directory, names=None):
 
     names = load_names() if names is None else names
     rewrite = renamer(names)
-    texts = set(names.values())
     loaded = {}
     for lang, project in PROJECTS.items():
         directory = Path(project_directory) / project
@@ -537,11 +539,11 @@ def amend_text_identities(project_directory, names=None):
         loaded[lang] = (directory, project, documents, renamed)
     keep = set()
     for _directory, project, documents, _renamed in loaded.values():
-        keep |= set(rows_as_transclusions(documents, texts, project, dry_run=True)[2])
+        keep |= set(rows_as_transclusions(documents, project, dry_run=True)[2])
     report = {}
     for lang, (directory, project, documents, renamed) in loaded.items():
         rows_changed, rewritten, left = rows_as_transclusions(
-            documents, texts, project, keep=keep
+            documents, project, keep=keep
         )
         changed = renamed | rows_changed
         write_documents(
