@@ -1065,7 +1065,7 @@ Two types of inclusions are supported. The intended type is indicated by the `ty
   is the inline fallback. A known false option is excluded before choosing that fallback.
 
 An external call may use `layout="caller"` when a documentary paragraph or
-line already supplies the layout for one complete canonical unit. Put the
+line already supplies the layout for the text being included. Put the
 call directly in a wordless `tei:p`, `tei:ab` or `tei:l`, with any printed
 opening directions and source markers. The external range retains its Names,
 choices, genuine quotation markup, apparatus, page markers and provenance;
@@ -1089,6 +1089,14 @@ edition with `target` and `targetEnd`. The first verse of a range does not
 identify the entire row for alignment. A caller-layout call cannot widen an
 unavailable scope, start another parallel block inside the authored line,
 or flatten headings, tables, lists or figures.
+
+A documentary row can also point to one exact block in its own project using
+`target="/project/file_stem#xml_id"`. Omit the file extension and
+`targetEnd`. The ID must identify one `tei:p`, `tei:ab` or `tei:l` in
+the source body, outside notes. The compiler neither searches another
+project nor infers an alignment key from this pointer. The surrounding row's
+correspondence still governs its alignment. Use a canonical URN to name a
+reusable text or part across editions.
 
 `target` attributes may reference ranges, such as `urn:x-opensiddur:text:bible:genesis/1/1-1/3`, as long as both ends are
 in one file and the end does not come before the start; the compiler reports either error. A range may start and end
