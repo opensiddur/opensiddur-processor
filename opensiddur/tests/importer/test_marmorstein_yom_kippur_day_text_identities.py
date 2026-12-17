@@ -121,11 +121,22 @@ class TestRowsAsTransclusions(unittest.TestCase):
             ],
         )
 
-    def test_a_note_between_the_words_keeps_the_row(self):
-        _documents, (_changed, rewritten, left) = self.run_stage(
+    def test_a_note_between_the_words_stays_with_the_call(self):
+        documents, (_changed, rewritten, left) = self.run_stage(
             "<tei:l>third <tei:note type='description'>Congregation:</tei:note>line</tei:l>"
         )
-        self.assertEqual((rewritten, left), (1, [ROWS + "/row_2"]))
+        self.assertEqual((rewritten, left), (2, []))
+        passage = documents["poem_a.xml"]
+        self.assertIsNone(passage.find(".//tei:note[@type='description']", NS))
+        anchor = passage.find(".//tei:anchor", NS)
+        self.assertEqual((anchor.getparent().text, anchor.tail), ("third ", "line"))
+        call = documents["poem_a_service_rows.xml"].findall(".//j:transclude", NS)[1]
+        caption = call.find("tei:standOff[@type='notes']/tei:note", NS)
+        self.assertEqual(caption.text, "Congregation:")
+        self.assertEqual(
+            caption.get("target"),
+            "/book-he/poem_a#" + anchor.get("{http://www.w3.org/XML/1998/namespace}id"),
+        )
 
     def test_different_words_keep_the_row(self):
         _documents, (_changed, rewritten, left) = self.run_stage(

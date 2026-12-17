@@ -142,6 +142,9 @@ def parts(container):
     """
     out = []
     current = [None, [], [], None]
+    # conditionals and declarations opened after the part's last word: they
+    # scope what follows, so they open the next part when one starts there
+    opening = []
 
     def flush():
         if current[1] or current[0] or current[2]:
@@ -149,7 +152,10 @@ def parts(container):
 
     def add(text):
         if text:
-            current[1].extend(urn_registry._WORD_RE.findall(text))
+            found = urn_registry._WORD_RE.findall(text)
+            if found:
+                opening.clear()
+            current[1].extend(found)
 
     def walk(element):
         if not isinstance(element.tag, str) or element.tag in _SKIP:
@@ -158,8 +164,17 @@ def parts(container):
             current[2].append(element)
             return
         if element.tag == T + "milestone" and element.get("unit") == "prayer-part":
+            carried = current[1][len(current[1]) - len(opening) :] if opening else []
+            if opening:
+                del current[1][len(current[1]) - len(opening) :]
             flush()
-            current[:] = [element.get("corresp"), [], [], element]
+            current[:] = [
+                element.get("corresp"),
+                carried,
+                [],
+                opening[0] if opening else element,
+            ]
+            opening.clear()
             return
         if current[3] is None and element.tag != container.tag:
             # what precedes the first part marker starts at its first element
@@ -167,9 +182,12 @@ def parts(container):
         if element.tag.startswith(J) and element.tag not in urn_registry._JLPTEI_WORDS:
             current[1].append(_token(element))
             if element.tag in (J + "conditional", J + "declare"):
+                opening.append(element)
                 return
+            opening.clear()
         if element.tag == T + "choice":
             current[1].append("<choice>")
+            opening.clear()
         add(element.text)
         for child in element:
             walk(child)
@@ -199,7 +217,7 @@ def _words_before(row):
         nonlocal seen
         if not isinstance(element.tag, str) or element.tag in _SKIP:
             return
-        if element.tag == T + "note":
+        if element.tag in (T + "note", T + "anchor"):
             counts[element] = seen
             return
         seen += len(urn_registry._WORD_RE.findall(element.text or ""))
@@ -210,6 +228,94 @@ def _words_before(row):
     walk(row)
     counts[None] = seen
     return counts
+
+
+def _place_inside(marker, words, notes_before, note):
+    """Put ``note`` after the ``words``-th word that follows ``marker`` in its document,
+    and after the ``notes_before`` notes or note anchors that follow that word with no
+    word between.
+
+    Words are counted as :func:`_words_before` counts them in a row: pagination and
+    apparatus hold none, notes hold none.
+    """
+    events = []  # ("text", element, attribute) or ("note", element)
+    started = False
+
+    def walk(element):
+        nonlocal started
+        if element is marker:
+            started = True
+        if not isinstance(element.tag, str) or element.tag in _SKIP:
+            return
+        if element.tag in (T + "note", T + "anchor"):
+            # an anchor is where a standoff note is set: keep the order of both
+            if started:
+                events.append(("note", element))
+            return
+        if started:
+            events.append(("text", element, "text"))
+        for child in element:
+            walk(child)
+            if started:
+                events.append(("text", child, "tail"))
+
+    walk(marker.getroottree().getroot())
+
+    def insert(event, cut):
+        _, element, attribute = event
+        text = getattr(element, attribute) or ""
+        if attribute == "text":
+            element.text = text[:cut] or None
+            element.insert(0, note)
+        else:
+            element.tail = text[:cut] or None
+            parent = element.getparent()
+            parent.insert(parent.index(element) + 1, note)
+        note.tail = text[cut:] or None
+
+    # the event and offset right after the word (its punctuation and space too)
+    seen, start = 0, None
+    for index, event in enumerate(events):
+        if event[0] != "text":
+            continue
+        text = getattr(event[1], event[2]) or ""
+        matches = list(urn_registry._WORD_RE.finditer(text))
+        if words == 0 and matches:
+            start = (index, matches[0].start())
+            break
+        if words and seen + len(matches) >= words:
+            following = words - seen
+            cut = matches[following].start() if following < len(matches) else len(text)
+            start = (index, cut)
+            break
+        seen += len(matches)
+    if start is None:
+        raise ValueError(f"no word {words} after {marker.get('corresp')}")
+    index, cut = start
+    text = getattr(events[index][1], events[index][2]) or ""
+    if notes_before == 0:
+        insert(events[index], cut)
+        return
+    # after the notes printed at this point before this one
+    skipped = 0
+    if words == 0:
+        scan = events
+    elif cut == len(text):
+        scan = events[index + 1 :]
+    else:
+        scan = []
+    for later in scan:
+        if later[0] == "note":
+            skipped += 1
+            if skipped == notes_before:
+                anchor = later[1]
+                parent = anchor.getparent()
+                parent.insert(parent.index(anchor) + 1, note)
+                note.tail, anchor.tail = anchor.tail, None
+                return
+        elif urn_registry._WORD_RE.search(getattr(later[1], later[2]) or ""):
+            break
+    raise ValueError(f"no note {notes_before} after word {words}")
 
 
 def _provider_text(body):
@@ -284,6 +390,8 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
     changed, rewritten, left = set(), 0, []
     # (provider file, first marker id) -> paragraph URN already placed
     placed = {}
+    # (provider file, first marker id) -> the call's own interior captions
+    placed_captions = {}
     for name in sorted(documents):
         if not name.endswith("_service_rows.xml"):
             continue
@@ -313,25 +421,31 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
                     break
                 content.extend(deepcopy(n) for n in p[2])
             expected = collections.Counter(_note_key(n) for p in run for n in p[2])
-            local_before, local_after, inside = [], [], False
+            local_before, local_after, inside = [], [], []
             first_worded = row_parts.index(worded[0])
             words_before = _words_before(row)
-            for p in row_parts[first_worded:]:
-                for note in p[2]:
-                    key_ = _note_key(note)
-                    if expected[key_] > 0:
-                        expected[key_] -= 1
-                    elif words_before[note] == 0:
-                        local_before.append(deepcopy(note))
-                    elif words_before[note] == words_before[None]:
-                        local_after.append(deepcopy(note))
-                    else:
-                        inside = True
-            if inside:
-                # a note of this printing between the row's words (a speaker
-                # between two half-lines) has no place around one transclusion
-                left.append(row.get("corresp"))
-                continue
+            mine = {n for p in row_parts[first_worded:] for n in p[2]}
+            # what the passage holds: its notes and note anchors, and what moves in
+            in_passage = []
+            for note in row.iter(T + "note", T + "anchor"):
+                at = words_before.get(note)
+                if note not in mine:
+                    if note.tag == T + "anchor" and at is not None:
+                        in_passage.append(note)
+                    continue
+                key_ = _note_key(note)
+                if expected[key_] > 0:
+                    expected[key_] -= 1
+                    in_passage.append(note)
+                    continue
+                before = sum(1 for n in in_passage if words_before[n] == at)
+                if at == 0 and not before:
+                    local_before.append(deepcopy(note))
+                elif at == words_before[None] and not before:
+                    local_after.append(deepcopy(note))
+                else:
+                    inside.append((at, before, note))
+                    in_passage.append(note)
             if dry_run:
                 rewritten += 1
                 continue
@@ -351,6 +465,27 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
                     closer.set("unit", ROW_UNIT)
                     _insert_before(following[3], closer)
                 # else the row runs to the end of the text, where its scope ends anyway
+                # a note of this printing between the row's words (a speaker
+                # between two half-lines) stays with this call; the passage
+                # only gets an anchor where it is set
+                captions = []
+                for words, before, note in inside:
+                    anchor = etree.Element(T + "anchor")
+                    anchor.set(
+                        XML_ID,
+                        f"{Path(provider).stem}_row_{match.group(1)}_caption_"
+                        f"{len(captions) + 1}",
+                    )
+                    _place_inside(opener, words, before, anchor)
+                    caption = deepcopy(note)
+                    caption.attrib.pop(XML_ID, None)
+                    caption.set(
+                        "target",
+                        f"/{project}/{Path(provider).stem}#{anchor.get(XML_ID)}",
+                    )
+                    caption.tail = None
+                    captions.append(caption)
+                placed_captions[key] = captions
                 _check_scope(opener, following[3] if following is not None else None)
                 placed[key] = paragraph
                 changed.add(provider)
@@ -359,6 +494,10 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
             call = etree.Element(J + "transclude")
             call.set("type", "external")
             call.set("target", paragraph + "@" + project)
+            if placed_captions.get(key):
+                notes = etree.SubElement(call, T + "standOff")
+                notes.set("type", "notes")
+                notes.extend(deepcopy(c) for c in placed_captions[key])
             content.append(call)
             content.extend(local_after)
             for child in list(row):
