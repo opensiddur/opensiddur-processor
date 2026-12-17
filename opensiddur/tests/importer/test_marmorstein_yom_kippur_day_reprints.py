@@ -9,6 +9,7 @@ from opensiddur.importer.marmorstein_yom_kippur_day import reprints
 TEI = "http://www.tei-c.org/ns/1.0"
 J = "http://jewishliturgy.org/ns/jlptei/2"
 NS = {"tei": TEI, "j": J}
+XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 TEXT = "urn:x-opensiddur:text:"
 HOME = "prayer:sarnu"
 REPRINT = "prayer:sarnu/musaf_yom_kippur"
@@ -70,8 +71,11 @@ def books(reprint_second=SECOND, reprint_turn=3):
 class TestFold(unittest.TestCase):
     def test_the_reprint_is_set_from_the_home_with_its_own_page_breaks(self):
         documents = books()
-        removed, changed = reprints.fold(documents, HOME, REPRINT, BOOK)
-        self.assertEqual(removed, "musaf_sarnu.xml")
+        removed, changed, wordings = reprints.fold_group(
+            documents, HOME, [REPRINT], BOOK
+        )
+        self.assertEqual(removed, ["musaf_sarnu.xml"])
+        self.assertEqual(wordings, {})
         self.assertEqual(changed, {"minchah_sarnu.xml", "musaf_sarnu_service_rows.xml"})
         calls = documents["musaf_sarnu_service_rows.xml"].findall(".//j:transclude", NS)
         self.assertEqual(
@@ -98,9 +102,9 @@ class TestFold(unittest.TestCase):
         self.assertEqual(turn.tail.split()[0], SECOND.split()[3])
 
     def test_a_reprint_with_other_words_is_an_error(self):
-        documents = books(reprint_second=SECOND.replace("לָֽנוּ", "לָנוּ"))
+        documents = books(reprint_second=SECOND.replace("לָֽנוּ", "לִי"))
         with self.assertRaisesRegex(ValueError, "does not reprint"):
-            reprints.fold(documents, HOME, REPRINT, BOOK)
+            reprints.fold_group(documents, HOME, [REPRINT], BOOK)
 
     def test_a_reprint_set_in_part_is_an_error(self):
         documents = books()
@@ -110,7 +114,7 @@ class TestFold(unittest.TestCase):
         call = documents["musaf_sarnu_service_rows.xml"].find(".//j:transclude", NS)
         call.set("target", f"{TEXT}{REPRINT}/row_1/he/part_1@{BOOK}")
         with self.assertRaisesRegex(ValueError, "set in part"):
-            reprints.fold(documents, HOME, REPRINT, BOOK)
+            reprints.fold_group(documents, HOME, [REPRINT], BOOK)
 
     def test_a_second_reprint_keeps_the_homes_printing(self):
         documents = books()
@@ -121,10 +125,9 @@ class TestFold(unittest.TestCase):
             "yom_kippur/daytime/neilah/rows/neilah_sarnu",
             "prayer:sarnu/neilah_yom_kippur",
         )
-        places = {}
-        for reprint in (REPRINT, "prayer:sarnu/neilah_yom_kippur"):
-            removed, _ = reprints.fold(documents, HOME, reprint, BOOK, places)
-            del documents[removed]
+        reprints.fold_group(
+            documents, HOME, [REPRINT, "prayer:sarnu/neilah_yom_kippur"], BOOK
+        )
         eds = [
             pb.get("ed") for pb in documents["minchah_sarnu.xml"].iter(f"{{{TEI}}}pb")
         ]
@@ -133,9 +136,38 @@ class TestFold(unittest.TestCase):
             eds.count("1965 yom_kippur/daytime/neilah/rows/neilah_sarnu"), 2
         )
 
+    def test_another_pointing_is_a_wording_the_reprint_declares(self):
+        documents = books(reprint_second=SECOND.replace("לָֽנוּ", "לָנוּ"))
+        _, changed, wordings = reprints.fold_group(documents, HOME, [REPRINT], BOOK)
+        home_wording = "urn:x-opensiddur:condition:prayer:sarnu/minchah_yom_kippur"
+        own = "urn:x-opensiddur:condition:prayer:sarnu/musaf_yom_kippur"
+        self.assertEqual(wordings, {home_wording: True, own: False})
+        choice = documents["minchah_sarnu.xml"].find(".//tei:choice", NS)
+        self.assertEqual(
+            [(o.get("corresp"), o.text) for o in choice],
+            [(home_wording, "לָֽנוּ"), (own, "לָנוּ")],
+        )
+        rows = documents["musaf_sarnu_service_rows.xml"]
+        call = rows.find(".//j:transclude", NS)
+        declare = call.getprevious()
+        self.assertEqual(declare.tag, f"{{{J}}}declare")
+        values = {
+            f.get("name"): f.find("tei:binary", NS).get("value")
+            for f in declare.iterfind(".//tei:f", NS)
+        }
+        self.assertEqual(values, {home_wording: "false", own: "true"})
+        self.assertEqual(call.getnext().get("target"), "#" + declare.get(XML_ID))
+
+    def test_a_reprint_with_other_notes_is_an_error(self):
+        documents = books()
+        paragraph = documents["musaf_sarnu.xml"].find(".//tei:p", NS)
+        etree.SubElement(paragraph, f"{{{TEI}}}note").text = "נ״א"
+        with self.assertRaisesRegex(ValueError, "other notes"):
+            reprints.fold_group(documents, HOME, [REPRINT], BOOK)
+
     def test_the_table_folds_each_reprint_once(self):
-        for home, reprint in reprints.load_reprints():
-            self.assertNotEqual(home, reprint)
+        for home, reprints_of_home in reprints.load_reprints().items():
+            self.assertNotIn(home, reprints_of_home)
 
 
 if __name__ == "__main__":

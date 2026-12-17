@@ -512,8 +512,9 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
 
     Two breaks of one printing moved up to the same words, or a source's blank page, would
     otherwise set two symbols in one place for one line; so would a unit's own break and
-    the break of the text it opens with, when both are the one page of the scan. Breaks
-    of different printings or editions side by side are otherwise not consecutive pages,
+    the break of the text it opens with, when both are the one page of the scan; so would
+    a break of every printing of an edition before one printing's break. Breaks of
+    different printings or editions side by side are otherwise not consecutive pages,
     and each keeps its link.
     """
     following = pb.getnext()
@@ -527,7 +528,10 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
         return
     this, that = _parse(pb), _parse(following)
     same_printing = (this.edition, this.printings) == (that.edition, that.printings)
-    if same_printing or pb.get("facs") == following.get("facs"):
+    # A break naming no printing is a page of every printing of its edition, so a
+    # printing's break beside it is that printing's later page.
+    every_printing = this.edition == that.edition and not this.printings
+    if same_printing or every_printing or pb.get("facs") == following.get("facs"):
         del pb.attrib[SCAN_LINK]
 
 

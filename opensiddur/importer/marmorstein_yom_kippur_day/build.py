@@ -299,7 +299,8 @@ def main(argv=None):
             amend_text_identities(staged.project_directory)
         if not identified <= generated:
             raise ValueError("Text identities changed an ungenerated document")
-        # Then fold each exact reprint into its first printing.
+        # Then fold each reprint (the same words, or another spelling of them)
+        # into its first printing.
         from .reprints import fold_reprints
 
         with record_generated_xml() as folded:
