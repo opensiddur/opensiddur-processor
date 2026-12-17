@@ -3272,3 +3272,32 @@ class BuiltStandaloneTest(unittest.TestCase):
                 {"stem": "other", "in_place": True},
             ],
         )
+
+    def test_a_printing_of_a_range_transcludes_its_whole_text(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            built_standalone,
+        )
+
+        segment = {"paragraph": 1, "canonical": "urn:p/1", "canonical_end": "urn:p/9"}
+        readings = {
+            "units": [
+                {
+                    "stem": "psalm",
+                    "in_place": True,
+                    "standalone_transclude": "urn:p",
+                    "wording_selection": [{"type": "opensiddur:variant"}],
+                    "languages": {"he": [segment]},
+                }
+            ]
+        }
+        built_standalone(readings, {"psalm": "urn:place"})
+        self.assertEqual(
+            readings["units"],
+            [
+                {
+                    "stem": "psalm",
+                    "urn": "urn:place",
+                    "languages": {"he": [{"paragraph": 1, "transclude": "urn:p"}]},
+                }
+            ],
+        )
