@@ -32,6 +32,7 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "kind": "berakhah", "label_en": "Blessing for the Temple Service"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/retzeh", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/vetechezeinah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/word_parts", "status": "context", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah", "label_en": "Service", "label_he": "עבודה", "references": ["https://archive.org/details/mahzor-lyom-rishon-shel-rosh-hashanah-day-one-jenny-marmorstein-1965"], "note": "Internal word library holding the Rosh Hashanah evening printing of Retzeh and Ve-techezeinah; no new whole prayer identity (#451)."}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avot", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "kind": "berakhah", "label_en": "Blessing of the Patriarchs"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avot/barukh_attah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avot"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avot/magen_avraham", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avot"}
@@ -357,6 +358,8 @@
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/shirah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "label_en": "emet veyatziv / shirah"}
 {"urn": "urn:x-opensiddur:text:prayer:emet_veyatziv/tzur_yisrael", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:emet_veyatziv", "label_en": "emet veyatziv / tzur yisrael"}
 {"urn": "urn:x-opensiddur:text:prayer:entering_synagogue", "status": "canonical", "label_en": "On entering the synagogue (Psalms 5:8; 55:15)", "label_he": "וַאֲנִי בְּרֹב חַסְדְּךָ"}
+{"urn": "urn:x-opensiddur:text:prayer:verses_before_prayer", "status": "canonical", "label_en": "Verses before prayer (Psalm excerpts said before the service)", "label_he": "אֲנִי קְרָאתִיךָ", "references": ["https://archive.org/details/mahzor-lyom-rishon-shel-rosh-hashanah-day-one-jenny-marmorstein-1965", "https://archive.org/details/mahzor-lyom-sheni-shel-rosh-hashanah-day-two-jenny-marmorstein-1965"]}
+{"urn": "urn:x-opensiddur:text:prayer:verses_before_prayer/repeat", "status": "canonical", "label_en": "Verses before prayer: Psalm 17:6 said again", "parent": "urn:x-opensiddur:text:prayer:verses_before_prayer", "references": ["https://archive.org/details/mahzor-lyom-rishon-shel-rosh-hashanah-day-one-jenny-marmorstein-1965"]}
 {"urn": "urn:x-opensiddur:text:prayer:hael_betaatzumot", "status": "canonical"}
 {"urn": "urn:x-opensiddur:text:prayer:hallel", "status": "canonical"}
 {"urn": "urn:x-opensiddur:text:prayer:hallel/psalm_113", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:hallel"}
@@ -22926,6 +22929,9 @@
 {"urn": "urn:x-opensiddur:text:prayer:ahavah_rabbah/shabbat_vahavienu", "status": "canonical", "label_en": "ahavah rabbah — shabbat vahavienu", "parent": "urn:x-opensiddur:text:prayer:ahavah_rabbah"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/al_ken", "status": "canonical", "label_en": "aleinu — al ken", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu", "status": "canonical", "label_en": "aleinu — aleinu", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
+{"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu/opening", "status": "canonical", "label_en": "Aleinu — opening, \"It is our duty to praise\"", "label_he": "עָלֵינוּ לְשַׁבֵּחַ", "parent": "urn:x-opensiddur:text:prayer:aleinu/aleinu"}
+{"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu/hu_eloheinu", "status": "canonical", "label_en": "Aleinu — \"He is our God\"", "label_he": "הוּא אֱלֹהֵינוּ", "parent": "urn:x-opensiddur:text:prayer:aleinu/aleinu"}
+{"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu/kakkatuv_betorato", "status": "canonical", "label_en": "Aleinu — \"As it is written in His Torah\", with Deuteronomy 4:39", "label_he": "כַּכָּתוּב בְּתוֹרָתוֹ", "parent": "urn:x-opensiddur:text:prayer:aleinu/aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/vehayah", "status": "canonical", "label_en": "aleinu — vehayah", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/veneemar", "status": "canonical", "label_en": "aleinu — veneemar", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/yimlokh", "status": "canonical", "label_en": "aleinu — yimlokh", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
@@ -23508,3 +23514,6 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/shabbat_shacharit/neqaddesh", "status": "canonical", "label_en": "amidah — shabbat shacharit — neqaddesh", "parent": "urn:x-opensiddur:text:prayer:amidah/shabbat_shacharit"}
 {"urn": "urn:x-opensiddur:text:prayer:kiddush_rosh_hashanah/borei_meorei_haesh", "status": "canonical", "label_en": "kiddush rosh hashanah — borei meorei haesh", "parent": "urn:x-opensiddur:text:prayer:kiddush_rosh_hashanah"}
 {"urn": "urn:x-opensiddur:text:prayer:qeriat_shema_al_hamittah/yeladim/psalms_121_4", "status": "canonical", "label_en": "qeriat shema al hamittah — yeladim — psalms 121 4", "parent": "urn:x-opensiddur:text:prayer:qeriat_shema_al_hamittah/yeladim"}
+{"urn": "urn:x-opensiddur:text:prayer:birkat_kohanim/yehi_ratzon", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:birkat_kohanim", "label_en": "Yehi ratzon said during the priestly blessing", "label_he": "יְהִי רָצוֹן מִלְּפָנֶיךָ", "note": "The congregation's supplication while the priests bless (Heidenheim–Marmorstein 1965)."}
+{"urn": "urn:x-opensiddur:text:prayer:birkat_kohanim/yehi_ratzon/amen", "status": "canonical", "label_en": "Yehi ratzon during the priestly blessing — Amen", "parent": "urn:x-opensiddur:text:prayer:birkat_kohanim/yehi_ratzon"}
+{"urn": "urn:x-opensiddur:text:prayer:birkat_kohanim/yehi_ratzon/prayer", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:birkat_kohanim/yehi_ratzon", "label_en": "Yehi ratzon during the priestly blessing — supplication"}

@@ -52,6 +52,7 @@ from opensiddur.importer.heidenheim_1965.units import (
     placed_content,
     printed_wording,
     printing_pages,
+    printing_turns,
     unit_document,
 )
 from opensiddur.importer.heidenheim_1965.volume import Volume
@@ -779,21 +780,27 @@ def placed_printing(unit, readings, lang):
     nodes = placed_content(module_document(in_place_unit(context), lang), unit["stem"])
     if not unit.get("printing"):
         return None, nodes
-    return printing_pages(nodes, unit["stem"])
+    pages, rest = printing_pages(nodes, unit["stem"])
+    return printing_turns(pages, context, lang, IDENTIFIER), rest
 
 
 def printing_breaks(generated, readings):
     """Put each in-place printing's opening page in its home (`place_printing_breaks`)."""
+    # The homes of the texts they print, as day one's build finds them.
+    files = {
+        unit["canonical_home"]["file"]
+        for unit in readings["units"]
+        if unit.get("canonical_home")
+    } | {
+        unit["stem"]
+        for unit in readings["units"]
+        if not unit.get("canonical_home") and not unit.get("in_place")
+    }
     for lang, project in PROJECTS.items():
         homes = [
             root
             for path, root in generated
-            if path.parent.name == project
-            and any(
-                unit.get("in_place")
-                and unit.get("canonical_home", {}).get("file") == path.stem
-                for unit in readings["units"]
-            )
+            if path.parent.name == project and path.stem in files
         ]
         printings = []
         for unit in readings["units"]:

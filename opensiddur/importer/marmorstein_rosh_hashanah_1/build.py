@@ -37,6 +37,7 @@ from opensiddur.importer.heidenheim_1965.units import (
     placed_content,
     printed_wording,
     printing_pages,
+    printing_turns,
     rubric_source_pages,
     rubric_words,
     source_page_break,
@@ -146,7 +147,8 @@ def placed_printing(unit, readings, lang):
         n.tag == f"{{{TEI}}}pb" for node in nodes for n in node.iter()
     ):
         return None, nodes
-    return printing_pages(nodes, unit["stem"])
+    pages, rest = printing_pages(nodes, unit["stem"])
+    return printing_turns(pages, context, lang, IDENTIFIER), rest
 
 
 def placed_reuse(unit, lang):
@@ -168,7 +170,16 @@ def reuse_selection(unit, readings, lang):
     The reprint's words must be the home's, with those readings.
     """
     target = placed_reuse(unit, lang)
-    homes = [u for u in readings["units"] if u.get("urn") == target and u is not unit]
+    # The home is the printing with a module of its own under that URN: not a
+    # reprint, and not a printing published under a context of its own.
+    homes = [
+        u
+        for u in readings["units"]
+        if u.get("urn") == target
+        and u is not unit
+        and not u.get("reuse")
+        and not u.get("publication_context")
+    ]
     if len(homes) != 1:
         raise ValueError(f"{unit['stem']}: a reprint needs one home for {target}")
     home = homes[0]
@@ -833,9 +844,40 @@ def documentary_order(div, order, readings, by_stem, lang, project, printings=No
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 
 
-def build_documents(source, project_directory):
-    """Every generated (path, root), the readings and the files to remove; writes nothing."""
+def built_standalone(readings, standalone):
+    """Give each in-place unit ``standalone`` names (stem -> URN) its own module again.
+
+    The unit keeps its URN as a module's (a host's, as its home's context) and
+    stops being a printing in the spine.
+    """
+    for unit in readings["units"]:
+        if unit["stem"] in standalone and unit.pop("in_place", False):
+            unit.pop("printing", None)
+            if "canonical_home" in unit:
+                unit["canonical_home"]["context_urn"] = standalone[unit["stem"]]
+            else:
+                unit["urn"] = standalone[unit["stem"]]
+            whole = unit.pop("standalone_transclude", None)
+            if whole:
+                # A printing of a range of a text's parts transcludes the text
+                # whole in a module of its own, keeping its paragraphs; the
+                # transclusion declares the printing's wording itself.
+                unit.pop("wording_selection", None)
+                for segment in (s for ss in unit["languages"].values() for s in ss):
+                    segment.pop("canonical_end", None)
+                    segment.pop("canonical")
+                    segment["transclude"] = whole
+
+
+def build_documents(source, project_directory, standalone=None):
+    """Every generated (path, root), the readings and the files to remove; writes nothing.
+
+    ``standalone`` maps the stem of an in-place unit to the URN of a module built
+    for it anyway, as another volume that reprints the unit asks (the second
+    day's appendices): the unit is built as it was before it was placed.
+    """
     readings = json.loads((source / "readings.json").read_text(encoding="utf-8"))
+    built_standalone(readings, standalone or {})
     validate_occurrences(readings)
     corrections_path = source / "corrections.json"
     correction_items = (
@@ -1174,6 +1216,9 @@ def build_documents(source, project_directory):
     paths_to_write = [path for path, _ in documents]
     if len(paths_to_write) != len(set(paths_to_write)):
         raise ValueError("Generated canonical home collides with another project file")
+    # A home in one language may share its file name with another unit that lacks
+    # that language (Aleinu's English home, #451): the file written is not obsolete.
+    obsolete = [path for path in obsolete if path not in paths_to_write]
     return documents, readings, obsolete
 
 

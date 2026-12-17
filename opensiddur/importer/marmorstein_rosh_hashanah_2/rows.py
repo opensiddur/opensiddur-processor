@@ -556,8 +556,13 @@ def folios(book):
     return result
 
 
-def documents(source, project_directory, batches=BATCHES):
-    """(batch, path, root) for every module the recipes of ``batches`` describe."""
+def documents(source, project_directory, batches=BATCHES, placed=False):
+    """(batch, path, root) for every module the recipes of ``batches`` describe.
+
+    A reprint printed in place (a remapped module with ``in_place``) is no file:
+    the assembly stage places its content in the spine (#451). ``placed`` gives
+    those instead, at the paths they would have had.
+    """
     builder = Builder(folios(source))
     recipes = {}
     for batch in batches:
@@ -565,7 +570,15 @@ def documents(source, project_directory, batches=BATCHES):
         if path.exists():
             recipes[batch] = json.loads(path.read_text(encoding="utf-8"))
     specs = [s for r in recipes.values() for s in r.get("remapped_modules", [])]
-    donors = first_day_modules(source, project_directory) if specs else {}
+    donors = (
+        first_day_modules(
+            source,
+            project_directory,
+            {s["donor"]: s["donor_urn"] for s in specs if s.get("donor_urn")},
+        )
+        if specs
+        else {}
+    )
     # Every URN a reprinted module defines, on its divs or its milestones.
     reprinted = frozenset(
         node.get("corresp")
@@ -576,7 +589,7 @@ def documents(source, project_directory, batches=BATCHES):
     result, seen = [], set()
     for batch, recipe in recipes.items():
         for key, (target, root) in batch_documents(
-            recipe, builder, donors, project_directory, reprinted
+            recipe, builder, donors, project_directory, reprinted, placed
         ).items():
             if key in seen:
                 raise ValueError(f"Two modules write {key}")
@@ -585,12 +598,18 @@ def documents(source, project_directory, batches=BATCHES):
     return result
 
 
-def first_day_modules(source, project_directory):
-    """The first-day Hebrew modules, as the first-day importer builds them."""
+def first_day_modules(source, project_directory, standalone=None):
+    """The first-day Hebrew modules, as the first-day importer builds them.
+
+    ``standalone`` maps a donor the first day prints in place (no module of its
+    own) to the URN its reprint's module keeps here.
+    """
     from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
     from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build_documents
 
-    first_day, _, _ = build_documents(source.parent / DAY_ONE, project_directory)
+    first_day, _, _ = build_documents(
+        source.parent / DAY_ONE, project_directory, standalone
+    )
     return {
         path.stem: root
         for path, root in first_day
@@ -598,9 +617,11 @@ def first_day_modules(source, project_directory):
     }
 
 
-def batch_documents(recipe, builder, donors, project_directory, reprinted=frozenset()):
+def batch_documents(
+    recipe, builder, donors, project_directory, reprinted=frozenset(), placed=False
+):
     built = {}
-    for module in recipe.get("row_modules", []):
+    for module in [] if placed else recipe.get("row_modules", []):
         for lang, project in PROJECTS.items():
             root = builder.module(json.loads(json.dumps(module)), lang)
             if root is None:
@@ -610,6 +631,8 @@ def batch_documents(recipe, builder, donors, project_directory, reprinted=frozen
                 raise ValueError(f"Two row modules write {key}")
             built[key] = (project_directory / key, root)
     for spec in recipe.get("remapped_modules", []):
+        if bool(spec.get("in_place")) != placed:
+            continue
         key = f"{PROJECTS['he']}/{spec['stem']}.xml"
         if key in built:
             raise ValueError(f"Two modules write {key}")
@@ -617,20 +640,21 @@ def batch_documents(recipe, builder, donors, project_directory, reprinted=frozen
             project_directory / key,
             remapped(donors[spec["donor"]], spec, builder.folios, reprinted),
         )
-    for module in recipe.get("block_modules", []):
+    for module in [] if placed else recipe.get("block_modules", []):
         key = f"{PROJECTS['he']}/{module['stem']}.xml"
         if key in built:
             raise ValueError(f"Two modules write {key}")
         built[key] = (project_directory / key, builder.blocks(module))
-    for lesson in recipe.get("lessons", []):
+    for lesson in [] if placed else recipe.get("lessons", []):
         key = f"{PROJECTS['he']}/{lesson['stem']}.xml"
         if key in built:
             raise ValueError(f"Two modules write {key}")
         built[key] = (project_directory / key, builder.lesson(lesson))
-    apply_corrections(
-        {key: root for key, (_, root) in built.items()},
-        recipe.get("corrections", []),
-    )
+    if not placed:
+        apply_corrections(
+            {key: root for key, (_, root) in built.items()},
+            recipe.get("corrections", []),
+        )
     return built
 
 

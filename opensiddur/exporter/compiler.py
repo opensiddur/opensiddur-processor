@@ -98,6 +98,14 @@ from opensiddur.exporter.whitespace import prefix_after_omission
 logger = logging.getLogger(__name__)
 
 
+def _only_page_breaks(option) -> bool:
+    """Whether a wording option holds only page breaks: no words of its own."""
+    tei_pb = "{http://www.tei-c.org/ns/1.0}pb"
+    return not "".join(option.itertext()).strip() and all(
+        child.tag == tei_pb for child in option.iter() if child is not option
+    )
+
+
 class _ProcessingCommand(Enum):
     """Possible ways the compiler can process an element"""
 
@@ -1723,6 +1731,10 @@ class CompilerProcessor:
             defaults = [o for o in possible if o.get("corresp") in wording_defaults()]
             if len(defaults) == 1:
                 return defaults
+        if not possible and all(_only_page_breaks(option) for option in options):
+            # The page breaks of printings in other words than the book sets: it sets
+            # none of their pages (#451).
+            return []
         if not possible:
             raise ValueError(
                 f"No alternate wording is selected in {self.project}/{self.file_name}"

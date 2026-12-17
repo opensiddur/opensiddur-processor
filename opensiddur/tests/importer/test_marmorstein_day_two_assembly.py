@@ -177,6 +177,38 @@ class ServiceTests(unittest.TestCase):
             render({"id": "g", "steps": [{"strange": 1}]})
 
 
+class RemappedTests(unittest.TestCase):
+    MODULE = (
+        '<TEI xmlns="http://www.tei-c.org/ns/1.0" '
+        'xmlns:j="http://jewishliturgy.org/ns/jlptei/2"><text><body>'
+        '<div corresp="urn:x-opensiddur:text:siddur:invented/place">\n  '
+        '<j:declare xml:id="w"><fs/></j:declare>\n  '
+        '<div facs="f"><p><j:transclude target="urn:a"/> '
+        '<j:transclude target="urn:b"/> </p></div>\n  '
+        '<j:endDeclare target="#w"/>\n</div></body></text></TEI>'
+    )
+
+    def placed(self, lang="he"):
+        root = etree.fromstring(self.MODULE)
+        spine = Spine(lang, UNITS, FOLIOS, HEADINGS, placed=lambda: {"reprint": root})
+        parent = etree.Element("{%s}body" % NS["t"], nsmap={"tei": NS["t"]})
+        spine.group(parent, {"id": "g", "steps": [{"remapped": "reprint"}]})
+        return parent[0]
+
+    def test_a_reprint_in_place_is_its_module_content_with_ids_of_its_own(self):
+        div = self.placed()
+        self.assertEqual([local(k) for k in div], ["declare", "p", "endDeclare"])
+        self.assertEqual(div[0].get("{%s}id" % NS["xml"]), "reprint_w")
+        self.assertEqual(div[2].get("target"), "#reprint_w")
+        # The file's layout goes; the words' spaces stay.
+        self.assertIsNone(div[0].tail)
+        self.assertEqual(div[1][0].tail, " ")
+        self.assertIsNone(div.find("t:div", NS))
+
+    def test_a_reprint_is_hebrew_only(self):
+        self.assertEqual(len(self.placed("en")), 0)
+
+
 class GuardTests(unittest.TestCase):
     def test_expanded_only_steps_unknown_kinds_and_steps(self):
         group = {

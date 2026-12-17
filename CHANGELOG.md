@@ -200,6 +200,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   two texts with one URN, so the day-one build failed. The Yehi ratzon's two spellings of
   קדמוניות are wordings of the one text, its home's the default. The expanded maḥzor labels the
   cantor and congregation in both languages.
+- **Shared texts printed in the Heidenheim–Marmorstein volumes have `prayer:` names (#451).**
+  The Kohanim Yehi ratzon is `prayer:birkat_kohanim/yehi_ratzon`; the Shacharit Barukh shem and
+  Shema yisrael are printings of `prayer:shema/…`; the verses on entering the synagogue and
+  before prayer are `prayer:entering_synagogue` and `prayer:verses_before_prayer`, on both days.
+  Each printing declares its own wording where the printings differ. A printing that prints the
+  whole of a text transcludes it once, so its Hebrew and English pair verse by verse, and a page
+  it turns inside a verse is that printing's page break in the text's home.
+- **Day one's Aleinu and Al ken are one text (#451).** The first-day Musaf and its repetition
+  print `prayer:aleinu/aleinu` and `prayer:aleinu/al_ken`, whose home is the evening Aleinu,
+  instead of keeping their own copies under `siddur:` names; וְיִפֹּלוּ/וְיִפּוֹלוּ, the
+  maqaf in כְּכָל־הֲמוֹנָם, the punctuation of Hu Eloheinu and the divine name in
+  Deuteronomy 4:39 are each printing's wordings. The Aleinu part is divided into its opening,
+  Hu Eloheinu (which the cantor repeats) and Ka-katuv be-torato (a `prayer` milestone around
+  `prayer-part` milestones, the segment key `container`). Its English is one home printed at
+  Musaf; a host may declare the other language's wording at its place (`translated_wording`).
+  A printing's page break in a text whose printings differ in wording is now always in that
+  printing's option, so a book setting other words links none of its pages, and the compiler
+  leaves out a choice of page breaks none of whose wordings is set. Scan links: a unit printed
+  in its own right (Musaf's repetition) no longer links the pages of the printing of the
+  service around it.
+- **Day two's Aleinu and Al ken are one text (#451).** The second-day evening Aleinu is the
+  home of `prayer:aleinu`; Musaf, its repetition and the closing Aleinu after Musaf are its
+  printings, each printing's pointing (meteg throughout, or not) an option of the paragraph
+  or segment where it differs, so no words stay under `siddur:` names. Its English is one home
+  printed at Musaf, whose page breaks are told apart by the Hebrew wording each place declares.
+  Yom Kippur eve's closing Aleinu names its rows by the parts of `prayer:aleinu`. A page turned
+  inside a printing's own option is a plain break there. Scan links: where printings share as
+  much of a place, the place's own printing comes before one of a unit inside it.
+- **Day one's closing Aleinu is a printing too (#451).** The Aleinu after Musaf (also said
+  after Minchah) prints `prayer:aleinu` with its own pointing instead of a copy under
+  `siddur:rosh_hashanah/musaf/conclusion/aleinu`. Day one's Aleinu wordings are now one condition
+  per segment and printing, as on day two (`prayer:aleinu/aleinu/opening/he/first_day_*_printing`
+  and the like), replacing the maqaf and divine-name word choices.
+- **Day one's last wrapper files are printings (#451).** Mah tovu, the morning Barukh shem,
+  the repeated last verses of Psalms 91 and 150, the Sunday psalm, the Kohanim appendix's Modim
+  and Yehi ratzon, both Ve-attah qadosh, the Musaf repetition's Modim de-rabbanan and the
+  evening Avodah are placed in the spines as printings of their texts; their 16 `siddur:` files
+  are gone. The evening Avodah's word library is `prayer:amidah/avodah/word_parts`; the Musaf
+  repetition's Modim de-rabbanan is a third wording of the text (לְחַצְרוֹת). A printing's page
+  turn is found at its word whatever order the word's vowel marks are stored in. An in-place
+  caller cannot hold citations (the Sunday psalm's number moved to its home, as the other daily
+  psalms have it), and a reprint of a range may name the whole text its own module transcludes
+  (`standalone_transclude`).
+- **Day two's appendix reprints are placed in its spine (#451).** The Kohanim appendix
+  (Retzeh, Modim, Modim de-rabbanan, Ve-al kullam, U-khetov, Ve-khol ha-chayyim, the call to the
+  priests, their blessing, the three responses, Yehi ratzon and its Amen, Addir ba-marom, Sim
+  shalom, Be-sefer), the Sunday, Friday and Shabbat psalms and the closing Kaddish's preface no
+  longer have `siddur:` wrapper files: 20 files are gone. A rows-stage reprint marked `in_place`
+  writes no file; the assembly places its content with a `{"remapped": stem}` step (its ids
+  prefixed with its stem). Day two's own appendix Modim and Yehi ratzon are in-place printings of
+  the Kohanim appendix section, as on day one, and the modules stage finds printing homes as day
+  one's build does.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where

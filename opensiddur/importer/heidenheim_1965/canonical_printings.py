@@ -139,6 +139,9 @@ def bindings(readings):
             index
         )
     for caller in readings["units"]:
+        if caller.get("in_place"):
+            # An in-place caller's page turns are the home's printing breaks.
+            continue
         for lang, parts in caller["languages"].items():
             for part in parts:
                 if part.get("canonical") and len(part["fragments"]) > 1:
@@ -264,25 +267,26 @@ def in_place_breaks(readings, lang, volume):
             for segment in unit["languages"].get(lang, [])
             for fragment in segment["fragments"]
         ]
-        # A printing that begins, or turns, onto a page already open in the spine
-        # (``"page_start": false``) puts no break of its own there.
-        pages = [
+        turns = [
             fragment
             for previous, fragment in zip([None, *fragments], fragments)
-            if (previous is None or previous["scan"] != fragment["scan"])
-            and fragment.get("page_start", True)
+            if previous is None or previous["scan"] != fragment["scan"]
         ]
-        for index, fragment in enumerate(pages):
-            breaks.add(
-                (
-                    printing_id(unit["stem"], index),
-                    "1965 " + unit["printing"],
-                    fragment["printed_page"],
-                    page_image_url(
-                        volume.identifier, int(fragment["scan"][1:]) - 1, size=""
-                    ),
+        # A volume may leave out the break of a page already open in the spine
+        # (``"page_start": false``), as day one does, or open every printing with
+        # one, as day two does: either numbering is a printing's.
+        for pages in (turns, [f for f in turns if f.get("page_start", True)]):
+            for index, fragment in enumerate(pages):
+                breaks.add(
+                    (
+                        printing_id(unit["stem"], index),
+                        "1965 " + unit["printing"],
+                        fragment["printed_page"],
+                        page_image_url(
+                            volume.identifier, int(fragment["scan"][1:]) - 1, size=""
+                        ),
+                    )
                 )
-            )
     return breaks
 
 

@@ -5,6 +5,7 @@ its projects, scan identifier and header (`heidenheim_1965.volume.Volume`).
 """
 
 import re
+import unicodedata
 from copy import deepcopy
 
 from lxml import etree
@@ -500,7 +501,9 @@ def unit_document(unit, lang, volume):
             for fragment in segment["fragments"]
         }
         for citation in citations:
-            if citation["scan"] not in passage_scans:
+            # A citation set only with another printing's wording is printed on
+            # that printing's page.
+            if citation["scan"] not in passage_scans and not citation.get("conditions"):
                 raise ValueError("Citation scan is outside the passage")
             note = element(
                 notes,
@@ -546,6 +549,9 @@ def unit_document(unit, lang, volume):
     seen_chapters = set()
     active_reference = None
     active_reference_urn = None
+    # A part divided into parts of its own (``container``) is a "prayer" milestone
+    # around its parts' "prayer-part" milestones (#451).
+    active_container = None
     line_group = None
     poetry = unit.get("poetry", {}).get(lang, False)
 
@@ -865,6 +871,17 @@ def unit_document(unit, lang, volume):
                     unit="prayer-part",
                     corresp=unit["text_corresp"],
                 )
+            if index == 0 and segment.get("container") != active_container:
+                if active_container:
+                    element(paragraph, "milestone", unit="prayer")
+                if segment.get("container"):
+                    element(
+                        paragraph,
+                        "milestone",
+                        unit="prayer",
+                        corresp=segment["container"],
+                    )
+                active_container = segment.get("container")
             reference_marker = None
             if (
                 index == 0
@@ -1389,7 +1406,36 @@ def in_place_unit(unit):
         raise ValueError(f"{unit['stem']}: an in-place occurrence prints other texts")
     if not unit.get("canonical_home") and "urn" in unit:
         raise ValueError(f"{unit['stem']}: an in-place occurrence has no URN")
+    if not unit.get("canonical_home") and unit.get("citations"):
+        # It has no file to hold them: a text's citation is its home's.
+        raise ValueError(f"{unit['stem']}: an in-place caller cannot cite")
     copy = deepcopy(unit)
+    if unit.get("canonical_home") and unit.get("printing"):
+        # A host that names its printing prints its whole home there: the spine
+        # transcludes the home once, and the pages it turns are breaks inside it
+        # (`printing_turns`).
+        home = unit["canonical_home"]["urn"]
+        copy["languages"] = {
+            lang: [
+                {
+                    "canonical": home,
+                    "paragraph": segments[0]["paragraph"],
+                    "fragments": segments[0]["fragments"][:1],
+                }
+            ]
+            for lang, segments in copy["languages"].items()
+            if segments
+        }
+    # A text it prints across a page turn is transcluded once: the turn is its
+    # printing's break in the text's home (`in_place_breaks`).
+    for segments in copy["languages"].values():
+        for segment in segments:
+            if segment.get("canonical"):
+                segment["fragments"] = segment["fragments"][:1]
+        # A printing opens with its page, even one already open in the spine: the
+        # break goes to the home, named by the printing.
+        if copy.get("printing") and segments:
+            segments[0]["fragments"][0]["page_start"] = True
     copy.setdefault("urn", targets[0])
     copy["map_root"] = False
     copy.pop("publication_context", None)
@@ -1503,6 +1549,160 @@ def printing_pages(nodes, stem):
     return pages, rest
 
 
+def printing_turns(pages, context, lang, identifier):
+    """A printing's `pages` (`printing_pages`), with the pages it turns inside the texts
+    it prints, in book order.
+
+    `context` is the in-place occurrence before `in_place_unit` keeps only the opening
+    of each text it transcludes. A page turned inside a text is
+    ``(break, the text's identity, the text printed before it on the previous page, the
+    words it opens with)``: `place_printing_breaks` sets it at that word in the home. A
+    host that names its printing transcludes its whole home, so every page it turns
+    after its opening one is inside it.
+    """
+    from .realizations import join_source_fragments
+
+    whole = context.get("canonical_home") and context.get("printing")
+    queue, result, previous = list(pages), [], None
+    if whole:
+        # Its opening page is set where its first text begins, as another printing's
+        # of that text is, so that printings of different wording share one choice.
+        home = context["canonical_home"]["urn"]
+        first = context["languages"][lang][0]["canonical"]
+        while queue and queue[0][1] == home:
+            result.append((queue.pop(0)[0], first))
+    holder = etree.Element("holder")
+    for segment in context["languages"].get(lang, []):
+        target = segment.get("canonical")
+        placed = not whole and target is not None
+        if placed:
+            while queue and queue[0][1] == target:
+                result.append(queue.pop(0))
+        fragments = segment["fragments"]
+        for index, fragment in enumerate(fragments):
+            turn = previous is not None and previous["scan"] != fragment["scan"]
+            previous = fragment
+            if not turn or placed and index == 0:
+                continue
+            if target is None:
+                raise ValueError(
+                    f"{context['stem']}: a printing turns a page in words it does not transclude"
+                )
+            page = page_break(
+                holder,
+                identifier,
+                int(fragment["scan"][1:]),
+                printed=fragment.get("printed_page"),
+                ed="1965",
+                size="",
+            )
+            holder.remove(page)
+            result.append(
+                (
+                    page,
+                    target,
+                    join_source_fragments(fragments[:index]),
+                    fragment["text"],
+                )
+            )
+    if queue:
+        raise ValueError(f"{context['stem']}: a printing's pages are out of book order")
+    return result
+
+
+def _find_normalized(value, needle, start=0):
+    """Where `needle` (NFC) begins in `value`, whose marks may be in another order."""
+    for position in range(start, len(value)):
+        if value[position] == needle[0] and unicodedata.normalize(
+            "NFC", value[position : position + 2 * len(needle)]
+        ).startswith(needle):
+            return position
+    return -1
+
+
+def _place_inside(root, anchor, prefix, words, marker, stem, wording=frozenset()):
+    """Set `marker` in `root` where `words` begin, after `prefix` from `anchor` on.
+
+    Of a choice in which the printing declares one option (`wording`), only that
+    option's words are its own; a page it turns there is a bare break in that option.
+    """
+    squeeze = lambda text: "".join(unicodedata.normalize("NFC", text).split())
+    needle = unicodedata.normalize("NFC", words.split()[0])
+    want = squeeze(prefix)
+    option = f"{{{J_NS}}}option"
+    note = f"{{{TEI}}}note"
+    started, seen, skipping = False, "", None
+    for event, node in etree.iterwalk(root, events=("start", "end")):
+        if not isinstance(node.tag, str):
+            continue
+        if node is anchor and event == "start":
+            started = True
+            slot = "text" if anchor.tag == f"{{{TEI}}}div" else None
+            if slot is None:
+                continue
+        elif not started:
+            continue
+        elif skipping is not None:
+            if node is skipping and event == "end":
+                skipping, slot = None, "tail"
+            else:
+                continue
+        elif node.tag == note and event == "start":
+            skipping = node
+            continue
+        elif (
+            node.tag == option
+            and event == "start"
+            and node.get("corresp") not in wording
+            and any(o.get("corresp") in wording for o in node.getparent())
+        ):
+            # Another printing's words.
+            skipping = node
+            continue
+        else:
+            slot = "text" if event == "start" else "tail"
+        value = getattr(node, slot) or ""
+        inside = node if slot == "text" else node.getparent()
+        position = _find_normalized(value, needle)
+        while position >= 0:
+            if squeeze(seen + value[:position]) == want:
+                chosen = [inside, *inside.iterancestors()] if inside is not None else []
+                if any(
+                    a.tag == option and a.get("corresp") not in wording for a in chosen
+                ):
+                    raise ValueError(
+                        f"{stem}: a printing turns its page inside optional words"
+                    )
+                if (
+                    any(a.tag == option for a in chosen)
+                    and marker.tag != f"{{{TEI}}}pb"
+                ):
+                    # Inside its own words: the option already says whose page it is.
+                    marker = marker.find(f".//{{{TEI}}}pb")
+                if (
+                    slot == "text"
+                    and not position
+                    and node is not anchor
+                    and node.tag != option
+                ):
+                    # The word opens an element (a divine name): the page turns
+                    # before it. One opening its own option turns inside it.
+                    node.addprevious(marker)
+                    return
+                setattr(node, slot, value[:position])
+                marker.tail = value[position:]
+                if slot == "text":
+                    node.insert(0, marker)
+                else:
+                    node.addnext(marker)
+                return
+            position = _find_normalized(value, needle, position + 1)
+        seen += value
+        if len(squeeze(seen)) > len(want):
+            raise ValueError(f"{stem}: a printing's page turn is not at its word")
+    raise ValueError(f"{stem}: a printing's page turn is not in its home")
+
+
 def printed_wording(nodes):
     """The wording features a printing's placed content declares true."""
     return {
@@ -1524,6 +1724,35 @@ def _related(path, other):
     return path == other or path.startswith(other + "/") or other.startswith(path + "/")
 
 
+def _complete_choice(choice, root, chosen=()):
+    """Give a choice of printing breaks an empty option for each wording it has no break in.
+
+    A choice needs at least two options. The other wordings are those of the home's choices
+    that hold one of its options; a book setting one of them links none of these pages.
+    Whether the choice has two: with no other wording to choose, its breaks are plain.
+    """
+    option_tag = f"{{{J_NS}}}option"
+    present = [o.get("corresp") for o in choice.iter(option_tag)]
+    others = []
+    for home_choice in root.iter(f"{{{TEI}}}choice"):
+        names = [o.get("corresp") for o in home_choice if o.tag == option_tag]
+        if set(present) & set(names):
+            others.extend(n for n in names if n not in present and n not in others)
+    # A wording no option of the home names (a translation's printings, told apart by
+    # the text they translate): the other printings' wordings of the same text.
+    parents = {name.rpartition("/")[0] for name in present}
+    others.extend(
+        name
+        for name in sorted(chosen)
+        if name.rpartition("/")[0] in parents
+        and name not in present
+        and name not in others
+    )
+    for name in others:
+        etree.SubElement(choice, option_tag, corresp=name)
+    return len(choice) > 1
+
+
 def place_printing_breaks(homes, printings):
     """Put each printing's opening page in the home of the text it prints.
 
@@ -1540,12 +1769,22 @@ def place_printing_breaks(homes, printings):
     only the breaks of the words it sets.
     """
     anchors = {}
+    chosen = set()
     turns = [
-        (stem, page, section, target, wording, index)
+        (stem, entry[0], section, entry[1], wording, index, entry[2:])
         for stem, pages, section, wording in printings
-        for index, (page, target) in enumerate(pages)
+        for index, entry in enumerate(pages)
     ]
-    for stem, page, section, target, wording, index in turns:
+    # The printings of each home, by the home its opening page is set in.
+    printed_in = {}
+    for stem, _, _, target, _, index, _ in turns:
+        for root in homes:
+            if index == 0 and any(
+                node.get("corresp") == target
+                for node in root.iter(f"{{{TEI}}}milestone", f"{{{TEI}}}div")
+            ):
+                printed_in.setdefault(id(root), set()).add(stem)
+    for stem, page, section, target, wording, index, inside in turns:
         hosts = [
             (root, node)
             for root in homes
@@ -1559,18 +1798,63 @@ def place_printing_breaks(homes, printings):
         root, anchor = hosts[0]
         options = {o.get("corresp") for o in root.iter(f"{{{J_NS}}}option")}
         keys = sorted(wording & options)
+        text = target.partition(":text:")[2]
+
+        def own_text(key, text=text):
+            return _related(key.partition(":condition:")[2].rpartition("/")[0], text)
+
+        if not any(own_text(key) for key in keys) and len(printed_in[id(root)]) > 1:
+            # A translation printed more than once in the same words: its printings
+            # are told apart by the wording of the text they translate, which each
+            # place that sets the translation declares (#451).
+            keys = sorted(k for k in wording or () if own_text(k)) or keys
         if len(keys) > 1:
             # A home may hold the readings of several texts (Attah gibbor's and
             # Mekhalkel's): the printing's wording is that of the text it opens.
-            text = target.partition(":text:")[2]
-            own = [
-                key
-                for key in keys
-                if _related(key.partition(":condition:")[2].rpartition("/")[0], text)
-            ]
-            keys = own or keys
+            keys = [key for key in keys if own_text(key)] or keys
+        # A printing of several texts' wordings is named by all of them; that is an
+        # error only where printings opening at one place must be told apart.
         if len(keys) > 1:
-            raise ValueError(f"{stem}: its printing is more than one wording: {keys}")
+            # Several of its words' options: the one no other printing declares
+            # names it.
+            others = set().union(
+                *(w for st, _, _, w in printings if st != stem and w is not None)
+            )
+            keys = [k for k in keys if k not in others] or keys
+        if len(keys) > 1 and set(keys) <= options:
+            # Else the option of the choice telling most printings apart.
+            width = {
+                k: max(
+                    len(o.getparent())
+                    for o in root.iter(f"{{{J_NS}}}option")
+                    if o.get("corresp") == k
+                )
+                for k in keys
+            }
+            widest = max(width.values())
+            keys = [k for k in keys if width[k] == widest]
+        if len(keys) > 1:
+            # Else the first of them in the home: the choice nearest its opening, or
+            # for wordings no option names, the first text they are of.
+            order = [o.get("corresp") for o in root.iter(f"{{{J_NS}}}option")]
+            order += [
+                node.get("corresp")
+                for node in root.iter(f"{{{TEI}}}milestone", f"{{{TEI}}}div")
+                if node.get("corresp")
+            ]
+
+            def place(key, order=order):
+                name = key.partition(":condition:")[2].rpartition("/")[0]
+                for candidate in (key, name, name.rpartition("/")[0]):
+                    for urn in (candidate, "urn:x-opensiddur:text:" + candidate):
+                        if urn in order:
+                            return order.index(urn)
+                return len(order)
+
+            keys = [min(keys, key=lambda k: (place(k), k))]
+        key = keys[0] if len(keys) == 1 else tuple(keys) if keys else None
+        if isinstance(key, str):
+            chosen.add(key)
         page = deepcopy(page)
         page.tail = None
         edition = (page.get("ed") or "").split()[0]
@@ -1578,21 +1862,40 @@ def place_printing_breaks(homes, printings):
             raise ValueError(f"{stem}: a printing is named by its siddur: section")
         page.set("ed", f"{edition} {section}")
         page.set(f"{XML}id", printing_id(stem, index))
+        if inside and inside[0].strip():
+            # A page it turns inside the text, at the word that opens it; in the
+            # option of its wording, so that a book setting other words links none.
+            marker = page
+            if isinstance(key, str):
+                marker = etree.Element(f"{{{TEI}}}choice", nsmap={"j": J_NS})
+                etree.SubElement(marker, f"{{{J_NS}}}option", corresp=key).append(page)
+                if not _complete_choice(marker, root, chosen):
+                    marker = page
+            _place_inside(root, anchor, *inside, marker, stem, wording or frozenset())
+            continue
         # Holding the anchor keeps its proxy, and so its id, alive.
-        anchors.setdefault(id(anchor), (anchor, []))[1].append(
-            (page, keys[0] if keys else None)
-        )
+        anchors.setdefault(id(anchor), (anchor, []))[1].append((page, key, stem))
     for anchor, pages in anchors.values():
-        keys = list(dict.fromkeys(key for _, key in pages))
-        if len(keys) > 1 and None not in keys:
+        keys = list(dict.fromkeys(key for _, key, _ in pages))
+        # Each printing's page in an option of its own words: a book that sets other
+        # words (another printing's, or the home's own) links none of its pages (#451).
+        if None not in keys:
+            for _, key, stem in pages:
+                if isinstance(key, tuple):
+                    raise ValueError(
+                        f"{stem}: its printing is more than one wording: {list(key)}"
+                    )
             # The printings differ in wording: each page in an option of its own words.
             choice = etree.Element(f"{{{TEI}}}choice", nsmap={"j": J_NS})
             for key in keys:
                 option = etree.SubElement(choice, f"{{{J_NS}}}option", corresp=key)
-                option.extend(page for page, k in pages if k == key)
-            markers = [choice]
+                option.extend(page for page, k, _ in pages if k == key)
+            if _complete_choice(choice, anchor.getroottree().getroot(), chosen):
+                markers = [choice]
+            else:
+                markers = [page for page, _, _ in pages]
         else:
-            markers = [page for page, _ in pages]
+            markers = [page for page, _, _ in pages]
         # After the text's opening, before its words.
         if anchor.tag == f"{{{TEI}}}div":
             markers[-1].tail, anchor.text = anchor.text, None

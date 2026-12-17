@@ -3243,3 +3243,61 @@ class ExpandedRoleLabelTest(unittest.TestCase):
         self.assertEqual([p.text for p in labelled], ["חזן:", "Cantor:"])
         self.assertEqual(labelled.tail, " ")
         self.assertIs(kept, other)
+
+
+class BuiltStandaloneTest(unittest.TestCase):
+    """A volume that reprints an in-place unit as a module gets one built (#451)."""
+
+    def test_the_unit_gets_its_urn_back(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            built_standalone,
+        )
+
+        readings = {
+            "units": [
+                {"stem": "placed", "in_place": True, "printing": "day/x"},
+                {"stem": "host", "in_place": True, "canonical_home": {"file": "h"}},
+                {"stem": "other", "in_place": True},
+            ]
+        }
+        built_standalone(readings, {"placed": "urn:a", "host": "urn:b"})
+        self.assertEqual(
+            readings["units"],
+            [
+                {"stem": "placed", "urn": "urn:a"},
+                {
+                    "stem": "host",
+                    "canonical_home": {"file": "h", "context_urn": "urn:b"},
+                },
+                {"stem": "other", "in_place": True},
+            ],
+        )
+
+    def test_a_printing_of_a_range_transcludes_its_whole_text(self):
+        from opensiddur.importer.marmorstein_rosh_hashanah_1.build import (
+            built_standalone,
+        )
+
+        segment = {"paragraph": 1, "canonical": "urn:p/1", "canonical_end": "urn:p/9"}
+        readings = {
+            "units": [
+                {
+                    "stem": "psalm",
+                    "in_place": True,
+                    "standalone_transclude": "urn:p",
+                    "wording_selection": [{"type": "opensiddur:variant"}],
+                    "languages": {"he": [segment]},
+                }
+            ]
+        }
+        built_standalone(readings, {"psalm": "urn:place"})
+        self.assertEqual(
+            readings["units"],
+            [
+                {
+                    "stem": "psalm",
+                    "urn": "urn:place",
+                    "languages": {"he": [{"paragraph": 1, "transclude": "urn:p"}]},
+                }
+            ],
+        )
