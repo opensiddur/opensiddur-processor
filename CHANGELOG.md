@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Yom Kippur daytime passages have text identities.** Each passage the Heidenheim–Marmorstein
+  daytime volume prints is now a `prayer:` or `poem:` text (`text_identities.tsv`), and the
+  documentary service rows transclude a `row` range of it instead of reprinting its words. The
+  `row` milestone unit is not ended by the stanzas, prayer parts or verses inside it.
 - **Default wordings.** A wording condition in `specs/urn_registry/condition.jsonl` may carry
   `"default": true`; where nothing declares which of a text's alternate wordings to use, the
   compiler sets that one instead of keeping them all. Birnbaum's reprintings that differ from

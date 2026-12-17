@@ -291,6 +291,14 @@ def main(argv=None):
             amend_scripture_alignment(source, staged.project_directory)
         if not aligned_scripture <= generated:
             raise ValueError("Scripture alignment changed an ungenerated document")
+        # Last: name each printed passage as a text and let the documentary rows
+        # transclude it, so no words stay under siddur: places.
+        from .text_identities import amend_text_identities
+
+        with record_generated_xml() as identified:
+            amend_text_identities(staged.project_directory)
+        if not identified <= generated:
+            raise ValueError("Text identities changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated

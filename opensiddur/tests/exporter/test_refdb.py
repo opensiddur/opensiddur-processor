@@ -1815,6 +1815,16 @@ class TestMilestoneScoping(unittest.TestCase):
         )
         self.assertTrue(self._scope_end(stanza).endswith("seg[4]"))
 
+    def test_row_keeps_stanzas_parts_and_scripture(self):
+        row, _stanza, _part, _verse, _next_row = self._document(
+            ("row", "1", "urn:x-opensiddur:text:poem:example/3"),
+            ("stanza", "1", "urn:x-opensiddur:text:poem:example/first"),
+            ("prayer-part", "1", "urn:x-opensiddur:text:poem:example/3/he/part_1"),
+            ("verse", "9", "urn:x-opensiddur:text:bible:job/17/9"),
+            ("row", "2", "urn:x-opensiddur:text:poem:example/4"),
+        )
+        self.assertTrue(self._scope_end(row).endswith("seg[4]"))
+
     def test_next_named_stanza_ends_a_prayer_part(self):
         part, _next_stanza = self._document(
             ("prayer-part", "1", "urn:x-opensiddur:text:poem:example/1/response"),

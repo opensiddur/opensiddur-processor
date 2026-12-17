@@ -1,0 +1,972 @@
+# old siddur: address<TAB>text URN<TAB>how it was named<TAB>he words<TAB>incipit
+yom_kippur/daytime/morning_occurrences/az_yashir	prayer:az_yashir	stem	0	
+yom_kippur/daytime/morning_occurrences/morning_barukh_shem	prayer:morning_barukh_shem	stem	0	
+yom_kippur/daytime/morning_occurrences/morning_before_prayer	prayer:morning_before_prayer	stem	10	אני קראתיך כי תענני אל הט אזנך
+yom_kippur/daytime/morning_occurrences/morning_entrance_verses	prayer:morning_entrance_verses	stem	0	
+yom_kippur/daytime/morning_occurrences/morning_mah_tovu	prayer:mah_tovu/shacharit_yom_kippur	home0.93+place	42	מה טבו אהליך יעקב משכנתיך ישראל ואני
+yom_kippur/daytime/morning_occurrences/morning_shema_yisrael	prayer:morning_shema_yisrael	stem	0	
+yom_kippur/daytime/morning_occurrences/psalm_19	prayer:psalm_19	stem	10	יהיו לרצון אמרי פי והגיון לבי לפניך
+yom_kippur/daytime/morning_occurrences/psalm_91_repeat	prayer:psalm_91_repeat	stem	0	
+yom_kippur/daytime/morning_occurrences/qorbanot_barukh_shem	prayer:sefirat_haomer/barukh_shem	home1.0	6	ברוך שם כבוד מלכותו לעולם ועד
+yom_kippur/daytime/morning_occurrences/silent_vetimlokh	prayer:vetimlokh	stem	9	ימלך יהוה לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/morning_occurrences/vehu_rachum	prayer:qorbanot/shacharit_yom_kippur/pesuqim	home0.71+place	27	זכר רחמיך יי וחסדיך כי מעולם המה
+yom_kippur/daytime/morning_occurrences/yigdal	poem:yigdal/shacharit_yom_kippur	stem+place	0	
+yom_kippur/daytime/shacharit/silent_occurrences/al_chet_21	prayer:al_chet/refrain	home1.0	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/shacharit/silent_occurrences/al_chet_34	prayer:al_chet/shacharit_yom_kippur/refrain	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/shacharit/silent_occurrences/al_chet_47	prayer:al_chet/shacharit_yom_kippur/refrain_2	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/shacharit/silent_occurrences/al_chet_shared_refrain	prayer:al_chet/shacharit_yom_kippur/refrain_3	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/shacharit/silent_occurrences/attah_yodea	prayer:attah_yodea	stem	24	אתה יודע רזי עולם ותעלומות סתרי כל
+yom_kippur/daytime/shacharit/silent_occurrences/capital_penalties	prayer:capital_penalties	stem	76	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/shacharit/silent_occurrences/elohai_ad_shelo	prayer:elohai_ad_shelo	stem	48	אלהי עד שלא נוצרתי איני כדי ועכשו
+yom_kippur/daytime/shacharit/silent_occurrences/frankfurt_penalties_1	prayer:al_chet/shacharit_yom_kippur/verse_49	home0.67+place	6	ועל חטאים שאנו חיבים עליהם אשם
+yom_kippur/daytime/shacharit/silent_occurrences/frankfurt_penalties_2	prayer:frankfurt_penalties_2	stem	7	ועל חטאים שאנו חיבים עליהם אשם תלוי
+yom_kippur/daytime/shacharit/silent_occurrences/frankfurt_penalties_3	prayer:al_chet/shacharit_yom_kippur/verse_49_2	home0.67+place	6	ועל חטאים שאנו חיבים עליהם כרת
+yom_kippur/daytime/shacharit/silent_occurrences/frankfurt_penalties_4	prayer:frankfurt_penalties_4	stem	8	ועל חטאים שאנו חיבים עליהם מיתה בידי
+yom_kippur/daytime/shacharit/silent_occurrences/frankfurt_penalties_5	prayer:frankfurt_penalties_5	stem	7	ועל חטאים שאנו חיבים עליהם מלקות ארבעים
+yom_kippur/daytime/shacharit/silent_occurrences/frankfurt_penalties_6	prayer:frankfurt_penalties_6	stem	7	ועל חטאים שאנו חיבים עליהם מכת מרדות
+yom_kippur/daytime/shacharit/silent_occurrences/mah_nommar	prayer:mah_nommar	stem	16	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/shacharit/silent_occurrences/ordinary_penalties_1	prayer:ordinary_penalties_1	stem	10	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/shacharit/silent_occurrences/ordinary_penalties_2	prayer:ordinary_penalties_2	stem	9	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/shacharit/silent_occurrences/ordinary_penalties_3	prayer:ordinary_penalties_3	stem	9	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/shacharit/silent_occurrences/ordinary_penalties_4	prayer:ordinary_penalties_4	stem	10	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/shacharit/silent_occurrences/ordinary_penalties_5	prayer:ordinary_penalties_5	stem	9	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/shacharit/silent_occurrences/qaddeshenu	prayer:qaddeshenu	stem	0	
+yom_kippur/daytime/shacharit/silent_occurrences/sarnu	prayer:sarnu	stem	7	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/shacharit/responsive_occurrences/qadosh_addir_baaliyyato	poem:qadosh_addir_baaliyyato	root	130	ברוך שם כבוד מלכותו בשכ מ ברוך
+yom_kippur/daytime/repetition_occurrences/afsei_eretz	poem:afsei_eretz	root	82	אפסי ארץ בדברו הקים ביראה לעבדו מתלהקים
+yom_kippur/daytime/repetition_occurrences/akh_atim_bechin	poem:akh_atim_bechin	root	202	ובכן אך חנון אתה ורחום לכל פעל
+yom_kippur/daytime/repetition_occurrences/al_yisrael_emunato	poem:al_yisrael_emunato	root	66	על ישראל אמונתו על ישראל ברכתו על
+yom_kippur/daytime/repetition_occurrences/anna_elohim_chayyim	poem:anna_elohim_chayyim	root	178	ובכן ואתה כ רחום סלח לנו אנא
+yom_kippur/daytime/repetition_occurrences/anna_rachum_kapper	poem:anna_rachum_kapper	root	12	אנא רחום כפר עון צגים תהלתך לספר
+yom_kippur/daytime/repetition_occurrences/asher_ometz_tehilatekha_meshullam	poem:asher_ometz_tehilatekha_meshullam	root	80	ובכן לנורא עליהם באימה יעריצו אשר אמץ
+yom_kippur/daytime/repetition_occurrences/attah_hu_eloheinu	poem:attah_hu_eloheinu	root	54	אתה הוא אלהינו בשמים ובארץ גבור ונערץ
+yom_kippur/daytime/repetition_occurrences/eder_yeqar_eli	poem:eder_yeqar_eli	root	132	אדר יקר אלי אחוה בארש מלולי בחיך
+yom_kippur/daytime/repetition_occurrences/eilei_shachaq	poem:eilei_shachaq	root	336	ליושב תהלות לרוכב ערבות קדוש וברוך אילי
+yom_kippur/daytime/repetition_occurrences/eimekha_nasati	poem:eimekha_nasati	root	97	אימיך נשאתי נשאתי חין בערכי במלאכות עמך
+yom_kippur/daytime/repetition_occurrences/ein_kamokha_beaddirei	poem:ein_kamokha_beaddirei	root	88	אין כמוך באדירי מעלה ואין כמעשיך בברורי
+yom_kippur/daytime/repetition_occurrences/ein_mispar_ligdudei	poem:ein_mispar_ligdudei	root	237	זה אל זה שואלים איה אל אלים
+yom_kippur/daytime/repetition_occurrences/emunatekha_baelyonim	poem:emunatekha_baelyonim	root	44	אמונתך בעליונים בריתך בתחתונים גדלתך בעליונים דתך
+yom_kippur/daytime/repetition_occurrences/enosh_mah_yizkeh	poem:enosh_mah_yizkeh	root	164	אנוש מה יזכה וצבא רק לא זכו
+yom_kippur/daytime/repetition_occurrences/haadderet_vehaemunah_lechay	poem:haadderet_vehaemunah_lechay	root	88	האדרת והאמונה לחי עולמים הבינה והברכה לחי
+yom_kippur/daytime/repetition_occurrences/haniqdash_bealfei	poem:haniqdash_bealfei	root	67	הנקדש באלפי אלפים הנערץ בברקים קלים הנקדש
+yom_kippur/daytime/repetition_occurrences/immatztah_asor	poem:immatztah_asor	root	108	אמצת עשור לכפור תמה בו לצחצח צאוי
+yom_kippur/daytime/repetition_occurrences/imru_lelohim	poem:imru_lelohim	root	495	ובכן אמרו ל אלהים מה נורא מעשיך
+yom_kippur/daytime/repetition_occurrences/maaseh_eloheinu_meshullam	poem:maaseh_eloheinu_meshullam	root	123	מעשה אלהינו אין מי בשחק יערך לו
+yom_kippur/daytime/repetition_occurrences/melekh_shokhen_ad	poem:melekh_shokhen_ad	root	18	מלך שוכן עד לבדך מלוך עדי עד
+yom_kippur/daytime/repetition_occurrences/mi_khamokha_addir	poem:mi_khamokha_addir	root	108	מי כמוך אדיר במרומים מי כמוך בורא
+yom_kippur/daytime/repetition_occurrences/misod_chakhamim	poem:misod_chakhamim	root	19	מסוד חכמים ונבונים ומלמד דעת מבינים אפתחה
+yom_kippur/daytime/repetition_occurrences/moreh_chattaim	poem:moreh_chattaim	root	245	מורה חטאים סלול להתהלך מלמד להדריכי בדרך
+yom_kippur/daytime/repetition_occurrences/naamirekha_beeimah	poem:naamirekha_beeimah	root	44	נאמירך באימה נברכך בבינה נגדלך בגדלה נדרשך
+yom_kippur/daytime/repetition_occurrences/repetition_avot	prayer:amidah/shacharit_yom_kippur_repetition/avot	home0.76+place	56	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/repetition_occurrences/repetition_gevurot	prayer:amidah/shacharit_yom_kippur_repetition/gevurot	home0.8+place	55	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/repetition_occurrences/repetition_yimlokh	prayer:yimlokh	stem	0	
+yom_kippur/daytime/repetition_occurrences/romemu_addir_venora	poem:romemu_addir_venora	root	108	רוממו אדיר ונורא כי קדוש הוא ברוחו
+yom_kippur/daytime/repetition_occurrences/romemu_el_melekh_neeman	poem:romemu_el_melekh_neeman	root	87	רוממו אל מלך נאמן קדוש הוא ברוך
+yom_kippur/daytime/repetition_occurrences/taavat_nefesh	poem:taavat_nefesh	root	119	תאות נפש לשמך ולזכרך שקוד לרחם מברכי
+yom_kippur/daytime/repetition_occurrences/uvekhen_adonai_mi_khamokha	prayer:uvekhen_adonai_mi_khamokha	root	4	ובכן יי מי כמוך
+yom_kippur/daytime/repetition_occurrences/uvekhen_ein_kamokha	prayer:uvekhen_ein_kamokha	root	1	ובכן
+yom_kippur/daytime/repetition_occurrences/uvekhen_ki_attah_el_emunah	prayer:uvekhen_ki_attah_el_emunah	root	5	ובכן כי אתה אל אמונה
+yom_kippur/daytime/repetition_occurrences/uvekhen_mah_nora_maasekha	prayer:uvekhen_mah_nora_maasekha	root	4	ובכן מה נורא מעשיך
+yom_kippur/daytime/repetition_occurrences/uvekhen_naadirekha_chay_olamim	prayer:uvekhen_naadirekha_chay_olamim	root	4	ובכן נאדירך חי עולמים
+yom_kippur/daytime/repetition_occurrences/uvekhen_naamirekha_eloheinu	prayer:uvekhen_naamirekha_eloheinu	root	4	ובכן נאמירך אלהינו באימה
+yom_kippur/daytime/repetition_occurrences/uvekhen_romemu_lahadom_raglav	prayer:uvekhen_romemu_lahadom_raglav	root	1	ובכן
+yom_kippur/daytime/repetition_occurrences/uvekhen_romemu_lehar_qodsho	prayer:uvekhen_romemu_lehar_qodsho	root	1	ובכן
+yom_kippur/daytime/repetition_occurrences/uvekhen_serafim_omedim	prayer:uvekhen_serafim_omedim	root	5	ובכן שרפים עומדים ממעל לו
+yom_kippur/daytime/repetition_occurrences/uvekhen_tearetz_vetiqdash	prayer:uvekhen_tearetz_vetiqdash	root	3	ובכן תערץ ותקדש
+yom_kippur/daytime/repetition_occurrences/uvekhen_tenu_oz_lelohim	prayer:uvekhen_tenu_oz_lelohim	root	8	ובכן תנו עז ל אלהים על ישראל
+yom_kippur/daytime/repetition_occurrences/uvekhen_veuzzo_bashechaqim	prayer:uvekhen_veuzzo_bashechaqim	root	3	ובכן ועזו בשחקים
+yom_kippur/daytime/repetition_occurrences/veattah_qadosh_el_na	prayer:veattah_qadosh_el_na	root	2	אל נא
+yom_kippur/daytime/repetition_alternatives/maaseh_eloheinu_alternate	prayer:maaseh_eloheinu_alternate	stem	0	
+yom_kippur/daytime/repetition_alternatives/uvekhen_adonai_mi_khamokha_alternate	prayer:uvekhen_adonai_mi_khamokha_alternate	stem	5	ובכן מי כמכה באלם יי
+yom_kippur/daytime/repetition_alternatives/uvekhen_tearetz_vetiqdash_alternate	prayer:uvekhen_tearetz_vetiqdash_alternate	stem	6	ובכן אל נערץ בסוד קדושים רבה
+yom_kippur/daytime/repetition_close_occurrences/addir_adiraynu	prayer:amidah/addir_adiraynu	root	0	
+yom_kippur/daytime/repetition_close_occurrences/ani_hashem_elohaykhem	prayer:amidah/ani_hashem_elohaykhem	root	3	אני יי אלהיכם
+yom_kippur/daytime/repetition_close_occurrences/beein_melitz	prayer:amidah/beein_melitz	root	15	באין מליץ ישר מול מגיד פשע תגיד
+yom_kippur/daytime/repetition_close_occurrences/bekhol_on	poem:bekhol_on	root	110	בכל און אוסיף אמץ לגדלך ברוך ברור
+yom_kippur/daytime/repetition_close_occurrences/chakhmei_tam_derekh	poem:chakhmei_tam_derekh	root	99	חכמי תם דרך המאחלים לכון שחר מעוררים
+yom_kippur/daytime/repetition_close_occurrences/el_berov_etzot	poem:el_berov_etzot	root	146	אל ברב עצות תכן את רוח טרם
+yom_kippur/daytime/repetition_close_occurrences/elekha_teluyot	poem:elekha_teluyot	root	127	אליך תלויות עינינו יי אדנינו ברוך במקהלות
+yom_kippur/daytime/repetition_close_occurrences/elekha_veadekha	poem:elekha_veadekha	root	137	אליך ועדיך יבא כל בשר תחת כי
+yom_kippur/daytime/repetition_close_occurrences/elohei_haelohim	poem:elohei_haelohim	root	63	אלהי האלהים ו אדני האדנים מלך על
+yom_kippur/daytime/repetition_close_occurrences/haaddir_bishmei_aliyyot	poem:haaddir_bishmei_aliyyot	root	82	האדיר בשמי עליות הבוחן סרעף וכליות הגד
+yom_kippur/daytime/repetition_close_occurrences/haazurim_beahav	poem:haazurim_beahav	root	111	האזורים באהב אומרים יי אלהינו הבאים בברית
+yom_kippur/daytime/repetition_close_occurrences/hagoyim_efes	poem:hagoyim_efes	root	60	הגוים אפס ותהו נגדך חשובים בחוניך ברורים
+yom_kippur/daytime/repetition_close_occurrences/haimmen_kippei	poem:haimmen_kippei	root	107	האמן כפי שחקים והקציבם התכנם בזרת ועם
+yom_kippur/daytime/repetition_close_occurrences/hatokhen_mitachat	poem:hatokhen_mitachat	root	105	התכן מתחת זרועות עולם השר כל ומנו
+yom_kippur/daytime/repetition_close_occurrences/ki_aduqei_esh	poem:ki_aduqei_esh	root	110	כי אדוקי אש באימה יאפדוך כי בריתי
+yom_kippur/daytime/repetition_close_occurrences/ki_kheshimkha	poem:ki_kheshimkha	root	70	כי כשמך כן תהלתך כתהלתך כן אמרתך
+yom_kippur/daytime/repetition_close_occurrences/ki_maqdishekha	prayer:amidah/ki_maqdishekha	root	8	כי מקדישיך בקדשתך קדשת נאה לקדוש פאר
+yom_kippur/daytime/repetition_close_occurrences/ki_todah_yittenu	poem:ki_todah_yittenu	root	111	כי תודה יתנו לך שבים שופכים לב
+yom_kippur/daytime/repetition_close_occurrences/lael_orekh_din	poem:lael_orekh_din	root	81	ל אל עורך דין ל בוחן לבבות
+yom_kippur/daytime/repetition_close_occurrences/ledor_vador	prayer:amidah/qedushah/ledor_vador	root	21	לדור ודור נגיד גדלך ולנצח נצחים קדשתך
+yom_kippur/daytime/repetition_close_occurrences/lekha_addir_naeh	poem:lekha_addir_naeh	root	112	לך אדיר נאה מכל פה כי תהלתך
+yom_kippur/daytime/repetition_close_occurrences/lo_omer	poem:lo_omer	root	113	לא אמר אמרת ונפל דבר תמיד תהלתך
+yom_kippur/daytime/repetition_close_occurrences/malkhutam_tikkon	poem:malkhutam_tikkon	root	68	מלכותם תכון מלכותך מלך מלכי המלכים שמים
+yom_kippur/daytime/repetition_close_occurrences/meein_kamokha_beammetzakh	poem:meein_kamokha_beammetzakh	root	131	מאין כמוך באמצך שמים ושמי שמים מאין
+yom_kippur/daytime/repetition_close_occurrences/melekh_tar	poem:melekh_tar	root	113	מלך תר כל סתרי גנזים שמך יתפאר
+yom_kippur/daytime/repetition_close_occurrences/mi_addir_afsekha	poem:mi_addir_afsekha	root	66	מי אדיר אפסך מי ברוך בלתך מי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_mid_1	prayer:mi_lo_mid_1	stem	17	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_mid_2	prayer:mi_lo_mid_2	stem	2	ובכן מי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_mid_3	prayer:mi_lo_mid_3	stem	3	ובכן מי לא
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_mid_4	prayer:mi_lo_mid_4	stem	4	ובכן מי לא יראך
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_mid_5	prayer:mi_lo_mid_5	stem	5	ובכן מי לא יראך מלך
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_mid_6	prayer:mi_lo_mid_6	stem	6	ובכן מי לא יראך מלך הגוים
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_1	prayer:mi_lo_yiraakha_1	stem	7	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_2	prayer:mi_lo_yiraakha_2	stem	8	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_3	prayer:mi_lo_yiraakha_3	stem	9	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_4	prayer:mi_lo_yiraakha_4	stem	10	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_5	prayer:mi_lo_yiraakha_5	stem	11	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_6	prayer:mi_lo_yiraakha_6	stem	12	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_7	prayer:mi_lo_yiraakha_7	stem	14	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_8	prayer:mi_lo_yiraakha_8	stem	15	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_lo_yiraakha_9	prayer:mi_lo_yiraakha_9	stem	17	ובכן מי לא יראך מלך הגוים כי
+yom_kippur/daytime/repetition_close_occurrences/mi_yetanneh	poem:mi_yetanneh	root	88	מי יתנה תקף תהלתך מי ישנן שעור
+yom_kippur/daytime/repetition_close_occurrences/od_yizkor_lanu	prayer:amidah/od_yizkor_lanu	root	20	עוד יזכר לנו אהבת איתן אדוננו ובבן
+yom_kippur/daytime/repetition_close_occurrences/qedushah_echad_hu	prayer:amidah/qedushah/echad_hu_eloheinu	root	0	
+yom_kippur/daytime/repetition_close_occurrences/qedushah_kakatuv	prayer:qedushah_kakatuv	stem	9	ככתוב על יד נביאך וקרא זה אל
+yom_kippur/daytime/repetition_close_occurrences/qedushah_qadosh	prayer:amidah/qedushah/qadosh	root	9	קדוש קדוש קדוש יי צבאות מלא כל
+yom_kippur/daytime/repetition_close_occurrences/repetition_barukh	prayer:yotzer_or/barukh_kevod/quoted_ezekiel_3_12/verse/12/b	home1.0	4	ברוך כבוד יי ממקומו
+yom_kippur/daytime/repetition_close_occurrences/repetition_shema_first	prayer:shema/shacharit_yom_kippur_repetition/torah_procession	home1.0+place	6	שמע ישראל יי אלהינו יי אחד
+yom_kippur/daytime/repetition_close_occurrences/repetition_shema_last	prayer:shema/shacharit_yom_kippur_repetition/torah_procession_2	home0.75+place	7	ובכן שמע ישראל יי אלהינו יי אחד
+yom_kippur/daytime/repetition_close_occurrences/repetition_yimlokh_reprise	prayer:amidah/qedushah/yimlokh	home0.67	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/repetition_close_occurrences/reprise_qadosh_attah	prayer:qadosh_attah	stem	9	ויגבה יי צבאות במשפט וה אל הקדוש
+yom_kippur/daytime/repetition_close_occurrences/reprise_uvekhen_tzaddiqim	prayer:uvekhen_tzaddiqim	stem	3	ועולתה תקפץ פיה
+yom_kippur/daytime/repetition_close_occurrences/reprise_vetimlokh	prayer:amidah/shacharit_yom_kippur_repetition/qedushah/yimlokh	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/repetition_close_occurrences/tamid_titlonen	poem:tamid_titlonen	root	130	תמיד תתלונן בידך כל נפש שגגות וזדונות
+yom_kippur/daytime/repetition_close_occurrences/tisgav_levaddekha	prayer:amidah/tisgav_levaddekha	root	23	תשגב לבדך ותמלוך על כל ביחוד ככתוב
+yom_kippur/daytime/repetition_close_occurrences/umah_yaatzar	poem:umah_yaatzar	root	340	ומה יעצר כח ילוד אשה נוצר מטפה
+yom_kippur/daytime/repetition_close_occurrences/umikol_yamim	poem:umikol_yamim	root	545	ומכל ימים יום זה קדשת ועל כל
+yom_kippur/daytime/repetition_close_occurrences/uvedivrei	prayer:amidah/qedushah/uvedivrei	root	4	ובדברי קדשך כתוב לאמר
+yom_kippur/daytime/repetition_close_occurrences/uvekhen_lekha_hakol_yakhtiru	prayer:uvekhen_lekha_hakol_yakhtiru	root	4	ובכן לך הכל יכתירו
+yom_kippur/daytime/repetition_close_occurrences/uvekhen_lekha_taaleh_qedushah	prayer:uvekhen_lekha_taaleh_qedushah	root	10	ובכן לך תעלה קדשה כי אתה אלהינו
+yom_kippur/daytime/repetition_close_occurrences/uvekhen_yitqaddesh	prayer:amidah/uvekhen_yitqaddesh	root	24	ובכן יתקדש שמך יי אלהינו על ישראל
+yom_kippur/daytime/repetition_close_occurrences/uvekhol_toqef	poem:uvekhol_toqef	root	99	ובכל תקף יאמן עז הלולך שלות שודדים
+yom_kippur/daytime/repetition_close_occurrences/veaz_elim	poem:veaz_elim	root	47	ואז אלים יאדירוך ברקים יברכוך גדודים יגדלוך
+yom_kippur/daytime/repetition_close_occurrences/veein_zulatekha	poem:veein_zulatekha	root	185	ואין זולתך בתחתונים ואין בלתך אלהי האלהים
+yom_kippur/daytime/repetition_close_occurrences/veshimkha_meromam	poem:veshimkha_meromam	root	94	ושמך מרומם על כל ברכה ותהלה על
+yom_kippur/daytime/repetition_close_occurrences/yaatah_tehillah	poem:yaatah_tehillah	root	113	יאתה תהלה ועז לבקדש נאדר ומי שקול
+yom_kippur/daytime/repetition_close_occurrences/yiraakha_adon	poem:yiraakha_adon	root	109	יראך אדון פעל למענך פעלת בכח מעשיך
+yom_kippur/daytime/repetition_close_printings/reprise_attah_vechartanu	prayer:amidah/shacharit_yom_kippur_repetition/attah_vechartanu_mikol	home0.86+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/repetition_close_printings/reprise_qadosh_attah	prayer:qadosh_attah/shacharit_yom_kippur_repetition	stem+place	13	קדוש אתה ונורא שמך ואין אלה מבלעדיך
+yom_kippur/daytime/repetition_close_printings/reprise_uvekhen_kavod	prayer:amidah/shacharit_yom_kippur_repetition/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/repetition_close_printings/reprise_uvekhen_pachdekha	prayer:amidah/shacharit_yom_kippur_repetition/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/repetition_close_printings/reprise_uvekhen_tzaddiqim	prayer:amidah/shacharit_yom_kippur_repetition/uvekhen_tzaddiqim	home0.61+place	20	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/repetition_close_printings/reprise_vattitten_lanu	prayer:vattitten_lanu	stem	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/repetition_close_printings/reprise_vetimlokh	prayer:amidah/vetimlokh_attah_hashem/vetimlokh	home0.93	17	ותמלך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/repetition_close_printings/reprise_yaaleh_veyavo	prayer:amidah/rosh_hashanah/yaaleh_veyavo	home0.82	69	אלהינו ו אלהי אבותינו יעלה ויבא ויגיע
+yom_kippur/daytime/repetition_close_printings/silent_attah_vechartanu_initial	prayer:amidah/shacharit_yom_kippur/attah_vechartanu_mikol	home0.86+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/repetition_close_printings/silent_qadosh_attah_initial	prayer:qadosh_attah_initial	stem	13	קדוש אתה ונורא שמך ואין אלוה מבלעדיך
+yom_kippur/daytime/repetition_close_printings/silent_uvekhen_kavod_initial	prayer:amidah/shacharit_yom_kippur/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/repetition_close_printings/silent_uvekhen_pachdekha_initial	prayer:amidah/shacharit_yom_kippur/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/repetition_close_printings/silent_uvekhen_tzaddiqim_initial	prayer:amidah/shacharit_yom_kippur/uvekhen_tzaddiqim	home0.87+place	23	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/repetition_close_printings/silent_vattitten_lanu_initial	prayer:vattitten_lanu_initial	stem	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/repetition_close_printings/silent_vetimlokh_initial	prayer:amidah/shacharit_yom_kippur/vetimlokh_attah_hashem/vetimlokh	home0.67+place	18	ותמלוך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/repetition_close_printings/silent_yaaleh_veyavo_initial	prayer:amidah/shacharit_yom_kippur/rosh_hashanah/yaaleh_veyavo	home0.67+place	70	אלהינו ו אלהי אבותינו יעלה ויבא ויגיע
+yom_kippur/daytime/repetition_close_frames/barukh	prayer:barukh	stem	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_mid_1	prayer:mi_lo_mid_1/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_mid_2	prayer:mi_lo_mid_2/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_mid_3	prayer:mi_lo_mid_3/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_mid_4	prayer:mi_lo_mid_4/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_mid_5	prayer:mi_lo_mid_5/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_mid_6	prayer:mi_lo_mid_6/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_1	prayer:mi_lo_yiraakha_1/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_2	prayer:mi_lo_yiraakha_2/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_3	prayer:mi_lo_yiraakha_3/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_4	prayer:mi_lo_yiraakha_4/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_5	prayer:mi_lo_yiraakha_5/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_6	prayer:mi_lo_yiraakha_6/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_7	prayer:mi_lo_yiraakha_7/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_8	prayer:mi_lo_yiraakha_8/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/mi_lo_yiraakha_9	prayer:mi_lo_yiraakha_9/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/qedushah_kakatuv	prayer:qedushah_kakatuv/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/repetition_close_frames/shema_first	prayer:shema_first	stem	0	
+yom_kippur/daytime/repetition_close_frames/shema_last	prayer:shema_last	stem	0	
+yom_kippur/daytime/repetition_close_frames/yimlokh	prayer:yimlokh/shacharit_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/selichot_occurrences/al_tavo_212	prayer:al_tavo	stem	39	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_214	prayer:al_tavo/shacharit_yom_kippur_selichot	stem+place	34	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_216	prayer:al_tavo/shacharit_yom_kippur_selichot_2	stem+place	24	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_218a	prayer:al_tavo/shacharit_yom_kippur_selichot_3	stem+place	18	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_218b	prayer:al_tavo/shacharit_yom_kippur_selichot_4	stem+place	34	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_220	prayer:al_tavo/shacharit_yom_kippur_selichot_5	stem+place	40	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_224	prayer:al_tavo/shacharit_yom_kippur_selichot_6	stem+place	49	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_s228	prayer:al_tavo/shacharit_yom_kippur_selichot_7	stem+place	50	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_s230	prayer:al_tavo/shacharit_yom_kippur_selichot_8	stem+place	37	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_s232	prayer:al_tavo/shacharit_yom_kippur_selichot_9	stem+place	46	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_s236	prayer:al_tavo/shacharit_yom_kippur_selichot_10	stem+place	16	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/al_tavo_s238	prayer:al_tavo/shacharit_yom_kippur_selichot_11	stem+place	47	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/selichot_occurrences/aseh_immanu_opening	prayer:aseh_immanu_opening	stem	0	
+yom_kippur/daytime/selichot_occurrences/el_erekh_appayim_attah	poem:el_erekh_appayim_attah/shacharit_yom_kippur_selichot	home0.65+place	68	אל ארך אפים אתה ובעל הרחמים נקראת
+yom_kippur/daytime/selichot_occurrences/eloheinu_al_taazvenu	prayer:eloheinu_al_taazvenu	stem	43	אלהינו ו אלהי אבותינו אל תעזבנו ואל
+yom_kippur/daytime/selichot_occurrences/eshpokh_sichi_lefanekha_tzuri	poem:eshpokh_sichi_lefanekha_tzuri/shacharit_yom_kippur_selichot	stem+place	362	א שפך שיחי לפניך צורי ב לב
+yom_kippur/daytime/selichot_occurrences/hinneh_mah_tov_s242	prayer:hinneh_mah_tov	stem	16	הנה מה טוב ומה נעים שבת אחים
+yom_kippur/daytime/selichot_occurrences/if_avonot	prayer:if_avonot	stem	45	שמעה תפלתנו יי ושועתנו האזינה אל דמעתנו
+yom_kippur/daytime/selichot_occurrences/ki_attah_tov_printing_206	prayer:ki_attah_tov_printing	stem	0	
+yom_kippur/daytime/selichot_occurrences/ki_attah_tov_printing_212	prayer:veattah_qadosh/ki_attah	home1.0	9	כי אתה אדני טוב וסלח ורב חסד
+yom_kippur/daytime/selichot_occurrences/ladonai_hayeshuah_s242	prayer:ladonai_hayeshuah	stem	57	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/selichot_occurrences/layy_hayeshuah	prayer:layy_hayeshuah	stem	39	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/selichot_occurrences/mechal_veselach	prayer:mechal_veselach	stem	107	אלהינו ו אלהי אבותינו מחל וסלח לעונותינו
+yom_kippur/daytime/selichot_occurrences/omnam_elohei_olam	poem:omnam_elohei_olam/shacharit_yom_kippur_selichot	stem+place	167	א מנם אלהי עולם ב גדנו במצותיך
+yom_kippur/daytime/selichot_occurrences/sarei_qodesh_hayom	poem:sarei_qodesh_hayom/shacharit_yom_kippur_selichot	stem+place	210	שרי קדש היום איש ברעהו נתאחד שבת
+yom_kippur/daytime/selichot_occurrences/scriptural_petitions_frankfurt	prayer:scriptural_petitions_frankfurt	stem	130	קבץ נדחנו כמו שכתוב אם יהיה נדחך
+yom_kippur/daytime/selichot_occurrences/scriptural_petitions_ordinary	prayer:scriptural_petitions_ordinary	stem	92	רחם עלינו ואל תשחיתנו כמו שכתוב השב
+yom_kippur/daytime/selichot_occurrences/scriptural_supplications_after_shofet	prayer:scriptural_supplications_after_shofet	stem	51	ואתה קדוש יושב תהלות ישראל אתה יי
+yom_kippur/daytime/selichot_occurrences/selach_lanu_avinu_opening	prayer:selach_lanu_avinu_opening	stem	13	סלח לנו אבינו כי ברב אולתנו שגינו
+yom_kippur/daytime/selichot_occurrences/selach_lanu_printing_206	prayer:selach_lanu_printing	stem	10	סלח לנו אבינו כי חטאנו מחל לנו
+yom_kippur/daytime/selichot_occurrences/selach_lanu_printing_212	prayer:selach_lanu_printing/shacharit_yom_kippur_selichot	stem+place	10	סלח לנו אבינו כי חטאנו מחל לנו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_adonai_elohai_rabbat_tzeraruni	prayer:selichot_invocation_adonai_elohai_rabbat_tzeraruni	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_af_bemathah_din	prayer:selichot_invocation_af_bemathah_din	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_al_na_teyasser	prayer:selichot_invocation_al_na_teyasser	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_emunim_benei_maaminim	prayer:selichot_invocation_emunim_benei_maaminim	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_mefalleti_eli_tzuri	prayer:selichot_invocation_mefalleti_eli_tzuri	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s208_b2	prayer:selichot_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s212_b5	prayer:selichot_invocation/shacharit_yom_kippur_selichot	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s214_b9	prayer:selichot_invocation/shacharit_yom_kippur_selichot_2	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s216_b11	prayer:selichot_invocation/shacharit_yom_kippur_selichot_3	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s218_b5	prayer:selichot_invocation/shacharit_yom_kippur_selichot_4	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s220_b2	prayer:selichot_invocation/shacharit_yom_kippur_selichot_5	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_s222_b3	prayer:selichot_invocation/shacharit_yom_kippur_selichot_6	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/selichot_invocation_tigrat_yad_esof	prayer:selichot_invocation_tigrat_yad_esof	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/selichot_occurrences/shofet_kol_haaretz	poem:shofet_kol_haaretz/shacharit_yom_kippur_selichot	stem+place	100	ש פט כל הארץ ואותה במשפט יעמיד
+yom_kippur/daytime/selichot_occurrences/taaleh_tefillatenu_limon_shamekha	poem:taaleh_tefillatenu_limon_shamekha/shacharit_yom_kippur_selichot	stem+place	146	ת עלה תפלתנו למעון שמיך ש ומע
+yom_kippur/daytime/selichot_occurrences/tigrat_yad_esof	poem:tigrat_yad_esof/shacharit_yom_kippur_selichot	stem+place	282	ת גרת יד אסוף וכעס הפר ת
+yom_kippur/daytime/selichot_occurrences/tov_adonai_lakol	prayer:tov_adonai_lakol	stem	52	טוב יי לכל ורחמיו על כל מעשיו
+yom_kippur/daytime/selichot_occurrences/vayaavor_printing_206	prayer:vayaavor_printing	stem	19	ויעבר יי על פניו ויקרא יהוה יהוה
+yom_kippur/daytime/selichot_occurrences/vayaavor_printing_212	prayer:shelosh_esreh_middot/torah_opening/quotations	home0.62	27	ויעבר יהוה על פניו ויקרא יהוה יהוה
+yom_kippur/daytime/selichot_occurrences/zekhor_berit_avraham	poem:zekhor_berit_avraham/shacharit_yom_kippur_selichot/stanza_1	home1.0+place	12	זכר ברית אברהם ועקדת יצחק והשב שבות
+yom_kippur/daytime/selichot_printings/amareinu_haazinah	prayer:amareinu_haazinah/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/el_erekh_appayim_attah	prayer:el_erekh_appayim_attah	stem	0	
+yom_kippur/daytime/selichot_printings/el_melekh_yoshev	prayer:el_melekh_yoshev/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/eshpokh_sichi_lefanekha_tzuri	poem:eshpokh_sichi_lefanekha_tzuri/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_adonai_elohai_rabbat_tzeraruni	prayer:invocation_adonai_elohai_rabbat_tzeraruni	stem	0	
+yom_kippur/daytime/selichot_printings/invocation_af_bemathah_din	prayer:invocation_af_bemathah_din	stem	0	
+yom_kippur/daytime/selichot_printings/invocation_al_na_teyasser	prayer:invocation_al_na_teyasser	stem	0	
+yom_kippur/daytime/selichot_printings/invocation_emunim_benei_maaminim	prayer:invocation_emunim_benei_maaminim	stem	0	
+yom_kippur/daytime/selichot_printings/invocation_mefalleti_eli_tzuri	prayer:invocation_mefalleti_eli_tzuri	stem	0	
+yom_kippur/daytime/selichot_printings/invocation_s208_b2	prayer:invocation	stem	0	
+yom_kippur/daytime/selichot_printings/invocation_s212_b5	prayer:invocation/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_s214_b9	prayer:invocation/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_s216_b11	prayer:invocation/shacharit_yom_kippur_selichot_3	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_s218_b5	prayer:invocation/shacharit_yom_kippur_selichot_4	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_s220_b2	prayer:invocation/shacharit_yom_kippur_selichot_5	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_s222_b3	prayer:invocation/shacharit_yom_kippur_selichot_6	stem+place	0	
+yom_kippur/daytime/selichot_printings/invocation_tigrat_yad_esof	prayer:invocation_tigrat_yad_esof	stem	0	
+yom_kippur/daytime/selichot_printings/mechal_veselach	prayer:mechal_veselach/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/omnam_elohei_olam	poem:omnam_elohei_olam/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/sarei_qodesh_hayom	poem:sarei_qodesh_hayom/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/selach_lanu_avinu_opening	prayer:selach_lanu_avinu_opening/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/shofet_kol_haaretz	poem:shofet_kol_haaretz/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/taaleh_tefillatenu_limon_shamekha	poem:taaleh_tefillatenu_limon_shamekha/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/tigrat_yad_esof	poem:tigrat_yad_esof/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/vayaavor_206	prayer:vayaavor/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/vayaavor_212	prayer:vayaavor/shacharit_yom_kippur_selichot_2	stem+place	0	
+yom_kippur/daytime/selichot_printings/zekhor_berit_avraham	prayer:zekhor_berit_avraham	stem	0	
+yom_kippur/daytime/selichot_printings/zekhor_lanu_berit_avot	prayer:zekhor_lanu_berit_avot/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_printings/zekhor_lanu_berit_rishonim	prayer:zekhor_lanu_berit_rishonim/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_212	prayer:al_tavo/shacharit_yom_kippur_selichot_12	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_214	prayer:al_tavo/shacharit_yom_kippur_selichot_13	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_216	prayer:al_tavo/shacharit_yom_kippur_selichot_14	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_218a	prayer:al_tavo/shacharit_yom_kippur_selichot_15	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_218b	prayer:al_tavo/shacharit_yom_kippur_selichot_16	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_220	prayer:al_tavo/shacharit_yom_kippur_selichot_17	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_224	prayer:al_tavo/shacharit_yom_kippur_selichot_18	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_s228	prayer:al_tavo/shacharit_yom_kippur_selichot_19	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_s230	prayer:al_tavo/shacharit_yom_kippur_selichot_20	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_s232	prayer:al_tavo/shacharit_yom_kippur_selichot_21	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_s236	prayer:al_tavo/shacharit_yom_kippur_selichot_22	stem+place	0	
+yom_kippur/daytime/selichot_frames/al_tavo_s238	prayer:al_tavo/shacharit_yom_kippur_selichot_23	stem+place	0	
+yom_kippur/daytime/selichot_frames/aseh_immanu_opening	prayer:aseh_immanu_opening/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/eloheinu_al_taazvenu	prayer:eloheinu_al_taazvenu/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/hinneh_mah_tov_s242	prayer:hinneh_mah_tov/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/if_avonot	prayer:if_avonot/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/ki_attah_tov_206	prayer:ki_attah_tov	stem	0	
+yom_kippur/daytime/selichot_frames/ki_attah_tov_212	prayer:ki_attah_tov/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/ladonai_hayeshuah_s242	prayer:ladonai_hayeshuah/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/layy_hayeshuah	prayer:layy_hayeshuah/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/scriptural_petitions_frankfurt	prayer:scriptural_petitions_frankfurt/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/scriptural_petitions_ordinary	prayer:scriptural_petitions_ordinary/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/scriptural_supplications_after_shofet	prayer:scriptural_supplications_after_shofet/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/selach_lanu_206	prayer:selach_lanu	stem	0	
+yom_kippur/daytime/selichot_frames/selach_lanu_212	prayer:selach_lanu/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/selichot_frames/tov_adonai_lakol	prayer:tov_adonai_lakol/shacharit_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/close_torah_occurrences/ahallelkha_beqol_ram	poem:ahallelkha_beqol_ram/shacharit_yom_kippur	stem+place	195	א הללך בקול רם מגן אברהם מי
+yom_kippur/daytime/close_torah_occurrences/ahallelkha_micah_coda	prayer:ahallelkha_micah_coda	stem	58	ככתוב על יד נביאך מי אל כמוך
+yom_kippur/daytime/close_torah_occurrences/amarti_laposheim	poem:amarti_laposheim	stem	64	א מרתי לפושעים א כלה פשעים שובה
+yom_kippur/daytime/close_torah_occurrences/avinu_malkenu_shacharit	prayer:avinu_malkenu/shacharit_yom_kippur	home0.67+place	255	אבינו מלכנו חטאנו לפניך אבינו מלכנו אין
+yom_kippur/daytime/close_torah_occurrences/confession_al_chet_continuous	prayer:al_chet/shacharit_yom_kippur	home0.61+place	473	על חטא שחטאנו לפניך באנס וברצון ועל
+yom_kippur/daytime/close_torah_occurrences/confession_al_chet_introduction	prayer:al_chet_introduction	stem	0	
+yom_kippur/daytime/close_torah_occurrences/confession_al_tira	prayer:al_tira	stem	7	אל תירא יעקב שובו שובבים שובה ישראל
+yom_kippur/daytime/close_torah_occurrences/confession_anu_azzei_fanim	prayer:anu_azzei_fanim	stem	27	אנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/close_torah_occurrences/confession_ashamnu	prayer:ashamnu/shacharit_yom_kippur	home1.0+place	28	אשמנו בגדנו גזלנו דברנו דפי העוינו והרשענו
+yom_kippur/daytime/close_torah_occurrences/confession_hashivenu	prayer:hashivenu	stem	53	אלהינו ו אלהי אבותינו כי אתה רוצה
+yom_kippur/daytime/close_torah_occurrences/confession_hazedonot	prayer:hazedonot	stem	0	
+yom_kippur/daytime/close_torah_occurrences/confession_hinneh	prayer:hinneh	stem	7	הנה לא ינום ולא יישן שומר ישראל
+yom_kippur/daytime/close_torah_occurrences/confession_hirshanu	prayer:hirshanu	stem	0	
+yom_kippur/daytime/close_torah_occurrences/confession_invocation_al_tira	prayer:invocation_al_tira	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/close_torah_occurrences/confession_invocation_amarti	prayer:invocation_amarti	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/close_torah_occurrences/confession_invocation_tavo	prayer:invocation_tavo	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/close_torah_occurrences/confession_ki_anu	prayer:ki_anu	stem	49	כי אנו עמך ואתה אלהינו אנו בניך
+yom_kippur/daytime/close_torah_occurrences/confession_levaddekha	prayer:levaddekha	stem	6	לבדך נקראת חנון ורחום מרבה סליחה
+yom_kippur/daytime/close_torah_occurrences/confession_mah_anu	prayer:mah_anu	stem	0	
+yom_kippur/daytime/close_torah_occurrences/confession_mah_nomar	prayer:mah_nomar	stem	40	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/close_torah_occurrences/confession_opening	prayer:opening	stem	0	
+yom_kippur/daytime/close_torah_occurrences/confession_sarnu	prayer:sarnu/shacharit_yom_kippur	stem+place	0	
+yom_kippur/daytime/close_torah_occurrences/confession_shimkha	prayer:shimkha	stem	20	שמך מעולם עובר על פשע שועתנו האזין
+yom_kippur/daytime/close_torah_occurrences/confession_tavo	prayer:tavo_lefanekha_tefillatenu/shacharit_yom_kippur	home0.88+place	26	תבא לפניך תפלתנו ואל תתעלם מתחנתנו שאין
+yom_kippur/daytime/close_torah_occurrences/confession_umeahavatkha	prayer:umeahavatkha	stem	32	ומאהבתך יי אלהינו שאהבת את ישראל עמך
+yom_kippur/daytime/close_torah_occurrences/confession_vattah_rachum	prayer:vattah_rachum	stem	13	ואתה רחום מקבל שבים ועל התשובה מראש
+yom_kippur/daytime/close_torah_occurrences/confession_vedavid	prayer:vedavid	stem	37	ודוד עבדך אמר לפניך נקנו יי אלהינו
+yom_kippur/daytime/close_torah_occurrences/duchaning_addir_bamarom	prayer:duchaning_addir_bamarom	stem	0	
+yom_kippur/daytime/close_torah_occurrences/duchaning_congregation_amen	prayer:duchaning_congregation_amen	stem	1	אמן
+yom_kippur/daytime/close_torah_occurrences/duchaning_dream_prayer	prayer:duchaning_dream_prayer	stem	0	
+yom_kippur/daytime/close_torah_occurrences/duchaning_priests_departure	prayer:duchaning_priests_departure	stem	0	
+yom_kippur/daytime/close_torah_occurrences/duchaning_yehi_ratzon	prayer:duchaning_yehi_ratzon	stem	155	יהי רצון מלפניך יי אלהי ו אלהי
+yom_kippur/daytime/close_torah_occurrences/haftarah_al_hatorah	prayer:haftarah_al_hatorah	stem	0	
+yom_kippur/daytime/close_torah_occurrences/haftarah_before_blessing	prayer:haftarah_before_blessing	stem	0	
+yom_kippur/daytime/close_torah_occurrences/haftarah_neeman	prayer:haftarah_neeman	stem	0	
+yom_kippur/daytime/close_torah_occurrences/haftarah_rachem	prayer:haftarah_rachem	stem	0	
+yom_kippur/daytime/close_torah_occurrences/haftarah_sammechenu	prayer:haftarah_sammechenu	stem	0	
+yom_kippur/daytime/close_torah_occurrences/haftarah_tzur	prayer:haftarah_tzur	stem	0	
+yom_kippur/daytime/close_torah_occurrences/hayom_teamtzeinu_closing	prayer:hayom_teamtseinu	home0.68	106	היום תאמצנו אמן היום תברכנו אמן היום
+yom_kippur/daytime/close_torah_occurrences/priestly_blessing_responses	prayer:priestly_blessing_responses	stem	157	יברכך יברכך יי מציון עשה שמים וארץ
+yom_kippur/daytime/close_torah_occurrences/priestly_numbers_6_24_printing_286	prayer:priestly_numbers_6_24_printing	stem	3	יברכך יי וישמרך
+yom_kippur/daytime/close_torah_occurrences/priestly_numbers_6_25_printing_286	prayer:tefillat_haderekh/kohanim/numbers_6_25	home1.0	5	יאר יי פניו אליך ויחנך
+yom_kippur/daytime/close_torah_occurrences/priestly_numbers_6_26_printing_286	prayer:tefillat_haderekh/kohanim/numbers_6_26	home1.0	7	ישא יי פניו אליך וישם לך שלום
+yom_kippur/daytime/close_torah_occurrences/priests_blessing_formula	prayer:priests_blessing_formula	stem	0	
+yom_kippur/daytime/close_torah_occurrences/repetition_besefer_closing	prayer:besefer_closing	stem	17	בספר חיים ברכה ושלום ופרנסה טובה נזכר
+yom_kippur/daytime/close_torah_occurrences/repetition_birkat_kohanim_intro_closing	prayer:birkat_kohanim_intro_closing	stem	21	אלהינו ו אלהי אבותינו ברכנו בברכה המשלשת
+yom_kippur/daytime/close_torah_occurrences/repetition_hatov_shimkha_closing	prayer:amidah/shabbat_arvit/hatov_shimkha	home1.0	21	וכל החיים יודוך סלה ויהללו את שמך
+yom_kippur/daytime/close_torah_occurrences/repetition_mechal_closing	prayer:mechal_closing	stem	124	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/close_torah_occurrences/repetition_modim_closing	prayer:amidah/musaf_rosh_chodesh/modim	home0.91	59	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/close_torah_occurrences/repetition_modim_derabbanan	prayer:modim_derabbanan	stem	0	
+yom_kippur/daytime/close_torah_occurrences/repetition_oseh_hashalom_early	prayer:oseh_hashalom_early	stem	0	
+yom_kippur/daytime/close_torah_occurrences/repetition_oseh_hashalom_late	prayer:amidah/shacharit_yom_kippur_repetition/oseh_hashalom	home1.0+place	5	ברוך אתה יי עושה השלום
+yom_kippur/daytime/close_torah_occurrences/repetition_retzeh_closing	prayer:amidah/shacharit_yom_kippur_repetition/avodah/retzeh	home0.87+place	23	רצה יי אלהינו בעמך ישראל ובתפלתם והשב
+yom_kippur/daytime/close_torah_occurrences/repetition_sheotekha_closing	prayer:sheotekha_closing	stem	0	
+yom_kippur/daytime/close_torah_occurrences/repetition_sim_shalom_closing	prayer:amidah/shacharit_yom_kippur_repetition/shalom/sim_shalom	home0.93+place	45	שים שלום טובה וברכה חן וחסד ורחמים
+yom_kippur/daytime/close_torah_occurrences/repetition_ukhetov_closing	prayer:ukhetov_closing	stem	6	וכתוב לחיים טובים כל בני בריתך
+yom_kippur/daytime/close_torah_occurrences/repetition_veal_kullam_closing	prayer:amidah/shacharit_yom_kippur_repetition/hodaah/veal_kullam	home0.67+place	9	ועל כלם יתברך ויתרומם שמך מלכנו תמיד
+yom_kippur/daytime/close_torah_occurrences/repetition_veneemar_closing	prayer:veneemar_closing	stem	26	ונאמר לחיים טובים תכתבנו אלהים חיים כתבנו
+yom_kippur/daytime/close_torah_occurrences/repetition_vetearav_closing	prayer:vetearev_lefanekha_atiratenu	home0.74	28	ותערב עליך עתירתנו כעולה וכקרבן אנא רחום
+yom_kippur/daytime/close_torah_occurrences/repetition_vetechezeinah_closing	prayer:amidah/shacharit_yom_kippur_repetition/avodah/vetechezena	home1.0+place	11	ותחזינה עינינו בשובך לציון ברחמים ברוך אתה
+yom_kippur/daytime/close_torah_occurrences/shacharit_kaddish_preface	prayer:kaddish_preface	stem	0	
+yom_kippur/daytime/close_torah_occurrences/shacharit_kaddish_shalem	prayer:kaddish_shalem	stem	106	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/close_torah_occurrences/torah_al_hakol	prayer:al_hakol/shacharit_yom_kippur	home0.79+place	104	על הכל יתגדל ויתקדש וישתבח ויתפאר ויתרומם
+yom_kippur/daytime/close_torah_occurrences/torah_asher_bachar	prayer:qeriat_hatorah/asher_bachar	home1.0	20	ברוך אתה יי אלהינו מלך העולם אשר
+yom_kippur/daytime/close_torah_occurrences/torah_asher_natan	prayer:asher_natan	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_ashrei	prayer:ashrei/shacharit_yom_kippur	stem+place	175	אשרי יושבי ביתך עוד יהללוך סלה אשרי
+yom_kippur/daytime/close_torah_occurrences/torah_av_harachamim_heitivah	prayer:av_harachamim_heitivah	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_av_harachamim_hu_yerachem	prayer:av_harachamim_hu_yerachem	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_barekhu_call	prayer:barekhu_call	stem	4	ברכו את יי המברך
+yom_kippur/daytime/close_torah_occurrences/torah_barekhu_response	prayer:barekhu_response	stem	5	ברוך יי המברך לעולם ועד
+yom_kippur/daytime/close_torah_occurrences/torah_barukh_shenatan	prayer:vetiggaleh_veteraeh_malkhuto/barukh	home1.0	6	ברוך שנתן תורה לעמו ישראל בקדשתו
+yom_kippur/daytime/close_torah_occurrences/torah_berikh_shemeh	prayer:berikh_shemeh/shacharit_yom_kippur	stem+place	0	
+yom_kippur/daytime/close_torah_occurrences/torah_echad	prayer:echad	stem	7	אחד אלהינו גדול אדוננו קדוש ונורא שמו
+yom_kippur/daytime/close_torah_occurrences/torah_ein_kamokha	prayer:ein_kamokha/shacharit_yom_kippur	stem+place	0	
+yom_kippur/daytime/close_torah_occurrences/torah_gaddelu	prayer:gaddelu	stem	7	גדלו ל יי אתי ונרוממה שמו יחדו
+yom_kippur/daytime/close_torah_occurrences/torah_hanoten_teshuah	prayer:hanoten_teshuah/shacharit_yom_kippur	stem+place	0	
+yom_kippur/daytime/close_torah_occurrences/torah_isaiah_57_14_21	poem:isaiah_57_14_21	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_isaiah_58	prayer:isaiah_58	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_lekha_haggedullah	prayer:lekha_adonai_hatzedaqah	home1.0	35	לך יי הגדלה והגבורה והתפארת והנצח וההוד
+yom_kippur/daytime/close_torah_occurrences/torah_leviticus_16	poem:leviticus_16	stem	12	כי ביום הזה יכפר עליכם לטהר אתכם
+yom_kippur/daytime/close_torah_occurrences/torah_mi_sheberakh_community	prayer:mi_sheberakh_community	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_numbers_29_7_11	prayer:numbers_29_7_11	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_psalm_24	prayer:psalm_24	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_psalm_29	prayer:psalm_29	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_return_preface	prayer:yehalelu_et_shem/shacharit_yom_kippur	home0.81+place	24	יהללו את שם יהוה כי נשגב שמו
+yom_kippur/daytime/close_torah_occurrences/torah_return_psalm_148_13_printing_322	prayer:return_psalm_148_13_printing	stem	12	יהללו את שם יהוה כי נשגב שמו
+yom_kippur/daytime/close_torah_occurrences/torah_ribbono_malle	prayer:ribbono_malle	stem	93	רבון העולם מלא משאלותינו לטובה והפק רצוננו
+yom_kippur/daytime/close_torah_occurrences/torah_shema	prayer:shema/shacharit_yom_kippur/torah_procession	home1.0+place	6	שמע ישראל יי אלהינו יי אחד
+yom_kippur/daytime/close_torah_occurrences/torah_thirteen_attributes	prayer:shelosh_esreh_middot/shacharit_yom_kippur/torah_opening/quotations	home1.0+place	18	יהוה יהוה אל רחום וחנון ארך אפים
+yom_kippur/daytime/close_torah_occurrences/torah_uvenuchoh	prayer:uvenuchoh	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_vaani_tefillati	prayer:ribbono_shel_olam/malle_mishalot/vaani	home1.0	12	ואני תפלתי לך יי עת רצון אלהים
+yom_kippur/daytime/close_torah_occurrences/torah_vayaazor	prayer:vayaazor/shacharit_yom_kippur	home0.72+place	70	ויעזור ויגן ויושיע לכל החוסים בו ונאמר
+yom_kippur/daytime/close_torah_occurrences/torah_vayehi_binsoa	poem:vayehi_binsoa	stem	20	ויהי בנסע הארן ויאמר משה קומה יי
+yom_kippur/daytime/close_torah_occurrences/torah_veattem_haddeveqim	prayer:veyitten_lekha_haelohim/deuteronomy_4_4	home1.0	8	ואתם הדבקים ב יי אלהיכם חיים כלכם
+yom_kippur/daytime/close_torah_occurrences/torah_vezot_hatorah	prayer:vezot_hatorah/shacharit_yom_kippur	stem+place	0	
+yom_kippur/daytime/close_torah_occurrences/torah_yequm_congregation	prayer:yequm_congregation	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_yequm_scholars	prayer:yequm_scholars	stem	0	
+yom_kippur/daytime/close_torah_occurrences/torah_yihyu_leratzon	prayer:ribbono_shel_olam/malle_mishalot/quotations/yihyu/15	home1.0	10	יהיו לרצון אמרי פי והגיון לבי לפניך
+yom_kippur/daytime/close_torah_occurrences/yom_asher_ashamenu	poem:yom_asher_ashamenu/shacharit_yom_kippur	stem+place	395	יום א שר אשמנו יצלל ויסגר היום
+yom_kippur/daytime/musaf/opening/documentary_printings/al_chet_frankfurt_refrain	prayer:al_chet_frankfurt_refrain	stem	0	
+yom_kippur/daytime/musaf/opening/occurrences/eilei_marom	poem:eilei_marom/musaf_yom_kippur	stem+place	258	זה אל זה שואלים איה אל אלים
+yom_kippur/daytime/musaf/opening/occurrences/ein_arokh_elekha	poem:ein_arokh_elekha/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/opening/occurrences/essa_dei_lemerachoq	poem:essa_dei_lemerachoq/musaf_yom_kippur	stem+place	252	נחשב כצג באיתון דחות בפלולי עקלתון ונקדישך
+yom_kippur/daytime/musaf/opening/occurrences/mi_yaarokh_elekha	poem:mi_yaarokh_elekha/musaf_yom_kippur	stem+place	620	מי יערוך אליך מענה לספר גבורות רחמיך
+yom_kippur/daytime/musaf/opening/occurrences/musaf_addir_adiraynu_first	prayer:amidah/qedushah/addir_adirenu	home1.0	22	אדיר אדירנו יי אדנינו מה אדיר שמך
+yom_kippur/daytime/musaf/opening/occurrences/musaf_asher_eimatekha	poem:asher_eimatekha	stem	261	ובכן לנורא עליהם באימה יעריצו אשר אימתך
+yom_kippur/daytime/musaf/opening/occurrences/musaf_before_half_kaddish_verses	prayer:before_half_kaddish_verses	stem	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/musaf/opening/occurrences/musaf_cantor_el_melekh_neeman	prayer:el_melekh_neeman_shaddai	home0.86	103	אל מלך נאמן שדי מלך עליון קבל
+yom_kippur/daytime/musaf/opening/occurrences/musaf_cantor_four_verses	poem:four_verses	stem	32	י דעתי יי כי צדק משפטיך ואמונה
+yom_kippur/daytime/musaf/opening/occurrences/musaf_cantor_hineni	prayer:hineni_the_prayer_of_the_shaliach_tsibur	home0.81	182	הנני העני ממעש ונרעש ונפחד מפחד יושב
+yom_kippur/daytime/musaf/opening/occurrences/musaf_half_kaddish	prayer:half_kaddish	stem	53	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/musaf/opening/occurrences/musaf_misod_chakhamim	poem:misod_chakhamim/musaf_yom_kippur	home0.61+place	19	מסוד חכמים ונבונים ומלמד דעת מבינים אפתחה
+yom_kippur/daytime/musaf/opening/occurrences/musaf_qedushah_intro_yimlokh	prayer:amidah/musaf_yom_kippur/qedushah/yimlokh	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/musaf/opening/occurrences/musaf_qedushah_responses	prayer:qedushah_responses	stem	81	ככתוב על יד נביאך וקרא זה אל
+yom_kippur/daytime/musaf/opening/occurrences/musaf_repetition_avot	prayer:amidah/musaf_yom_kippur_repetition/avot	home0.76+place	56	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/opening/occurrences/musaf_repetition_gevurot	prayer:amidah/musaf_yom_kippur_repetition/gevurot	home0.8+place	55	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/musaf/opening/occurrences/musaf_uvekhen_lekha_taaleh	prayer:uvekhen_lekha_taaleh	stem	10	ובכן לך תעלה קדשה כי אתה אלהינו
+yom_kippur/daytime/musaf/opening/occurrences/musaf_uvekhen_serafim_omedim	prayer:uvekhen_serafim_omedim/musaf_yom_kippur	stem+place	5	ובכן שרפים עומדים ממעל לו
+yom_kippur/daytime/musaf/opening/occurrences/musaf_veattah_qadosh	prayer:veattah_qadosh	stem	7	אל נא ואתה קדוש יושב תהלות ישראל
+yom_kippur/daytime/musaf/opening/occurrences/shoshan_emeq	poem:shoshan_emeq/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_adonai_sefatai	prayer:adonai_sefatai	stem	6	אדני שפתי תפתח ופי יגיד תהלתך
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_al_chet	prayer:al_chet/musaf_yom_kippur	stem+place	579	על חטא שחטאנו לפניך ב א נס
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_ashamnu	prayer:ashamnu/musaf_yom_kippur	stem+place	52	א שמנו ב גדנו ג זלנו ד
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_attah_qadosh	prayer:amidah/musaf_yom_kippur/qedushat_hashem/attah_qadosh	home0.67+place	9	אתה קדוש ושמך קדוש וקדושים בכל יום
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_attah_vechartanu	prayer:amidah/musaf_yom_kippur/attah_vechartanu_mikol	home0.86+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_avot	prayer:amidah/musaf_yom_kippur/avot	home0.76+place	56	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_elohai_ad_shelo	prayer:elohai_ad_shelo/musaf_yom_kippur	stem+place	48	אלהי עד שלא נוצרתי איני כדי ועכשו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_elohai_netzor	prayer:amidah/shalosh_regalim/elohai	home0.82	69	אלהי נצור לשוני מרע ושפתי מדבר מרמה
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_gevurot	prayer:amidah/musaf_yom_kippur/gevurot	home0.8+place	55	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_mah_nomar	prayer:mah_nomar/musaf_yom_kippur	stem+place	40	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_mechal	prayer:mechal	stem	124	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_modim	prayer:amidah/musaf_yom_kippur/hodaah/modim	home0.61+place	95	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_qadosh_attah	prayer:amidah/qadosh_attah_venora	home0.68	22	קדוש אתה ונורא שמך ואין אלוה מבלעדיך
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_retzeh	prayer:amidah/musaf_yom_kippur/avodah/retzeh	home0.65+place	34	רצה יי אלהינו בעמך ישראל ובתפלתם והשב
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_sarnu	prayer:sarnu/musaf_yom_kippur	stem+place	18	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_shabbat_offering	prayer:qorbanot/musaf_yom_kippur/musaf/shabbat	home1.0+place	21	וביום השבת שני כבשים בני שנה תמימם
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_sim_shalom	prayer:amidah/shalosh_regalim/sim_shalom	home0.66	67	שים שלום טובה וברכה חן וחסד ורחמים
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_tavo	prayer:tavo_lefanekha_tefillatenu/musaf_yom_kippur	home1.0+place	30	אלהינו ו אלהי אבותינו תבא לפניך תפלתנו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_umippenei_chataenu	prayer:amidah/musaf_shalosh_regalim/umippenei	home0.77	114	ומפני חטאינו גלינו מארצנו ונתרחקנו מעל אדמתנו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_uvekhen_ten_kavod	prayer:amidah/musaf_yom_kippur/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_uvekhen_ten_pachdekha	prayer:amidah/musaf_yom_kippur/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_uvekhen_tzaddiqim	prayer:amidah/musaf_yom_kippur/uvekhen_tzaddiqim	home0.87+place	23	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_uvekhen_yehi_ratzon	prayer:uvekhen_yehi_ratzon/musaf_yom_kippur	stem+place	24	ובכן יהי רצון מלפניך יי אלהינו ו
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_vattitten_lanu	prayer:vattitten_lanu/musaf_yom_kippur	stem+place	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_vetimlokh	prayer:vetimlokh/musaf_yom_kippur	stem+place	27	ותמלוך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_yehi_ratzon	prayer:middot/musaf_yom_kippur/yehi_ratzon	home0.67+place	34	יהי רצון לפניך יי אלהינו ו אלהי
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_yismechu	prayer:amidah/yismechu_vemalkhutekha	home0.86	24	ישמחו במלכותך שמרי שבת וקוראי ענג עם
+yom_kippur/daytime/musaf/opening/occurrences/silent_musaf_yom_kippur_offering	prayer:yom_kippur_offering	stem	53	ובעשור לחדש השביעי הזה מקרא קדש יהיה
+yom_kippur/daytime/musaf/opening/occurrences/tzefeh_bevat_temutah	poem:tzefeh_bevat_temutah/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/opening/occurrences/yom_miyamim	poem:yom_miyamim/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_al_taas_immanu_at_bash	prayer:al_taas_immanu_at_bash	stem	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_aleinu_musaf_yk	prayer:aleinu/aleinu	home0.74	76	עלינו לשבח ל אדון הכל לתת גדלה
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_ammitz_koach	poem:ammitz_koach/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_ashrei_ayin	poem:ashrei_ayin/musaf_yom_kippur	stem+place	191	אשרי עין ראתה כל אלה הלא למשמע
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_aval_avonot_avoteinu_small_print	prayer:aval_avonot_avoteinu_small_print	stem	198	אבל עונות אבותינו החריבו נוה וחטאתינו האריכו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_avodah_close_sharon	prayer:avodah_close_sharon	stem	17	ועל אנשי השרון היה אומר יהי רצון
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_cantor_verses_during_hu_eloheinu	prayer:verses_during_hu_eloheinu	stem	80	אתה הראת לדעת כי יי הוא ה
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_elekha_teluyot	poem:elekha_teluyot/musaf_yom_kippur	stem+place	149	א ליך תלויות עינינו יי אדנינו ב
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_eloheinu_heyeh_im_pifiyot	prayer:eloheinu_heyeh_im_pifiyot	stem	152	אלהינו ו אלהי אבותינו היה עם פיפיות
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_emet_mah_nehdar	poem:emet_mah_nehdar/musaf_yom_kippur	stem+place	215	אמת מה נהדר היה כהן גדול בצאתו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_addir_reprise	prayer:amidah/musaf_yom_kippur/qedushah/addir_adirenu	home1.0+place	22	אדיר אדירנו יי אדנינו מה אדיר שמך
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_ki_maqdishekha	prayer:ki_maqdishekha	stem	32	כי מקדישיך בקדשתך קדשת נאה לקדוש פאר
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_kol_hanneshamah_intro	prayer:pesuqei_dezimrah/psalms_150_6_repeat	home0.75	7	ובכן כל הנשמה תהלל יה הללו יה
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_ledor_vador	prayer:amidah/shalosh_regalim/ledor	home0.75	21	לדור ודור נגיד גדלך ולנצח נצחים קדשתך
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_neyached_intro	prayer:neyached_intro	stem	4	ובכן ניחד שמך בעולמך
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_od_yizzakher	prayer:od_yizzakher	stem	35	עוד יזכר לנו אהבת איתן אדוננו ובבן
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_shema_intro	prayer:shema/musaf_yom_kippur/torah_procession	home0.75+place	7	ובכן שמע ישראל יי אלהינו יי אחד
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_tisgav	prayer:amidah/musaf_yom_kippur/tisgav_levaddekha	home0.87+place	23	תשגב לבדך ותמלך על כל ביחוד ככתוב
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_ulekha_hakkol_intro	prayer:ulekha_hakkol_intro	stem	4	ובכן ולך הכל יאדירו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_uvedivrei	prayer:amidah/shabbat_musaf/uvedivrei	home1.0	4	ובדברי קדשך כתוב לאמר
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_frame_yimlokh	prayer:amidah/musaf_yom_kippur/qedushah/yimlokh_2	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_haechad_beolamo	poem:haechad_beolamo/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_haochez_beyad_middat_mishpat	poem:haochez_beyad_middat_mishpat/musaf_yom_kippur	stem+place	307	ה א וחז ביד מדת משפט וכל
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_haomerim_echad	poem:haomerim_echad/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_kohen_gadol_yom_tov_and_prayer	prayer:kohen_gadol_yom_tov_and_prayer	stem	158	ויום טוב היה עושה כהן גדול לכל
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_lekha_yaadir	poem:lekha_yaadir/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_musaf_yk_amidah_b3_uvekhen_qadosh	prayer:amidah_b3_uvekhen_qadosh	stem	143	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_musaf_yk_amidah_b4_qedushat_hayom_part1	prayer:amidah_b4_qedushat_hayom_part1	stem	266	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_ochilah_la_el	prayer:ochilah_la_el	stem	18	אוחילה ל אל אחלה פניו אשאלה ממנו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_ofel_almanah	prayer:ofel_almanah	stem	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_orkha_tazriach	poem:orkha_tazriach/musaf_yom_kippur	stem+place	118	אלהינו ו אלהי אבותינו א ורך תזריח
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_taavat_lev_lo_hissagnu	poem:taavat_lev_lo_hissagnu/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_tainu_meacharekha	poem:tainu_meacharekha	stem	142	ומרב עונינו ת עינו מאחריך ש גגנו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_titten_acharit	prayer:titten_acharit	stem	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_tomar_limchot	prayer:tomar_limchot	stem	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_umeet_chasarnu	poem:umeet_chasarnu/musaf_yom_kippur	stem+place	206	ומעת חסרנו כל אלה ת כפו עלינו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_umishecharev_beit_miqdashenu	poem:umishecharev_beit_miqdashenu/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_uvaet_uvaonah_lo_armon	prayer:uvaet_uvaonah_lo_armon	stem	87	ובעת ובעונה הזאת גלוי וידוע לפניך ולפני
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_veattah_eloheinu_im_tainu	poem:veattah_eloheinu_im_tainu	stem	112	ואתה אלהינו אם ת עינו לא תתענו
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_veeizo_tehillah	poem:veeizo_tehillah/musaf_yom_kippur	stem+place	0	
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_vehen_anu_attah	poem:vehen_anu_attah/musaf_yom_kippur	stem+place	115	והן אנו עתה כ ת ועים ואין
+yom_kippur/daytime/musaf/continuation/occurrences/musaf_verses_after_ochilah	prayer:verses_after_ochilah	stem	23	לאדם מערכי לב ומ יי מענה לשון
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_adon_befaqdekha_enosh_livqarim	poem:adon_befaqdekha_enosh_livqarim	stem	172	א דון בפקדך אנוש לבקרים כמצוי הדין
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_adonai_elohai_rabbat_tzeraruni	poem:adonai_elohai_rabbat_tzeraruni/musaf_yom_kippur_selichot	stem+place	289	יי אלהי רבת צררוני מנעורי ב קשתיך
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_adonai_shemaah_adonai_selachah	poem:adonai_shemaah_adonai_selachah/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_afes_meziach	poem:afes_meziach/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_afesu_ishim	poem:afesu_ishim/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_ahavat_oz_vetoqef_hafekh	poem:ahavat_oz_vetoqef_hafekh	stem	223	א הבת עזוז ותקף חבה ב רית
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_akh_bekha_ladal_maoz	poem:akh_bekha_ladal_maoz/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_akhapperah_fenei_melekh	poem:akhapperah_fenei_melekh/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_conclusion_484	prayer:al_chet_conclusion	stem	71	ועל חטאים שאנו חיבים עליהם ארבע מיתות
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_first_group	prayer:al_chet_first_group	stem	126	על חטא שחטאנו לפניך באנס וברצון ועל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_intro_481	prayer:al_chet_intro	stem	24	ובכן יהי רצון מלפניך יי אלהינו ו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_offerings_common	prayer:al_chet_offerings_common	stem	22	ועל חטאים שאנו חיבים עליהם עולה ועל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_penalty_frankfurt	prayer:al_chet_penalty_frankfurt	stem	41	ועל חטאים שאנו חיבים עליהם אשם ועל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_penalty_main	prayer:al_chet_penalty_main	stem	47	ועל חטאים ש ח שאנו חיבים עליהם
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_refrain_482a	prayer:al_chet/musaf_yom_kippur_selichot/refrain	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_refrain_482b	prayer:al_chet/musaf_yom_kippur_selichot/refrain_2	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_refrain_483	prayer:al_chet/musaf_yom_kippur_selichot/refrain_3	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_refrain_common_484	prayer:al_chet/musaf_yom_kippur_selichot/refrain_4	home1.0+place	10	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_second_group	prayer:al_chet_second_group	stem	71	על חטא שחטאנו לפניך בכפת שחד ועל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_chet_third_group	prayer:al_chet_third_group	stem	73	על חטא שחטאנו לפניך בפריקת על ועל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_na_472	prayer:al_na	stem	9	אל נא תשת עלינו חטאת אשר נואלנו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_430	prayer:al_tavo/musaf_yom_kippur_selichot	stem+place	88	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_434	prayer:al_tavo/musaf_yom_kippur_selichot_2	stem+place	50	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_438	prayer:al_tavo/musaf_yom_kippur_selichot_3	stem+place	65	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_442	prayer:al_tavo/musaf_yom_kippur_selichot_4	stem+place	66	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_444	prayer:al_tavo/musaf_yom_kippur_selichot_5	stem+place	65	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_446	prayer:al_tavo/musaf_yom_kippur_selichot_6	stem+place	53	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_448	prayer:al_tavo/musaf_yom_kippur_selichot_7	stem+place	72	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_452	prayer:al_tavo/musaf_yom_kippur_selichot_8	stem+place	70	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_454	prayer:al_tavo/musaf_yom_kippur_selichot_9	stem+place	41	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_456	prayer:al_tavo/musaf_yom_kippur_selichot_10	stem+place	48	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_460	prayer:al_tavo/musaf_yom_kippur_selichot_11	stem+place	72	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_al_tavo_462	prayer:al_tavo/musaf_yom_kippur_selichot_12	stem+place	62	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_amnam_anachnu_chatanu	poem:amnam_anachnu_chatanu	stem	195	א מנם אנחנו חטאנו והעוינו ב גוד
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_ani_hu_hashoel	poem:ani_hu_hashoel/musaf_yom_kippur_selichot	stem+place	365	א ני הוא השואל בעד בית ישראל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_anu_azzei_fanim_479	prayer:anu_azzei_fanim/musaf_yom_kippur_selichot	stem+place	27	אנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_ariel_bihyoto	poem:ariel_bihyoto/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_ashamnu_479	prayer:ashamnu/musaf_yom_kippur_selichot	home1.0+place	28	אשמנו בגדנו גזלנו דברנו דפי העוינו והרשענו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_aval_anachnu_chattaim	poem:aval_anachnu_chattaim/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_chatanu_472	prayer:chatanu	stem	5	חטאנו צורנו סלח לנו יוצרנו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_confession_opening_479	prayer:opening/musaf_yom_kippur_selichot	stem+place	10	אלהינו ו אלהי אבותינו סלח לנו מחל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_covenant_common_rejoin	prayer:covenant_common_rejoin	stem	23	אמרינו האזינה יי בינה הגיגנו יהיו לרצון
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_covenant_frankfurt_chain	prayer:covenant_frankfurt_chain	stem	146	קבץ נדחינו כמו שכתוב אם יהיה נדחך
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_covenant_main_chain	prayer:covenant_main_chain	stem	146	רחם עלינו ואל תשחיתנו כמו שכתוב כי
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_eikh_essa_rosh	poem:eikh_essa_rosh/musaf_yom_kippur_selichot	stem+place	263	א יך אשא ראש וארים פנים א
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_el_melekh_430	prayer:el_melekh	stem	104	אל מלך יושב על כסא רחמים מתנהג
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_el_melekh_470	prayer:el_melekh/musaf_yom_kippur_selichot	stem+place	104	אל מלך יושב על כסא רחמים מתנהג
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_eloheinu_al_taazvenu_478	prayer:eloheinu_al_taazvenu/musaf_yom_kippur_selichot	stem+place	51	אלהינו ו אלהי אבותינו אל תעזבנו ואל
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_gadol_avoni	poem:gadol_avoni/musaf_yom_kippur_selichot	stem+place	0	
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_hashivenu_485	prayer:hashivenu/musaf_yom_kippur_selichot	stem+place	53	אלהינו ו אלהי אבותינו כי אתה רוצה
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_hazedonot_mah_anu_480	prayer:hazedonot_mah_anu	stem	65	הזדונות והשגגות אתה מכיר הרצון והאנס הגלוים
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_hirshanu_480	prayer:hirshanu/musaf_yom_kippur_selichot	stem+place	32	הרשענו ופשענו לכן לא נושענו ותן בלבנו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s432_b4	prayer:invocation/musaf_yom_kippur_selichot	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s436_b2	prayer:invocation/musaf_yom_kippur_selichot_2	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s438_b6	prayer:invocation/musaf_yom_kippur_selichot_3	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s442_b3	prayer:invocation/musaf_yom_kippur_selichot_4	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s444_b6	prayer:invocation/musaf_yom_kippur_selichot_5	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s446_b6	prayer:invocation/musaf_yom_kippur_selichot_6	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s448_b7	prayer:invocation/musaf_yom_kippur_selichot_7	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s454_b3	prayer:invocation/musaf_yom_kippur_selichot_8	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s456_b10	prayer:invocation/musaf_yom_kippur_selichot_9	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s456_b3	prayer:invocation/musaf_yom_kippur_selichot_10	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s460_b3	prayer:invocation/musaf_yom_kippur_selichot_11	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_invocation_s464_b3	prayer:invocation/musaf_yom_kippur_selichot_12	stem+place	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_ki_anu_cantor	prayer:ki_anu_cantor	stem	25	כי אנו עמך ואתה אלהינו אנו עבדיך
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_ki_anu_congregation	prayer:ki_anu_congregation	stem	24	אנו בניך ואתה אבינו אנו צאנך ואתה
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_layy_432	prayer:layy	stem	57	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_layy_466	prayer:layy/musaf_yom_kippur_selichot	stem+place	57	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_mah_nomar_ata_yodea_480	prayer:mah_nomar_ata_yodea	stem	40	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_mechal_veselach_intro_478	prayer:mechal_veselach_intro	stem	16	אלהינו ו אלהי אבותינו מחל וסלח לעונותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_mecheh_vehaaver_frankfurt	prayer:mecheh_vehaaver_frankfurt	stem	64	שאנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_mecheh_vehaaver_main	prayer:mecheh_vehaaver_main	stem	18	מחה והעבר פשעינו מנגד עיניך וכף את
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_sarnu_479	prayer:sarnu/musaf_yom_kippur_selichot	stem+place	18	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_shimkha_meolam_480	prayer:shimkha_meolam	stem	20	שמך מעולם עובר על פשע שועתנו תאזין
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_tavo_invocation_479	prayer:tavo_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_tavo_lefanekha_479	prayer:tavo_lefanekha_tefillatenu/musaf_yom_kippur_selichot	home0.88+place	26	תבא לפניך תפלתנו ואל תתעלם מתחנתנו שאין
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_tov_466	prayer:tov	stem	115	טוב יי לכל ורחמיו על כל מעשיו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_umeahavatkha_485	prayer:umeahavatkha/musaf_yom_kippur_selichot	stem+place	32	ומאהבתך יי אלהינו שאהבת את ישראל עמך
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_umol_common_rejoin	prayer:umol_common_rejoin	stem	27	ומול את לבבנו לאהבה וליראה את שמך
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_uzkhor_474	prayer:uzkhor	stem	21	וזכר לנו ברית אבות כאשר אמרת וזכרתי
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_uzkhor_rishonim_476	prayer:uzkhor_rishonim	stem	45	וזכר לנו ברית ראשנים כאשר אמרת וזכרתי
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_vattah_rachum_484	prayer:vattah_rachum/musaf_yom_kippur_selichot	stem+place	13	ואתה רחום מקבל שבים ועל התשובה מראש
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_veattah_avi_470	prayer:veattah_avi	stem	21	ועתה יי אבינו אתה אנחנו החמר ואתה
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_veattah_qadosh_470	prayer:veattah_qadosh/musaf_yom_kippur_selichot	stem+place	49	ואתה קדוש יושב תהלות ישראל ואתה הוא
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_vedavid_nakkenu_484	prayer:vedavid_nakkenu	stem	37	ודוד עבדך אמר לפניך שגיאות מי יבין
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_yaazov_485	prayer:yaazov	stem	16	ונאמר יעזב רשע דרכו ואיש און מחשבתיו
+yom_kippur/daytime/musaf/selichot/occurrences/musaf_selichot_zekhor_470	prayer:zekhor	stem	89	זכר רחמיך יי וחסדיך כי מעולם המה
+yom_kippur/daytime/musaf/conclusion/occurrences/addir_venaor	prayer:addir_venaor	stem	0	
+yom_kippur/daytime/musaf/conclusion/occurrences/hayom_teamtseinu	poem:hayom_teamtseinu	stem	35	היום תאמצנו אמן היום תברכנו אמן היום
+yom_kippur/daytime/musaf/conclusion/occurrences/kehayom_hazeh	prayer:hayom_teamtseinu/musaf_yom_kippur	home0.6+place	81	כהיום הזה תביאנו ששים ושמחים בבנין שלם
+yom_kippur/daytime/musaf/conclusion/occurrences/kohanim_addir_bamarom	prayer:addir_bamarom_shokhen/musaf_yom_kippur	home1.0+place	20	אדיר במרום שוכן בגבורה אתה שלום ושמך
+yom_kippur/daytime/musaf/conclusion/occurrences/kohanim_blessing	prayer:kohanim_blessing	stem	17	ברוך אתה יי אלהינו מלך העולם אשר
+yom_kippur/daytime/musaf/conclusion/occurrences/kohanim_departure_prayer	prayer:ribbono_shel_olam_asinu/musaf_yom_kippur	home0.91+place	34	רבון העולם עשינו מה שגזרת עלינו אף
+yom_kippur/daytime/musaf/conclusion/occurrences/kohanim_dream_prayer	prayer:ribbono_shel_olam_ani/musaf_yom_kippur	home0.97+place	97	רבונו של עולם אני שלך וחלומותי שלך
+yom_kippur/daytime/musaf/conclusion/occurrences/kohanim_responses	prayer:kohanim_responses	stem	157	יברכך יברכך יי מציון עשה שמים וארץ
+yom_kippur/daytime/musaf/conclusion/occurrences/kohanim_yehi_ratzon	prayer:kohanim_yehi_ratzon	stem	155	יהי רצון מלפניך יי אלהי ו אלהי
+yom_kippur/daytime/musaf/conclusion/occurrences/mi_el_kamokha_musaf	prayer:mi_el_kamokha_musaf	stem	58	ככתוב על יד נביאך וכל חטאת עמך
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_barkhenu	prayer:barkhenu	stem	21	אלהינו ו אלהי אבותינו ברכנו בברכה המשלשת
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_besefer_chayyim	prayer:besefer_chayyim	stem	17	בספר חיים ברכה ושלום ופרנסה טובה נזכר
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_hatov_shimkha	prayer:amidah/musaf_yom_kippur/shabbat_arvit/hatov_shimkha	home1.0+place	21	וכל החיים יודוך סלה ויהללו את שמך
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_kaddish_titkabbal	prayer:kaddish_titkabbal	stem	106	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_life_additions	prayer:life_additions	stem	26	ונאמר לחיים טובים תכתבנו אלהים חיים כתבנו
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_mechal_and_qaddeshenu	prayer:mechal_and_qaddeshenu	stem	126	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_modim	prayer:amidah/musaf_yom_kippur/musaf_rosh_chodesh/modim	home0.91+place	59	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_modim_derabbanan	prayer:amidah/musaf_rosh_chodesh/modim_derabbanan	home0.83	45	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_retzeh	prayer:amidah/musaf_yom_kippur/avodah/retzeh_2	home0.87+place	23	רצה יי אלהינו בעמך ישראל ובתפלתם והשב
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_sim_shalom	prayer:amidah/musaf_yom_kippur/shalom/sim_shalom	home0.93+place	45	שים שלום טובה וברכה חן וחסד ורחמים
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_ukhetov	prayer:ukhetov	stem	6	וכתוב לחיים טובים כל בני בריתך
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_veal_kullam	prayer:amidah/musaf_yom_kippur/hodaah/veal_kullam	home0.67+place	9	ועל כלם יתברך ויתרומם שמך מלכנו תמיד
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_veattah_yigdal	prayer:veattah_yigdal	stem	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_vetearev	prayer:vetearev_lefanekha_atiratenu/musaf_yom_kippur	home0.62+place	35	ותערב עליך עתירתנו כעולה וכקרבן אנא רחום
+yom_kippur/daytime/musaf/conclusion/occurrences/musaf_vetechezena	prayer:amidah/musaf_yom_kippur/avodah/vetechezena	home1.0+place	11	ותחזינה עינינו בשובך לציון ברחמים ברוך אתה
+yom_kippur/daytime/musaf/conclusion/occurrences/yom_ata	poem:yom_ata	stem	0	
+yom_kippur/daytime/minchah/occurrences/minchah_adonai_sefatai	prayer:adonai_sefatai/minchah_yom_kippur	stem+place	6	אדני שפתי תפתח ופי יגיד תהלתך
+yom_kippur/daytime/minchah/occurrences/minchah_al_chet	prayer:al_chet/minchah_yom_kippur	stem+place	492	על חטא שחטאנו לפניך באנס וברצון ועל
+yom_kippur/daytime/minchah/occurrences/minchah_ashamnu	prayer:ashamnu/minchah_yom_kippur	home1.0+place	28	אשמנו בגדנו גזלנו דברנו דפי העוינו והרשענו
+yom_kippur/daytime/minchah/occurrences/minchah_attah_qadosh	prayer:amidah/minchah_yom_kippur/qedushat_hashem/attah_qadosh	home0.67+place	9	אתה קדוש ושמך קדוש וקדושים בכל יום
+yom_kippur/daytime/minchah/occurrences/minchah_attah_vechartanu	prayer:amidah/minchah_yom_kippur/attah_vechartanu_mikol	home0.86+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/minchah/occurrences/minchah_attah_yodea	prayer:attah_yodea/minchah_yom_kippur	stem+place	24	אתה יודע רזי עולם ותעלומות סתרי כל
+yom_kippur/daytime/minchah/occurrences/minchah_av_harachamim	prayer:av_harachamim/minchah_yom_kippur/hu_yerachem	home0.67+place	29	אב הרחמים הוא ירחם עם עמוסים ויזכור
+yom_kippur/daytime/minchah/occurrences/minchah_avodah	prayer:amidah/minchah_yom_kippur/avodah/retzeh	home0.65+place	34	רצה יי אלהינו בעמך ישראל ובתפלתם והשב
+yom_kippur/daytime/minchah/occurrences/minchah_avot	prayer:amidah/minchah_yom_kippur/avot	home0.76+place	56	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/occurrences/minchah_barukh_shenatan	prayer:vetiggaleh_veteraeh_malkhuto/minchah_yom_kippur/barukh	home1.0+place	6	ברוך שנתן תורה לעמו ישראל בקדשתו
+yom_kippur/daytime/minchah/occurrences/minchah_berikh_shemeh	prayer:berikh_shemeh/minchah_yom_kippur	home0.66+place	133	בריך שמה ד מרא עלמא בריך כתרך
+yom_kippur/daytime/minchah/occurrences/minchah_besefer_chayyim	prayer:amidah/minchah_yom_kippur/shalom/besefer_chayyim	home0.76+place	22	בספר חיים ברכה ושלום ופרנסה טובה נזכר
+yom_kippur/daytime/minchah/occurrences/minchah_elohay_ad_shelo	prayer:elohay_ad_shelo	stem	48	אלהי עד שלא נוצרתי איני כדי ועכשו
+yom_kippur/daytime/minchah/occurrences/minchah_elohay_netzor	prayer:amidah/minchah_yom_kippur/shalosh_regalim/elohai	home0.86+place	69	אלהי נצור לשוני מרע ושפתי מדבר מרמה
+yom_kippur/daytime/minchah/occurrences/minchah_gaddelu	prayer:gaddelu/minchah_yom_kippur	stem+place	7	גדלו ל יי אתי ונרוממה שמו יחדו
+yom_kippur/daytime/minchah/occurrences/minchah_gevurot	prayer:amidah/minchah_yom_kippur/gevurot	home0.8+place	55	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/minchah/occurrences/minchah_haftarah_after	prayer:birkhot_haftarah/after	home0.97	109	ברוך אתה יי אלהינו מלך העולם צור
+yom_kippur/daytime/minchah/occurrences/minchah_haftarah_before	prayer:birkhot_haftarah/minchah_yom_kippur/asher_bachar	home0.88+place	26	ברוך אתה יי אלהינו מלך העולם אשר
+yom_kippur/daytime/minchah/occurrences/minchah_half_kaddish	prayer:half_kaddish/minchah_yom_kippur	stem+place	53	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/minchah/occurrences/minchah_jonah	prayer:jonah	stem	0	
+yom_kippur/daytime/minchah/occurrences/minchah_leviticus_18	prayer:leviticus_18	stem	0	
+yom_kippur/daytime/minchah/occurrences/minchah_mah_nomar	prayer:mah_nomar/minchah_yom_kippur	stem+place	16	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/minchah/occurrences/minchah_mechal_laavonoteinu	prayer:mechal_laavonoteinu	stem	126	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/minchah/occurrences/minchah_micah_tail	prayer:micah_tail	stem	0	
+yom_kippur/daytime/minchah/occurrences/minchah_modim	prayer:amidah/minchah_yom_kippur/musaf_rosh_chodesh/modim	home0.91+place	59	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/minchah/occurrences/minchah_procession_responses	prayer:lekha_adonai_hatzedaqah/minchah_yom_kippur	home1.0+place	35	לך יי הגדלה והגבורה והתפארת והנצח וההוד
+yom_kippur/daytime/minchah/occurrences/minchah_psalm_24	prayer:psalm_24/minchah_yom_kippur	stem+place	0	
+yom_kippur/daytime/minchah/occurrences/minchah_qadosh_attah	prayer:qadosh_attah/minchah_yom_kippur	stem+place	22	קדוש אתה ונורא שמך ואין אלוה מבלעדיך
+yom_kippur/daytime/minchah/occurrences/minchah_sarnu	prayer:sarnu/minchah_yom_kippur	stem+place	18	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/minchah/occurrences/minchah_shema_torah	prayer:shema_torah	stem	13	שמע ישראל יי אלהינו יי אחד אחד
+yom_kippur/daytime/minchah/occurrences/minchah_sim_shalom	prayer:amidah/minchah_yom_kippur/shalom/sim_shalom	home0.93+place	45	שים שלום טובה וברכה חן וחסד ורחמים
+yom_kippur/daytime/minchah/occurrences/minchah_tavo_lefanekha	prayer:tavo_lefanekha_tefillatenu/minchah_yom_kippur	home1.0+place	30	אלהינו ו אלהי אבותינו תבא לפניך תפלתנו
+yom_kippur/daytime/minchah/occurrences/minchah_torah_blessings	prayer:blessings	stem	49	ברכו את יי המברך ברוך יי המברך
+yom_kippur/daytime/minchah/occurrences/minchah_ukhetov	prayer:ukhetov/minchah_yom_kippur	stem+place	6	וכתוב לחיים טובים כל בני בריתך
+yom_kippur/daytime/minchah/occurrences/minchah_uvekhen_ten_kavod	prayer:amidah/minchah_yom_kippur/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/minchah/occurrences/minchah_uvekhen_ten_pachdekha	prayer:amidah/minchah_yom_kippur/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/minchah/occurrences/minchah_uvekhen_tzaddiqim	prayer:amidah/minchah_yom_kippur/uvekhen_tzaddiqim	home0.87+place	23	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/minchah/occurrences/minchah_uvekhen_yehi_ratzon	prayer:uvekhen_yehi_ratzon/minchah_yom_kippur	stem+place	24	ובכן יהי רצון מלפניך יי אלהינו ו
+yom_kippur/daytime/minchah/occurrences/minchah_uvenuchoh	prayer:uvenuchoh/minchah_yom_kippur	stem+place	53	ובנחה יאמר שובה יי רבבות אלפי ישראל
+yom_kippur/daytime/minchah/occurrences/minchah_vatitten	prayer:vatitten	stem	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/minchah/occurrences/minchah_vayehi_binsoa	prayer:vayehi_binsoa/minchah_yom_kippur	stem+place	20	ויהי בנסע הארן ויאמר משה קומה יי
+yom_kippur/daytime/minchah/occurrences/minchah_veal_kullam	prayer:amidah/minchah_yom_kippur/hodaah/veal_kullam	home0.67+place	9	ועל כלם יתברך ויתרומם שמך מלכנו תמיד
+yom_kippur/daytime/minchah/occurrences/minchah_veattah_yigdal	prayer:veattah_yigdal/minchah_yom_kippur	stem+place	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/minchah/occurrences/minchah_veattem	prayer:veyitten_lekha_haelohim/minchah_yom_kippur/deuteronomy_4_4	home1.0+place	8	ואתם הדבקים ב יי אלהיכם חיים כלכם
+yom_kippur/daytime/minchah/occurrences/minchah_vekhol_hachayyim	prayer:amidah/minchah_yom_kippur/shabbat_arvit/hatov_shimkha	home1.0+place	21	וכל החיים יודוך סלה ויהללו את שמך
+yom_kippur/daytime/minchah/occurrences/minchah_vetiggaleh	prayer:vetiggaleh_veteraeh_malkhuto	home0.73	73	ותגלה ותראה מלכותו עלינו בזמן קרוב ויחן
+yom_kippur/daytime/minchah/occurrences/minchah_vetimlokh	prayer:amidah/minchah_yom_kippur/vetimlokh_attah_hashem	home0.63+place	26	ותמלוך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/minchah/occurrences/minchah_vezot_hatorah	prayer:vezot_hatorah/minchah_yom_kippur	stem+place	39	וזאת התורה אשר שם משה לפני בני
+yom_kippur/daytime/minchah/occurrences/minchah_yaaleh_veyavo	prayer:amidah/minchah_yom_kippur/rosh_hashanah/yaaleh_veyavo	home0.74+place	69	אלהינו ו אלהי אבותינו יעלה ויבא ויגיע
+yom_kippur/daytime/minchah/occurrences/minchah_yehalelu	prayer:yehalelu_et_shem/minchah_yom_kippur	home0.81+place	24	יהללו את שם יהוה כי נשגב שמו
+yom_kippur/daytime/minchah/occurrences/minchah_yehi_ratzon_sheyyibbaneh	prayer:middot/minchah_yom_kippur/yehi_ratzon	home0.67+place	34	יהי רצון לפניך יי אלהינו ו אלהי
+yom_kippur/daytime/minchah/repetition/occurrences/addir_after	prayer:amidah/minchah_yom_kippur_repetition/qedushah/addir_adirenu	home1.0+place	22	אדיר אדירנו יי אדנינו מה אדיר שמך
+yom_kippur/daytime/minchah/repetition/occurrences/addir_before	prayer:amidah/minchah_yom_kippur_repetition/qedushah/addir_adirenu_2	home1.0+place	22	אדיר אדירנו יי אדנינו מה אדיר שמך
+yom_kippur/daytime/minchah/repetition/occurrences/adonai_elohai_rabbat_tzeraruni	poem:adonai_elohai_rabbat_tzeraruni/minchah_yom_kippur_repetition	stem+place	294	יי א להי רבת צררוני מנעורי ב
+yom_kippur/daytime/minchah/repetition/occurrences/adonai_elohai_rabbat_tzeraruni_invocation	prayer:adonai_elohai_rabbat_tzeraruni_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/akh_bekha_ladal_ezrah	poem:akh_bekha_ladal_ezrah/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/akh_bekha_ladal_ezrah_invocation	prayer:akh_bekha_ladal_ezrah_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/al_na_tashet_594	prayer:al_na_tashet	stem	9	אל נא תשת עלינו חטאת אשר נואלנו
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_562	prayer:al_tavo/minchah_yom_kippur_repetition	stem+place	40	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_564	prayer:al_tavo/minchah_yom_kippur_repetition_2	stem+place	64	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_568	prayer:al_tavo/minchah_yom_kippur_repetition_3	stem+place	42	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_570	prayer:al_tavo/minchah_yom_kippur_repetition_4	stem+place	78	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_574	prayer:al_tavo/minchah_yom_kippur_repetition_5	stem+place	42	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_574_b	prayer:al_tavo_574_b	stem	31	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_578	prayer:al_tavo/minchah_yom_kippur_repetition_6	stem+place	49	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_580	prayer:al_tavo/minchah_yom_kippur_repetition_7	stem+place	72	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_584	prayer:al_tavo/minchah_yom_kippur_repetition_8	stem+place	23	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_tavo_586	prayer:al_tavo/minchah_yom_kippur_repetition_9	stem+place	23	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/minchah/repetition/occurrences/al_yimat_lefanekha	poem:al_yimat_lefanekha/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/al_yimat_lefanekha_invocation	prayer:al_yimat_lefanekha_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/attah_vechartanu	prayer:amidah/minchah_yom_kippur_repetition/attah_vechartanu_mikol	home0.67+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/minchah/repetition/occurrences/avot_close	prayer:avot_close	stem	20	זכרנו לחיים מלך חפץ בחיים וכתבנו בספר
+yom_kippur/daytime/minchah/repetition/occurrences/avot_open	prayer:amidah/minchah_yom_kippur_repetition/avot	home0.82+place	36	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/avot_piyyut_petitions	prayer:avot_piyyut_petitions	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/azon	poem:azon	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/beqorenu	prayer:beqorenu	stem	56	בקראנו עננו אלהי צדקנו בצר הרחבת לנו
+yom_kippur/daytime/minchah/repetition/occurrences/bible_psalms_141_2	poem:bible_psalms_141_2	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/chatanu_tzurenu_594	prayer:chatanu_tzurenu	stem	5	חטאנו צורנו סלח לנו יוצרנו
+yom_kippur/daytime/minchah/repetition/occurrences/eikhakhah_eftzeh_feh	poem:eikhakhah_eftzeh_feh/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/eikhakhah_eftzeh_feh_invocation	prayer:eikhakhah_eftzeh_feh_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/eitan_hikkir	poem:eitan_hikkir	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/el_erekh	poem:el_erekh_appayim_attah/minchah_yom_kippur_repetition	home0.64+place	69	אל ארך אפים אתה ו בעל הרחמים
+yom_kippur/daytime/minchah/repetition/occurrences/el_melekh	prayer:el_melekh_yoshev/minchah_yom_kippur_repetition	home0.8+place	58	אל מלך יושב על כסא רחמים מתנהג
+yom_kippur/daytime/minchah/repetition/occurrences/elekha_teluyot	poem:elekha_teluyot/minchah_yom_kippur_repetition	stem+place	149	א ליך תלויות עינינו יי אדנינו ב
+yom_kippur/daytime/minchah/repetition/occurrences/elekha_tzuri_kapay_excerpt	poem:elekha_tzuri_kapay_excerpt	stem	79	א ליך צורי כפי שטחתי גדל וגבה
+yom_kippur/daytime/minchah/repetition/occurrences/elleh_ezkerah_tiher_rabbi_yishmael_excerpt	poem:elleh_ezkerah_tiher_rabbi_yishmael_excerpt	stem	412	ט הר רבי ישמעאל עצמו והזכיר את
+yom_kippur/daytime/minchah/repetition/occurrences/eloheinu_before_azon	prayer:eloheinu_before_azon	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/elohim_al_domi_ledami	poem:elohim_al_domi_ledami/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/elohim_al_domi_ledami_invocation	prayer:elohim_al_domi_ledami_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/erellei_hod	poem:erellei_hod	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/erellim_beshem	poem:erellim_beshem	stem	62	אראלים בשם תם ממליכים ל מלך מלכי
+yom_kippur/daytime/minchah/repetition/occurrences/et_haberit_veet_hachesed	poem:et_haberit_veet_hachesed/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/et_haberit_veet_hachesed_invocation	prayer:et_haberit_veet_hachesed_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/et_haqol_qol_yaaqov_nohem	poem:et_haqol_qol_yaaqov_nohem/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/et_haqqol_qol_yaaqov_nohem_invocation	prayer:et_haqqol_qol_yaaqov_nohem_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/ezkerah_elohim_veehemayah	poem:ezkerah_elohim_veehemayah/minchah_yom_kippur_repetition	stem+place	136	יי יי אל רחום וחנון ארך אפים
+yom_kippur/daytime/minchah/repetition/occurrences/gevurot_close	prayer:amidah/minchah_yom_kippur_repetition/gevurot/mechayyeh_hametim	home0.67+place	9	ונאמן אתה להחיות מתים ברוך אתה יי
+yom_kippur/daytime/minchah/repetition/occurrences/gevurot_mi_khamokha	prayer:amidah/minchah_yom_kippur_repetition/gevurot/mi_khamokha	home0.62+place	8	מי כמוך אב הרחמים זוכר יצוריו לחיים
+yom_kippur/daytime/minchah/repetition/occurrences/gevurot_open	prayer:amidah/minchah_yom_kippur_repetition/gevurot/mekhalkel_chayyim	home0.74+place	38	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/minchah/repetition/occurrences/gevurot_piyyut_petitions	prayer:gevurot_piyyut_petitions	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/kavod	prayer:amidah/minchah_yom_kippur_repetition/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/minchah/repetition/occurrences/ki_maqdishekha	prayer:ki_maqdishekha/minchah_yom_kippur_repetition	stem+place	45	כי מקדישיך בקדשתך קדשת נאה ל קדוש
+yom_kippur/daytime/minchah/repetition/occurrences/ki_rekhuvo	prayer:ki_rekhuvo	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/ladonai_hayeshuah	prayer:ladonai_hayeshuah/minchah_yom_kippur_repetition	stem+place	58	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/minchah/repetition/occurrences/layy_hayeshuah_592	prayer:layy_hayeshuah/minchah_yom_kippur_repetition	stem+place	58	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/minchah/repetition/occurrences/ledor	prayer:amidah/minchah_yom_kippur_repetition/shalosh_regalim/ledor	home0.75+place	21	לדור ודור נגיד גדלך ולנצח נצחים קדשתך
+yom_kippur/daytime/minchah/repetition/occurrences/maohav_veyachid_leimmo	poem:maohav_veyachid_leimmo/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/masat_kappai_minchat_erev	poem:masat_kappai_minchat_erev/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/masat_kappai_minchat_erev_invocation	prayer:masat_kappai_minchat_erev_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/meitkha_tehillati_invocation	prayer:meitkha_tehillati_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/meittekha_tehillati	poem:meittekha_tehillati/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/mikhael_1	prayer:mikhael_1	stem	0	
+yom_kippur/daytime/minchah/repetition/occurrences/mikhael_2	poem:mikhael_2	stem	15	מיכאל מימין מהלל וגבריאל משמאל מטלל ממלל
+yom_kippur/daytime/minchah/repetition/occurrences/misod	poem:misod_chakhamim/minchah_yom_kippur_repetition	home0.61+place	19	מסוד חכמים ונבונים ומלמד דעת מבינים אפתחה
+yom_kippur/daytime/minchah/repetition/occurrences/ometz_yosif_tahor_yadayim	poem:ometz_yosif_tahor_yadayim/minchah_yom_kippur_repetition	stem+place	0	
+yom_kippur/daytime/minchah/repetition/occurrences/ometz_yosif_tahor_yadayim_invocation	prayer:ometz_yosif_tahor_yadayim_invocation	stem	4	אלהינו ו אלהי אבותינו
+yom_kippur/daytime/minchah/repetition/occurrences/pachdekha	prayer:amidah/minchah_yom_kippur_repetition/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/minchah/repetition/occurrences/qadosh_attah	prayer:qadosh_attah/minchah_yom_kippur_repetition	stem+place	22	קדוש אתה ונורא שמך ואין אלה מבלעדיך
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_ani	prayer:qedushah_ani	stem	3	אני יי אלהיכם
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_barukh	prayer:yotzer_or/minchah_yom_kippur_repetition/barukh_kevod/quoted_ezekiel_3_12/verse/12/b	home1.0+place	4	ברוך כבוד יי ממקומו
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_echad	prayer:amidah/qedushah/hu	home0.94	20	אחד הוא אלהינו הוא אבינו הוא מלכנו
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_kakatuv	prayer:qedushah_kakatuv/minchah_yom_kippur_repetition	stem+place	18	ככתוב על יד נביאך וקרא זה אל
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_kevodo	prayer:amidah/minchah_yom_kippur_repetition/qedushah/kevodo	home0.77+place	13	כבודו מלא עולם משרתיו שואלים זה לזה
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_mimeqomo	prayer:qedushah_mimeqomo	stem	17	ממקומו הוא יפן ברחמים ויחון עם המיחדים
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_shema	prayer:shema/minchah_yom_kippur_repetition/torah_procession	home1.0+place	6	שמע ישראל יי אלהינו יי אחד
+yom_kippur/daytime/minchah/repetition/occurrences/qedushah_yimlokh_prelude	prayer:amidah/minchah_yom_kippur_repetition/qedushah/yimlokh	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/minchah/repetition/occurrences/selach_and_ki_attah	prayer:selach_and_ki_attah	stem	19	סלח לנו אבינו כי חטאנו מחל לנו
+yom_kippur/daytime/minchah/repetition/occurrences/selach_open	prayer:selach_open	stem	13	סלח לנו אבינו כי ברב אולתנו שגינו
+yom_kippur/daytime/minchah/repetition/occurrences/tov_adonai_lakol_590	prayer:tov_adonai_lakol/minchah_yom_kippur_repetition	stem+place	25	טוב יי לכל ורחמיו על כל מעשיו
+yom_kippur/daytime/minchah/repetition/occurrences/tzaddiqim	prayer:amidah/minchah_yom_kippur_repetition/uvekhen_tzaddiqim	home0.87+place	23	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/minchah/repetition/occurrences/uvedivrei	prayer:amidah/minchah_yom_kippur_repetition/shabbat_musaf/uvedivrei	home1.0+place	4	ובדברי קדשך כתוב לאמר
+yom_kippur/daytime/minchah/repetition/occurrences/uvekhen_lekha	prayer:uvekhen_lekha	stem	10	ובכן לך תעלה קדשה כי אתה אלהינו
+yom_kippur/daytime/minchah/repetition/occurrences/uvekhen_serafim	prayer:uvekhen_serafim	stem	5	ובכן שרפים עומדים ממעל לו
+yom_kippur/daytime/minchah/repetition/occurrences/uvekhen_yitqaddesh	prayer:amidah/minchah_yom_kippur_repetition/uvekhen_yitqaddesh	home0.76+place	24	ובכן יתקדש שמך יי אלהינו על ישראל
+yom_kippur/daytime/minchah/repetition/occurrences/vattitten	prayer:vattitten	stem	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/minchah/repetition/occurrences/vayaavor_1	prayer:shelosh_esreh_middot/minchah_yom_kippur_repetition/torah_opening/quotations	home0.62+place	27	ויעבר יי על פניו ויקרא יהוה יהוה
+yom_kippur/daytime/minchah/repetition/occurrences/vayaavor_2	prayer:vayaavor_2	stem	46	ויעבר יהוה על פניו ויקרא יהוה יהוה
+yom_kippur/daytime/minchah/repetition/occurrences/veattah_avinu_594	prayer:veattah_avinu	stem	21	ועתה יי אבינו אתה אנחנו החמר ואתה
+yom_kippur/daytime/minchah/repetition/occurrences/veattah_qadosh	prayer:veattah_qadosh/minchah_yom_kippur_repetition	stem+place	7	אל נא ואתה קדוש יושב תהלות ישראל
+yom_kippur/daytime/minchah/repetition/occurrences/veattah_qadosh_594	prayer:veattah_qadosh/minchah_yom_kippur_repetition_2	stem+place	49	ואתה קדוש יושב תהלות ישראל ואתה הוא
+yom_kippur/daytime/minchah/repetition/occurrences/vetimlokh	prayer:amidah/minchah_yom_kippur_repetition/vetimlokh_attah_hashem	home0.77+place	26	ותמלוך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/minchah/repetition/occurrences/yaaleh	prayer:amidah/minchah_yom_kippur_repetition/rosh_hashanah/yaaleh_veyavo	home0.82+place	69	אלהינו ו אלהי אבותינו יעלה ויבא ויגיע
+yom_kippur/daytime/minchah/repetition/occurrences/yimlokh	prayer:amidah/minchah_yom_kippur_repetition/qedushah/yimlokh_2	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/minchah/repetition/occurrences/zekhor_rachamekha_594	prayer:zekhor_rachamekha/minchah_yom_kippur_repetition	stem+place	88	זכר רחמיך יי וחסדיך כי מעולם המה
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/al_chet	prayer:al_chet/minchah_yom_kippur_repetition	home0.85+place	294	על חטא שחטאנו לפניך באנס וברצון ועל
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/al_taazvenu	prayer:al_taazvenu	stem	51	אלהינו ו אלהי אבותינו אל תעזבנו ואל
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/amareinu_common	prayer:amareinu_common	stem	23	אמרינו האזינה יי בינה הגיגנו יהיו לרצון
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/anu_azzei_ordinary	prayer:anu_azzei_ordinary	stem	27	אנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/ashamnu	prayer:ashamnu/minchah_yom_kippur_repetition	home1.0+place	28	אשמנו בגדנו גזלנו דברנו דפי העוינו והרשענו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/besefer_and_oseh	prayer:amidah/minchah_yom_kippur_repetition/shalom/besefer_chayyim	home0.76+place	22	בספר חיים ברכה ושלום ופרנסה טובה נזכר
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/common_capital_penalties_and_conclusion	prayer:common_capital_penalties_and_conclusion	stem	131	ועל כלם אלוה סליחות סלח לנו מחל
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/full_kaddish	prayer:full_kaddish	stem	108	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/hashivenu_umiahavatkha	prayer:hashivenu_umiahavatkha	stem	101	אלהינו ו אלהי אבותינו כי אתה רוצה
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/hirshanu_hazedonot_mah_anu	prayer:hirshanu_hazedonot_mah_anu	stem	97	הרשענו ופשענו לכן לא נושענו ותן בלבנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/kaddish_preface	prayer:kaddish_preface/minchah_yom_kippur_repetition	stem+place	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/ki_anu_cantor_congregation	prayer:ki_anu_cantor_congregation	stem	49	כי אנו עמך ואתה אלהינו אנו עבדיך
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/london_life_verses	prayer:london_life_verses	stem	26	ונאמר לחיים טובים תכתבנו אלהים חיים כתבנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/mah_nomar_attah_yodea	prayer:mah_nomar_attah_yodea	stem	40	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/mechal_qaddeshenu_retzeh	prayer:mechal_qaddeshenu_retzeh	stem	160	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/mechal_uselach_intro	prayer:mechal_uselach_intro	stem	16	אלהינו ו אלהי אבותינו מחל וסלח לעונותינו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/mecheh_vehaaver_frankfurt	prayer:mecheh_vehaaver_frankfurt/minchah_yom_kippur_repetition	stem+place	64	שאנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/mecheh_vehaaver_ordinary	prayer:mecheh_vehaaver_ordinary	stem	18	מחה והעבר פשעינו מנגד עיניך וכוף את
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/modim_derabbanan	prayer:amidah/minchah_yom_kippur_repetition/musaf_rosh_chodesh/modim_derabbanan	home0.9+place	45	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/modim_with_rabbanan	prayer:modim_with_rabbanan	stem	175	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/penalty_common_offerings	prayer:penalty_common_offerings	stem	20	ועל חטאים שאנו חיבים עליהם עולה ועל
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/penalty_frankfurt	prayer:penalty_frankfurt	stem	41	ועל חטאים שאנו חיבים עליהם אשם ועל
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/penalty_ordinary	prayer:penalty_ordinary	stem	37	ועל חטאים ש ח עליהם אשם ודי
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/sarnu	prayer:sarnu/minchah_yom_kippur_repetition	stem+place	18	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/scriptural_petitions_frankfurt	prayer:scriptural_petitions_frankfurt/minchah_yom_kippur_repetition	stem+place	146	קבץ נדחנו כמו שכתוב אם יהיה נדחך
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/scriptural_petitions_ordinary	prayer:scriptural_petitions_ordinary/minchah_yom_kippur_repetition	stem+place	146	רחם עלינו ואל תשחיתנו כמו שכתוב כי
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/selach_mechal_kapper	prayer:selach_mechal_kapper	stem	10	אלהינו ו אלהי אבותינו סלח לנו מחל
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/shimkha	poem:shimkha	stem	20	שמך מעולם עובר על פשע שועתנו תאזין
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/tavo	prayer:tavo_lefanekha_tefillatenu/minchah_yom_kippur_repetition	home1.0+place	30	אלהינו ו אלהי אבותינו תבא לפניך תפלתנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/umol_common	prayer:umol_common	stem	27	ומול את לבבנו לאהבה וליראה את שמך
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/uvekhen_yehi_ratzon	prayer:uvekhen_yehi_ratzon/minchah_yom_kippur_repetition	stem+place	24	ובכן יהי רצון מלפניך יי אלהינו ו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/yom_asher_huchaq_litany	poem:yom_asher_huchaq_litany	stem	354	יום אשר הוחק לכפרתנו היום בשרנו צורנו
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/zekhor_berit_avot	prayer:zekhor_berit_avot	stem	21	זכר לנו ברית אבות כאשר אמרת וזכרתי
+yom_kippur/daytime/minchah/repetition/conclusion/occurrences/zekhor_berit_rishonim	prayer:zekhor_berit_rishonim	stem	45	זכר לנו ברית ראשנים כאשר אמרת עשה
+yom_kippur/daytime/minchah/repetition/conclusion/works/elekha_tzuri_kapay	poem:elekha_tzuri_kapay/minchah_yom_kippur_repetition	stem+place	424	א ליך צורי כפי שטחתי גדל וגבה
+yom_kippur/daytime/neilah/occurrences/adon_ketiqach_moed	poem:adon_ketiqach_moed	stem	269	אדון כתקח מועד לשפט מישרים בתעצומיך אתיצבה
+yom_kippur/daytime/neilah/occurrences/al_tavo_chain	prayer:al_tavo_chain	stem	48	אל תבוא במשפט עמנו כי לא יצדק
+yom_kippur/daytime/neilah/occurrences/anna_el_na	poem:anna_el_na	stem	36	אנא אל נא שא נא סלח נא
+yom_kippur/daytime/neilah/occurrences/anna_el_na_first	prayer:anna_el_na_first	stem	0	
+yom_kippur/daytime/neilah/occurrences/anna_el_na_reprise	prayer:anna_el_na_reprise	stem	0	
+yom_kippur/daytime/neilah/occurrences/ashrei	prayer:ashrei/neilah_yom_kippur	stem+place	175	אשרי יושבי ביתך עוד יהללוך סלה אשרי
+yom_kippur/daytime/neilah/occurrences/av_yedaakha	poem:av_yedaakha/neilah_yom_kippur	stem+place	81	אב ידעך מנער בחנתו בעשר בל עבור
+yom_kippur/daytime/neilah/occurrences/az_lifnot_erev	poem:az_lifnot_erev/neilah_yom_kippur	stem+place	209	אז לפנות ערב דפקנו הומים על שערי
+yom_kippur/daytime/neilah/occurrences/el_melekh_cycle_first	prayer:el_melekh_cycle_first	stem	104	אל מלך יושב על כסא רחמים מתנהג
+yom_kippur/daytime/neilah/occurrences/elekha_teluyot	poem:elekha_teluyot/neilah_yom_kippur	stem+place	121	אליך תלויות עינינו יי אדנינו ברוך במקהלות
+yom_kippur/daytime/neilah/occurrences/half_kaddish	prayer:half_kaddish/neilah_yom_kippur	stem+place	53	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/neilah/occurrences/hayom_yifneh	poem:hayom_yifneh	stem	14	היום יפנה השמש יבא ויפנה נבואה שעריך
+yom_kippur/daytime/neilah/occurrences/hayom_yifneh_first	prayer:hayom_yifneh_first	stem	0	
+yom_kippur/daytime/neilah/occurrences/hayom_yifneh_reprise	prayer:hayom_yifneh_reprise	stem	0	
+yom_kippur/daytime/neilah/occurrences/kaddish_preface	prayer:kaddish_preface/neilah_yom_kippur	stem+place	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/neilah/occurrences/lashem_hayeshuah_chain	prayer:lashem_hayeshuah_chain	stem	57	ל יי הישועה על עמך ברכתך סלה
+yom_kippur/daytime/neilah/occurrences/meerev_vead_erev	poem:meerev_vead_erev/neilah_yom_kippur	stem+place	64	מערב ועד ערב אנצחה נאקתנו שמעה וסלחה
+yom_kippur/daytime/neilah/occurrences/misod_chakhamim	poem:misod_chakhamim/neilah_yom_kippur	home0.61+place	19	מסוד חכמים ונבונים ומלמד דעת מבינים אפתחה
+yom_kippur/daytime/neilah/occurrences/neilah_attah_hivdalta	prayer:attah_hivdalta	stem	168	אתה הבדלת אנוש מראש ותכירהו לעמוד לפניך
+yom_kippur/daytime/neilah/occurrences/neilah_attah_noten_yad	prayer:attah_noten_yad	stem	99	אתה נותן יד לפושעים וימינך פשוטה לקבל
+yom_kippur/daytime/neilah/occurrences/neilah_ki_maqdishekha	prayer:ki_maqdishekha/neilah_yom_kippur	stem+place	44	כי מקדישיך בקדשתך קדשת נאה ל קדוש
+yom_kippur/daytime/neilah/occurrences/petach_lanu_shaar	prayer:petach_lanu_shaar/neilah_yom_kippur	stem+place	0	
+yom_kippur/daytime/neilah/occurrences/qedushah_addir_first	prayer:amidah/neilah_yom_kippur/qedushah/addir_adirenu	home1.0+place	22	אדיר אדירנו יי אדנינו מה אדיר שמך
+yom_kippur/daytime/neilah/occurrences/qedushah_addir_second	prayer:amidah/neilah_yom_kippur/qedushah/addir_adirenu_2	home1.0+place	22	אדיר אדירנו יי אדנינו מה אדיר שמך
+yom_kippur/daytime/neilah/occurrences/qedushah_ani	prayer:qedushah_ani/neilah_yom_kippur	stem+place	3	אני יי אלהיכם
+yom_kippur/daytime/neilah/occurrences/qedushah_barukh	prayer:yotzer_or/neilah_yom_kippur/barukh_kevod/quoted_ezekiel_3_12/verse/12/b	home1.0+place	4	ברוך כבוד יי ממקומו
+yom_kippur/daytime/neilah/occurrences/qedushah_echad	prayer:amidah/neilah_yom_kippur/qedushah/hu	home0.94+place	20	אחד הוא אלהינו הוא אבינו הוא מלכנו
+yom_kippur/daytime/neilah/occurrences/qedushah_intro	prayer:qedushah_intro	stem	9	ככתוב על יד נביאך וקרא זה אל
+yom_kippur/daytime/neilah/occurrences/qedushah_kesod	prayer:qedushah_kesod	stem	7	כסוד שיח שרפי קדש המקדישים שמך בקדש
+yom_kippur/daytime/neilah/occurrences/qedushah_kevodo	prayer:amidah/neilah_yom_kippur/qedushah/kevodo	home0.77+place	13	כבודו מלא עולם משרתיו שואלים זה לזה
+yom_kippur/daytime/neilah/occurrences/qedushah_ledor_vador	prayer:amidah/neilah_yom_kippur/shalosh_regalim/ledor	home0.75+place	21	לדור ודור נגיד גדלך ולנצח נצחים קדשתך
+yom_kippur/daytime/neilah/occurrences/qedushah_mimeqomo	prayer:amidah/neilah_yom_kippur/qedushah/mimeqomo	home0.7+place	17	ממקומו הוא יפן ברחמים ויחן עם המיחדים
+yom_kippur/daytime/neilah/occurrences/qedushah_qadosh	prayer:yotzer_or/qadosh/quoted_isaiah_6_3	home0.67	9	קדוש קדוש קדוש יי צבאות מלא כל
+yom_kippur/daytime/neilah/occurrences/qedushah_shema	prayer:shema/neilah_yom_kippur/torah_procession	home1.0+place	6	שמע ישראל יי אלהינו יי אחד
+yom_kippur/daytime/neilah/occurrences/qedushah_uvedivrei	prayer:amidah/neilah_yom_kippur/shabbat_musaf/uvedivrei	home1.0+place	4	ובדברי קדשך כתוב לאמר
+yom_kippur/daytime/neilah/occurrences/qedushah_yimlokh_first	prayer:amidah/neilah_yom_kippur/qedushah/yimlokh	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/neilah/occurrences/qedushah_yimlokh_second	prayer:amidah/neilah_yom_kippur/qedushah/yimlokh_2	home0.67+place	9	ימלך יי לעולם אלהיך ציון לדר ודר
+yom_kippur/daytime/neilah/occurrences/repetition_attah_vechartanu	prayer:amidah/neilah_yom_kippur_repetition/attah_vechartanu_mikol	home0.86+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/neilah/occurrences/repetition_avot_open	prayer:amidah/neilah_yom_kippur_repetition/avot	home0.82+place	36	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/neilah/occurrences/repetition_gevurot_open	prayer:amidah/neilah_yom_kippur_repetition/gevurot/attah_gibbor	home0.67+place	9	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/neilah/occurrences/repetition_mechalkel	prayer:amidah/neilah_yom_kippur_repetition/gevurot/mekhalkel_chayyim	home0.9+place	29	מכלכל חיים בחסד מחיה מתים ברחמים רבים
+yom_kippur/daytime/neilah/occurrences/repetition_mi_khamokha	prayer:amidah/neilah_yom_kippur_repetition/gevurot/mi_khamokha	home0.62+place	8	מי כמוך אב הרחמים זוכר יצוריו לחיים
+yom_kippur/daytime/neilah/occurrences/repetition_qadosh_attah	prayer:qadosh_attah/neilah_yom_kippur_repetition	stem+place	22	קדוש אתה ונורא שמך ואין אלוה מבלעדיך
+yom_kippur/daytime/neilah/occurrences/repetition_uvekhen_kavod	prayer:amidah/neilah_yom_kippur_repetition/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/neilah/occurrences/repetition_uvekhen_pachdekha	prayer:amidah/neilah_yom_kippur_repetition/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/neilah/occurrences/repetition_uvekhen_tzaddiqim	prayer:amidah/neilah_yom_kippur_repetition/uvekhen_tzaddiqim	home0.87+place	23	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/neilah/occurrences/repetition_uvekhen_yitqaddash	prayer:amidah/neilah_yom_kippur_repetition/uvekhen_yitqaddesh	home0.76+place	24	ובכן יתקדש שמך יי אלהינו על ישראל
+yom_kippur/daytime/neilah/occurrences/repetition_vattitten	prayer:vattitten/neilah_yom_kippur_repetition	stem+place	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/neilah/occurrences/repetition_veneeman	prayer:amidah/neilah_yom_kippur_repetition/gevurot/mechayyeh_hametim	home0.67+place	9	ונאמן אתה להחיות מתים ברוך אתה יי
+yom_kippur/daytime/neilah/occurrences/repetition_vetimlokh	prayer:amidah/neilah_yom_kippur_repetition/vetimlokh_attah_hashem	home0.63+place	26	ותמלוך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/neilah/occurrences/repetition_yaaleh	prayer:amidah/neilah_yom_kippur_repetition/rosh_hashanah/yaaleh_veyavo	home0.67+place	70	אלהינו ו אלהי אבותינו יעלה ויבא ויגיע
+yom_kippur/daytime/neilah/occurrences/repetition_zokhrenu	prayer:zokhrenu	stem	20	זכרנו לחיים מלך חפץ בחיים וחתמנו בספר
+yom_kippur/daytime/neilah/occurrences/shaarei_armon	poem:shaarei_armon/neilah_yom_kippur	stem+place	42	שערי ארמון מהרה תפתח לבוארי דת אמון
+yom_kippur/daytime/neilah/occurrences/shema_na	poem:shema_na	stem	26	שמע נא סלח נא היום עבור כי
+yom_kippur/daytime/neilah/occurrences/shimkha_el_levavenu	poem:shimkha_el_levavenu	stem	6	שמך אל לבבנו יחודך יחד הנעמנו
+yom_kippur/daytime/neilah/occurrences/silent_adonai_sefatai	prayer:adonai_sefatai/neilah_yom_kippur	stem+place	6	אדני שפתי תפתח ופי יגיד תהלתך
+yom_kippur/daytime/neilah/occurrences/silent_ashamnu	prayer:ashamnu/neilah_yom_kippur	home1.0+place	28	אשמנו בגדנו גזלנו דברנו דפי העוינו והרשענו
+yom_kippur/daytime/neilah/occurrences/silent_attah_qadosh	prayer:amidah/neilah_yom_kippur/qedushat_hashem/attah_qadosh	home0.67+place	9	אתה קדוש ושמך קדוש וקדושים בכל יום
+yom_kippur/daytime/neilah/occurrences/silent_attah_vechartanu	prayer:amidah/neilah_yom_kippur/attah_vechartanu_mikol	home0.86+place	21	אתה בחרתנו מכל העמים אהבת אותנו ורצית
+yom_kippur/daytime/neilah/occurrences/silent_avot_open	prayer:amidah/neilah_yom_kippur/avot	home0.82+place	36	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/neilah/occurrences/silent_besefer	prayer:amidah/neilah_yom_kippur/shalom/besefer_chayyim	home0.6+place	22	בספר חיים ברכה ושלום ופרנסה טובה נזכר
+yom_kippur/daytime/neilah/occurrences/silent_elohai_ad_shelo	prayer:elohai_ad_shelo/neilah_yom_kippur	stem+place	48	אלהי עד שלא נוצרתי איני כדי ועכשו
+yom_kippur/daytime/neilah/occurrences/silent_elohai_netzor	prayer:amidah/neilah_yom_kippur/shalosh_regalim/elohai	home0.85+place	69	אלהי נצר לשוני מרע ושפתי מדבר מרמה
+yom_kippur/daytime/neilah/occurrences/silent_gevurot_open	prayer:amidah/neilah_yom_kippur/gevurot/attah_gibbor	home0.67+place	9	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/neilah/occurrences/silent_hatov_shimkha	prayer:amidah/neilah_yom_kippur/shabbat_arvit/hatov_shimkha	home1.0+place	21	וכל החיים יודוך סלה ויהללו את שמך
+yom_kippur/daytime/neilah/occurrences/silent_mah_nomar	prayer:mah_nomar/neilah_yom_kippur	stem+place	16	מה נאמר לפניך יושב מרום ומה נספר
+yom_kippur/daytime/neilah/occurrences/silent_mechal	prayer:mechal/neilah_yom_kippur	stem+place	124	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/neilah/occurrences/silent_mechalkel	prayer:amidah/neilah_yom_kippur/gevurot/mekhalkel_chayyim	home0.9+place	29	מכלכל חיים בחסד מחיה מתים ברחמים רבים
+yom_kippur/daytime/neilah/occurrences/silent_mi_khamokha	prayer:amidah/neilah_yom_kippur/gevurot/mi_khamokha	home0.62+place	8	מי כמוך אב הרחמים זוכר יצוריו לחיים
+yom_kippur/daytime/neilah/occurrences/silent_modim	prayer:amidah/neilah_yom_kippur/musaf_rosh_chodesh/modim	home1.0+place	58	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/neilah/occurrences/silent_qadosh_attah	prayer:qadosh_attah/neilah_yom_kippur	stem+place	22	קדוש אתה ונורא שמך ואין אלוה מבלעדיך
+yom_kippur/daytime/neilah/occurrences/silent_retzeh	prayer:amidah/neilah_yom_kippur/avodah/retzeh	home0.87+place	23	רצה יי אלהינו בעמך ישראל ובתפלתם והשב
+yom_kippur/daytime/neilah/occurrences/silent_sarnu	prayer:sarnu/neilah_yom_kippur	stem+place	18	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/neilah/occurrences/silent_sim_shalom	prayer:amidah/neilah_yom_kippur/shalom/sim_shalom	home0.93+place	45	שים שלום טובה וברכה חן וחסד ורחמים
+yom_kippur/daytime/neilah/occurrences/silent_tavo	prayer:tavo_lefanekha_tefillatenu/neilah_yom_kippur	home1.0+place	30	אלהינו ו אלהי אבותינו תבא לפניך תפלתנו
+yom_kippur/daytime/neilah/occurrences/silent_uvekhen_kavod	prayer:amidah/neilah_yom_kippur/uvekhen_ten_kavod	home0.78+place	28	ובכן תן כבוד יי לעמך תהלה ליראיך
+yom_kippur/daytime/neilah/occurrences/silent_uvekhen_pachdekha	prayer:amidah/neilah_yom_kippur/uvekhen_ten_pachdekha	home0.87+place	44	ובכן תן פחדך יי אלהינו על כל
+yom_kippur/daytime/neilah/occurrences/silent_uvekhen_tzaddiqim	prayer:amidah/neilah_yom_kippur/uvekhen_tzaddiqim	home0.87+place	23	ובכן צדיקים יראו וישמחו וישרים יעלזו וחסידים
+yom_kippur/daytime/neilah/occurrences/silent_vachatom	prayer:vachatom	stem	6	וחתום לחיים טובים כל בני בריתך
+yom_kippur/daytime/neilah/occurrences/silent_vattitten	prayer:vattitten/neilah_yom_kippur	stem+place	29	ותתן לנו יי אלהינו באהבה את יום
+yom_kippur/daytime/neilah/occurrences/silent_veal_kullam	prayer:amidah/neilah_yom_kippur/hodaah/veal_kullam	home0.67+place	9	ועל כלם יתברך ויתרומם שמך מלכנו תמיד
+yom_kippur/daytime/neilah/occurrences/silent_veneeman	prayer:amidah/neilah_yom_kippur/gevurot/mechayyeh_hametim	home0.67+place	9	ונאמן אתה להחיות מתים ברוך אתה יי
+yom_kippur/daytime/neilah/occurrences/silent_vetechezena	prayer:amidah/neilah_yom_kippur/avodah/vetechezena	home1.0+place	11	ותחזינה עינינו בשובך לציון ברחמים ברוך אתה
+yom_kippur/daytime/neilah/occurrences/silent_vetimlokh	prayer:vetimlokh/neilah_yom_kippur	stem+place	27	ותמלוך אתה יי לבדך על כל מעשיך
+yom_kippur/daytime/neilah/occurrences/silent_yaaleh	prayer:amidah/neilah_yom_kippur/rosh_hashanah/yaaleh_veyavo	home0.67+place	70	אלהינו ו אלהי אבותינו יעלה ויבא ויגיע
+yom_kippur/daytime/neilah/occurrences/silent_yehi_ratzon	prayer:middot/neilah_yom_kippur/yehi_ratzon	home0.67+place	34	יהי רצון לפניך יי אלהינו ו אלהי
+yom_kippur/daytime/neilah/occurrences/silent_zokhrenu	prayer:zokhrenu/neilah_yom_kippur	stem+place	20	זכרנו לחיים מלך חפץ בחיים וחתמנו בספר
+yom_kippur/daytime/neilah/occurrences/tov_hashem_chain	prayer:tov_hashem_chain	stem	62	טוב יי לכל ורחמיו על כל מעשיו
+yom_kippur/daytime/neilah/occurrences/uva_letziyyon	prayer:veattah_qadosh/neilah_yom_kippur	home0.72+place	304	ומקבלין דן מן דן ואמרין קדיש בשמי
+yom_kippur/daytime/neilah/occurrences/uvekhen_lekha_taaleh_qedushah	prayer:uvekhen_lekha_taaleh_qedushah/neilah_yom_kippur	stem+place	10	ובכן לך תעלה קדשה כי אתה אלהינו
+yom_kippur/daytime/neilah/occurrences/veattah_qadosh_el_na	prayer:veattah_qadosh_el_na/neilah_yom_kippur	stem+place	7	ואתה קדוש יושב תהלות ישראל אל נא
+yom_kippur/daytime/neilah/conclusion/occurrences/adonai_shemaah	prayer:tachanun/hatteh/adonai_shemaah	home1.0	18	אדני שמעה אדני סלחה אדני הקשיבה ועשה
+yom_kippur/daytime/neilah/conclusion/occurrences/adonei	poem:adonei	stem	20	אדוני האדונים השקיפה ממרומים ורחם אביונים כרחם
+yom_kippur/daytime/neilah/conclusion/occurrences/al_taazvenu	prayer:al_taazvenu/neilah_yom_kippur	stem+place	67	אלהינו ו אלהי אבותינו אל תעזבנו ואל
+yom_kippur/daytime/neilah/conclusion/occurrences/amareinu	prayer:amareinu	stem	23	אמרינו האזינה יי בינה הגיגנו יהיו לרצון
+yom_kippur/daytime/neilah/conclusion/occurrences/anqat	poem:anqat	stem	14	אנקת מסלדיך תעל לפני כסא כבודך מלא
+yom_kippur/daytime/neilah/conclusion/occurrences/anu_default	prayer:anu_default	stem	27	אנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/neilah/conclusion/occurrences/anu_frankfurt	prayer:anu_frankfurt	stem	64	שאנו עזי פנים ואתה רחום וחנון אנו
+yom_kippur/daytime/neilah/conclusion/occurrences/ashamnu	prayer:ashamnu/neilah_yom_kippur_2	home1.0+place	28	אשמנו בגדנו גזלנו דברנו דפי העוינו והרשענו
+yom_kippur/daytime/neilah/conclusion/occurrences/attah_hivdalta	prayer:attah_hivdalta/neilah_yom_kippur	stem+place	108	אתה הבדלת אנוש מראש ותכירהו לעמוד לפניך
+yom_kippur/daytime/neilah/conclusion/occurrences/attah_noten	prayer:attah_noten	stem	99	אתה נותן יד לפושעים וימינך פשוטה לקבל
+yom_kippur/daytime/neilah/conclusion/occurrences/avinu	prayer:avinu_malkenu/neilah_yom_kippur	home0.63+place	255	אבינו מלכנו חטאנו לפניך אבינו מלכנו אין
+yom_kippur/daytime/neilah/conclusion/occurrences/bemotzaei	poem:bemotzaei	stem	14	במוצאי מנוחה קדמנוך תחלה הט אזנך ממרום
+yom_kippur/daytime/neilah/conclusion/occurrences/birkat_kohanim	prayer:amidah/birkat_kohanim	home1.0	36	אלהינו ו אלהי אבותינו ברכנו בברכה המשלשת
+yom_kippur/daytime/neilah/conclusion/occurrences/chanenu	poem:chanenu	stem	12	חננו יי חננו עננו יי עננו עזרנו
+yom_kippur/daytime/neilah/conclusion/occurrences/covenant_petitions	prayer:covenant_petitions	stem	292	רחם עלינו ואל תשחיתנו כמו שכתוב כי
+yom_kippur/daytime/neilah/conclusion/occurrences/covenant_rishonim	prayer:covenant_rishonim	stem	45	זכר לנו ברית ראשנים כאשר אמרת וזכרתי
+yom_kippur/daytime/neilah/conclusion/occurrences/hamavdil	poem:hamavdil	stem	12	המבדיל בין קדש לחול חטאתינו ימחול כספנו
+yom_kippur/daytime/neilah/conclusion/occurrences/hayom	poem:hayom	stem	30	היום תאמצנו אמן היום תברכנו אמן היום
+yom_kippur/daytime/neilah/conclusion/occurrences/im_avoneinu	poem:im_avoneinu	stem	20	אם עונינו ענו בנו אתנו לך ובשמך
+yom_kippur/daytime/neilah/conclusion/occurrences/kaddish	prayer:kaddish	stem	99	יתגדל ויתקדש שמה רבא בעלמא די ברא
+yom_kippur/daytime/neilah/conclusion/occurrences/kaddish_preverses	prayer:kaddish_preverses	stem	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/neilah/conclusion/occurrences/kehayom	prayer:hayom_teamtseinu/neilah_yom_kippur	home0.61+place	81	כהיום הזה תביאנו ששים ושמחים בבנין שלם
+yom_kippur/daytime/neilah/conclusion/occurrences/ki_anu	prayer:ki_anu/neilah_yom_kippur	stem+place	49	כי אנו עמך ואתה אלהינו אנו בניך
+yom_kippur/daytime/neilah/conclusion/occurrences/ki_hineh	poem:ki_hineh	stem	19	כי הנה כחמר ביד היוצר ברצותו מרחיב
+yom_kippur/daytime/neilah/conclusion/occurrences/lekha	prayer:lekha	stem	0	
+yom_kippur/daytime/neilah/conclusion/occurrences/malakhei	poem:malakhei	stem	17	מלאכי רחמים משרתי עליון חלו נא פני
+yom_kippur/daytime/neilah/conclusion/occurrences/mecheh_default	prayer:mecheh_default	stem	18	מחה והעבר פשעינו מנגד עיניך וכוף את
+yom_kippur/daytime/neilah/conclusion/occurrences/mi_el	prayer:tashlikh/micah_7_18	home0.83	18	מי אל כמוך נשא עון ועבר על
+yom_kippur/daytime/neilah/conclusion/occurrences/modim	prayer:amidah/neilah_yom_kippur/musaf_rosh_chodesh/modim_2	home0.6+place	94	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/neilah/conclusion/occurrences/modim_derabbanan	prayer:amidah/neilah_yom_kippur/musaf_rosh_chodesh/modim_derabbanan	home0.81+place	45	מודים אנחנו לך שאתה הוא יי אלהינו
+yom_kippur/daytime/neilah/conclusion/occurrences/qedushat_hayom	prayer:qedushat_hayom	stem	126	אלהינו ו אלהי אבותינו מחל לעונותינו ביום
+yom_kippur/daytime/neilah/conclusion/occurrences/retzeh	prayer:amidah/neilah_yom_kippur/avodah/retzeh_2	home0.65+place	34	רצה יי אלהינו בעמך ישראל ובתפלתם והשב
+yom_kippur/daytime/neilah/conclusion/occurrences/roeh	prayer:roeh	stem	10	אדני אלהים סלח נא מי יקום יעקב
+yom_kippur/daytime/neilah/conclusion/occurrences/sarnu	prayer:sarnu/neilah_yom_kippur_2	stem+place	34	סרנו ממצותיך וממשפטיך הטובים ולא שוה לנו
+yom_kippur/daytime/neilah/conclusion/occurrences/selach_mechal	prayer:selach_mechal	stem	10	אלהינו ו אלהי אבותינו סלח לנו מחל
+yom_kippur/daytime/neilah/conclusion/occurrences/sim_shalom	prayer:amidah/neilah_yom_kippur/shalosh_regalim/sim_shalom	home0.61+place	72	שים שלום טובה וברכה חן וחסד ורחמים
+yom_kippur/daytime/neilah/conclusion/occurrences/tavo	prayer:tavo_lefanekha_tefillatenu/neilah_yom_kippur_2	home1.0+place	30	אלהינו ו אלהי אבותינו תבא לפניך תפלתנו
+yom_kippur/daytime/neilah/conclusion/occurrences/thirteen_attributes	prayer:shelosh_esreh_middot/neilah_yom_kippur/torah_opening	home0.79+place	22	יי יי אל רחום וחנון ארך אפים
+yom_kippur/daytime/neilah/conclusion/occurrences/umol	prayer:umol	stem	27	ומול את לבבנו לאהבה וליראה את שמך
+yom_kippur/daytime/neilah/conclusion/occurrences/unity	prayer:unity	stem	16	שמע ישראל יהוה אלהינו יהוה אחד ברוך
+yom_kippur/daytime/neilah/conclusion/occurrences/yisrael_nosha	poem:yisrael_nosha	stem	18	ישראל נושע ב יי תשועת עולמים גם
+yom_kippur/daytime/neilah/conclusion/occurrences/zekhar_avot	prayer:zekhar_avot	stem	21	זכר לנו ברית אבות כאשר אמרת וזכרתי
+yom_kippur/daytime/neilah/conclusion/occurrences/zekhor	prayer:zekhor/neilah_yom_kippur	stem+place	133	זכור ברית אברהם ועקדת יצחק והשב שבות
+yom_kippur/daytime/arvit/occurrences/ahavat_olam	prayer:ahavat_olam	stem	0	
+yom_kippur/daytime/arvit/occurrences/alenu	prayer:aleinu	home0.72	148	עלינו לשבח לאדון הכל לתת גדלה ליוצר
+yom_kippur/daytime/arvit/occurrences/amidah_intro	prayer:amidah_intro	stem	6	אדני שפתי תפתח ופי יגיד תהלתך
+yom_kippur/daytime/arvit/occurrences/avodah	prayer:avodah	stem	0	
+yom_kippur/daytime/arvit/occurrences/avot	prayer:avot	stem	45	ברוך אתה יי אלהינו ו אלהי אבותינו
+yom_kippur/daytime/arvit/occurrences/barekhu	prayer:barekhu/arvit_yom_kippur	stem+place	9	ברכו את יי המברך ברוך יי המברך
+yom_kippur/daytime/arvit/occurrences/barukh_adonai_leolam	prayer:barukh_adonai_leolam/arvit_yom_kippur	stem+place	0	
+yom_kippur/daytime/arvit/occurrences/birkat_hashanim	prayer:birkat_hashanim	stem	0	
+yom_kippur/daytime/arvit/occurrences/daat	prayer:daat	stem	0	
+yom_kippur/daytime/arvit/occurrences/el_melekh_neeman	prayer:el_melekh_neeman	stem	3	אל מלך נאמן
+yom_kippur/daytime/arvit/occurrences/elohai_netzor	prayer:amidah/arvit_yom_kippur/shalosh_regalim/elohai	home0.91+place	69	אלהי נצור לשוני מרע ושפתי מדבר מרמה
+yom_kippur/daytime/arvit/occurrences/emet_veemunah	prayer:emet_veemunah/arvit_yom_kippur	stem+place	0	
+yom_kippur/daytime/arvit/occurrences/geullah	prayer:geullah	stem	0	
+yom_kippur/daytime/arvit/occurrences/gevurot	prayer:amidah/arvit_yom_kippur/gevurot	home0.68+place	47	אתה גבור לעולם אדני מחיה מתים אתה
+yom_kippur/daytime/arvit/occurrences/hashkivenu	prayer:hashkivenu/arvit_yom_kippur	stem+place	0	
+yom_kippur/daytime/arvit/occurrences/hodaah	prayer:hodaah	stem	0	
+yom_kippur/daytime/arvit/occurrences/maariv_aravim	prayer:maariv_aravim/arvit_yom_kippur	stem+place	0	
+yom_kippur/daytime/arvit/occurrences/minim	prayer:minim	stem	0	
+yom_kippur/daytime/arvit/occurrences/mishpat	prayer:mishpat	stem	0	
+yom_kippur/daytime/arvit/occurrences/opening_verses	prayer:vehu_rachum	home1.0	19	והוא רחום יכפר עון ולא ישחית והרבה
+yom_kippur/daytime/arvit/occurrences/psalm_128	prayer:psalm	stem	0	
+yom_kippur/daytime/arvit/occurrences/qedushat_hashem	prayer:qedushat_hashem	stem	0	
+yom_kippur/daytime/arvit/occurrences/qibbutz_galuyot	prayer:qibbutz_galuyot	stem	0	
+yom_kippur/daytime/arvit/occurrences/refuah	prayer:refuah	stem	0	
+yom_kippur/daytime/arvit/occurrences/selichah	prayer:selichah	stem	0	
+yom_kippur/daytime/arvit/occurrences/shalom	prayer:shalom	stem	0	
+yom_kippur/daytime/arvit/occurrences/shema_opening	prayer:shema_opening	stem	12	שמע ישראל יהוה אלהינו יהוה אחד ברוך
+yom_kippur/daytime/arvit/occurrences/shema_qolenu	prayer:shema_qolenu	stem	0	
+yom_kippur/daytime/arvit/occurrences/temple_petition	prayer:middot/arvit_yom_kippur/yehi_ratzon	home0.67+place	34	יהי רצון לפניך יי אלהינו ו אלהי
+yom_kippur/daytime/arvit/occurrences/teshuvah	prayer:teshuvah	stem	0	
+yom_kippur/daytime/arvit/occurrences/tzaddiqim	prayer:tzaddiqim	stem	0	
+yom_kippur/daytime/arvit/occurrences/tzemach_david	prayer:tzemach_david	stem	0	
+yom_kippur/daytime/arvit/occurrences/vayomer	prayer:vayomer	stem	71	ויאמר יהוה אל משה לאמר דבר אל
+yom_kippur/daytime/arvit/occurrences/veahavta	prayer:veahavta	stem	42	ואהבת את יהוה אלהיך בכל לבבך ובכל
+yom_kippur/daytime/arvit/occurrences/vehayah_im_shamoa	prayer:vehayah_im_shamoa	stem	122	והיה אם שמע תשמעו אל מצותי אשר
+yom_kippur/daytime/arvit/occurrences/veyitten_lekha	prayer:veyitten_lekha	stem	19	בורא ניב שפתים שלום שלום לרחוק ולקרוב
+yom_kippur/daytime/arvit/occurrences/yerushalayim	prayer:yerushalayim	stem	0	
+yom_kippur/daytime/arvit/occurrences/yiru_einenu	prayer:yiru_einenu	stem	0	
+yom_kippur/daytime/arvit/occurrences/yitbarakh_response	prayer:barekhu/arvit_yom_kippur/yitbarakh	home0.76+place	47	יתברך וישתבח ויתפאר ויתרומם ויתנשא שמו של
+yom_kippur/daytime/appendices/kaddish/occurrences/kaddish_derabbanan_insert	prayer:kaddish/appendices_yom_kippur/derabbanan/al_yisrael	home0.71+place	43	על ישראל ועל רבנן ועל תלמידיהון ועל
+yom_kippur/daytime/appendices/kaddish/occurrences/kaddish_main	prayer:kaddish_main	stem	76	יתגדל ויתקדש שמה רבא בעלמא דיברא כרעותה
+yom_kippur/daytime/appendices/kaddish/occurrences/kaddish_prefatory	prayer:kaddish_prefatory	stem	15	ועתה יגדל נא כח אדני כאשר דברת
+yom_kippur/daytime/appendices/memorial/occurrences/av_harachamim	prayer:av_harachamim	stem	0	
+yom_kippur/daytime/appendices/memorial/occurrences/mah_adam	prayer:mah_adam	stem	23	בבקר יציץ וחלף לערב ימולל ויבש תשב
+yom_kippur/daytime/appendices/memorial/occurrences/memorial_father	prayer:memorial_father	stem	0	
+yom_kippur/daytime/appendices/memorial/occurrences/memorial_martyrs	prayer:memorial_martyrs	stem	0	
+yom_kippur/daytime/appendices/memorial/occurrences/memorial_mother	prayer:memorial_mother	stem	0	
+yom_kippur/daytime/appendices/memorial/occurrences/memorial_relatives	prayer:memorial_relatives	stem	8	אבי ואמי בין מצד אבי בין מצד
+yom_kippur/daytime/appendices/moon/occurrences/alekhem_shalom	prayer:alekhem_shalom	stem	2	עליכם שלום
+yom_kippur/daytime/appendices/moon/occurrences/barukh_yotzerekh	prayer:birkat_halevanah/barukh_yotzerekh	home1.0	8	ברוך יוצרך ברוך עושך ברוך קונך ברוך
+yom_kippur/daytime/appendices/moon/occurrences/david_melekh	prayer:birkat_halevanah/david	home1.0	5	דוד מלך ישראל חי וקים
+yom_kippur/daytime/appendices/moon/occurrences/keshem_ani_roqed	prayer:keshem_ani_roqed	stem	16	כשם שאני רוקד כנגדך ואיני יכול לגע
+yom_kippur/daytime/appendices/moon/occurrences/mi_zot	prayer:mi_zot	stem	0	
+yom_kippur/daytime/appendices/moon/occurrences/moon_blessing	prayer:birkat_halevanah/blessing	home0.9	52	ברוך אתה יי אלהינו מלך העולם אשר
+yom_kippur/daytime/appendices/moon/occurrences/moon_petition	prayer:birkat_halevanah/yehi_ratzon	home0.6	44	ויהי רצון מלפניך יי אלהי ו אלהי
+yom_kippur/daytime/appendices/moon/occurrences/moon_psalm_148	prayer:moon_psalm	stem	0	
+yom_kippur/daytime/appendices/moon/occurrences/moon_psalm_8	prayer:moon_psalm_8	stem	0	
+yom_kippur/daytime/appendices/moon/occurrences/psalm_121	prayer:psalm/appendices_yom_kippur	stem+place	0	
+yom_kippur/daytime/appendices/moon/occurrences/psalm_150	prayer:psalm/appendices_yom_kippur_2	stem+place	0	
+yom_kippur/daytime/appendices/moon/occurrences/qol_dodi	prayer:qol_dodi	stem	0	
+yom_kippur/daytime/appendices/moon/occurrences/shalom_alekhem	prayer:shalom_alekhem	stem	2	שלום עליכם
+yom_kippur/daytime/appendices/moon/occurrences/siman_tov	prayer:siman_tov	stem	9	סמן טוב ומזל טוב יהי לנו ולכל
+yom_kippur/daytime/appendices/moon/occurrences/tanna_devei	prayer:tanna_devei	stem	23	תנא דבי רבי ישמעאל אלמלא לא זכו
+yom_kippur/daytime/appendices/moon/occurrences/tippol	prayer:tippol	stem	8	כאבן ידמו זרועך בגדל ופחד אימתה עליהם

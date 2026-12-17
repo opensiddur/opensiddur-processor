@@ -651,3 +651,31 @@ checks the exact surviving generated inventory and byte-identical protected
 inputs. Existing title-cleanup guards follow a moved provider through separately
 reviewed preimages and hashes. This contract does not authorize a new source
 reading, replacement translation, service order or unreviewed canonical part.
+
+### Text identities of printed passages
+
+A `siddur:` URN names a place and holds no words (`SIDDUR_URN_SCHEME.md`). The
+last build stage, `text_identities.py`, runs after every reviewed amendment and
+changes nothing the recipes or their hashes bind:
+
+- `text_identities.tsv` gives each printed passage, by its old address
+  (`yom_kippur/daytime/<service>/occurrences/<stem>` and the other `*_occurrences`,
+  `*_printings`, `works` and `*_frames` scopes), the `prayer:` or `poem:` URN it
+  is known by. Every URN the volume writes below that address moves with it;
+  `…/alignment/…` stanza milestones in the service files stay places.
+- A documentary service row (`…/rows/<stem>/row_<n>`) stays a place. Where its
+  words, transclusions and conditions are exactly those of consecutive parts of
+  its passage, the passage gets a `row` milestone `<text>/<n>` around those
+  parts (a bare `row` milestone ends it) and the row transcludes it, keeping the
+  captions the row adds before or after its words. Hebrew and English rows name
+  the same `<text>/<n>`, so the columns pair row by row as before. The `row` unit
+  is in `refdb.UNIT_CONTAINED_BY` with no containers, so stanzas, prayer parts
+  and quoted verses inside it do not end it; the stage checks every row scope.
+- A row keeps its words when they match no run of its passage's parts, when it
+  carries a note of its own between its words (a speaker mark between two
+  half-lines), or when the row of the same name in the other language keeps its
+  words.
+
+The Hebrew documentary compile is word-identical before and after the stage.
+In the parallel compile the same rows pair; inside a row, both columns are now
+cut at the verse and phrase identities the two passages share.
