@@ -91,6 +91,8 @@ class InlineCompilerProcessor(CompilerProcessor):
         include_tail_after_end: bool = False,
         linear_data: LinearData | None = None,
         reference_database: ReferenceDatabase | None = None,
+        *,
+        strict_end: bool = False,
     ):
         """Process the given file/project.
         Only start from the given start and end, inclusive.
@@ -105,6 +107,7 @@ class InlineCompilerProcessor(CompilerProcessor):
         self.from_start = from_start
         self.to_end = to_end
         self.include_tail_after_end = include_tail_after_end
+        self.strict_end = strict_end
         self.start_element, self.end_element = (
             self._get_start_and_end_elements_from_ranges(from_start, to_end)
         )
@@ -360,8 +363,8 @@ class InlineCompilerProcessor(CompilerProcessor):
                 previous_child = processed
             if (
                 context["command"] == _ProcessingCommand.COPY_TEXT_AND_RECURSE
-                or context["include_tail_after_end"]
-            ):
+                and (not self.strict_end or not context["after_end"])
+            ) or context["include_tail_after_end"]:
                 # A child skipped by a false conditional scope takes its tail with it: that
                 # tail is conditional text. See _carry_dropped_tail.
                 if child.tail and not self._should_skip_conditional_content():

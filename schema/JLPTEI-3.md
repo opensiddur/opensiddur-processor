@@ -1064,6 +1064,42 @@ Two types of inclusions are supported. The intended type is indicated by the `ty
   `opensiddur:variant` setting. When no wording is decided, the first remaining option
   is the inline fallback. A known false option is excluded before choosing that fallback.
 
+An external call may use `layout="caller"` when a documentary paragraph or
+line already supplies the layout for the text being included. Put the
+call directly in a wordless `tei:p`, `tei:ab` or `tei:l`, with any printed
+opening directions and source markers. The external range retains its Names,
+choices, genuine quotation markup, apparatus, page markers and provenance;
+its source paragraphs and lines do not add breaks inside the authored row.
+The same provider keeps its own layout in every ordinary external call.
+
+```xml
+<tei:l>
+  <tei:note type="description">Reader and congregation:</tei:note>
+  <j:transclude layout="caller"
+                target="urn:x-opensiddur:text:poem:example/stanza_01@edition-he"/>
+</tei:l>
+```
+
+The call stays in its enclosing parallel row. A unique shared canonical unit
+can align it with another edition's stanza even when that edition has different
+documentary row identities. Repeated occurrences retain their distinct shared
+structural keys. Alignment hints never reorder either edition. Name an exact
+unit or give two explicit endpoints with `target` and `targetEnd`: verses in
+one Bible chapter, or disjoint parts of one poem. For a poem, qualify both
+endpoints with the same edition. Resolve the parts in source order; never
+assign a canonical identity just to bound a row. The first part of a range does not
+identify the entire row for alignment. A caller-layout call cannot widen an
+unavailable scope, start another parallel block inside the authored line,
+or flatten headings, tables, lists or figures.
+
+A documentary row can also point to one exact block in its own project using
+`target="/project/file_stem#xml_id"`. Omit the file extension and
+`targetEnd`. The ID must identify one `tei:p`, `tei:ab` or `tei:l` in
+the source body, outside notes. The compiler neither searches another
+project nor infers an alignment key from this pointer. The surrounding row's
+correspondence still governs its alignment. Use a canonical URN to name a
+reusable text or part across editions.
+
 `target` attributes may reference ranges, such as `urn:x-opensiddur:text:bible:genesis/1/1-1/3`, as long as both ends are
 in one file and the end does not come before the start; the compiler reports either error. A range may start and end
 in different parts of the hierarchy, and may contain XML hierarchy or transclusions of other files. A transclusion may
