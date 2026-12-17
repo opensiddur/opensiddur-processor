@@ -36,6 +36,10 @@ _BIBLE_VERSE = re.compile(
     r"(urn:x-opensiddur:text:bible:[a-z][a-z0-9_]*/[1-9][0-9]*)/([1-9][0-9]*)"
 )
 _EXACT_BLOCK = re.compile(r"/[a-z][a-z0-9_-]*/[a-z][a-z0-9_]*#[a-zA-Z_][a-zA-Z0-9_.-]*")
+_POEM_PART = re.compile(
+    r"(urn:x-opensiddur:text:poem:[a-z][a-z0-9_]*)"
+    r"(?:/[a-z0-9][a-z0-9_]*)+"
+)
 
 
 def exact_block_pointer(target):
@@ -62,6 +66,24 @@ def _one_chapter_range(target, end):
     )
 
 
+def _one_poem_range(target, end):
+    """Both endpoints name distinct, disjoint parts of one poem in one edition."""
+    start, project = split_project(target)
+    finish, end_project = split_project(end)
+    first = _POEM_PART.fullmatch(start)
+    last = _POEM_PART.fullmatch(finish)
+    return (
+        first is not None
+        and last is not None
+        and bool(project)
+        and project == end_project
+        and first[1] == last[1]
+        and start != finish
+        and not start.startswith(finish + "/")
+        and not finish.startswith(start + "/")
+    )
+
+
 def validate_call(element):
     """Require one canonical or exact local block call inside a wordless caller."""
     if not requested(element):
@@ -70,13 +92,14 @@ def validate_call(element):
     target = element.get("target", "")
     bare, _ = split_project(target)
     local = exact_block_pointer(target)
+    end = element.get("targetEnd")
     if (
         parent is None
         or parent.tag not in CALLER_BLOCKS
         or element.get("type") == "inline"
         or (
-            element.get("targetEnd")
-            and not _one_chapter_range(target, element.get("targetEnd"))
+            end is not None
+            and not (_one_chapter_range(target, end) or _one_poem_range(target, end))
         )
         or (
             not local
@@ -122,7 +145,7 @@ def alignment_target(element, open_ancestors=()):
         return None
     validate_call(calls[0])
     if calls[0].get("targetEnd") or exact_block_pointer(calls[0].get("target")):
-        # Its first verse does not name the whole row; retain any genuinely
+        # Its first part does not name the whole row; retain any genuinely
         # shared occurrence correspondence, but do not infer text alignment.
         return None
     return split_project(calls[0].get("target"))[0]

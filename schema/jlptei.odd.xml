@@ -197,7 +197,7 @@
             <valList type="closed">
               <valItem ident="source"><desc>Keep source blocks.</desc></valItem>
               <valItem ident="caller"><desc>Project a complete canonical unit,
-                an exact verse range within one Bible chapter, or one exact
+                an exact range within one Bible chapter or one poem, or one exact
                 block of the caller's own edition into the caller's existing
                 block, with its semantic markup, annotations and page events
                 intact.</desc></valItem>
@@ -224,7 +224,14 @@
                         and replace(@target, '/[1-9][0-9]*(@.*)?$', '') = replace(@targetEnd, '/[1-9][0-9]*(@.*)?$', '')
                         and substring-after(@target, '@') = substring-after(@targetEnd, '@')
                         and number(tokenize(replace(@target, '@[^@]*$', ''), '/')[last()]) &lt;
-                            number(tokenize(replace(@targetEnd, '@[^@]*$', ''), '/')[last()])))
+                            number(tokenize(replace(@targetEnd, '@[^@]*$', ''), '/')[last()]))
+                       or (matches(@target, '^urn:x-opensiddur:text:poem:[a-z][a-z0-9_]*(/[a-z0-9][a-z0-9_]*)+@[a-zA-Z0-9_-]+$')
+                           and matches(@targetEnd, '^urn:x-opensiddur:text:poem:[a-z][a-z0-9_]*(/[a-z0-9][a-z0-9_]*)+@[a-zA-Z0-9_-]+$')
+                           and substring-before(@target, '/') = substring-before(@targetEnd, '/')
+                           and substring-after(@target, '@') = substring-after(@targetEnd, '@')
+                           and @target != @targetEnd
+                           and not(starts-with(substring-before(@target, '@'), concat(substring-before(@targetEnd, '@'), '/')))
+                           and not(starts-with(substring-before(@targetEnd, '@'), concat(substring-before(@target, '@'), '/')))))
                    and not(some $part in tokenize(replace(@target, '@[^@]*$', ''), '/')[position() gt 1]
                            satisfies contains($part, '-'))))
                    and (parent::tei:p or parent::tei:ab or parent::tei:l)

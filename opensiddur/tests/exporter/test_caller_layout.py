@@ -297,6 +297,50 @@ class TestCallerLayout(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "one exact external call"):
                     self.compile(parallel=True)
 
+    def test_same_poem_range_keeps_only_the_reviewed_continuation_in_one_row(self):
+        source = (
+            f'<tei:div corresp="{WORK}"><tei:p>'
+            f'<tei:milestone unit="stanza" corresp="{WORK}/opening"/>First. '
+            f'<tei:milestone unit="stanza" corresp="{WORK}/appeal"/>'
+            '<tei:pb facs="turn"/><j:divineName>NAME</j:divineName> appeal. '
+            f'<tei:milestone unit="stanza" corresp="{WORK}/answer"/>Answer. '
+            '<tei:milestone unit="stanza"/>Unrelated.</tei:p></tei:div>'
+        )
+        body = (
+            f'<tei:div corresp="{ROOT}"><tei:p><j:transclude layout="caller" '
+            f'target="{WORK}/appeal@he" targetEnd="{WORK}/answer@he"/></tei:p></tei:div>'
+        )
+        self.write("he", "words.xml", source)
+        self.write("he", "index.xml", body)
+        compiled = self.compile()
+        call = compiled.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)[0]
+        self.assertEqual(
+            " ".join("".join(call.itertext()).split()), "NAME appeal. Answer."
+        )
+        self.assertEqual(call.xpath(".//j:divineName/text()", namespaces=NS), ["NAME"])
+        self.assertEqual(call.xpath(".//tei:pb/@facs", namespaces=NS), ["turn"])
+        self.assertFalse(compiled.xpath(".//*[@p:alignment-target]", namespaces=NS))
+        self.write("he", "index.xml", body.replace("@he", "@edition-he"))
+        valid, errors = validate((self.base / "he/index.xml").read_text())
+        self.assertTrue(valid, errors)
+        for invalid in (
+            f"{WORK}/appeal/inside@he",
+            f"{WORK}/answer@en",
+            f"{WORK}/answer",
+            "urn:x-opensiddur:text:poem:different/answer@he",
+        ):
+            with self.subTest(invalid=invalid):
+                self.write(
+                    "he", "index.xml", body.replace(f"{WORK}/answer@he", invalid)
+                )
+                with self.assertRaisesRegex(ValueError, "one exact external call"):
+                    self.compile()
+        self.write(
+            "he", "index.xml", body.replace(f"{WORK}/answer@he", f"{WORK}/opening@he")
+        )
+        with self.assertRaisesRegex(ValueError, "ends before it starts"):
+            self.compile()
+
     def test_interior_instruction_does_not_hide_source_line_seam(self):
         self.write(
             "he",
