@@ -183,7 +183,8 @@ class RemappedTests(unittest.TestCase):
         'xmlns:j="http://jewishliturgy.org/ns/jlptei/2"><text><body>'
         '<div corresp="urn:x-opensiddur:text:siddur:invented/place">\n  '
         '<j:declare xml:id="w"><fs/></j:declare>\n  '
-        '<p><j:transclude target="urn:a"/> <j:transclude target="urn:b"/> </p>\n  '
+        '<div facs="f"><p><j:transclude target="urn:a"/> '
+        '<j:transclude target="urn:b"/> </p></div>\n  '
         '<j:endDeclare target="#w"/>\n</div></body></text></TEI>'
     )
 

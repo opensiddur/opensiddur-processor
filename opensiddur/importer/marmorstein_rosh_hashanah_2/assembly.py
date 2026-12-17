@@ -277,6 +277,15 @@ class Spine:
                         root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
                     )
                     own_ids(div, step["remapped"])
+                    # A subdivision of the module is not one of the spine's: in a
+                    # spine's section, its text could not follow it (TEI div).
+                    for inner in list(div.iterdescendants(f"{{{TEI}}}div")):
+                        if inner.get("corresp"):
+                            continue
+                        position = inner.getparent().index(inner)
+                        for offset, child in enumerate(list(inner)):
+                            inner.getparent().insert(position + offset, child)
+                        inner.getparent().remove(inner)
                     # Its file's layout is not the spine's: the spine is laid
                     # out anew, but for the words' own spaces.
                     for node in div.iter():
