@@ -77,3 +77,31 @@ def test_quoted_response_keeps_role_inside_hebrew_column():
     assert quote[0].get("corresp") == "urn:x-opensiddur:instruction:role/congregation"
     assert quote[0].findtext(T + "choice/" + T + "expan") == "קהל"
     assert quote[0].tail.lstrip().startswith("יְהִי שֵׁם")
+
+
+def test_a_row_naming_its_part_carries_that_part_s_urn():
+    from lxml import etree
+
+    from opensiddur.importer.marmorstein_yom_kippur_eve.closing import _row
+    from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import T, _ScanStream
+
+    parent = etree.Element(T + "div")
+    row = {
+        "part": "prayer:aleinu/al_ken",
+        "he": [{"scan": 152, "text": "עַל כֵּן נְקַוֶּה", "lang": "he"}],
+    }
+    stream = _ScanStream({"152": "77"}, "test")
+    stream.last = 152
+    _row(
+        parent,
+        parent,
+        row,
+        stream,
+        "siddur:yom_kippur/eve/arvit/ending/aleinu/row04",
+        "he",
+        "p",
+        align=True,
+    )
+    corresps = [m.get("corresp") for m in parent.iter(T + "milestone")]
+    assert "urn:x-opensiddur:text:prayer:aleinu/al_ken" in corresps
+    assert not any("row04" in (c or "") for c in corresps)

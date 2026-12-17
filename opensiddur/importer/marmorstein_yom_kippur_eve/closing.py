@@ -46,7 +46,8 @@ def _row(
         return
     p = element(parent, tag)
     if align:
-        scope(p, "prayer-part", PREFIX + context)
+        # A row that is a named part of its text carries that part's URN.
+        scope(p, "prayer-part", PREFIX + row.get("part", context))
     if stanza := row.get("stanza"):
         scope(p, "stanza", PREFIX + stanza)
     if ref := row.get("source"):
