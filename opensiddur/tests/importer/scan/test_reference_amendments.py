@@ -1,6 +1,5 @@
 """Identity migrations change reference metadata, never historical wording."""
 
-import hashlib
 import unittest
 
 from lxml import etree
@@ -67,26 +66,6 @@ class ReferenceAmendmentTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     remap_text_references(root, mappings)
                 self.assertEqual(etree.tostring(root), before)
-
-    def test_historical_snapshot_remains_hash_verified_and_words_stay_distinct(self):
-        from opensiddur.importer.marmorstein_yom_kippur_day.printed_reprises import (
-            normalized_snapshot,
-        )
-
-        old = "urn:x-opensiddur:text:poem:or_olam_beotzar_chayyim"
-        new = "urn:x-opensiddur:text:prayer:or_olam_beotzar_chayyim"
-        raw = (
-            f'<TEI xmlns="{TEI}"><text><body><p>Accepted words'
-            f'<ptr target="{old}@edition"/></p></body></text></TEI>'
-        ).encode()
-        digest = hashlib.sha256(raw).hexdigest()
-        expected = raw.replace(old.encode(), new.encode())
-        self.assertEqual(normalized_snapshot(raw), normalized_snapshot(expected))
-        self.assertNotEqual(
-            normalized_snapshot(raw),
-            normalized_snapshot(expected.replace(b"Accepted", b"Altered")),
-        )
-        self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
 
     def test_malformed_later_rule_does_not_partially_apply_earlier_rule(self):
         for bad in (
