@@ -447,7 +447,9 @@ class CompleteContainerTests(unittest.TestCase):
             ],
             [WORK + "@example-he"],
         )
-        self.assertEqual(output.xpath("//j:transclude/@layout", namespaces=NS), [])
+        self.assertEqual(
+            output.xpath("//j:transclude[@type='flow']", namespaces=NS), []
+        )
         unit["retain_row_scope"] = CALLER + "/row_2"
         with self.assertRaisesRegex(ValueError, "unbound structural scope"):
             factor_complete_container(documents.items(), spec)

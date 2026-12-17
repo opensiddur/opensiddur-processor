@@ -185,22 +185,18 @@
               <valItem ident="external">
                 <desc>Include both XML hierarchy and text content.</desc>
               </valItem>
+              <valItem ident="flow">
+                <desc>Include the markup (divine names, quotations, choices,
+                  notes, page breaks, anchors, conditions) but not the source's
+                  paragraph, line and line-group boundaries: the text flows into
+                  the paragraph, anonymous block or verse line that contains the
+                  call. Only a complete canonical unit, an exact range within one
+                  Bible chapter or one poem, or one exact block of the caller's own
+                  edition can flow.</desc>
+              </valItem>
               <valItem ident="inline">
                 <desc>Include only text content, without XML hierarchy.</desc>
               </valItem>
-            </valList>
-          </attDef>
-          <attDef ident="layout" usage="opt" mode="add">
-            <desc>Whether an external call uses its source's block layout or the
-              authored paragraph or line that contains it.</desc>
-            <defaultVal>source</defaultVal>
-            <valList type="closed">
-              <valItem ident="source"><desc>Keep source blocks.</desc></valItem>
-              <valItem ident="caller"><desc>Project a complete canonical unit,
-                an exact range within one Bible chapter or one poem, or one exact
-                block of the caller's own edition into the caller's existing
-                block, with its semantic markup, annotations and page events
-                intact.</desc></valItem>
             </valList>
           </attDef>
         </attList>
@@ -213,9 +209,8 @@
           </desc>
           <constraint>
             <sch:rule context="j:transclude" xmlns:sch="http://purl.oclc.org/dsdl/schematron">
-              <sch:assert test="not(@layout='caller') or
-                  (not(@type='inline') and
-                   ((not(@targetEnd) and matches(@target, '^/[a-z][a-z0-9_-]*/[a-z][a-z0-9_]*#[a-zA-Z_][a-zA-Z0-9_.-]*$')) or
+              <sch:assert test="not(@type='flow') or
+                  (((not(@targetEnd) and matches(@target, '^/[a-z][a-z0-9_-]*/[a-z][a-z0-9_]*#[a-zA-Z_][a-zA-Z0-9_.-]*$')) or
                     (not(contains(@target, '#'))
                    and matches(@target, '^urn:x-opensiddur:text:(prayer|poem|bible):')
                    and (not(@targetEnd) or
@@ -240,7 +235,7 @@
                      ($c/self::j:transclude or $c/self::tei:anchor or $c/self::tei:milestone
                       or $c/self::tei:note or $c/self::tei:pb or $c/self::j:conditional
                       or $c/self::j:endConditional or $c/self::j:declare or $c/self::j:endDeclare)))">
-                Caller layout requires one external canonical call or exact local
+                A flow transclusion requires one canonical call or exact local
                 block pointer in a wordless paragraph, anonymous block or verse line.
               </sch:assert>
               <sch:assert test="not(tei:standOff) or
@@ -249,7 +244,7 @@
                      ($n/self::tei:note and $n/@type=('instruction','description')
                       and starts-with($n/@target, '/') and contains($n/@target, '#')
                       and not($n/@targetEnd))))">
-                Interior instruction annotations belong to one external call and
+                Interior instruction annotations belong to one external or flow call and
                 target single file/anchor positions within its selected source.
               </sch:assert>
               <sch:assert test="not(@targetEnd) or not(starts-with(@targetEnd, 'urn:x-opensiddur:'))

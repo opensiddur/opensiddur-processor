@@ -4,18 +4,18 @@ import unittest
 
 from lxml import etree
 
-from opensiddur.exporter.caller_layout import ALIGNMENT_TARGET, LAYOUT
-from opensiddur.exporter.caller_layout import project as project_caller_layout
 from opensiddur.exporter.compiler import UnresolvedTarget
 from opensiddur.exporter.external_compiler import _canonical_row_overrides
+from opensiddur.exporter.flow import ALIGNMENT_TARGET
+from opensiddur.exporter.flow import project as project_flow
 from opensiddur.importer.util.validation import validate
 from opensiddur.tests.exporter import test_transclusion_annotations as fixtures
 
 NS, ROOT, X = fixtures.NS, fixtures.ROOT, fixtures.X
-WORK = "urn:x-opensiddur:text:poem:caller_layout_example"
+WORK = "urn:x-opensiddur:text:poem:flow_example"
 
 
-class TestCallerLayout(unittest.TestCase):
+class TestFlowTransclusion(unittest.TestCase):
     setUp = fixtures.TestTransclusionAnnotations.setUp
     write = fixtures.TestTransclusionAnnotations.write
     compile = fixtures.TestTransclusionAnnotations.compile
@@ -54,7 +54,7 @@ class TestCallerLayout(unittest.TestCase):
                 rows.append(
                     f'<tei:lg corresp="{ROOT}/row_{i}"><tei:l>'
                     f'<tei:note type="description">LEAD-{project}-{i}:</tei:note>'
-                    f'<j:transclude xml:id="call_{i}" layout="caller" target="{WORK}/{part}@{project}"/>'
+                    f'<j:transclude xml:id="call_{i}" type="flow" target="{WORK}/{part}@{project}"/>'
                     "</tei:l></tei:lg>"
                 )
             self.write(
@@ -77,11 +77,11 @@ class TestCallerLayout(unittest.TestCase):
                 project,
                 "index.xml",
                 f'<tei:div corresp="{ROOT}"><tei:lg corresp="{ROOT}/row_1"><tei:l>'
-                f'<j:transclude layout="caller" target="/{project}/words#local_row"/>'
+                f'<j:transclude type="flow" target="/{project}/words#local_row"/>'
                 "</tei:l></tei:lg></tei:div>",
             )
         root = self.compile(parallel=True)
-        calls = root.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)
+        calls = root.xpath(".//p:transclude[@type='flow']", namespaces=NS)
         self.assertEqual(len(calls), 2)
         self.assertFalse(root.xpath(".//p:transclude//tei:l", namespaces=NS))
         self.assertEqual(
@@ -96,7 +96,7 @@ class TestCallerLayout(unittest.TestCase):
         self.write(
             "he",
             "index.xml",
-            '<tei:l><j:transclude layout="caller" target="/en/words#local_row"/></tei:l>',
+            '<tei:l><j:transclude type="flow" target="/en/words#local_row"/></tei:l>',
         )
         with self.assertRaisesRegex(ValueError, "its own project"):
             self.compile()
@@ -112,7 +112,7 @@ class TestCallerLayout(unittest.TestCase):
             "he",
             "wrapper.xml",
             f'<tei:div corresp="{WORK}"><tei:p>'
-            '<j:transclude layout="caller" target="/he/words#local_row"/>'
+            '<j:transclude type="flow" target="/he/words#local_row"/>'
             "</tei:p></tei:div>",
         )
         self.write(
@@ -131,12 +131,12 @@ class TestCallerLayout(unittest.TestCase):
         output = self.compile()
         rows = output.xpath(".//tei:l", namespaces=NS)
         self.assertEqual(len(rows), 2)
-        calls = output.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)
+        calls = output.xpath(".//p:transclude[@type='flow']", namespaces=NS)
         self.assertEqual(len(calls), 2)
         self.assertFalse(
-            output.xpath(".//p:transclude[@p:layout='caller']//tei:l", namespaces=NS)
+            output.xpath(".//p:transclude[@type='flow']//tei:l", namespaces=NS)
         )
-        self.assertEqual(calls[0].get(LAYOUT), "caller")
+        self.assertEqual(calls[0].get("type"), "flow")
         self.assertEqual(
             calls[0].xpath(".//tei:pb/@facs", namespaces=NS),
             ["first-he-one", "first-he-two"],
@@ -235,10 +235,10 @@ class TestCallerLayout(unittest.TestCase):
         self.write(
             "he",
             "index.xml",
-            f'<tei:p><j:transclude layout="caller" target="{WORK}@he"/></tei:p>',
+            f'<tei:p><j:transclude type="flow" target="{WORK}@he"/></tei:p>',
         )
         compiled = self.compile()
-        call = compiled.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)[0]
+        call = compiled.xpath(".//p:transclude[@type='flow']", namespaces=NS)[0]
         self.assertEqual("".join(call.itertext()), "First real space.")
         self.assertEqual(call.xpath(".//tei:pb/@facs", namespaces=NS), ["source_scan"])
 
@@ -250,7 +250,7 @@ class TestCallerLayout(unittest.TestCase):
             '<tei:div xml:space="default">\n<tei:p>Second</tei:p>\n</tei:div>'
             "</tei:div>"
         )
-        project_caller_layout(root)
+        project_flow(root)
         self.assertEqual(root[0].text, "\n")
         self.assertEqual(root[0][0][0].tail, " First")
         self.assertIsNone(root[1].text)
@@ -271,13 +271,13 @@ class TestCallerLayout(unittest.TestCase):
                 project, "psalm.xml", f'<tei:div corresp="{chapter}">{verses}</tei:div>'
             )
         body = (
-            f'<tei:div corresp="{ROOT}"><tei:p><j:transclude layout="caller"'
+            f'<tei:div corresp="{ROOT}"><tei:p><j:transclude type="flow"'
             f' target="{chapter}/1@he" targetEnd="{chapter}/2@he"/>'
             "</tei:p></tei:div>"
         )
         self.write("he", "index.xml", body)
         result = self.compile(parallel=True)
-        calls = result.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)
+        calls = result.xpath(".//p:transclude[@type='flow']", namespaces=NS)
         self.assertEqual(len(calls), 1)
         self.assertEqual(" ".join("".join(calls[0].itertext()).split()), "אבג דהו")
         self.assertEqual(
@@ -294,7 +294,9 @@ class TestCallerLayout(unittest.TestCase):
         ):
             with self.subTest(wrong=wrong):
                 self.write("he", "index.xml", body.replace(f"{chapter}/2@he", wrong))
-                with self.assertRaisesRegex(ValueError, "one exact external call"):
+                with self.assertRaisesRegex(
+                    ValueError, "Flow transclusion requires one exact call"
+                ):
                     self.compile(parallel=True)
 
     def test_same_poem_range_keeps_only_the_reviewed_continuation_in_one_row(self):
@@ -307,13 +309,13 @@ class TestCallerLayout(unittest.TestCase):
             '<tei:milestone unit="stanza"/>Unrelated.</tei:p></tei:div>'
         )
         body = (
-            f'<tei:div corresp="{ROOT}"><tei:p><j:transclude layout="caller" '
+            f'<tei:div corresp="{ROOT}"><tei:p><j:transclude type="flow" '
             f'target="{WORK}/appeal@he" targetEnd="{WORK}/answer@he"/></tei:p></tei:div>'
         )
         self.write("he", "words.xml", source)
         self.write("he", "index.xml", body)
         compiled = self.compile()
-        call = compiled.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)[0]
+        call = compiled.xpath(".//p:transclude[@type='flow']", namespaces=NS)[0]
         self.assertEqual(
             " ".join("".join(call.itertext()).split()), "NAME appeal. Answer."
         )
@@ -333,7 +335,9 @@ class TestCallerLayout(unittest.TestCase):
                 self.write(
                     "he", "index.xml", body.replace(f"{WORK}/answer@he", invalid)
                 )
-                with self.assertRaisesRegex(ValueError, "one exact external call"):
+                with self.assertRaisesRegex(
+                    ValueError, "Flow transclusion requires one exact call"
+                ):
                     self.compile()
         self.write(
             "he", "index.xml", body.replace(f"{WORK}/answer@he", f"{WORK}/opening@he")
@@ -351,7 +355,7 @@ class TestCallerLayout(unittest.TestCase):
         self.write(
             "he",
             "index.xml",
-            f'<tei:p><j:transclude layout="caller" target="{WORK}@he">'
+            f'<tei:p><j:transclude type="flow" target="{WORK}@he">'
             '<tei:standOff type="notes"><tei:note type="description" '
             'target="/he/words#middle">CAPTION</tei:note></tei:standOff>'
             "</j:transclude></tei:p>",
@@ -366,14 +370,14 @@ class TestCallerLayout(unittest.TestCase):
     def test_projection_does_not_expand_missing_subverse_to_full_verse(self):
         verse = "urn:x-opensiddur:text:bible:ruth/1/1"
         self.write("he", "words.xml", f'<tei:p corresp="{verse}">FULL</tei:p>')
-        for mode in ("source", "caller"):
-            with self.subTest(layout=mode):
+        for mode in ("external", "flow"):
+            with self.subTest(type=mode):
                 self.write(
                     "he",
                     "index.xml",
-                    f'<tei:p><j:transclude layout="{mode}" target="{verse}/a@he"/></tei:p>',
+                    f'<tei:p><j:transclude type="{mode}" target="{verse}/a@he"/></tei:p>',
                 )
-                if mode == "source":
+                if mode == "external":
                     self.assertIn("FULL", "".join(self.compile().itertext()))
                 else:
                     with self.assertRaises(UnresolvedTarget):
@@ -385,11 +389,11 @@ class TestCallerLayout(unittest.TestCase):
             with self.subTest(valid=path):
                 ok, errors = validate(path.read_text())
                 self.assertTrue(ok, errors)
-        call = f'<j:transclude layout="caller" target="{WORK}/first@he"/>'
+        call = f'<j:transclude type="flow" target="{WORK}/first@he"/>'
         for body in (
             f"<tei:div>{call}</tei:div>",
             f"<tei:p>Extra {call}</tei:p>",
-            "<tei:l>" + call.replace("layout=", 'type="inline" layout=') + "</tei:l>",
+            f"<tei:l>{call}{call}</tei:l>",
             "<tei:l>" + call.replace("/first@he", "/first-second@he") + "</tei:l>",
         ):
             with self.subTest(invalid=body):
@@ -397,7 +401,7 @@ class TestCallerLayout(unittest.TestCase):
                     "he", "index.xml", f'<tei:div corresp="{ROOT}">{body}</tei:div>'
                 )
                 self.assertFalse(validate((self.base / "he/index.xml").read_text())[0])
-                with self.assertRaisesRegex(ValueError, "Caller layout requires"):
+                with self.assertRaisesRegex(ValueError, "Flow transclusion requires"):
                     self.compile()
 
 

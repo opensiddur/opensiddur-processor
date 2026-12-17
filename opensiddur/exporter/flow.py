@@ -1,8 +1,10 @@
-"""Render an external range inside an authored caller block.
+"""Flow transclusion: render a range inside the caller's own block.
 
-Unlike text-only inclusion, this projection keeps Names, choices, page markers,
-anchors, conditions, annotations and provenance. Only source block layout yields
-to the caller's existing paragraph or line.
+``j:transclude type="flow"`` sits between the other two types. Like an external
+transclusion, and unlike an inline one, it keeps Names, quotations, choices,
+page markers, anchors, conditions, annotations and provenance. Only the
+provider's paragraph, line and line-group boundaries yield, so the caller's
+existing paragraph, anonymous block or line is the block.
 """
 
 import re
@@ -15,7 +17,6 @@ from .xml_id_ref import parse_file_fragment_ref
 T = "{" + TEI_NS + "}"
 J = "{" + JLPTEI_NAMESPACE + "}"
 P = "{" + PROCESSING_NAMESPACE + "}"
-LAYOUT = P + "layout"
 ALIGNMENT_TARGET = P + "alignment-target"
 XML_SPACE = "{" + XML_NS + "}space"
 CALLER_BLOCKS = {T + name for name in ("l", "p", "ab")}
@@ -48,7 +49,8 @@ def exact_block_pointer(target):
 
 
 def requested(element):
-    return element.get("layout") == "caller" or element.get(LAYOUT) == "caller"
+    """A flow call, in authored (``j:transclude``) or compiled (``p:transclude``) form."""
+    return element.get("type") == "flow"
 
 
 def _one_chapter_range(target, end):
@@ -96,7 +98,6 @@ def validate_call(element):
     if (
         parent is None
         or parent.tag not in CALLER_BLOCKS
-        or element.get("type") == "inline"
         or (
             end is not None
             and not (_one_chapter_range(target, end) or _one_poem_range(target, end))
@@ -116,7 +117,7 @@ def validate_call(element):
         )
     ):
         raise ValueError(
-            "Caller layout requires one exact external call in a wordless p, ab or l"
+            "Flow transclusion requires one exact call in a wordless p, ab or l"
         )
 
 
@@ -183,7 +184,7 @@ def project(compiled):
             return
         if node.tag in UNSUPPORTED:
             raise ValueError(
-                "Caller layout cannot flatten a heading, list, table or parallel block"
+                "Flow transclusion cannot flatten a heading, list, table or parallel block"
             )
         word_layout = node.get(XML_SPACE)
         preserve_space = (

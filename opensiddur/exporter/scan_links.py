@@ -72,7 +72,6 @@ _PB = f"{{{TEI_NS}}}pb"
 _DIV = f"{{{TEI_NS}}}div"
 _SEG = f"{{{TEI_NS}}}seg"
 _TRANSCLUDE = f"{{{PROCESSING_NAMESPACE}}}transclude"
-_LAYOUT = f"{{{PROCESSING_NAMESPACE}}}layout"
 #: Ordinary notes, standoff annotations and headers do not mark the running text.
 #: Visible instruction/description notes are handled explicitly by _candidates.
 _EXCLUDED = frozenset(
@@ -512,8 +511,9 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
 
     Two breaks of one printing moved up to the same words, or a source's blank page, would
     otherwise set two symbols in one place for one line; so would a unit's own break and
-    the break of the text it opens with, when both are the one page of the scan. Breaks
-    of different printings or editions side by side are otherwise not consecutive pages,
+    the break of the text it opens with, when both are the one page of the scan; so would
+    a break of every printing of an edition before one printing's break. Breaks of
+    different printings or editions side by side are otherwise not consecutive pages,
     and each keeps its link.
     """
     following = pb.getnext()
@@ -527,7 +527,10 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
         return
     this, that = _parse(pb), _parse(following)
     same_printing = (this.edition, this.printings) == (that.edition, that.printings)
-    if same_printing or pb.get("facs") == following.get("facs"):
+    # A break naming no printing is a page of every printing of its edition, so a
+    # printing's break beside it is that printing's later page.
+    every_printing = this.edition == that.edition and not this.printings
+    if same_printing or every_printing or pb.get("facs") == following.get("facs"):
         del pb.attrib[SCAN_LINK]
 
 
@@ -744,14 +747,14 @@ def _move(pb: etree.ElementBase, element: etree.ElementBase, where: str) -> None
     otherwise turn into a space at the start of the line.
     """
     host = element if where == "text" else element.getparent()
-    # Caller layout projects source paragraphs to ordinary seg carriers. Do
+    # A flow transclusion projects source paragraphs to ordinary seg carriers. Do
     # not lift a break out of a carrier that already encloses both the break
     # and its next word: that would put it before the carrier's earlier words.
     # Only stop within unstyled segment ancestors of the same projected call;
     # links, choices, highlights and names still need to be escaped intact.
     common_carriers = set()
     call = next(pb.iterancestors(_TRANSCLUDE), None)
-    if call is not None and call.get(_LAYOUT) == "caller":
+    if call is not None and call.get("type") == "flow":
         for carrier in pb.iterancestors():
             if carrier is call:
                 break

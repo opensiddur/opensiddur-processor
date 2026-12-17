@@ -9,7 +9,7 @@ from typing import Any
 from lxml import etree
 from lxml.etree import ElementBase
 
-from opensiddur.exporter import caller_layout
+from opensiddur.exporter import flow
 from opensiddur.exporter.annotation_placement import (
     place_structural_annotations,
     place_structural_annotations_in_stream,
@@ -183,7 +183,7 @@ def _canonical_row_overrides(primary, parallel):
     never replaces an occurrence key or causes a repeated recital to disappear.
     """
     if not any(
-        element.get(caller_layout.ALIGNMENT_TARGET)
+        element.get(flow.ALIGNMENT_TARGET)
         for stream in (primary, parallel)
         for element in stream
     ):
@@ -194,7 +194,7 @@ def _canonical_row_overrides(primary, parallel):
         counts = Counter(key for key in boundaries if isinstance(key, str))
         hints = []
         for element in elements:
-            target = element.get(caller_layout.ALIGNMENT_TARGET)
+            target = element.get(flow.ALIGNMENT_TARGET)
             start = element.get(f"{{{PROCESSING_NAMESPACE}}}start")
             # Alignment may move the opening boundary onto an earlier rubric.
             # The declared row identity still belongs to this opener.
@@ -452,10 +452,10 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 continue
             start_marker.set(key, value)
         start_marker.set(f"{{{p_ns}}}start", p_id)
-        if target := caller_layout.alignment_target(
+        if target := flow.alignment_target(
             element, [node for _, node in self.marker_stack]
         ):
-            start_marker.set(caller_layout.ALIGNMENT_TARGET, target)
+            start_marker.set(flow.ALIGNMENT_TARGET, target)
         # text before first child moves to start_marker.tail
         start_marker.tail = element.text if copy_text else None
 
@@ -483,7 +483,6 @@ class ExternalCompilerProcessor(CompilerProcessor):
             is_external_transclude = (
                 child.tag == f"{{{JLPTEI_NAMESPACE}}}transclude"
                 and transclusion_type_of(child) == "external"
-                and not caller_layout.requested(child)
             )
             if is_external_transclude:
                 child_context = self._update_processing_context_before(child)
@@ -682,7 +681,6 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 if (
                     el.tag == f"{{{p_ns}}}transclude"
                     and transclusion_type_of(el) == "external"
-                    and not caller_layout.requested(el)
                 ):
                     transcludes.append(el)
                     segments.append([])

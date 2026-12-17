@@ -1510,8 +1510,7 @@ def factor_complete_container(documents, specification):
             call = etree.SubElement(
                 block,
                 JT + "transclude",
-                type="external",
-                layout="caller",
+                type="flow",
                 target=(
                     f"/{destination.parent.name}/{destination.stem}#{unit['fragment']}"
                     if unit.get("provider_block")
@@ -1978,7 +1977,10 @@ def factor_whole_blocks(documents, specification):
             wrapper = envelope.getparent()
             if wrapper is None:
                 raise ValueError("Caller requires a containing service structure")
-            if call.get("type", "external") != "external" or call.get("targetEnd"):
+            if call.get("type", "external") not in (
+                "external",
+                "flow",
+            ) or call.get("targetEnd"):
                 raise ValueError(
                     "Caller wrapper requires an explicit preserved structure"
                 )
@@ -2430,7 +2432,10 @@ def factor_marked_spans(documents, specification):
                 if len(matches) != 1:
                     raise ValueError("Part requires exactly one service occurrence")
                 call = matches[0]
-                if call.get("type", "external") != "external" or call.get("targetEnd"):
+                if call.get("type", "external") not in (
+                    "external",
+                    "flow",
+                ) or call.get("targetEnd"):
                     raise ValueError("Marked parts require complete external calls")
                 if call.getparent().tag not in BLOCKS:
                     raise ValueError("Marked caller must preserve its original row")

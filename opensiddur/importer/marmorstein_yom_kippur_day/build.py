@@ -299,6 +299,14 @@ def main(argv=None):
             amend_text_identities(staged.project_directory)
         if not identified <= generated:
             raise ValueError("Text identities changed an ungenerated document")
+        # Then fold each reprint (the same words, or another spelling of them)
+        # into its first printing.
+        from .reprints import fold_reprints
+
+        with record_generated_xml() as folded:
+            fold_reprints(staged.project_directory)
+        if not folded <= generated:
+            raise ValueError("Reprint folding changed an ungenerated document")
         if seed is not None:
             scan_roundtrip.verify_managed_stage(
                 seed, staged.project_directory, generated
