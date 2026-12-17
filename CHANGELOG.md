@@ -261,6 +261,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prefixed with its stem). Day two's own appendix Modim and Yehi ratzon are in-place printings of
   the Kohanim appendix section, as on day one, and the modules stage finds printing homes as day
   one's build does.
+- **Modim de-rabbanan is one text in each Rosh Hashanah volume (#451).** The first day's
+  Minchah and Shacharit-repetition printings and the second day's Shacharit and Musaf
+  repetition printings are printings of `prayer:amidah/hodaah/modim_derabbanan`, each
+  printing's pointing a wording (`.../first_day_<printing>_printing`,
+  `.../second_day_<printing>_printing`; the first day's page turn splits off
+  `.../utqayyemenu`). Five `siddur:` units are gone. The second day's English line-order
+  correction is now a correction of its home, and the expanded maḥzor's Musaf repetition sets
+  that printing's wording.
 - **The Hodaah is one text on both days (#451).** Every Heidenheim–Marmorstein printing of
   Modim, Ve-al kullam, U-khetov and Ve-khol ha-chayyim (the evening, eve Minchah, Shacharit,
   Musaf, both repetitions and the Kohanim appendix, on both days, in both languages) is placed
