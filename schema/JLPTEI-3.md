@@ -2388,3 +2388,38 @@ is absent after compilation (including conditional filtering), the exporter omit
 the span. Keep independent directions outside it, or in separate spans. A missing
 page destination outside an optional span is an export error. Bibliographic
 citations to other books retain their original numbers.
+
+
+#### Instructions at interior positions of one transclusion
+
+A service occurrence may need a speaker direction inside a coherent text. Keep
+that text's canonical boundaries independent of the direction. Put a documentary
+`tei:anchor` in the edition witness and a notes `tei:standOff` inside the service's
+external `j:transclude`:
+
+```xml
+<j:transclude target="urn:x-opensiddur:text:poem:example@edition-he">
+  <tei:standOff type="notes">
+    <tei:note type="description"
+              corresp="urn:x-opensiddur:instruction:role/reader"
+              target="/edition-he/example#reader_entry">חזן</tei:note>
+  </tei:standOff>
+</j:transclude>
+```
+
+The single file/anchor target must lie inside that call's selected range. It is
+an annotation position, never an alignment identity or a new text URN. These
+notes apply only while that particular source call is active; other occurrences
+of the text receive no caption. Their role correspondences remain reusable for
+instruction-wording selection, but the local captions are not global instruction
+providers. Only instruction/description notes are allowed in this local group. The owning
+call must be external; each local note targets a single anchor rather than a
+range. Inline quotations inside the caption remain supported.
+
+A local caption may begin with `j:condition` to condition the entire instruction
+at its occurrence before wording selection. This is a narrow exception to the
+ordinary prohibition on `j:condition` in instruction/description notes, limited
+to notes directly inside the external call's own notes standOff. Unknown
+conditions remain around the whole caption in electronic output. Each repeated
+call receives its own caption and compiled anchor. Source witnesses and cached
+trees remain unchanged.

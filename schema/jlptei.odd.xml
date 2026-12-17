@@ -130,7 +130,7 @@
         <moduleRef key="header" include="teiHeader fileDesc titleStmt publicationStmt sourceDesc licence availability distributor edition editionStmt idno"/>
         
         <!-- required core elements (p and title for use in titleStmt) -->
-        <moduleRef key="core" include="p title cb choice corr sic date divGen foreign gb head lb milestone note pb ptr ref reg abbr expan author bibl biblScope editor email emph hi item l label lg list name publisher pubPlace resp respStmt series"/>
+        <moduleRef key="core" include="num p title cb choice corr sic date divGen foreign gb head lb milestone note pb ptr ref reg abbr expan author bibl biblScope editor email emph hi item l label lg list name publisher pubPlace resp respStmt series"/>
         
         <!-- required textstructure elements (TEI, text, and body), plus the title page
              elements used in front matter -->
@@ -157,6 +157,9 @@
           <memberOf key="model.phrase"/>
           <memberOf key="model.global"/>
         </classes>
+        <content>
+          <elementRef key="standOff" minOccurs="0" maxOccurs="1"/>
+        </content>
         <attList>
           <attDef ident="xml:id" usage="opt">
             <desc>Identifies this occurrence for a local annotation. It does not give
@@ -197,6 +200,15 @@
           </desc>
           <constraint>
             <sch:rule context="j:transclude" xmlns:sch="http://purl.oclc.org/dsdl/schematron">
+              <sch:assert test="not(tei:standOff) or
+                  (not(@type='inline') and tei:standOff/@type='notes'
+                   and (every $n in tei:standOff/* satisfies
+                     ($n/self::tei:note and $n/@type=('instruction','description')
+                      and starts-with($n/@target, '/') and contains($n/@target, '#')
+                      and not($n/@targetEnd))))">
+                Interior instruction annotations belong to one external call and
+                target single file/anchor positions within its selected source.
+              </sch:assert>
               <sch:assert test="not(@targetEnd) or not(starts-with(@targetEnd, 'urn:x-opensiddur:'))
                   or not(some $t in tokenize(@targetEnd, '/')[position() gt 1] satisfies contains($t, '-'))">
                 <att>targetEnd</att> must not itself be a ranged URN; split this into two
@@ -561,9 +573,10 @@
               A <gi>condition</gi> applies to notes in a notes standOff; text is conditioned
               with <gi>conditional</gi>.
             </sch:assert>
-            <sch:assert test="not(parent::tei:note[@type = ('instruction', 'description')])">
+            <sch:assert test="not(parent::tei:note[@type = ('instruction', 'description')])
+                              or parent::tei:note/parent::tei:standOff[@type='notes']/parent::j:transclude">
               Instructions and descriptions are conditioned with <gi>conditional</gi>, not
-              <gi>condition</gi>.
+              <gi>condition</gi>, except for whole instruction annotations local to a transclusion.
             </sch:assert>
           </sch:rule>
         </constraint>

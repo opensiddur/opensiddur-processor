@@ -2500,6 +2500,7 @@ def _linear_data_with_root(root: etree._Element):
         project_priority = ["p"]
         instruction_priority = ["p"]
         transclusion_chain = []
+        local_instruction_calls = []
         index_checked = set()
         credits = []
 
@@ -2574,6 +2575,7 @@ class TestCompilerTranscludeTextOnly(unittest.TestCase):
         children_tags = [c.tag for c in list(out)]
         self.assertIn(f"{{{self.TEI_NS}}}body", children_tags)
         self.assertNotIn(f"{{{self.TEI_NS}}}TEI", children_tags)
+        self.assertEqual(proc.linear_data.local_instruction_calls, [])
 
     def test_external_transclude_falls_back_to_body_when_text_missing(self):
         proc = self._make_processor()
@@ -2614,6 +2616,7 @@ class TestCompilerTranscludeTextOnly(unittest.TestCase):
             f"{{{self.TEI_NS}}}p", [gc.tag for c in list(out) for gc in list(c.iter())]
         )
         self.assertNotIn(f"{{{self.TEI_NS}}}TEI", children_tags)
+        self.assertEqual(proc.linear_data.local_instruction_calls, [])
 
 
 class TestSubverseCoarsening(unittest.TestCase):

@@ -32,6 +32,7 @@ from lxml.etree import ElementBase
 
 from opensiddur.common.constants import PROJECT_DIRECTORY
 from opensiddur.common.urn_registry import wording_defaults
+from opensiddur.exporter import local_instructions
 from opensiddur.exporter.annotation_placement import (
     place_structural_annotations_in_tree,
 )
@@ -80,7 +81,11 @@ from opensiddur.exporter.linear import (
     reset_linear_data,
 )
 from opensiddur.exporter.milestone_annotations import place_milestone_annotations
-from opensiddur.exporter.refdb import ReferenceDatabase, file_hash
+from opensiddur.exporter.refdb import (
+    ReferenceDatabase,
+    file_hash,
+    local_instruction_scope,
+)
 from opensiddur.exporter.urn import (
     ResolvedUrnRange,
     UrnResolver,
@@ -550,6 +555,16 @@ class CompilerProcessor:
         element: ElementBase,
         type_override: Literal["external", "inline"] | None = None,
     ) -> ElementBase | None:
+        if element.tag != f"{{{JLPTEI_NAMESPACE}}}transclude":
+            return None
+        with local_instructions.call_frame(self, element):
+            return self._transclude_element(element, type_override)
+
+    def _transclude_element(
+        self,
+        element: ElementBase,
+        type_override: Literal["external", "inline"] | None = None,
+    ) -> ElementBase | None:
         """
         Transclude a new root tree from the given transclusion element
         """
@@ -578,6 +593,8 @@ class CompilerProcessor:
                     raise
                 processing_element.set(P_UNAVAILABLE, "true")
                 return processing_element
+
+            local_instructions.validate_targets(self, element, transclude_range)
 
             # Parallel trigger: delegate to subclass if parallel projects are configured
             if (
@@ -721,6 +738,25 @@ class CompilerProcessor:
                 prioritized_instruction = self._urn_resolver.prioritize_range(
                     other_instruction_notes, self.linear_data.instruction_priority
                 )
+                scope = local_instruction_scope(element)
+                is_local = (
+                    scope is not None
+                    and (self.project, self.file_name, scope)
+                    in self.linear_data.local_instruction_calls
+                )
+                priority = self.linear_data.instruction_priority
+                if (
+                    is_local
+                    and self.project in priority
+                    and (
+                        prioritized_instruction is None
+                        or priority.index(self.project)
+                        <= priority.index(prioritized_instruction.project)
+                    )
+                ):
+                    # This active label supplies its own wording candidate; other
+                    # inactive labels in its file never become global providers.
+                    return [], _AnnotationCommand.KEEP
                 if prioritized_instruction:
                     # Project priority chooses an edition, not an arbitrary occurrence
                     # within it. Repeated role/rubric URNs can have different local
@@ -791,9 +827,24 @@ class CompilerProcessor:
                 r
                 for r in references
                 if r.element_tag == "{http://www.tei-c.org/ns/1.0}note"
+                and (
+                    r.local_scope is None
+                    or (
+                        local_instructions.active_reference(r, self.linear_data)
+                        and not local_instructions.is_compiling(r, self.linear_data)
+                    )
+                )
             ]
-            limited_references = self._urn_resolver.prioritize_range(
-                note_references, self.linear_data.annotation_projects, return_all=True
+            limited_references = (
+                self._urn_resolver.prioritize_range(
+                    [r for r in note_references if r.local_scope is None],
+                    self.linear_data.annotation_projects,
+                    return_all=True,
+                )
+                or []
+            )
+            limited_references.extend(
+                r for r in note_references if r.local_scope is not None
             )
 
             result_elements = []
@@ -806,7 +857,8 @@ class CompilerProcessor:
                         reference.element_path,
                     )
                     print_once = (
-                        reference.element_type
+                        reference.local_scope is None
+                        and reference.element_type
                         in self.linear_data.annotation_print_once_types
                     )
                     if (
@@ -821,21 +873,25 @@ class CompilerProcessor:
                         reference_database=self._refdb,
                     )
                     reference_element = processor.root_tree.xpath(
-                        reference.element_path, namespaces=self.ns_map
+                        reference.element_path, namespaces=processor.ns_map
                     )
                     if not reference_element:
                         raise ValueError(
                             f"Reference element {reference.element_path=} not found"
                         )
                     reference_element = reference_element[0]
-                    if not self._annotation_condition_holds(reference_element):
-                        # Out of context here. It has not been printed, so it keeps its print-once slot.
-                        continue
-                    processed_element = processor.process(reference_element)
-                    # The note's own processor rewrote its pointers in the note's context, but
-                    # what they point at is compiled here, in this one: point them at the ids
-                    # this context gives, once, so that a note and its anchor still pair.
-                    self._repoint_targets(processed_element, reference_element)
+                    if reference.local_scope is not None:
+                        processed_element = local_instructions.compile_instruction(
+                            self, processor, reference_element
+                        )
+                        if processed_element is None:
+                            continue
+                    else:
+                        if not self._annotation_condition_holds(reference_element):
+                            continue
+                        processed_element = processor.process(reference_element)
+                        # Global notes retain their ordinary annotation pointer context.
+                        self._repoint_targets(processed_element, reference_element)
                     if not (
                         reference.project == self.project
                         and reference.file_name == self.file_name
@@ -849,7 +905,12 @@ class CompilerProcessor:
 
                     annotation_lang = processor.root_language
                     insertion_context_lang = self._get_in_scope_language(element)
-                    if annotation_lang and annotation_lang != insertion_context_lang:
+                    if (
+                        annotation_lang
+                        and annotation_lang != insertion_context_lang
+                        and processed_element.get(local_instructions.LOCAL_GROUP)
+                        != "true"
+                    ):
                         processed_element.set(
                             "{http://www.w3.org/XML/1998/namespace}lang",
                             annotation_lang,
