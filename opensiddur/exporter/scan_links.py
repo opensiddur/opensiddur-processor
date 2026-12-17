@@ -67,6 +67,8 @@ from opensiddur.exporter.constants import (
 
 #: Set on each page break that links to its scan.
 SCAN_LINK = f"{{{PROCESSING_NAMESPACE}}}scan-link"
+# A break `_move` has moved, while the links are marked.
+_MOVED = f"{{{PROCESSING_NAMESPACE}}}moved"
 
 _PB = f"{{{TEI_NS}}}pb"
 _DIV = f"{{{TEI_NS}}}div"
@@ -366,6 +368,7 @@ def mark_scan_links(root: etree.ElementBase) -> None:
             _attach(brk.element, columns, rubric_ids)
     for brk in candidates:
         _unmark_if_empty_page(brk.element)
+        brk.element.attrib.pop(_MOVED, None)
     _suppress_repeated_pages(root)
 
 
@@ -744,11 +747,21 @@ def _move(pb: etree.ElementBase, element: etree.ElementBase, where: str) -> None
             break
         outermost_inline = candidate
     _remove(pb)
+    pb.set(_MOVED, "true")
     if where == "tail" and element.tag == _PB:
         # Moved up to a break moved there before it: the earlier page goes first.
         element.addprevious(pb)
     elif outermost_inline is not None:
-        outermost_inline.addprevious(pb)
+        # Breaks moved there before it are of later pages (they are moved last first):
+        # this one goes before them.
+        before = outermost_inline
+        while (
+            (previous := before.getprevious()) is not None
+            and previous.tag == _PB
+            and previous.get(_MOVED)
+        ):
+            before = previous
+        before.addprevious(pb)
     elif where == "text":
         pb.tail, element.text = (element.text or "").lstrip(), None
         element.insert(0, pb)

@@ -629,6 +629,24 @@ class TestStayingInItsOwnText(unittest.TestCase):
         self.assertEqual(f"{TEI}p", pb.getparent().tag)
         self.assertEqual(f"{TEI}ref", pb.getnext().tag)
 
+    def test_breaks_moved_before_the_same_reading_keep_their_order(self):
+        # Two pages of one printing in a reading of a choice, the first opening it and
+        # the second turning after its first word: both move before the choice.
+        root = _tree(
+            "<tei:p><tei:choice><j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>"
+            + _pb("65", "1965 x/y")
+            + "</j:option></tei:choice><tei:choice><j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>first "
+            "<tei:choice><j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>"
+            + _pb("66", "1965 x/y")
+            + "</j:option></tei:choice>second</j:option></tei:choice></tei:p>"
+        )
+        mark_scan_links(root)
+        self.assertEqual(["65", "66"], [pb.get("n") for pb in root.iter(f"{TEI}pb")])
+        self.assertEqual(["66"], _linked(root))
+        self.assertFalse(
+            any("moved" in name for pb in root.iter(f"{TEI}pb") for name in pb.attrib)
+        )
+
     def test_a_break_does_not_move_inside_a_highlight(self):
         root = _tree(
             _pb("1") + '<tei:p><tei:hi rend="sup">raised</tei:hi> words</tei:p>'

@@ -392,6 +392,20 @@ def place_expanded(parent, unit, readings):
     for node in nodes:
         for e in node.iter(f"{{{J}}}transclude"):
             e.set("type", "external")
+    # The translation's choices join the Hebrew's declarations, before a repeated
+    # placement renames them.
+    for node in nodes:
+        for declare in node.iter(f"{{{J}}}declare"):
+            other = english.pop(declare.get(XML + "id"), None)
+            if other is None:
+                continue
+            fs = declare.find(f"{{{TEI}}}fs")
+            names = {f.get("name") for f in fs}
+            for f in other.iter(f"{{{TEI}}}f"):
+                if f.get("name") not in names:
+                    fs.append(deepcopy(f))
+    if english:
+        raise ValueError(f"{unit['stem']}: English declarations with no Hebrew place")
     # A text the book places more than once (the closing Kaddish's preface): each
     # placement's scopes get identifiers of their own.
     used = {
@@ -417,18 +431,7 @@ def place_expanded(parent, unit, readings):
     for node in nodes:
         for e in node.iter(f"{{{J}}}transclude"):
             e.attrib.update(expanded_reference(dict(e.attrib)))
-        for declare in node.iter(f"{{{J}}}declare"):
-            other = english.pop(declare.get(XML + "id"), None)
-            if other is None:
-                continue
-            fs = declare.find(f"{{{TEI}}}fs")
-            names = {f.get("name") for f in fs}
-            for f in other.iter(f"{{{TEI}}}f"):
-                if f.get("name") not in names:
-                    fs.append(deepcopy(f))
     place_nodes(parent, nodes)
-    if english:
-        raise ValueError(f"{unit['stem']}: English declarations with no Hebrew place")
 
 
 # The expanded book's speaker labels, in both languages, as its second day prints them
@@ -840,6 +843,10 @@ def documentary_order(div, order, readings, by_stem, lang, project, printings=No
                     printings.append(
                         (unit["stem"], pages, unit["printing"], printed_wording(nodes))
                     )
+                elif printings is not None:
+                    # A printing with no page of its own still sets its words: the
+                    # others' breaks are told apart from it (`place_printing_breaks`).
+                    printings.append((unit["stem"], [], None, printed_wording(nodes)))
             else:
                 transclude_unit(div, unit, readings, project=project, documentary=True)
 

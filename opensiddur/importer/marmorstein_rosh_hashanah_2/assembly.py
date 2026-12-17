@@ -174,14 +174,21 @@ class Spine:
 
     @staticmethod
     def printed_in(parent, unit):
-        """Refuse a printing placed outside the section it names."""
+        """Refuse a printing placed outside the section it names.
+
+        A book whose sections are coarser (the expanded mahzor's service) may hold
+        it in a section that contains the named one.
+        """
         sections = [
             div.get("corresp")[len(SIDDUR) :]
             for div in (parent, *parent.iterancestors())
             if div.tag == f"{{{TEI}}}div"
             and (div.get("corresp") or "").startswith(SIDDUR)
         ]
-        if not sections or sections[0] != unit["printing"]:
+        if not sections or not (
+            unit["printing"] == sections[0]
+            or unit["printing"].startswith(sections[0] + "/")
+        ):
             raise ValueError(
                 f"{unit['stem']}: printed in {sections[0] if sections else 'no section'}, "
                 f"not {unit['printing']}"

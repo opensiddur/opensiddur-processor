@@ -8,9 +8,14 @@ import unittest
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965.canonical_corrections import prints_part
 from opensiddur.importer.heidenheim_1965.canonical_printings import bindings
 from opensiddur.importer.heidenheim_1965.realizations import prepare_documents
-from opensiddur.importer.heidenheim_1965.units import in_place_unit, placed_content
+from opensiddur.importer.heidenheim_1965.units import (
+    in_place_unit,
+    placed_content,
+    prints_whole_home,
+)
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import PROJECTS
 from opensiddur.importer.marmorstein_rosh_hashanah_2.assembly import Spine
 from opensiddur.importer.marmorstein_rosh_hashanah_2.evening import render_sequence
@@ -94,6 +99,56 @@ class InPlaceUnitTests(unittest.TestCase):
         own_words = {k: v for k, v in host.items() if k != "canonical_home"}
         with self.assertRaisesRegex(ValueError, "prints other texts"):
             in_place_unit(own_words)
+
+
+class PrintingHostTests(unittest.TestCase):
+    def host(self, *, instructions=False, in_context=False):
+        host = readings()["units"][0]
+        host["printing"] = "x/y"
+        host["languages"]["en"][0]["canonical"] = P + "/part"
+        host["languages"]["en"].append(
+            {
+                "paragraph": 2,
+                "corresp": P + "/amen",
+                "fragments": [{"scan": "s2", "printed_page": "1", "text": "Amen."}],
+            }
+        )
+        if instructions:
+            host["languages"]["en"][1]["instructions"] = [{"text": "All respond:"}]
+        if in_context:
+            host["canonical_home"]["instructions_in_context"] = True
+        return host
+
+    def test_a_printing_host_transcludes_its_whole_home(self):
+        host = self.host()
+        self.assertTrue(prints_whole_home(host))
+        copy = in_place_unit(host)
+        self.assertEqual([s["canonical"] for s in copy["languages"]["en"]], [P])
+
+    def test_instructions_between_its_texts_keep_each_part(self):
+        host = self.host(instructions=True, in_context=True)
+        self.assertFalse(prints_whole_home(host))
+        copy = in_place_unit(host)
+        self.assertEqual(
+            [s["canonical"] for s in copy["languages"]["en"]],
+            [P + "/part", P + "/amen"],
+        )
+
+    def test_instructions_alone_do_not_split_the_home(self):
+        self.assertTrue(prints_whole_home(self.host(instructions=True)))
+        self.assertTrue(prints_whole_home(self.host(in_context=True)))
+
+    def test_a_host_without_a_printing_is_not_whole(self):
+        self.assertFalse(prints_whole_home(readings()["units"][0]))
+
+
+class PrintsPartTests(unittest.TestCase):
+    def test_a_part_prints_itself_and_what_it_holds(self):
+        part = {"canonical": P + "/modim"}
+        self.assertTrue(prints_part(part, P + "/modim"))
+        self.assertTrue(prints_part(part, P + "/modim/opening"))
+        self.assertFalse(prints_part(part, P + "/modim_derabbanan"))
+        self.assertFalse(prints_part({"corresp": P + "/modim"}, P + "/modim"))
 
 
 class InPlaceHostTests(unittest.TestCase):
@@ -194,6 +249,28 @@ class DayTwoPlacementTests(unittest.TestCase):
         spine.place(body, [same, etree.Element(T + "p"), new])
         self.assertEqual([etree.QName(n).localname for n in body], ["pb", "p", "pb"])
         self.assertIs(body[2], new)
+
+
+class PrintedInTests(unittest.TestCase):
+    SIDDUR = "urn:x-opensiddur:text:siddur:"
+
+    def parent(self, section):
+        div = etree.Element(T + "div", corresp=self.SIDDUR + section)
+        return etree.SubElement(div, T + "div")
+
+    def test_a_printing_is_placed_in_its_section(self):
+        Spine.printed_in(self.parent("a/b"), {"stem": "x", "printing": "a/b"})
+
+    def test_or_in_a_coarser_section_that_holds_it(self):
+        Spine.printed_in(self.parent("a"), {"stem": "x", "printing": "a/b"})
+
+    def test_not_in_another_section(self):
+        for section in ["a/b/c", "a/bc", "z"]:
+            with self.subTest(section=section):
+                with self.assertRaisesRegex(ValueError, "printed in"):
+                    Spine.printed_in(
+                        self.parent(section), {"stem": "x", "printing": "a/b"}
+                    )
 
 
 class HomeCitationTests(unittest.TestCase):
