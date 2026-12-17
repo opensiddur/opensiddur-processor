@@ -17,6 +17,12 @@ def _pattern(item):
     )
 
 
+def prints_part(part, identity):
+    """Whether a caller's `part` prints the text `identity`: itself or a whole that holds it."""
+    target = part.get("canonical")
+    return bool(target) and (target == identity or identity.startswith(target + "/"))
+
+
 def _bind_printing_correction(readings, host, lang, item):
     """Bind a typo unique to one guarded, independently attested printing option."""
     from .canonical_printings import bindings as printing_bindings
@@ -38,19 +44,17 @@ def _bind_printing_correction(readings, host, lang, item):
     ]
     if len(options) != 1 or options[0][1] == 0 or not item.get("sic"):
         raise ValueError("Printing correction needs one non-default wording option")
-    candidates = [
-        overlay
-        for overlay in overlays(readings, host["stem"], lang)
-        if overlay["identity"] == identity
-    ]
+    # The overlay holding the option: a part printed across a page turn has one
+    # overlay for each of its fragments.
+    candidates = [overlay for overlay, _, _ in options]
     parts = [
         part for part in host["languages"][lang] if segment_identity(part) == identity
     ]
+    index = candidates[0].get("fragment", 0)
     if (
-        len(candidates) != 1
-        or len(parts) != 1
-        or len(parts[0]["fragments"]) != 1
-        or candidates[0]["printed"] != parts[0]["fragments"][0]["text"]
+        len(parts) != 1
+        or not 0 <= index < len(parts[0]["fragments"])
+        or candidates[0]["printed"] != parts[0]["fragments"][index]["text"]
     ):
         raise ValueError(
             "Printing correction requires one whole-fragment wording overlay"
@@ -85,10 +89,7 @@ def _bind_printing_correction(readings, host, lang, item):
         unit["stem"]
         for unit in readings["units"]
         if unit.get("in_place")
-        and any(
-            part.get("canonical") == identity
-            for part in unit["languages"].get(lang, [])
-        )
+        and any(prints_part(part, identity) for part in unit["languages"].get(lang, []))
     }
     expected = set()
     for unit in readings["units"]:
@@ -105,7 +106,7 @@ def _bind_printing_correction(readings, host, lang, item):
                 "Printing correction wording selected outside its guarded caller"
             )
         parts = unit["languages"][lang]
-        if not any(part.get("canonical") == identity for part in parts):
+        if not any(prints_part(part, identity) for part in parts):
             raise ValueError(
                 "Printing correction caller must target the exact corrected part"
             )

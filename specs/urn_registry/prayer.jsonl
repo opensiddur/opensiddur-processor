@@ -88,6 +88,8 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "kind": "berakhah", "label_en": "Blessing of Thanksgiving"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/hatov_shimkha", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim/opening", "status": "canonical", "label_en": "Modim — opening, \"We thank Thee\"", "label_he": "מוֹדִים אֲנַחְנוּ לָךְ", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim/veal_nissekha", "status": "canonical", "label_en": "Modim — \"and for Thy miracles\"", "label_he": "וְעַל נִסֶּיךָ", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/modim_derabbanan", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/ukhetov", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/hodaah/veal_kullam", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/hodaah"}
