@@ -665,10 +665,10 @@ changes nothing the recipes or their hashes bind:
   `…/alignment/…` stanza milestones in the service files stay places.
 - A documentary service row (`…/rows/<stem>/row_<n>`) stays a place. Where its
   words, transclusions and conditions are exactly those of consecutive parts of
-  its passage, the passage gets a `row` milestone `<text>/<n>` around those
+  its passage, the passage gets a `row` milestone `<text>/row_<n>` around those
   parts (a bare `row` milestone ends it) and the row transcludes it, keeping the
   captions the row adds before or after its words. Hebrew and English rows name
-  the same `<text>/<n>`, so the columns pair row by row as before. The `row` unit
+  the same `<text>/row_<n>`, so the columns pair row by row as before. The `row` unit
   is in `refdb.UNIT_CONTAINED_BY` with no containers, so stanzas, prayer parts
   and quoted verses inside it do not end it; the stage checks every row scope.
 - A row keeps its words when they match no run of its passage's parts, when it

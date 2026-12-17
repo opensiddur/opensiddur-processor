@@ -11,7 +11,7 @@ two:
   keep their paths below the new name.
 * Each documentary row (``…/rows/<stem>/row_<n>``) stays a place in the service. Where its
   words are exactly the words of consecutive parts of its passage, the passage gets a
-  language-neutral ``row`` milestone ``<text>/<n>`` around those parts, and the row
+  language-neutral ``row`` milestone ``<text>/row_<n>`` around those parts, and the row
   transcludes it instead of reprinting it. Hebrew and English rows then name the same
   range, so the columns still pair row by row. Captions the row adds before or after its
   words stay in the row; a row with a caption of its own between its words, or whose
@@ -277,6 +277,10 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
         if body is not None:
             every = parts(body)
             providers[name] = (_provider_text(body), [p for p in every if p[1]], every)
+    held = {
+        name: {e.get("corresp") for e in documents[name].iter() if e.get("corresp")}
+        for name in providers
+    }
     changed, rewritten, left = set(), 0, []
     # (provider file, first marker id) -> paragraph URN already placed
     placed = {}
@@ -331,9 +335,11 @@ def rows_as_transclusions(documents, texts, project, keep=frozenset(), dry_run=F
             if dry_run:
                 rewritten += 1
                 continue
-            paragraph = TEXT + text + "/" + match.group(1)
+            paragraph = TEXT + text + "/row_" + match.group(1)
             key = (provider, id(run[0][3]))
             if key not in placed:
+                if paragraph in held[provider]:
+                    raise ValueError(f"{provider}: {paragraph} is already a URN there")
                 opener = etree.Element(T + "milestone")
                 opener.set("unit", ROW_UNIT)
                 opener.set("corresp", paragraph)

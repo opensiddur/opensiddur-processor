@@ -92,8 +92,8 @@ class TestRowsAsTransclusions(unittest.TestCase):
         self.assertEqual(
             targets,
             [
-                "urn:x-opensiddur:text:poem:poem_a/1@book-he",
-                "urn:x-opensiddur:text:poem:poem_a/2@book-he",
+                "urn:x-opensiddur:text:poem:poem_a/row_1@book-he",
+                "urn:x-opensiddur:text:poem:poem_a/row_2@book-he",
             ],
         )
         # the row's own caption stays before its transclusion
@@ -115,9 +115,9 @@ class TestRowsAsTransclusions(unittest.TestCase):
         self.assertEqual(
             milestones,
             [
-                "urn:x-opensiddur:text:poem:poem_a/1",
+                "urn:x-opensiddur:text:poem:poem_a/row_1",
                 "",
-                "urn:x-opensiddur:text:poem:poem_a/2",
+                "urn:x-opensiddur:text:poem:poem_a/row_2",
             ],
         )
 
