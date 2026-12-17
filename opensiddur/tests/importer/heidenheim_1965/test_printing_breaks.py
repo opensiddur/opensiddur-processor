@@ -6,6 +6,7 @@ from lxml import etree
 
 from opensiddur.importer.heidenheim_1965.canonical_printings import in_place_breaks
 from opensiddur.importer.heidenheim_1965.units import (
+    _place_inside,
     in_place_unit,
     place_printing_breaks,
     printed_wording,
@@ -63,6 +64,25 @@ class TestPrintingPages(unittest.TestCase):
         nodes = list(xml(f'<pb n="3"/><j:transclude target="{URN}"/><pb n="4"/>'))
         with self.assertRaisesRegex(ValueError, "opens a text"):
             printing_pages(nodes, "invented")
+
+
+class TestPlaceInside(unittest.TestCase):
+    def test_a_turn_is_found_at_its_word_whatever_order_its_marks_are_in(self):
+        # The home's words keep the scan's mark order (dagesh before hiriq); the
+        # printing names the word in NFC.
+        stored = "\u05e9\u05c1\u05b8\u05dd \u05e4\u05bc\u05b4\u05ea"
+        root = xml(f'<p><milestone unit="prayer"/>{stored}</p>')
+        marker = page(24)
+        _place_inside(
+            root,
+            root[0][0],
+            "\u05e9\u05c1\u05b8\u05dd",
+            "\u05e4\u05b4\u05bc\u05ea",
+            marker,
+            "invented",
+        )
+        self.assertIs(root[0][1], marker)
+        self.assertEqual(marker.tail, "\u05e4\u05bc\u05b4\u05ea")
 
 
 class TestPrintedWording(unittest.TestCase):

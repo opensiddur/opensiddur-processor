@@ -1459,6 +1459,9 @@ def in_place_unit(unit):
         raise ValueError(f"{unit['stem']}: an in-place occurrence prints other texts")
     if not unit.get("canonical_home") and "urn" in unit:
         raise ValueError(f"{unit['stem']}: an in-place occurrence has no URN")
+    if not unit.get("canonical_home") and unit.get("citations"):
+        # It has no file to hold them: a text's citation is its home's.
+        raise ValueError(f"{unit['stem']}: an in-place caller cannot cite")
     copy = deepcopy(unit)
     if unit.get("canonical_home") and unit.get("printing"):
         # A host that names its printing prints its whole home there: the spine
@@ -1660,6 +1663,16 @@ def printing_turns(pages, context, lang, identifier):
     return result
 
 
+def _find_normalized(value, needle, start=0):
+    """Where `needle` (NFC) begins in `value`, whose marks may be in another order."""
+    for position in range(start, len(value)):
+        if value[position] == needle[0] and unicodedata.normalize(
+            "NFC", value[position : position + 2 * len(needle)]
+        ).startswith(needle):
+            return position
+    return -1
+
+
 def _place_inside(root, anchor, prefix, words, marker, stem, wording=frozenset()):
     """Set `marker` in `root` where `words` begin, after `prefix` from `anchor` on.
 
@@ -1703,7 +1716,7 @@ def _place_inside(root, anchor, prefix, words, marker, stem, wording=frozenset()
             slot = "text" if event == "start" else "tail"
         value = getattr(node, slot) or ""
         inside = node if slot == "text" else node.getparent()
-        position = value.find(needle)
+        position = _find_normalized(value, needle)
         while position >= 0:
             if squeeze(seen + value[:position]) == want:
                 chosen = [inside, *inside.iterancestors()] if inside is not None else []
@@ -1736,7 +1749,7 @@ def _place_inside(root, anchor, prefix, words, marker, stem, wording=frozenset()
                 else:
                     node.addnext(marker)
                 return
-            position = value.find(needle, position + 1)
+            position = _find_normalized(value, needle, position + 1)
         seen += value
         if len(squeeze(seen)) > len(want):
             raise ValueError(f"{stem}: a printing's page turn is not at its word")

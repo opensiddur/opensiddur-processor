@@ -90,6 +90,17 @@ class PrintingCorrectionTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bind_corrections(data, items, DAY_ONE)
 
+    def test_an_in_place_printing_of_the_part_is_its_own_guard(self):
+        # It has no file of its own, so no page-turn boundary names it (#451).
+        data, items = fixture()
+        data["canonical_printings"] = []
+        caller = next(u for u in data["units"] if u["stem"] == "caller")
+        caller["in_place"] = True
+        self.assertEqual(len(bind_corrections(data, items, DAY_ONE)), 1)
+        caller["languages"]["en"][0]["canonical"] += "other"
+        with self.assertRaises(ValueError):
+            bind_corrections(data, items, DAY_ONE)
+
     def test_spine_requires_known_source_and_allows_unaffected_default_witness(self):
         data, items = fixture()
         data["expanded_order"] = [
