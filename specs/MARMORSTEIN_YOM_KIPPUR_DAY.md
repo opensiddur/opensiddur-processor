@@ -682,3 +682,23 @@ changes nothing the recipes or their hashes bind:
 The Hebrew documentary compile is word-identical before and after the stage.
 In the parallel compile the same rows pair; inside a row, both columns are now
 cut at the verse and phrase identities the two passages share.
+
+### Reprints
+
+After the text identities, `reprints.py` folds a passage printed again into its
+first printing (its *home*), following the Birnbaum rule: `reprints.tsv` lists
+each reprint beside its home.
+
+- The home's page breaks name their printing (`ed="1965 <siddur place>"`), and each
+  reprint's breaks are copied into the home before the same words, naming the
+  reprint's place, so `scan_links` links the scans of the printing a book sets.
+- The reprint's call sets the home (the same row, or the whole passage), and the
+  reprint's passage file and URNs are removed.
+- A reprint whose Hebrew differs only in pointing or maqaf, with the same English,
+  becomes a wording of the home (`urn:x-opensiddur:condition:<home>/<printing>`,
+  the home's own printing the registry default); the reprint's place declares its
+  wording around the call.
+- A reprint that differs otherwise (its words, its reading notes, its rows, or a
+  spelling that crosses markup) or that a place sets only in part is an error,
+  and is not listed. Markup that only one printing has (an acrostic's
+  highlighting, a run-on layout) is lost with it.

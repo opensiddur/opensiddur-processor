@@ -505,6 +505,13 @@ class TestMovingUpToTheWords(unittest.TestCase):
             ["2"], _marked("<tei:p>" + _pb("1") + _pb("2") + "words</tei:p>")
         )
 
+    def test_a_printing_s_break_after_one_of_every_printing_is_the_later_page(self):
+        # A page left before a shared text, whose own printing's break follows.
+        self.assertEqual(
+            ["2"],
+            _marked("<tei:p>" + _pb("1") + _pb("2", "1949 chol/x") + "words</tei:p>"),
+        )
+
     def test_two_breaks_linking_one_scan_page_link_it_once(self):
         # A unit's own break, and the break of the shared text it opens with.
         root = _tree(
