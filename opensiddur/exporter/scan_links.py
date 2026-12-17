@@ -220,13 +220,22 @@ def _is_path(printing: str) -> bool:
 
 
 def _best(printings: list[str], contexts: set[str]) -> str | None:
-    """The printing matching a context most closely, the first in document order on a tie."""
+    """The printing matching a context most closely, the first in document order on a tie.
+
+    Of printings sharing as much of a context, the context's own printing comes before
+    a printing of a unit inside it (a service's own page before its repetition's).
+    """
     matched = [
-        (max(_shared(p, c) for c in contexts if _matches(p, c)), -i, p)
+        (
+            max(_shared(p, c) for c in contexts if _matches(p, c)),
+            p in contexts,
+            -i,
+            p,
+        )
         for i, p in enumerate(printings)
         if any(_matches(p, c) for c in contexts)
     ]
-    return max(matched)[2] if matched else None
+    return max(matched)[3] if matched else None
 
 
 def _choose(

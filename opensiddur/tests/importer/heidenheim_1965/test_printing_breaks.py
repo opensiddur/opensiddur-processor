@@ -199,6 +199,58 @@ class TestPlacePrintingBreaks(unittest.TestCase):
             turn.getparent().getparent().getnext().tag, f"{{{J}}}divineName"
         )
 
+    def test_a_translation_printed_twice_is_told_apart_by_the_wording_it_translates(
+        self,
+    ):
+        # The English home has no options; each place declares its Hebrew printing.
+        he_night = "urn:x-opensiddur:condition:prayer:invented/he/night_printing"
+        he_morning = "urn:x-opensiddur:condition:prayer:invented/he/morning_printing"
+        root = home()
+        place_printing_breaks(
+            [root],
+            [
+                ("night", [(page(1), URN)], "day/maariv", {he_night}),
+                ("morning", [(page(8), URN)], "day/shacharit", {he_morning}),
+            ],
+        )
+        choice = root.find(".//tei:p/tei:choice", NS)
+        self.assertEqual(
+            [
+                (o.get("corresp"), [b.get("n") for b in o.findall("tei:pb", NS)])
+                for o in choice.findall("j:option", NS)
+            ],
+            [(he_night, ["1"]), (he_morning, ["8"])],
+        )
+
+    def test_a_wording_with_no_other_to_choose_is_a_plain_break(self):
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body><div>'
+            f'<p><milestone unit="part" corresp="{URN}"/>'
+            f'<choice><j:option corresp="{NIGHT}">אב</j:option></choice> גד</p>'
+            "</div></body></text></TEI>"
+        )
+        place_printing_breaks(
+            [root], [("night", [(page(1), URN)], "day/maariv", {NIGHT})]
+        )
+        self.assertEqual(root.find(".//tei:pb", NS).getparent().tag, f"{{{TEI}}}p")
+
+    def test_a_turn_in_its_own_option_is_a_bare_break_there(self):
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body><div corresp="{URN}">'
+            f'<p><milestone unit="verse" corresp="{FRAGMENT}"/>אב '
+            f'<choice><j:option corresp="{NIGHT}">גד הו</j:option>'
+            f'<j:option corresp="{MORNING}">גד הו׳</j:option></choice> '
+            f'<milestone unit="verse" corresp="{SECOND}"/>זח</p>'
+            "</div></body></text></TEI>"
+        )
+        pages = printing_turns([(page(2), URN)], host(), "he", "invented")
+        place_printing_breaks([root], [("verses", pages, "day/shacharit", {MORNING})])
+        turn = root.find(".//tei:pb[@n='3']", NS)
+        self.assertEqual(turn.getparent().get("corresp"), MORNING)
+        self.assertEqual(turn.tail, "גד הו׳")
+        night = root.find(f".//j:option[@corresp='{NIGHT}']", NS)
+        self.assertEqual(len(night), 0)
+
     def test_a_text_outside_the_homes_is_refused(self):
         with self.assertRaisesRegex(ValueError, "in 0 homes"):
             place_printing_breaks(

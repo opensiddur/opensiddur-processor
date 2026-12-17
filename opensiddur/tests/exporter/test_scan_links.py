@@ -254,6 +254,18 @@ class TestChoosingThePrinting(unittest.TestCase):
         )
         self.assertEqual(["321", "322"], _marked(body))
 
+    def test_a_context_s_own_printing_comes_before_one_of_a_unit_inside_it(self):
+        # The repetition's page comes first in the home, but the service is set here.
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:aleinu",
+            "<tei:p>"
+            + _pb("119", "1965 rosh_hashanah/musaf/repetition")
+            + _pb("102", "1965 rosh_hashanah/musaf")
+            + "Aleinu</tei:p>",
+        )
+        body = _transclude(SIDDUR + "rosh_hashanah/musaf", shared)
+        self.assertEqual(["102"], _marked(body))
+
     def test_a_break_naming_two_printings_counts_for_either(self):
         shared = _transclude(
             "urn:x-opensiddur:text:prayer:avot",

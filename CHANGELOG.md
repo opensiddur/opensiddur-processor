@@ -220,6 +220,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   leaves out a choice of page breaks none of whose wordings is set. Scan links: a unit printed
   in its own right (Musaf's repetition) no longer links the pages of the printing of the
   service around it.
+- **Day two's Aleinu and Al ken are one text (#451).** The second-day evening Aleinu is the
+  home of `prayer:aleinu`; Musaf, its repetition and the closing Aleinu after Musaf are its
+  printings, each printing's pointing (meteg throughout, or not) an option of the paragraph
+  or segment where it differs, so no words stay under `siddur:` names. Its English is one home
+  printed at Musaf, whose page breaks are told apart by the Hebrew wording each place declares.
+  Yom Kippur eve's closing Aleinu names its rows by the parts of `prayer:aleinu`. A page turned
+  inside a printing's own option is a plain break there. Scan links: where printings share as
+  much of a place, the place's own printing comes before one of a unit inside it.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where
