@@ -11,8 +11,76 @@ from opensiddur.importer.util.validation import (
     relaxng_validate_files,
     schematron_validate,
     validate,
+    validate_many,
     validate_with_start,
 )
+
+
+class TestBatchValidation(unittest.TestCase):
+    RNG = """<element xmlns="http://relaxng.org/ns/structure/1.0" name="root">
+      <attribute name="ok"><text/></attribute><empty/>
+    </element>"""
+    XSLT = """<xsl:stylesheet version="3.0"
+      xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+      xmlns:svrl="http://purl.oclc.org/dsdl/svrl">
+      <xsl:template match="/">
+        <svrl:schematron-output>
+          <xsl:if test="not(root/@ok = 'yes')">
+            <svrl:failed-assert location="/root"><svrl:text>Not yes</svrl:text></svrl:failed-assert>
+          </xsl:if>
+        </svrl:schematron-output>
+      </xsl:template>
+    </xsl:stylesheet>"""
+
+    def test_both_validators_and_malformed_inputs_keep_their_own_results(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as temporary:
+            schema = Path(temporary) / "schema.rng"
+            xslt = Path(temporary) / "schema.xslt"
+            schema.write_text(self.RNG)
+            xslt.write_text(self.XSLT)
+            documents = [
+                '<root ok="yes"/>',
+                '<root ok="no"/>',
+                '<wrong ok="yes"/>',
+                "<root",
+                '<root ok="yes"/>',
+            ]
+            with patch(
+                "opensiddur.importer.util.validation.relaxng_validate_files",
+                wraps=relaxng_validate_files,
+            ) as jing:
+                result = validate_many(documents, schema, xslt)
+            self.assertEqual(
+                [valid for valid, _ in result], [True, False, False, False, True]
+            )
+            self.assertEqual(jing.call_count, 1)
+            self.assertEqual(len(jing.call_args.args[0]), 4)
+            self.assertIn("Not yes", " ".join(result[1][1]))
+            self.assertTrue(any("XML" in error for error in result[2][1]))
+            self.assertIn("syntax", " ".join(result[3][1]))
+            for index in (0, 1, 2, 4):
+                self.assertEqual(
+                    result[index][0],
+                    validate(
+                        documents[index], schema_file=schema, schematron_xslt_file=xslt
+                    )[0],
+                )
+
+    def test_current_schema_changes_are_not_hidden_by_a_previous_success(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            schema = Path(temporary) / "schema.rng"
+            xslt = Path(temporary) / "schema.xslt"
+            schema.write_text(self.RNG)
+            xslt.write_text(self.XSLT)
+            self.assertEqual(
+                validate_many(['<root ok="yes"/>'], schema, xslt), [(True, [])]
+            )
+            xslt.write_text(self.XSLT.replace("root/@ok = 'yes'", "false()"))
+            valid, errors = validate_many(['<root ok="yes"/>'], schema, xslt)[0]
+            self.assertFalse(valid)
+            self.assertIn("Not yes", " ".join(errors))
 
 
 class TestSchematronValidate(unittest.TestCase):

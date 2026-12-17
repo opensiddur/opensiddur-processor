@@ -422,6 +422,9 @@ def titqabbal_document(project_directory):
     paragraph.set(XML + "lang", "arc")
     copied = copy.deepcopy(span)
     copied.tail = None
+    # The extracted provider owns this identity; its bibliography/facs cite
+    # the edition. Retain the original selector only in the source witness.
+    del copied.attrib["source"]
     copied.set("facs", page.get("facs"))
     paragraph.append(copied)
     return root

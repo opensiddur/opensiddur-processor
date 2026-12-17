@@ -93,3 +93,45 @@ class TestARubricOpeningARow(unittest.TestCase):
         )
         boundaries = _alignment_boundaries(list(root))
         self.assertEqual([None, None, "urn:x", None, None, None], boundaries)
+
+
+class TestHoistedStanzaHeading(unittest.TestCase):
+    assemble = ParallelInlineBoundariesTests.assemble
+
+    def poem_stream(self, language):
+        group_start = '<tei:lg p:start="group"/>' if language == "he" else ""
+        group_end = '<tei:lg p:end="group"/>' if language == "he" else ""
+        line = "l" if language == "he" else "p"
+        root = etree.fromstring(
+            f'<r xmlns:tei="{T}" xmlns:p="{P}">'
+            f'<tei:note type="{"description" if language == "he" else "instruction"}">{language} heading</tei:note>{group_start}'
+            '<tei:milestone unit="stanza" corresp="urn:shared/1"/>'
+            f'<tei:{line} p:start="one"/>{language} one<tei:{line} p:end="one"/>'
+            '<tei:milestone unit="stanza" corresp="urn:shared/2"/>'
+            f'<tei:{line} p:start="two"/>{language} two<tei:{line} p:end="two"/>'
+            f"{group_end}</r>"
+        )
+        return list(root)
+
+    def test_verse_and_prose_headings_pair_before_their_first_stanza(self):
+        result = self.assemble(self.poem_stream("he"), self.poem_stream("en"))
+        rows = [["".join(item.itertext()).strip() for item in pair] for pair in result]
+        self.assertEqual(
+            rows,
+            [["he heading", "en heading"], ["he one", "en one"], ["he two", "en two"]],
+        )
+
+    def test_conditional_introduction_still_opens_the_stanza_row(self):
+        from opensiddur.exporter.external_compiler import _alignment_boundaries
+
+        j = "http://jewishliturgy.org/ns/jlptei/2"
+        root = etree.fromstring(
+            f'<r xmlns:tei="{T}" xmlns:p="{P}" xmlns:j="{j}">'
+            '<j:conditional xml:id="condition"/>'
+            '<tei:note type="instruction">On this occasion:</tei:note>'
+            '<tei:milestone unit="stanza" corresp="urn:shared/1"/>'
+            '<tei:p p:start="paragraph"/>Text<tei:p p:end="paragraph"/></r>'
+        )
+        self.assertEqual(
+            _alignment_boundaries(list(root)), ["urn:shared/1", None, None, None, None]
+        )

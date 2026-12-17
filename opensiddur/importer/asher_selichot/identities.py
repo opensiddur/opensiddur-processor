@@ -16,7 +16,7 @@ def project_name(lang):
 
 #: URNs the readings name that are now another text's (see TEXTS): the build writes the new one.
 RENAMED_URNS = {
-    BASE + "prayer:el_erekh_apayim": BASE + "prayer:el_erekh_appayim_attah",
+    BASE + "prayer:el_erekh_apayim": BASE + "poem:el_erekh_appayim_attah",
     BASE + "prayer:vayaavor/selichot_preliminary": BASE + "prayer:vayaavor",
 }
 
@@ -28,7 +28,7 @@ TEXTS = {
     "eikh_niftah": ("eikh_niftah_peh", "poem:eikh_niftah_peh"),
     "mercy_invocation": ("ki_al_rahamekha", "prayer:ki_al_rahamekha"),
     # Not Tachanun's אֵל אֶרֶךְ אַפַּיִם וְרַב חֶסֶד (prayer:el_erekh_appayim): another text.
-    "el_erekh_apayim": ("el_erekh_appayim_attah", "prayer:el_erekh_appayim_attah"),
+    "el_erekh_apayim": ("el_erekh_appayim_attah", "poem:el_erekh_appayim_attah"),
     # Vayaavor and the Thirteen Attributes it introduces, printed in full on p. 11 (build.py).
     "vayaavor_before_selihot": ("vayaavor", "prayer:vayaavor"),
     "morning_scriptural_petitions": (

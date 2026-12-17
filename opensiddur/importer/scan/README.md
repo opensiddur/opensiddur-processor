@@ -10,6 +10,7 @@ Reusable behavior lives here and is included in coverage:
 | Module | Contract tested with synthetic inputs |
 |---|---|
 | `pages.py` | Book isolation, scan identity, ambiguous labels, cache reuse, verified downloads, failure cleanup and image bands |
+| `amendments.py` | Explicit hash-bound final metadata changes; stale or unsafe evidence rejects the complete amendment before mutation |
 | `metadata.py` | Machine page candidates, image evidence, unknown labels and reciprocal translation pairing |
 | `compare.py` | Text/pointing/whitespace differences, opt-in settlement policy and stale adjudications |
 | `reverse.py` | XML source order, printed abbreviation branches, language scopes and documentary stream comparisons |

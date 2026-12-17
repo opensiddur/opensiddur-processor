@@ -125,6 +125,15 @@ VERSE_PARTS: dict[tuple[str, int, int], tuple[tuple[str, dict[str, str]], ...]] 
         ("shimah", {"he": "שמעה תפלתי"}),
         ("ki_ger", {"he": "כי גר אנכי"}),
     ),
+    # Musaf sets the five statements about the seraphim beside their translation.
+    # The verse's two accentual halves remain independent of these clause scopes.
+    ("isaiah", 6, 2): (
+        ("serafim", {"he": "שרפים"}),
+        ("shesh_kenafayim", {"he": "שש כנפים שש"}),
+        ("bishtayim", {"he": "בשתים יכסה פניו"}),
+        ("uvishtayim_yekhasseh", {"he": "ובשתים יכסה רגליו"}),
+        ("uvishtayim_yeofef", {"he": "ובשתים יעופף"}),
+    ),
     # The qedushah divides the introductory call from the angels' response.
     ("isaiah", 6, 3): (
         ("veqara", {"he": "וקרא זה אל זה ואמר"}),

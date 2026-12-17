@@ -840,6 +840,21 @@ erase). It is used for:
   Gotenyu, Eybershter and Bashefer. Not `אַ גאָט` or `קײן גאָט` ("a god", "no god"; but `אָ גאָט`, "O God", is
   marked), nor the `גאָט` of `גאָט־פֿאָרכטיק`.
 
+A title is marked only when it stands as a divine name or a form of address,
+like `הַמָּקוֹם`. Referring to God does not by itself make a title a name.
+Thus “You are our King”, “You are the First and Last” and “we have no King but
+You” leave those titles unmarked. In “the Lord is King”, mark “Lord” but not
+“King”. Apply the same distinction in Hebrew and every translation; pronouns
+remain unmarked even in a direct address.
+
+Descriptive titles in apposition stay unmarked as well. This includes
+`מֶלֶךְ הָעוֹלָם` and `מְחַיֵּה הַמֵּתִים` after `בָּרוּךְ אַתָּה יְיָ`,
+and `צוּרִי` in `יְיָ צוּרִי`, and their translated equivalents. Their position
+after a marked name does not turn them into additional names or vocatives.
+This does not remove an actual name, abbreviation or established substitute
+such as HaMakom; a title used independently as a name or form of address is
+still marked.
+
 It is **not** used for:
 
 * pronouns referring to God ("He", "His", "Thou", "They"), even when the source capitalizes them;
