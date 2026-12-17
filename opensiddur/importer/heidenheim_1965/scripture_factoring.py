@@ -502,7 +502,7 @@ def _source_occurrence(source, provider, binding, work, project):
 
 
 def _row_occurrences(
-    row, binding, expected, ranges, project, provider_notes, *, caller_layout=False
+    row, binding, expected, ranges, project, provider_notes, *, flow=False
 ):
     holder = _one(row, "./tei:text/tei:body/tei:div")
     if holder.get("corresp") != binding["root"]:
@@ -581,8 +581,8 @@ def _row_occurrences(
         call = etree.Element(
             JT + "transclude", target=record["target"] + "@" + project, type="external"
         )
-        if caller_layout:
-            call.set("layout", "caller")
+        if flow:
+            call.set("type", "flow")
         for anchor in list(parent.iter(T + "anchor")):
             if anchor.get(X + "id") in caller_ids:
                 if call.get(X + "id"):
@@ -830,8 +830,7 @@ def _whole_chapter_row(
     target = bounds[0] if bounds else work
     call = etree.Element(
         JT + "transclude",
-        type="external",
-        layout="caller",
+        type="flow",
         target=target + "@" + project,
     )
     if bounds:
@@ -1265,7 +1264,7 @@ def _continuous_scripture_alternative(originals, binding, work, expected, flags)
     if bounds:
         alt_call.set("target", bounds[0] + "@" + project)
         alt_call.set("targetEnd", bounds[1] + "@" + project)
-    alt_call.set("layout", "caller")
+    alt_call.set("type", "flow")
     etree.SubElement(original_holder, T + "p").append(alt_call)
     _select_scripture_printing(
         alt_call, flags, alternate=True, identifier="alternate_printing"
@@ -1768,7 +1767,7 @@ def _excerpt_scripture_printing(originals, binding, work, expected, flags):
             raise ValueError("Scripture excerpt would create a competing provider")
     project = destination.parent.name
     retired = _row_occurrences(
-        row, rows, expected, alternatives, project, [], caller_layout=True
+        row, rows, expected, alternatives, project, [], flow=True
     )
     retired.update(aliases)
     for node in _body(direct).iter(T + "milestone"):
@@ -1804,8 +1803,7 @@ def _excerpt_scripture_printing(originals, binding, work, expected, flags):
     call = etree.SubElement(
         block,
         JT + "transclude",
-        type="external",
-        layout="caller",
+        type="flow",
         target=expected[0] + "@" + project,
         targetEnd=expected[-1] + "@" + project,
     )
@@ -2057,8 +2055,7 @@ def factor_scripture_half_row(documents, specification):
         raise ValueError("Scripture half-row extends beyond its exact quotation")
     call = etree.Element(
         JT + "transclude",
-        type="external",
-        layout="caller",
+        type="flow",
         target=target + "@" + source_path.parent.name,
     )
     call.tail = wrapper.tail
@@ -2223,8 +2220,7 @@ def _scalar_scripture_printing(originals, binding, verse, expected, flags):
         retired.add(identity)
     call = etree.Element(
         JT + "transclude",
-        type="external",
-        layout="caller",
+        type="flow",
         target=verse + "@" + project,
     )
     call.tail = wrapper.tail
@@ -2363,7 +2359,7 @@ def factor_scripture_printings(documents, specification):
                 alternate_ranges,
                 project,
                 alt_notes,
-                caller_layout=True,
+                flow=True,
             )
         )
         row_calls = _body(row).xpath(".//j:transclude", namespaces=NS)
@@ -2387,7 +2383,7 @@ def factor_scripture_printings(documents, specification):
             for child in old_content:
                 child.getparent().remove(child)
             call = etree.Element(
-                JT + "transclude", target=verse + "@" + project, layout="caller"
+                JT + "transclude", target=verse + "@" + project, type="flow"
             )
             old_end.addprevious(call)
             _drop(old_start)
@@ -2419,7 +2415,7 @@ def factor_scripture_printings(documents, specification):
         p_alt.text = None
         alt_anchor.tail = None
         chapter_call = etree.SubElement(
-            p_alt, JT + "transclude", target=work + "@" + project, layout="caller"
+            p_alt, JT + "transclude", target=work + "@" + project, type="flow"
         )
         _select_scripture_printing(
             chapter_call, flags, alternate=True, identifier="alternate_whole_printing"

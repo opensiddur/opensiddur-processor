@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Flow transclusion.** `j:transclude type="flow"` is a third transclusion type, beside
+  `external` and `inline`: it keeps the included text's markup (divine names, quotations,
+  choices, notes, page breaks, anchors) but not its paragraphs and lines, so the text flows
+  into the `p`, `ab` or `l` that holds the call. It replaces `layout="caller"` on an external
+  call, which is gone; the Yom Kippur daytime volume uses the new type.
 - **Yom Kippur daytime passages have text identities.** Each passage the Heidenheim–Marmorstein
   daytime volume prints is now a `prayer:` or `poem:` text (`text_identities.tsv`), and the
   documentary service rows transclude a `row` range of it instead of reprinting its words. The

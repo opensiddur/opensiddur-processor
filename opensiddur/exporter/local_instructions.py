@@ -54,8 +54,10 @@ def validate_targets(processor, call, selected):
     children = list(call)
     if not children:
         return
-    if (call.get("type") or "external") != "external":
-        raise ValueError("Interior instructions require an external transclusion")
+    if (call.get("type") or "external") not in ("external", "flow"):
+        raise ValueError(
+            "Interior instructions require an external or flow transclusion"
+        )
     if (
         len(children) != 1
         or children[0].tag != T + "standOff"
