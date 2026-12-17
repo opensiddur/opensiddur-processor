@@ -11,10 +11,12 @@ from opensiddur.importer.heidenheim_1965.factoring import (
     NS,
     T,
     _bind_authored_groups,
+    _check_retired_references,
     _composition_signature,
     _intrinsic_guard,
     _mapped_events,
     _name_reviewed_source_markers,
+    _review_documentary_frames,
     factor_complete_container,
 )
 
@@ -24,6 +26,59 @@ CALLER = "urn:x-opensiddur:text:siddur:documentary_example"
 
 
 class CompleteContainerTests(unittest.TestCase):
+    def test_releasing_a_source_root_preserves_live_alignment_children_only(self):
+        carrier = etree.Element(T + "div", corresp=SOURCE + "/alignment/opening")
+        docs = {"example-he/service.xml": carrier}
+        _check_retired_references(docs, {}, set(), released={SOURCE})
+        self.assertRaisesRegex(
+            ValueError,
+            "Unreviewed incoming retired reference",
+            _check_retired_references,
+            docs,
+            {},
+            {SOURCE},
+        )
+        etree.SubElement(carrier, JT + "transclude", target=SOURCE + "@example-he")
+        with self.assertRaisesRegex(
+            ValueError, "Unreviewed incoming retired reference"
+        ):
+            _check_retired_references(docs, {}, set(), released={SOURCE})
+
+    def test_exact_provider_frame_keeps_service_copy_and_rejects_unowned_spans(self):
+        def body(xml):
+            return etree.fromstring(
+                '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0"><tei:text>'
+                f"<tei:body>{xml}</tei:body></tei:text></tei:TEI>"
+            )
+
+        source = body(
+            f'<tei:div corresp="{SOURCE}"><tei:p><tei:seg>Invocation.</tei:seg></tei:p>'
+            f'<tei:div corresp="{WORK}"><tei:p>Poem.</tei:p></tei:div></tei:div>'
+        )
+        caller = body(
+            f'<tei:div corresp="{CALLER}"><tei:div corresp="{CALLER}/invocation">'
+            "<tei:p><tei:seg>Invocation.</tei:seg></tei:p></tei:div></tei:div>"
+        )
+        parent = "/tei:TEI/tei:text/tei:body/tei:div"
+        binding = dict(
+            provider_block=parent + "/tei:p",
+            service_row=parent + "/tei:div",
+            service_block=parent + "/tei:div/tei:p",
+            row=CALLER + "/invocation",
+            words="Invocation.",
+        )
+        work = source.xpath(parent + "/tei:div", namespaces=NS)[0]
+        rows = _review_documentary_frames(source, work, caller, [binding], SOURCE)
+        self.assertEqual(rows[0].get("corresp"), binding["row"])
+        text = rows[0].find(f"{T}p/{T}seg")
+        text.set("source", "urn:x-opensiddur:text:bible:isaiah/56/7")
+        with self.assertRaisesRegex(ValueError, "differs from the retained service"):
+            _review_documentary_frames(source, work, caller, [binding], SOURCE)
+        del text.attrib["source"]
+        work.tail = "Unbound words."
+        with self.assertRaisesRegex(ValueError, "unbound material"):
+            _review_documentary_frames(source, work, caller, [binding], SOURCE)
+
     def test_reviewed_stanza_keeps_line_and_each_exact_response(self):
         root = etree.Element(T + "TEI")
         poem = etree.SubElement(root, T + "lg", corresp=WORK)

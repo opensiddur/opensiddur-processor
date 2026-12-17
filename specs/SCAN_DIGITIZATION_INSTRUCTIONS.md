@@ -1353,3 +1353,9 @@ Do not repair reflow with page-specific breaks or by changing source words.
   tail before its terminator. The last selected child's tail can contain verse
   words; do not discard it as formatting when comparing a canonical provider
   with its documentary occurrence. Reject unmatched words before publishing.
+- When a documentary row prints the exact words of one block in its own
+  edition, it can use a caller-layout pointer to that block's XML ID. Keep the
+  row's existing alignment correspondence and give the block a canonical URN
+  only when the block is itself a shared text unit. Keep invocation, coda and
+  speaker directions at their reviewed service positions. Check the context
+  and the standalone poem independently, including any unpaired printed repeat.

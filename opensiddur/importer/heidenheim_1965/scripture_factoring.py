@@ -738,8 +738,16 @@ def _whole_chapter_row(
     paragraph = SourceSelectors(row).select({"xpath": binding["whole_chapter"]})
     if paragraph.tag != T + "p" or root not in paragraph.iterancestors():
         raise ValueError("Complete chapter needs a paragraph in its bound row")
-    quotation = _one(paragraph, "./tei:seg[@source=$work]", work=work)
-    if dict(quotation.attrib) != {"type": "quotation", "source": work}:
+    prayer_envelope = bounds and binding.get("prayer_envelope") is True
+    quotation = (
+        _one(paragraph, "./tei:seg[@type='prayer']")
+        if prayer_envelope
+        else _one(paragraph, "./tei:seg[@source=$work]", work=work)
+    )
+    expected_envelope = (
+        {"type": "prayer"} if prayer_envelope else {"type": "quotation", "source": work}
+    )
+    if dict(quotation.attrib) != expected_envelope:
         raise ValueError("Complete documentary chapter is not a literal quotation")
     verse_segments = quotation.xpath(".//tei:seg[@source]", namespaces=NS)
     if [n.get("source") for n in verse_segments] != [
@@ -766,7 +774,9 @@ def _whole_chapter_row(
     if not transparent(quotation):
         raise ValueError("Complete chapter verses have unaccounted wrapper content")
     retired = set()
-    permitted_sources = {quotation, *verse_segments}
+    permitted_sources = set(verse_segments)
+    if not prayer_envelope:
+        permitted_sources.add(quotation)
     for seg, (source_start, _, source_payload) in zip(
         verse_segments, ranges, strict=True
     ):
@@ -2057,6 +2067,52 @@ def factor_scripture_half_row(documents, specification):
     changed = {row_path: row}
     _check_retired_references(originals, changed, set(row_binding["retired"]))
     return sorted(changed.items()), {"work": target, "documentary": str(row_path)}
+
+
+def factor_scripture_range_row(documents, specification):
+    """Replace a pure documentary excerpt with its existing same-edition verses."""
+    originals = {_path(path): root for path, root in documents}
+    first, last = specification["work"], specification["target_end"]
+    start, end = _bible(first), _bible(last)
+    if len(start) != 3 or start[:-1] != end[:-1] or int(start[-1]) >= int(end[-1]):
+        raise ValueError(
+            "Documentary excerpt requires two ordered verses in one chapter"
+        )
+    chapter = first.rsplit("/", 1)[0]
+    expected = [
+        f"{chapter}/{index}" for index in range(int(start[-1]), int(end[-1]) + 1)
+    ]
+    source_path, row_path = (
+        _path(specification[key]["path"]) for key in ("provider", "row")
+    )
+    if source_path == row_path or source_path.parent != row_path.parent:
+        raise ValueError(
+            "Documentary excerpt requires a distinct same-edition provider"
+        )
+    source, row = (deepcopy(originals[path]) for path in (source_path, row_path))
+    if row.get(X + "lang") != source.get(X + "lang"):
+        raise ValueError("Documentary excerpt differs from the provider's language")
+    for verse in expected:
+        start = _one(_body(source), ".//tei:milestone[@corresp=$verse]", verse=verse)
+        envelope = start.getparent()
+        if dict(envelope.attrib) == {"type": "quotation", "source": verse}:
+            # On the proof copy, compare the canonical words and rich verse
+            # payload independently of their source-container attributes.
+            envelope.attrib.clear()
+    ranges = _verses(source, expected, inline=True)
+    retired = _whole_chapter_row(
+        row,
+        specification["row"],
+        source,
+        ranges,
+        chapter,
+        source_path.parent.name,
+        _notes(source, []),
+        bounds=(first, last),
+    )
+    changed = {row_path: row}
+    _check_retired_references(originals, changed, retired)
+    return sorted(changed.items()), {"work": first, "target_end": last}
 
 
 def _scalar_scripture_extent(originals, specification):

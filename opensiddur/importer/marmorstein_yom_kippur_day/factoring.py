@@ -15,6 +15,7 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     align_partial_scripture_verse,
     factor_scripture_half_row,
     factor_scripture_printings,
+    factor_scripture_range_row,
     factor_scripture_work,
 )
 from opensiddur.importer.scan.authoring import normalized_xml
@@ -68,7 +69,7 @@ def apply_reviewed_factors(
     if not isinstance(transactions, list) or not transactions:
         raise ValueError("Canonical factoring requires transactions")
     for transaction in transactions:
-        if transaction.get("contract") == "scripture-half-row":
+        if transaction.get("contract") in {"scripture-half-row", "scripture-range-row"}:
             for role in ("provider", "row"):
                 _owned_path(transaction[role]["path"])
         if transaction.get("contract") == "scripture-partial":
@@ -129,6 +130,7 @@ def apply_reviewed_factors(
             "scripture-printings": factor_scripture_printings,
             "scripture-partial": align_partial_scripture_verse,
             "scripture-half-row": factor_scripture_half_row,
+            "scripture-range-row": factor_scripture_range_row,
         }
         contract = transaction.get("contract", "whole-blocks")
         if contract not in contracts:

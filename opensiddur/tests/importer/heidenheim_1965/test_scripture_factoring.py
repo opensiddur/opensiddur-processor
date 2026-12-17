@@ -19,12 +19,68 @@ from opensiddur.importer.heidenheim_1965.scripture_factoring import (
     add_aligned_verse_parts,
     factor_scripture_half_row,
     factor_scripture_printings,
+    factor_scripture_range_row,
     factor_scripture_work,
 )
 from opensiddur.importer.scan.selectors import SourceSelectors
 
 
 class ScriptureFactoringTests(unittest.TestCase):
+    def test_bounded_existing_range_keeps_the_authored_row_and_rejects_changed_words(
+        self,
+    ):
+        chapter = BIBLE + "psalms/8"
+        row = SID + "test/documentary_row"
+        first, last = f"{chapter}/4", f"{chapter}/5"
+
+        def document(content):
+            return etree.fromstring(
+                f'<TEI xmlns="{T[1:-1]}" xml:lang="he"><text><body>'
+                f"{content}</body></text></TEI>"
+            )
+
+        original = document(
+            f'<p><seg><milestone unit="verse" corresp="{first}"/>First'
+            f'<milestone unit="verse"/></seg> <seg><milestone unit="verse" corresp="{last}"/>'
+            'Second<milestone unit="verse"/></seg></p>'
+        )
+        printed = " ".join(
+            f'<seg type="quotation" source="{verse}"><milestone unit="chapter"'
+            f' corresp="{row}/chapter_{i}" source="{chapter}"/>'
+            f'<milestone unit="verse" corresp="{row}/verse_{i}"/>{words}'
+            '<milestone unit="verse"/><milestone unit="chapter"/></seg>'
+            for i, (verse, words) in enumerate(((first, "First"), (last, "Second")), 1)
+        )
+        duplicate = document(
+            f'<div corresp="{row}"><p><seg type="prayer">{printed}</seg></p></div>'
+        )
+        docs = {"example-he/source.xml": original, "example-he/rows.xml": duplicate}
+        spec = {
+            "work": first,
+            "target_end": last,
+            "provider": {"path": "example-he/source.xml"},
+            "row": {
+                "path": "example-he/rows.xml",
+                "root": row,
+                "whole_chapter": "/tei:TEI/tei:text/tei:body/tei:div/tei:p",
+                "prayer_envelope": True,
+            },
+        }
+        outputs, _ = factor_scripture_range_row(docs.items(), spec)
+        [(path, result)] = outputs
+        self.assertEqual(str(path), "example-he/rows.xml")
+        self.assertEqual(result.xpath("//tei:div/@corresp", namespaces=NS), [row])
+        call = result.xpath("//tei:p/j:transclude", namespaces=NS)[0]
+        self.assertEqual(
+            (call.get("target"), call.get("targetEnd")),
+            (first + "@example-he", last + "@example-he"),
+        )
+        duplicate.xpath(".//tei:milestone[@unit='verse'][@corresp]", namespaces=NS)[
+            -1
+        ].tail = "Changed"
+        with self.assertRaisesRegex(ValueError, "differs in words"):
+            factor_scripture_range_row(docs.items(), spec)
+
     def test_a_continuous_chapter_ends_each_verse_at_the_next_named_start(self):
         chapter = BIBLE + "psalms/148"
         root = etree.fromstring(

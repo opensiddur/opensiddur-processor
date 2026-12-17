@@ -356,9 +356,9 @@ def factor_whole_work(documents, specification):
     return sorted(changed.items()), {"work": work, "witnesses": receipts}
 
 
-def _check_retired_references(originals, changed, retired):
+def _check_retired_references(originals, changed, retired, *, released=()):
     """Check both definitions and incoming references, including publications."""
-    if not retired:
+    if not retired and not released:
         return
     prefix = "urn:x-opensiddur:text:siddur:"
     for path, root in (originals | changed).items():
@@ -374,12 +374,16 @@ def _check_retired_references(originals, changed, retired):
                     # against every attribute in a full project corpus.
                     if not token.startswith(prefix):
                         continue
-                    if token in retired or any(
-                        token[: boundary.start()] in retired
-                        for boundary in re.finditer(r"[/@#]", token)
+                    if (
+                        re.split(r"[@#]", token, maxsplit=1)[0] in released
+                        or token in retired
+                        or any(
+                            token[: boundary.start()] in retired
+                            for boundary in re.finditer(r"[/@#]", token)
+                        )
                     ):
                         raise ValueError(
-                            "Unreviewed incoming retired reference: " + str(path)
+                            f"Unreviewed incoming retired reference: {path}: {token}"
                         )
 
 
@@ -825,6 +829,13 @@ def _name_reviewed_source_markers(selected, work, records, retired):
         marker = markers[0]
         bound.add(marker)
         retired.add(old)
+        if binding.get("keep_boundary"):
+            if target is not None:
+                raise ValueError(
+                    "A retained anonymous boundary cannot also name a part"
+                )
+            del marker.attrib["corresp"]
+            continue
         if target is None:
             if marker.get("unit") != "prayer-part":
                 raise ValueError("Only an internal part marker may be removed")
@@ -845,6 +856,94 @@ def _name_reviewed_source_markers(selected, work, records, retired):
         raise ValueError("Naming reviewed source markers changes the composition")
 
 
+def _place_reviewed_stanzas(source, selected, work, groups, marker_names):
+    """Place independently reviewed stanza edges across the original source blocks."""
+    selectors = SourceSelectors(source)
+    original = list(_xml_events(selected))
+    positions = {(kind, node): i for i, (kind, node, _) in enumerate(original)}
+    named_parts = {binding["source"]: binding["target"] for binding in marker_names}
+
+    def edge(binding):
+        if len(binding) != 1:
+            raise ValueError("Reviewed stanza edge requires one source boundary")
+        side, detail = next(iter(binding.items()))
+        anchor = selectors.select(detail)
+        if (
+            side not in {"before", "after"}
+            or selected not in anchor.iterancestors()
+            or anchor.tag not in BLOCKS | {T + "milestone"}
+            or dict(anchor.attrib) != detail["attributes"]
+        ):
+            raise ValueError("Reviewed stanza edge differs from its source boundary")
+        return (
+            side,
+            anchor,
+            positions[("open" if side == "before" else "close", anchor)],
+        )
+
+    def insert(where, nodes):
+        side, anchor, _ = where
+        parent = anchor.getparent()
+        at = parent.index(anchor) + (side == "after")
+        parent[at:at] = nodes
+
+    placed, seen, previous_end = [], set(), -1
+    for group in groups:
+        identity = group["target"]
+        _identity(identity)
+        first, last = edge(group["start"]), edge(group["end"])
+        if (
+            not identity.startswith(work + "/")
+            or identity in seen
+            or selected.xpath(".//*[@corresp=$id]", id=identity)
+            or not previous_end <= first[2] < last[2]
+            or not group["canonical_words"]
+        ):
+            raise ValueError(
+                "Reviewed stanza is empty, out of order, or already defined"
+            )
+        previous_end = last[2]
+        seen.add(identity)
+        part_end = first[2]
+        for binding in group["children"]:
+            opened = edge({"before": binding["start"]})
+            closed = edge(binding["end"])
+            target = binding["target"]
+            if (
+                opened[2] != part_end
+                or not opened[2] < closed[2] <= last[2]
+                or not target.startswith(identity + "/")
+                or named_parts.get(opened[1].get("corresp")) != target
+            ):
+                raise ValueError(
+                    "Reviewed stanza children do not partition the selected span"
+                )
+            part_end = closed[2]
+        if group["children"] and part_end != last[2]:
+            raise ValueError("Reviewed stanza closes beyond its last child")
+        closers = [etree.Element(T + "milestone", unit="stanza")]
+        if group["children"]:
+            closers.insert(0, etree.Element(T + "milestone", unit="prayer-part"))
+        placed.append(
+            (
+                first,
+                last,
+                etree.Element(T + "milestone", unit="stanza", corresp=identity),
+                closers,
+            )
+        )
+    if not placed:
+        raise ValueError("Reviewed stanza contract is empty")
+    for _, last, _, closers in placed:
+        insert(last, closers)
+    for first, _, marker, _ in placed:
+        insert(first, [marker])
+    if _composition_signature(list(_xml_events(selected))) != _composition_signature(
+        original
+    ):
+        raise ValueError("Authoring reviewed stanza edges changes the composition")
+
+
 def _local_note_offset(events, target):
     for index, (kind, node, _) in enumerate(events):
         if kind == "open" and node is target:
@@ -852,14 +951,15 @@ def _local_note_offset(events, target):
     raise ValueError("Local note lies outside its selected source scope")
 
 
-def _review_container_local_notes(source, caller, caller_selectors, block, unit):
+def _review_container_local_notes(
+    source, caller, caller_selectors, block, unit, canonical
+):
     """Bind printed interior captions and suffix cues without making new text parts."""
     bindings = unit.get("local_notes", ())
     if not bindings:
         return []
     xml_id = "{http://www.w3.org/XML/1998/namespace}id"
     events = list(_xml_events(block))
-    canonical = _mapped_events(source, unit["target"])
     length = len(_composition_signature(events)[0])
     source_selectors = SourceSelectors(source)
     reported, prepared = set(), []
@@ -918,6 +1018,55 @@ def _review_container_local_notes(source, caller, caller_selectors, block, unit)
     return prepared
 
 
+def _review_documentary_frames(source, selected, caller, bindings, context):
+    """Prove that the words outside a work are retained in the service."""
+    source_selectors, caller_selectors = (
+        SourceSelectors(source),
+        SourceSelectors(caller),
+    )
+    provider_blocks, service_rows = [], []
+    for binding in bindings:
+        provider = source_selectors.select({"xpath": binding["provider_block"]})
+        row = caller_selectors.select({"xpath": binding["service_row"]})
+        holder = caller_selectors.select({"xpath": binding["service_block"]})
+        if (
+            provider.tag not in BLOCKS
+            or holder.tag not in BLOCKS
+            or selected in provider.iterancestors()
+            or provider in provider_blocks
+            or row in service_rows
+            or row not in holder.iterancestors()
+            or row.get("corresp") != binding["row"]
+        ):
+            raise ValueError("Documentary frame is not outside its composition")
+        original = _composition_signature(list(_xml_events(provider)))
+        retained = _composition_signature(list(_xml_events(holder)))
+        if original != retained or original[0] != binding["words"]:
+            raise ValueError(
+                "Documentary frame differs from the retained service words"
+            )
+        provider_blocks.append(provider)
+        service_rows.append(row)
+    scopes = {selected, *provider_blocks}
+    covered = {node for scope in scopes for node in scope.iter()}
+    body = source.find("./" + T + "text/" + T + "body")
+    envelopes = {T + tag for tag in ("body", "div", "lg", "milestone", "pb")}
+    for kind, node, field in _xml_events(body):
+        if node in covered and (kind != "tail" or node not in scopes):
+            continue
+        if kind == "open":
+            scope = node.get("corresp", "")
+            if (
+                node.tag not in envelopes
+                or set(node.attrib) - {"corresp", "facs", "ed", "n", "unit"}
+                or (scope and scope != context and not scope.startswith(context + "/"))
+            ):
+                raise ValueError("Source has unowned markup outside its composition")
+        elif kind in {"text", "tail"} and field.strip():
+            raise ValueError("Source has unbound material outside its composition")
+    return service_rows
+
+
 def factor_complete_container(documents, specification):
     """Keep one rich canonical work and replace complete documentary units.
 
@@ -934,7 +1083,7 @@ def factor_complete_container(documents, specification):
     providers, callers = specification["providers"], specification["callers"]
     if not providers or set(providers) != set(callers):
         raise ValueError("Complete-container languages need their actual callers")
-    changed, retired, receipts = {}, set(), []
+    changed, retired, released, receipts = {}, set(), set(), []
     for language, binding in providers.items():
         destination = _path(binding["path"])
         path, caller_path = (
@@ -982,6 +1131,12 @@ def factor_complete_container(documents, specification):
         if pairs and not existing:
             raise ValueError("Variant reuse requires an existing composition provider")
         units = callers[language]["units"]
+        frames = callers[language].get("retained_frames", ())
+        exact_blocks = [unit.get("provider_block") for unit in units]
+        if any(exact_blocks) and not existing:
+            raise ValueError("Exact documentary blocks require an existing provider")
+        if frames and (retain_occurrence or not all(exact_blocks)):
+            raise ValueError("A framed work requires exact documentary blocks")
         xml_id = "{http://www.w3.org/XML/1998/namespace}id"
         guard_pairs = {}
         source_guards, caller_guards = [], []
@@ -1038,6 +1193,11 @@ def factor_complete_container(documents, specification):
         body = source.find("./" + T + "text/" + T + "body")
         selected = SourceSelectors(source).select({"xpath": binding["container_xpath"]})
         context = binding["structural_root"]
+        retained_rows = (
+            _review_documentary_frames(source, selected, caller, frames, context)
+            if frames
+            else []
+        )
         if (
             body is None
             or len(body) != 1
@@ -1058,27 +1218,42 @@ def factor_complete_container(documents, specification):
             or (body[0].get("facs") and body[0].get("facs") != selected.get("facs"))
         ):
             raise ValueError("Complete-container source is not the complete bound work")
-        if existing and any(
-            node is not selected
-            and selected not in node.iterancestors()
-            and (
-                node.tag not in {T + "body", T + "div", T + "lg", T + "pb"}
-                or (node.text or "").strip()
-                or (node.tail or "").strip()
-                or (node is not body[0] and node.get("corresp"))
+        if (
+            existing
+            and not frames
+            and any(
+                node is not selected
+                and selected not in node.iterancestors()
+                and (
+                    node.tag not in {T + "body", T + "div", T + "lg", T + "pb"}
+                    or (node.text or "").strip()
+                    or (node.tail or "").strip()
+                    or (node is not body[0] and node.get("corresp"))
+                )
+                for node in body.iter()
             )
-            for node in body.iter()
         ):
             raise ValueError(
                 "Existing provider contains unbound material outside the work"
             )
         reviewed_names = binding.get("reviewed_marker_names")
+        reviewed_stanzas = binding.get("reviewed_stanzas")
         if reviewed_names is not None:
             if not existing or "authored_groups" in binding:
                 raise ValueError(
                     "Reviewed source names require one existing composition"
                 )
+            if reviewed_stanzas is not None:
+                _place_reviewed_stanzas(
+                    source, selected, work, reviewed_stanzas, reviewed_names
+                )
             _name_reviewed_source_markers(selected, work, reviewed_names, retired)
+            for stanza in reviewed_stanzas or ():
+                events = _mapped_events(source, stanza["target"])
+                if _composition_signature(events)[0] != stanza["canonical_words"]:
+                    raise ValueError("Review-bound stanza selects different words")
+        elif reviewed_stanzas is not None:
+            raise ValueError("Reviewed stanzas require explicit source-marker bindings")
         groups = binding.get("authored_groups")
         if groups is not None:
             if not existing:
@@ -1135,14 +1310,38 @@ def factor_complete_container(documents, specification):
             for position, (kind, node, value) in enumerate(whole_events)
             if kind in {"text", "tail"} and value.strip()
         }
-        signatures, assigned_fields = [], []
+        signatures, event_ranges, assigned_fields = [], [], []
+        blocks_to_identify = []
         for unit in units:
-            _identity(unit["target"])
-            if unit["target"] != work and not unit["target"].startswith(work + "/"):
-                raise ValueError(
-                    "Documentary unit is outside its canonical composition"
-                )
-            events = _mapped_events(source, unit["target"])
+            if unit.get("provider_block"):
+                node = SourceSelectors(source).select({"xpath": unit["provider_block"]})
+                fragment = unit["fragment"]
+                if (
+                    node.tag not in BLOCKS
+                    or selected not in node.iterancestors()
+                    or not COMPONENT_RE.fullmatch(fragment)
+                    or node.get(xml_id) is not None
+                    or any(
+                        r.xpath(".//*[@xml:id=$id]", namespaces=NS, id=fragment)
+                        for r in (source, caller)
+                    )
+                    or any(
+                        n is node or key == fragment for n, key in blocks_to_identify
+                    )
+                    or unit.get("target") != work
+                ):
+                    raise ValueError(
+                        "Documentary block is not an exact part of its provider"
+                    )
+                blocks_to_identify.append((node, fragment))
+                events = list(_xml_events(node))
+            else:
+                _identity(unit["target"])
+                if unit["target"] != work and not unit["target"].startswith(work + "/"):
+                    raise ValueError(
+                        "Documentary unit is outside its canonical composition"
+                    )
+                events = _mapped_events(source, unit["target"])
             for kind, node, value in events:
                 if kind in {"text", "tail"} and value.strip():
                     if (kind, node) not in fields:
@@ -1151,6 +1350,9 @@ def factor_complete_container(documents, specification):
                         )
                     assigned_fields.append(fields[kind, node])
             signatures.append(_composition_signature(events))
+            event_ranges.append(events)
+        for node, fragment in blocks_to_identify:
+            node.set(xml_id, fragment)
         whole_signature = _composition_signature(whole_events)
         if (
             not signatures
@@ -1187,7 +1389,9 @@ def factor_complete_container(documents, specification):
             raise ValueError(
                 "Composition callers must be in their bound root and in order"
             )
-        for unit, signature, block in zip(units, signatures, blocks, strict=True):
+        for unit, signature, block, events in zip(
+            units, signatures, blocks, event_ranges, strict=True
+        ):
             if unit.get("layout") == "source":
                 payload = []
                 for child in block:
@@ -1272,7 +1476,7 @@ def factor_complete_container(documents, specification):
                     "Documentary unit differs in words, markup, language or page provenance"
                 )
             local_notes = _review_container_local_notes(
-                source, caller, selectors, block, unit
+                source, caller, selectors, block, unit, events
             )
             prefix = []
             for child in block:
@@ -1308,7 +1512,11 @@ def factor_complete_container(documents, specification):
                 JT + "transclude",
                 type="external",
                 layout="caller",
-                target=unit["target"] + "@" + path.parent.name,
+                target=(
+                    f"/{destination.parent.name}/{destination.stem}#{unit['fragment']}"
+                    if unit.get("provider_block")
+                    else unit["target"] + "@" + path.parent.name
+                ),
             )
             attached = None
             for note, page, anchor in local_notes:
@@ -1329,17 +1537,27 @@ def factor_complete_container(documents, specification):
                     attached = etree.SubElement(call, T + "standOff", type="notes")
                 attached.append(note)
         caller_body = caller.find("./" + T + "text/" + T + "body")
+        frame_nodes = {node for row in retained_rows for node in row.iter()}
         if any(
             (start.getparent() is not None and caller in start.iterancestors())
             for start, _ in caller_guards
         ):
             raise ValueError("Wordless occurrence retains a copied intrinsic condition")
-        remaining = _composition_signature(list(_xml_events(caller_body)))
+        remaining = _composition_signature(
+            [
+                item
+                for item in _xml_events(caller_body)
+                if item[1] not in frame_nodes
+                or (item[0] == "tail" and item[1] in retained_rows)
+            ]
+        )
         if any(remaining[:4]):
             raise ValueError(
                 "Complete-container occurrence retains unowned words or semantic spans"
             )
         for node in caller_body.iter():
+            if node in frame_nodes:
+                continue
             if any(
                 value.startswith(
                     (
@@ -1388,7 +1606,20 @@ def factor_complete_container(documents, specification):
                     raise ValueError(
                         "Canonical composition unit has a competing provider"
                     )
-        if existing:
+        if frames:
+            for node in body.iter(T + "milestone"):
+                value = node.get("corresp", "")
+                if value.startswith(context + "/"):
+                    retired.add(value)
+            selected.getparent().remove(selected)
+            selected.tail = None
+            outer_source = body[0]
+            outer_source.clear(keep_tail=True)
+            outer_source.append(selected)
+            # The old root no longer publishes prayer words. Its independently
+            # defined service alignment descendants still belong to the service.
+            released.add(context)
+        elif existing:
             if not retain_occurrence:
                 del body[0].attrib["corresp"]
                 retired.add(context)
@@ -1442,7 +1673,7 @@ def factor_complete_container(documents, specification):
                 "units": len(units),
             }
         )
-    _check_retired_references(originals, changed, retired)
+    _check_retired_references(originals, changed, retired, released=released)
     return sorted(changed.items()), {"work": work, "witnesses": receipts}
 
 
