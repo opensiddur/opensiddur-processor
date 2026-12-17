@@ -32,7 +32,7 @@ from lxml.etree import ElementBase
 
 from opensiddur.common.constants import PROJECT_DIRECTORY
 from opensiddur.common.urn_registry import wording_defaults
-from opensiddur.exporter import caller_layout, local_instructions
+from opensiddur.exporter import flow, local_instructions
 from opensiddur.exporter.annotation_placement import (
     place_structural_annotations_in_tree,
 )
@@ -493,7 +493,7 @@ class CompilerProcessor:
         processing_element: ElementBase,
     ):
         """Compile a transcluded range into ``processing_element``; return the processor."""
-        if transclusion_type == "external":
+        if transclusion_type in ("external", "flow"):
             from opensiddur.exporter.external_compiler import ExternalCompilerProcessor
 
             processor = ExternalCompilerProcessor(
@@ -505,7 +505,7 @@ class CompilerProcessor:
                 linear_data=self.linear_data,
                 reference_database=self._refdb,
             )
-            projected = caller_layout.requested(processing_element)
+            projected = transclusion_type == "flow"
             # An authored row takes its range as one rich inline projection.
             # Its provider must not suspend the row or open a nested parallel.
             if (
@@ -554,9 +554,7 @@ class CompilerProcessor:
                 include_tail_after_end=transclude_range.end.end_includes_tail,
                 linear_data=self.linear_data,
                 reference_database=self._refdb,
-                strict_end=caller_layout.exact_block_pointer(
-                    processing_element.get("target")
-                )
+                strict_end=flow.exact_block_pointer(processing_element.get("target"))
                 is not None,
             )
             processed = processor.process()
@@ -568,7 +566,7 @@ class CompilerProcessor:
     def _transclude(
         self,
         element: ElementBase,
-        type_override: Literal["external", "inline"] | None = None,
+        type_override: Literal["external", "flow", "inline"] | None = None,
     ) -> ElementBase | None:
         if element.tag != f"{{{JLPTEI_NAMESPACE}}}transclude":
             return None
@@ -578,7 +576,7 @@ class CompilerProcessor:
     def _transclude_element(
         self,
         element: ElementBase,
-        type_override: Literal["external", "inline"] | None = None,
+        type_override: Literal["external", "flow", "inline"] | None = None,
     ) -> ElementBase | None:
         """
         Transclude a new root tree from the given transclusion element
@@ -589,10 +587,8 @@ class CompilerProcessor:
             target_end = element.get("targetEnd")
             # Default transclusion type is external (schema default)
             transclusion_type = type_override or transclusion_type_of(element)
-            caller_layout.validate_call(element)
-            projected = transclusion_type == "external" and caller_layout.requested(
-                element
-            )
+            flow.validate_call(element)
+            projected = transclusion_type == "flow"
 
             processing_element = etree.Element(
                 f"{{{PROCESSING_NAMESPACE}}}transclude", nsmap=self.ns_map
@@ -602,14 +598,12 @@ class CompilerProcessor:
             if target_end:
                 processing_element.set("targetEnd", target_end)
             processing_element.set("type", transclusion_type)
-            if projected:
-                processing_element.set(caller_layout.LAYOUT, "caller")
 
             try:
                 transclude_range = self._get_start_and_end_from_ranges(
                     target,
                     target_end,
-                    allow_coarsening=not caller_layout.requested(element),
+                    allow_coarsening=not flow.requested(element),
                 )
             except UnresolvedTarget as error:
                 if not self._settle_unavailable_scope(error):
@@ -622,7 +616,6 @@ class CompilerProcessor:
             # Parallel trigger: delegate to subclass if parallel projects are configured
             if (
                 transclusion_type == "external"
-                and not projected
                 and self.linear_data.parallel_projects
                 and not self._in_parallel_compilation
                 and hasattr(self, "_transclude_parallel")
@@ -671,7 +664,7 @@ class CompilerProcessor:
 
             self._annotate_transclusion(element, processing_element)
             if projected:
-                caller_layout.project(processing_element)
+                flow.project(processing_element)
             return processing_element
 
     def _annotate_transclusion(self, source, compiled):
@@ -1059,19 +1052,17 @@ class CompilerProcessor:
         The one resolver of transclusion targets, for the primary text and for each parallel
         column alike (``project_priority`` is then the column's project).
         """
-        pointer = caller_layout.exact_block_pointer(target)
+        pointer = flow.exact_block_pointer(target)
         if pointer is not None and not allow_coarsening:
             if target_end is not None or pointer.project != self.project:
                 raise ValueError(
-                    "Caller-layout block must be one exact part of its own project"
+                    "A flow block must be one exact part of its own project"
                 )
             file_name = pointer.file_stem + ".xml"
             try:
                 tree = self.linear_data.xml_cache.parse_xml(pointer.project, file_name)
             except FileNotFoundError as error:
-                raise ValueError(
-                    f"Caller-layout source file is missing: {target}"
-                ) from error
+                raise ValueError(f"Flow source file is missing: {target}") from error
             nodes = tree.xpath("//*[@xml:id=$id]", id=pointer.fragment)
             ancestors = (
                 {node.tag for node in nodes[0].iterancestors()}
@@ -1080,14 +1071,14 @@ class CompilerProcessor:
             )
             if (
                 len(nodes) != 1
-                or nodes[0].tag not in caller_layout.CALLER_BLOCKS
+                or nodes[0].tag not in flow.CALLER_BLOCKS
                 or f"{{{TEI_NS}}}body" not in ancestors
                 or any(
                     f"{{{TEI_NS}}}{name}" in ancestors for name in ("note", "standOff")
                 )
             ):
                 raise ValueError(
-                    "Caller-layout fragment must name one exact p, l or ab in the source body"
+                    "A flow fragment must name one exact p, l or ab in the source body"
                 )
             endpoint = ResolvedUrn(
                 project=pointer.project,

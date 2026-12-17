@@ -660,8 +660,8 @@ class ScriptureFactoringTests(unittest.TestCase):
         result = {str(path): xml for path, xml in outputs}
         call = result["edition-he/rows.xml"].xpath("//j:transclude", namespaces=NS)
         self.assertEqual(
-            [(c.get("target"), c.get("layout")) for c in call],
-            [(chapter + "@edition-he", "caller")],
+            [(c.get("target"), c.get("type")) for c in call],
+            [(chapter + "@edition-he", "flow")],
         )
         self.assertEqual(
             result["edition-he/jonah.xml"].xpath(

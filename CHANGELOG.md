@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Flow transclusion.** `j:transclude type="flow"` is a third transclusion type, beside
+  `external` and `inline`: it keeps the included text's markup (divine names, quotations,
+  choices, notes, page breaks, anchors) but not its paragraphs and lines, so the text flows
+  into the `p`, `ab` or `l` that holds the call. It replaces `layout="caller"` on an external
+  call, which is gone; the Yom Kippur daytime volume uses the new type.
 - **Yom Kippur daytime passages have text identities.** Each passage the Heidenheim–Marmorstein
   daytime volume prints is now a `prayer:` or `poem:` text (`text_identities.tsv`), and the
   documentary service rows transclude a `row` range of it instead of reprinting its words. The
@@ -256,6 +261,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prefixed with its stem). Day two's own appendix Modim and Yehi ratzon are in-place printings of
   the Kohanim appendix section, as on day one, and the modules stage finds printing homes as day
   one's build does.
+- **The Hodaah is one text on both days (#451).** Every Heidenheim–Marmorstein printing of
+  Modim, Ve-al kullam, U-khetov and Ve-khol ha-chayyim (the evening, eve Minchah, Shacharit,
+  Musaf, both repetitions and the Kohanim appendix, on both days, in both languages) is placed
+  as a printing of `prayer:amidah/hodaah`; each printing's pointing and spelling is a wording
+  (`.../first_day_<printing>_printing`, `.../second_day_<printing>_printing`), the evening's the
+  default. Modim has two parts, `modim/opening` and `modim/veal_nissekha`, so that a page turn
+  inside it can carry its own wording. 25 `siddur:` files are gone, and the two typo
+  corrections in Modim are corrections of one printing's wording. Day two's Musaf
+  Yehi ratzon wrapper is placed in place too. An in-place host whose place's instructions stand
+  between its texts (`canonical_home.instructions_in_context`) transcludes each part of its
+  home rather than the whole; a printing correction may target an overlay for one fragment of a
+  text printed across a page turn; the expanded book may place a printing inside a coarser
+  section that holds the one it names. A printing's page break in a shared home is named by a
+  wording no other printing of the text sets (printings with no page of their own count too):
+  the wording of a later text in the home when the first is shared, or two wordings together
+  (nested options); breaks named by different texts' wordings are separate choices. Day one's
+  Shacharit repetition prints its Hodaah in a section of its own
+  (`siddur:rosh_hashanah/shacharit/repetition/hodaah`). Scan links: page breaks moved before
+  the same reading of a choice keep their order.
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where

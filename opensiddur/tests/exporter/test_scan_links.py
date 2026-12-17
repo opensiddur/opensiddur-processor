@@ -505,6 +505,13 @@ class TestMovingUpToTheWords(unittest.TestCase):
             ["2"], _marked("<tei:p>" + _pb("1") + _pb("2") + "words</tei:p>")
         )
 
+    def test_a_printing_s_break_after_one_of_every_printing_is_the_later_page(self):
+        # A page left before a shared text, whose own printing's break follows.
+        self.assertEqual(
+            ["2"],
+            _marked("<tei:p>" + _pb("1") + _pb("2", "1949 chol/x") + "words</tei:p>"),
+        )
+
     def test_two_breaks_linking_one_scan_page_link_it_once(self):
         # A unit's own break, and the break of the shared text it opens with.
         root = _tree(
@@ -629,6 +636,24 @@ class TestStayingInItsOwnText(unittest.TestCase):
         self.assertEqual(f"{TEI}p", pb.getparent().tag)
         self.assertEqual(f"{TEI}ref", pb.getnext().tag)
 
+    def test_breaks_moved_before_the_same_reading_keep_their_order(self):
+        # Two pages of one printing in a reading of a choice, the first opening it and
+        # the second turning after its first word: both move before the choice.
+        root = _tree(
+            "<tei:p><tei:choice><j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>"
+            + _pb("65", "1965 x/y")
+            + "</j:option></tei:choice><tei:choice><j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>first "
+            "<tei:choice><j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>"
+            + _pb("66", "1965 x/y")
+            + "</j:option></tei:choice>second</j:option></tei:choice></tei:p>"
+        )
+        mark_scan_links(root)
+        self.assertEqual(["65", "66"], [pb.get("n") for pb in root.iter(f"{TEI}pb")])
+        self.assertEqual(["66"], _linked(root))
+        self.assertFalse(
+            any("moved" in name for pb in root.iter(f"{TEI}pb") for name in pb.attrib)
+        )
+
     def test_a_break_does_not_move_inside_a_highlight(self):
         root = _tree(
             _pb("1") + '<tei:p><tei:hi rend="sup">raised</tei:hi> words</tei:p>'
@@ -636,9 +661,11 @@ class TestStayingInItsOwnText(unittest.TestCase):
         mark_scan_links(root)
         self.assertEqual(f"{TEI}p", root.find(f".//{TEI}pb").getparent().tag)
 
-    def test_a_break_inside_caller_layout_stays_before_the_first_new_page_word(self):
+    def test_a_break_inside_a_flow_transclusion_stays_before_the_first_new_page_word(
+        self,
+    ):
         root = _tree(
-            '<tei:p><p:transclude target="urn:text" p:layout="caller">'
+            '<tei:p><p:transclude target="urn:text" type="flow">'
             "<tei:seg><tei:seg>"
             + _pb("1")
             + "<tei:seg>Prior page words. </tei:seg>"
@@ -657,9 +684,9 @@ class TestStayingInItsOwnText(unittest.TestCase):
         self.assertEqual("Prior page words. ", page_two.getprevious().text)
         self.assertEqual("New page begins. ", "".join(page_two.getnext().itertext()))
 
-    def test_caller_layout_does_not_put_a_scan_link_inside_a_reference(self):
+    def test_flow_transclusion_does_not_put_a_scan_link_inside_a_reference(self):
         root = _tree(
-            '<tei:p><p:transclude target="urn:text" p:layout="caller">'
+            '<tei:p><p:transclude target="urn:text" type="flow">'
             "<tei:seg>"
             + _pb("1")
             + '<tei:ref target="https://x.example"><tei:seg>Linked words</tei:seg>'

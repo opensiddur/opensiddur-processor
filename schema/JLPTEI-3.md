@@ -1071,26 +1071,29 @@ before that condition; it does not acquire a condition belonging to the source.
 If the selected call has no words, its apparatus remains at the empty occurrence;
 it is never moved onto another column's words or onto a later call.
 
-Two types of inclusions are supported. The intended type is indicated by the `type` attribute on the `j:transclude` element:
+Three types of inclusions are supported. The intended type is indicated by the `type` attribute on the `j:transclude` element:
 * `external` (the default, when `type` is absent): The text and its XML hierarchy are to be included in place.
+* `flow`: The text and its markup are included in place, but the included text's paragraph, line and
+  line-group boundaries are not: it flows into the paragraph, anonymous block or line that contains the call.
+  See below for where a flow call may stand.
 * `inline`: The text is to be included in place. Any XML hierarchy (including paragraphs, line groups, etc)
   within the included text are excluded. Where the included text gives two readings of a word in a `tei:choice`,
   only one is included: the `j:read` (qere), or the `j:option` selected by a decided
   `opensiddur:variant` setting. When no wording is decided, the first remaining option
   is the inline fallback. A known false option is excluded before choosing that fallback.
 
-An external call may use `layout="caller"` when a documentary paragraph or
+Use `type="flow"` when a documentary paragraph or
 line already supplies the layout for the text being included. Put the
 call directly in a wordless `tei:p`, `tei:ab` or `tei:l`, with any printed
-opening directions and source markers. The external range retains its Names,
+opening directions and source markers. The flowed range retains its Names,
 choices, genuine quotation markup, apparatus, page markers and provenance;
 its source paragraphs and lines do not add breaks inside the authored row.
-The same provider keeps its own layout in every ordinary external call.
+The same provider keeps its own layout in every external call.
 
 ```xml
 <tei:l>
   <tei:note type="description">Reader and congregation:</tei:note>
-  <j:transclude layout="caller"
+  <j:transclude type="flow"
                 target="urn:x-opensiddur:text:poem:example/stanza_01@edition-he"/>
 </tei:l>
 ```
@@ -1103,7 +1106,7 @@ unit or give two explicit endpoints with `target` and `targetEnd`: verses in
 one Bible chapter, or disjoint parts of one poem. For a poem, qualify both
 endpoints with the same edition. Resolve the parts in source order; never
 assign a canonical identity just to bound a row. The first part of a range does not
-identify the entire row for alignment. A caller-layout call cannot widen an
+identify the entire row for alignment. A flow call cannot widen an
 unavailable scope, start another parallel block inside the authored line,
 or flatten headings, tables, lists or figures.
 

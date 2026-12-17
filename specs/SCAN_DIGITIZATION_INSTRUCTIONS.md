@@ -218,13 +218,13 @@ witnesses they describe.
   parallel layout alone will not detect compressed verse rows in a Hebrew-only
   PDF. The text providers retain their own shared canonical part boundaries.
 - For one exact canonical unit that already has a documentary paragraph or
-  line, use an external `j:transclude` with `layout="caller"` inside that block.
+  line, use a `j:transclude` with `type="flow"` inside that block.
   This retains inline semantics, notes and page markers without importing a
-  second set of line breaks. An ordinary external call still uses the source's
+  second set of line breaks. An external call still uses the source's
   layout. Check that captions remain on their correct side of a parallel row,
   that other editions can align by the same canonical unit, and that differences
   in stanza order or repetition do not rearrange either edition.
-- A printed selection of consecutive Bible verses may use one caller-layout
+- A printed selection of consecutive Bible verses may use one flow
   call with explicit same-chapter `target` and `targetEnd` verse identities.
   Do not register a partial selection as the complete chapter or use the first
   verse as an alignment key for the whole selection. In a Hebrew-only
@@ -1354,7 +1354,7 @@ Do not repair reflow with page-specific breaks or by changing source words.
   words; do not discard it as formatting when comparing a canonical provider
   with its documentary occurrence. Reject unmatched words before publishing.
 - When a documentary row prints the exact words of one block in its own
-  edition, it can use a caller-layout pointer to that block's XML ID. Keep the
+  edition, it can use a flow pointer to that block's XML ID. Keep the
   row's existing alignment correspondence and give the block a canonical URN
   only when the block is itself a shared text unit. Keep invocation, coda and
   speaker directions at their reviewed service positions. Check the context

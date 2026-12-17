@@ -202,6 +202,101 @@ class TestPlacePrintingBreaks(unittest.TestCase):
         placed = root.find(".//tei:p/tei:choice", NS)
         self.assertEqual(placed.find("j:option", NS).get("corresp"), MORNING)
 
+    def two_part_home(self):
+        a = [f"urn:x-opensiddur:condition:prayer:invented/a/{n}" for n in "123"]
+        b = [f"urn:x-opensiddur:condition:prayer:invented/b/{n}" for n in "123"]
+
+        def choice(names, words):
+            return (
+                "<choice>"
+                + "".join(
+                    f'<j:option corresp="{n}">{words}{"׳" * i}</j:option>'
+                    for i, n in enumerate(names)
+                )
+                + "</choice>"
+            )
+
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body><div>'
+            f'<p><milestone unit="part" corresp="{URN}"/>'
+            f"{choice(a, 'אב')} {choice(b, 'גד')}</p>"
+            "</div></body></text></TEI>"
+        )
+        return root, a, b
+
+    @staticmethod
+    def placed(choice):
+        return [
+            (
+                o.get("corresp"),
+                [b.get("n") for b in o.iter(f"{{{TEI}}}pb")],
+                [c.get("corresp") for c in o.iter(f"{{{J}}}option") if c is not o],
+            )
+            for o in choice.findall("j:option", NS)
+        ]
+
+    def test_a_printing_sharing_each_wording_is_named_by_two_together(self):
+        # Its first words are another printing's, its last a third's: its break is
+        # set only where both of its wordings are.
+        root, a, b = self.two_part_home()
+        place_printing_breaks(
+            [root],
+            [
+                ("repetition", [(page(76), URN)], "day/shacharit", {a[1], b[1]}),
+                ("musaf", [], None, {a[1], b[0]}),
+                ("shacharit", [], None, {a[0], b[1]}),
+            ],
+        )
+        placed = root.find(".//tei:p/tei:choice", NS)
+        self.assertEqual(
+            self.placed(placed),
+            [(a[1], ["76"], [b[1], b[0], b[2]]), (a[0], [], []), (a[2], [], [])],
+        )
+
+    def test_a_printing_opening_in_shared_words_is_named_by_a_later_texts(self):
+        # Its first text is worded as another printing's; its second, its own.
+        a = [f"urn:x-opensiddur:condition:prayer:invented/a/{n}" for n in "12"]
+        b = [f"urn:x-opensiddur:condition:prayer:invented/b/{n}" for n in "12"]
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body><div><p>'
+            f'<milestone unit="part" corresp="{URN}/a"/>'
+            f'<choice><j:option corresp="{a[0]}">אב</j:option>'
+            f'<j:option corresp="{a[1]}">אב׳</j:option></choice> '
+            f'<milestone unit="part" corresp="{URN}/b"/>'
+            f'<choice><j:option corresp="{b[0]}">גד</j:option>'
+            f'<j:option corresp="{b[1]}">גד׳</j:option></choice>'
+            "</p></div></body></text></TEI>"
+        )
+        place_printing_breaks(
+            [root],
+            [
+                ("night", [(page(8), URN + "/a")], "day/maariv", {a[0], b[0]}),
+                ("morning", [], None, {a[0], b[1]}),
+            ],
+        )
+        placed = root.find(".//tei:p/tei:choice", NS)
+        self.assertEqual(
+            [o.get("corresp") for o in placed.findall("j:option", NS)], [b[0], b[1]]
+        )
+        self.assertEqual(placed.find("j:option/tei:pb", NS).get("n"), "8")
+
+    def test_breaks_named_by_wordings_of_different_texts_are_separate_choices(self):
+        # A book sets one option of each text's choice; one choice holding both
+        # would set two.
+        root, a, b = self.two_part_home()
+        place_printing_breaks(
+            [root],
+            [
+                ("night", [(page(1), URN)], "day/maariv", {a[1]}),
+                ("appendix", [(page(21), URN)], "day/appendix", {b[2]}),
+            ],
+        )
+        choices = root.findall(".//tei:p/tei:choice", NS)[:2]
+        self.assertEqual(
+            [[o.get("corresp") for o in c.findall("j:option", NS)] for c in choices],
+            [[a[1], a[0], a[2]], [b[2], b[0], b[1]]],
+        )
+
     def test_a_turn_in_a_printing_of_its_own_words_is_in_its_option(self):
         root = verses_home()
         pages = printing_turns([(page(2), URN)], host(), "he", "invented")

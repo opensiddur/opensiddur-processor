@@ -119,26 +119,20 @@ class TestRowsAsTransclusions(unittest.TestCase):
             ],
         )
 
-    def test_line_groups_holding_rewritten_rows_become_divisions(self):
-        documents = {
-            "poem_a.xml": provider("he"),
-            "poem_a_service_rows.xml": document(
-                f'<tei:div corresp="{ROWS}"><tei:lg><tei:lg>'
-                f'<tei:lg corresp="{ROWS}/row_2"><tei:l>third line</tei:l></tei:lg>'
-                "</tei:lg></tei:lg></tei:div>"
-            ),
-        }
+    def test_line_groups_that_held_rows_become_divisions(self):
+        grouped = document(
+            f'<tei:div corresp="{ROWS}"><tei:lg><tei:lg corresp="{ROWS}/row_1">'
+            "<tei:l>first line</tei:l><tei:l>second line</tei:l></tei:lg><tei:lg>"
+            f'<tei:lg corresp="{ROWS}/row_2"><tei:l>third line</tei:l></tei:lg>'
+            "</tei:lg></tei:lg></tei:div>"
+        )
+        documents = {"poem_a.xml": provider("he"), "poem_a_service_rows.xml": grouped}
         for root in documents.values():
             ti.rename(root, ti.renamer(NAMES))
         _changed, rewritten, _left = ti.rows_as_transclusions(documents, "book-he")
-        self.assertEqual(rewritten, 1)
-        row_rows = documents["poem_a_service_rows.xml"]
-        # A line group cannot hold a division, so the grouping around the row
-        # becomes divisions too; the provider's range brings the lines.
-        self.assertEqual(row_rows.findall(".//tei:lg", NS), [])
-        self.assertEqual(
-            len(row_rows.findall(".//tei:div/tei:div/tei:div/tei:div", NS)), 1
-        )
+        self.assertEqual(rewritten, 2)
+        self.assertIsNone(grouped.find(".//tei:lg", NS))
+        self.assertEqual(len(grouped.findall(".//tei:div", NS)), 5)
 
     def test_a_note_between_the_words_stays_with_the_call(self):
         documents, (_changed, rewritten, left) = self.run_stage(

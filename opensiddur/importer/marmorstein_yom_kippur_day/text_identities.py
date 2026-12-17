@@ -511,20 +511,40 @@ def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
             for node in content:
                 node.tail = None
                 row.append(node)
+            _line_groups_as_divisions(row)
             rewritten += 1
             changed.add(name)
-    for name in sorted(documents):
-        if not name.endswith("_service_rows.xml"):
-            continue
-        # A row that was a line group inside a line group is now a division,
-        # and a line group cannot hold one. The provider's range brings the
-        # lines, so the rows' own line groups are only grouping: divisions,
-        # innermost first so that each outer group sees its rows' new tag.
-        for group in reversed(list(documents[name].iter(T + "lg"))):
-            if group.find(T + "div") is not None:
-                group.tag = T + "div"
-                changed.add(name)
+        if name in changed:
+            _check_divisions(name, root)
     return changed, rewritten, left
+
+
+_BLOCKS = {T + "lg", T + "l", T + "p", T + "ab"}
+
+
+def _line_groups_as_divisions(row):
+    """Make the line groups that held a row (now a division) divisions too.
+
+    A row printed as a stanza of a stanza group was a ``tei:lg``; as a division
+    transcluding its passage's lines it cannot stay inside one. The groups around it
+    only grouped rows, so they become divisions, which is what they now hold.
+    """
+    group = row.getparent()
+    while group is not None and group.tag == T + "lg":
+        if group.find(T + "l") is not None:
+            raise ValueError(f"{row.get('corresp')}: its line group also holds lines")
+        group.tag = T + "div"
+        group = group.getparent()
+
+
+def _check_divisions(name, root):
+    """No line group or other block holds a division."""
+    for division in root.iter(T + "div"):
+        parent = division.getparent()
+        if parent.tag in _BLOCKS:
+            raise ValueError(
+                f"{name}: a division inside a {etree.QName(parent).localname}"
+            )
 
 
 def amend_text_identities(project_directory, names=None):

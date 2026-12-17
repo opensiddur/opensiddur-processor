@@ -253,8 +253,11 @@ class PrintingCorrectionTest(unittest.TestCase):
                 else:
                     part = data["units"][0]["languages"]["en"][0]
                     part["fragments"].append(deepcopy(part["fragments"][0]))
+                # A host part printed across a page turn needs an overlay
+                # per fragment, each naming its fragment.
                 with self.assertRaisesRegex(
-                    ValueError, "whole-fragment|one non-default"
+                    ValueError,
+                    "whole-fragment|one non-default|explicit fragment index",
                 ):
                     bind_corrections(data, items, DAY_ONE)
 

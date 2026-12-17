@@ -804,11 +804,18 @@ def printing_breaks(generated, readings):
         ]
         printings = []
         for unit in readings["units"]:
-            if not unit.get("printing") or not unit["languages"].get(lang):
+            if not unit.get("in_place") or not unit["languages"].get(lang):
                 continue
             pages, nodes = placed_printing(unit, readings, lang)
+            # A printing with no page of its own still sets its words: the others'
+            # breaks are told apart from it.
             printings.append(
-                (unit["stem"], pages, unit["printing"], printed_wording(nodes))
+                (
+                    unit["stem"],
+                    pages or [],
+                    unit.get("printing"),
+                    printed_wording(nodes),
+                )
             )
         place_printing_breaks(homes, printings)
 
