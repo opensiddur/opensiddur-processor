@@ -396,7 +396,9 @@ class _Walk:
             return
         named_project = split_project(target)[1]
         priority = [named_project] if named_project else self.priority
-        if not UrnResolver.prioritize_range(
+        if not caller_layout.exact_block_pointer(
+            target
+        ) and not UrnResolver.prioritize_range(
             self.resolver.resolve_range(target), priority
         ):
             self._record(

@@ -10,6 +10,7 @@ import unicodedata
 
 from .constants import JLPTEI_NAMESPACE, PROCESSING_NAMESPACE, TEI_NS, XML_NS
 from .urn import split_project, split_range
+from .xml_id_ref import parse_file_fragment_ref
 
 T = "{" + TEI_NS + "}"
 J = "{" + JLPTEI_NAMESPACE + "}"
@@ -34,6 +35,12 @@ CANONICAL_TEXT = tuple(
 _BIBLE_VERSE = re.compile(
     r"(urn:x-opensiddur:text:bible:[a-z][a-z0-9_]*/[1-9][0-9]*)/([1-9][0-9]*)"
 )
+_EXACT_BLOCK = re.compile(r"/[a-z][a-z0-9_-]*/[a-z][a-z0-9_]*#[a-zA-Z_][a-zA-Z0-9_.-]*")
+
+
+def exact_block_pointer(target):
+    """Accept only a project-qualified, non-ranged XML id for local projection."""
+    return parse_file_fragment_ref(target) if _EXACT_BLOCK.fullmatch(target) else None
 
 
 def requested(element):
@@ -56,12 +63,13 @@ def _one_chapter_range(target, end):
 
 
 def validate_call(element):
-    """Require a single canonically named call in a wordless authored block."""
+    """Require one canonical or exact local block call inside a wordless caller."""
     if not requested(element):
         return
     parent = element.getparent()
     target = element.get("target", "")
     bare, _ = split_project(target)
+    local = exact_block_pointer(target)
     if (
         parent is None
         or parent.tag not in CALLER_BLOCKS
@@ -70,9 +78,14 @@ def validate_call(element):
             element.get("targetEnd")
             and not _one_chapter_range(target, element.get("targetEnd"))
         )
-        or not target.startswith(CANONICAL_TEXT)
-        or "#" in target
-        or split_range(bare) is not None
+        or (
+            not local
+            and (
+                not target.startswith(CANONICAL_TEXT)
+                or "#" in target
+                or split_range(bare) is not None
+            )
+        )
         or (parent.text or "").strip()
         or any((child.tail or "").strip() for child in parent)
         or any(
@@ -80,7 +93,7 @@ def validate_call(element):
         )
     ):
         raise ValueError(
-            "Caller layout requires one exact external canonical call in a wordless p, ab or l"
+            "Caller layout requires one exact external call in a wordless p, ab or l"
         )
 
 
@@ -108,9 +121,9 @@ def alignment_target(element, open_ancestors=()):
     if len(calls) != 1:
         return None
     validate_call(calls[0])
-    if calls[0].get("targetEnd"):
+    if calls[0].get("targetEnd") or exact_block_pointer(calls[0].get("target")):
         # Its first verse does not name the whole row; retain any genuinely
-        # shared occurrence correspondence, but do not infer verse alignment.
+        # shared occurrence correspondence, but do not infer text alignment.
         return None
     return split_project(calls[0].get("target"))[0]
 

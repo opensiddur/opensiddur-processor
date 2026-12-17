@@ -64,6 +64,68 @@ class TestCallerLayout(unittest.TestCase):
                 f'<tei:note type="citation" target="#call_1"><tei:p>CITE-{project}</tei:p></tei:note>',
             )
 
+    def test_exact_local_source_blocks_use_the_existing_parallel_row_key(self):
+        for project in ("he", "en"):
+            self.write(
+                project,
+                "words.xml",
+                '<tei:lg><tei:l xml:id="local_row">'
+                f'<tei:pb facs="scan-{project}"/><j:divineName>NAME-{project}</j:divineName> words'
+                "</tei:l><tei:l>Outside the bound block.</tei:l></tei:lg>",
+            )
+            self.write(
+                project,
+                "index.xml",
+                f'<tei:div corresp="{ROOT}"><tei:lg corresp="{ROOT}/row_1"><tei:l>'
+                f'<j:transclude layout="caller" target="/{project}/words#local_row"/>'
+                "</tei:l></tei:lg></tei:div>",
+            )
+        root = self.compile(parallel=True)
+        calls = root.xpath(".//p:transclude[@p:layout='caller']", namespaces=NS)
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(root.xpath(".//p:transclude//tei:l", namespaces=NS))
+        self.assertEqual(
+            root.xpath(".//tei:pb/@facs", namespaces=NS), ["scan-he", "scan-en"]
+        )
+        self.assertEqual(
+            sorted(root.xpath(".//j:divineName/text()", namespaces=NS)),
+            ["NAME-en", "NAME-he"],
+        )
+        self.assertNotIn("Outside the bound block.", "".join(root.itertext()))
+        self.assertFalse(root.xpath(".//*[@p:alignment-target]", namespaces=NS))
+        self.write(
+            "he",
+            "index.xml",
+            '<tei:l><j:transclude layout="caller" target="/en/words#local_row"/></tei:l>',
+        )
+        with self.assertRaisesRegex(ValueError, "its own project"):
+            self.compile()
+
+    def test_inline_traversal_of_a_local_block_excludes_text_after_it(self):
+        self.write(
+            "he",
+            "words.xml",
+            '<tei:p xml:id="local_row">BOUND WORDS</tei:p>'
+            "UNBOUND TAIL<tei:p>UNRELATED BLOCK</tei:p>",
+        )
+        self.write(
+            "he",
+            "wrapper.xml",
+            f'<tei:div corresp="{WORK}"><tei:p>'
+            '<j:transclude layout="caller" target="/he/words#local_row"/>'
+            "</tei:p></tei:div>",
+        )
+        self.write(
+            "he",
+            "index.xml",
+            f'<tei:p><j:transclude type="inline" target="{WORK}"/></tei:p>',
+        )
+        root = self.compile()
+        output = " ".join("".join(root.itertext()).split())
+        self.assertIn("BOUND WORDS", output)
+        self.assertNotIn("UNBOUND TAIL", output)
+        self.assertNotIn("UNRELATED BLOCK", output)
+
     def test_projection_keeps_inline_semantics_and_source_cache(self):
         self.fixture()
         output = self.compile()
@@ -232,9 +294,7 @@ class TestCallerLayout(unittest.TestCase):
         ):
             with self.subTest(wrong=wrong):
                 self.write("he", "index.xml", body.replace(f"{chapter}/2@he", wrong))
-                with self.assertRaisesRegex(
-                    ValueError, "one exact external canonical call"
-                ):
+                with self.assertRaisesRegex(ValueError, "one exact external call"):
                     self.compile(parallel=True)
 
     def test_interior_instruction_does_not_hide_source_line_seam(self):

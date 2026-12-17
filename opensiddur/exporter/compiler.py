@@ -87,6 +87,7 @@ from opensiddur.exporter.refdb import (
     local_instruction_scope,
 )
 from opensiddur.exporter.urn import (
+    ResolvedUrn,
     ResolvedUrnRange,
     UrnResolver,
     coarsen,
@@ -545,6 +546,10 @@ class CompilerProcessor:
                 include_tail_after_end=transclude_range.end.end_includes_tail,
                 linear_data=self.linear_data,
                 reference_database=self._refdb,
+                strict_end=caller_layout.exact_block_pointer(
+                    processing_element.get("target")
+                )
+                is not None,
             )
             processed = processor.process()
             processing_element.text = processed.text
@@ -594,7 +599,9 @@ class CompilerProcessor:
 
             try:
                 transclude_range = self._get_start_and_end_from_ranges(
-                    target, target_end, allow_coarsening=not projected
+                    target,
+                    target_end,
+                    allow_coarsening=not caller_layout.requested(element),
                 )
             except UnresolvedTarget as error:
                 if not self._settle_unavailable_scope(error):
@@ -1044,6 +1051,43 @@ class CompilerProcessor:
         The one resolver of transclusion targets, for the primary text and for each parallel
         column alike (``project_priority`` is then the column's project).
         """
+        pointer = caller_layout.exact_block_pointer(target)
+        if pointer is not None and not allow_coarsening:
+            if target_end is not None or pointer.project != self.project:
+                raise ValueError(
+                    "Caller-layout block must be one exact part of its own project"
+                )
+            file_name = pointer.file_stem + ".xml"
+            try:
+                tree = self.linear_data.xml_cache.parse_xml(pointer.project, file_name)
+            except FileNotFoundError as error:
+                raise ValueError(
+                    f"Caller-layout source file is missing: {target}"
+                ) from error
+            nodes = tree.xpath("//*[@xml:id=$id]", id=pointer.fragment)
+            ancestors = (
+                {node.tag for node in nodes[0].iterancestors()}
+                if len(nodes) == 1
+                else set()
+            )
+            if (
+                len(nodes) != 1
+                or nodes[0].tag not in caller_layout.CALLER_BLOCKS
+                or f"{{{TEI_NS}}}body" not in ancestors
+                or any(
+                    f"{{{TEI_NS}}}{name}" in ancestors for name in ("note", "standOff")
+                )
+            ):
+                raise ValueError(
+                    "Caller-layout fragment must name one exact p, l or ab in the source body"
+                )
+            endpoint = ResolvedUrn(
+                project=pointer.project,
+                file_name=file_name,
+                urn=target,
+                element_path=tree.getpath(nodes[0]),
+            )
+            return ResolvedUrnRange(start=endpoint, end=endpoint)
         if project_priority is None:
             project_priority = self.linear_data.project_priority
         named_project = split_project(target)[1]
