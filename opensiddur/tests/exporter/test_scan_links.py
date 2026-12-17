@@ -661,9 +661,11 @@ class TestStayingInItsOwnText(unittest.TestCase):
         mark_scan_links(root)
         self.assertEqual(f"{TEI}p", root.find(f".//{TEI}pb").getparent().tag)
 
-    def test_a_break_inside_caller_layout_stays_before_the_first_new_page_word(self):
+    def test_a_break_inside_a_flow_transclusion_stays_before_the_first_new_page_word(
+        self,
+    ):
         root = _tree(
-            '<tei:p><p:transclude target="urn:text" p:layout="caller">'
+            '<tei:p><p:transclude target="urn:text" type="flow">'
             "<tei:seg><tei:seg>"
             + _pb("1")
             + "<tei:seg>Prior page words. </tei:seg>"
@@ -682,9 +684,9 @@ class TestStayingInItsOwnText(unittest.TestCase):
         self.assertEqual("Prior page words. ", page_two.getprevious().text)
         self.assertEqual("New page begins. ", "".join(page_two.getnext().itertext()))
 
-    def test_caller_layout_does_not_put_a_scan_link_inside_a_reference(self):
+    def test_flow_transclusion_does_not_put_a_scan_link_inside_a_reference(self):
         root = _tree(
-            '<tei:p><p:transclude target="urn:text" p:layout="caller">'
+            '<tei:p><p:transclude target="urn:text" type="flow">'
             "<tei:seg>"
             + _pb("1")
             + '<tei:ref target="https://x.example"><tei:seg>Linked words</tei:seg>'

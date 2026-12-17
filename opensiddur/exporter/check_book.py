@@ -44,7 +44,7 @@ from lxml import etree
 from lxml.etree import ElementBase
 from pydantic import ValidationError
 
-from opensiddur.exporter import caller_layout
+from opensiddur.exporter import flow
 from opensiddur.exporter.compiler import (
     CompilerProcessor,
     UnresolvedTarget,
@@ -370,11 +370,11 @@ class _Walk:
             return self._place(processor, element, via)
 
         try:
-            caller_layout.validate_call(element)
+            flow.validate_call(element)
             resolved = processor._get_start_and_end_from_ranges(
                 target,
                 target_end,
-                allow_coarsening=not caller_layout.requested(element),
+                allow_coarsening=not flow.requested(element),
             )
         except UnresolvedTarget as error:
             # As the compile does: in an electronic book, a target missing from a scope print
@@ -396,9 +396,7 @@ class _Walk:
             return
         named_project = split_project(target)[1]
         priority = [named_project] if named_project else self.priority
-        if not caller_layout.exact_block_pointer(
-            target
-        ) and not UrnResolver.prioritize_range(
+        if not flow.exact_block_pointer(target) and not UrnResolver.prioritize_range(
             self.resolver.resolve_range(target), priority
         ):
             self._record(

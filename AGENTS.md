@@ -267,7 +267,7 @@ The compiler uses a **processing context state machine** — see `specs/COMPILER
 ### JLPTEI Authoring
 
 **`j:` elements defined in the schema** (namespace `http://jewishliturgy.org/ns/jlptei/2`, prefix `j:`):
-- `j:transclude` — include content from another file; `target` required, optional `targetEnd`, `type` optional (`external`|`inline`, default `external`)
+- `j:transclude` — include content from another file; `target` required, optional `targetEnd`, `type` optional (`external`|`flow`|`inline`, default `external`; `flow` keeps the markup but not the source's blocks, so the caller's own `p`/`ab`/`l` is the block)
 - `j:divineName` — inline divine name for special downstream handling
 - `j:read` / `j:written` — kri/ktiv pair inside `tei:choice`
 - `j:declare` / `j:endDeclare` — scoped setting declarations; every `j:declare` must have `xml:id`, and matching `j:endDeclare` uses required `target`
