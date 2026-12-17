@@ -1099,8 +1099,10 @@ The call stays in its enclosing parallel row. A unique shared canonical unit
 can align it with another edition's stanza even when that edition has different
 documentary row identities. Repeated occurrences retain their distinct shared
 structural keys. Alignment hints never reorder either edition. Name an exact
-unit or give two explicit verse endpoints in the same Bible chapter and
-edition with `target` and `targetEnd`. The first verse of a range does not
+unit or give two explicit endpoints with `target` and `targetEnd`: verses in
+one Bible chapter, or disjoint parts of one poem. For a poem, qualify both
+endpoints with the same edition. Resolve the parts in source order; never
+assign a canonical identity just to bound a row. The first part of a range does not
 identify the entire row for alignment. A caller-layout call cannot widen an
 unavailable scope, start another parallel block inside the authored line,
 or flatten headings, tables, lists or figures.
