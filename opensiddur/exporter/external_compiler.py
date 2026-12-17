@@ -1015,6 +1015,16 @@ class ExternalCompilerProcessor(CompilerProcessor):
         if parallel_result is None:
             return None
 
+        # Look up the caller's apparatus under its own enabled annotation
+        # projects, not the callee's temporary column filter. A caller can itself
+        # belong to the project used as the parallel column.
+        primary_holder = etree.Element("primary")
+        if primary_proc.root_language:
+            primary_holder.set(f"{{{XML_NS}}}lang", primary_proc.root_language)
+        primary_holder.extend(primary_result)
+        self._annotate_transclusion(element, primary_holder)
+        primary_result = list(primary_holder)
+
         assembled = self._assemble_parallel_streams(
             primary_result,
             primary_proc.root_language,

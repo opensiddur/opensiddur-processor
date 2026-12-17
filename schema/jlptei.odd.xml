@@ -158,6 +158,11 @@
           <memberOf key="model.global"/>
         </classes>
         <attList>
+          <attDef ident="xml:id" usage="opt">
+            <desc>Identifies this occurrence for a local annotation. It does not give
+              the included words another canonical identity.</desc>
+            <datatype><dataRef name="ID"/></datatype>
+          </attDef>
           <attDef ident="target" usage="req" mode="add">
             <datatype>
               <dataRef key="teidata.pointer"/>

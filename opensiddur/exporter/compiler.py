@@ -59,6 +59,7 @@ from opensiddur.exporter.constants import (
     PROCESSING_NAMESPACE,
     RUBRIC_NOTE_TYPES,
     TEI_NS,
+    XML_NS,
     is_element_node,
 )
 from opensiddur.exporter.day_gates import is_day_gate
@@ -627,7 +628,42 @@ class CompilerProcessor:
                     processor.root_language,
                 )
 
+            self._annotate_transclusion(element, processing_element)
             return processing_element
+
+    def _annotate_transclusion(self, source, compiled):
+        """Attach a call's apparatus to this compiled occurrence's first words.
+
+        The callee has already been compiled. Its source tree/cache must never
+        receive an annotation belonging to only one of its callers. Ordinary
+        structural annotations still stop at transclusion boundaries.
+        """
+        notes, command = self._annotate(source)
+        if command != _AnnotationCommand.INSERT:
+            notes = []
+        caller_language = self._get_in_scope_language(source)
+        xml_lang = f"{{{XML_NS}}}lang"
+        # A compound provider can begin with a third-language nested call.
+        # Preserve the note's effective language before choosing its text slot.
+        if caller_language:
+            for note in notes:
+                if note.get(xml_lang) is None:
+                    note.set(xml_lang, caller_language)
+        movable = [n for n in notes if n.get("type") not in RUBRIC_NOTE_TYPES]
+        anchor = None
+        if identity := source.get(XML_ID):
+            anchor = etree.Element(f"{{{TEI_NS}}}anchor", nsmap=self.ns_map)
+            anchor.set(XML_ID, identity)
+            self._rewrite_single_element_ids(anchor)
+        attachments = ([anchor] if anchor is not None else []) + movable
+        placed = attachments and place_structural_annotations_in_tree(
+            compiled, attachments, cross_transclusions=True
+        )
+        opening = [n for n in notes if n not in movable]
+        if not placed:
+            opening.extend(attachments)
+        for note in reversed(opening):
+            self._insert_first_element(compiled, note)
 
     def _annotate(
         self, element: ElementBase, root: ElementBase | None = None

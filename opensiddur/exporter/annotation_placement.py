@@ -32,6 +32,13 @@ before, so an apparatus is never lost.
 The target's subtree is complete at every insertion site, so this resolves during
 compilation and needs no deferred pass; contrast ``place_milestone_annotations``,
 where the scope ends at a later milestone that may be in another file.
+
+For apparatus explicitly targeting a transclusion call, ``cross_transclusions``
+allows traversal of that call's already compiled nested calls and suspend
+carriers. It never crosses a parallel column or an unresolved source call.
+A retained callee conditional is a stopping point: the caller's apparatus stays
+before it and must not acquire the callee's condition or enter its rubric.
+Ordinary ancestor annotations retain the default boundary protection.
 """
 
 from lxml import etree
@@ -81,17 +88,30 @@ def _has_text(value) -> bool:
     return bool(value) and bool(value.strip())
 
 
-def _scan(nodes):
+def _scan(nodes, *, cross_transclusions=False):
     for node in nodes:
         if is_element_node(node):
-            if node.tag in _BOUNDARY_TAGS or node.get(P_SUSPEND) is not None:
+            # A call's own apparatus must not acquire a condition belonging to
+            # the callee, nor become part of that condition's rubric. There may
+            # be no unconditional word on which to place it; retain its caller
+            # scope immediately before the retained conditional instead.
+            if cross_transclusions and node.tag == f"{{{JLPTEI_NAMESPACE}}}conditional":
+                return (node, "before")
+            compiled_call = node.tag in {
+                f"{{{PROCESSING_NAMESPACE}}}transclude",
+                f"{{{PROCESSING_NAMESPACE}}}transcludeInline",
+            }
+            if (
+                node.tag in _BOUNDARY_TAGS
+                and not (cross_transclusions and compiled_call)
+            ) or (node.get(P_SUSPEND) is not None and not cross_transclusions):
                 return _ABORT
             if node.tag == NOTE:
                 return (node, "before")
             if node.tag not in _SKIPPED_TAGS and node.tag != MILESTONE:
                 if _has_text(node.text):
                     return (node, "text")
-                found = _scan(list(node))
+                found = _scan(list(node), cross_transclusions=cross_transclusions)
                 if found is not None:
                     return found
         if _has_text(node.tail):
@@ -99,7 +119,7 @@ def _scan(nodes):
     return None
 
 
-def find_text_slot(nodes, owner=None, owner_attr="text"):
+def find_text_slot(nodes, owner=None, owner_attr="text", *, cross_transclusions=False):
     """Locate the first substantive text slot in ``nodes``.
 
     ``owner`` is the element whose content ``nodes`` is, when there is one: its
@@ -109,7 +129,7 @@ def find_text_slot(nodes, owner=None, owner_attr="text"):
     """
     if owner is not None and _has_text(getattr(owner, owner_attr, None)):
         return (owner, owner_attr)
-    found = _scan(list(nodes))
+    found = _scan(list(nodes), cross_transclusions=cross_transclusions)
     return None if found is _ABORT or found is None else found
 
 
@@ -155,7 +175,13 @@ def insert_at_slot(slot, notes, container=None):
 
 
 def place_structural_annotations(
-    nodes, notes, owner=None, owner_attr="text", container=None
+    nodes,
+    notes,
+    owner=None,
+    owner_attr="text",
+    container=None,
+    *,
+    cross_transclusions=False,
 ):
     """Anchor ``notes`` on the first words of the target described by ``nodes``.
 
@@ -164,17 +190,28 @@ def place_structural_annotations(
     """
     if not notes:
         return False
-    slot = find_text_slot(nodes, owner=owner, owner_attr=owner_attr)
+    slot = find_text_slot(
+        nodes,
+        owner=owner,
+        owner_attr=owner_attr,
+        cross_transclusions=cross_transclusions,
+    )
     if slot is None:
         return False
     insert_at_slot(slot, notes, container=container)
     return True
 
 
-def place_structural_annotations_in_tree(target: etree.ElementBase, notes) -> bool:
+def place_structural_annotations_in_tree(
+    target: etree.ElementBase, notes, *, cross_transclusions=False
+) -> bool:
     """Tree form: ``target`` is the compiled element the notes annotate."""
     return place_structural_annotations(
-        list(target), notes, owner=target, owner_attr="text"
+        list(target),
+        notes,
+        owner=target,
+        owner_attr="text",
+        cross_transclusions=cross_transclusions,
     )
 
 
