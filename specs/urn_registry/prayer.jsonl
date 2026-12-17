@@ -22928,6 +22928,9 @@
 {"urn": "urn:x-opensiddur:text:prayer:ahavah_rabbah/shabbat_vahavienu", "status": "canonical", "label_en": "ahavah rabbah — shabbat vahavienu", "parent": "urn:x-opensiddur:text:prayer:ahavah_rabbah"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/al_ken", "status": "canonical", "label_en": "aleinu — al ken", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu", "status": "canonical", "label_en": "aleinu — aleinu", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
+{"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu/opening", "status": "canonical", "label_en": "Aleinu — opening, \"It is our duty to praise\"", "label_he": "עָלֵינוּ לְשַׁבֵּחַ", "parent": "urn:x-opensiddur:text:prayer:aleinu/aleinu"}
+{"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu/hu_eloheinu", "status": "canonical", "label_en": "Aleinu — \"He is our God\"", "label_he": "הוּא אֱלֹהֵינוּ", "parent": "urn:x-opensiddur:text:prayer:aleinu/aleinu"}
+{"urn": "urn:x-opensiddur:text:prayer:aleinu/aleinu/kakkatuv_betorato", "status": "canonical", "label_en": "Aleinu — \"As it is written in His Torah\", with Deuteronomy 4:39", "label_he": "כַּכָּתוּב בְּתוֹרָתוֹ", "parent": "urn:x-opensiddur:text:prayer:aleinu/aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/vehayah", "status": "canonical", "label_en": "aleinu — vehayah", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/veneemar", "status": "canonical", "label_en": "aleinu — veneemar", "parent": "urn:x-opensiddur:text:prayer:aleinu"}
 {"urn": "urn:x-opensiddur:text:prayer:aleinu/yimlokh", "status": "canonical", "label_en": "aleinu — yimlokh", "parent": "urn:x-opensiddur:text:prayer:aleinu"}

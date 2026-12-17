@@ -314,6 +314,36 @@ class TestChoosingThePrinting(unittest.TestCase):
         body = _transclude(SIDDUR + "shabbat/shacharit", shared)
         self.assertEqual(["8"], _marked(body))
 
+    def test_a_unit_printed_by_its_own_name_links_none_of_its_services_pages(self):
+        # The repetition is printed in its own right: Musaf's page of the text is not its.
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:aleinu",
+            "<tei:p>" + _pb("93", "1965 rosh_hashanah/musaf") + "Aleinu</tei:p>",
+        )
+        other = _transclude(
+            "urn:x-opensiddur:text:prayer:kedushah",
+            "<tei:p>"
+            + _pb("110", "1965 rosh_hashanah/musaf/repetition")
+            + "Kedushah</tei:p>",
+        )
+        body = _transclude(
+            SIDDUR + "rosh_hashanah/musaf",
+            _transclude(SIDDUR + "rosh_hashanah/musaf/repetition", other + shared),
+        )
+        self.assertEqual(["110"], _marked(body))
+
+    def test_a_unit_inside_a_printed_service_still_links_its_page(self):
+        # No printing names the unit itself: the service's printing is its own.
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:aleinu",
+            "<tei:p>" + _pb("93", "1965 rosh_hashanah/musaf") + "Aleinu</tei:p>",
+        )
+        body = _transclude(
+            SIDDUR + "rosh_hashanah/musaf",
+            _transclude(SIDDUR + "rosh_hashanah/musaf/malkhuyot", shared),
+        )
+        self.assertEqual(["93"], _marked(body))
+
 
 class TestDividedSections(unittest.TestCase):
     """A parallel compile divides a section around each transclusion (p:part)."""

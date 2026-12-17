@@ -548,6 +548,9 @@ def unit_document(unit, lang, volume):
     seen_chapters = set()
     active_reference = None
     active_reference_urn = None
+    # A part divided into parts of its own (``container``) is a "prayer" milestone
+    # around its parts' "prayer-part" milestones (#451).
+    active_container = None
     line_group = None
     poetry = unit.get("poetry", {}).get(lang, False)
 
@@ -867,6 +870,17 @@ def unit_document(unit, lang, volume):
                     unit="prayer-part",
                     corresp=unit["text_corresp"],
                 )
+            if index == 0 and segment.get("container") != active_container:
+                if active_container:
+                    element(paragraph, "milestone", unit="prayer")
+                if segment.get("container"):
+                    element(
+                        paragraph,
+                        "milestone",
+                        unit="prayer",
+                        corresp=segment["container"],
+                    )
+                active_container = segment.get("container")
             reference_marker = None
             if (
                 index == 0
@@ -1672,6 +1686,27 @@ def _related(path, other):
     return path == other or path.startswith(other + "/") or other.startswith(path + "/")
 
 
+def _complete_choice(choice, root):
+    """Give a choice of printing breaks an empty option for each wording it has no break in.
+
+    A choice needs at least two options. The other wordings are those of the home's choices
+    that hold one of its options; a book setting one of them links none of these pages.
+    """
+    option_tag = f"{{{J_NS}}}option"
+    present = [o.get("corresp") for o in choice.iter(option_tag)]
+    others = []
+    for home_choice in root.iter(f"{{{TEI}}}choice"):
+        names = [o.get("corresp") for o in home_choice if o.tag == option_tag]
+        if set(present) & set(names):
+            others.extend(n for n in names if n not in present and n not in others)
+    for name in others:
+        etree.SubElement(choice, option_tag, corresp=name)
+    if len(choice) < 2:
+        raise ValueError(
+            f"printing breaks in {present} have no other wording to choose"
+        )
+
+
 def place_printing_breaks(homes, printings):
     """Put each printing's opening page in the home of the text it prints.
 
@@ -1717,8 +1752,28 @@ def place_printing_breaks(homes, printings):
                 if _related(key.partition(":condition:")[2].rpartition("/")[0], text)
             ]
             keys = own or keys
+        # A printing of several texts' wordings is named by all of them; that is an
+        # error only where printings opening at one place must be told apart.
         if len(keys) > 1:
-            raise ValueError(f"{stem}: its printing is more than one wording: {keys}")
+            # Several of its words' options: the one no other printing declares
+            # names it.
+            others = set().union(
+                *(w for st, _, _, w in printings if st != stem and w is not None)
+            )
+            keys = [k for k in keys if k not in others] or keys
+        if len(keys) > 1:
+            # Else the option of the choice telling most printings apart.
+            width = {
+                k: max(
+                    len(o.getparent())
+                    for o in root.iter(f"{{{J_NS}}}option")
+                    if o.get("corresp") == k
+                )
+                for k in keys
+            }
+            widest = max(width.values())
+            keys = [k for k in keys if width[k] == widest]
+        key = keys[0] if len(keys) == 1 else tuple(keys) if keys else None
         page = deepcopy(page)
         page.tail = None
         edition = (page.get("ed") or "").split()[0]
@@ -1727,24 +1782,36 @@ def place_printing_breaks(homes, printings):
         page.set("ed", f"{edition} {section}")
         page.set(f"{XML}id", printing_id(stem, index))
         if inside and inside[0].strip():
-            # A page it turns inside the text, at the word that opens it.
-            _place_inside(root, anchor, *inside, page, stem)
+            # A page it turns inside the text, at the word that opens it; in the
+            # option of its wording, so that a book setting other words links none.
+            marker = page
+            if isinstance(key, str):
+                marker = etree.Element(f"{{{TEI}}}choice", nsmap={"j": J_NS})
+                etree.SubElement(marker, f"{{{J_NS}}}option", corresp=key).append(page)
+                _complete_choice(marker, root)
+            _place_inside(root, anchor, *inside, marker, stem)
             continue
         # Holding the anchor keeps its proxy, and so its id, alive.
-        anchors.setdefault(id(anchor), (anchor, []))[1].append(
-            (page, keys[0] if keys else None)
-        )
+        anchors.setdefault(id(anchor), (anchor, []))[1].append((page, key, stem))
     for anchor, pages in anchors.values():
-        keys = list(dict.fromkeys(key for _, key in pages))
-        if len(keys) > 1 and None not in keys:
+        keys = list(dict.fromkeys(key for _, key, _ in pages))
+        # Each printing's page in an option of its own words: a book that sets other
+        # words (another printing's, or the home's own) links none of its pages (#451).
+        if None not in keys:
+            for _, key, stem in pages:
+                if isinstance(key, tuple):
+                    raise ValueError(
+                        f"{stem}: its printing is more than one wording: {list(key)}"
+                    )
             # The printings differ in wording: each page in an option of its own words.
             choice = etree.Element(f"{{{TEI}}}choice", nsmap={"j": J_NS})
             for key in keys:
                 option = etree.SubElement(choice, f"{{{J_NS}}}option", corresp=key)
-                option.extend(page for page, k in pages if k == key)
+                option.extend(page for page, k, _ in pages if k == key)
+            _complete_choice(choice, anchor.getroottree().getroot())
             markers = [choice]
         else:
-            markers = [page for page, _ in pages]
+            markers = [page for page, _, _ in pages]
         # After the text's opening, before its words.
         if anchor.tag == f"{{{TEI}}}div":
             markers[-1].tail, anchor.text = anchor.text, None
