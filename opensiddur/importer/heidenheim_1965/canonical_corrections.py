@@ -79,6 +79,17 @@ def _bind_printing_correction(readings, host, lang, item):
         and record["lang"] == lang
         and record["identity"] == identity
     }
+    # An in-place printing has no file of its own: the printing that names the
+    # corrected part is its own guard (#451).
+    owners |= {
+        unit["stem"]
+        for unit in readings["units"]
+        if unit.get("in_place")
+        and any(
+            part.get("canonical") == identity
+            for part in unit["languages"].get(lang, [])
+        )
+    }
     expected = set()
     for unit in readings["units"]:
         settings = {

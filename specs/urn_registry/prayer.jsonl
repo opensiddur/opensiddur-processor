@@ -32,6 +32,7 @@
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "kind": "berakhah", "label_en": "Blessing for the Temple Service"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/retzeh", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/vetechezeinah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah"}
+{"urn": "urn:x-opensiddur:text:prayer:amidah/avodah/word_parts", "status": "context", "parent": "urn:x-opensiddur:text:prayer:amidah/avodah", "label_en": "Service", "label_he": "עבודה", "references": ["https://archive.org/details/mahzor-lyom-rishon-shel-rosh-hashanah-day-one-jenny-marmorstein-1965"], "note": "Internal word library holding the Rosh Hashanah evening printing of Retzeh and Ve-techezeinah; no new whole prayer identity (#451)."}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avot", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah", "kind": "berakhah", "label_en": "Blessing of the Patriarchs"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avot/barukh_attah", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avot"}
 {"urn": "urn:x-opensiddur:text:prayer:amidah/avot/magen_avraham", "status": "canonical", "parent": "urn:x-opensiddur:text:prayer:amidah/avot"}

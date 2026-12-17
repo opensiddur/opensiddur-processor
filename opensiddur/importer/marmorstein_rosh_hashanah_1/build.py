@@ -857,6 +857,16 @@ def built_standalone(readings, standalone):
                 unit["canonical_home"]["context_urn"] = standalone[unit["stem"]]
             else:
                 unit["urn"] = standalone[unit["stem"]]
+            whole = unit.pop("standalone_transclude", None)
+            if whole:
+                # A printing of a range of a text's parts transcludes the text
+                # whole in a module of its own, keeping its paragraphs; the
+                # transclusion declares the printing's wording itself.
+                unit.pop("wording_selection", None)
+                for segment in (s for ss in unit["languages"].values() for s in ss):
+                    segment.pop("canonical_end", None)
+                    segment.pop("canonical")
+                    segment["transclude"] = whole
 
 
 def build_documents(source, project_directory, standalone=None):

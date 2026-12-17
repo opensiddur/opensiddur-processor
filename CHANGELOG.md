@@ -233,6 +233,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `siddur:rosh_hashanah/musaf/conclusion/aleinu`. Day one's Aleinu wordings are now one condition
   per segment and printing, as on day two (`prayer:aleinu/aleinu/opening/he/first_day_*_printing`
   and the like), replacing the maqaf and divine-name word choices.
+- **Day one's last wrapper files are printings (#451).** Mah tovu, the morning Barukh shem,
+  the repeated last verses of Psalms 91 and 150, the Sunday psalm, the Kohanim appendix's Modim
+  and Yehi ratzon, both Ve-attah qadosh, the Musaf repetition's Modim de-rabbanan and the
+  evening Avodah are placed in the spines as printings of their texts; their 16 `siddur:` files
+  are gone. The evening Avodah's word library is `prayer:amidah/avodah/word_parts`; the Musaf
+  repetition's Modim de-rabbanan is a third wording of the text (לְחַצְרוֹת). A printing's page
+  turn is found at its word whatever order the word's vowel marks are stored in. An in-place
+  caller cannot hold citations (the Sunday psalm's number moved to its home, as the other daily
+  psalms have it), and a reprint of a range may name the whole text its own module transcludes
+  (`standalone_transclude`).
 - **Haggadah text errors (#436).** Eḥad mi yodea, Ki lo na'eh and Ḥad gadya are set a
   stanza to a paragraph, in both haggadah projects, so the Hebrew and English align stanza by
   stanza. The rubric for Sefirat HaOmer and the two seder-night piyyutim is printed once, where
