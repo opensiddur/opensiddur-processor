@@ -119,6 +119,27 @@ class TestRowsAsTransclusions(unittest.TestCase):
             ],
         )
 
+    def test_line_groups_holding_rewritten_rows_become_divisions(self):
+        documents = {
+            "poem_a.xml": provider("he"),
+            "poem_a_service_rows.xml": document(
+                f'<tei:div corresp="{ROWS}"><tei:lg><tei:lg>'
+                f'<tei:lg corresp="{ROWS}/row_2"><tei:l>third line</tei:l></tei:lg>'
+                "</tei:lg></tei:lg></tei:div>"
+            ),
+        }
+        for root in documents.values():
+            ti.rename(root, ti.renamer(NAMES))
+        _changed, rewritten, _left = ti.rows_as_transclusions(documents, "book-he")
+        self.assertEqual(rewritten, 1)
+        row_rows = documents["poem_a_service_rows.xml"]
+        # A line group cannot hold a division, so the grouping around the row
+        # becomes divisions too; the provider's range brings the lines.
+        self.assertEqual(row_rows.findall(".//tei:lg", NS), [])
+        self.assertEqual(
+            len(row_rows.findall(".//tei:div/tei:div/tei:div/tei:div", NS)), 1
+        )
+
     def test_a_note_between_the_words_stays_with_the_call(self):
         documents, (_changed, rewritten, left) = self.run_stage(
             "<tei:l>third <tei:note type='description'>Congregation:</tei:note>line</tei:l>"

@@ -513,6 +513,17 @@ def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
                 row.append(node)
             rewritten += 1
             changed.add(name)
+    for name in sorted(documents):
+        if not name.endswith("_service_rows.xml"):
+            continue
+        # A row that was a line group inside a line group is now a division,
+        # and a line group cannot hold one. The provider's range brings the
+        # lines, so the rows' own line groups are only grouping: divisions,
+        # innermost first so that each outer group sees its rows' new tag.
+        for group in reversed(list(documents[name].iter(T + "lg"))):
+            if group.find(T + "div") is not None:
+                group.tag = T + "div"
+                changed.add(name)
     return changed, rewritten, left
 
 
