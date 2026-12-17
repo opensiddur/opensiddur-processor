@@ -120,6 +120,33 @@ def own_ids(root, stem):
             node.set("target", "#" + renamed[target[1:]])
 
 
+def repeated_ids(root, nodes):
+    """Number the ids of an in-place occurrence placed again in one document
+    (the expanded mahzor says a printing in the silent prayer and in its
+    repetition): the second gets ``_2``, and so on."""
+    taken = {
+        node.get(XML + "id")
+        for node in root.iter()
+        if isinstance(node.tag, str) and node.get(XML + "id")
+    }
+    renamed = {}
+    for top in nodes:
+        for node in top.iter():
+            identifier = node.get(XML + "id") if isinstance(node.tag, str) else None
+            if identifier in taken:
+                number = 2
+                while f"{identifier}_{number}" in taken:
+                    number += 1
+                renamed[identifier] = f"{identifier}_{number}"
+                node.set(XML + "id", renamed[identifier])
+                taken.add(renamed[identifier])
+    for top in nodes:
+        for node in top.iter():
+            target = node.get("target") if isinstance(node.tag, str) else None
+            if target and target.startswith("#") and target[1:] in renamed:
+                node.set("target", "#" + renamed[target[1:]])
+
+
 def scan_number(page):
     """The scan (1-based) of a page break's image: Archive leaf ``n`` is scan n+1."""
     match = re.search(r"/n(\d+)(?:_[a-z]+)?\.jpg$", page.get("facs", ""))
@@ -168,6 +195,7 @@ class Spine:
     def place(self, parent, nodes):
         """Append an in-place occurrence's content (`place_nodes`); a page it
         starts is the spine's current page."""
+        repeated_ids(parent.getroottree().getroot(), nodes)
         scan = place_nodes(parent, nodes)
         if scan is not None:
             self.page = scan
