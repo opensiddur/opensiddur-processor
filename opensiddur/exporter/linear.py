@@ -107,6 +107,9 @@ class ConditionalScope(BaseModel):
     print_excluded_pins: dict[str, dict[str, Any]] | None = None
     # Its text could not be compiled: the rest of it is skipped (see print_excluded_pins).
     unavailable: bool = False
+    # A scope left out: the last scan page break of each edition and printing in its text, by
+    # @ed, in document order; set where it ends (see omitted_page_breaks).
+    omitted_page_breaks: dict[str, Any] = Field(default_factory=dict)
 
 
 class ParallelColumnOrder(StrEnum):

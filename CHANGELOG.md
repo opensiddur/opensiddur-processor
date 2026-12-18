@@ -217,6 +217,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **A page that begins in a left-out passage still links (#412).** When a compile leaves out a
+  passage holding a page break -- Monday's psalm in a Rosh Hashanah volume dated Thursday -- the
+  passage's last break of each printing is kept, empty, where it ends (`p:omitted`), so the
+  text after it links the page it is on (Psalm 81 now opens n352, not n350). Such a break links
+  only when the book is on its edition's pages and it names another page, and never decides
+  another break's printing. Undated books are unchanged but for one: Asher's expanded Selichoth
+  links the second and fourth days' closing Zekhor rachamekha to the page that prints them.
 - **A borrowed text links its scan again (#453).** A book that sets an edition's text where the
   edition does not print it links the nearest printing's page, even when the edition prints a
   unit of that name elsewhere: the expanded maḥzor's Shabbat Shuvah, whose evening Shema and
