@@ -261,6 +261,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prefixed with its stem). Day two's own appendix Modim and Yehi ratzon are in-place printings of
   the Kohanim appendix section, as on day one, and the modules stage finds printing homes as day
   one's build does.
+- **Shabbat Shuvah's Modim is printed from the Hodaah home (#451).** The second-day volume's
+  Shabbat Shuvah Shacharit, Musaf and Minchah printings of the Hodaah and Modim de-rabbanan are
+  in-place printings of `prayer:amidah/hodaah` and `prayer:amidah/hodaah/modim_derabbanan`,
+  each printing's pointing a wording (`.../second_day_shuvah_<service>_printing` where it is
+  new). Nine rows-stage modules and their `siddur:` units are gone; Minchah's Sim shalom keeps
+  a module of its own (`siddur:shabbat/minchah/shuvah/sim_shalom`). As on the festival days,
+  Modim de-rabbanan follows the whole Modim paragraph. An in-place printing placed twice in
+  one document (the expanded maḥzor's silent prayer and repetition) numbers its ids.
 - **Modim de-rabbanan is one text in each Rosh Hashanah volume (#451).** The first day's
   Minchah and Shacharit-repetition printings and the second day's Shacharit and Musaf
   repetition printings are printings of `prayer:amidah/hodaah/modim_derabbanan`, each

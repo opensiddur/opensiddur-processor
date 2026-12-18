@@ -209,6 +209,28 @@ class RemappedTests(unittest.TestCase):
         self.assertEqual(len(self.placed("en")), 0)
 
 
+class RepeatedPlacementTests(unittest.TestCase):
+    def test_a_printing_placed_again_numbers_its_ids(self):
+        X = "{%s}id" % NS["xml"]
+        J = "{http://jewishliturgy.org/ns/jlptei/2}"
+        root = etree.Element("{%s}body" % NS["t"])
+
+        def occurrence():
+            declare = etree.Element(J + "declare")
+            declare.set(X, "w")
+            end = etree.Element(J + "endDeclare", target="#w")
+            return [declare, end]
+
+        for _ in range(3):
+            nodes = occurrence()
+            assembly.repeated_ids(root, nodes)
+            root.extend(nodes)
+        self.assertEqual(
+            [node.get(X) or node.get("target") for node in root],
+            ["w", "#w", "w_2", "#w_2", "w_3", "#w_3"],
+        )
+
+
 class GuardTests(unittest.TestCase):
     def test_expanded_only_steps_unknown_kinds_and_steps(self):
         group = {
