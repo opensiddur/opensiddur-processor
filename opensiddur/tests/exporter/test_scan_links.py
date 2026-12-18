@@ -505,6 +505,32 @@ class TestMovingUpToTheWords(unittest.TestCase):
             ["2"], _marked("<tei:p>" + _pb("1") + _pb("2") + "words</tei:p>")
         )
 
+    def test_a_break_moved_past_other_printings_breaks_goes_before_them(self):
+        # A page of every printing left before a shared text, whose breaks of other
+        # printings (linking nothing here) stand at its first words with this one's.
+        root = _tree(
+            _transclude(
+                SIDDUR + "x",
+                _pb("70")
+                + _transclude(
+                    SIDDUR + "x/b",
+                    _transclude(
+                        "urn:x-opensiddur:text:prayer:t",
+                        "<tei:p>"
+                        + _pb("71", "1949 x/b")
+                        + _pb("93", "1949 y/c")
+                        + _pb("191", "1949 z/d")
+                        + "words</tei:p>",
+                    ),
+                ),
+            )
+        )
+        mark_scan_links(root)
+        self.assertEqual(
+            ["70", "71", "93", "191"], [pb.get("n") for pb in root.iter(f"{TEI}pb")]
+        )
+        self.assertEqual(["71"], _linked(root))
+
     def test_a_printing_s_break_after_one_of_every_printing_is_the_later_page(self):
         # A page left before a shared text, whose own printing's break follows.
         self.assertEqual(

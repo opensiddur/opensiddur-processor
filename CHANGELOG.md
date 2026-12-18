@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Asher's Selichoth keeps no words under `siddur:`.** Every text the 1912 volume prints has one
+  home with a text URN (`opensiddur/importer/asher_selichot/homes.yaml`); a section printing a
+  text again transcludes its home, declaring its own wording where the printings differ by a
+  few words (a `tei:choice` of `j:option`s per place, the first printing's wording the registry
+  default). Each printing's page breaks move into the home, named by the section that prints
+  them, so scan links still open the page the book is on. Two scan-link fixes go with it: a
+  section that holds only a transclusion is named on that transclusion in a parallel compile
+  (`p:sections`), and a break moved up to words other breaks already stand before goes first.
 - **Flow transclusion.** `j:transclude type="flow"` is a third transclusion type, beside
   `external` and `inline`: it keeps the included text's markup (divine names, quotations,
   choices, notes, page breaks, anchors) but not its paragraphs and lines, so the text flows

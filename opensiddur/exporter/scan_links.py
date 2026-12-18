@@ -48,8 +48,10 @@ symbol stands in a line of text: a page break between two paragraphs, or before 
 would otherwise be set in a paragraph of its own -- in a parallel text, a paragraph the other
 column has no partner for. A break that no words follow, in its own column, is unmarked, as
 is a break followed directly by another of its printing, or by one linking the same scan
-page: the words are on the later page. Repeated links to the same source page across
-paragraphs and transclusions are suppressed until that column changes source page.
+page (breaks between them that link nothing do not count): the words are on the later page.
+A break moved up to words that other breaks already stand before goes before all of them.
+Repeated links to the same source page across paragraphs and transclusions are suppressed
+until that column changes source page.
 """
 
 import json
@@ -516,13 +518,19 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
     different printings or editions side by side are otherwise not consecutive pages,
     and each keeps its link.
     """
+    if not pb.get(SCAN_LINK) or (pb.tail or "").strip():
+        return
+    # Breaks that link nothing (another printing's pages) set no symbol between them.
     following = pb.getnext()
-    if not (
-        pb.get(SCAN_LINK)
-        and not (pb.tail or "").strip()
-        and following is not None
+    while (
+        following is not None
         and following.tag == _PB
-        and following.get(SCAN_LINK)
+        and not following.get(SCAN_LINK)
+        and not (following.tail or "").strip()
+    ):
+        following = following.getnext()
+    if not (
+        following is not None and following.tag == _PB and following.get(SCAN_LINK)
     ):
         return
     this, that = _parse(pb), _parse(following)
@@ -771,8 +779,14 @@ def _move(pb: etree.ElementBase, element: etree.ElementBase, where: str) -> None
         outermost_inline = candidate
     _remove(pb)
     if where == "tail" and element.tag == _PB:
-        # Moved up to a break moved there before it: the earlier page goes first.
-        element.addprevious(pb)
+        # Moved up to a break moved there before it: the earlier page goes first, before
+        # every break that stands with it at those words.
+        first = element
+        while (previous := first.getprevious()) is not None:
+            if previous.tag != _PB or (previous.tail or "").strip():
+                break
+            first = previous
+        first.addprevious(pb)
     elif outermost_inline is not None:
         # Breaks are attached in reverse source order. Prepend this earlier one
         # before the chain already attached to the same inline first word;

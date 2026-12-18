@@ -32,6 +32,7 @@ from opensiddur.importer.scan.authoring import (
 )
 from opensiddur.importer.util.validation import validate
 
+from .homes import place
 from .identities import project_name
 from .printings import unify
 
@@ -295,6 +296,7 @@ def build(source_root, project_directory):
         )
     documents, renamed = respelled(documents)
     documents, printed_again = unify(documents)
+    documents, _ = place(documents)
     obsolete = (
         [
             Path(project_directory) / project_name(lang) / (name + ".xml")
