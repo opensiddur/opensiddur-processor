@@ -344,6 +344,43 @@ class TestChoosingThePrinting(unittest.TestCase):
         )
         self.assertEqual(["110"], _marked(body))
 
+    def test_a_unit_printed_by_its_name_elsewhere_keeps_its_sections_page(self):
+        # The edition prints a unit called yotzer_or (another text's page), but this
+        # text's page is named by the section around it, and the book is not on the
+        # unit's own pages.
+        other = _transclude(
+            "urn:x-opensiddur:text:prayer:hakol_yodukha",
+            "<tei:p>"
+            + _pb("335", "1949 shabbat/shacharit/shema/yotzer_or")
+            + "Hakol yodukha</tei:p>",
+        )
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:el_adon",
+            "<tei:p>" + _pb("339", "1949 shabbat/shacharit/shema") + "El adon</tei:p>",
+        )
+        body = _transclude(
+            SIDDUR + "shabbat/shacharit/shema",
+            _transclude(SIDDUR + "shabbat/shacharit/shema/yotzer_or", shared + other),
+        )
+        self.assertEqual(["339", "335"], _marked(body))
+
+    def test_on_a_units_own_pages_a_later_page_of_its_section_still_links(self):
+        # A wedding's grace is printed by its own name, and its next page is named by
+        # the wedding around it: a page ahead of the one the book is on is its page.
+        grace = _transclude(
+            "urn:x-opensiddur:text:prayer:grace_opening",
+            "<tei:p>" + _pb("752", "1949 lifecycle/nissuin/grace") + "Opening</tei:p>",
+        )
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:harachaman",
+            "<tei:p>" + _pb("753", "1949 lifecycle/nissuin") + "Harachaman</tei:p>",
+        )
+        body = _transclude(
+            SIDDUR + "lifecycle/nissuin",
+            _transclude(SIDDUR + "lifecycle/nissuin/grace", grace + shared),
+        )
+        self.assertEqual(["752", "753"], _marked(body))
+
     def test_a_unit_inside_a_printed_service_still_links_its_page(self):
         # No printing names the unit itself: the service's printing is its own.
         shared = _transclude(
