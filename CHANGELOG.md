@@ -217,6 +217,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **Asher's expanded Selichoth links page 16 for the closing Zekhor rachamekha on the second
+  and fourth days (#453).** Since every text got one home, the two homes that stand directly in
+  those days' services (רַחֲמֶיךָ רַבִּים, מַה־בֶּצַע) named their page breaks after the whole
+  service, which made every unit of the service count as printed there, so the scan links linked
+  no page for the texts the service only refers to. A home that was a section now names the
+  section it was, and those days link the first day's pages like the third, fifth, sixth and
+  seventh days and Tzom Gedaliah, instead of the pages that only refer
+  to them (114 and 139, which #412's kept breaks linked).
 - **A page that begins in a left-out passage still links (#412).** When a compile leaves out a
   passage holding a page break -- Monday's psalm in a Rosh Hashanah volume dated Thursday -- the
   passage's last break of each printing is kept, empty, where it ends (`p:omitted`), so the
