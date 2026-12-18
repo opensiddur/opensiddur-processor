@@ -461,17 +461,21 @@ def main(argv=None):
         source,
         args.project_directory,
     )
+    obsolete = []
+    targets = renamed(targets, obsolete)
     if checking:
         return roundtrip.exit_status(
             roundtrip.check(
-                renamed(targets),
+                targets,
                 base=args.project_directory.parent,
+                obsolete=obsolete,
                 show_diff=args.diff,
             )
         )
     write_documents(
-        renamed(targets),
+        targets,
         validator=validate,
+        obsolete_paths=obsolete,
         overwrite=args.overwrite,
     )
     print(json.dumps({"documents": len(documents), "features": features}, indent=2))

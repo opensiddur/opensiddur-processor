@@ -412,10 +412,16 @@ def _record_lost_sections(buckets: dict[str, list[etree.ElementBase]]) -> None:
             following = next(
                 (n for n in elems[index + 1 :] if _column(n) is column), None
             )
-            if following is None and column is not None and not any(kept):
+            if (
+                following is None
+                and column is not None
+                and (not any(kept) or (single and e.getparent() is not column))
+            ):
                 # A division holding nothing but transclusions leaves an empty piece in
                 # each parallel around them: its next piece is in the same column of a
-                # later parallel.
+                # later parallel. So does a division within another that holds little
+                # but transclusions (a service's Amidah, set from its texts); the
+                # book's own division (a direct child of the column) is no context.
                 following = next(
                     (
                         n

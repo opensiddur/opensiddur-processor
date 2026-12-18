@@ -29,6 +29,7 @@ from opensiddur.importer.heidenheim_1965.realizations import (
     validate_generated,
     validate_occurrences,
 )
+from opensiddur.importer.heidenheim_1965.rosh_hashanah_reprints import home_urn
 from opensiddur.importer.heidenheim_1965.text_urns import renamed, text_urn
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
@@ -994,8 +995,9 @@ def build_documents(source, project_directory, standalone=None):
             if quotation.get("source_reference_part")
         ]
         for urn in identities:
-            # The registry knows a renamed address by its text URN.
-            urn = text_urn(urn)
+            # The registry knows a renamed address by its text URN, and a folded
+            # reprint by its home's.
+            urn = home_urn(text_urn(urn))
             # Numeric scripture descendants can be implicit in the registered book.
             if registry.resolve(urn) != urn:
                 raise ValueError(
@@ -1049,7 +1051,7 @@ def build_documents(source, project_directory, standalone=None):
             for urn in urn_strings(unit.get(key, []))
         }
     ):
-        urn = text_urn(urn)
+        urn = home_urn(text_urn(urn))
         parsed = parse_urn(urn)
         if registry.resolve(urn) != urn:
             raise ValueError("Use canonical identity: " + urn)
@@ -1319,7 +1321,7 @@ def plan(source, project_directory):
 def build(source, project_directory):
     documents, obsolete, files = plan(source, project_directory)
     paths = write_documents(
-        renamed(documents), validator=validate, obsolete_paths=obsolete
+        renamed(documents, obsolete), validator=validate, obsolete_paths=obsolete
     )
     for path, text in files:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1337,7 +1339,7 @@ def check(source, project_directory, *, show_diff=False):
     """
     documents, obsolete, files = plan(source, project_directory)
     return roundtrip.check(
-        renamed(documents),
+        renamed(documents, obsolete),
         base=project_directory.parent,
         files=files,
         obsolete=obsolete,

@@ -495,6 +495,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 if self._should_skip_conditional_content():
                     # Marker-mode transclusions must honor the same conditional
                     # filtering as ordinary elements before resolving a target.
+                    self._note_omitted_page_breaks(child)
                     self._update_processing_context_after(child)
                     continue
 
@@ -547,6 +548,8 @@ class ExternalCompilerProcessor(CompilerProcessor):
             else:
                 child_result = self._process_element(child, root)
                 result.extend(child_result)
+                if not child_result:
+                    self._set_omitted_page_breaks(result)
                 if child.tail and self._tail_is_in_range():
                     if child_result and self._should_skip_conditional_content():
                         # Text inside a false scope, after a range's start markers.
@@ -1562,6 +1565,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
             self._should_skip_conditional_content()
             and element.tag not in CONDITIONAL_CONTROL_TAGS
         ):
+            self._note_omitted_page_breaks(element)
             self._update_processing_context_after(element)
             return []
 
@@ -1651,6 +1655,8 @@ class ExternalCompilerProcessor(CompilerProcessor):
         for child in self._reading_children(element):
             child_result = self._process_element(child, root)
             append_to.extend(child_result)
+            if not child_result:
+                self._set_omitted_page_breaks(append_to)
             if (
                 context["command"] == _ProcessingCommand.COPY_AND_RECURSE
                 or context["include_tail_after_end"]

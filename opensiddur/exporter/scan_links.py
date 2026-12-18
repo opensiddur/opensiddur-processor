@@ -56,6 +56,13 @@ page (breaks between them that link nothing do not count): the words are on the 
 A break moved up to words that other breaks already stand before goes before all of them.
 Repeated links to the same source page across paragraphs and transclusions are suppressed
 until that column changes source page.
+
+A passage the compile leaves out keeps the last page break of each printing it held, empty,
+where it ends (``p:omitted``; see :mod:`opensiddur.exporter.omitted_page_breaks`), so that what
+follows links the page it is on. Such a break is chosen among its group's like any other, but
+like a rubric's it is never the context for another. It is unmarked unless its edition's pages
+are the ones the book was on (the edition its column last linked) and its page is another, and
+when the edition's next break, of any printing, follows it before any words.
 """
 
 import json
@@ -73,6 +80,8 @@ from opensiddur.exporter.constants import (
 
 #: Set on each page break that links to its scan.
 SCAN_LINK = f"{{{PROCESSING_NAMESPACE}}}scan-link"
+#: Set by the compiler on a page break kept from a passage it left out (`omitted_page_breaks`).
+_OMITTED = f"{{{PROCESSING_NAMESPACE}}}omitted"
 
 _PB = f"{{{TEI_NS}}}pb"
 _DIV = f"{{{TEI_NS}}}div"
@@ -386,7 +395,10 @@ def _open_pieces(element: etree.ElementBase) -> list[etree.ElementBase]:
 
     A parallel compile closes each enclosing division before a transclusion and reopens it
     after (``p:part``): the last piece before the transclusion says which are open. Inside a
-    ``p:parallel`` the pieces are reproduced in each column, so its first column says.
+    ``p:parallel`` the pieces are reproduced in each column, so its first column says. A
+    ``p:parallel`` with no piece and no words (empty rows between two transclusions, or
+    rows of bare markers: a page break, the end of a conditional) says nothing, and the
+    search goes on before it.
     """
     for sibling in element.itersiblings(preceding=True):
         if not isinstance(sibling.tag, str):
@@ -394,7 +406,15 @@ def _open_pieces(element: etree.ElementBase) -> list[etree.ElementBase]:
         if sibling.get(_PART):
             return _open_chain(sibling)
         if sibling.tag == _PARALLEL:
-            column = next(sibling.iterchildren(_PARALLEL_ITEM), None)
+            columns = list(sibling.iterchildren(_PARALLEL_ITEM))
+            if (
+                not any(child.get(_PART) for column in columns for child in column)
+                and not "".join(
+                    "".join(column.itertext()) for column in columns
+                ).strip()
+            ):
+                continue
+            column = columns[0] if columns else None
             pieces = [c for c in column if c.get(_PART)] if column is not None else []
             return _open_chain(pieces[-1]) if pieces else []
     return []
@@ -413,13 +433,21 @@ def _open_chain(piece: etree.ElementBase | None) -> list[etree.ElementBase]:
 def mark_scan_links(root: etree.ElementBase) -> None:
     """Mark, in place, each page break that links to its scan where the tree uses it."""
     candidates = _candidates(root)
-    ordinary = [brk for brk in candidates if not _within_rubric(brk.element)]
     rubric = [brk for brk in candidates if _within_rubric(brk.element)]
+    omitted = [brk for brk in candidates if brk.element.get(_OMITTED) == "true"]
+    ordinary = [
+        brk
+        for brk in candidates
+        if not _within_rubric(brk.element) and brk.element.get(_OMITTED) != "true"
+    ]
     position = {id(brk.element): i for i, brk in enumerate(candidates)}
     # Newly eligible rubric breaks use existing context, without redefining the
-    # edition's printings or becoming earlier-printing hints for ordinary text.
+    # edition's printings or becoming earlier-printing hints for ordinary text. So do
+    # breaks kept from a passage the book leaves out: the book does not set their pages.
     _mark_choices(ordinary, ordinary, position)
     _mark_choices(rubric, ordinary, position, candidates)
+    _mark_choices(omitted, ordinary, position, candidates)
+    _unmark_omitted_off_edition(candidates)
     columns = _Columns(root)
     rubric_ids = {id(brk.element) for brk in rubric}
     for brk in reversed(candidates):
@@ -428,10 +456,39 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     # Attachment can reorder breaks when their shared first word is inside an
     # inline wrapper. Collapse the moved chain in its current document order;
     # the original candidate order can unmark its middle before its predecessor
-    # is visited, leaving two links to the same scan beside one word.
+    # is visited, leaving two links to the same scan beside one word. Breaks kept from
+    # left-out passages go first: one the book's next break supersedes must not take the
+    # link of a break of the book's own before it.
+    for pb in root.iter(_PB):
+        if pb.get(_OMITTED) == "true":
+            _unmark_if_empty_page(pb)
     for pb in root.iter(_PB):
         _unmark_if_empty_page(pb)
     _suppress_repeated_pages(root)
+
+
+def _unmark_omitted_off_edition(candidates: list[_Break]) -> None:
+    """Unmark a kept break of a left-out passage unless the book is on its edition's pages.
+
+    A left-out passage may hold the pages of texts it borrows from other editions (the
+    Kaddish of a siddur, left out of a book of selichot): the book is not on those pages
+    after it, and those breaks say nothing about the page it is on. The book is on the
+    pages of the edition its column linked last. A kept break of the page it is on already
+    says nothing new either.
+    """
+    last: dict[str, tuple[str, str | None]] = {}
+    for brk in candidates:
+        if not brk.element.get(SCAN_LINK) or _within_rubric(brk.element):
+            continue
+        column = next(brk.element.iterancestors(_PARALLEL_ITEM), None)
+        role = column.get("role") if column is not None else "primary"
+        page = (brk.edition, brk.element.get("facs"))
+        if brk.element.get(_OMITTED) == "true":
+            on = last.get(role)
+            if on is None or on[0] != brk.edition or on == page:
+                del brk.element.attrib[SCAN_LINK]
+                continue
+        last[role] = page
 
 
 def _suppress_repeated_pages(root: etree.ElementBase) -> None:
@@ -621,7 +678,15 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
     # A break naming no printing is a page of every printing of its edition, so a
     # printing's break beside it is that printing's later page.
     every_printing = this.edition == that.edition and not this.printings
-    if same_printing or every_printing or pb.get("facs") == following.get("facs"):
+    # A break kept from a passage the book leaves out stands for whatever page that passage
+    # ended on, which the edition's next break, of any printing, supersedes.
+    omitted = this.edition == that.edition and pb.get(_OMITTED) == "true"
+    if (
+        same_printing
+        or every_printing
+        or omitted
+        or pb.get("facs") == following.get("facs")
+    ):
         del pb.attrib[SCAN_LINK]
 
 

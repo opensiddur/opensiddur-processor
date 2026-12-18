@@ -190,10 +190,13 @@ def text_urn(urn):
     return _shared_rewrite()(urn)
 
 
-def renamed(documents):
-    """``documents`` ((path, root, ...) tuples) with every old address renamed in place."""
+def renamed(documents, obsolete=None):
+    """``documents`` ((path, root, ...) tuples) with every old address renamed in place,
+    and the reprints among them folded (their paths added to ``obsolete``)."""
     documents = list(documents)
     for document in documents:
         root = document[1]
         rename(root.getroot() if hasattr(root, "getroot") else root, _shared_rewrite())
-    return documents
+    from .rosh_hashanah_reprints import fold
+
+    return fold(documents, obsolete)
