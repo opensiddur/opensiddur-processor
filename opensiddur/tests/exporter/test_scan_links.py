@@ -729,6 +729,22 @@ class TestStayingInItsOwnText(unittest.TestCase):
             any("moved" in name for pb in root.iter(f"{TEI}pb") for name in pb.attrib)
         )
 
+    def test_a_break_in_a_reading_stays_after_the_earlier_words_of_its_segment(self):
+        # One printing turns the page mid-paragraph: its break stands in its reading of
+        # a choice, inside the segment that holds the whole paragraph. Moved up to the
+        # words after the choice, it must not go before the segment's earlier words.
+        root = _tree(
+            "<tei:p><tei:seg>earlier words <tei:choice>"
+            "<j:option xmlns:j='http://jewishliturgy.org/ns/jlptei/2'>"
+            + _pb("188")
+            + "</j:option></tei:choice>later words</tei:seg></tei:p>"
+        )
+        mark_scan_links(root)
+        pb = root.find(f".//{TEI}pb")
+        self.assertEqual(["188"], _linked(root))
+        self.assertEqual(f"{TEI}seg", pb.getparent().tag)
+        self.assertEqual("later words", pb.tail)
+
     def test_a_break_does_not_move_inside_a_highlight(self):
         root = _tree(
             _pb("1") + '<tei:p><tei:hi rend="sup">raised</tei:hi> words</tei:p>'

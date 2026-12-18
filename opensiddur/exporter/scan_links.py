@@ -910,7 +910,18 @@ def _move(pb: etree.ElementBase, element: etree.ElementBase, where: str) -> None
     # links, choices, highlights and names still need to be escaped intact.
     common_carriers = set()
     call = next(pb.iterancestors(_TRANSCLUDE), None)
-    if call is not None and call.get("type") == "flow":
+    if call is None or call.get("type") != "flow":
+        # Likewise a plain segment that holds the break as well as its next words (a
+        # break in one printing's reading, before words after the choice): lifted out
+        # of it, the break would stand before the segment's earlier words.
+        for carrier in pb.iterancestors():
+            if carrier.tag in _BLOCKS or carrier is call:
+                break
+            if carrier.tag == _SEG and not any(
+                carrier.get(attr) for attr in ("rend", "rendition", "style")
+            ):
+                common_carriers.add(carrier)
+    else:
         for carrier in pb.iterancestors():
             if carrier is call:
                 break

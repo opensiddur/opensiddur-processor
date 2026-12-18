@@ -393,7 +393,12 @@ def titqabbal_document(project_directory):
     if len(spans) != 1:
         raise ValueError("Titqabbal dependency must have one exact source span")
     span = spans[0]
-    pages = span.xpath("preceding::tei:pb[1]", namespaces={"tei": TEI})
+    # The Kaddish's own printing's page: a folded reprint's breaks stand in its
+    # wording's option, after the home's own (the first; see rosh_hashanah_reprints)
+    pages = span.xpath(
+        "preceding::tei:pb[not(ancestor::j:option[preceding-sibling::j:option])][1]",
+        namespaces={"tei": TEI, "j": J},
+    )
     if not pages:
         raise ValueError("Titqabbal dependency needs its own scan provenance")
     desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
@@ -418,6 +423,9 @@ def titqabbal_document(project_directory):
     div = element(element(body, "body"), "div", corresp=urn)
     page = copy.deepcopy(pages[0])
     page.tail = None
+    # one printing here: the edition alone names its page
+    if page.get("ed"):
+        page.set("ed", page.get("ed").split()[0])
     div.append(page)
     paragraph = element(div, "p")
     paragraph.set(XML + "lang", "arc")
