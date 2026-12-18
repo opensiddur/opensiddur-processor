@@ -20,9 +20,15 @@ import time
 from pathlib import Path
 
 from opensiddur.exporter.settings import SettingsYaml
-from opensiddur.exporter.typst.build import build_book, typst_command, warn
+from opensiddur.exporter.typst.build import (
+    build_book,
+    font_paths,
+    typst_command,
+    warn,
+)
 from opensiddur.exporter.typst.config import book_matter, layout_config
 from opensiddur.exporter.typst.emit import convert
+from opensiddur.exporter.typst.fonts import prepare_fonts
 
 #: The Typst release the engine is written and tested against. Pinned in one place,
 #: ``typst-version.txt``, which ``install-typst.sh`` reads too; the "Next Typst release"
@@ -107,10 +113,16 @@ def export_to_pdf(
     output_pdf.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:
         work = build_dir if build_dir is not None else Path(temp) / "work"
+        # Faces Typst knows by another name than fontconfig's, renamed (fonts.py).
+        fonts = Path(temp) / "fonts"
+        cfg, font_warnings = prepare_fonts(cfg, typst_command(), fonts)
+        for message in font_warnings:
+            warn(message)
         try:
-            result = build_book(
-                units, cfg, work, str(output_pdf), settings.print.typst.window
-            )
+            with font_paths([fonts] if fonts.is_dir() else []):
+                result = build_book(
+                    units, cfg, work, str(output_pdf), settings.print.typst.window
+                )
         except subprocess.CalledProcessError as e:
             print(
                 f"Error: typst failed ({' '.join(map(str, e.cmd[:2]))}):\n{e.stderr}",

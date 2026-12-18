@@ -74,6 +74,15 @@ page's text in both windows, and joins the windows, front matter, table of conte
 matter with pypdf, adding the destinations, links and outline. When no clean cut is found
 the book is set in one run.
 
+Font chains name faces as fontconfig spells them (`fc-list : family`), which is what LuaLaTeX
+finds. Typst finds fonts itself and names some of them differently: it drops style words
+(`Mplus 1p Bold` is a weight of `Mplus 1p`), uses some Noto fonts' short legacy names, and files
+the Shlomo fonts under `Ezra SIL SR`, where it cannot tell them apart. `typst/fonts.py` compares
+the two before a book is set: a face Typst does not select by its fontconfig name is copied, as
+fontconfig selects it, into a font directory of the build with only its family name changed
+(to `<name> (fontconfig)`), and the chain names the copy. A face that neither finds, set before
+the face its chain falls back to, is reported as a warning.
+
 ## Electronic books
 
 An electronic book is one HTML file with its styles, scripts and data inline, so it opens
