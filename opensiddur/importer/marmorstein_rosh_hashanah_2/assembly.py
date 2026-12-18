@@ -52,6 +52,7 @@ from opensiddur.importer.heidenheim_1965.canonical_printings import (
     guards as printing_guards,
 )
 from opensiddur.importer.heidenheim_1965.realizations import caller_declarations
+from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -632,7 +633,7 @@ def without_owned(targets, source, project_directory):
 def check(source, project_directory, *, show_diff=False):
     """Compare the settings files and spines with the committed ones; the counts."""
     return roundtrip.check(
-        documents(source, project_directory),
+        renamed(documents(source, project_directory)),
         base=project_directory.parent,
         files=settings_files(source, project_directory),
         show_diff=show_diff,
@@ -666,7 +667,7 @@ def main(argv=None):
         return 1
     try:
         written = write_documents(
-            documents(source, args.project_directory),
+            renamed(documents(source, args.project_directory)),
             validator=validate,
             overwrite=args.overwrite,
         )

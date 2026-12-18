@@ -45,6 +45,7 @@ from opensiddur.importer.heidenheim_1965.realizations import (
     validate_generated,
     validate_occurrences,
 )
+from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
     in_place_unit,
@@ -1341,7 +1342,7 @@ def resolves_elsewhere(path, target, project_directory):
 def check(source, project_directory, *, show_diff=False):
     """Compare every generated module with its committed file; return the counts."""
     return roundtrip.check(
-        documents(source, project_directory),
+        renamed(documents(source, project_directory)),
         base=project_directory.parent,
         show_diff=show_diff,
     )
@@ -1361,7 +1362,7 @@ def main(argv=None):
         )
     try:
         written = write_documents(
-            documents(source, args.project_directory),
+            renamed(documents(source, args.project_directory)),
             validator=validate,
             overwrite=args.overwrite,
         )

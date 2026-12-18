@@ -35,6 +35,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
@@ -672,7 +673,7 @@ def check(source, project_directory, *, show_diff=False):
         batch_of[path] = batch
         targets.append((path, root))
     return roundtrip.check(
-        targets,
+        renamed(targets),
         base=project_directory.parent,
         group=batch_of.__getitem__,
         show_diff=show_diff,
@@ -693,10 +694,10 @@ def main(argv=None):
         )
     try:
         written = write_documents(
-            [
+            renamed(
                 (path, root)
                 for _, path, root in documents(source, args.project_directory)
-            ],
+            ),
             validator=validate,
             overwrite=args.overwrite,
         )

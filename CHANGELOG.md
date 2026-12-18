@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The Rosh Hashanah volumes keep no words under `siddur:`.** Each passage the two
+  Heidenheim–Marmorstein Rosh Hashanah volumes printed under a place address now has a
+  `prayer:` or `poem:` text URN (`opensiddur/importer/heidenheim_1965/text_urns.tsv`, one table
+  for both days), applied wherever a stage of either volume writes or checks its files. A text
+  printed in more than one place is qualified by the place (`prayer:ashrei/minchah_rosh_hashanah`)
+  until its printings are folded; a service section that page breaks name stays a place; a
+  Pesuqei de-Zimrah place another edition shares keeps its division and holds its words in one
+  with the text URN.
 - **Asher's Selichoth keeps no words under `siddur:`.** Every text the 1912 volume prints has one
   home with a text URN (`opensiddur/importer/asher_selichot/homes.yaml`); a section printing a
   text again transcludes its home, declaring its own wording where the printings differ by a
