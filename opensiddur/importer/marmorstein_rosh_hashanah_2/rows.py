@@ -672,9 +672,14 @@ def check(source, project_directory, *, show_diff=False):
     for batch, path, root in documents(source, project_directory):
         batch_of[path] = batch
         targets.append((path, root))
+    obsolete = []
+    targets = renamed(targets, obsolete)
+    for path in obsolete:
+        batch_of[path] = batch_of.get(path, "folded reprints")
     return roundtrip.check(
-        renamed(targets),
+        targets,
         base=project_directory.parent,
+        obsolete=obsolete,
         group=batch_of.__getitem__,
         show_diff=show_diff,
     )
@@ -692,13 +697,18 @@ def main(argv=None):
         return roundtrip.exit_status(
             check(source, args.project_directory, show_diff=args.diff)
         )
+    obsolete = []
     try:
         written = write_documents(
             renamed(
-                (path, root)
-                for _, path, root in documents(source, args.project_directory)
+                (
+                    (path, root)
+                    for _, path, root in documents(source, args.project_directory)
+                ),
+                obsolete,
             ),
             validator=validate,
+            obsolete_paths=obsolete,
             overwrite=args.overwrite,
         )
     except WouldChangeExisting as refusal:

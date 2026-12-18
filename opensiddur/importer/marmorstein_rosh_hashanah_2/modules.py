@@ -1341,9 +1341,11 @@ def resolves_elsewhere(path, target, project_directory):
 
 def check(source, project_directory, *, show_diff=False):
     """Compare every generated module with its committed file; return the counts."""
+    obsolete = []
     return roundtrip.check(
-        renamed(documents(source, project_directory)),
+        renamed(documents(source, project_directory), obsolete),
         base=project_directory.parent,
+        obsolete=obsolete,
         show_diff=show_diff,
     )
 
@@ -1360,10 +1362,12 @@ def main(argv=None):
         return roundtrip.exit_status(
             check(source, args.project_directory, show_diff=args.diff), "modules"
         )
+    obsolete = []
     try:
         written = write_documents(
-            renamed(documents(source, args.project_directory)),
+            renamed(documents(source, args.project_directory), obsolete),
             validator=validate,
+            obsolete_paths=obsolete,
             overwrite=args.overwrite,
         )
     except WouldChangeExisting as refusal:
