@@ -38,6 +38,10 @@ from .text_urns import FIRST_DAY, PROJECTS, SECOND_DAY
 REPRINTS_FILE = Path(__file__).with_name("rosh_hashanah_reprints.tsv")
 #: In the table's reprint column, the home's own line.
 HOME = "="
+#: In a place cell, ``<Hebrew place>|<English place>``, where the translation prints
+#: a text first elsewhere (the first day's English volume has no weekday Minchah).
+TRANSLATION = "|"
+TRANSLATED = "-en"
 #: The longest run of words two printings of one text may word otherwise.
 MAX_RUN = 3
 VOLUMES = {
@@ -139,7 +143,8 @@ def _place(table, text, volume, project):
     place = table.places[text].get(volume)
     if not place:
         raise ValueError(f"{project}: the table has no place for {text}")
-    return place
+    original, _, translation = place.partition(TRANSLATION)
+    return translation if translation and project.endswith(TRANSLATED) else original
 
 
 def _pages(named):
@@ -205,15 +210,84 @@ def fold_texts(named, providers, home, printed, project, table):
                 place=_place(table, reprint, volume, project),
             )
         )
-    reprints._place_breaks(home_text, _place(table, home, volume, project), printings)
+    home_place = _place(table, home, volume, project)
+    reprints._place_breaks(home_text, home_place, printings)
     worded = [p for p in printings if table.names[p.name]]
     if worded:
-        conditions = [f"{CONDITION}{home}/{table.names[home]}"] + [
+        own = f"{CONDITION}{home}/{table.names[home]}"
+        conditions = [own] + [
             f"{CONDITION}{home}/{table.names[p.name]}" for p in worded
         ]
         home_text = reprints._Text(home_root)
         reprints._wordings(home_text, worded, conditions, project, MAX_RUN)
+        wording_of = {reprints._ed(home_place): own}
+        for printing in printings:
+            name = table.names[printing.name]
+            wording_of[reprints._ed(printing.place)] = (
+                f"{CONDITION}{home}/{name}" if name else own
+            )
+        _break_wordings(home_root, wording_of, conditions)
     return [p.file for p in printings]
+
+
+#: Elements a choice of breaks may stand in; a break between blocks goes into the next.
+_PHRASE = {f"{T}{name}" for name in ("p", "l", "ab", "seg", "hi", "q", "quote")}
+
+
+def _break_wordings(root, wording_of, conditions):
+    """Each printing's page breaks in that printing's wording (``j:option``).
+
+    A book that sets one printing's words then has only that printing's pages to
+    link: scan links choose among the breaks left in the compiled book, so the place
+    each printing names decides only between printings of the same words (see
+    :mod:`opensiddur.exporter.scan_links`). The breaks before the same words stand in
+    one choice, an option per wording, empty where that printing turns no page there.
+    """
+    option_tag = f"{J}option"
+    clusters, seen = [], set()
+    for brk in root.iter(f"{T}pb"):
+        if brk in seen or brk.get("ed") not in wording_of:
+            continue
+        if any(a.tag == option_tag for a in brk.iterancestors()):
+            continue
+        cluster = [brk]
+        while (
+            (following := cluster[-1].getnext()) is not None
+            and following.tag == f"{T}pb"
+            and following.get("ed") in wording_of
+            and not (cluster[-1].tail or "").strip()
+        ):
+            cluster.append(following)
+        seen.update(cluster)
+        clusters.append(cluster)
+    for cluster in clusters:
+        parent = cluster[0].getparent()
+        tail = cluster[-1].tail
+        choice = etree.Element(f"{T}choice")
+        options = {
+            condition: etree.SubElement(choice, option_tag, corresp=condition)
+            for condition in conditions
+        }
+        if parent.tag in _PHRASE:
+            parent.insert(parent.index(cluster[0]), choice)
+            choice.tail = tail
+        else:
+            # between blocks: before the first words of the next block
+            block = cluster[-1].getnext()
+            while block is not None and block.tag not in _PHRASE:
+                block = next(iter(block), None)
+            if block is None:
+                raise ValueError(f"no words follow the break {cluster[0].get('facs')}")
+            previous = cluster[0].getprevious()
+            if previous is not None:
+                previous.tail = (previous.tail or "") + (tail or "") or None
+            else:
+                parent.text = (parent.text or "") + (tail or "") or None
+            choice.tail, block.text = block.text, None
+            block.insert(0, choice)
+        for brk in cluster:
+            brk.tail = None
+            options[wording_of[brk.get("ed")]].append(brk)
 
 
 def _declare(call, identifier, conditions, own):

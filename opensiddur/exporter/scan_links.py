@@ -386,7 +386,10 @@ def _open_pieces(element: etree.ElementBase) -> list[etree.ElementBase]:
 
     A parallel compile closes each enclosing division before a transclusion and reopens it
     after (``p:part``): the last piece before the transclusion says which are open. Inside a
-    ``p:parallel`` the pieces are reproduced in each column, so its first column says.
+    ``p:parallel`` the pieces are reproduced in each column, so its first column says. A
+    ``p:parallel`` with no piece and no words (empty rows between two transclusions, or
+    rows of bare markers: a page break, the end of a conditional) says nothing, and the
+    search goes on before it.
     """
     for sibling in element.itersiblings(preceding=True):
         if not isinstance(sibling.tag, str):
@@ -394,7 +397,15 @@ def _open_pieces(element: etree.ElementBase) -> list[etree.ElementBase]:
         if sibling.get(_PART):
             return _open_chain(sibling)
         if sibling.tag == _PARALLEL:
-            column = next(sibling.iterchildren(_PARALLEL_ITEM), None)
+            columns = list(sibling.iterchildren(_PARALLEL_ITEM))
+            if (
+                not any(child.get(_PART) for column in columns for child in column)
+                and not "".join(
+                    "".join(column.itertext()) for column in columns
+                ).strip()
+            ):
+                continue
+            column = columns[0] if columns else None
             pieces = [c for c in column if c.get(_PART)] if column is not None else []
             return _open_chain(pieces[-1]) if pieces else []
     return []
