@@ -320,10 +320,18 @@ def _place_inside(marker, words, notes_before, note):
     raise ValueError(f"no note {notes_before} after word {words}")
 
 
-def _provider_text(body):
-    """The text URN path a provider's outermost division names, or None."""
+def _provider_text(body, inner=False):
+    """The text URN path a provider's outermost division names, or None.
+
+    With ``inner``, a division that names nothing but holds one named block (a
+    poem's line group) is named by that block.
+    """
     division = body.find(f"{T}div")
     corresp = division.get("corresp") if division is not None else None
+    if inner and division is not None and not corresp:
+        named = [child for child in division if isinstance(child.tag, str)]
+        if len(named) == 1 and named[0].tag in _BLOCKS | {T + "div"}:
+            corresp = named[0].get("corresp")
     if not corresp or not corresp.startswith(TEXT):
         return None
     return corresp[len(TEXT) :]
@@ -384,7 +392,14 @@ def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
         body = root.find(f".//{T}body")
         if body is not None:
             every = parts(body)
-            providers[name] = (_provider_text(body), [p for p in every if p[1]], every)
+            providers[name] = (
+                _provider_text(body, inner=True),
+                [p for p in every if p[1]],
+                every,
+                # a provider whose words are factored into printed blocks the rows
+                # flow in (its division names nothing) is not a range to transclude
+                _provider_text(body) is not None,
+            )
     held = {
         name: {e.get("corresp") for e in documents[name].iter() if e.get("corresp")}
         for name in providers
@@ -400,7 +415,12 @@ def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
         root = documents[name]
         stem = name[: -len("_service_rows.xml")]
         provider = stem + ".xml"
-        text, candidates, every = providers.get(provider) or (None, [], [])
+        text, candidates, every, ranges = providers.get(provider) or (
+            None,
+            [],
+            [],
+            False,
+        )
         if text is None or text.startswith("siddur:"):
             # a place, not a text: its rows keep their words
             continue
@@ -413,9 +433,17 @@ def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
             if not any(not t.startswith("<") for p in worded for t in p[1]):
                 continue
             wanted = tuple(t for p in worded for t in p[1])
-            start, stop = _find_run(candidates, wanted)
+            start, stop = _find_run(candidates, wanted) if ranges else (None, None)
             if start is None or row.get("corresp") in keep:
                 left.append(row.get("corresp"))
+                if not dry_run:
+                    paragraph = TEXT + text + "/row_" + match.group(1)
+                    if paragraph in held[provider]:
+                        raise ValueError(
+                            f"{provider}: {paragraph} is already a URN there"
+                        )
+                    _name_own_words(row, paragraph, stem)
+                    changed.add(name)
                 continue
             run = candidates[start:stop]
             content = []
@@ -520,6 +548,31 @@ def rows_as_transclusions(documents, project, keep=frozenset(), dry_run=False):
 
 
 _BLOCKS = {T + "lg", T + "l", T + "p", T + "ab"}
+
+
+def _name_own_words(row, paragraph, stem):
+    """Name the words a row prints of its own as ``paragraph``, the row's text range.
+
+    A row that prints words its passage lacks (a refrain or invocation the passage
+    itself does not print) or that its other-language row cannot transclude keeps
+    them. They are still words of the passage, not of the place, so the row (a place)
+    gets an inner division or line group of the same kind that names them, in both
+    languages alike, and the quotation milestones inside the row
+    (``…/rows/<stem>/<lang>/quotation_<k>``) move below that name.
+    """
+    if row.tag not in (T + "div", T + "lg"):
+        raise ValueError(f"{row.get('corresp')}: a {row.tag} row cannot be named")
+    inner = etree.Element(row.tag)
+    inner.set("corresp", paragraph)
+    inner.text, row.text = row.text, None
+    for child in list(row):
+        inner.append(child)
+    row.append(inner)
+    own = re.compile(re.escape(SIDDUR) + r"[a-z0-9_/]*/rows/" + re.escape(stem) + "/")
+    for element in inner.iter():
+        corresp = element.get("corresp") if isinstance(element.tag, str) else None
+        if corresp and own.match(corresp) and not _ROW.search(corresp):
+            element.set("corresp", paragraph + "/" + own.sub("", corresp))
 
 
 def _line_groups_as_divisions(row):

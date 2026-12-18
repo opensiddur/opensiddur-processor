@@ -196,6 +196,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Changed
+- **Words under `siddur:` are an error.** `urn_registry --check` now fails a project that
+  prints words inside a `siddur:` scope (it was a warning while the scan editions moved their
+  words to text URNs). The last Yom Kippur day words move with it: the Pesuqei de-Zimrah verses
+  the volume prints in the weekday places take the names Birnbaum and the Rosh Hashanah volumes
+  give them (`prayer:yehi_khevod/…`), and a documentary row that keeps words of its own (a
+  refrain its piyyut does not print) holds them in an inner division or line group named
+  `<text>/row_<n>`, in both languages.
 - **Scan links follow every printing of a Birnbaum text (#453).** The Birnbaum build names
   each page break by the section that prints it, and a page that begins with a shared text
   breaks in the text's own file, once per printing, instead of in the outline before it.
