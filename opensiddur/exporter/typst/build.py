@@ -9,6 +9,7 @@ them.
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import json
 import os
@@ -89,7 +90,30 @@ def write_doc(
     return path
 
 
+#: Font directories every Typst run of the current book searches besides the system's:
+#: the renamed copies of faces Typst knows by another name (fonts.py). Set by
+#: ``font_paths``.
+_font_paths: list[str] = []
+
+
+@contextlib.contextmanager
+def font_paths(paths: list[Path]):
+    """Let the Typst runs inside the block search ``paths`` for fonts too."""
+    saved = list(_font_paths)
+    _font_paths[:] = [str(p) for p in paths]
+    try:
+        yield
+    finally:
+        _font_paths[:] = saved
+
+
 def run(args: list[str], **kw) -> subprocess.CompletedProcess:
+    if _font_paths:
+        kw.setdefault("env", {**os.environ})
+        given = kw["env"].get("TYPST_FONT_PATHS")
+        kw["env"]["TYPST_FONT_PATHS"] = os.pathsep.join(
+            _font_paths + ([given] if given else [])
+        )
     return subprocess.run(
         [typst_command(), *args],
         check=True,
