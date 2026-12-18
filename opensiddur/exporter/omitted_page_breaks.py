@@ -14,8 +14,9 @@ forward; only the break's place in the left-out words is lost, as they are.
 
 Breaks inside a ``j:option`` are not carried: which wording a left-out passage would have set
 is not known (its declarations are left out with it), and the breaks of a wording the book
-does not set are left out on purpose (#451). Nor are breaks inside notes, which do not mark
-the running text.
+does not set are left out on purpose (#451). For the same reason, nothing is kept from a
+false scope whose condition reads ``opensiddur:variant``, the printing or wording a text is
+set in. Nor are breaks inside notes, which do not mark the running text.
 """
 
 from collections.abc import Callable, Iterable, Iterator

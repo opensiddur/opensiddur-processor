@@ -110,6 +110,9 @@ class ConditionalScope(BaseModel):
     # A scope left out: the last scan page break of each edition and printing in its text, by
     # @ed, in document order; set where it ends (see omitted_page_breaks).
     omitted_page_breaks: dict[str, Any] = Field(default_factory=dict)
+    # Whether its condition chooses among an edition's printings or wordings
+    # (opensiddur:variant): the pages of one the book does not set are not its pages.
+    chooses_printing: bool = False
 
 
 class ParallelColumnOrder(StrEnum):

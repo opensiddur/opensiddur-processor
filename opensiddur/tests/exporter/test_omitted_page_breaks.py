@@ -149,6 +149,21 @@ class TestTheCompilerKeepsTheBreaks(_Compiling):
         root = self._compile(body, day=5)
         self.assertEqual([("30", True)], self._breaks(root))
 
+    def test_a_printing_the_book_does_not_set_keeps_no_page(self):
+        printing = "urn:x-opensiddur:condition:synthetic/translated"
+        body = (
+            f'<j:declare xml:id="other"><tei:fs type="opensiddur:variant">'
+            f'<tei:f name="{printing}"><tei:binary value="false"/></tei:f></tei:fs>'
+            "</j:declare>"
+            f'<j:conditional xml:id="printing"><tei:fs type="opensiddur:variant">'
+            f'<tei:f name="{printing}"><tei:binary value="true"/></tei:f></tei:fs>'
+            f"</j:conditional><tei:p>A{_pb('40')}B</tei:p>"
+            '<j:endConditional target="#printing"/><tei:p>AFTER</tei:p>'
+            '<j:endDeclare target="#other"/>'
+        )
+        root = self._compile(body, day=5)
+        self.assertEqual([], self._breaks(root))
+
 
 class TestFindingTheBreaks(unittest.TestCase):
     def test_breaks_in_notes_and_wording_options_are_not_the_running_text(self):

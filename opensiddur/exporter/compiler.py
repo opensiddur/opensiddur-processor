@@ -1311,7 +1311,8 @@ class CompilerProcessor:
         """Remember the page breaks of an element left out with a false scope (#412).
 
         Only a scope whose condition is false keeps them: one cut short because its text could
-        not be compiled is not a passage the book leaves out. Elements outside a transcluded
+        not be compiled is not a passage the book leaves out, and one that chooses among
+        printings or wordings (``opensiddur:variant``) leaves out pages the book does not set. Elements outside a transcluded
         range are not the book's either.
         """
         if not self._keeps_page_breaks:
@@ -1325,6 +1326,13 @@ class CompilerProcessor:
             return
         scope = self._omitting_scope()
         if scope is None or scope.unavailable:
+            return
+        if any(
+            open_scope.chooses_printing and open_scope.result == TriState.FALSE.value
+            for open_scope in self.linear_data.conditional_scope_stack
+        ):
+            # A printing or wording the book does not set: its pages are not the book's,
+            # as a j:option's are not (#451).
             return
         for pb in page_breaks_in(element, self._omitted_range):
             key = pb.get("ed", "")
@@ -1702,6 +1710,10 @@ class CompilerProcessor:
                 # decides an undecided one.
                 result = TriState.TRUE
             self._push_conditional_scope(scoped_id, result)
+            self.linear_data.conditional_scope_stack[-1].chooses_printing = any(
+                fs.get("type") == "opensiddur:variant"
+                for fs in element.iter(f"{{{TEI_NS}}}fs")
+            )
             # Nested controls must maintain the scope stack even in omitted
             # text, but their rubrics and brackets must not escape that scope.
             if self._should_skip_conditional_content():
