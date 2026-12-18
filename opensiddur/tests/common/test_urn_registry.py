@@ -541,7 +541,7 @@ class SiddurWordsTestCase(unittest.TestCase):
         )
         problems = self.problems(body)
         self.assertEqual(len(problems), 1)
-        self.assertEqual(problems[0].severity, WARNING)
+        self.assertEqual(problems[0].severity, ERROR)
         self.assertIn("prints 3 word(s)", problems[0].message)
         self.assertIn("a.xml (chol/arvit/barukh)", problems[0].message)
 

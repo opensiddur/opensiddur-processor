@@ -41,6 +41,10 @@ prayer. The rule:
 >
 > **The test: remove every `j:transclude`. If no liturgy is left, the URN is `siddur:`.**
 
+`urn_registry --check` enforces it: a project that prints words (headings, notes, labels and
+running heads aside) inside a `siddur:` scope (an element's `corresp`, or a milestone's until
+the next of its unit) is an error.
+
 `prayer:` names a text that is said. `siddur:` is the one namespace where an occasion and
 a service may appear, because a table of contents is exactly what they describe.
 

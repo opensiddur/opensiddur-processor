@@ -163,6 +163,82 @@ class TestRowsAsTransclusions(unittest.TestCase):
         )
         self.assertEqual((rewritten, left), (1, [ROWS + "/row_2"]))
 
+    def test_a_kept_row_names_its_words_by_the_text(self):
+        documents, (changed, _rewritten, _left) = self.run_stage(
+            '<tei:l>other <tei:milestone unit="verse" '
+            f'corresp="{ROWS}/he/quotation_2"/>line</tei:l>'
+        )
+        self.assertIn("poem_a_service_rows.xml", changed)
+        row = documents["poem_a_service_rows.xml"].find(
+            ".//*[@corresp='" + ROWS + "/row_2']", NS
+        )
+        # the row stays a place; a line group inside it names its words
+        (inner,) = row
+        self.assertEqual(inner.tag, f"{{{TEI}}}lg")
+        self.assertEqual(
+            inner.get("corresp"), "urn:x-opensiddur:text:poem:poem_a/row_2"
+        )
+        self.assertEqual(inner.find("tei:l", NS).text, "other ")
+        self.assertEqual(
+            inner.find(".//tei:milestone", NS).get("corresp"),
+            "urn:x-opensiddur:text:poem:poem_a/row_2/he/quotation_2",
+        )
+        self.assertEqual(
+            ti.urn_registry.siddur_words_in_file(documents["poem_a_service_rows.xml"])[
+                0
+            ],
+            0,
+        )
+
+    def test_a_row_of_a_factored_poem_is_named_not_transcluded(self):
+        factored = document(
+            '<tei:div><tei:lg corresp="urn:x-opensiddur:text:poem:poem_a">'
+            '<tei:l xml:id="printed_block_1">first line</tei:l></tei:lg></tei:div>'
+        )
+        documents = {
+            "poem_a.xml": factored,
+            "poem_a_service_rows.xml": document(
+                f'<tei:div corresp="{ROWS}"><tei:lg corresp="{ROWS}/row_1">'
+                "<tei:l>first line</tei:l></tei:lg></tei:div>"
+            ),
+        }
+        _changed, rewritten, left = ti.rows_as_transclusions(documents, "book-he")
+        self.assertEqual((rewritten, left), (0, [ROWS + "/row_1"]))
+        self.assertIsNone(
+            documents["poem_a_service_rows.xml"].find(".//j:transclude", NS)
+        )
+        self.assertIsNotNone(
+            documents["poem_a_service_rows.xml"].find(
+                ".//tei:lg[@corresp='urn:x-opensiddur:text:poem:poem_a/row_1']", NS
+            )
+        )
+
+    def test_a_kept_row_in_a_dry_run_is_unchanged(self):
+        documents = {
+            "poem_a.xml": provider("he"),
+            "poem_a_service_rows.xml": rows("<tei:l>other line</tei:l>"),
+        }
+        before = etree.tostring(documents["poem_a_service_rows.xml"])
+        ti.rows_as_transclusions(documents, "book-he", dry_run=True)
+        self.assertEqual(etree.tostring(documents["poem_a_service_rows.xml"]), before)
+
+
+class TestProviderText(unittest.TestCase):
+    def test_an_unnamed_division_is_named_by_its_one_line_group(self):
+        body = document(
+            '<tei:div><tei:lg corresp="urn:x-opensiddur:text:poem:poem_b">'
+            "<tei:l>line</tei:l></tei:lg></tei:div>"
+        ).find(".//tei:body", NS)
+        self.assertIsNone(ti._provider_text(body))
+        self.assertEqual(ti._provider_text(body, inner=True), "poem:poem_b")
+
+    def test_an_unnamed_division_of_several_blocks_names_nothing(self):
+        body = document(
+            '<tei:div><tei:lg corresp="urn:x-opensiddur:text:poem:poem_b">'
+            "<tei:l>line</tei:l></tei:lg><tei:p>more</tei:p></tei:div>"
+        ).find(".//tei:body", NS)
+        self.assertIsNone(ti._provider_text(body, inner=True))
+
 
 if __name__ == "__main__":
     unittest.main()

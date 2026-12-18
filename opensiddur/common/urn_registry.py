@@ -831,8 +831,8 @@ def check_siddur_words(
 
     "A `siddur:` URN names a place in a book's order. It holds no words of its own --
     only sequence, pagination, headings and transclusions." Words there have no name
-    another book can transclude or align with. Reported as a warning, one line per
-    project, until the projects that do it have moved their words to text URNs.
+    another book can transclude or align with. An error, one line per project: every
+    project names the words it prints by a text URN (`prayer:`, `poem:`, `bible:`…).
     """
     from lxml import etree
 
@@ -864,7 +864,7 @@ def check_siddur_words(
             f"{file} ({urn[len(SIDDUR_PREFIX) :]})" for file, urn in project.examples
         )
         yield Problem(
-            WARNING,
+            ERROR,
             f"prints {project.words} word(s) inside siddur: scopes "
             f"({project.with_source} carrying @source); a siddur: URN names a place "
             f"and holds no words of its own. First: {where}",
