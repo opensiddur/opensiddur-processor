@@ -1447,6 +1447,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 context["before_start"] = False
                 context["command"] = _ProcessingCommand.COPY_AND_RECURSE
                 self._open_scopes_at_start()
+                self._open_page_at_start()
                 return context
 
         # is after start?

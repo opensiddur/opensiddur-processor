@@ -204,6 +204,15 @@ does any false scope whose condition reads `opensiddur:variant` (a printing or w
 does not set, like a `j:option`); inline
 output keeps no page breaks at all.
 
+**The page a transclusion begins on** (#453): an external or flow transclusion whose range
+begins inside a file of another project than the one calling it sets, before its first
+output, the last `tei:pb[@facs]` of each `@ed` value that precedes the range start in the
+document order of that file (outside notes, `j:option`s, the `tei:standOff` and the header),
+empty and marked `p:opening="true"` (`omitted_page_breaks.page_in_force`). A project setting
+its own text gets none, so documentary books are unchanged. Expanded books carry no page
+breaks of their own (`importer/util/expanded_pages.py`); these breaks give them the page each
+text they set begins on. In the scan links they are chosen like omitted breaks.
+
 **Control elements exempt from conditional skip** (always processed, always stripped except when undefined markers are retained):
 
 - `j:declare` / `j:endDeclare` — settings stack is updated even inside a false conditional; liturgical content between them is still excluded.

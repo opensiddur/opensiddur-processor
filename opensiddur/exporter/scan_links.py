@@ -63,6 +63,13 @@ follows links the page it is on. Such a break is chosen among its group's like a
 like a rubric's it is never the context for another. It is unmarked unless its edition's pages
 are the ones the book was on (the edition its column last linked) and its page is another, and
 when the edition's next break, of any printing, follows it before any words.
+
+A transclusion that begins inside another project's file sets, before its first words, the
+last break of each printing in force where its range begins (``p:opening``; see
+:func:`opensiddur.exporter.omitted_page_breaks.page_in_force`), so a book whose own files
+carry no pages (an expanded book) links the page each text it sets begins on, at the point
+the page source changes. Such a break is chosen like an omitted one, is never the context
+for another, and is unmarked when the text's own next break follows it before any words.
 """
 
 import json
@@ -82,6 +89,8 @@ from opensiddur.exporter.constants import (
 SCAN_LINK = f"{{{PROCESSING_NAMESPACE}}}scan-link"
 #: Set by the compiler on a page break kept from a passage it left out (`omitted_page_breaks`).
 _OMITTED = f"{{{PROCESSING_NAMESPACE}}}omitted"
+#: Set by the compiler on a page break in force where a transcluded range begins.
+_OPENING = f"{{{PROCESSING_NAMESPACE}}}opening"
 
 _PB = f"{{{TEI_NS}}}pb"
 _DIV = f"{{{TEI_NS}}}div"
@@ -435,10 +444,17 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     candidates = _candidates(root)
     rubric = [brk for brk in candidates if _within_rubric(brk.element)]
     omitted = [brk for brk in candidates if brk.element.get(_OMITTED) == "true"]
+    opening = [
+        brk
+        for brk in candidates
+        if brk.element.get(_OPENING) == "true" and not _within_rubric(brk.element)
+    ]
     ordinary = [
         brk
         for brk in candidates
-        if not _within_rubric(brk.element) and brk.element.get(_OMITTED) != "true"
+        if not _within_rubric(brk.element)
+        and brk.element.get(_OMITTED) != "true"
+        and brk.element.get(_OPENING) != "true"
     ]
     position = {id(brk.element): i for i, brk in enumerate(candidates)}
     # Newly eligible rubric breaks use existing context, without redefining the
@@ -447,6 +463,7 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     _mark_choices(ordinary, ordinary, position)
     _mark_choices(rubric, ordinary, position, candidates)
     _mark_choices(omitted, ordinary, position, candidates)
+    _mark_choices(opening, ordinary, position, candidates)
     _unmark_omitted_off_edition(candidates)
     columns = _Columns(root)
     rubric_ids = {id(brk.element) for brk in rubric}
@@ -460,7 +477,7 @@ def mark_scan_links(root: etree.ElementBase) -> None:
     # left-out passages go first: one the book's next break supersedes must not take the
     # link of a break of the book's own before it.
     for pb in root.iter(_PB):
-        if pb.get(_OMITTED) == "true":
+        if pb.get(_OMITTED) == "true" or pb.get(_OPENING) == "true":
             _unmark_if_empty_page(pb)
     for pb in root.iter(_PB):
         _unmark_if_empty_page(pb)
@@ -680,7 +697,9 @@ def _unmark_if_empty_page(pb: etree.ElementBase) -> None:
     every_printing = this.edition == that.edition and not this.printings
     # A break kept from a passage the book leaves out stands for whatever page that passage
     # ended on, which the edition's next break, of any printing, supersedes.
-    omitted = this.edition == that.edition and pb.get(_OMITTED) == "true"
+    omitted = this.edition == that.edition and (
+        pb.get(_OMITTED) == "true" or pb.get(_OPENING) == "true"
+    )
     if (
         same_printing
         or every_printing
