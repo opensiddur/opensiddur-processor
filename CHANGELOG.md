@@ -217,6 +217,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **The Typst engine selects every font by its fontconfig name (#456).** Typst names 38 of the
+  Builder's installed families differently from fontconfig (Mplus 1p and Shuneet weights, some
+  Noto fonts, and the five Shlomo fonts, which it files under `Ezra SIL SR`), so a Typst book
+  that named one fell back to the next face of its chain. Before setting a book, the engine
+  copies each such face, as fontconfig selects it, into a font directory of the build under a
+  family name of its own, and gives Typst that name. A face that neither Typst nor fontconfig
+  finds, ahead of the face its chain falls back to, is now a warning.
 - **A borrowed text links its scan again (#453).** A book that sets an edition's text where the
   edition does not print it links the nearest printing's page, even when the edition prints a
   unit of that name elsewhere: the expanded maḥzor's Shabbat Shuvah, whose evening Shema and
