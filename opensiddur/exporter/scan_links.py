@@ -24,7 +24,11 @@ The rule, for the breaks of one edition directly inside one transclusion (their 
    transclusions and divisions. The nearest unit the edition prints anywhere in the book (a
    printing equal to it, or of a unit enclosing it) decides: the group's breaks of
    that printing are linked (the closest match, then the first in document order), and if it
-   has none -- no page of that printing begins inside this text -- none are. Failing a unit,
+   has none -- no page of that printing begins inside this text -- none are. A unit decides
+   so only once the book is on the edition's pages: its context has linked one of them
+   before. Until then a group with no break of the unit is a text the book borrows (Shabbat
+   Shuvah's Mah tovu, from the second day of Rosh Hashanah, where the edition's own
+   Shabbat Shuvah section prints only Modim), and the next rule links it. Failing a unit,
    the printing of the nearest earlier page break in an enclosing group chooses among the
    group's own. Printings named in words are compared with nothing, and link outright.
 3. If the edition prints none of the context, the printing sharing the longest leading path
@@ -239,24 +243,76 @@ def _best(printings: list[str], contexts: set[str]) -> str | None:
     return max(matched)[3] if matched else None
 
 
+def _page_number(brk: _Break) -> int | None:
+    n = brk.element.get("n") or ""
+    return int(n) if n.isdigit() else None
+
+
+def _behind(selection: list[_Break], latest: _Break | None) -> set[str]:
+    """The printings whose every break in `selection` is a page well before the page the
+    book is on (`latest`): an earlier place in the edition, not this text's next page.
+    A facing translation's page is one off, so a page or two back is not behind."""
+    current = _page_number(latest) if latest is not None else None
+    if current is None:
+        return set()
+    pages: dict[str, list[int | None]] = {}
+    for brk in selection:
+        for printing in brk.printings:
+            pages.setdefault(printing, []).append(_page_number(brk))
+    return {
+        printing
+        for printing, numbers in pages.items()
+        if all(n is not None and n < current - 2 for n in numbers)
+    }
+
+
+def _deciding_unit(
+    paths: list[str], units: list[set[str]], edition: set[str], entered: bool = True
+) -> set[str] | None:
+    """The nearest context unit whose printing decides a group's links, or None.
+
+    A unit decides when the edition prints it (a printing of it, or of a unit enclosing
+    it; a printing somewhere inside a broad unit, a whole service, does not make it one)
+    and either the group has a break of it, or of a unit inside it, or the book has
+    `entered` the edition's pages: its context has linked a page of the edition before
+    the group, so a text with no break of the unit's printing began on a page already
+    open. A book that has not yet borrowed by context from the edition sets the text as
+    the edition does not print it there (the edition's unit of that name is another
+    text), and the unit says nothing about which printing to link.
+    """
+    printed = {p for p in edition if _is_path(p)}
+    for level in units:
+        if not any(_prints(p, c) for p in printed for c in level):
+            continue
+        if entered or any(
+            _prints(p, c) or p.startswith(c + "/") for p in paths for c in level
+        ):
+            return level
+    return None
+
+
 def _choose(
     printings: list[str],
     units: Iterable[set[str]],
     earlier: set[str] = frozenset(),
     edition: set[str] = frozenset(),
+    entered: bool = True,
+    current: set[str] = frozenset(),
+    behind: set[str] = frozenset(),
 ) -> set[str] | None:
     """The printings the context chooses (possibly none), or None for printings in words.
 
     `printings` are the group's, in document order. `units` are the ``siddur:`` paths of the
     units around the group, nearest first; `earlier` the printings of the nearest earlier
     break in an enclosing group; `edition` every printing the edition's breaks name anywhere
-    in the book.
+    in the book; `entered` whether the context has linked a page of the edition before.
 
-    The nearest unit that the edition prints decides. Its own printing is the group's
-    choice, and if the group has no break of it -- no page of that printing begins inside
-    this text -- the group links none: a break of another printing would be a page of some
-    other place in the book, among the pages of this one. Only a unit decides that; an
-    earlier break says which of the group's printings is meant, never that none is.
+    The nearest unit that the edition prints decides (:func:`_deciding_unit`). Its own
+    printing is the group's choice, and if the group has no break of it -- no page of that
+    printing begins inside this text -- the group links none: a break of another printing
+    would be a page of some other place in the book, among the pages of this one. Only a
+    unit decides that; an earlier break says which of the group's printings is meant, never
+    that none is.
 
     Printings named in words are not paths and are compared with nothing: a group of them
     cannot be told apart by its context, and links them all.
@@ -264,20 +320,22 @@ def _choose(
     paths = [p for p in printings if _is_path(p)]
     if not paths:
         return None
-    printed = {p for p in edition if _is_path(p)}
     units = [level for level in units if level]
-    for level in units:
-        # A unit the edition prints: a printing of it, or of a unit enclosing it. A
-        # printing somewhere inside a broad unit (a whole service) does not make it one.
-        if not any(_prints(p, c) for p in printed for c in level):
-            continue
+    level = _deciding_unit(paths, units, edition, entered)
+    if level is not None:
         # A unit the edition prints by its own name (a service's repetition) is not
-        # where a printing of the unit enclosing it (the service) stands: of the
-        # group's printings, only its own, or of units inside it, are its pages.
+        # where a printing of the unit enclosing it (the service) stands: once the book
+        # is on that unit's own pages, an enclosing printing whose pages are behind
+        # them is the service's earlier place, not this one. Birnbaum also names a
+        # unit's later pages by the section around it (a wedding's grace): those are
+        # ahead of the page the book is on, and still its pages.
         candidates = paths
-        if any(p == c for p in printed for c in level):
+        if any(p == c or p.startswith(c + "/") for p in current for c in level):
             candidates = [
-                p for p in paths if any(p == c or p.startswith(c + "/") for c in level)
+                p
+                for p in paths
+                if p not in behind
+                or any(p == c or p.startswith(c + "/") for c in level)
             ]
         best = _best(candidates, level)
         return {best} if best else set()
@@ -486,6 +544,7 @@ def _mark_choices(
     for brk in context:
         editions.setdefault(brk.edition, set()).update(brk.printings)
 
+    borrowed: set[int] = set()
     for (group_id, edition), breaks in groups.items():
         selection = choice_groups[(group_elements[group_id], edition)]
         sets = {brk.printings for brk in selection if brk.printings}
@@ -500,7 +559,31 @@ def _mark_choices(
                 group_elements[group_id],
                 (brk for brk in reversed(context) if position[id(brk.element)] < first),
             )
-            chosen = _choose(printings, units, earlier, editions.get(edition, set()))
+            # Whether the context has linked a page of the edition before: a text
+            # the book borrows (no unit of the context decided) does not count.
+            latest = next(
+                (
+                    brk
+                    for brk in reversed(context)
+                    if position[id(brk.element)] < first
+                    and brk.edition == edition
+                    and brk.printings
+                    and brk.element.get(SCAN_LINK)
+                    and id(brk.element) not in borrowed
+                ),
+                None,
+            )
+            # The page the book is on, and whether it has reached the edition's pages
+            # at all: a text it borrows (no unit of the context decided) counts for
+            # neither.
+            current = set(latest.printings) if latest is not None else set()
+            entered = bool(earlier) or latest is not None
+            known = editions.get(edition, set())
+            behind = _behind(selection, latest)
+            chosen = _choose(printings, units, earlier, known, entered, current, behind)
+            paths = [p for p in printings if _is_path(p)]
+            if paths and _deciding_unit(paths, units, known, entered) is None:
+                borrowed.update(id(brk.element) for brk in breaks)
         for brk in breaks:
             if chosen is None or not brk.printings or brk.printings & chosen:
                 brk.element.set(SCAN_LINK, "true")

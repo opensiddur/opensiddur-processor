@@ -201,6 +201,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **A borrowed text links its scan again (#453).** A book that sets an edition's text where the
+  edition does not print it links the nearest printing's page, even when the edition prints a
+  unit of that name elsewhere: the expanded maḥzor's Shabbat Shuvah, whose evening Shema and
+  morning Mah tovu come from the second day of Rosh Hashanah, lost their links once that volume
+  printed its own Shabbat Shuvah Modim. A unit of the context now leaves a text without a link
+  only after the book has reached a page of the edition through its context.
+- **Birnbaum pages named by their section link again.** The rule that a unit printed by its own
+  name (a service's repetition) takes none of its service's pages (#451) cost the Birnbaum book
+  and the expanded siddur about 30 links, where Birnbaum names a unit's page by the section
+  around it (the Sabbath Shema, a wedding's grace). It now applies only while the book is on
+  the unit's own pages, and only to a service page behind the one the book is on.
 - **Day one places its printings of shared texts in the spines (#451).** The Heidenheim–Marmorstein
   first-day volume no longer writes a `siddur:` wrapper module for a place that only prints a shared
   text: 53 caller modules and 12 host context modules became `"in_place": true` units, whose page
