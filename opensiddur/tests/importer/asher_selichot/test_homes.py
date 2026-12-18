@@ -142,6 +142,41 @@ class TestTexts(unittest.TestCase):
         self.assertEqual(words(div), "words of its own")
 
 
+TEXT_IN_SERVICE = T + "prayer:selichot/second_day/rachamekha"
+
+
+@unittest.mock.patch.object(homes, "DUPLICATES", {})
+@unittest.mock.patch.object(
+    homes,
+    "homes",
+    return_value=(
+        {"selichot/second_day/rachamekha": TEXT_IN_SERVICE},
+        {"selichot/second_day/rachamekha_again": TEXT_IN_SERVICE},
+    ),
+)
+class TestHomeInService(unittest.TestCase):
+    def test_its_breaks_name_its_own_section_not_the_service(self, _):
+        # A home standing directly in its service is printed in the section it was, so a
+        # whole-service printing does not make every unit of the service printed.
+        day = document(
+            f'<tei:div corresp="{S}selichot/second_day">'
+            f'<tei:div corresp="{S}selichot/second_day/rachamekha">'
+            '<tei:pb n="5" ed="1912"/><tei:p>great is thy mercy</tei:p></tei:div>'
+            f'<tei:div corresp="{S}selichot/second_day/rachamekha_again">'
+            '<tei:pb n="7" ed="1912"/><tei:p>great is thy mercy</tei:p></tei:div>'
+            "</tei:div>"
+        )
+        docs, _ = homes.place([(PROJECT / "second_day.xml", day)])
+        home = docs[0][1].find(f".//tei:div[@corresp='{TEXT_IN_SERVICE}']", NS)
+        self.assertEqual(
+            [(b.get("n"), b.get("ed")) for b in home.iter(f"{{{TEI}}}pb")],
+            [
+                ("5", "1912 selichot/second_day/rachamekha"),
+                ("7", "1912 selichot/second_day/rachamekha_again"),
+            ],
+        )
+
+
 class TestLetters(unittest.TestCase):
     def test_points_and_punctuation_do_not_count(self):
         self.assertEqual(homes.letters("סְלַח־נָא, Pardon!"), "סלח נא pardon")
