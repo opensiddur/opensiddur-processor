@@ -192,6 +192,18 @@ undefined, and excluded with it when false.
 
 **Nested conditionals:** content is skipped if *any* open scope on the stack is false.
 
+**Page breaks in skipped content** (#412): a page of a scanned edition can begin inside a
+passage a compile leaves out, often in a module other books transclude whole. The skipped
+content is searched, through its transclusions, for `tei:pb[@facs]` outside notes and
+`j:option`s; the last break of each `@ed` value is set, empty and marked `p:omitted="true"`,
+where the outermost false scope ends (`omitted_page_breaks.py`). The text after the passage
+then links the page it is on. In the scan links such a break is never the context for another,
+and it links only when its edition is the one its column last linked, on another page (see
+`scan_links.py`). A scope cut short because its text could not be compiled keeps none, nor
+does any false scope whose condition reads `opensiddur:variant` (a printing or wording the book
+does not set, like a `j:option`); inline
+output keeps no page breaks at all.
+
 **Control elements exempt from conditional skip** (always processed, always stripped except when undefined markers are retained):
 
 - `j:declare` / `j:endDeclare` — settings stack is updated even inside a false conditional; liturgical content between them is still excluded.

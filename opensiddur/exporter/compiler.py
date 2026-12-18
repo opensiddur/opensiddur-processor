@@ -81,6 +81,7 @@ from opensiddur.exporter.linear import (
     reset_linear_data,
 )
 from opensiddur.exporter.milestone_annotations import place_milestone_annotations
+from opensiddur.exporter.omitted_page_breaks import page_breaks_in
 from opensiddur.exporter.refdb import (
     ReferenceDatabase,
     file_hash,
@@ -178,6 +179,10 @@ class UnresolvedTarget(ValueError):
 #: values print used can be pinned on it if its text cannot be compiled. Electronic only;
 #: settle_unavailable_scopes removes it.
 P_PRINT_EXCLUDED = f"{{{PROCESSING_NAMESPACE}}}print-excluded"
+
+#: On a page break kept, empty, where a left-out passage ends: the passage held it
+#: (see omitted_page_breaks).
+P_OMITTED = f"{{{PROCESSING_NAMESPACE}}}omitted"
 #: On the p:transclude left by a transclusion that could not be resolved inside such a scope.
 P_UNAVAILABLE = f"{{{PROCESSING_NAMESPACE}}}unavailable"
 P_PINNED = f"{{{PROCESSING_NAMESPACE}}}pinned"
@@ -276,6 +281,8 @@ class CompilerProcessor:
 
         self.root_language = None
         self._omitted_conditional_end = None
+        # Page breaks of a left-out passage, due where it ends (_settle_omitted_page_breaks).
+        self._omitted_page_breaks_due: list[ElementBase] = []
 
         # The markers of conditional scopes the range's bounds cut through. See
         # _place_conditional_marker.
@@ -1286,6 +1293,105 @@ class CompilerProcessor:
             for scope in self.linear_data.conditional_scope_stack
         )
 
+    #: Whether this processor's output keeps page breaks: inline text keeps none.
+    _keeps_page_breaks = True
+
+    def _omitting_scope(self) -> ConditionalScope | None:
+        """The outermost open scope whose text is being left out, if any."""
+        return next(
+            (
+                scope
+                for scope in self.linear_data.conditional_scope_stack
+                if scope.result == TriState.FALSE.value or scope.unavailable
+            ),
+            None,
+        )
+
+    def _note_omitted_page_breaks(self, element: ElementBase) -> None:
+        """Remember the page breaks of an element left out with a false scope (#412).
+
+        Only a scope whose condition is false keeps them: one cut short because its text could
+        not be compiled is not a passage the book leaves out, and one that chooses among
+        printings or wordings (``opensiddur:variant``) leaves out pages the book does not set. Elements outside a transcluded
+        range are not the book's either.
+        """
+        if not self._keeps_page_breaks:
+            return
+        context = (
+            self.linear_data.processing_context[-1]
+            if self.linear_data.processing_context
+            else {}
+        )
+        if context.get("before_start") or context.get("after_end"):
+            return
+        scope = self._omitting_scope()
+        if scope is None or scope.unavailable:
+            return
+        if any(
+            open_scope.chooses_printing and open_scope.result == TriState.FALSE.value
+            for open_scope in self.linear_data.conditional_scope_stack
+        ):
+            # A printing or wording the book does not set: its pages are not the book's,
+            # as a j:option's are not (#451).
+            return
+        for pb in page_breaks_in(element, self._omitted_range):
+            key = pb.get("ed", "")
+            scope.omitted_page_breaks.pop(key, None)
+            scope.omitted_page_breaks[key] = pb
+
+    def _omitted_range(self, transclusion: ElementBase):
+        """The first and last elements a left-out transclusion would have compiled."""
+        try:
+            resolved = self._get_start_and_end_from_ranges(
+                transclusion.get("target"),
+                transclusion.get("targetEnd"),
+                allow_coarsening=not flow.requested(transclusion),
+            )
+            tree = self.linear_data.xml_cache.parse_xml(
+                resolved.start.project, resolved.start.file_name
+            )
+        except (ValueError, FileNotFoundError):
+            # Its text is left out anyway; a target that does not resolve is reported where
+            # a book does use it.
+            return None
+        end_path = resolved.end.end_element_path or resolved.end.element_path
+        start = tree.xpath(resolved.start.element_path, namespaces=self.ns_map)
+        end = tree.xpath(end_path, namespaces=self.ns_map)
+        if not start or not end:
+            return None
+        return start[0], end[0]
+
+    def _settle_omitted_page_breaks(self, scope: ConditionalScope) -> None:
+        """A left-out scope closed: pass its page breaks on, to be set where it ends."""
+        if not scope.omitted_page_breaks:
+            return
+        outer = self._omitting_scope()
+        if outer is not None:
+            # Still inside a passage left out: its end is where they are set.
+            if not outer.unavailable:
+                for key, pb in scope.omitted_page_breaks.items():
+                    outer.omitted_page_breaks.pop(key, None)
+                    outer.omitted_page_breaks[key] = pb
+            return
+        for pb in scope.omitted_page_breaks.values():
+            kept = etree.Element(pb.tag, nsmap=self.ns_map)
+            for key, value in pb.attrib.items():
+                if key != XML_ID:
+                    kept.set(key, value)
+            kept.set(P_OMITTED, "true")
+            self._omitted_page_breaks_due.append(kept)
+
+    def _set_omitted_page_breaks(
+        self, append_to: ElementBase | list[ElementBase]
+    ) -> None:
+        """Set, where a left-out passage ended, the page breaks it held."""
+        due = self._omitted_page_breaks_due
+        if not due:
+            return
+        self._omitted_page_breaks_due = []
+        for pb in due:
+            append_to.append(pb)
+
     def _carry_dropped_tail(
         self, append_to: ElementBase | list[ElementBase], child: ElementBase
     ) -> None:
@@ -1604,6 +1710,10 @@ class CompilerProcessor:
                 # decides an undecided one.
                 result = TriState.TRUE
             self._push_conditional_scope(scoped_id, result)
+            self.linear_data.conditional_scope_stack[-1].chooses_printing = any(
+                fs.get("type") == "opensiddur:variant"
+                for fs in element.iter(f"{{{TEI_NS}}}fs")
+            )
             # Nested controls must maintain the scope stack even in omitted
             # text, but their rubrics and brackets must not escape that scope.
             if self._should_skip_conditional_content():
@@ -1656,6 +1766,7 @@ class CompilerProcessor:
             scope = self._pop_conditional_scope(scoped_id)
             if scope.result == TriState.FALSE.value:
                 self._omitted_conditional_end = element
+                self._settle_omitted_page_breaks(scope)
             # The closer of every opener that went into the output, even one whose scope's
             # text was cut short (_settle_unavailable_scope), so that the markers pair.
             if scope.result == TriState.UNDEFINED.value and scope.retained:
@@ -1779,6 +1890,7 @@ class CompilerProcessor:
             self._should_skip_conditional_content()
             and element.tag not in CONDITIONAL_CONTROL_TAGS
         ):
+            self._note_omitted_page_breaks(element)
             self._update_processing_context_after(element)
             return None  # type: ignore[return-value]
 
@@ -1811,6 +1923,7 @@ class CompilerProcessor:
         for child in self._reading_children(element):
             processed = self._process_element(child, root)
             if processed is None:
+                self._set_omitted_page_breaks(copied)
                 self._carry_dropped_tail(copied, child)
                 continue
             if child.tail:

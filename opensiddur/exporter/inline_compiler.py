@@ -82,6 +82,9 @@ def _unread_choices(
 
 
 class InlineCompilerProcessor(CompilerProcessor):
+    # Inline text keeps no page breaks, so a left-out passage leaves none to set.
+    _keeps_page_breaks = False
+
     def __init__(
         self,
         project: str,
