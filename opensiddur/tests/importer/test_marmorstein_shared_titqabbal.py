@@ -19,6 +19,29 @@ WORDS = "תִּתְקַבַּל צְלוֹתְהוֹן וּבָעוּתְהוֹ�
 
 
 class SharedTitqabbalTests(unittest.TestCase):
+    def test_the_page_is_the_kaddish_own_printings_not_a_reprints(self):
+        # a reprint folded into the Kaddish has its break in its wording's option
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            path = base / FIRST_DAY / "morning_full_kaddish.xml"
+            path.parent.mkdir()
+            option = f'<j:option xmlns:j="{J}" corresp="urn:c/'
+            path.write_text(
+                f'<TEI xmlns="{T}" xml:lang="he"><teiHeader><fileDesc><titleStmt>'
+                "<title>Kaddish</title></titleStmt><editionStmt><edition>Edition"
+                "</edition></editionStmt><publicationStmt><idno>old</idno>"
+                "</publicationStmt><sourceDesc/></fileDesc></teiHeader><text><body>"
+                f'<div><p><choice>{option}own"><pb ed="1965 a/shacharit" '
+                'facs="https://example.test/n159.jpg" n="69"/></j:option>'
+                f'{option}reprint"><pb ed="1965 a/musaf" '
+                'facs="https://example.test/n317.jpg" n="149"/></j:option></choice>'
+                f'<seg source="{URN}">{WORDS}</seg></p></div></body></text></TEI>',
+                encoding="utf-8",
+            )
+            root = etree.fromstring(normalized_xml(titqabbal_document(base)).encode())
+            page = root.find(f".//{{{T}}}pb")
+            self.assertEqual((page.get("n"), page.get("ed")), ("69", "1965"))
+
     def test_provider_marks_epithet_and_preserves_original_dependency(self):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)

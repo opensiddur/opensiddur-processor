@@ -72,6 +72,14 @@ class TestTable(unittest.TestCase):
                 f"{HOME}\t{REPRINT}\tmusaf\trosh_hashanah/musaf\t\n"
             )
 
+    def test_two_printings_in_one_place_are_an_error(self):
+        # a break names its printing by its place: the two could not be told apart
+        with self.assertRaisesRegex(ValueError, "share a place"):
+            table(
+                f"{HOME}\t=\tarvit\trosh_hashanah/musaf\t\n"
+                f"{HOME}\t{REPRINT}\tmusaf\trosh_hashanah/musaf\t\n"
+            )
+
     def test_a_part_of_a_reprint_is_a_part_of_its_home(self):
         loaded = table()
         self.assertEqual(rr.home_urn(TEXT + REPRINT + "/text", loaded), TEXT + HOME)
@@ -128,6 +136,35 @@ class TestFold(unittest.TestCase):
         self.assertEqual(pages.getparent().tag, f"{{{TEI}}}p")
         # only the closing punctuation differs
         self.assertEqual([o.text for o in words.iterfind("j:option", NS)], [":", "׃"])
+
+    def test_a_word_punctuated_otherwise_is_a_wording_of_that_word_alone(self):
+        # a period for a colon after a word that markup (a divine name) follows: the
+        # run is the word and its punctuation, not the next word
+        documents = [
+            (
+                f"/p/{HE}/home.xml",
+                passage(HOME, 3, "שְׂפָתַי. <j:divineName>יְיָ</j:divineName> פִּי"),
+            ),
+            (
+                f"/p/{HE}/musaf.xml",
+                passage(REPRINT, 90, "שְׂפָתַי: <j:divineName>יְיָ</j:divineName> פִּי"),
+            ),
+            (
+                f"/p/{HE}/index.xml",
+                document(
+                    '<tei:div corresp="urn:x-opensiddur:text:siddur:rosh_hashanah/musaf">'
+                    f'<j:transclude type="external" target="{TEXT}{REPRINT}@{HE}"/>'
+                    "</tei:div>"
+                ),
+            ),
+        ]
+        kept = {
+            Path(path).name: root for path, root, *_ in rr.fold(documents, [], table())
+        }
+        _, words = kept["home.xml"].findall(".//tei:choice", NS)
+        self.assertEqual(
+            [o.text for o in words.iterfind("j:option", NS)], ["שְׂפָתַי.", "שְׂפָתַי:"]
+        )
 
     def test_a_reprint_without_its_home_is_an_error(self):
         documents = [(f"/p/{HE}/musaf.xml", passage(REPRINT, 90, "אֲדֹנָי:"))]
