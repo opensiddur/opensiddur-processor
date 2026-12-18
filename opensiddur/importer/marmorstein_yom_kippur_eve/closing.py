@@ -14,6 +14,10 @@ BATCH = "batches/closing_s152_s175"
 ENDING = MAARIV + "/ending"
 APPENDIX_ORDER = (158, 159, 162, 161, 160, *range(163, 176))
 
+#: The text of the lines a daily hymn's printing adds after the hymn itself (the first
+#: day's closing blessing, the Sabbath's verses), by the hymn's day.
+CONCLUSION = "prayer:shir_hayyichud_conclusion/day_{}"
+
 
 def resolved_data(source):
     """The batch's resolved readings, or None if this source has none."""
@@ -192,10 +196,15 @@ def _appendix(index, data, spine, stream):
         lg = None
         poem_open = stanza_open = False
         rows = module["rows"]
+        conclusion = i < 7 and any(row.get("outside_poem") for row in rows)
         for j, row in enumerate(rows, 1):
             inside_poem = not row.get("outside_poem")
             if inside_poem != poem_open:
+                if conclusion and inside_poem and j > 1:
+                    scope(group, "prayer")
                 scope(group, "poem", PREFIX + identity if inside_poem else None)
+                if conclusion and not inside_poem:
+                    scope(group, "prayer", PREFIX + CONCLUSION.format(i + 1))
                 poem_open = inside_poem
                 lg = None
             prose = row.get("prose")
@@ -223,6 +232,8 @@ def _appendix(index, data, spine, stream):
             stanza_open &= not end_stanza
         if poem_open:
             scope(group, "poem")
+        elif conclusion:
+            scope(group, "prayer")
     return docs
 
 

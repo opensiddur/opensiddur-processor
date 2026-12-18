@@ -105,3 +105,53 @@ def test_a_row_naming_its_part_carries_that_part_s_urn():
     corresps = [m.get("corresp") for m in parent.iter(T + "milestone")]
     assert "urn:x-opensiddur:text:prayer:aleinu/al_ken" in corresps
     assert not any("row04" in (c or "") for c in corresps)
+
+
+def test_a_line_printed_after_a_daily_hymn_is_named_as_its_conclusion():
+    from lxml import etree
+
+    from opensiddur.importer.marmorstein_yom_kippur_eve.closing import (
+        CONCLUSION,
+        _appendix,
+    )
+    from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import (
+        XML,
+        T,
+        _ScanStream,
+    )
+
+    def hymn(day, rows):
+        return {
+            "canonical": f"poem:hymn_{day}",
+            "title": f"day {day}",
+            "rows": rows,
+        }
+
+    line = {"he": [{"scan": 160, "text": "שִׁיר", "lang": "he"}]}
+    after = {
+        "he": [{"scan": 160, "text": "בָּרוּךְ אַתָּה", "lang": "he"}],
+        "outside_poem": True,
+        "prose": True,
+    }
+    data = {"appendix": [hymn(1, [line, after])]}
+    data["appendix"] += [hymn(day, [line]) for day in range(2, 9)]
+    index = etree.Element(T + "TEI", {XML + "lang": "he"})
+    spine = etree.Element(T + "div")
+    stream = _ScanStream({"160": "82"}, "test")
+    stream.last = 160
+    docs = _appendix(index, data, spine, stream)
+    day_one = docs["evening_closing_shir_hayyichud.xml"].find(
+        ".//" + T + "body/" + T + "div/" + T + "div"
+    )
+    units = [
+        (m.get("unit"), m.get("corresp")) for m in day_one if m.tag == T + "milestone"
+    ]
+    prefix = "urn:x-opensiddur:text:"
+    assert units == [
+        ("poem", prefix + "poem:hymn_1"),
+        ("poem", None),
+        ("prayer", prefix + CONCLUSION.format(1)),
+        ("prayer", None),
+    ]
+    second_day = day_one.getnext()
+    assert not any(m.get("unit") == "prayer" for m in second_day.iter(T + "milestone"))

@@ -129,3 +129,52 @@ class TestNormalizeDocumentNames(unittest.TestCase):
             "urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_ammekha@sample-project",
         )
         self.assertEqual(result[1].text, "amekha")
+
+
+class TestTextNames(unittest.TestCase):
+    def test_the_shipped_table_names_every_passage_by_a_text_urn(self):
+        from opensiddur.importer.heidenheim_1965.text_urns import load_names
+        from opensiddur.importer.marmorstein_yom_kippur_eve.build import NAMES_FILE
+
+        names = load_names(NAMES_FILE)
+        for old, new in names.items():
+            self.assertTrue(old.startswith("yom_kippur/eve/"), old)
+            self.assertTrue(
+                new.lstrip("+>").startswith(("prayer:", "poem:"))
+                or new == "siddur:" + old,
+                new,
+            )
+
+    def test_passages_are_renamed_and_their_places_kept(self):
+        import tempfile
+
+        from opensiddur.importer.marmorstein_yom_kippur_eve.build import text_names
+
+        s = "urn:x-opensiddur:text:siddur:yom_kippur/eve/"
+        p = "urn:x-opensiddur:text:prayer:"
+        root = etree.fromstring(
+            f'<TEI xmlns="{TEI}" xmlns:j="{J}"><text><body>'
+            f'<div corresp="{s}arvit/confession/anenu">'
+            f'<milestone unit="prayer-part" corresp="{s}arvit/confession/anenu/petition_01"/>'
+            f'<j:transclude target="{s}minchah/sarnu@{PROJECTS["he"]}"/>'
+            f'<j:transclude target="{s}minchah/sarnu@another-project-he"/>'
+            "</div></body></text></TEI>"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            table = Path(directory) / "names.tsv"
+            table.write_text(
+                "yom_kippur/eve/arvit/confession/anenu\t>prayer:anenu/arvit_leil_yom_kippur\n"
+                "yom_kippur/eve/minchah/sarnu\tprayer:sarnu/minchah_erev_yom_kippur\n",
+                encoding="utf-8",
+            )
+            text_names([(table.with_name("file.xml"), root)], table)
+        div = root.find(f".//{{{TEI}}}div")
+        self.assertEqual(div.get("corresp"), s + "arvit/confession/anenu")
+        self.assertEqual(
+            div[0].get("corresp"), p + "anenu/arvit_leil_yom_kippur/petition_01"
+        )
+        self.assertEqual(
+            div[1].get("target"),
+            p + f"sarnu/minchah_erev_yom_kippur@{PROJECTS['he']}",
+        )
+        self.assertEqual(div[2].get("target"), s + "minchah/sarnu@another-project-he")
