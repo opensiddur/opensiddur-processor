@@ -361,6 +361,44 @@ class TestMarkerReconstruct(unittest.TestCase):
         transclusion = next(root.iter(f"{{{P_NS}}}transclude"))
         self.assertEqual(transclusion.get(f"{{{P_NS}}}sections"), section)
 
+    def _amidah_rows(self, nested):
+        # A service's Amidah set from its texts: its pieces around each transclusion
+        # are empty, but for one that holds a heading of its own.
+        outer = "urn:x-opensiddur:text:siddur:a"
+        section = "urn:x-opensiddur:text:siddur:a/b"
+
+        def parallel(words=""):
+            inner = f'<tei:div p:logical-id="i" corresp="{section}">{words}</tei:div>'
+            if nested:
+                inner = f'<tei:div p:logical-id="o" corresp="{outer}">{inner}</tei:div>'
+            return (
+                f'<p:parallel><p:parallelItem role="primary">{inner}'
+                '</p:parallelItem><p:parallelItem role="parallel"/></p:parallel>'
+            )
+
+        xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">
+          <tei:text><tei:body>
+            {parallel()}
+            <p:transclude target="t1"><tei:p>one</tei:p></p:transclude>
+            {parallel("<tei:head>B</tei:head>")}
+            <p:transclude target="t2"><tei:p>two</tei:p></p:transclude>
+            {parallel()}
+          </tei:body></tei:text></tei:TEI>"""
+        root = etree.fromstring(xml.encode())
+        mr.normalize_segment_parts(root)
+        return section, {
+            t.get("target"): t.get(f"{{{P_NS}}}sections")
+            for t in root.iter(f"{{{P_NS}}}transclude")
+        }
+
+    def test_a_nested_division_with_one_piece_of_words_names_its_transclusions(self):
+        section, sections = self._amidah_rows(nested=True)
+        self.assertEqual(sections["t1"].split()[0], section)
+
+    def test_the_books_own_division_with_one_piece_of_words_names_none(self):
+        _, sections = self._amidah_rows(nested=False)
+        self.assertEqual(sections, {"t1": None, "t2": None})
+
     def test_strip_processing_markers_from_header(self):
         ns = {"tei": TEI_NS, "p": P_NS}
         xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">

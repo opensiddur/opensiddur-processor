@@ -1,0 +1,21 @@
+# home	reprint (= on the home's own line)	wording name (where the printings word the text otherwise)	place of the printing in the first day's volume	in the second day's
+prayer:amidah/adonai_sefatai	=	arvit_rosh_hashanah	chol/minchah|rosh_hashanah/minchah_maariv/amidah	rosh_hashanah/day_two/arvit/service
+prayer:amidah/adonai_sefatai	prayer:amidah/shacharit_rosh_hashanah/adonai_sefatai	shacharit_rosh_hashanah	rosh_hashanah/shacharit/silent_amidah	rosh_hashanah/day_two/shacharit/prayers
+prayer:amidah/adonai_sefatai	prayer:amidah/musaf_rosh_hashanah/adonai_sefatai	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/attah_vechartanu	=	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/attah_vechartanu	prayer:amidah/musaf_rosh_hashanah_repetition/attah_vechartanu	musaf_rosh_hashanah_repetition		rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:amidah/musaf_rosh_hashanah/covenant_verse	=	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/covenant_verse	prayer:amidah/musaf_rosh_hashanah_repetition/covenant_verse	musaf_rosh_hashanah_repetition	rosh_hashanah/musaf/repetition	rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:amidah/musaf_rosh_hashanah/offering_formula	=			rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/offering_formula	prayer:amidah/musaf_rosh_hashanah_repetition/offering_formula			rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:amidah/musaf_rosh_hashanah/qadosh_attah	=	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/qadosh_attah	prayer:amidah/musaf_rosh_hashanah_repetition/qadosh_attah	musaf_rosh_hashanah_repetition		rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:amidah/musaf_rosh_hashanah/uvekhen_ten_kavod	=	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/uvekhen_ten_kavod	prayer:amidah/rosh_hashanah/uvekhen_ten_kavod	arvit_rosh_hashanah	rosh_hashanah/minchah_maariv/amidah	
+prayer:amidah/musaf_rosh_hashanah/uvekhen_ten_kavod	prayer:amidah/musaf_rosh_hashanah_repetition/uvekhen_ten_kavod	musaf_rosh_hashanah_repetition		rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:amidah/musaf_rosh_hashanah/uvekhen_tzaddiqim	=	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/uvekhen_tzaddiqim	prayer:amidah/musaf_rosh_hashanah_repetition/uvekhen_tzaddiqim	musaf_rosh_hashanah_repetition		rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:amidah/musaf_rosh_hashanah/vattitten_lanu	=	musaf_rosh_hashanah	rosh_hashanah/musaf	rosh_hashanah/day_two/musaf
+prayer:amidah/musaf_rosh_hashanah/vattitten_lanu	prayer:amidah/musaf_rosh_hashanah_repetition/vattitten_lanu	musaf_rosh_hashanah_repetition	rosh_hashanah/musaf/repetition	rosh_hashanah/day_two/musaf/repetition/gevurot_through_malkhuyot
+prayer:shema/el_melekh_neeman	=	arvit_rosh_hashanah	rosh_hashanah	rosh_hashanah/day_two/arvit/service
+prayer:shema/el_melekh_neeman	prayer:shema/el_melekh_neeman/shacharit_rosh_hashanah_day_two	shacharit_rosh_hashanah_day_two		rosh_hashanah/day_two/shacharit/prayers

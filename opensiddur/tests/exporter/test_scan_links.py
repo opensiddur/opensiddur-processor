@@ -433,6 +433,18 @@ class TestDividedSections(unittest.TestCase):
         )
         self.assertEqual(["321", "322"], _marked(row + _SHARED))
 
+    def test_a_row_left_empty_by_pruning_does_not_hide_the_section(self):
+        row = (
+            '<p:parallel><p:parallelItem role="primary">'
+            + self._piece("shabbat/shacharit/pesukei_dezimra", "first")
+            + '</p:parallelItem><p:parallelItem role="parallel"/></p:parallel>'
+        )
+        emptied = (
+            '<p:parallel><p:parallelItem role="primary"> </p:parallelItem>'
+            '<p:parallelItem role="parallel"/></p:parallel>'
+        )
+        self.assertEqual(["321", "322"], _marked(row + emptied + _SHARED))
+
     def test_a_section_whose_pieces_were_pruned_is_named_on_the_text(self):
         shared = _SHARED.replace(
             "<p:transclude ",
