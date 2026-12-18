@@ -15,6 +15,7 @@ from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.heidenheim_1965.identities import normalize_text_references
+from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.heidenheim_1965.units import words
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
@@ -463,11 +464,13 @@ def main(argv=None):
     if checking:
         return roundtrip.exit_status(
             roundtrip.check(
-                targets, base=args.project_directory.parent, show_diff=args.diff
+                renamed(targets),
+                base=args.project_directory.parent,
+                show_diff=args.diff,
             )
         )
     write_documents(
-        targets,
+        renamed(targets),
         validator=validate,
         overwrite=args.overwrite,
     )

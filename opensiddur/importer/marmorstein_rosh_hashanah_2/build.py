@@ -11,6 +11,7 @@ from pathlib import Path
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.heidenheim_1965.header import source_bibl
+from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     XML,
@@ -153,12 +154,14 @@ def main(argv=None):
     if checking:
         return roundtrip.exit_status(
             roundtrip.check(
-                targets,
+                renamed(targets),
                 base=args.project_directory.parent,
                 show_diff=args.diff,
             )
         )
-    for path in write_documents(targets, validator=validate, overwrite=args.overwrite):
+    for path in write_documents(
+        renamed(targets), validator=validate, overwrite=args.overwrite
+    ):
         print(path)
     return 0
 

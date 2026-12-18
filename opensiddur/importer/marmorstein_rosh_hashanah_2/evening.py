@@ -12,6 +12,7 @@ from pathlib import Path
 from lxml import etree
 
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
+from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     ROLE,
@@ -512,13 +513,13 @@ def main(argv=None):
     if checking:
         return roundtrip.exit_status(
             roundtrip.check(
-                targets,
+                renamed(targets),
                 base=args.project_directory.parent,
                 show_diff=args.diff,
             )
         )
     for target in write_documents(
-        targets, validator=validate, overwrite=args.overwrite
+        renamed(targets), validator=validate, overwrite=args.overwrite
     ):
         print(target)
     return 0

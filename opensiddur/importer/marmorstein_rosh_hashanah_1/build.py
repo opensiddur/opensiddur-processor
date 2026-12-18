@@ -29,6 +29,7 @@ from opensiddur.importer.heidenheim_1965.realizations import (
     validate_generated,
     validate_occurrences,
 )
+from opensiddur.importer.heidenheim_1965.text_urns import renamed, text_urn
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
     ROLE_PREFIX,
@@ -993,6 +994,8 @@ def build_documents(source, project_directory, standalone=None):
             if quotation.get("source_reference_part")
         ]
         for urn in identities:
+            # The registry knows a renamed address by its text URN.
+            urn = text_urn(urn)
             # Numeric scripture descendants can be implicit in the registered book.
             if registry.resolve(urn) != urn:
                 raise ValueError(
@@ -1046,6 +1049,7 @@ def build_documents(source, project_directory, standalone=None):
             for urn in urn_strings(unit.get(key, []))
         }
     ):
+        urn = text_urn(urn)
         parsed = parse_urn(urn)
         if registry.resolve(urn) != urn:
             raise ValueError("Use canonical identity: " + urn)
@@ -1314,7 +1318,9 @@ def plan(source, project_directory):
 
 def build(source, project_directory):
     documents, obsolete, files = plan(source, project_directory)
-    paths = write_documents(documents, validator=validate, obsolete_paths=obsolete)
+    paths = write_documents(
+        renamed(documents), validator=validate, obsolete_paths=obsolete
+    )
     for path, text in files:
         path.parent.mkdir(parents=True, exist_ok=True)
         write_if_changed(path, text)
@@ -1331,7 +1337,7 @@ def check(source, project_directory, *, show_diff=False):
     """
     documents, obsolete, files = plan(source, project_directory)
     return roundtrip.check(
-        documents,
+        renamed(documents),
         base=project_directory.parent,
         files=files,
         obsolete=obsolete,
