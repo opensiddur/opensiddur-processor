@@ -1,6 +1,6 @@
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 from lxml import etree
 
@@ -55,8 +55,8 @@ def words(root):
 REPRINTS = {"selichot/second_day/selach_na": T + "prayer:selach_na"}
 
 
-@mock.patch.object(homes, "DUPLICATES", {})
-@mock.patch.object(homes, "homes", return_value=({}, REPRINTS))
+@unittest.mock.patch.object(homes, "DUPLICATES", {})
+@unittest.mock.patch.object(homes, "homes", return_value=({}, REPRINTS))
 class TestPlace(unittest.TestCase):
     """A reprint's section transcludes the text's one home, with its wording and pages."""
 
@@ -123,8 +123,8 @@ class TestPlace(unittest.TestCase):
             self.place("<tei:p>remember us for life king who desires life</tei:p>")
 
 
-@mock.patch.object(homes, "DUPLICATES", {})
-@mock.patch.object(
+@unittest.mock.patch.object(homes, "DUPLICATES", {})
+@unittest.mock.patch.object(
     homes,
     "homes",
     return_value=(
