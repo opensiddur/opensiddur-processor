@@ -778,6 +778,40 @@ class TestTheContextTheEditionPrints(unittest.TestCase):
         )
         self.assertEqual(["161", "162"], _marked(self._minchah(shared)))
 
+    def test_a_text_set_before_any_page_of_the_edition_links_the_nearest(self):
+        # The book sets the text before it reaches the edition's pages: the edition's unit
+        # of that name is not where it prints this text, so its own printing is linked.
+        shared = _transclude(
+            "urn:x-opensiddur:text:prayer:gevurot",
+            "<tei:p>" + _pb("83", "1949 chol/shacharit/amidah") + "Atah gibor</tei:p>",
+        )
+        body = _transclude(
+            SIDDUR + "chol/minchah/amidah",
+            shared
+            + "<tei:p>"
+            + _pb("161", "1949 chol/minchah/amidah")
+            + "Avot</tei:p>",
+        )
+        self.assertEqual(["83", "161"], _marked(body))
+
+    def test_a_borrowed_texts_link_opens_no_page_of_the_context(self):
+        def text(urn: str, n: str, printing: str) -> str:
+            return _transclude(
+                "urn:x-opensiddur:text:prayer:" + urn,
+                "<tei:p>" + _pb(n, "1949 " + printing) + urn + "</tei:p>",
+            )
+
+        body = _transclude(
+            SIDDUR + "chol/minchah/amidah",
+            text("gevurot", "83", "chol/shacharit/amidah")
+            + text("qedushah", "85", "chol/shacharit/amidah")
+            + "<tei:p>"
+            + _pb("161", "1949 chol/minchah/amidah")
+            + "Avot</tei:p>"
+            + text("binah", "87", "chol/shacharit/amidah"),
+        )
+        self.assertEqual(["83", "85", "161"], _marked(body))
+
     def test_a_context_the_edition_never_prints_falls_back_to_the_nearest(self):
         shared = _transclude(
             "urn:x-opensiddur:text:prayer:gevurot",
