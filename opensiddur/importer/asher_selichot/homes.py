@@ -24,6 +24,9 @@ A wording is named by the occasion of its first printing.
 Every printing keeps its page breaks: a reprint's breaks move into the home, at the same words,
 with the section printing them as their second ``@ed`` token, and the home's own breaks name
 its first printing's section, so that ``scan_links`` links the page the book's printing is on.
+A home that was itself a section names the section it was, even where it stands directly in a
+service: a break naming the whole service would make every unit of that service printed, and
+``scan_links`` would then link no page for a text the service only refers to.
 """
 
 import copy
@@ -551,13 +554,14 @@ def _in_milestone_scope(root, scope, target):
     return False
 
 
-def _fold(documents, home, printings, conditions):
-    """Fold ``printings`` (of one language) into ``home``."""
+def _fold(documents, home, printings, conditions, own_section=None):
+    """Fold ``printings`` (of one language) into ``home``; ``own_section`` is the section
+    the home's division was before it took the text's URN, if it was one."""
     divisions = _divisions(documents)
     if home not in divisions:
         raise ValueError(f"{home} has no home here")
     root, scope = divisions[home]
-    home_section = _home_section(documents, home, root, scope)
+    home_section = own_section or _home_section(documents, home, root, scope)
     home_words = tokens(root, scope)
     home_keys = [t.key for t in home_words]
     # Group printings by wording; name each by its first printing's occasion.
@@ -697,8 +701,10 @@ def place(documents):
                     target = node.get(attr)
                     if target in renamed:
                         node.set(attr, renamed[target])
+        own = {}
         for section, urn in texts.items():
             sections[section][1].set("corresp", urn)
+            own.setdefault(urn, section)
         by_home = defaultdict(list)
         for section, home in reprints.items():
             root, div = sections[section]
@@ -706,7 +712,7 @@ def place(documents):
         for home, printings in sorted(by_home.items()):
             # In the book's order: a wording is named by its first printing.
             printings.sort(key=lambda p: (_first_page(p.root, p.div) or 0, p.section))
-            _fold(docs, home, printings, conditions)
+            _fold(docs, home, printings, conditions, own.get(home))
         for _, root in docs:
             for node in root.iter(_DIV, _MILESTONE):
                 if node.get("corresp") in DUPLICATES:

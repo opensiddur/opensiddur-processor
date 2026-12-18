@@ -217,6 +217,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **Asher's expanded Selichoth links page 16 for the closing Zekhor rachamekha on the second
+  and fourth days (#453).** Since every text got one home, the two homes that stand directly in
+  those days' services (רַחֲמֶיךָ רַבִּים, מַה־בֶּצַע) named their page breaks after the whole
+  service, which made every unit of the service count as printed there, so the scan links linked
+  no page for the texts the service only refers to. A home that was a section now names the
+  section it was, and those days link the first day's pages like the third, fifth, sixth and
+  seventh days and Tzom Gedaliah.
 - **The Typst engine selects every font by its fontconfig name (#456).** Typst names 38 of the
   Builder's installed families differently from fontconfig (Mplus 1p and Shuneet weights, some
   Noto fonts, and the five Shlomo fonts, which it files under `Ezra SIL SR`), so a Typst book
