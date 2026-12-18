@@ -32,6 +32,9 @@ from pathlib import Path
 #: The legacy family is then the alias.
 _DROPPED_NAME_IDS = (16, 17, 21, 22)
 
+#: The font files Typst reads: TrueType and OpenType, single or collections.
+_TYPST_FORMATS = {".ttf", ".otf", ".ttc", ".otc"}
+
 
 @dataclass(frozen=True)
 class FcFace:
@@ -128,6 +131,7 @@ def fontconfig_faces(name: str) -> tuple[FcFace, ...] | None:
     """The faces fontconfig lists under ``name``, among any of their family names.
 
     None when fontconfig is not installed. A variable font's named instances are one face.
+    Files Typst cannot read (Type 1, bitmap) are left out.
     """
     if shutil.which("fc-list") is None:
         return None
@@ -149,6 +153,8 @@ def fontconfig_faces(name: str) -> tuple[FcFace, ...] | None:
         if len(parts) != 6:
             continue
         file, index, weight, slant, width, postscript_name = parts
+        if Path(file).suffix.lower() not in _TYPST_FORMATS:
+            continue  # a Type 1 or bitmap face of the family, which Typst cannot read
         try:
             face = FcFace(
                 file,

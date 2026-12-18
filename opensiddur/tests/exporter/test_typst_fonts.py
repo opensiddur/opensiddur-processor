@@ -55,7 +55,10 @@ FONTCONFIG = {
         ("/pack/FreeSerif.otf", 0, 80, 0, 100, "FreeSerif"),
         ("/fonts/FreeSerifBold.ttf", 0, 200, 0, 100, "FreeSerifBold"),
     ],
-    "Mplus 1p": [("/fonts/MPLUS1p-Regular.ttf", 0, 80, 0, 100, "Mplus1p-Regular")],
+    "Mplus 1p": [
+        ("/fonts/MPLUS1p-Regular.ttf", 0, 80, 0, 100, "Mplus1p-Regular"),
+        ("/type1/MPLUS1p-Regular.pfa", 0, 80, 0, 100, "Mplus1p-Regular"),
+    ],
     "Mplus 1p Bold": [("/fonts/MPLUS1p-Bold.ttf", 0, 200, 0, 100, "Mplus1p-Bold")],
 }
 
@@ -112,6 +115,10 @@ class TestPlan(FakeTools):
         plan = fonts.plan_fonts(["Mplus 1p"], "typst")
         self.assertEqual(plan.typst_name("Mplus 1p"), "Mplus 1p")
         self.assertEqual(plan.copies, [])
+
+    def test_faces_typst_cannot_read_are_left_out(self):
+        files = [f.file for f in fonts.fontconfig_faces("Mplus 1p")]
+        self.assertEqual(files, ["/fonts/MPLUS1p-Regular.ttf"])
 
     def test_two_copies_of_one_face_are_not_ambiguous(self):
         plan = fonts.plan_fonts(["FreeSerif"], "typst")
