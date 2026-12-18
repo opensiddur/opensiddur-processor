@@ -412,6 +412,19 @@ def _record_lost_sections(buckets: dict[str, list[etree.ElementBase]]) -> None:
             following = next(
                 (n for n in elems[index + 1 :] if _column(n) is column), None
             )
+            if following is None and column is not None and not any(kept):
+                # A division holding nothing but transclusions leaves an empty piece in
+                # each parallel around them: its next piece is in the same column of a
+                # later parallel.
+                following = next(
+                    (
+                        n
+                        for n in elems[index + 1 :]
+                        if (other := _column(n)) is not None
+                        and other.get("role") == column.get("role")
+                    ),
+                    None,
+                )
             if following is None:
                 continue
             ancestors = {following, *following.iterancestors()}

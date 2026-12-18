@@ -336,6 +336,31 @@ class TestMarkerReconstruct(unittest.TestCase):
         transclusion = next(root.iter(f"{{{P_NS}}}transclude"))
         self.assertEqual(transclusion.get(f"{{{P_NS}}}sections"), section)
 
+    def test_an_empty_division_between_parallels_is_named_on_its_transclusion(self):
+        # A section holding only a transclusion: its pieces are empty, each in its own
+        # p:parallel around the transclusion, in the column of the same role.
+        section = "urn:x-opensiddur:text:siddur:a/b"
+
+        def parallel():
+            return (
+                '<p:parallel><p:parallelItem role="primary">'
+                f'<tei:div p:logical-id="i" corresp="{section}"/></p:parallelItem>'
+                '<p:parallelItem role="parallel">'
+                f'<tei:div p:logical-id="j" corresp="{section}"/></p:parallelItem>'
+                "</p:parallel>"
+            )
+
+        xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">
+          <tei:text><tei:body>
+            {parallel()}
+            <p:transclude target="t1"><tei:p>one</tei:p></p:transclude>
+            {parallel()}
+          </tei:body></tei:text></tei:TEI>"""
+        root = etree.fromstring(xml.encode())
+        mr.normalize_segment_parts(root)
+        transclusion = next(root.iter(f"{{{P_NS}}}transclude"))
+        self.assertEqual(transclusion.get(f"{{{P_NS}}}sections"), section)
+
     def test_strip_processing_markers_from_header(self):
         ns = {"tei": TEI_NS, "p": P_NS}
         xml = f"""<tei:TEI xmlns:tei="{TEI_NS}" xmlns:p="{P_NS}">
