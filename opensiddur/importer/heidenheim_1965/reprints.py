@@ -185,13 +185,17 @@ class _Text:
         """The punctuation that closes the last word (``:`` or ``׃``)."""
         if not self.words:
             return ""
-        return re.match(r"[^\s\w]*", self.string[self.words[-1][1] :]).group()
+        return self.punctuation(len(self.words) - 1)
+
+    def punctuation(self, index):
+        """The punctuation written right after word ``index``, before any space."""
+        return re.match(r"[^\s\w]*", self.string[self.words[index][1] :]).group()
 
     def end(self, last, trailing=False):
-        """Where word ``last`` ends, with the closing punctuation if ``trailing``."""
+        """Where word ``last`` ends, with the punctuation after it if ``trailing``."""
         end = self.words[last][1]
-        if trailing and last == len(self.words) - 1:
-            end += len(self.trailing())
+        if trailing:
+            end += len(self.punctuation(last))
         return end
 
     def start(self, first):
@@ -361,24 +365,33 @@ def _place_breaks(home_text, home_place, printings):
 
 
 def _runs(home, printings):
-    """[(first word, last word, with the closing punctuation)] where a printing
+    """[(first word, last word, with the punctuation after it)] where a printing
     spells the home's words otherwise.
 
     Each differing word is a run of its own; words joined otherwise (a maqaf for a
-    space) are one run. A run that ends the text takes the closing punctuation along
-    where a printing closes it otherwise.
+    space) are one run. A word a printing punctuates otherwise (a colon for a
+    period) takes its punctuation along, as does a run that ends the text where a
+    printing closes it otherwise.
     """
-    differ, joined, closing = set(), set(), False
+    differ, joined, punctuated = set(), set(), set()
     for printing in printings:
         other = printing.text
         if home.words and home.trailing() != other.trailing():
-            closing = True
+            punctuated.add(len(home.words) - 1)
         for index in range(len(home.words)):
             if home.word(index) != other.word(index):
                 differ.add(index)
             if index + 1 < len(home.words) and home.gap(index) != other.gap(index):
-                differ.update((index, index + 1))
-                joined.add(index)
+                if (
+                    _spaced(home, index)
+                    and _spaced(other, index)
+                    and _after(home, index) == _after(other, index)
+                ):
+                    differ.add(index)
+                    punctuated.add(index)
+                else:
+                    differ.update((index, index + 1))
+                    joined.add(index)
     runs = []
     for index in sorted(differ):
         if runs and runs[-1][1] == index - 1 and index - 1 in joined:
@@ -386,12 +399,25 @@ def _runs(home, printings):
         else:
             runs.append([index, index])
     last_word = len(home.words) - 1
-    if closing and runs and runs[-1][1] == last_word:
-        runs[-1].append(True)
-    elif closing:
+    if last_word in punctuated and not (runs and runs[-1][1] == last_word):
         # only the closing punctuation differs: a run of no words after the last
-        runs.append([last_word + 1, last_word, True])
-    return [(run[0], run[1], len(run) > 2) for run in runs]
+        runs.append([last_word + 1, last_word])
+    return [
+        (first, last, last in punctuated or (last == last_word and first > last))
+        for first, last in runs
+    ]
+
+
+def _spaced(text, index):
+    """Whether a space parts word ``index`` from the next, after its punctuation."""
+    start = text.words[index][1] + len(text.punctuation(index))
+    return start < text.words[index + 1][0] and text.string[start].isspace()
+
+
+def _after(text, index):
+    """What parts word ``index`` from the next, past its punctuation."""
+    start = text.words[index][1] + len(text.punctuation(index))
+    return " ".join(text.string[start : text.words[index + 1][0]].split())
 
 
 def _wordings(home_text, printings, conditions, project, max_run=None):

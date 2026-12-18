@@ -111,6 +111,13 @@ def load_table(path=REPRINTS_FILE):
             ]
             if len(set(worded)) != len(worded):
                 raise ValueError(f"{home}: two printings share a wording name")
+            # a break names its printing by place: two printings in one place
+            # could not be told apart
+            places = [
+                table.places[t][volume] for t in texts if volume in table.places[t]
+            ]
+            if len(set(places)) != len(places):
+                raise ValueError(f"{home}: two printings share a place")
     return table
 
 
@@ -219,7 +226,7 @@ def fold_texts(named, providers, home, printed, project, table):
             f"{CONDITION}{home}/{table.names[p.name]}" for p in worded
         ]
         home_text = reprints._Text(home_root)
-        reprints._wordings(home_text, worded, conditions, project, MAX_RUN)
+        reprints._wordings(home_text, worded, conditions, f"{project}: {home}", MAX_RUN)
         wording_of = {reprints._ed(home_place): own}
         for printing in printings:
             name = table.names[printing.name]

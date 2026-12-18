@@ -30,6 +30,7 @@ from opensiddur.exporter.refdb import milestone_terminates
 TEI = "http://www.tei-c.org/ns/1.0"
 _MILESTONE = f"{{{TEI}}}milestone"
 _PB = f"{{{TEI}}}pb"
+_CHOICE = f"{{{TEI}}}choice"
 BLOCKS = frozenset(f"{{{TEI}}}{name}" for name in ("p", "ab", "lg", "l"))
 
 #: Reference systems of a text (its verses and chapters, mishnayot, reading divisions) run
@@ -49,10 +50,28 @@ def _blank(text: str | None) -> bool:
     return not (text or "").strip()
 
 
+def _is_break_choice(element) -> bool:
+    """Whether `element` is a choice among page breaks: each option holds page breaks only
+    (the pages of one text printed more than once, one option per printing)."""
+    if element.tag != _CHOICE or not _blank(element.text) or not len(element):
+        return False
+    return all(
+        _blank(option.text)
+        and _blank(option.tail)
+        and all(child.tag == _PB and _blank(child.tail) for child in option)
+        for option in element
+    )
+
+
+def _is_page_break(element) -> bool:
+    return element.tag == _PB or _is_break_choice(element)
+
+
 def _leading_page_breaks(block):
     """The page breaks a block opens with and the element after them, or None.
 
-    None when the block opens with text, or holds anything but elements.
+    None when the block opens with text, or holds anything but elements. A choice among page
+    breaks counts as a page break.
     """
     if not _blank(block.text):
         return None
@@ -60,7 +79,7 @@ def _leading_page_breaks(block):
     if any(not isinstance(child.tag, str) for child in children):
         return None  # a comment or processing instruction; leave the block be
     leading = 0
-    while leading < len(children) and children[leading].tag == _PB:
+    while leading < len(children) and _is_page_break(children[leading]):
         if not _blank(children[leading].tail):
             return None
         leading += 1
@@ -133,9 +152,14 @@ def _hoist(block, leading, start, end) -> None:
     before = previous.tail if previous is not None else block.getparent().text
     indent = before if before and _blank(before) and "\n" in before else None
     # Before the block: its leading page breaks, then the start milestone, in order. What
-    # followed the start milestone inside the block becomes the block's opening text.
-    block.text = start.tail
-    for element in (*leading, start):
+    # followed the start milestone inside the block becomes the block's opening text. A choice
+    # among page breaks is phrase-level, so it stays at the start of the block.
+    staying = [element for element in leading if element.tag != _PB]
+    if staying:
+        staying[-1].tail = start.tail
+    else:
+        block.text = start.tail
+    for element in (*(e for e in leading if e.tag == _PB), start):
         element.tail = indent
         block.addprevious(element)
     if end is None:

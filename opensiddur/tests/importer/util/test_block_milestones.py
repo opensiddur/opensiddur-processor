@@ -52,6 +52,26 @@ class TestHoistBlockMilestones(unittest.TestCase):
             f"<tei:lg><tei:l>One</tei:l><tei:l>Two</tei:l></tei:lg>{end('stanza')}",
         )
 
+    def test_choice_among_page_breaks_stays_in_the_block(self):
+        # one text printed twice: each printing's page break in its own wording option
+        J = 'xmlns:j="http://jewishliturgy.org/ns/jlptei/2"'
+        breaks = (
+            f'<tei:choice><j:option {J} corresp="a"><tei:pb n="5"/></j:option>'
+            f'<j:option {J} corresp="b"/></tei:choice>'
+        )
+        moved, text = hoisted(f"<tei:p>{breaks}{start('a')}Words.{end()}</tei:p>")
+        self.assertEqual(moved, 1)
+        self.assertEqual(text, f"{start('a')}<tei:p>{breaks}Words.</tei:p>{end()}")
+
+    def test_choice_of_words_is_not_a_page_break(self):
+        J = 'xmlns:j="http://jewishliturgy.org/ns/jlptei/2"'
+        words = (
+            f'<tei:choice><j:option {J} corresp="a">One</j:option>'
+            f'<j:option {J} corresp="b">Two</j:option></tei:choice>'
+        )
+        inner = f"<tei:p>{words}{start('a')}Words.{end()}</tei:p>"
+        self.assertEqual(hoisted(inner), (0, inner))
+
     def test_nested_units_move_outer_outermost(self):
         # A stanza contains prayer parts, so a stanza that is one prayer part opens first.
         moved, text = hoisted(
