@@ -1,0 +1,96 @@
+# old siddur: address	text URN (= keeps the place; +urn keeps the place and wraps its words; >urn keeps the place and names what is below it)	how it was named	he words	incipit
+yom_kippur/eve/arvit/amidah	+prayer:amidah/arvit_leil_yom_kippur	review	2528	אַתָּה קָדוֹשׁ וְשִׁמְךָ קָדוֹשׁ וּקְדוֹשִׁים בְּכָל־יוֹם יְהַלֲלֽוּךָ סֶּֽלָה:
+yom_kippur/eve/arvit/amidah_conclusion/elohai_ad_shelo	prayer:elohai_ad_shelo/arvit_leil_yom_kippur	review	170	אֱלֹהַי , עַד שֶׁלֹּא נוֹצַֽרְתִּי אֵינִי כְדַי. וְעַכְשָׁו
+yom_kippur/eve/arvit/amidah_conclusion/elohai_netzor	prayer:amidah/arvit_leil_yom_kippur/elohai_netzor	review	206	אֱלֹהַי . נְצוֹר לְשׁוֹנִי מֵרָע וּשְׂפָתַי מִדַּבֵּר מִרְמָה,
+yom_kippur/eve/arvit/amidah_conclusion/quotation/malachi	prayer:amidah/arvit_leil_yom_kippur/yehi_ratzon_sheyibbaneh/quotation/malachi	review	38	וְעָרְבָה לַ ייָ מִנְחַת יְהוּדָה וִירוּשָׁלָֽ͏ִם כִּימֵי עוֹלָם
+yom_kippur/eve/arvit/amidah_conclusion/quotation/psalms	prayer:amidah/arvit_leil_yom_kippur/elohai_netzor/quotation/psalms	review	61	יִהְיוּ לְרָצוֹן אִמְרֵי פִי וְהֶגְיוֹן לִבִּי לְפָנֶֽיךָ יְיָ
+yom_kippur/eve/arvit/amidah_conclusion/yehi_ratzon	prayer:amidah/arvit_leil_yom_kippur/yehi_ratzon_sheyibbaneh	review	88	יְהִי רָצוֹן לְפָנֶֽיךָ יְיָ אֱלֹהֵֽינוּ וֵ אלֹהֵי אֲבוֹתֵֽינוּ
+yom_kippur/eve/arvit/barekhu_inset	prayer:barekhu/arvit_leil_yom_kippur/inset	review	19	בָּרוּךְ שֵׁם כְּבוֹד מַלְכוּתוֹ לְעוֹלָם וָעֶד:
+yom_kippur/eve/arvit/confession/al_chet	+prayer:al_chet/arvit_leil_yom_kippur_selichot	review	1037	עַל חֵטְא שֶׁחָטָֽאנוּ לְפָנֶֽיךָ בְּאֹֽנֶס וּבְרָצוֹן:
+yom_kippur/eve/arvit/confession/ana_tavo	+prayer:tavo_lefanekha_tefillatenu/arvit_leil_yom_kippur_selichot	review	106	אֱלֹהֵֽינוּ וֵ אלֹהֵי אֲבוֹתֵֽינוּ.
+yom_kippur/eve/arvit/confession/anenu	>prayer:anenu/arvit_leil_yom_kippur_selichot	review	458	עֲנֵֽנוּ יְיָ , עֲנֵֽנוּ:
+yom_kippur/eve/arvit/confession/aseh_lemaan	+prayer:aseh_lemaan/arvit_leil_yom_kippur_selichot	review	616	עֲשֵׂה לְמַעַן אֲמִתֶּךָ:
+yom_kippur/eve/arvit/confession/ashamnu	+prayer:ashamnu/arvit_leil_yom_kippur_selichot	review	105	אָשַֽׁמְנוּ. בָּגַֽדְנוּ. גָּזַֽלְנוּ. דִּבַּֽרְנוּ דֹֽפִי. הֶעֱוִֽינוּ. וְהִרְשַֽׁעְנוּ. זַֽדְנוּ.
+yom_kippur/eve/arvit/confession/ata_mevin	+poem:attah_mevin_taalumot_lev/arvit_leil_yom_kippur_selichot	review	655	אַתָּה מֵבִין תַּעֲלוּמוֹת לֵב. אֶֽפֶס לְךָ נִגְלוֹת וְגַם
+yom_kippur/eve/arvit/confession/biblical_pleas	+prayer:veattah_rachum_meqabbel_shavim/arvit_leil_yom_kippur_selichot	review	903	דָּנִיֵּאל אִישׁ חֲמֻדוֹת שִׁוַּע לְפָנֶיךָ,
+yom_kippur/eve/arvit/confession/mi_sheana	>prayer:mi_sheanah/arvit_leil_yom_kippur_selichot	review	520	מִי שֶׁעָנָה לְאַבְרָהָם אָבִֽינוּ בְּהַר הַמֹּרִיָּה, הוּא יַעֲנֵֽנוּ:
+yom_kippur/eve/arvit/confession/opening_pensiveness/the_known_and_hidden	prayer:hazedonot_vehashegagot/arvit_leil_yom_kippur_selichot	review	223	הַזְּדוֹנוֹת וְהַשְּׁגָגוֹת אַתָּה מַכִּיר. הָרָצוֹן, וְהָאֹֽנֶס. הַגְּלוּיִם, וְהַנִּסְתָּרִים,
+yom_kippur/eve/arvit/confession/opening_pensiveness/thou_knowest	prayer:attah_yodea/arvit_leil_yom_kippur_selichot	review	78	אַתָּה יוֹדֵֽעַ רָזֵי עוֹלָם. וְתַעֲלוּמוֹת סִתְרֵי כָל־חָי: אַתָּה
+yom_kippur/eve/arvit/confession/opening_pensiveness/we_have_transgressed	prayer:sarnu/arvit_leil_yom_kippur_selichot/hirshanu	review	110	הִרְשַֽׁעְנוּ וּפָשַֽׁעְנוּ. לָכֵן לֹא נוֹשָֽׁעְנוּ. וְתֵן בְּלִבֵּֽנוּ לַעֲזוֹב
+yom_kippur/eve/arvit/confession/opening_pensiveness/we_turned_away	prayer:sarnu/arvit_leil_yom_kippur_selichot	review	64	סַֽרְנוּ מִמִּצְוֹתֶֽיךָ וּמִמִּשְׁפָּטֶֽיךָ הַטּוֹבִים וְלֹא שָֽׁוָה לָֽנוּ:
+yom_kippur/eve/arvit/confession/opening_pensiveness/what_can_we_say	prayer:mah_nomar/arvit_leil_yom_kippur_selichot	review	57	מַה נֹּאמַר לְפָנֶֽיךָ יוֹשֵׁב מָרוֹם . וּמַה נְּסַפֵּר
+yom_kippur/eve/arvit/confession/penalties	+prayer:al_chet/arvit_leil_yom_kippur_selichot/penalties	review	627	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם אַרְבַּע מִיתוֹת
+yom_kippur/eve/arvit/confession/rachamana	>prayer:rachamana/arvit_leil_yom_kippur_selichot	review	123	רַחֲמָנָא דְּיָעֲנֵה לְעָנְיֵי עֲנֵֽנָא. רַחֲמָנָא דְּיָעֲנֵה לִמְכִיכֵי רוּחָא
+yom_kippur/eve/arvit/confession/shimkha	+prayer:shimkha_meolam/arvit_leil_yom_kippur_selichot	review	147	וּבְכֵן יְהִי רָצוֹן מִלְּפָנֶֽיךָ יְיָ אֱלֹהֵֽינוּ וֵ אלֹהֵי
+yom_kippur/eve/arvit/emet_veemunah_seal_formula	prayer:emet_veemunah/seal/gaal_yisrael	review	16	בָּרוּךְ אַתָּה יְיָ גָּאַל יִשְׂרָאֵל:
+yom_kippur/eve/arvit/ending/aleinu	>prayer:aleinu/arvit_leil_yom_kippur	review	112	וְיָדַעְתָּ הַיּוֹם וַהֲשֵׁבֹתָ אֶל־לְבָבֶֽךָ כִּי יְהֹוָה הוּא הָ
+yom_kippur/eve/arvit/ending/appendix_kaddish	>prayer:kaddish/yatom/arvit_leil_yom_kippur_appendix	review	515	עַל יִשְׂרָאֵל וְעַל רַבָּנָן וְעַל תַּלְמִידֵיהוֹן וְעַל כָּל־תַּלְמִידֵי
+yom_kippur/eve/arvit/ending/kaddish_titkabbal	>prayer:kaddish/titqabbal/arvit_leil_yom_kippur	review	464	וְעַתָּה יִגְדַּל־נָא כֹּחַ אֲדֹנָי כַּאֲשֶׁר דִּבַּֽרְתָּ לֵאמֹר:
+yom_kippur/eve/arvit/ending/keter_malkhut	>poem:keter_malkhut_gabirol	review	13432	לרבי שלמה בן יהודה אבן גבירול.
+yom_kippur/eve/arvit/ending/shir_hakavod	>prayer:seu_shearim/arvit_leil_yom_kippur	review	39	שאו שערים ראשיכם והנשאו פתחי עולם. ויבוא מלך
+yom_kippur/eve/arvit/ending/shir_hayyichud/day7/row33	prayer:shir_hayyichud_conclusion/day_7	review	309	בָּרוּךְ יְיָ אֱלֹהֵי יִשְׂרָאֵל מִן הָעוֹלָם וְעַד הָעוֹלָם.
+yom_kippur/eve/arvit/half_kaddish	+prayer:chatzi_kaddish/arvit_leil_yom_kippur	review	228	יְהֵא שְׁמֵהּ רַבָּא מְבָרַךְ לְעָלַם וּלְעָלְמֵי עָלְמַיָּא.
+yom_kippur/eve/arvit/selichot_following/al_taazvenu	+prayer:al_taazvenu/arvit_leil_yom_kippur_selichot	review	185	אֱלֹהֵֽינוּ וֵ אלֹהֵי אֲבוֹתֵֽינוּ. אַל תַּעַזְבֵֽנוּ. וְאַל תִּטְּשֵֽׁנוּ.
+yom_kippur/eve/arvit/selichot_following/anu_azzei_fanim	+prayer:anu_azzei_fanim/arvit_leil_yom_kippur_selichot	review	87	אָֽנוּ עַזֵּי פָּנִים וְאַתָּה רַחוּם וְחַנּוּן. אָֽנוּ קְשֵׁי
+yom_kippur/eve/arvit/selichot_following/covenant_appeals	+prayer:zekhor_lanu_berit/arvit_leil_yom_kippur_selichot	review	234	זְכָר־לָנוּ בְּרִית רִאשֹׁנִים כַּאֲשֶׁר אָמַרְתָּ.
+yom_kippur/eve/arvit/selichot_following/covenant_petitions	+prayer:zekhor_lanu_berit/arvit_leil_yom_kippur_selichot/petitions	review	1130	יִהְיוּ לְרָצוֹן אִמְרֵי פִֽינוּ וְהֶגְיוֹן לִבֵּֽנוּ לְפָנֶֽיךָ יְיָ
+yom_kippur/eve/arvit/selichot_following/ki_anu_ammekha	+prayer:ki_anu_ammekha/arvit_leil_yom_kippur_selichot	review	169	כִּי אָֽנוּ עַמְּךָ וְאַתָּה אֱלֹהֵֽינוּ
+yom_kippur/eve/arvit/selichot_following/mechal_veselach	+prayer:mechal_uselach/arvit_leil_yom_kippur_selichot	review	564	וּמוֹל אֶת לְבָבֵֽנוּ לְאַהֲבָה וּלְיִרְאָה אֶת שְׁמֶֽךָ. כַּכָּתוּב
+yom_kippur/eve/arvit/selichot_following/otekha_edrosh	>poem:otekha_edrosh_shimon/arvit_leil_yom_kippur_selichot	review	33	כִּי הוּא יַכְאִיב וְיֶחְבָּשׁ:
+yom_kippur/eve/arvit/selichot_following/zekhor_rachamekha	+prayer:zekhor_rachamekha/arvit_leil_yom_kippur_selichot	review	352	חָטָאנוּ צוּרֵנוּ סְלַח לָנוּ יוֹצְרֵנוּ:
+yom_kippur/eve/arvit/selichot_opening	>prayer:selichot/arvit_leil_yom_kippur_selichot	review	673	אִם עֲוֹנוֹת תִּשְׁמָר יָהּ אֲדֹנָי מִי יַעֲמֹד:
+yom_kippur/eve/arvit/selichot_opening/el_erekh_appayim	poem:el_erekh_appayim_attah/arvit_leil_yom_kippur_selichot	review	31	וַיֵּרֶד יְיָ בֶּעָנָן
+yom_kippur/eve/arvit/selichot_opening/exodus_33_19	prayer:ki_al_rachamekha/arvit_leil_yom_kippur_selichot/exodus_33_19	review	63	וַיֹּאמֶר אֲנִי אַעֲבִיר כָּל טוּבִי עַל פָּנֶיךָ וְקָרָאתִי
+yom_kippur/eve/arvit/selichot_opening/haneshamah_lakh	prayer:haneshamah_lakh/arvit_leil_yom_kippur_selichot	review	65	לְמַעַן שִׁמְךָ יְיָ וְסָלַחְתָּ לַעֲוֹנֵנוּ כִּי רַב הוּא:
+yom_kippur/eve/arvit/selichot_opening/keruvim_refrain	poem:adonai_elohei_hatzevaot_yoshev_hakeruvim/arvit_leil_yom_kippur_selichot/refrain	review	31	יְיָ אֱלֹהֵי הַצְּבָאוֹת יֹשֵׁב הַכְּרוּבִים: וְאַתָּה אֱלֹהִים לְבַדֶּךָ:
+yom_kippur/eve/arvit/selichot_opening/ki_attah_tov	prayer:selach_lanu/arvit_leil_yom_kippur_selichot/ki_attah_tov	review	28	כִּי־אַתָּה אֲדֹנָי טוֹב וְסַלָּח וְרַב־חֶֽסֶד לְכָל־קֹרְאֶֽיךָ:
+yom_kippur/eve/arvit/selichot_opening/ki_lo_al_tzidqoteinu	prayer:selichot/ki_lo_al_tzidqoteinu/arvit_leil_yom_kippur_selichot	review	104	כִּי לֹא עַל־צִדְקֹתֵינוּ אֲנַחְנוּ מַפִּילִים תַּחֲנוּנֵינוּ לְפָנֶיךָ. כִּי
+yom_kippur/eve/arvit/selichot_opening/selach_lanu	prayer:selach_lanu/arvit_leil_yom_kippur_selichot	review	28	סְלַח־לָֽנוּ אָבִֽינוּ כִּי חָטָֽאנוּ. מְחַל־לָֽנוּ מַלְכֵּֽנוּ כִּי פָשָֽׁעְנוּ:
+yom_kippur/eve/arvit/selichot_opening/vayaavor	prayer:vayaavor/arvit_leil_yom_kippur_selichot	review	106	וַיַּעֲבֹר יְהֹוָה עַל־פָּנָיו וַיִּקְרָא יְהֹוָה יְהֹוָה אֵל רַחוּם
+yom_kippur/eve/arvit/selichot_poems/amnam_ashmeinu	+poem:amnam_ashmeinu_atzmu_misaper/arvit_leil_yom_kippur_selichot	review	679	אָמְנָם אֲשָׁמֵינוּ עָצְמוּ מִסַּפֵּר. אַנְחוֹת דּוֹרֵנוּ רַבּוּ מִלְּדַבֵּר.
+yom_kippur/eve/arvit/selichot_poems/aqedah_regional_verses	+prayer:selichot/arvit_leil_yom_kippur_selichot/aqedah_regional_verses	review	747	לַ ייָ הַיְשׁוּעָה עַל עַמְּךָ בִרְכָתֶךָ סֶּלָה׃
+yom_kippur/eve/arvit/selichot_poems/aqedah_regional_verses/el_melekh	prayer:el_melekh_yoshev/arvit_leil_yom_kippur_selichot_aqedah	review	199	אֵל מֶלֶךְ. יוֹשֵׁב עַל כִּסֵּא רַחֲמִים. מִתְנַהֵג בַּחֲסִידוּת
+yom_kippur/eve/arvit/selichot_poems/aqedah_regional_verses/vayaavor	prayer:vayaavor/arvit_leil_yom_kippur_selichot_aqedah	review	169	(וְשָׁם נֶאֱמַר) סְלַח־לָֽנוּ אָבִֽינוּ כִּי חָטָֽאנוּ. מְחַל־לָֽנוּ מַלְכֵּֽנוּ
+yom_kippur/eve/arvit/selichot_poems/selach_na_ashamot	>poem:selach_na_ashamot/arvit_leil_yom_kippur_selichot	review	459	סְלַח נָא אֲשָׁמוֹת וּפִשְׁעֵי לְאֻמֶּךָ. לַעֲוֹן בָּנֶיךָ בַּל
+yom_kippur/eve/arvit/selichot_poems/selach_regional_verses	+prayer:selichot/arvit_leil_yom_kippur_selichot/selach_regional_verses	review	559	לַ ייָ הַיְשׁוּעָה עַל עַמְּךָ בְרָכָתֶֽךָ סֶּֽלָה׃
+yom_kippur/eve/arvit/selichot_poems/selach_regional_verses/el_melekh	prayer:el_melekh_yoshev/arvit_leil_yom_kippur_selichot_selach	review	35	וַיֵּרֶד יְהֹוָה בֶּעָנָן וַיִּתְיַצֵּב עִמּוֹ שָׁם וַיִּקְרָא בְשֵׁם
+yom_kippur/eve/arvit/selichot_poems/selach_regional_verses/vayaavor	prayer:vayaavor/arvit_leil_yom_kippur_selichot_selach	review	169	(וְשָׁם נֶאֱמַר) סְלַח־לָֽנוּ אָבִֽינוּ כִּי חָטָֽאנוּ. מְחַל־לָֽנוּ מַלְכֵּֽנוּ
+yom_kippur/eve/arvit/selichot_poems/taaleh_and_psalms	+prayer:selichot/arvit_leil_yom_kippur_selichot/taaleh_and_psalms	review	303	תַּעֲלֶה אֲרוּכָה. לְעָלֶה נִדָּף. תִּנָּחֵם עַל עָפָר וָאֵפֶר:
+yom_kippur/eve/arvit/selichot_poems/taaleh_and_psalms/el_melekh	prayer:el_melekh_yoshev/arvit_leil_yom_kippur_selichot_taaleh	review	197	אֵל מֶלֶךְ. יוֹשֵׁב עַל כִּסֵּא רַחֲמִים. מִתְנַהֵג בַּחֲסִידוּת
+yom_kippur/eve/arvit/selichot_poems/taaleh_and_psalms/vayaavor	prayer:vayaavor/arvit_leil_yom_kippur_selichot_taaleh	review	166	(וְשָׁם נֶאֱמַר) סְלַח־לָנוּ אָבִינוּ כִּי חָטָאנוּ. מְחַל־לָנוּ מַלְכֵּנוּ
+yom_kippur/eve/arvit/selichot_poems/tummat_tzurim_vechasdam	>poem:tummat_tzurim_vechasdam/arvit_leil_yom_kippur_selichot	review	643	אֱלֹהֵינוּ וֵ אלֹהֵי אֲבוֹתֵינוּ.
+yom_kippur/eve/arvit/shabbat_conclusion	>prayer:meein_sheva/arvit_leil_yom_kippur	review	396	מָגֵן אָבוֹת בִּדְבָרוֹ מְחַיֵּה מֵתִים בְּמַאֲמָרוֹ הַמֶּֽלֶךְ הַקָּדוֹשׁ
+yom_kippur/eve/arvit/shabbat_conclusion/quotation	prayer:vayekhulu/arvit_leil_yom_kippur/quotation	review	132	וַיְכֻלּוּ הַשָּׁמַֽיִם וְהָאָֽרֶץ וְכָל־צְבָאָם:
+yom_kippur/eve/arvit/shabbat_conclusion/vayekhulu	prayer:vayekhulu/arvit_leil_yom_kippur	review	0	
+yom_kippur/eve/arvit/shomea_tefillah	>prayer:shomea_tefillah/arvit_leil_yom_kippur	review	1699	שֹׁמֵעַ תְּפִלָּה עָדֶיךָ כָּל־בָּשָׂר יָבֹאוּ:
+yom_kippur/eve/arvit/shomea_tefillah/early_print_order	+prayer:shomea_tefillah/arvit_leil_yom_kippur_early_print	review	1379	לְפָנֶיךָ יְיָ אֱלֹהֵינוּ יִכְרְעוּ וְיִפֹּלוּ וְלִכְבוֹד שִׁמְךָ יְקָר
+yom_kippur/eve/arvit/viddui	>prayer:al_chet/arvit_leil_yom_kippur	review	1810	עַל חֵטְא שֶׁחָטָֽאנוּ לְפָנֶֽיךָ בְּאֹֽנֶס וּבְרָצוֹן:
+yom_kippur/eve/arvit/viddui/ashamnu	prayer:ashamnu/arvit_leil_yom_kippur	review	105	אָשַֽׁמְנוּ. בָּגַֽדְנוּ. גָּזַֽלְנוּ. דִּבַּֽרְנוּ דֹפִי. הֶעֱוִֽינוּ. וְהִרְשַֽׁעְנוּ. זַֽדְנוּ.
+yom_kippur/eve/arvit/viddui/attah_yodea	prayer:attah_yodea/arvit_leil_yom_kippur	review	78	אַתָּה יוֹדֵֽעַ רָזֵי עוֹלָם. וְתַעֲלוּמוֹת סִתְרֵי כָל־חָי: אַתָּה
+yom_kippur/eve/arvit/viddui/frankfurt_refrain_cue	=	review	0	
+yom_kippur/eve/arvit/viddui/mah_nommar	prayer:mah_nomar/arvit_leil_yom_kippur	review	57	מַה נֹּאמַר לְפָנֶֽיךָ יוֹשֵׁב מָרוֹם . וּמַה נְּסַפֵּר
+yom_kippur/eve/arvit/viddui/quotation/nehemiah	prayer:sarnu/arvit_leil_yom_kippur/quotation/nehemiah	review	35	וְאַתָּה צַדִּיק עַל כָּל־הַבָּא עָלֵֽינוּ. כִּי אֱמֶת עָשִֽׂיתָ
+yom_kippur/eve/arvit/viddui/sarnu	prayer:sarnu/arvit_leil_yom_kippur	review	29	סַֽרְנוּ מִמִּצְוֹתֶֽיךָ וּמִמִּשְׁפָּטֶֽיךָ הַטּוֹבִים וְלֹא שָֽׁוָה לָֽנוּ:
+yom_kippur/eve/arvit/viddui/tavo	prayer:tavo_lefanekha_tefillatenu/arvit_leil_yom_kippur	review	91	תָּבֹא לְפָנֶֽיךָ תְּפִלָּתֵֽנוּ, וְאַל תִּתְעַלַּם מִתְּחִנָּתֵֽנוּ. שֶׁאֵין אֲנַֽחְנוּ
+yom_kippur/eve/arvit/yaaleh_tachanunenu	>poem:yaaleh_tachanunenu/arvit_leil_yom_kippur	review	155	יַעֲלֶה תַּחֲנוּנֵֽינוּ מֵעֶֽרֶב. וְיָבֹא שׁוֹבֵב מִבֹּֽקֶר. וְיֵרָאֶה רִנּוּנֵֽנוּ
+yom_kippur/eve/minchah/al_chet_refrain_occurrence_21	prayer:al_chet/refrain_occurrence_21	review	29	וְעַל כֻּלָּם אֱלֽוֹהַּ סְלִיחוֹת סְלַח־לָֽנוּ. מְחַל־לָֽנוּ. כַּפֶּר־לָֽנוּ:
+yom_kippur/eve/minchah/al_chet_refrain_occurrence_34	prayer:al_chet/refrain_occurrence_34	review	29	וְעַל כֻּלָּם אֱלֽוֹהַּ סְלִיחוֹת סְלַח־לָֽנוּ. מְחַל־לָֽנוּ. כַּפֶּר־לָֽנוּ:
+yom_kippur/eve/minchah/al_chet_refrain_occurrence_47	prayer:al_chet/refrain_occurrence_47	review	29	וְעַל כֻּלָּם אֱלֽוֹהַּ סְלִיחוֹת סְלַח־לָֽנוּ. מְחַל־לָֽנוּ. כַּפֶּר־לָֽנוּ:
+yom_kippur/eve/minchah/attah_yodea	prayer:attah_yodea/minchah_erev_yom_kippur	review	78	אַתָּה יוֹדֵֽעַ רָזֵי עוֹלָם. וְתַעֲלוּמוֹת סִתְרֵי כָּל־חָי: אַתָּה
+yom_kippur/eve/minchah/capital_penalties	prayer:al_chet/capital_penalties	review	205	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם אַרְבַּע מִיתוֹת
+yom_kippur/eve/minchah/capital_penalties_continued	prayer:al_chet/capital_penalties_continued	review	94	כִּי אַתָּה סָלְחָן לְיִשְׂרָאֵל וּמָחֳלָן לְשִׁבְטֵי יְשֻׁרוּן בְּכָל
+yom_kippur/eve/minchah/elohai_ad_shelo	prayer:elohai_ad_shelo/minchah_erev_yom_kippur	review	170	אֱלֹהַי , עַד־שֶׁלֹּא נוֹצַֽרְתִּי אֵינִי כְדַי. וְעַכְשָׁו שֶׁנּוֹצַֽרְתִּי
+yom_kippur/eve/minchah/frankfurt_penalties_1	prayer:al_chet/frankfurt_penalties_1	review	21	וְעַל חֲטָאִים שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם אָשָׁם:
+yom_kippur/eve/minchah/frankfurt_penalties_2	prayer:al_chet/frankfurt_penalties_2	review	24	וְעַל חֲטָאִים שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם אָשָׁם תָּלוּי:
+yom_kippur/eve/minchah/frankfurt_penalties_3	prayer:al_chet/frankfurt_penalties_3	review	21	וְעַל חֲטָאִים שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם כָּרֵת:
+yom_kippur/eve/minchah/frankfurt_penalties_4	prayer:al_chet/frankfurt_penalties_4	review	28	וְעַל חֲטָאִים שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם מִיתָה בִּידֵי שָׁמָֽיִם:
+yom_kippur/eve/minchah/frankfurt_penalties_5	prayer:al_chet/frankfurt_penalties_5	review	27	וְעַל חֲטָאִים שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם מַלְקוּת אַרְבָּעִים:
+yom_kippur/eve/minchah/frankfurt_penalties_6	prayer:al_chet/frankfurt_penalties_6	review	26	וְעַל חֲטָאִים שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם מַכַּת מַרְדּוּת:
+yom_kippur/eve/minchah/mah_nommar	prayer:mah_nomar/minchah_erev_yom_kippur	review	57	מַה נֹּאמַר לְפָנֶֽיךָ יוֹשֵׁב מָרוֹם . וּמַה נְּסַפֵּר
+yom_kippur/eve/minchah/ordinary_penalties_1	prayer:al_chet/ordinary_penalties_1	review	30	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם אָשָׁם וַדַּי
+yom_kippur/eve/minchah/ordinary_penalties_2	prayer:al_chet/ordinary_penalties_2	review	28	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם מַכַּת מַרְדּוּת:
+yom_kippur/eve/minchah/ordinary_penalties_3	prayer:al_chet/ordinary_penalties_3	review	29	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם מַלְקוּת אַרְבָּעִים:
+yom_kippur/eve/minchah/ordinary_penalties_4	prayer:al_chet/ordinary_penalties_4	review	30	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם מִיתָה בִּידֵי
+yom_kippur/eve/minchah/ordinary_penalties_5	prayer:al_chet/ordinary_penalties_5	review	35	וְעַל חֲטָאִים שֶׁ״חַ שֶׁאָֽנוּ חַיָּבִים עֲלֵיהֶם כָּרֵת וַעֲרִירִי
+yom_kippur/eve/minchah/sarnu	prayer:sarnu/minchah_erev_yom_kippur	review	29	סַֽרְנוּ מִמִּצְוֺתֶֽיךָ וּמִמִּשְׁפָּטֶֽיךָ הַטּוֹבִים וְלֹא שָֽׁוָה לָֽנוּ:
+yom_kippur/eve/minchah/uvekhen	prayer:al_chet/uvekhen	review	75	וּבְכֵן יְהִי רָצוֹן מִלְּפָנֶֽיךָ יְיָ אֱלֹהֵֽינוּ וֵ אלֹהֵי

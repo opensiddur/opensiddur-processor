@@ -192,6 +192,8 @@ def crown_documents(index, lang, data, maariv):
     head = element(div, "head")
     stream.mark(head, 176 if lang == "he" else 177)
     _evening_words(head, data["title"][lang], lang)
+    # The poet's name is printed with the poem, so it belongs to the poem's text.
+    scope(div, "poem", PREFIX + POEM)
     byline = element(div, "p")
     _evening_words(byline, data["byline"][lang], lang)
     title_stmt = root.find(".//" + T + "titleStmt")
@@ -202,7 +204,6 @@ def crown_documents(index, lang, data, maariv):
     )
     title_stmt.remove(author)
     title_stmt.insert(1, author)
-    scope(div, "poem", PREFIX + POEM)
     lg = None
     p = None
     excerpt = False

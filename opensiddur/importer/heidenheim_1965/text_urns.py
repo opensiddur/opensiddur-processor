@@ -16,6 +16,10 @@ the Amidah's parts are ``prayer:amidah/<service>_rosh_hashanah[_repetition][_day
 
 The recipes in sourcetexts keep the old addresses: they are reviewed records, and the
 stages that read each other's files compare them by those addresses.
+
+The Yom Kippur eve volume names its passages the same way, from its own table
+(``marmorstein_yom_kippur_eve/text_urns.tsv``), with :func:`load_names`, :func:`renamer`
+and :func:`rename` given that volume's projects.
 """
 
 import collections
@@ -42,6 +46,10 @@ KEEP = "="
 #: The mark of a name that wraps the words of a place instead of renaming it.
 WRAP = "+"
 
+#: The mark of a name for what is below a place that keeps its own address: the
+#: division already holds the text's own (or an enclosing text's) URN, and needs no wrap.
+BELOW = ">"
+
 #: Attributes that hold URNs.
 URN_ATTRIBUTES = ("corresp", "target", "targetEnd", "source", "ref", "sameAs")
 
@@ -54,7 +62,9 @@ def load_names(path=NAMES_FILE):
     (a section of the service that printings name in their page breaks). A name written
     ``+prayer:…`` keeps the address's own division a place, which another edition's
     printing of the text shares, and moves its words into a division with the text URN
-    inside it (:data:`WRAP`).
+    inside it (:data:`WRAP`). A name written ``>prayer:…`` keeps the address a place
+    and names only what is below it (:data:`BELOW`), for a division whose text is
+    already named inside it.
     """
     names = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -66,7 +76,7 @@ def load_names(path=NAMES_FILE):
         if new == KEEP:
             names[old] = "siddur:" + old
             continue
-        if new.lstrip(WRAP).startswith("siddur:") or ":" not in new:
+        if new.lstrip(WRAP + BELOW).startswith("siddur:") or ":" not in new:
             raise ValueError(f"{old} must be named by a text URN, not {new!r}")
         names[old] = new
     shared = [
@@ -87,14 +97,16 @@ def renamer(names):
     (``rosh_hashanah/musaf/avot_close``).
     """
     wrapped = {old: new[1:] for old, new in names.items() if new.startswith(WRAP)}
+    below = {
+        **{old: new[1:] for old, new in names.items() if new.startswith(BELOW)},
+        **wrapped,
+    }
 
     def replace(match):
         old = match.group(1)
-        if old in wrapped:
+        if old in below:
             # The place itself stays; only what is below it is the text.
-            return (
-                match.group(0) if match.group(2) != "/" else TEXT + wrapped[old] + "/"
-            )
+            return match.group(0) if match.group(2) != "/" else TEXT + below[old] + "/"
         return TEXT + names[old] + match.group(2)
 
     if not names:
@@ -111,7 +123,7 @@ def renamer(names):
     return rewrite
 
 
-def _rename_value(value, rewrite):
+def _rename_value(value, rewrite, projects=PROJECTS):
     """One URN-holding attribute value, renamed.
 
     A transclusion pinned to a project outside these volumes (``…@hasiddur_hashalem-…``)
@@ -120,7 +132,7 @@ def _rename_value(value, rewrite):
     resolves when only the start's prefix was renamed.
     """
     urn, at, project = value.partition("@")
-    if at and project not in PROJECTS:
+    if at and project not in projects:
         return value
     if " " in urn or SIDDUR not in urn:
         return rewrite(urn) + at + project
@@ -154,8 +166,11 @@ def _wrap(root, wrapped):
     return changed
 
 
-def rename(root, rewrite):
-    """Rename URNs in a document's attributes and idno text. True when anything changed."""
+def rename(root, rewrite, projects=PROJECTS):
+    """Rename URNs in a document's attributes and idno text. True when anything changed.
+
+    ``projects`` are the projects the table's volumes write: a transclusion pinned to
+    any other keeps its target."""
     changed = _wrap(root, getattr(rewrite, "wrapped", {}))
     for element in root.iter():
         if not isinstance(element.tag, str):
@@ -163,7 +178,7 @@ def rename(root, rewrite):
         for attribute in URN_ATTRIBUTES:
             value = element.get(attribute)
             if value and SIDDUR in value:
-                new = _rename_value(value, rewrite)
+                new = _rename_value(value, rewrite, projects)
                 if new != value:
                     element.set(attribute, new)
                     changed = True

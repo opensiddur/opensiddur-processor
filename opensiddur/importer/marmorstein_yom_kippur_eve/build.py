@@ -7,6 +7,7 @@ from pathlib import Path
 from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.common.validate_names import load_spellings, respell, respell_urns
 from opensiddur.importer.heidenheim_1965.header import source_bibl
+from opensiddur.importer.heidenheim_1965.text_urns import load_names, rename, renamer
 from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     TEI,
@@ -153,6 +154,24 @@ def opening_document(lang, pages, layouts):
     return root
 
 
+#: Each passage the readings address by its place, by that old address, and its text URN
+#: (the rules of :mod:`opensiddur.importer.heidenheim_1965.text_urns`).
+NAMES_FILE = Path(__file__).with_name("text_urns.tsv")
+
+
+def text_names(targets, names_file=NAMES_FILE):
+    """``targets`` with every passage's old `siddur:` address renamed to its text URN.
+
+    A `siddur:` URN names a place and holds no words (`specs/SIDDUR_URN_SCHEME.md`); the
+    readings keep the addresses they were reviewed under.
+    """
+    rewrite = renamer(load_names(names_file))
+    projects = frozenset(PROJECTS.values())
+    for _, root in targets:
+        rename(root, rewrite, projects)
+    return targets
+
+
 def normalize_document_names(targets):
     """Apply standard spellings to generated URNs and file references."""
     normalized = []
@@ -261,7 +280,7 @@ def main(argv=None):
                 (args.project_directory / PROJECTS[lang] / name, doc)
                 for name, doc in docs.items()
             )
-    targets = normalize_document_names(targets)
+    targets = text_names(normalize_document_names(targets))
     if checking:
         return roundtrip.exit_status(
             roundtrip.check(

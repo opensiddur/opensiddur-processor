@@ -26,6 +26,7 @@ TABLE = (
     "rosh_hashanah/shacharit/repetition\tprayer:amidah/shacharit_rosh_hashanah_repetition\n"
     "rosh_hashanah/shacharit/repetition/hodaah\t=\n"
     "chol/shacharit/pesuqei_dezimrah/az_yashir\t+prayer:az_yashir\n"
+    "yom_kippur/eve/arvit/confession/anenu\t>prayer:anenu/arvit_leil_yom_kippur\n"
 )
 
 
@@ -42,6 +43,14 @@ class TestLoadNames(unittest.TestCase):
         self.assertEqual(
             loaded["chol/shacharit/pesuqei_dezimrah/az_yashir"], "+prayer:az_yashir"
         )
+
+    def test_reads_a_name_for_what_is_below_a_place(self):
+        self.assertEqual(
+            names(TABLE)["yom_kippur/eve/arvit/confession/anenu"],
+            ">prayer:anenu/arvit_leil_yom_kippur",
+        )
+        with self.assertRaisesRegex(ValueError, "text URN"):
+            names("a/b\t>siddur:c\n")
 
     def test_refuses_a_shared_name(self):
         with self.assertRaisesRegex(ValueError, "share a text URN"):
@@ -100,6 +109,15 @@ class TestRenamer(unittest.TestCase):
         self.assertEqual(self.rewrite(place + "/quote_1"), P + "az_yashir/quote_1")
         self.assertEqual(self.rewrite.wrapped, {place: P + "az_yashir"})
 
+    def test_a_place_named_below_keeps_its_address_and_is_not_wrapped(self):
+        place = S + "yom_kippur/eve/arvit/confession/anenu"
+        self.assertEqual(self.rewrite(place), place)
+        self.assertEqual(
+            self.rewrite(place + "/petition_01"),
+            P + "anenu/arvit_leil_yom_kippur/petition_01",
+        )
+        self.assertNotIn(place, self.rewrite.wrapped)
+
 
 class TestRename(unittest.TestCase):
     def setUp(self):
@@ -136,6 +154,21 @@ class TestRename(unittest.TestCase):
         root = self.document(f'<j:transclude target="{target}"/>')
         text_urns.rename(root, self.rewrite)
         self.assertEqual(root.find(f".//{{{J}}}transclude").get("target"), target)
+
+    def test_a_target_pinned_to_a_project_of_the_named_volumes_is_renamed(self):
+        eve = "prayerbook_for_the_eve_of_atonement-heidenheim-1965-he"
+        place = S + "yom_kippur/eve/arvit/confession/anenu"
+        root = self.document(f'<j:transclude target="{place}/petition_01@{eve}"/>')
+        text_urns.rename(root, self.rewrite)
+        self.assertEqual(
+            root.find(f".//{{{J}}}transclude").get("target"),
+            f"{place}/petition_01@{eve}",
+        )
+        text_urns.rename(root, self.rewrite, frozenset({eve}))
+        self.assertEqual(
+            root.find(f".//{{{J}}}transclude").get("target"),
+            P + f"anenu/arvit_leil_yom_kippur/petition_01@{eve}",
+        )
 
     def test_a_range_is_renamed_end_by_end(self):
         root = self.document(
