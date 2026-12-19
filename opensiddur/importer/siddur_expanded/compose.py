@@ -12,6 +12,7 @@ from pathlib import Path
 from lxml import etree as E
 
 from opensiddur.importer.birnbaum_scan.build.common import PROJECT_EN, PROJECT_HE
+from opensiddur.importer.util.expanded_pages import drop_page_breaks
 
 from .xml import NS, TEXT, XID, J, T, feature, parse_fragment, serialize, transclude
 
@@ -289,21 +290,10 @@ class Composer:
                     continue
                 if element.tag == f"{{{T}}}div" or corresp.startswith(TEXT):
                     element.attrib.pop("corresp", None)
-            # A page that begins with one of the edition's texts begins in that text's
-            # own file, as one break per printing. A break left before it in the edition's
-            # outline is a page of the edition, not of whatever text this book sets.
-            for e in list(root.iter(f"{{{J}}}transclude")):
-                if self.structural(unpinned(e.get("target") or "")):
-                    continue
-                previous = e.getprevious()
-                while (
-                    previous is not None
-                    and previous.tag == f"{{{T}}}pb"
-                    and not (previous.tail or "").strip()
-                ):
-                    earlier = previous.getprevious()
-                    previous.getparent().remove(previous)
-                    previous = earlier
+            # The book may set any edition's words, so it carries no edition's pages:
+            # a page break comes only from the text a transclusion sets, as one break
+            # per printing in that text's own file.
+            drop_page_breaks(root)
             for e in list(root.xpath(".//tei:note", namespaces=NS)):
                 text = " ".join("".join(e.itertext()).split())
                 if (

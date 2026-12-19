@@ -66,10 +66,11 @@ from opensiddur.importer.scan.authoring import (
     rubric_note,
     write_documents,
 )
+from opensiddur.importer.util.expanded_pages import drop_page_breaks
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
-from . import BOOK, IDENTIFIER, PROJECTS
+from . import BOOK, EXPANDED, IDENTIFIER, PROJECTS
 from .modules import header_factory, load_readings, placed_printing, volume
 from .rows import folios
 
@@ -503,6 +504,9 @@ def spine_document(
                 spine.group(parent, step)
             else:
                 spine.steps(parent, [step])
+    if spec.get("project") == EXPANDED:
+        # Its pages come from the texts it transcludes (util.expanded_pages).
+        drop_page_breaks(root)
     return root
 
 

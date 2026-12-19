@@ -421,12 +421,9 @@ def titqabbal_document(project_directory):
     body = root.find(f"{{{TEI}}}text")
     body.clear()
     div = element(element(body, "body"), "div", corresp=urn)
-    page = copy.deepcopy(pages[0])
-    page.tail = None
-    # one printing here: the edition alone names its page
-    if page.get("ed"):
-        page.set("ed", page.get("ed").split()[0])
-    div.append(page)
+    page = pages[0]
+    # No page break: an expanded book's pages come from the texts it transcludes
+    # (util.expanded_pages), and this copy is its own.
     paragraph = element(div, "p")
     paragraph.set(XML + "lang", "arc")
     copied = copy.deepcopy(span)

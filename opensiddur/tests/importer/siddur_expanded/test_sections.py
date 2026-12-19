@@ -53,14 +53,10 @@ class TestSections(unittest.TestCase):
         self.assertIn(f'corresp="{S}chol/arvit"', composed)
         self.assertIn(f'corresp="{S}chol/arvit/shema"', composed)
 
-    def test_breaks_before_a_text_are_left_to_the_text(self):
+    def test_the_book_carries_no_page_breaks_of_its_own(self):
+        # Its pages come only from the texts it transcludes (#453).
         composed = self.composer.source(S + "chol/arvit")
-        self.assertNotIn('n="11"', composed)
-        self.assertNotIn('n="12"', composed)
-
-    def test_a_break_before_a_container_it_expands_stays(self):
-        composed = self.composer.source(S + "chol/arvit")
-        self.assertIn('n="10"', composed)
+        self.assertNotIn("pb", composed)
 
 
 class TestUniqueSections(unittest.TestCase):

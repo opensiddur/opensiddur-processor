@@ -39,8 +39,11 @@ class SharedTitqabbalTests(unittest.TestCase):
                 encoding="utf-8",
             )
             root = etree.fromstring(normalized_xml(titqabbal_document(base)).encode())
-            page = root.find(f".//{{{T}}}pb")
-            self.assertEqual((page.get("n"), page.get("ed")), ("69", "1965"))
+            # the expanded book carries no page break of its own (#453); its words
+            # still cite the Kaddish's own page
+            self.assertIsNone(root.find(f".//{{{T}}}pb"))
+            cited = root.find(f".//{{{T}}}seg[@facs]")
+            self.assertEqual(cited.get("facs"), "https://example.test/n159.jpg")
 
     def test_provider_marks_epithet_and_preserves_original_dependency(self):
         with tempfile.TemporaryDirectory() as temporary:

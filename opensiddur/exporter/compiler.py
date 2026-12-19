@@ -81,7 +81,7 @@ from opensiddur.exporter.linear import (
     reset_linear_data,
 )
 from opensiddur.exporter.milestone_annotations import place_milestone_annotations
-from opensiddur.exporter.omitted_page_breaks import page_breaks_in
+from opensiddur.exporter.omitted_page_breaks import page_breaks_in, page_in_force
 from opensiddur.exporter.refdb import (
     ReferenceDatabase,
     file_hash,
@@ -183,6 +183,9 @@ P_PRINT_EXCLUDED = f"{{{PROCESSING_NAMESPACE}}}print-excluded"
 #: On a page break kept, empty, where a left-out passage ends: the passage held it
 #: (see omitted_page_breaks).
 P_OMITTED = f"{{{PROCESSING_NAMESPACE}}}omitted"
+#: On a page break set, empty, in front of a transcluded range: the page in force where the
+#: range begins in its own file (see _open_page_at_start).
+P_OPENING = f"{{{PROCESSING_NAMESPACE}}}opening"
 #: On the p:transclude left by a transclusion that could not be resolved inside such a scope.
 P_UNAVAILABLE = f"{{{PROCESSING_NAMESPACE}}}unavailable"
 P_PINNED = f"{{{PROCESSING_NAMESPACE}}}pinned"
@@ -1659,6 +1662,30 @@ class CompilerProcessor:
                 self._scopes_open_in_range.append(xml_id)
             self._markers_at_start.append(marker)
         self._scopes_before_start = []
+
+    def _open_page_at_start(self) -> None:
+        """Set, in front of the range's start, the page breaks in force where it begins.
+
+        A range that begins mid-page holds no break of its first page, so without them a
+        book setting another project's text would credit its first words to whatever page
+        it was on before (#453). They are copies, empty and marked ``p:opening``; scan links
+        link one only where the page it names is not the one the book is on. A project
+        setting its own text needs none: its pages are its own.
+        """
+        if not self._keeps_page_breaks or getattr(self, "start_element", None) is None:
+            return
+        frames = self.linear_data.processing_context
+        caller = frames[-2]["project"] if len(frames) > 1 else None
+        if caller == self.project:
+            # A project setting its own text keeps its own pages: they are where it is.
+            return
+        for pb in page_in_force(self.start_element):
+            kept = etree.Element(pb.tag, nsmap=self.ns_map)
+            for key, value in pb.attrib.items():
+                if key != XML_ID:
+                    kept.set(key, value)
+            kept.set(P_OPENING, "true")
+            self._markers_at_start.append(kept)
 
     def _closer_for(self, xml_id: str) -> ElementBase:
         """A `j:endConditional` for a scope whose own closer lies past the range's end.

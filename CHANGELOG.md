@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Expanded books take their pages from the texts they set.** The expanded siddur and
+  maḥzor may set any edition's words, so their own files no longer carry any edition's page
+  breaks (#453). Where a transcluded text begins inside another project's file, the compiler
+  sets the page of each printing in force there (`p:opening`), and the scan links open that
+  page where the transclusion begins and the page source changes. Documentary books are
+  unchanged; the expanded siddur gains about 660 links (mostly JPS 1917 readings), the
+  expanded maḥzor about 160.
 - **The Rosh Hashanah volumes keep no words under `siddur:`.** Each passage the two
   Heidenheim–Marmorstein Rosh Hashanah volumes printed under a place address now has a
   `prayer:` or `poem:` text URN (`opensiddur/importer/heidenheim_1965/text_urns.tsv`, one table

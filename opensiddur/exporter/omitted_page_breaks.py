@@ -90,3 +90,44 @@ def range_nodes(start: ElementBase, end: ElementBase) -> Iterator[ElementBase]:
         if node is end:
             past_end = True
         yield node
+
+
+#: Per source tree: its elements in document order (held, so that each keeps its proxy and
+#: its ``id``), each one's position, and its running scan page breaks in document order.
+_RUNNING_BREAKS: dict[
+    int, tuple[list[ElementBase], dict[int, int], list[ElementBase]]
+] = {}
+
+
+def page_in_force(start: ElementBase) -> list[ElementBase]:
+    """The scan page breaks in force where ``start`` begins: the last running break of each
+    ``@ed`` value before it in its document (#453).
+
+    A transcluded range that begins mid-page holds no break of the page it begins on; the
+    book needs that page where the transclusion begins, if it is not the page it is on.
+    """
+    root = start.getroottree().getroot()
+    cached = _RUNNING_BREAKS.get(id(root))
+    if cached is None or cached[0][0] is not root:
+        nodes = list(root.iter())
+        position = {id(node): i for i, node in enumerate(nodes)}
+        running = [
+            pb
+            for pb in root.iter(_PB)
+            if pb.get("facs")
+            and not any(a.tag in _NOT_RUNNING for a in pb.iterancestors())
+        ]
+        cached = (nodes, position, running)
+        _RUNNING_BREAKS[id(root)] = cached
+    _, position, running = cached
+    at = position.get(id(start))
+    if at is None:
+        return []
+    last: dict[str, ElementBase] = {}
+    for pb in running:
+        if position[id(pb)] >= at:
+            break
+        key = pb.get("ed", "")
+        last.pop(key, None)
+        last[key] = pb
+    return list(last.values())
