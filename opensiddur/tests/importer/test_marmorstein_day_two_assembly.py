@@ -530,6 +530,42 @@ class ManifestTests(unittest.TestCase):
             assembly.owned_paths(self.source / "absent", self.projects), frozenset()
         )
 
+    def test_an_extract_is_built_and_owned(self):
+        path = self.source / "assembly.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        urn = "urn:x-opensiddur:text:prayer:invented/part"
+        manifest["extracts"] = [
+            {
+                "file": "extracted",
+                "project": "expanded-project-he",
+                "from": "first-day-he/whole",
+                "urn": urn,
+                "title": "חלק",
+                "lang": "he",
+                "note": "The part.",
+            }
+        ]
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        whole = self.projects / "first-day-he" / "whole.xml"
+        whole.parent.mkdir(parents=True)
+        whole.write_text(
+            '<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:lang="he"><teiHeader>'
+            "<fileDesc><titleStmt><title>t</title></titleStmt><editionStmt>"
+            "<edition>e</edition></editionStmt><publicationStmt><idno>i</idno>"
+            "</publicationStmt><sourceDesc/></fileDesc></teiHeader><text><body><div>"
+            '<pb facs="https://example.test/n1.jpg" n="1"/>'
+            f'<p><seg source="{urn}">מלים</seg></p></div></body></text></TEI>',
+            encoding="utf-8",
+        )
+        target = self.projects / "expanded-project-he" / "extracted.xml"
+        self.assertIn(
+            target.resolve(), assembly.owned_paths(self.source, self.projects)
+        )
+        built = self.built()["expanded-project-he/extracted.xml"]
+        self.assertEqual(
+            built.find(".//{http://www.tei-c.org/ns/1.0}div").get("corresp"), urn
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

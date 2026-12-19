@@ -31,7 +31,9 @@ documentary spine). A step is
   Such a section is stored per language (``{"he": [groups], "en": [groups]}``).
 
 Heading modules (``headings`` in the manifest) hold a printed heading per
-language. ``--check`` compares each built file with the committed one.
+language. ``extracts`` expose an exact text span of a first-day file as a
+document of its own (``extract_document``): the expanded second night's Titqabbal,
+from the first day's Kaddish. ``--check`` compares each built file with the committed one.
 """
 
 import argparse
@@ -588,7 +590,69 @@ def documents(source, project_directory):
         projects=frozenset(PROJECTS.values()),
         guarded=printing_guards(homes, readings, volume()) if homes else [],
     )
+    for spec in manifest.get("extracts", []):
+        built.append(
+            (
+                project_directory / spec["project"] / (spec["file"] + ".xml"),
+                extract_document(spec, project_directory),
+            )
+        )
     return built
+
+
+def extract_document(spec, project_directory):
+    """One of the manifest's ``extracts``: an exact text span of a first-day file
+    (``from``, ``project/stem``), exposed as its own document in ``project`` without
+    editing that file.
+
+    The span is the first-day file's one ``tei:seg`` whose ``source`` is the
+    extract's ``urn``; the copy keeps the page of the text's own printing as its
+    facsimile.
+    """
+    root = etree.parse(str(project_directory / (spec["from"] + ".xml"))).getroot()
+    urn = spec["urn"]
+    spans = root.xpath("//tei:seg[@source=$urn]", namespaces={"tei": TEI}, urn=urn)
+    if len(spans) != 1:
+        raise ValueError(f"{spec['file']}: {spec['from']} needs one exact {urn} span")
+    span = spans[0]
+    # The text's own printing's page: a folded reprint's breaks stand in its
+    # wording's option, after the home's own (the first; see rosh_hashanah_reprints)
+    pages = span.xpath(
+        "preceding::tei:pb[not(ancestor::j:option[preceding-sibling::j:option])][1]",
+        namespaces={"tei": TEI, "j": J},
+    )
+    if not pages:
+        raise ValueError(f"{spec['file']}: {urn} needs its own scan provenance")
+    first_day = spec["from"].split("/")[0]
+    desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
+    desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title").text = spec["title"]
+    desc.find(f"{{{TEI}}}publicationStmt/{{{TEI}}}idno").text = (
+        urn + "@" + spec["project"]
+    )
+    desc.find(f"{{{TEI}}}editionStmt/{{{TEI}}}edition").text = (
+        "Compatible first-day Hebrew dependency, not printed in the second-night batch. "
+        "An exact existing text boundary is exposed without changing the accepted source witness."
+    )
+    source = desc.find(f"{{{TEI}}}sourceDesc")
+    source.clear()
+    bibl = element(source, "bibl")
+    element(bibl, "ptr", target=f"/{first_day}/index#project_source_bibl")
+    element(bibl, "note", spec["note"])
+    body = root.find(f"{{{TEI}}}text")
+    body.clear()
+    div = element(element(body, "body"), "div", corresp=urn)
+    # No page break: an expanded book's pages come from the texts it transcludes
+    # (util.expanded_pages), and this copy is its own.
+    paragraph = element(div, "p")
+    paragraph.set(XML + "lang", spec["lang"])
+    copied = deepcopy(span)
+    copied.tail = None
+    # The extracted provider owns this identity; its bibliography/facs cite
+    # the edition. Retain the original selector only in the source witness.
+    del copied.attrib["source"]
+    copied.set("facs", pages[0].get("facs"))
+    paragraph.append(copied)
+    return root
 
 
 def settings_files(source, project_directory):
@@ -618,6 +682,8 @@ def owned_paths(source, project_directory):
         for lang in spec["title"]:
             project = spec.get("project", PROJECTS[lang])
             paths.add(project_directory / project / (spec["file"] + ".xml"))
+    for spec in manifest.get("extracts", []):
+        paths.add(project_directory / spec["project"] / (spec["file"] + ".xml"))
     for entry in manifest.get("settings", []):
         paths.add(
             project_directory.parent
