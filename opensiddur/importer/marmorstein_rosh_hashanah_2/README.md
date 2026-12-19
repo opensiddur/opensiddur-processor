@@ -203,31 +203,17 @@ break between words is a fragment boundary: the space before it ends the fragmen
 (`join_next` absent), and `join_source_fragments` lets a fragment that begins with
 the space own it.
 
-The complete evening recipe is `batches/maariv_s5_s24/evening_sequence.json`.
-The `evening` stage reads its sequence and the `excerpt_witness` units of
-`readings.json` (its `prayer_recipes` list is history), then assembles the
-documentary indexes and shared expanded entry:
+The second night's documentary and expanded spines (`second_night.xml`,
+`maariv_service.xml`) and both indexes are the `assembly` stage's. The recipe of
+the retired `evening` stage (`batches/maariv_s5_s24/evening_sequence.json`) is
+history. The `assembly` stage also writes the expanded project's
+`kaddish_titqabbal.xml`: the exact Titqabbal span of the first day's
+`morning_full_kaddish.xml`, exposed without editing that file, with the page of
+the Kaddish's own printing as its facsimile. The first-day texts the night uses
+without printing them (Kaddish, Yigdal) get their page markers from the first-day
+importer's recipe.
 
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.evening \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
-```
-
-The service recipe owns roles, condition labels, directives and local settings.
-Missing counterparts produce neither empty prayer files nor empty scopes. The
-expanded entry supplies the unprinted Hebrew Kaddish/Yigdal dependencies and
-records their first-day bibliography. An exact Titqabbal source span is exposed
-in the expanded project without editing the first-day file. The stage also adds
-a dependency marker to the first-day files the sequence recipe names (Kaddish,
-Yigdal). The three settings files select documentary Hebrew, documentary parallel
-and expanded second-night output.
-The expanded first-day index/profile remain unchanged; the second-night profile
-selects its own entry in that project. Documentary `maariv_service.xml` is a shared
-structural boundary after the untranslated entrance, keeping facing headings and
-speaker descriptions beside their proper section.
-
-Generate the morning installment after `modules` and the evening generation stages above:
+Generate the morning installment after `modules`:
 
 ```bash
 uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared \
