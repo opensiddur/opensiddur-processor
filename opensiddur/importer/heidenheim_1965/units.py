@@ -636,12 +636,25 @@ def unit_document(unit, lang, volume):
         if segment.get("transclude"):
             if paragraph is not None:
                 close_references()
+            # A transclusion's own conditions (all of them) scope it alone.
+            gate = None
+            if segment.get("conditions"):
+                if segment_condition_scopes:
+                    raise ValueError(
+                        "A conditional transclusion cannot begin inside a condition scope"
+                    )
+                gate = unit["stem"] + "_segment_" + str(segment_index)
+                feature_structures(
+                    element(conditional(div, gate), "j:all"), segment["conditions"]
+                )
             element(
                 div,
                 "j:transclude",
                 type="external",
                 target=segment["transclude"] + "@" + project,
             )
+            if gate:
+                element(div, "j:endConditional", target="#" + gate)
             paragraph = current_paragraph = None
             line_group = None
             continue
