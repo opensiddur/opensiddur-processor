@@ -551,6 +551,36 @@ class LanguageConditionWithOverlaysTest(unittest.TestCase):
         validate_occurrences(readings)
 
 
+class PoetryHomeTest(unittest.TestCase):
+    """A canonical home sets its words as verse per language (poetry)."""
+
+    TEI = "{http://www.tei-c.org/ns/1.0}"
+
+    def readings(self, poetry):
+        readings, _ = fixture()
+        readings["units"][0]["canonical_home"]["poetry"] = poetry
+        return readings
+
+    def test_a_home_of_verse_sets_lines(self):
+        _, home, _ = (d for _, d in documents(self.readings({"en": True})))
+        self.assertIsNotNone(home.find(f".//{self.TEI}l"))
+        self.assertIsNone(home.find(f".//{self.TEI}body//{self.TEI}p"))
+
+    def test_a_home_of_prose_sets_paragraphs(self):
+        _, home, _ = (d for _, d in documents(fixture()[0]))
+        self.assertIsNone(home.find(f".//{self.TEI}l"))
+
+    def test_poetry_names_a_language_of_the_home(self):
+        readings = self.readings({"he": True})
+        with self.assertRaisesRegex(ValueError, "poetry names its languages"):
+            prepare_documents(readings["units"][0], readings)
+
+    def test_poetry_is_true_or_false(self):
+        readings = self.readings({"en": "yes"})
+        with self.assertRaisesRegex(ValueError, "poetry names its languages"):
+            prepare_documents(readings["units"][0], readings)
+
+
 def etree_text(node):
     from lxml import etree
 

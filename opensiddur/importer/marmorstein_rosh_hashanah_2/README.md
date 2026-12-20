@@ -141,10 +141,6 @@ Every stage takes `--check [--diff]`, shared through
 would write with the committed one, prints those that differ (with the statuses
 above, plus `missing` and `obsolete`) and exits non-zero if any does.
 
-Later stages also extend modules that earlier ones wrote (`morning_shared` adds
-the morning printing to night excerpts, building them from its own recipe).
-`modules` leaves those files to `morning_shared`, writing and checking them not
-at all.
 Every stage refuses, writing nothing,
 when it would change or remove an existing file, so that a change to the committed
 projects is always a deliberate `--overwrite`. Files that are already equivalent
@@ -213,14 +209,6 @@ the Kaddish's own printing as its facsimile. The first-day texts the night uses
 without printing them (Kaddish, Yigdal) get their page markers from the first-day
 importer's recipe.
 
-Generate the morning installment after `modules`:
-
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project
-```
-
 The morning witnesses of scans 25–45 (55 units, 90 modules) are units of
 `readings.json`, built by the `modules` stage; the recipe of the retired
 `morning_witnesses` stage (`batches/morning_s25_s45/morning_units.json`) keeps its
@@ -230,11 +218,11 @@ review metadata under `history.morning_units`. They are listed under the
 begins on after its milestone, without this volume's repeated page context or
 joined chapters. `morning_witnesses` only re-exports these names for #366.
 
-`morning_shared` selects shared
-printings without replacing canonical identities or filling earlier translation
-gaps. Its texts move one by one into `readings.json` as canonical homes. Where the
+The texts the night and the morning both print are canonical homes in
+`readings.json` (the retired `morning_shared` stage's recipe,
+`batches/morning_s25_s45/shared_printings.json`, is history). Where the
 night, morning and other printings differ in their words, the home holds them as
-wording options, keeping its condition URNs (`…/second_day_night_printing` and so on),
+wording options under condition URNs (`…/second_day_night_printing` and so on),
 which the `assembly` spines declare. Where they agree, the home holds the words once:
 each caller already records its own page, and options that agree would select nothing
 (the pipeline refuses wording options with the same words).
@@ -278,6 +266,18 @@ nests in the open part), the adaptation of Psalms 95:6 as
 `prayer:mah_tovu/varani/vaani_eshtachaveh` (with `source_type`, a property of the words
 that a home may carry).
 
+The verses before prayer (`prayer:verses_before_prayer`, home `verses_before_prayer`)
+and Yigdal (`poem:yigdal`, home `yigdal`) were the last of the shared printings. The
+morning units (`morning_before_prayer`, `morning_yigdal`) are the hosts, since only the
+morning has English; the night unit `verses_before_prayer` is a Hebrew-only caller,
+each verse pointing at its identity in the home (`"canonical"` per segment). The two
+printings of the verses differ in 14 of their 16 verses, which are wording options
+under `prayer:verses_before_prayer/second_day_{night,morning}_printing`; Psalms 39:13
+turns the morning's page, so its option is scoped to that fragment. The night prints no
+Yigdal and transcludes the first day's. Yigdal's stanzas are verse
+(`canonical_home.poetry`), and its English misprint `wiil` is a `canonical_corrections`
+entry. The captions over Yigdal are notes of the morning spines, not the home's.
+
 An in-place occurrence's page break lives in its home, not in the spine that prints it
 (#453). Its reading names the `siddur:` section it is printed in (`"printing"`, such as
 `rosh_hashanah/day_two/shacharit/morning_blessings`), and `modules` gives the home one
@@ -292,7 +292,7 @@ URN (`siddur:machzor_expanded/rosh_hashanah/day_two/…`, the spine's `urn`) aro
 shared service division its recipe opens, so that a parallel compile pairs its
 transclusions, not the whole file with the documentary English spine.
 
-`morning_shared` reads the batch's `working/readings.json`. The retired `morning` stage built
+The retired `morning` stage built
 the morning spines, the expanded morning entry, both indexes and the book settings,
 which are now the `assembly` stage's; its order recipe
 (`batches/morning_s25_s45/morning_order.json`) is history, and `morning` keeps only
