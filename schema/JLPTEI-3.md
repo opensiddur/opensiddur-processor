@@ -1164,6 +1164,22 @@ its own note; it is the rubric of the `j:conditional` around the passage.
 
 Instructions may also have canonical labels (`corresp` attributes) with `urn:x-opensiddur:instruction:` URNs. If present, instruction sets may be swapped dynamically. For example, if the same "On shabbat" instruction exists in the source `A` and `B`, and they are both declared with the same `corresp` attribute, a setting can be used to choose which source's instruction should be used.
 
+A book chooses the sources of its rubrics (instructions and descriptions) by the exporter's
+`priority.instructions` setting, which lists them in order of preference; left out, it is the
+book's own project, and an empty list prints no rubrics. A rubric's source is the project of
+the file it is in. Where it is transcluded:
+- a rubric with a `corresp` is replaced by the version of the highest-ranked listed source that
+  carries the same URN, if that source ranks above the rubric's own;
+- otherwise a rubric from a listed source prints as itself, and one from a source the list
+  leaves out is not printed.
+
+So a book that transcludes a prayer from an edition without selecting that edition gets the
+prayer without the edition's speaker labels, and nothing needs to guard them. Give a rubric a
+`corresp` only when it is the same instruction wherever it appears (a speaker label, "Rise."),
+so that another edition's version can stand for it. A direction tied to one place ("The Reader
+says half Kaddish.") has none: its wording would replace every other edition's label for the
+same role.
+
 If an instruction says when a text is read, it is the condition's own rubric: the `tei:note` child of the
 `j:conditional` that controls the text, which is printed only while the condition is undecided. A rubric that says what
 the text is, who says it or how is a description, and goes inside the text the conditional controls (see
@@ -2108,20 +2124,7 @@ settings. Both features **default to true**: a volume that declares nothing keep
 it, and one leaves it out by declaring `false`. An electronic book leaves both to its
 reader.
 
-The separate binary `opensiddur:paratext/performance-rubrics` defaults to
-`false`. Use it only for witness-specific role labels that fall within a
-reusable prayer or stanza and cannot move outside without altering its order
-or alignment. Gate the label alone, and declare the feature locally around
-the source's performance sequence. Other transclusions get the prayer
-without those labels. Ordinary service directions stay in the service spine.
-
-```xml
-<tei:fs type="opensiddur:paratext">
-   <tei:f name="performance-rubrics">
-      <tei:binary value="true"/>
-   </tei:f>
-</tei:fs>
-```
+Which rubrics are printed is the book's choice of sources (see [Instructions](#instructions)).
 
 What a volume contains is selected by `opensiddur:volume`. A siddur that carries the Torah
 and haftarah readings in full can be published without them, for a reader who keeps them

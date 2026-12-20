@@ -60,8 +60,6 @@ def _description(parent, piece, lang, key):
         piece["role"], "reader_and_congregation"
     )
     label = piece["role"]
-    if piece.get("role_gate"):
-        _open(parent, "paratext/performance-rubrics", key, None, lang)
     node = role_note(parent, role, lang)
     if "expansion" in piece:
         choice = element(node, "choice")
@@ -70,8 +68,6 @@ def _description(parent, piece, lang, key):
     else:
         append_words(node, label)
     append_words(parent, " ")
-    if piece.get("role_gate"):
-        _end(parent, key)
 
 
 def _footnote(root, paragraph, note, ident):

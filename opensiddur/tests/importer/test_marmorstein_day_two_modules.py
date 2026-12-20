@@ -196,21 +196,14 @@ class SegmentConventionTests(unittest.TestCase):
             tags(second), ["note", "milestone:stanza", "pb", "milestone:stanza"]
         )
 
-    def test_role_notes_can_be_gated_on_performance_rubrics(self):
-        root = module_document(
-            unit(self.stanza(1, "a"), self.stanza(2, "b")), "he", role_gates=True
-        )
-        gates = body(root).findall(".//j:conditional", NS)
+    def test_role_notes_are_not_gated(self):
+        # A book prints an edition's labels if it selects the edition (#501).
+        root = module_document(unit(self.stanza(1, "a"), self.stanza(2, "b")), "he")
+        self.assertEqual(body(root).findall(".//j:conditional", NS), [])
         self.assertEqual(
-            [gate.get(f"{{{NS['xml']}}}id") for gate in gates],
-            ["invented_source_role_1", "invented_source_role_2"],
+            len(body(root).findall(".//t:note[@type='description'][@corresp]", NS)),
+            2,
         )
-        self.assertEqual(
-            gates[0].find("t:fs/t:f", NS).get("name"), "performance-rubrics"
-        )
-        note = gates[0].getnext()
-        self.assertEqual(etree.QName(note).localname, "note")
-        self.assertEqual(note.getnext().get("target"), "#invented_source_role_1")
 
     def test_instruction_only_unit_makes_each_paragraph_an_instruction(self):
         root = module_document(
@@ -631,12 +624,11 @@ class SharedPipelineTests(unittest.TestCase):
         segment_["fragments"][0]["instructions"] = [role]
         readings = {
             "units": [unit(segment_)],
-            "module_conventions": {"gate_role_notes": ["invented"]},
+            "module_conventions": {"notes_after_reference": ["invented"]},
         }
-        [(_, gated)] = self.build(readings)
+        [(_, named)] = self.build(readings)
         [(_, plain)] = self.build({"units": [unit(segment_)]})
-        self.assertTrue(gated.findall(".//j:conditional", NS))
-        self.assertFalse(plain.findall(".//j:conditional", NS))
+        self.assertNotEqual(normalized_xml(named), normalized_xml(plain))
 
     def test_a_source_witness_is_presented_as_the_morning_witnesses(self):
         from unittest.mock import patch
@@ -666,7 +658,7 @@ class SharedPipelineTests(unittest.TestCase):
             "units": [unit(part(1, "a", "אב"))],
             "module_conventions": {
                 "source_witness": ["invented"],
-                "gate_role_notes": ["invented"],
+                "notes_after_reference": ["invented"],
             },
         }
         with self.assertRaisesRegex(ValueError, "cannot both name"):
@@ -713,7 +705,7 @@ class SharedPipelineTests(unittest.TestCase):
     def test_a_convention_must_name_a_unit_and_be_known(self):
         readings = {
             "units": [unit(part(1, "a", "אב"))],
-            "module_conventions": {"gate_role_notes": ["renamed"]},
+            "module_conventions": {"notes_after_reference": ["renamed"]},
         }
         with self.assertRaisesRegex(ValueError, "names no unit"):
             self.build(readings)
@@ -1065,7 +1057,7 @@ class ReviewGuardTests(unittest.TestCase):
                 "he",
             )
 
-    def test_role_labels_are_gated_with_the_other_role_notes(self):
+    def test_role_labels_are_not_gated(self):
         labels = {
             "he": [
                 {
@@ -1077,11 +1069,10 @@ class ReviewGuardTests(unittest.TestCase):
                 }
             ]
         }
-        root = module_document(
-            unit(part(1, "a", "אב"), role_labels=labels), "he", role_gates=True
-        )
+        root = module_document(unit(part(1, "a", "אב"), role_labels=labels), "he")
         note = body(root).find(".//t:note[@corresp]", NS)
-        self.assertEqual(etree.QName(note.getprevious()).localname, "conditional")
+        self.assertEqual(body(root).findall(".//j:conditional", NS), [])
+        self.assertIsNotNone(note)
 
 
 class WriteTests(CheckTests):

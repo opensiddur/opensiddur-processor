@@ -55,7 +55,6 @@ def _render_row(root, section, row, lang, context, stream):
                     pieces[0],
                     role=role,
                     role_kind="congregation",
-                    role_gate=True,
                     expansion="קהל",
                 ),
                 *pieces[1:],

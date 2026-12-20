@@ -86,7 +86,9 @@ class Prioritizations(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     transclusion: list[str] = Field(default_factory=list)
-    instructions: list[str] = Field(default_factory=list)
+    # The sources whose rubrics the book prints, in the order their versions of a rubric
+    # are preferred. Left out, the book's own project; an empty list prints no rubrics.
+    instructions: list[str] | None = None
 
     @field_validator("transclusion")
     @classmethod
@@ -95,8 +97,10 @@ class Prioritizations(BaseModel):
 
     @field_validator("instructions")
     @classmethod
-    def validate_instructions(cls, v: list[str], info: ValidationInfo) -> list[str]:
-        return _validate_projects(v, info)
+    def validate_instructions(
+        cls, v: list[str] | None, info: ValidationInfo
+    ) -> list[str] | None:
+        return v if v is None else _validate_projects(v, info)
 
 
 class ParallelConfig(BaseModel):
@@ -495,8 +499,13 @@ def load_settings(
     settings_file: Path,
     linear_data: LinearData | None = None,
     project_directory: Path | None = None,
+    project: str | None = None,
 ) -> LinearData:
-    """Load settings into linear data from a YAML file."""
+    """Load settings into linear data from a YAML file.
+
+    ``project`` is the project of the file compiled. A settings file that does not list
+    ``priority.instructions`` selects its rubrics from that project, or from its book's.
+    """
     project_directory = Path(project_directory or PROJECT_DIRECTORY).resolve()
     # The compiler typesets nothing, so whether this machine has a font is the output
     # stage's question, asked there (an electronic book never asks it at all).
@@ -506,7 +515,11 @@ def load_settings(
     linear_data = linear_data or get_linear_data()
     _apply_project_directory(linear_data, project_directory)
     linear_data.project_priority = settings.priority.transclusion
-    linear_data.instruction_priority = settings.priority.instructions
+    if settings.priority.instructions is not None:
+        linear_data.instruction_priority = settings.priority.instructions
+    else:
+        own = project or (settings.book.project if settings.book else None)
+        linear_data.instruction_priority = [own] if own else None
     linear_data.abbreviation_reading = settings.readings.abbreviations
     linear_data.error_reading = settings.readings.errors
     linear_data.annotation_projects = settings.annotations

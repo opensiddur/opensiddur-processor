@@ -29,14 +29,14 @@ class MarkedFactoringTests(unittest.TestCase):
             <tei:teiHeader><tei:fileDesc><tei:publicationStmt><tei:idno type="urn">{LOCAL}/printing@example-he</tei:idno></tei:publicationStmt></tei:fileDesc></tei:teiHeader>
             <tei:text><tei:body><tei:div corresp="{LOCAL}/printing"><tei:div corresp="{WORK}"><tei:lg>
             <tei:milestone unit="stanza" corresp="{WORK}/first"/>
-            <tei:l><tei:milestone unit="prayer-part" corresp="{LOCAL}/one"/><j:conditional xml:id="caption"><tei:fs type="opensiddur:paratext"><tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f></tei:fs></j:conditional><tei:note type="description" corresp="urn:x-opensiddur:instruction:role/reader">Reader</tei:note><j:endConditional target="#caption"/> <tei:pb facs="scan1"/><tei:seg type="prayer">One stanza.</tei:seg></tei:l>
+            <tei:l><tei:milestone unit="prayer-part" corresp="{LOCAL}/one"/><tei:note type="description" corresp="urn:x-opensiddur:instruction:role/reader">Reader</tei:note> <tei:pb facs="scan1"/><tei:seg type="prayer">One stanza.</tei:seg></tei:l>
             <tei:l><tei:milestone unit="stanza"/><tei:milestone unit="stanza" corresp="{WORK}/second"/><tei:milestone unit="prayer-part" corresp="{LOCAL}/two"/><tei:seg type="quotation" source="urn:x-opensiddur:text:bible:ruth/1/1"><tei:milestone unit="verse" corresp="{LOCAL}/quote"/>Two words<tei:milestone unit="verse"/></tei:seg> <tei:milestone unit="prayer-part" corresp="{LOCAL}/three"/><tei:pb facs="scan2"/><tei:seg type="prayer">Three words<tei:anchor xml:id="asterisk"/>.</tei:seg><tei:milestone unit="stanza"/><tei:milestone unit="prayer-part"/></tei:l>
             </tei:lg></tei:div></tei:div></tei:body></tei:text></tei:TEI>'''.encode()
         )
         caller = etree.fromstring(
-            f'''<tei:TEI xmlns:tei="{T}" xmlns:j="{J}" xml:lang="he"><tei:standOff><tei:note target="{LOCAL}/one@example-he">Whole poem commentary</tei:note></tei:standOff><tei:text><tei:body><tei:div><j:declare xml:id="place"><tei:fs type="opensiddur:paratext"><tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f></tei:fs></j:declare><tei:lg>
+            f'''<tei:TEI xmlns:tei="{T}" xmlns:j="{J}" xml:lang="he"><tei:standOff><tei:note target="{LOCAL}/one@example-he">Whole poem commentary</tei:note></tei:standOff><tei:text><tei:body><tei:div><tei:lg>
             <tei:l><j:transclude target="{LOCAL}/one@example-he"/></tei:l><tei:l><j:transclude target="{LOCAL}/two@example-he"/></tei:l><tei:l><j:transclude target="{LOCAL}/three@example-he"/></tei:l>
-            </tei:lg><j:endDeclare target="#place"/></tei:div></tei:body></tei:text></tei:TEI>'''.encode()
+            </tei:lg></tei:div></tei:body></tei:text></tei:TEI>'''.encode()
         )
         note = caller.find(".//{" + T + "}note")
         spec = {
@@ -121,7 +121,7 @@ class MarkedFactoringTests(unittest.TestCase):
                 etree.QName(n).localname
                 for n in roots["service.xml"].xpath("//tei:l[1]/*", namespaces=NS)
             ],
-            ["conditional", "note", "endConditional", "transclude"],
+            ["note", "transclude"],
         )
         self.assertEqual(
             {path: etree.tostring(root) for path, root in documents}, before
@@ -148,7 +148,7 @@ class MarkedFactoringTests(unittest.TestCase):
             result["service.xml"].xpath(
                 "//j:transclude/tei:standOff/tei:note/@target", namespaces=NS
             ),
-            ["/example-he/words#caption"],
+            ["/example-he/words#words_caption_1"],
         )
         foreign = etree.Element("caller", target=spec["groups"][0]["source_stanza"])
         with self.assertRaisesRegex(ValueError, "incoming retired reference"):
@@ -168,16 +168,12 @@ class MarkedFactoringTests(unittest.TestCase):
         line = provider.xpath("//tei:l", namespaces=NS)[0]
         second_caption = etree.fromstring(
             f'<tei:seg xmlns:tei="{T}" xmlns:j="{J}">'
-            '<j:conditional xml:id="interior"><tei:fs type="opensiddur:paratext">'
-            '<tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f>'
-            "</tei:fs></j:conditional>"
             '<tei:note type="description" corresp="urn:x-opensiddur:instruction:role/congregation">'
-            'Congregation</tei:note><j:endConditional target="#interior"/>'
+            "Congregation</tei:note>"
             "<tei:seg> Second line.</tei:seg></tei:seg>"
         )
         line.extend(list(second_caption))
         scope = {
-            "guard_id": "interior",
             "role": "urn:x-opensiddur:instruction:role/congregation",
             "caption": "congregation",
         }
@@ -190,13 +186,15 @@ class MarkedFactoringTests(unittest.TestCase):
             result["service.xml"].xpath(
                 "//j:transclude[1]/tei:standOff/tei:note/@target", namespaces=NS
             ),
-            ["/example-he/words#caption", "/example-he/words#interior"],
+            ["/example-he/words#words_caption_1", "/example-he/words#words_caption_2"],
         )
         opening = result["words.xml"].xpath("//tei:l[1]", namespaces=NS)[0]
         self.assertEqual(
             "".join(opening.itertext()).strip(), "One stanza. Second line."
         )
-        anchor = opening.xpath("tei:anchor[@xml:id='interior']", namespaces=NS)[0]
+        anchor = opening.xpath("tei:anchor[@xml:id='words_caption_2']", namespaces=NS)[
+            0
+        ]
         self.assertEqual(anchor.getnext().text, " Second line.")
         spec["providers"]["he"]["interior_captions"] = {LOCAL + "/two": [scope]}
         with self.assertRaisesRegex(ValueError, "outside its bound source part"):
@@ -253,7 +251,6 @@ class MarkedFactoringTests(unittest.TestCase):
             "delayed_caption",
             "outside_work",
             "early_close",
-            "caption_reference",
         ):
             with self.subTest(corruption=corruption):
                 documents, spec = self.fixture()
@@ -282,13 +279,11 @@ class MarkedFactoringTests(unittest.TestCase):
                         "//tei:div[@corresp=$s]", namespaces=NS, s=LOCAL + "/printing"
                     )[0]
                     etree.SubElement(wrapper, "{" + T + "}p").text = "Unrelated words"
-                elif corruption == "early_close":
+                else:
                     line = provider.xpath("//tei:l", namespaces=NS)[1]
                     line.insert(
                         4, etree.Element("{" + T + "}milestone", unit="prayer-part")
                     )
-                else:
-                    etree.SubElement(provider, "{" + T + "}ref", target="#caption")
                 spec["providers"]["he"]["before_c14n_sha256"] = _digest(provider)
                 spec["providers"]["he"]["caption_prefixes"][LOCAL + "/one"] = {
                     "role": "urn:x-opensiddur:instruction:role/reader",

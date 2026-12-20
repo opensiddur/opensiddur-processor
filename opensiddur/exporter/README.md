@@ -335,7 +335,8 @@ uv run python -m opensiddur.exporter.check_book settings.yaml [--json problems.j
 It walks every transclusion the compile would resolve, by the compiler's own means:
 - a `j:conditional` scope the settings make false is skipped, and an undecided one is walked;
 - only the readings the settings select are walked;
-- a rubric another project in `priority.instructions` replaces is walked as its replacement.
+- a rubric another project in `priority.instructions` replaces is walked as its replacement, and one
+  the compile leaves out (its project is not listed, and no listed project has its URN) is not walked.
 
 It reports every transclusion that would stop the compile, not just the first. Where it can, it
 gives a remedy: the project carrying the text, to add to `priority.transclusion`, or a paratext
@@ -434,7 +435,16 @@ If no transclusion priority is specified, the project that owns the first file p
     - ...
 ```
 
-When instructional notes are given, take them from the given projects, in the given order instead of from the project being processed. 
+The sources whose rubrics (instructional and descriptive notes) the book prints, in order of
+preference. A rubric's source is the project of the file it is in.
+
+- A rubric with a `corresp` URN is replaced by the version of the highest-ranked listed project
+  that carries the same URN, when that project ranks above the rubric's own.
+- Otherwise, a rubric from a listed project prints as itself, and a rubric from a project the
+  list leaves out is not printed. A book that transcludes a prayer from an edition it does not
+  list gets the prayer without that edition's speaker labels.
+
+Left out, the list is the book's own project. An empty list (`instructions: []`) prints no rubrics.
 
 ### Annotation sources
 

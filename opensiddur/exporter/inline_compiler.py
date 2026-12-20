@@ -280,6 +280,9 @@ class InlineCompilerProcessor(CompilerProcessor):
             # and *not* be treated as inline text
             self._update_processing_context_after(element)
             return annotations[0]
+        elif annotation_command == _AnnotationCommand.OMIT:
+            self._update_processing_context_after(element)
+            return text_element
         elif annotation_command == _AnnotationCommand.KEEP:
             # This is a case of an instructional notation that needs to be kept as is
             processor = ExternalCompilerProcessor(
