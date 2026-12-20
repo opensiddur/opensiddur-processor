@@ -301,13 +301,15 @@ class ConventionTests(unittest.TestCase):
         self.assertEqual(body_div(root).find("t:p/t:seg", NS).text, "אב")
 
     def test_a_row_witness_takes_no_other_convention(self):
-        with self.assertRaisesRegex(ValueError, "row_witness and gate_role_notes"):
+        with self.assertRaisesRegex(
+            ValueError, "row_witness and notes_after_reference"
+        ):
             self.build(
                 {
                     "units": [unit(he=[words(1, 10, "אב")])],
                     "module_conventions": {
                         "row_witness": ["invented"],
-                        "gate_role_notes": ["invented"],
+                        "notes_after_reference": ["invented"],
                     },
                 }
             )

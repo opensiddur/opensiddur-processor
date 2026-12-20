@@ -110,7 +110,9 @@ the documentary profile shows the common opening, both complete
 routes in order, then their shared close at Daniel 9:18b–19. Selecting
 one route removes the other and the now-unneeded Frankfurt rubric.
 Both routes link to their physical leaf changes. Speaker labels in
-reusable prayers are gated by the performance-rubrics setting.
+reusable prayers print in books that select this edition's rubrics
+(`priority.instructions`). The documentary order is the
+`urn:x-opensiddur:condition:siddur:yom_kippur/eve/minchah/as_printed` variant.
 Scan 88 opens Selaḥ Na. Expanded Ma’ariv remains incomplete.
 
 ## Selaḥ Na through Ve-Atah Adonai, scans 88–105

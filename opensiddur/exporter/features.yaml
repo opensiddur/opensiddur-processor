@@ -232,7 +232,6 @@ opensiddur:paratext:
   features:
     include: binary
     title-page: binary
-    performance-rubrics: binary
 
 # What a volume contains, fixed when it is compiled. An electronic book never leaves it to its
 # reader: a passage a volume leaves out is not in the file, so there is nothing to show.

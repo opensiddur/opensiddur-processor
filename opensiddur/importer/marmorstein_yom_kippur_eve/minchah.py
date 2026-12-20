@@ -30,13 +30,17 @@ ROLE_NAMES = {
     "ח׳": ("חזן", "reader"),
     "קו״ח": ("קהל וחזן", "congregation_and_reader"),
 }
+AS_PRINTED = "urn:x-opensiddur:condition:siddur:yom_kippur/eve/minchah/as_printed"
 CONDITIONS = {
     "silent": ("recitation", "repetition", False),
     "repetition": ("recitation", "repetition", True),
     "frankfurt": ("rite", "frankfurt_am_main", True),
     "non_frankfurt": ("rite", "frankfurt_am_main", False),
-    "documentary": ("paratext", "performance-rubrics", True),
-    "expanded": ("paratext", "performance-rubrics", False),
+    # The page as printed (its variant readings, navigation directions and the
+    # Frankfurt band's place) against the order in which it is recited. A rubric's
+    # visibility is not decided here: that is the book's selection of sources (#501).
+    "documentary": ("variant", AS_PRINTED, True),
+    "expanded": ("variant", AS_PRINTED, False),
 }
 VERSE = re.compile(r"^bible:([^/]+)/(\d+)/(\d+)$")
 J = "{http://jewishliturgy.org/ns/jlptei/2}"

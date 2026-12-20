@@ -854,7 +854,6 @@ def lift_service_roles(documents, project_directory):
 def attach_performance_labels(documents, recipe, project_directory):
     """Keep an unsplittable stanza's mid-line cue local to its performance."""
     t = "{http://www.tei-c.org/ns/1.0}"
-    j = "{http://jewishliturgy.org/ns/jlptei/2}"
     roots = {str(path.relative_to(project_directory)): root for path, root in documents}
     for spec in recipe.get("source_performance_labels", []):
         if spec.get("at_part_start"):
@@ -893,16 +892,9 @@ def attach_performance_labels(documents, recipe, project_directory):
                 if getattr(node, field) is None:
                     setattr(node, field, "")
                 start = len(getattr(node, field))
+        # The label is this edition's: a book prints it only if it selects the
+        # edition in priority.instructions (#501).
         holder = etree.Element(t + "seg")
-        identity = "selichot_performance_" + spec["id"]
-        condition = etree.SubElement(holder, j + "conditional")
-        condition.set(XML + "id", identity)
-        feature = etree.SubElement(
-            etree.SubElement(condition, t + "fs", type="opensiddur:paratext"),
-            t + "f",
-            name="performance-rubrics",
-        )
-        etree.SubElement(feature, t + "binary", value="true")
         note = etree.SubElement(
             holder, t + "note", type="description", corresp=spec["role"]
         )
@@ -912,7 +904,7 @@ def attach_performance_labels(documents, recipe, project_directory):
         choice = etree.SubElement(note, t + "choice")
         etree.SubElement(choice, t + "abbr").text = spec["printed"]
         etree.SubElement(choice, t + "expan").text = spec["expansion"]
-        etree.SubElement(holder, j + "endConditional", target="#" + identity).tail = " "
+        note.tail = " "
         _insert_at(node, field, start, start, holder)
         parent = holder.getparent()
         index = list(parent).index(holder)
