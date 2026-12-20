@@ -76,7 +76,7 @@ from opensiddur.importer.util.expanded_pages import drop_page_breaks
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
-from .modules import folios, load_readings, placed_printing
+from .modules import folios, load_readings, placed_printing, stage_renamed
 from .units import rubric_words
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
@@ -737,7 +737,7 @@ def without_owned(targets, source, project_directory, stage):
 def check(source, project_directory, stage, *, show_diff=False):
     """Compare the settings files and spines with the committed ones; the counts."""
     return roundtrip.check(
-        renamed(documents(source, project_directory, stage)),
+        renamed(stage_renamed(documents(source, project_directory, stage), stage)),
         base=project_directory.parent,
         files=settings_files(source, project_directory),
         show_diff=show_diff,
@@ -773,7 +773,9 @@ def main(stage, argv=None, description=__doc__):
         return 1
     try:
         written = write_documents(
-            renamed(documents(source, args.project_directory, stage)),
+            renamed(
+                stage_renamed(documents(source, args.project_directory, stage), stage)
+            ),
             validator=validate,
             overwrite=args.overwrite,
         )

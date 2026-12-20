@@ -341,3 +341,26 @@ class ConditionScopeTests(unittest.TestCase):
             "#" + transclude.getprevious().get(XML + "id"),
             transclude.getnext().get("target"),
         )
+
+
+class SpeakerRoleTests(unittest.TestCase):
+    def speaker(self, **speaker):
+        root = render(
+            {"paragraph": 1, "fragments": [fragment("אב")], "speaker": speaker}
+        )
+        return root.find(".//t:note[@type='description']", NS)
+
+    def test_an_abbreviation_may_name_its_role_outright(self):
+        note = self.speaker(
+            abbr="קו״ח", expan="קהל וחזן", role="congregation_and_reader"
+        )
+        self.assertTrue(note.get("corresp").endswith("role/congregation_and_reader"))
+        self.assertEqual(note.findtext("t:choice/t:abbr", namespaces=NS), "קו״ח")
+
+    def test_without_a_role_the_expansion_names_it(self):
+        note = self.speaker(abbr="קו״ח", expan="קהל וחזן")
+        self.assertTrue(note.get("corresp").endswith("role/reader_and_congregation"))
+
+    def test_an_unknown_role_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.speaker(label="X", role="choir", language="en")

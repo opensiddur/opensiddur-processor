@@ -35,6 +35,9 @@ ROLE_LABELS = {
     "oleh": "העולה לתורה",
     "blower": "תוקע",
 }
+# Roles a speaker can name besides those above. The Yom Kippur eve volume prints
+# "קהל וחזן" / "Congregation and Reader" (congregation first) as a role of its own.
+SPEAKER_ROLES = {*ROLE_LABELS, "congregation_and_reader"}
 
 
 def words(parent, text, lang):
@@ -1057,9 +1060,9 @@ def unit_document(unit, lang, volume):
                 append_words(paragraph, " ")
             if index == 0 and segment.get("speaker"):
                 speaker = segment["speaker"]
-                if "label" in speaker:
+                if "label" in speaker or "role" in speaker:
                     role = speaker["role"]
-                    if role not in ROLE_LABELS:
+                    if role not in SPEAKER_ROLES:
                         raise ValueError(f"Unknown speaker role: {role}")
                 else:
                     expansion = speaker["expan"]
