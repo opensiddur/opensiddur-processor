@@ -84,13 +84,21 @@ def validate_occurrence_controls(segment):
 
     speaker = segment.get("speaker")
     if speaker is not None:
-        from .units import ROLE_LABELS
+        from .units import ROLE_LABELS, SPEAKER_ROLES
 
         if not isinstance(speaker, dict):
             raise ValueError("Occurrence speaker requires a role or abbreviation")
         if "label" in speaker:
             valid = (
-                isinstance(speaker["label"], str) and speaker.get("role") in ROLE_LABELS
+                isinstance(speaker["label"], str)
+                and speaker.get("role") in SPEAKER_ROLES
+            )
+        elif "role" in speaker:
+            # An abbreviation of a role named outright.
+            valid = (
+                isinstance(speaker.get("abbr"), str)
+                and isinstance(speaker.get("expan"), str)
+                and speaker["role"] in SPEAKER_ROLES
             )
         else:
             valid = isinstance(speaker.get("abbr"), str) and speaker.get(

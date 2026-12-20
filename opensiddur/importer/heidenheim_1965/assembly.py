@@ -11,7 +11,8 @@ an ``xml:id``) that an earlier section made, optionally inside an unnamed
 ``div`` (``wrap``).
 
 A service recipe is a group: ``{"id", "steps": [...]}`` with optional ``corresp``,
-``title`` (``[he, en]``, a printed heading set as ``head``), ``heading`` (a
+``title`` (``[he, en]``, a printed heading set as ``head``), ``head`` (heading
+markup, or a language's markup by language), ``heading`` (a
 heading module, by stem, transcluded instead), ``declare`` (``[type, features]``,
 a ``j:declare`` around the group's steps) and ``expanded_only`` (left out of the
 documentary spine). A step is
@@ -19,7 +20,8 @@ documentary spine). A step is
 - a module stem: a transclusion of the module, where it has that language;
 - ``{"module", "part", "targetEnd"}``: a range of a module's parts;
 - ``{"notes": [keys]}``: the rubrics with those keys, from readings.json's
-  ``service_rubrics``,
+  ``service_rubrics`` (with ``language_spans`` or ``abbreviations`` as a unit's
+  rubric has them),
   printed on this language's pages (a page break precedes a rubric
   printed on a new scan);
 - a group;
@@ -74,7 +76,8 @@ from opensiddur.importer.util.expanded_pages import drop_page_breaks
 from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
-from .modules import folios, load_readings, placed_printing
+from .modules import folios, load_readings, placed_printing, stage_renamed
+from .units import rubric_words
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
 #: Rubric kinds the documentary spine leaves out (headings are their own modules).
@@ -243,13 +246,17 @@ class Spine:
         if self.page is not None and note["scan"] != self.page:
             self.page_break(parent, note["scan"])
         self.page = note["scan"]
-        rubric_note(
+        interpreted = any(note.get(key) for key in ("language_spans", "abbreviations"))
+        written = rubric_note(
             parent,
             note["language"],
-            note["text"],
+            None if interpreted else note["text"],
             kind=NOTE_TYPES[note["kind"]],
             facs=page_image_url(self.stage.identifier, note["scan"] - 1, size=""),
         )
+        if interpreted:
+            # Words in another language, or abbreviations, as a unit's rubric has them.
+            rubric_words(written, note, note["language"])
 
     def explicit_note(self, parent, item):
         note = element(parent, "note")
@@ -381,7 +388,13 @@ class Spine:
             head = element(div, "head", group["title"][0 if self.lang == "he" else 1])
             head.set(XML + "lang", self.lang)
         elif group.get("head"):
-            fragment(div, group["head"])
+            # Printed or editorial heading markup: one for every language, or
+            # one per language.
+            head = group["head"]
+            if isinstance(head, dict):
+                head = head.get(self.lang)
+            if head:
+                fragment(div, head)
         if group.get("declare"):
             kind, features = group["declare"]
             declaration(
@@ -724,7 +737,7 @@ def without_owned(targets, source, project_directory, stage):
 def check(source, project_directory, stage, *, show_diff=False):
     """Compare the settings files and spines with the committed ones; the counts."""
     return roundtrip.check(
-        renamed(documents(source, project_directory, stage)),
+        renamed(stage_renamed(documents(source, project_directory, stage), stage)),
         base=project_directory.parent,
         files=settings_files(source, project_directory),
         show_diff=show_diff,
@@ -760,7 +773,9 @@ def main(stage, argv=None, description=__doc__):
         return 1
     try:
         written = write_documents(
-            renamed(documents(source, args.project_directory, stage)),
+            renamed(
+                stage_renamed(documents(source, args.project_directory, stage), stage)
+            ),
             validator=validate,
             overwrite=args.overwrite,
         )

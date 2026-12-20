@@ -35,6 +35,9 @@ ROLE_LABELS = {
     "oleh": "העולה לתורה",
     "blower": "תוקע",
 }
+# Roles a speaker can name besides those above. The Yom Kippur eve volume prints
+# "קהל וחזן" / "Congregation and Reader" (congregation first) as a role of its own.
+SPEAKER_ROLES = {*ROLE_LABELS, "congregation_and_reader"}
 
 
 def words(parent, text, lang):
@@ -679,12 +682,25 @@ def unit_document(unit, lang, volume):
         if segment.get("transclude"):
             if paragraph is not None:
                 close_references()
+            # A transclusion's own conditions (all of them) scope it alone.
+            gate = None
+            if segment.get("conditions"):
+                if segment_condition_scopes:
+                    raise ValueError(
+                        "A conditional transclusion cannot begin inside a condition scope"
+                    )
+                gate = unit["stem"] + "_segment_" + str(segment_index)
+                feature_structures(
+                    element(conditional(div, gate), "j:all"), segment["conditions"]
+                )
             element(
                 div,
                 "j:transclude",
                 type="external",
                 target=segment["transclude"] + "@" + project,
             )
+            if gate:
+                element(div, "j:endConditional", target="#" + gate)
             paragraph = current_paragraph = None
             line_group = None
             continue
@@ -816,8 +832,13 @@ def unit_document(unit, lang, volume):
             source_page_break(paragraph, opening_fragment, identifier)
             current_page = opening_fragment["scan"]
         scope_end = segment.get("condition_end_corresp")
-        if scope_end and not segment_conditions:
+        # Or: the scope covers this many following segments of its paragraph (where
+        # the last has no correspondence of its own to name).
+        following = segment.get("condition_following_segments")
+        if (scope_end or following) and not segment_conditions:
             raise ValueError("A condition endpoint requires a condition")
+        if scope_end and following:
+            raise ValueError("A condition scope has one endpoint")
         if segment_conditions:
             # A repeated source rubric can govern the remaining stanzas, across
             # their independent correspondence boundaries and page breaks.
@@ -834,6 +855,21 @@ def unit_document(unit, lang, volume):
                         "Condition endpoint must identify one current or later segment"
                     )
                 scope_end_index = matches[0]
+            if following:
+                covered = unit["languages"][lang][
+                    segment_index + 1 : segment_index + following + 1
+                ]
+                if len(covered) != following or any(
+                    "division" in s
+                    or s.get("transclude")
+                    or s.get("paragraph", 1) != segment.get("paragraph", 1)
+                    for s in covered
+                ):
+                    raise ValueError(
+                        "A condition's following segments must continue its paragraph"
+                    )
+                scope_end_index = segment_index + following
+            if scope_end or following:
                 if segment.get("marked") and scope_end_index != segment_index:
                     raise ValueError(
                         "Marked source condition must end in its own segment"
@@ -1072,9 +1108,9 @@ def unit_document(unit, lang, volume):
                 append_words(paragraph, " ")
             if index == 0 and segment.get("speaker"):
                 speaker = segment["speaker"]
-                if "label" in speaker:
+                if "label" in speaker or "role" in speaker:
                     role = speaker["role"]
-                    if role not in ROLE_LABELS:
+                    if role not in SPEAKER_ROLES:
                         raise ValueError(f"Unknown speaker role: {role}")
                 else:
                     expansion = speaker["expan"]

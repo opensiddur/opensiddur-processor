@@ -49,6 +49,7 @@ from opensiddur.importer.heidenheim_1965.realizations import (
 from opensiddur.importer.heidenheim_1965.text_urns import renamed
 from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
+    SPEAKER_ROLES,
     in_place_unit,
     place_printing_breaks,
     placed_content,
@@ -183,6 +184,10 @@ class Stage:
       front matter, for a spine that is the index;
     - ``placed_documents(source, project_directory, readings, folios)``: (path,
       root) of the first-day texts the volume prints in place, without a module.
+
+    Both stages apply ``rename(documents)``, when given, to what they write: the
+    volume's own table of text URNs for the old addresses its readings keep (Yom
+    Kippur eve's ``text_urns.tsv``).
     """
 
     book: str
@@ -195,6 +200,7 @@ class Stage:
     page_records: tuple = ()
     index_document: Callable | None = None
     placed_documents: Callable | None = None
+    rename: Callable | None = None
 
     @property
     def identifier(self):
@@ -581,9 +587,9 @@ def inline_anchors(root, unit, lang):
 
 def speaker_role(speaker):
     """The role a printed speaker label names, as day one's segment ``speaker``."""
-    if "label" in speaker:
+    if "label" in speaker or "role" in speaker:
         role = speaker["role"]
-        if role not in ROLE_LABELS:
+        if role not in SPEAKER_ROLES:
             raise ValueError(f"Unknown speaker role: {role}")
         return role
     roles = {label: role for role, label in ROLE_LABELS.items()}
@@ -1164,6 +1170,11 @@ def load_readings(source):
     return json.loads((source / "readings.json").read_text(encoding="utf-8"))
 
 
+def stage_renamed(documents, stage):
+    """``documents`` with the stage's own renames applied (``Stage.rename``)."""
+    return stage.rename(documents) if stage.rename else documents
+
+
 def documents(source, project_directory, stage):
     """(path, root) for every module of a volume's readings.json, and the stage's
     ``extra_documents``.
@@ -1429,7 +1440,9 @@ def check(source, project_directory, stage, *, show_diff=False):
     """Compare every generated module with its committed file; return the counts."""
     obsolete = []
     return roundtrip.check(
-        renamed(documents(source, project_directory, stage), obsolete),
+        renamed(
+            stage_renamed(documents(source, project_directory, stage), stage), obsolete
+        ),
         base=project_directory.parent,
         obsolete=obsolete,
         show_diff=show_diff,
@@ -1453,7 +1466,10 @@ def main(stage, argv=None, description=__doc__):
     obsolete = []
     try:
         written = write_documents(
-            renamed(documents(source, args.project_directory, stage), obsolete),
+            renamed(
+                stage_renamed(documents(source, args.project_directory, stage), stage),
+                obsolete,
+            ),
             validator=validate,
             obsolete_paths=obsolete,
             overwrite=args.overwrite,

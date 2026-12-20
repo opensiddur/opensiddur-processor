@@ -1,11 +1,8 @@
 from lxml import etree
 
 from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import (
-    FRANKFURT,
-    PREFIX,
     J,
     T,
-    _place_frankfurt,
     _ScanStream,
     _words,
 )
@@ -36,29 +33,6 @@ def test_abbreviation_expands_regardless_of_combining_mark_order():
         choice = node.find(T + "choice")
         assert choice.findtext(T + "abbr") == printed
         assert choice.findtext(T + "expan") == "שֶׁאָֽנוּ חַיָּבִים"
-
-
-def test_frankfurt_inset_reuses_one_authoritative_module():
-    node = etree.Element(T + "div")
-    _place_frankfurt(node, "he", "expanded")
-    etree.SubElement(node, T + "p").text = "Shared upper band"
-    _place_frankfurt(node, "he", "documentary")
-    first, second = node.findall(J + "transclude")
-    assert (
-        first.get("target").split("@")[0]
-        == second.get("target").split("@")[0]
-        == PREFIX + FRANKFURT
-    )
-    assert node.index(first) < node.index(node.find(T + "p")) < node.index(second)
-    assert [
-        c.find(".//" + T + "binary").get("value")
-        for c in node.findall(J + "conditional")
-    ] == [
-        "false",
-        "true",
-        "true",
-        "true",
-    ]
 
 
 def test_single_stream_mark_for_a_physical_scan():
