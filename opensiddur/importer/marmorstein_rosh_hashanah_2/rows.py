@@ -41,12 +41,10 @@ from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
     XML,
-    J,
     WouldChangeExisting,
     apply_corrections,
     conditional,
     element,
-    normalized_xml,
     page_break,
     rubric_note,
     write_documents,
@@ -55,7 +53,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS
-from .modules import header_factory
+from .modules import folios, header_factory
 
 BIBLE = "urn:x-opensiddur:text:bible:"
 #: Printed speaker labels: the role and the expansion of an abbreviation.
@@ -90,7 +88,7 @@ def mixed_english(parent, text):
 
 BATCH = "minchah_and_shabbat_teshuvah_s313_s356"
 #: The batches this stage builds, each from its production_recipe.json.
-BATCHES = (BATCH, "appendices_s357_s385")
+BATCHES = (BATCH,)
 
 
 class Builder:
@@ -403,194 +401,17 @@ class Builder:
         return root
 
 
-DAY_ONE_PROJECT = "prayerbook_for_the_new_year-heidenheim-1965-he"
-
-
-def remapped(donor, spec, folios, reprinted=frozenset()):
-    """A first-day module reprinted in this volume, on this volume's pages.
-
-    ``donor`` is the first-day module as its importer writes it. ``scans`` maps
-    each first-day scan to the scan of this volume that reprints it.
-    Optionally the reprint gets its own ``urn`` (replacing the donor's
-    throughout), one printed ``folio`` for every page break, a div ``source``,
-    and ``pages_in_paragraph`` puts the div's page breaks at the start of its
-    first paragraph. ``readings`` are where this printing differs from the
-    first day's: each ``first_day`` text (NFKD) is replaced by the ``printed``
-    one, and must occur once. A transclusion pinned to a URN that a module this
-    volume also reprints defines (``reprinted``) points at the reprint.
-    """
-    root = etree.fromstring(normalized_xml(donor).encode("utf-8"))
-    project = PROJECTS["he"]
-    scans = {int(first): int(second) for first, second in spec["scans"].items()}
-    header = root.find(f"{{{TEI}}}teiHeader")
-    for edition in header.iter(f"{{{TEI}}}edition"):
-        edition.text = edition.text.replace(
-            "sources/marmorstein_rosh_hashanah_1/",
-            "sources/marmorstein_rosh_hashanah_2/",
-        )
-    for pointer in header.iter(f"{{{TEI}}}ptr"):
-        pointer.set(
-            "target",
-            pointer.get("target")
-            .replace(f"/{DAY_ONE_PROJECT}/", f"/{project}/")
-            .replace("#project_source_bibl", "#day_two_source_bibl"),
-        )
-    for idno in header.iter(f"{{{TEI}}}idno"):
-        if idno.get("type") == "urn":
-            idno.text = idno.text.replace("@" + DAY_ONE_PROJECT, "@" + project)
-    for scope in header.iter(f"{{{TEI}}}biblScope"):
-        if scope.get("unit") == "pages":
-            scope.set("from", folios[min(scans.values())])
-            scope.set("to", folios[max(scans.values())])
-    for node in root.iter():
-        facs = node.get("facs") or ""
-        match = re.search(r"day-one.*/n(\d+)\.jpg", facs)
-        if match:
-            scan = scans[int(match[1]) + 1]
-            node.set("facs", page_image_url(IDENTIFIER, scan - 1, size=""))
-            if node.get("n") and folios.get(scan):
-                node.set("n", folios[scan])
-            elif node.get("n"):
-                # An unnumbered page of this volume.
-                del node.attrib["n"]
-    div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
-    if spec.get("opening_page", True) and not any(
-        child.tag == f"{{{TEI}}}pb" for child in div
-    ):
-        first = min(scans.values())
-        pb = etree.Element(
-            f"{{{TEI}}}pb",
-            ed="1965",
-            **({"n": folios[first]} if folios.get(first) else {}),
-            facs=page_image_url(IDENTIFIER, first - 1, size=""),
-        )
-        div.insert(0, pb)
-    if spec.get("folio"):
-        for pb in root.iter(f"{{{TEI}}}pb"):
-            if pb.get("n"):
-                pb.set("n", spec["folio"])
-        for scope in header.iter(f"{{{TEI}}}biblScope"):
-            if scope.get("unit") == "pages":
-                scope.set("from", spec["folio"])
-                scope.set("to", spec["folio"])
-    for node in root.iter(f"{{{J}}}transclude"):
-        for key in ("target", "targetEnd"):
-            urn, at, pinned = (node.get(key) or "").partition("@")
-            # Exactly a URN a reprint defines: a chapter's URN does not stand
-            # for its verses, whose homes may be modules this volume does not
-            # reprint.
-            if pinned == DAY_ONE_PROJECT and urn in reprinted:
-                node.set(key, urn + at + project)
-    if spec.get("urn"):
-        old = div.get("corresp")
-
-        def renamed(value):
-            for prefix in ("", "#"):
-                if value == prefix + old or value.startswith(prefix + old + "/"):
-                    return prefix + spec["urn"] + value[len(prefix + old) :]
-            return value
-
-        for node in root.iter():
-            for key, value in node.items():
-                node.set(key, renamed(value))
-        for idno in header.iter(f"{{{TEI}}}idno"):
-            if idno.get("type") == "urn" and idno.text.startswith(old + "@"):
-                idno.text = spec["urn"] + idno.text[len(old) :]
-    if spec.get("source"):
-        div.set("source", spec["source"])
-    if spec.get("pages_in_paragraph"):
-        paragraph = div.find(f".//{{{TEI}}}p")
-        breaks = [child for child in div if child.tag == f"{{{TEI}}}pb"]
-        for pb in breaks:
-            if pb.tail and pb.tail.strip():
-                raise ValueError(f"{spec['stem']}: text after a div page break")
-            div.remove(pb)
-            pb.tail = None
-        if breaks:
-            breaks[-1].tail, paragraph.text = paragraph.text, None
-            for index, pb in enumerate(breaks):
-                paragraph.insert(index, pb)
-    for reading in spec.get("readings", []):
-        before, after = (
-            unicodedata.normalize("NFKD", reading[key])
-            for key in ("first_day", "printed")
-        )
-        places = [
-            (node, attribute)
-            for node in root.find(f"{{{TEI}}}text").iter()
-            for attribute in ("text", "tail")
-            if before in (getattr(node, attribute) or "")
-        ]
-        if len(places) != 1 or getattr(*places[0]).count(before) != 1:
-            raise ValueError(f"{spec['stem']}: reading {before!r} must occur once")
-        node, attribute = places[0]
-        setattr(node, attribute, getattr(node, attribute).replace(before, after))
-    return root
-
-
-#: The batch records that give printed pages pages.json leaves out.
-PAGE_RECORDS = (
-    f"batches/{BATCH}/inventory_candidate.json",
-    "batches/appendices_s357_s385/scan_evidence.json",
-)
-
-
-def folios(book):
-    """Printed page of each scan, from ``pages.json`` and the batch page records."""
-    result = {}
-    if (book / "pages.json").exists():
-        pages = json.loads((book / "pages.json").read_text(encoding="utf-8"))["pages"]
-        result = {
-            page["scan_page"]: page["printed_page"]
-            for page in pages
-            if page["printed_page"] is not None
-        }
-    for name in PAGE_RECORDS:
-        path = book / name
-        if not path.exists():
-            continue
-        records = json.loads(path.read_text(encoding="utf-8"))
-        for record in records.values() if isinstance(records, dict) else records:
-            scan, page = record["scan_page"], record["printed_page"]
-            if result.setdefault(scan, page) != page:
-                raise ValueError(f"Scan {scan}: printed page {page} or {result[scan]}")
-    return result
-
-
-def documents(source, project_directory, batches=BATCHES, placed=False):
-    """(batch, path, root) for every module the recipes of ``batches`` describe.
-
-    A reprint printed in place (a remapped module with ``in_place``) is no file:
-    the assembly stage places its content in the spine (#451). ``placed`` gives
-    those instead, at the paths they would have had.
-    """
+def documents(source, project_directory, batches=BATCHES):
+    """(batch, path, root) for every module the recipes of ``batches`` describe."""
     builder = Builder(folios(source))
-    recipes = {}
+    result, seen = [], set()
     for batch in batches:
         path = source / "batches" / batch / "production_recipe.json"
-        if path.exists():
-            recipes[batch] = json.loads(path.read_text(encoding="utf-8"))
-    specs = [s for r in recipes.values() for s in r.get("remapped_modules", [])]
-    donors = (
-        first_day_modules(
-            source,
-            project_directory,
-            {s["donor"]: s["donor_urn"] for s in specs if s.get("donor_urn")},
-        )
-        if specs
-        else {}
-    )
-    # Every URN a reprinted module defines, on its divs or its milestones.
-    reprinted = frozenset(
-        node.get("corresp")
-        for spec in specs
-        for node in donors[spec["donor"]].find(f"{{{TEI}}}text").iter()
-        if isinstance(node.tag, str) and node.get("corresp", "").startswith("urn:")
-    )
-    result, seen = [], set()
-    for batch, recipe in recipes.items():
+        if not path.exists():
+            continue
+        recipe = json.loads(path.read_text(encoding="utf-8"))
         for key, (target, root) in batch_documents(
-            recipe, builder, donors, project_directory, reprinted, placed
+            recipe, builder, project_directory
         ).items():
             if key in seen:
                 raise ValueError(f"Two modules write {key}")
@@ -599,30 +420,9 @@ def documents(source, project_directory, batches=BATCHES, placed=False):
     return result
 
 
-def first_day_modules(source, project_directory, standalone=None):
-    """The first-day Hebrew modules, as the first-day importer builds them.
-
-    ``standalone`` maps a donor the first day prints in place (no module of its
-    own) to the URN its reprint's module keeps here.
-    """
-    from opensiddur.importer.marmorstein_rosh_hashanah_1 import BOOK as DAY_ONE
-    from opensiddur.importer.marmorstein_rosh_hashanah_1.build import build_documents
-
-    first_day, _, _ = build_documents(
-        source.parent / DAY_ONE, project_directory, standalone
-    )
-    return {
-        path.stem: root
-        for path, root in first_day
-        if path.parent.name == DAY_ONE_PROJECT
-    }
-
-
-def batch_documents(
-    recipe, builder, donors, project_directory, reprinted=frozenset(), placed=False
-):
+def batch_documents(recipe, builder, project_directory):
     built = {}
-    for module in [] if placed else recipe.get("row_modules", []):
+    for module in recipe.get("row_modules", []):
         for lang, project in PROJECTS.items():
             root = builder.module(json.loads(json.dumps(module)), lang)
             if root is None:
@@ -631,31 +431,20 @@ def batch_documents(
             if key in built:
                 raise ValueError(f"Two row modules write {key}")
             built[key] = (project_directory / key, root)
-    for spec in recipe.get("remapped_modules", []):
-        if bool(spec.get("in_place")) != placed:
-            continue
-        key = f"{PROJECTS['he']}/{spec['stem']}.xml"
-        if key in built:
-            raise ValueError(f"Two modules write {key}")
-        built[key] = (
-            project_directory / key,
-            remapped(donors[spec["donor"]], spec, builder.folios, reprinted),
-        )
-    for module in [] if placed else recipe.get("block_modules", []):
+    for module in recipe.get("block_modules", []):
         key = f"{PROJECTS['he']}/{module['stem']}.xml"
         if key in built:
             raise ValueError(f"Two modules write {key}")
         built[key] = (project_directory / key, builder.blocks(module))
-    for lesson in [] if placed else recipe.get("lessons", []):
+    for lesson in recipe.get("lessons", []):
         key = f"{PROJECTS['he']}/{lesson['stem']}.xml"
         if key in built:
             raise ValueError(f"Two modules write {key}")
         built[key] = (project_directory / key, builder.lesson(lesson))
-    if not placed:
-        apply_corrections(
-            {key: root for key, (_, root) in built.items()},
-            recipe.get("corrections", []),
-        )
+    apply_corrections(
+        {key: root for key, (_, root) in built.items()},
+        recipe.get("corrections", []),
+    )
     return built
 
 

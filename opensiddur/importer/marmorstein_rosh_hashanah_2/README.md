@@ -73,17 +73,20 @@ The `rows` stage builds the modules of scans 313–356 (Minchah and Shabbat
 Shuvah) from `batches/minchah_and_shabbat_teshuvah_s313_s356/production_recipe.json`.
 Its staging scripts used their own builders rather than the first-day schema,
 so the recipe follows them: `row_modules` (rows of printed items per language),
-`lessons` (Torah readings and haftarot), `block_modules` (the Shema) and
-`remapped_modules` (first-day modules reprinted in this volume, built by the
-first-day importer and moved onto this volume's pages). It writes modules only.
+`lessons` (Torah readings and haftarot) and `block_modules` (the Shema). It writes
+modules only.
 
-The appendices (scans 357–385) are a reprint of the first day's (scans 327–355,
-same typesetting), so `batches/appendices_s357_s385/production_recipe.json` lists
-only `remapped_modules`: each appendix module is the first-day module as the
-first-day importer builds it now. A correction to a first-day appendix module
-therefore reaches this volume when the stage is run again. A transclusion pinned to
-a URN that a reprinted module defines points at the reprint; one pinned to a
-first-day canonical printing stays pinned there. Two appendix modules are not
+The first-day modules this volume reprints from the same typesetting are listed in
+`readings.json`'s `reprinted_modules` and built by the `modules` stage
+(`reprints.py`): the first-day Minchah's Ashrei, Uva Letziyyon and Kaddish, Shabbat
+Shuvah's Ashrei, and the appendices (scans 357–385, a reprint of the first day's
+scans 327–355). Each is the first-day module as the first-day importer builds it now,
+moved onto this volume's pages (`scans` maps a first-day scan to this volume's), so a
+correction to a first-day module reaches this volume when the stage is run again. A
+transclusion pinned to a URN that a reprinted module defines points at the reprint;
+one pinned to a first-day canonical printing stays pinned there. A reprint printed in
+place (`in_place`) has no file: the `assembly` stage places its content in the
+spine. Two appendix modules are not
 reprints but units of `readings.json`, built by the `modules` stage as canonical
 printings of this volume's own texts, as day one builds its own:
 `kohanim_appendix_yehi_ratzon` prints the יהי רצון (its home `kohanim_yehi_ratzon_words`,
