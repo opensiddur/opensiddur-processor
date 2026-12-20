@@ -2,7 +2,8 @@
 (:mod:`opensiddur.importer.heidenheim_1965.modules`) over this volume's readings.json.
 
 It builds the modules of the batches ported to the unit format (so far the
-preparation rites of scans 5–9 and Minchah, scans 10–31). The ``assembly``
+preparation rites of scans 5–9, Minchah, scans 10–31, and Kol Nidrei with the
+evening blessings through Half Kaddish, scans 32–43). The ``assembly``
 stage writes the ported sections' services; the ``build`` stage writes the
 index and the other batches' services and modules. No unit may overwrite them.
 
