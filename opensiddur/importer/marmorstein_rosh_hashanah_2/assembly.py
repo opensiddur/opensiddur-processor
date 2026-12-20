@@ -2,9 +2,8 @@
 
 The book's ``assembly.json`` names each spine (one file per language), its URN,
 title and *sections*. A section is a service recipe named by its path:
-``readings/services/<name>`` in ``readings.json``, or ``<batch>/<key>/...`` in a
-rows-stage batch's ``production_recipe.json``;
-it is either the spine's opening section, or is appended to the group (``into``,
+``readings/services/<name>`` in ``readings.json``, or ``assembly/<name>`` (a
+section read back from a committed spine); it is either the spine's opening section, or is appended to the group (``into``,
 an ``xml:id``) that an earlier section made, optionally inside an unnamed
 ``div`` (``wrap``).
 
@@ -17,7 +16,7 @@ documentary spine). A step is
 - a module stem: a transclusion of the module, where it has that language;
 - ``{"module", "part", "targetEnd"}``: a range of a module's parts;
 - ``{"notes": [keys]}``: the rubrics with those keys, from readings.json's
-  ``service_rubrics`` (or the batch's ``unassigned`` table),
+  ``service_rubrics``,
   printed on this language's pages (a page break precedes a rubric
   printed on a new scan);
 - a group;
@@ -394,7 +393,7 @@ class Spine:
 
 
 def resolve(recipes, path, source=None):
-    """The section at ``batch/key/key...`` of a batch recipe, or ``assembly/<name>``.
+    """The section at ``readings/key/key...`` of readings.json, or ``assembly/<name>``.
 
     ``assembly/<name>`` is a section read back from the committed spine, kept in
     ``assembly/<name>.json`` beside the manifest.
@@ -409,18 +408,12 @@ def resolve(recipes, path, source=None):
         return batch, json.loads(
             (source / "assembly" / (keys[0] + ".json")).read_text(encoding="utf-8")
         )
-    value = recipes[batch]
-    for key in keys:
-        value = value[key]
-    return batch, value
+    raise ValueError(f"Unknown section recipe: {path}")
 
 
 def load(source):
     manifest = json.loads((source / "assembly.json").read_text(encoding="utf-8"))
     recipes = {"readings": load_readings(source)}
-    # The rows stage's recipes, until they are part of readings.json too.
-    for path in sorted((source / "batches").glob("*/production_recipe.json")):
-        recipes[path.parent.name] = json.loads(path.read_text(encoding="utf-8"))
     units = {unit["stem"]: unit for unit in recipes["readings"]["units"]}
     return manifest, recipes, units
 
@@ -494,7 +487,7 @@ def spine_document(
         table = (
             recipes["readings"].get("service_rubrics", [])
             if batch == "readings"
-            else recipes.get(batch, {}).get("unassigned", [])
+            else []
         )
         for note in table:
             spine.notes.setdefault(note["key"], []).append(note)
