@@ -503,7 +503,8 @@ def _composition_signature(events):
                 )
             )
         if node.tag == T + "pb":
-            page = tuple(sorted(node.attrib.items()))
+            # A page indicator (`@type="context"`) names the same page.
+            page = tuple(sorted(i for i in node.attrib.items() if i[0] != "type"))
             if not pages or pages[-1][1] != page:
                 pages.append((offset, page))
         elif node.tag not in {JT + "divineName", T + "choice", T + "milestone"}:

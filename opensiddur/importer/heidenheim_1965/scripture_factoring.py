@@ -36,6 +36,20 @@ _BIBLE = re.compile(
 )
 
 
+def _page_of(node):
+    """A page break's page, whether it begins the page or restates it."""
+    return {name: value for name, value in node.attrib.items() if name != "type"}
+
+
+def _plain_page(node, *, exact=False):
+    """Whether a page break has only an edition, scan and number, whether it
+    begins its page or restates it (``@type="context"``)."""
+    names = set(node.attrib) - {"type"}
+    if node.get("type") not in (None, "context"):
+        return False
+    return names == {"ed", "facs", "n"} if exact else names <= {"ed", "facs", "n"}
+
+
 def _bible(value):
     if not isinstance(value, str) or not _BIBLE.fullmatch(value):
         raise ValueError("Scripture identity must be a plain canonical Bible URN")
@@ -124,12 +138,14 @@ def add_aligned_verse_parts(documents, records):
                 if (
                     not preceding
                     or preceding[-1].get("facs") != resume
-                    or set(preceding[-1].attrib) - {"ed", "facs", "n"}
+                    or not _plain_page(preceding[-1])
                 ):
                     raise ValueError(
                         "Verse clause continuation differs from the reviewed source page"
                     )
                 page = etree.Element(T + "pb", attrib=dict(preceding[-1].attrib))
+                # It restates the page: a page indicator, not a page start.
+                page.set("type", "context")
                 marker.addnext(page)
                 markers.add(page)
             signatures.append((target, words))
@@ -1310,13 +1326,9 @@ def _continuous_scripture_alternative(originals, binding, work, expected, flags)
     for page in _body(canonical).xpath(
         ".//tei:pb[not(ancestor::tei:p)]", namespaces=NS
     ):
-        if first_primary_page is None or dict(page.attrib) != dict(
-            first_primary_page.attrib
-        ):
+        if first_primary_page is None or _page_of(page) != _page_of(first_primary_page):
             raise ValueError("Continuous printing has an unaccounted fixed source page")
         _drop(page)
-    for division in _body(canonical).iter(T + "div"):
-        division.attrib.pop("facs", None)
     _tidy_chapter_indentation(canonical)
     _wordless_rows(_body(second))
     _verses(canonical, expected, adjacent=True)
@@ -1452,7 +1464,7 @@ def _paired_scripture_excerpt(originals, binding, work, expected, flags, spec):
     if any(
         not (
             node.tag == T + "pb"
-            and set(node.attrib) == {"ed", "facs", "n"}
+            and _plain_page(node, exact=True)
             or node.tag == T + "milestone"
             and dict(node.attrib) == {"unit": "chapter"}
         )
@@ -1882,7 +1894,7 @@ def align_partial_scripture_verse(documents, specification):
         or page not in {node for _, node, _ in _mapped_events(original, verse)}
         or not page.get("facs")
         or (page.tail or "").strip()
-        or set(page.attrib) - {"ed", "facs", "n"}
+        or not _plain_page(page)
     ):
         raise ValueError(
             "Partial Scripture boundary is not in its literal source verse"
@@ -2423,7 +2435,7 @@ def factor_scripture_printings(documents, specification):
         # The canonical publication carries the two text printings, without the
         # service-position mappings or Torah citation in the primary occurrence.
         primary_pages = {
-            tuple(sorted(node.attrib.items()))
+            tuple(sorted(_page_of(node).items()))
             for node in first_chapter.xpath(
                 ".//j:option[@corresp=$flag]//tei:pb",
                 namespaces=NS,
@@ -2435,13 +2447,12 @@ def factor_scripture_printings(documents, specification):
         ):
             if (
                 len(primary_pages) != 1
-                or tuple(sorted(page.attrib.items())) not in primary_pages
+                or tuple(sorted(_page_of(page).items())) not in primary_pages
             ):
                 raise ValueError(
                     "Fixed page marker is not a redundant primary scan marker"
                 )
             _drop(page)
-        first_chapter.attrib.pop("facs", None)
         for node in list(first_chapter.iter(T + "milestone")):
             identity = node.get("corresp", "")
             if identity.startswith(primary["root"] + "/"):

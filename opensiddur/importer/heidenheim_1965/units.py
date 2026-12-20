@@ -390,9 +390,14 @@ def unit_urn(unit):
     return target
 
 
-def source_page_break(parent, page, identifier):
-    """A 1965 page break at a recipe page (``{"scan": "s<n>", "printed_page"?}``)."""
-    return page_break(
+def source_page_break(parent, page, identifier, *, context=False):
+    """A 1965 page break at a recipe page (``{"scan": "s<n>", "printed_page"?}``).
+
+    A `context` break restates the page the text is on, where the page does not
+    begin (``tei:pb[@type="context"]``): at a module or part that starts in the middle
+    of a page, so that a text transcluding it alone carries its page.
+    """
+    mark = page_break(
         parent,
         identifier,
         int(page["scan"][1:]),
@@ -400,6 +405,37 @@ def source_page_break(parent, page, identifier):
         ed="1965",
         size="",
     )
+    if context:
+        mark.set("type", "context")
+    return mark
+
+
+def opening_page_context(div, page, identifier):
+    """Restate `page` at the start of `div` when no page break comes before its
+    first words and the page does not begin inside it (the module opens in the
+    middle of the page)."""
+    facs = page_image_url(identifier, int(page["scan"][1:]) - 1, size="")
+    if any(pb.get("facs") == facs for pb in div.iter(f"{{{TEI}}}pb")):
+        # Words before the page begins are on an earlier page, not this one.
+        return
+    for node in div.iter():
+        if not isinstance(node.tag, str):
+            continue
+        if node.tag == f"{{{TEI}}}pb":
+            return
+        if node is not div and (node.text or "").strip():
+            break
+        if (
+            node is not div
+            and node.getparent() is not None
+            and (node.tail or "").strip()
+        ):
+            break
+    mark = source_page_break(div, page, identifier, context=True)
+    div.remove(mark)
+    div.insert(0, mark)
+    mark.tail = div.text
+    div.text = None
 
 
 def unit_instructions(unit, lang):
@@ -439,7 +475,6 @@ def unit_document(unit, lang, volume):
         ),
     )
     opening = unit["languages"][lang][0]["fragments"][0]
-    div.set("facs", page_image_url(identifier, int(opening["scan"][1:]) - 1, size=""))
     last = unit["languages"][lang][-1]["fragments"][-1]
     if opening.get("printed_page") is not None and last.get("printed_page") is not None:
         element(
@@ -496,7 +531,9 @@ def unit_document(unit, lang, volume):
         )
     current_page = None
     if unit.get("opening_page", {}).get(lang):
-        source_page_break(div, opening, identifier)
+        source_page_break(
+            div, opening, identifier, context=not opening.get("page_start", True)
+        )
         current_page = opening["scan"]
     if unit.get("head", {}).get(lang):
         if current_page != opening["scan"] and opening.get("page_start", True):
@@ -615,7 +652,13 @@ def unit_document(unit, lang, volume):
             if segment["division"].get("opening_page"):
                 # Its page, for a text that transcludes the subdivision alone.
                 first = segment["fragments"][0]
-                source_page_break(div, first, identifier)
+                source_page_break(
+                    div,
+                    first,
+                    identifier,
+                    context=first["scan"] == current_page
+                    or not first.get("page_start", True),
+                )
                 current_page = first["scan"]
         if segment.get("canonical") and len(segment["fragments"]) > 1:
             # A checked paginated occurrence keeps its page events through
@@ -917,8 +960,11 @@ def unit_document(unit, lang, volume):
             pending_marker = None
             if marker or fragment["scan"] != current_page:
                 if marker:
-                    # Whether or not its page begins here.
+                    # Whether or not its page begins here (a context break if not).
                     pending_marker = fragment
+                    pending_context = fragment["scan"] == current_page or not (
+                        fragment.get("page_start", True)
+                    )
                 elif fragment.get("page_start", True):
                     mark = source_page_break(
                         source_span if source_span is not None else paragraph,
@@ -1050,7 +1096,9 @@ def unit_document(unit, lang, volume):
                 active_reference = reference_unit
                 active_reference_urn = urn
             if pending_marker:
-                source_page_break(paragraph, pending_marker, identifier)
+                source_page_break(
+                    paragraph, pending_marker, identifier, context=pending_context
+                )
             if index == 0 and segment.get("edition_label_in_reference"):
                 if not segment.get("edition_label") or not segment.get("corresp"):
                     raise ValueError(
@@ -1439,6 +1487,10 @@ def unit_document(unit, lang, volume):
     if unit.get("text_corresp"):
         element(paragraph, "milestone", unit="prayer-part")
     div = module_div
+    # A module that opens in the middle of a page restates that page first; a
+    # canonical text (a home, pure parts) has no pages of its own.
+    if not unit.get("canonical_parts") and not unit.get("canonical_text"):
+        opening_page_context(div, opening, identifier)
     if conditions:
         element(div, "j:endConditional", target="#" + unit["stem"] + "_condition")
     if wording:

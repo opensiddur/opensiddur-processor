@@ -131,6 +131,11 @@ def _require_caption_page(row, prefix, content):
     raise ValueError("A scanned caption requires a direct opening source page")
 
 
+def _page(node):
+    """A page break's page, whether it begins the page or restates it."""
+    return {name: value for name, value in node.attrib.items() if name != "type"}
+
+
 def validate_partial_source_shape(unit, root, lang, *, repacking=False):
     """Reject outside content before explicit row selection or repacking loses it."""
     if "documentary_part_selection" not in unit and not repacking:
@@ -184,15 +189,22 @@ def validate_partial_source_shape(unit, root, lang, *, repacking=False):
                 node is first_leaf
                 and node.tag == T + "pb"
                 and first_page is not None
-                and dict(node.attrib) == dict(first_page.attrib)
+                and _page(node) == _page(first_page)
                 and _page_precedes_words(first_page, containers[0])
                 and not len(node)
                 and not (node.text or "").strip()
                 and not (node.tail or "").strip()
             )
-            if node.tag not in {T + "div", T + "lg"} and not duplicate_opening_page:
+            # A page indicator restates a page; it is no source content.
+            indicator = node.tag == T + "pb" and node.get("type") == "context"
+            if (
+                node.tag not in {T + "div", T + "lg"}
+                and not duplicate_opening_page
+                and not indicator
+            ):
                 raise ValueError(
-                    "Partial documentary selection cannot discard outside source content"
+                    "Partial documentary selection cannot discard outside source content: "
+                    + f"{etree.QName(node).localname} {dict(node.attrib)} in {unit['stem']}"
                 )
             if (node.text or "").strip():
                 raise ValueError(

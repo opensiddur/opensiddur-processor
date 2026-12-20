@@ -625,6 +625,23 @@ Every page break marks a new page. A page with no printed designation (an unnumb
 no `@n`, and its `@facs` marks the new scan; `@n` is never blank. Schematron enforces both: a
 `tei:pb` needs a non-blank `@n` or `@facs`, and an `@n` it has must not be empty.
 
+A text that begins in the middle of a page restates the page it is on, so that a book that
+transcludes the text alone can still link its page. Such a page indicator is a page break of
+`@type="context"`: the page does not begin there. It is the only `@type` a `tei:pb` takes, and an
+output stage treats it like any other break when it links the scan (a repeated link to the same
+page is suppressed). A module that opens mid-page begins with one, as does a part that another
+text transcludes by its own identity:
+
+```xml
+<tei:div corresp="urn:x-opensiddur:prayer:...">
+  <tei:pb type="context" n="23" ed="1965" facs="https://archive.org/download/.../page/n24.jpg"/>
+  <tei:p>...</tei:p>
+</tei:div>
+```
+
+Do not put the page on the division (`tei:div/@facs`): a transclusion of the text's words would
+not carry it.
+
 An output stage can set a link to the scan at each page break (`typography.markers.scan_links`).
 Where an edition prints one text in several places, `@ed` names which printing each break belongs
 to, after the edition (see `specs/SIDDUR_URN_SCHEME.md`), and only the breaks of the printing a

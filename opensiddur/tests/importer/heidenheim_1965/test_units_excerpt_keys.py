@@ -364,3 +364,64 @@ class SpeakerRoleTests(unittest.TestCase):
     def test_an_unknown_role_is_refused(self):
         with self.assertRaises(ValueError):
             self.speaker(label="X", role="choir", language="en")
+
+
+class PageIndicatorTests(unittest.TestCase):
+    """A module names its pages with page breaks, never on its division."""
+
+    def unit(self, **opening):
+        return render(
+            {"paragraph": 1, "fragments": [fragment("אב גד", **opening)]},
+            opening_page={},
+        )
+
+    def breaks(self, root):
+        return root.findall(".//t:body//t:pb", NS)
+
+    def test_the_division_names_no_page(self):
+        root = self.unit()
+        self.assertFalse(root.xpath("//t:div[@facs]", namespaces=NS))
+
+    def test_a_module_opening_mid_page_begins_with_a_page_indicator(self):
+        root = self.unit(page_start=False)
+        division = root.find(".//t:body/t:div", NS)
+        first = division[0]
+        self.assertEqual(etree.QName(first).localname, "pb")
+        self.assertEqual(first.get("type"), "context")
+        self.assertEqual(first.get("n"), "5")
+        self.assertEqual(len(self.breaks(root)), 1)
+
+    def test_a_page_beginning_with_the_module_is_a_real_page_break(self):
+        root = render({"paragraph": 1, "fragments": [fragment("אב גד")]})
+        (mark,) = self.breaks(root)
+        self.assertIsNone(mark.get("type"))
+
+    def test_an_opening_page_that_does_not_begin_is_a_page_indicator(self):
+        root = render(
+            {"paragraph": 1, "fragments": [fragment("אב גד", page_start=False)]}
+        )
+        (mark,) = self.breaks(root)
+        self.assertEqual(mark.get("type"), "context")
+
+    def test_no_indicator_when_the_page_begins_inside_the_module(self):
+        root = render(
+            {
+                "paragraph": 1,
+                "fragments": [
+                    fragment("אב", page_start=False),
+                    fragment("גד", scan="s11", page="6"),
+                ],
+            },
+            opening_page={},
+        )
+        marks = self.breaks(root)
+        # The opening page's words precede the first break: restate it first.
+        self.assertEqual([m.get("n") for m in marks], ["5", "6"])
+        self.assertEqual([m.get("type") for m in marks], ["context", None])
+
+    def test_opening_page_context_is_skipped_after_a_leading_break(self):
+        division = etree.Element(f"{{{TEI}}}div")
+        units.source_page_break(division, {"scan": "s3", "printed_page": "1"}, "x")
+        element(division, "p", "אב")
+        units.opening_page_context(division, {"scan": "s2", "printed_page": "0"}, "x")
+        self.assertEqual(len(division.findall(f"{{{TEI}}}pb")), 1)

@@ -958,6 +958,9 @@ def retain_range_provenance(root, pages, item):
             ed="1965",
             size="",
         )
+        # It restates the page the range begins on: a page begins here only by
+        # coincidence, and then its own break stands before the milestone.
+        page.set("type", "context")
         marker.addnext(page)
         page.tail, marker.tail = marker.tail, None
     return root

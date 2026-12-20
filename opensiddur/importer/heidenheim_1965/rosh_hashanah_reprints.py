@@ -154,51 +154,18 @@ def _place(table, text, volume, project):
     return translation if translation and project.endswith(TRANSLATED) else original
 
 
-def _pages(named):
-    """Scan image -> the printed page number of the volume's breaks."""
-    pages = {}
-    for root in named.values():
-        for brk in root.iter(f"{T}pb"):
-            if brk.get("facs") and brk.get("n"):
-                pages.setdefault(brk.get("facs"), brk.get("n"))
-    return pages
-
-
-def _opening(division, text, pages, project):
-    """A break for the page a printing opens on, where none stands before its
-    first word: so a book that sets the printing links its own page, not another
-    printing's (see :mod:`opensiddur.exporter.scan_links`)."""
-    if any(words == 0 for _, words in text.breaks):
-        return None
-    facs = division.get("facs")
-    if not facs:
-        # a passage set within the page of the text before it names no page
-        return None
-    if facs not in pages:
-        raise ValueError(f"{project}: no page for {division.get('corresp')}")
-    return etree.Element(f"{T}pb", ed=reprints.EDITION, facs=facs, n=pages[facs])
-
-
 def fold_texts(named, providers, home, printed, project, table):
     """Fold the reprints ``printed`` into ``home`` among one project's documents.
 
     Returns the names of the reprints' files.
     """
     volume = VOLUMES[project]
-    pages = _pages(named)
     home_root, home_rows, home_text = reprints._passage(named, providers, home)
     if home_rows:
         raise ValueError(f"{project}: {home} is printed in rows")
-    opening = _opening(home_root, home_text, pages, project)
-    if opening is not None:
-        reprints._put(home_text.slot(home_text.offset(0)), opening)
-        home_text = reprints._Text(home_root)
     printings = []
     for reprint in printed:
         division, rows, text = reprints._passage(named, providers, reprint)
-        opening = _opening(division, text, pages, project)
-        if opening is not None:
-            text.breaks.insert(0, (opening, 0))
         if rows:
             raise ValueError(f"{project}: {reprint} is printed in rows")
         if text.notes != home_text.notes:

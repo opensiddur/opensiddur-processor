@@ -21,6 +21,11 @@ BATCH = "batches/repetition_s102_s151"
 SERVICE_URN = ROOT_URN + "/shacharit/repetition_opening"
 
 
+def _page(node):
+    """A page break's page, whether it begins the page or restates it."""
+    return {name: value for name, value in node.attrib.items() if name != "type"}
+
+
 def part_source_pages(root):
     """A new part's repeated opening page must not remain in the previous range."""
     for marker in root.iter(T + "milestone"):
@@ -31,10 +36,14 @@ def part_source_pages(root):
             before is not None
             and after is not None
             and before.tag == after.tag == T + "pb"
-            and dict(before.attrib) == dict(after.attrib)
+            and _page(before) == _page(after)
             and not (before.tail or "").strip()
             and not (marker.tail or "").strip()
         ):
+            # The page begins with the new part (the restatement after the
+            # marker becomes the page start, if the break before it was one).
+            if before.get("type") is None:
+                after.attrib.pop("type", None)
             before.getparent().remove(before)
     return root
 

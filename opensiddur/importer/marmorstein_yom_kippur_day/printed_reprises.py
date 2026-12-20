@@ -237,7 +237,6 @@ def amend_documents(documents, recipe, project_directory, *, service_stem):
             for child in list(provider):
                 provider.remove(child)
             provider.text = None
-            provider.attrib.pop("facs", None)
             choice = element(element(provider, "p"), "choice")
             for kind, target in [
                 ("initial", entry["initial_context"]),

@@ -42,6 +42,7 @@ import re
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965.units import opening_page_context
 from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
@@ -51,7 +52,6 @@ from opensiddur.importer.scan.authoring import (
     page_break,
     rubric_note,
 )
-from opensiddur.importer.util.internet_archive import page_image_url
 
 from . import IDENTIFIER, PROJECTS
 
@@ -134,7 +134,6 @@ def _document(unit, lang, segments):
         **{"from": first["printed_page"], "to": last["printed_page"]},
     )
     div = element(body, "div", corresp=unit["urn"])
-    div.set("facs", page_image_url(IDENTIFIER, scan_number(first["scan"]) - 1, size=""))
     if unit.get("source"):
         div.set("source", unit["source"])
     return root, div
@@ -404,7 +403,21 @@ def blocks(unit):
 def row_document(unit, lang):
     """The module of a ``row_witness`` unit in ``lang``."""
     if unit.get("lesson") is not None:
-        return lesson(unit)
-    if unit.get("blocks"):
-        return blocks(unit)
-    return row_module(unit, lang)
+        root = lesson(unit)
+    elif unit.get("blocks"):
+        root = blocks(unit)
+    else:
+        root = row_module(unit, lang)
+    # A module that opens in the middle of a page restates that page first.
+    div = root.find(f"{{{TEI}}}text/{{{TEI}}}body/{{{TEI}}}div")
+    places = [
+        place
+        for segment in unit["languages"][
+            "he" if unit.get("lesson") is not None or unit.get("blocks") else lang
+        ]
+        for place in _places(segment)
+    ]
+    if places:
+        first = min(places, key=lambda p: scan_number(p["scan"]))
+        opening_page_context(div, first, IDENTIFIER)
+    return root

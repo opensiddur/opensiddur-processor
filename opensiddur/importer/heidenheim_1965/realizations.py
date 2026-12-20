@@ -814,6 +814,8 @@ def prepare_documents(unit, readings):
         for key in ("stem", "languages", "source_printings", "source_notes")
         if key in prepared
     }
+    # The text itself, not a printing of it: its pages are its printings'.
+    home["canonical_text"] = True
     allowed = {
         "file",
         "urn",
@@ -1107,7 +1109,8 @@ def validate_generated(documents, readings, volume):
                 }
                 if actual - printed != expected or len(pages) != len(actual):
                     raise ValueError(
-                        "Generated canonical home contains undeclared source page breaks"
+                        f"{path}: generated canonical home contains undeclared "
+                        "source page breaks"
                     )
             # An in-place host has no context file: a file of its stem is its home.
             if path.stem == unit["stem"] and not unit.get("in_place"):
@@ -1148,7 +1151,8 @@ def validate_generated(documents, readings, volume):
                         # but are absent from the literal prayer fragments.
                         if node.tag == T + "note":
                             return
-                        if node.tag == T + "pb":
+                        # A context break restates a page; it begins none.
+                        if node.tag == T + "pb" and node.get("type") != "context":
                             actual_pbs.append(
                                 (
                                     node.get("n"),

@@ -569,9 +569,11 @@ witnesses they describe.
 - Check a canonical range's opening provenance as well as internal page breaks:
   its source page marker may live on a documentary heading outside the selected
   range. Do not reset backlink state at every file to conceal that problem.
-  An ancestor's facs alone can be lost during extraction. Preserve the opening
-  source on each reusable verse span, and probe an interior verse after a page
-  break separately in each language.
+  An ancestor's facs alone can be lost during extraction, so never put a page on
+  a division: a module or transcludable part that opens in the middle of a page
+  begins with a page indicator, `tei:pb[@type="context"]`, and real page starts
+  stay plain `tei:pb`. Preserve the opening source on each reusable verse span,
+  and probe an interior verse after a page break separately in each language.
 - Keep related subsections under a structural parent for bookmarks, contents
   and electronic navigation. Editorial wrappers need proper credit; preserve
   source headings and canonical text identities inside them.

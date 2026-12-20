@@ -92,7 +92,8 @@ class RowTests(unittest.TestCase):
         self.assertEqual(paragraph[2].text, "אב גד")
         scope = root.find(".//t:biblScope", NS)
         self.assertEqual((scope.get("from"), scope.get("to")), ("1", "1"))
-        self.assertIn("/n9.jpg", body_div(root).get("facs"))
+        # The page is a page break, never the division's.
+        self.assertIsNone(body_div(root).get("facs"))
 
     def test_notes_roles_and_a_maqaf_join(self):
         module = unit(
