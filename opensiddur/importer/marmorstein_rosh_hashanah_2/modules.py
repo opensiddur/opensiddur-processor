@@ -7,8 +7,7 @@ fragments). Each unit goes through the shared unit pipeline
 (``opensiddur.importer.heidenheim_1965``) with this volume's header, then is
 given this volume's page conventions and the module conventions its stem is
 listed under. The stage writes modules only: never a spine, an index, an
-expanded entry or a settings file, nor an excerpt that ``morning_shared``
-completes with the morning printing (that stage writes it).
+expanded entry or a settings file.
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ. Every written module
@@ -1246,12 +1245,7 @@ def documents(source, project_directory):
             "deciding its options, and no stage of the shared pipeline builds them "
             "to declare its printed wording: " + ", ".join(stray)
         )
-    # morning_shared completes some excerpts with the morning printing, from its
-    # own recipe; those files are that stage's to write and to check.
-    from .morning_shared import extended_paths
-
-    later = extended_paths(source, project_directory)
-    return [(path, root) for path, root in generated if path not in later]
+    return generated
 
 
 def unbuilt_callers(readings, source, project_directory, generated):

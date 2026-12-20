@@ -1191,31 +1191,19 @@ class ExcerptWitnessTests(unittest.TestCase):
 
 
 class DocumentsTests(unittest.TestCase):
-    def build(self, readings, later=frozenset()):
+    def build(self, readings):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         source = Path(directory.name) / "sources" / BOOK
         source.mkdir(parents=True)
         (source / "readings.json").write_text(json.dumps(readings), encoding="utf-8")
-        projects = Path(directory.name) / "projects"
-        with patch(
-            "opensiddur.importer.marmorstein_rosh_hashanah_2.morning_shared.extended_paths",
-            return_value={projects / path for path in later},
-        ):
-            return documents(source, projects)
+        return documents(source, Path(directory.name) / "projects")
 
     def two_units(self):
         """Two units that publish the same URN."""
         other = unit(part(1, "b", "גד"))
         other["stem"] = "other"
         return [unit(part(1, "a", "אב")), other]
-
-    def test_a_file_that_morning_shared_completes_is_left_to_it(self):
-        later = {f"{PROJECTS['he']}/invented.xml"}
-        units_ = self.two_units()
-        units_[1]["urn"] = URN + "_other"
-        built = self.build({"units": units_}, later)
-        self.assertEqual([path.stem for path, _ in built], ["other"])
 
     def test_two_modules_may_not_publish_one_urn(self):
         with self.assertRaisesRegex(ValueError, "Duplicate generated publication URN"):

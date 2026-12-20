@@ -821,9 +821,18 @@ def prepare_documents(unit, readings):
         "language_conditions",
         "citations",
         "translated_wording",
+        # A text composed as verse is set as lines in its home, per language, as a
+        # unit's own ``poetry`` is.
+        "poetry",
     }
     if set(home_config) - allowed:
         raise ValueError("Canonical home configuration contains occurrence controls")
+    poetry = home_config.get("poetry", {})
+    if not isinstance(poetry, dict) or any(
+        lang not in unit["languages"] or not isinstance(value, bool)
+        for lang, value in poetry.items()
+    ):
+        raise ValueError("A home's poetry names its languages, each true or false")
     # A citation printed beside one printing of the words is that printing's: it
     # is set only where its condition (that printing) holds, since a note is set
     # at every occurrence of what it annotates.
