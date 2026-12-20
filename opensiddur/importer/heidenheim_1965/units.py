@@ -608,8 +608,10 @@ def unit_document(unit, lang, volume):
     active_reference = None
     active_reference_urn = None
     # A part divided into parts of its own (``container``) is a "prayer" milestone
-    # around its parts' "prayer-part" milestones (#451).
+    # around its parts' "prayer-part" milestones (#451); ``container_unit`` names
+    # another unit for it (a "prayer-part" around a series of verses).
     active_container = None
+    active_container_unit = None
     line_group = None
     default_poetry = unit.get("poetry", {}).get(lang, False)
     poetry = default_poetry
@@ -634,6 +636,10 @@ def unit_document(unit, lang, volume):
                 raise ValueError("A subdivision cannot begin inside a condition scope")
             if paragraph is not None:
                 close_references()
+            if active_container and paragraph is not None:
+                # A container ends with its division.
+                element(paragraph, "milestone", unit=active_container_unit)
+                active_container = None
             corresp = segment["division"].get("corresp")
             div = element(
                 module_div, "div", **({"corresp": corresp} if corresp else {})
@@ -972,12 +978,13 @@ def unit_document(unit, lang, volume):
                 )
             if index == 0 and segment.get("container") != active_container:
                 if active_container:
-                    element(paragraph, "milestone", unit="prayer")
+                    element(paragraph, "milestone", unit=active_container_unit)
                 if segment.get("container"):
+                    active_container_unit = segment.get("container_unit", "prayer")
                     element(
                         paragraph,
                         "milestone",
-                        unit="prayer",
+                        unit=active_container_unit,
                         corresp=segment["container"],
                     )
                 active_container = segment.get("container")
@@ -1362,7 +1369,13 @@ def unit_document(unit, lang, volume):
                 # beside it carries the mark (#391).
                 words(element(choice, "abbr"), fragment["text"], lang)
                 words(element(choice, "expan"), fragment["expansion"], lang)
-            elif fragment.get("abbreviations") or fragment.get("uncertain_characters"):
+            elif (
+                fragment.get("abbreviations")
+                or fragment.get("uncertain_characters")
+                or fragment.get("language_spans")
+            ):
+                # language_spans: words in another language (an Aramaic phrase in a
+                # Hebrew text), each a tei:foreign.
                 rubric_words(content, fragment, text_language)
             elif fragment.get("enlarged_letters"):
                 enlarged_words(

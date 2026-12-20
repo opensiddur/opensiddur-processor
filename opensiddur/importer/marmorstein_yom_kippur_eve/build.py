@@ -1,4 +1,9 @@
-"""Build the documentary witnesses from the resolved image readings."""
+"""Build the documentary witnesses from the resolved image readings.
+
+The modules of readings.json (the preparation rites of scans 5–9) are the
+``modules`` stage's; this stage writes the index, the services and the modules
+of the other batches.
+"""
 
 import argparse
 import json
@@ -32,7 +37,7 @@ from .crown import crown_documents
 from .crown import resolved_data as crown_data
 from .evening import BATCH_EVENING, evening_documents
 from .minchah import BATCH_MINCHAH, minchah_documents
-from .preparation import BATCH, preparation_documents
+from .preparation import BATCH, preparation_transclusions
 from .selichot_following import resolved_data as following_data
 from .selichot_following import selichot_following_documents
 from .selichot_opening import resolved_data as selichot_data
@@ -192,45 +197,36 @@ def normalize_document_names(targets):
     return normalized
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    roundtrip.add_check_arguments(parser, overwrite=False)
-    args = parser.parse_args(argv)
-    checking = roundtrip.check_requested(parser, args)
-    source = args.source_root / BOOK
+def documents(source, project_directory):
+    """(path, root) for every file this stage writes."""
     reading_path = source / "front_resolved.json"
     reading = json.loads(reading_path.read_text(encoding="utf-8"))
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
-    documents = {
+    indexes = {
         lang: opening_document(lang, reading["pages"], layouts) for lang in PROJECTS
     }
     targets = [
-        (args.project_directory / PROJECTS[lang] / "index.xml", root)
-        for lang, root in documents.items()
+        (project_directory / PROJECTS[lang] / "index.xml", root)
+        for lang, root in indexes.items()
     ]
     preparation = source / BATCH / "resolved.json"
     if preparation.is_file():
         data = json.loads(preparation.read_text(encoding="utf-8"))
-        documents["he"].find(f".//{{{TEI}}}edition").text = (
+        indexes["he"].find(f".//{{{TEI}}}edition").text = (
             "Documentary transcription. Per-scan acceptance and review evidence are recorded "
             "in sources/marmorstein_yom_kippur_eve/batches/."
         )
-        targets.extend(
-            (args.project_directory / PROJECTS["he"] / name, root)
-            for name, root in preparation_documents(documents["he"], data).items()
-        )
+        preparation_transclusions(indexes["he"], data)
     minchah = source / BATCH_MINCHAH / "resolved.json"
     if minchah.is_file():
         data = json.loads(minchah.read_text(encoding="utf-8"))
-        for lang, root in documents.items():
+        for lang, root in indexes.items():
             root.find(f".//{{{TEI}}}edition").text = (
                 "Documentary transcription. Per-scan review evidence is recorded in "
                 "sources/marmorstein_yom_kippur_eve/batches/."
             )
             targets.extend(
-                (args.project_directory / PROJECTS[lang] / name, doc)
+                (project_directory / PROJECTS[lang] / name, doc)
                 for name, doc in minchah_documents(root, lang, data).items()
             )
     evening = source / BATCH_EVENING / "resolved.json"
@@ -244,7 +240,7 @@ def main(argv=None):
         confession = confession_data(source)
         closing = closing_data(source)
         crown = crown_data(source)
-        for lang, root in documents.items():
+        for lang, root in indexes.items():
             docs = evening_documents(root, lang, data)
             if amidah is not None:
                 docs.update(amidah_documents(root, lang, amidah, docs["maariv.xml"]))
@@ -277,10 +273,25 @@ def main(argv=None):
             if crown is not None:
                 docs.update(crown_documents(root, lang, crown, docs["maariv.xml"]))
             targets.extend(
-                (args.project_directory / PROJECTS[lang] / name, doc)
+                (project_directory / PROJECTS[lang] / name, doc)
                 for name, doc in docs.items()
             )
-    targets = text_names(normalize_document_names(targets))
+    return text_names(normalize_document_names(targets))
+
+
+def owned_paths(source, project_directory):
+    """The resolved paths this stage writes, which no module may overwrite."""
+    return {path.resolve() for path, _ in documents(source, project_directory)}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
+    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
+    roundtrip.add_check_arguments(parser, overwrite=False)
+    args = parser.parse_args(argv)
+    checking = roundtrip.check_requested(parser, args)
+    targets = documents(args.source_root / BOOK, args.project_directory)
     if checking:
         return roundtrip.exit_status(
             roundtrip.check(
