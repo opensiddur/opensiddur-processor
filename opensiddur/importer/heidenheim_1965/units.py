@@ -786,8 +786,13 @@ def unit_document(unit, lang, volume):
             source_page_break(paragraph, opening_fragment, identifier)
             current_page = opening_fragment["scan"]
         scope_end = segment.get("condition_end_corresp")
-        if scope_end and not segment_conditions:
+        # Or: the scope covers this many following segments of its paragraph (where
+        # the last has no correspondence of its own to name).
+        following = segment.get("condition_following_segments")
+        if (scope_end or following) and not segment_conditions:
             raise ValueError("A condition endpoint requires a condition")
+        if scope_end and following:
+            raise ValueError("A condition scope has one endpoint")
         if segment_conditions:
             # A repeated source rubric can govern the remaining stanzas, across
             # their independent correspondence boundaries and page breaks.
@@ -804,6 +809,21 @@ def unit_document(unit, lang, volume):
                         "Condition endpoint must identify one current or later segment"
                     )
                 scope_end_index = matches[0]
+            if following:
+                covered = unit["languages"][lang][
+                    segment_index + 1 : segment_index + following + 1
+                ]
+                if len(covered) != following or any(
+                    "division" in s
+                    or s.get("transclude")
+                    or s.get("paragraph", 1) != segment.get("paragraph", 1)
+                    for s in covered
+                ):
+                    raise ValueError(
+                        "A condition's following segments must continue its paragraph"
+                    )
+                scope_end_index = segment_index + following
+            if scope_end or following:
                 if segment.get("marked") and scope_end_index != segment_index:
                     raise ValueError(
                         "Marked source condition must end in its own segment"

@@ -275,3 +275,69 @@ class ContainerUnitTests(unittest.TestCase):
         self.assertEqual([self.SERIES, None], parts)
         later = root.findall(".//t:div/t:div/t:p", NS)[-1]
         self.assertIsNone(later.find("t:milestone", NS))
+
+
+DOCUMENTARY = [
+    {
+        "type": "opensiddur:paratext",
+        "features": {"performance-rubrics": True},
+    }
+]
+
+
+class ConditionScopeTests(unittest.TestCase):
+    def test_following_segments_end_the_scope_inside_the_paragraph(self):
+        segments = [
+            {
+                "paragraph": 1,
+                "conditions": DOCUMENTARY,
+                "condition_following_segments": 1,
+                "corresp": "urn:x-opensiddur:text:prayer:invented/line",
+                "fragments": [fragment("אב")],
+            },
+            {"paragraph": 1, "fragments": [fragment("גד")]},
+            {"paragraph": 2, "fragments": [fragment("הו")]},
+        ]
+        root = render(*segments)
+        first, second = root.findall(".//t:p", NS)
+        ends = first.findall("j:endConditional", NS)
+        self.assertEqual(1, len(ends))
+        # After the second segment's words, in the same paragraph.
+        self.assertIn("גד", "".join(first.itertext()))
+        self.assertIsNone(second.find("j:endConditional", NS))
+
+    def test_following_segments_cannot_leave_the_paragraph(self):
+        segments = [
+            {
+                "paragraph": 1,
+                "conditions": DOCUMENTARY,
+                "condition_following_segments": 1,
+                "fragments": [fragment("אב")],
+            },
+            {"paragraph": 2, "fragments": [fragment("גד")]},
+        ]
+        with self.assertRaises(ValueError):
+            render(*segments)
+
+    def test_a_conditional_transclusion_is_gated_alone(self):
+        segments = [
+            {"paragraph": 1, "fragments": [fragment("אב")]},
+            {
+                "transclude": "urn:x-opensiddur:text:prayer:invented/inset",
+                "conditions": DOCUMENTARY,
+                "fragments": [],
+            },
+            {"paragraph": 2, "fragments": [fragment("גד")]},
+        ]
+        root = render(*segments)
+        transclude = root.find(".//j:transclude", NS)
+        self.assertEqual(
+            "j:conditional",
+            transclude.getprevious().tag.replace(
+                "{http://jewishliturgy.org/ns/jlptei/2}", "j:"
+            ),
+        )
+        self.assertEqual(
+            "#" + transclude.getprevious().get(XML + "id"),
+            transclude.getnext().get("target"),
+        )
