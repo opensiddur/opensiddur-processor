@@ -2,8 +2,7 @@
 (:mod:`opensiddur.importer.heidenheim_1965.assembly`) over this volume's
 ``assembly.json``, with Yom Kippur eve's ``Stage`` (:func:`.modules.stage`).
 
-It writes the service spines of the sections ported to the unit format (so far
-Minchah). ``--check`` compares each built file with the committed one.
+It writes the service spines: Minchah and the evening service (``maariv.xml``). ``--check`` compares each built file with the committed one.
 """
 
 from opensiddur.importer.heidenheim_1965 import assembly as shared
