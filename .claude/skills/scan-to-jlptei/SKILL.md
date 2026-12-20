@@ -1,6 +1,6 @@
 ---
 name: scan-to-jlptei
-description: Convert scanned books to JLPTEI by reading page images, checking independent text, authoring source-grounded XML, and verifying rendered PDFs. Load the relevant scan subsection for edition-specific conventions.
+description: Set up new scanned editions and convert scanned books to JLPTEI using page images, independent transcription and encoding reviews, and verified PDF and HTML exports. Load scan-specific conventions for the identified edition.
 ---
 
 # Reading scans into JLPTEI
@@ -11,21 +11,26 @@ pointing, rubrics, poetry, and apparatus; do not silently import a familiar word
 
 ## Dynamically loaded scan subsections
 
-Identify the edition and Archive item before applying any scan-specific rules.
-Load **only** its subsection. Load both only for an explicit comparison.
+Identify the edition and volume from the supplied scan, including Internet Archive
+metadata when available and the book’s title and imprint pages. Verify the catalogue
+description against the printed evidence. Apply only the identified edition’s
+subsection. Load another edition for an explicit comparison.
 
 | Scan / names | Archive identifier | Subsection |
 |---|---|---|
 | Birnbaum, ha-Siddur ha-Shalem, Daily Prayer Book, 1949 | `PhilipBirnbaumHaSiddurHaShalemTheDailyPrayerBook1949` | [Birnbaum 1949](reference/scans/birnbaum-1949.md) |
 | Asher, Selichoth / Selichot / Slichot, 1912 reprint | `selichothdavidasher1912` | [Asher 1912](reference/scans/asher-1912.md) |
 
-For another scan, start with this shared workflow. Establish its conventions from
-images, record them in a new `reference/scans/<edition>.md`, and add one routing row.
-Do not load other editions as a source of defaults for its glyphs or pagination.
+For a new source without an edition setup, follow [the new-edition workflow](reference/new-edition.md)
+from intake through acceptance. Establish its conventions from its images and
+record them in the edition specification. Add a scan subsection and routing row
+when the edition has reusable scan-specific guidance for later runs.
 
 ## Shared workflow
 
-1. Read repository authoring instructions and the selected scan subsection.
+1. Read the [repository instructions](../../../AGENTS.md),
+   [scan digitization rules](../../../specs/SCAN_DIGITIZATION_INSTRUCTIONS.md),
+   and the selected scan subsection or new-edition workflow.
 2. Fetch metadata and derive a leaf map. Separate scan identity, printed labels,
    language, and verified translation pairing. Unknown labels stay unknown; no
    parity-based language or pairing guesses. Record image corrections separately.
@@ -33,24 +38,34 @@ Do not load other editions as a source of defaults for its glyphs or pagination.
    overlapping bands and targeted crops for ambiguous pointing and punctuation.
 4. Write a scan-first reading before opening OCR or another transcription. Keep
    poem structure distinct from prose wrapping. Commit readings and provenance.
-5. Compare an independently derived check of the same content. Use English OCR
-   only for English; when no Hebrew transcription exists, make an independent
-   image reading. Record comparison source, scope, corrections, and unresolved
-   findings. A diff cannot detect an error shared by both readings.
-6. Return to the image to adjudicate differences. Do not transfer an edition’s
-   mechanical settlement rules to another edition. A second reader can triage
-   difficult marks; verify its claims against crops and retain uncertainty.
+5. Obtain a blind independent reading from images of the same scope, including
+   all pointing and other marks. Follow the operator’s model and effort choices.
+   If the requested reviewer is unavailable, use an authorized independent fallback
+   or ask the operator to choose one. Keep the review pending while no approved
+   reader is available. Preserve both readings, their scope, the actual reader
+   identity, model and effort where applicable, and the raw response. Use OCR
+   separately as a check.
+6. Adjudicate differences from the images. Give each unresolved source-reading
+   question to a dedicated reader with a neutral question and a preflighted crop.
+   Save the answer, confidence and visible evidence. For any remaining Hebrew
+   pointing question, put the enlarged snippet immediately after the numbered
+   question and show the whole word with all marks above and below it. For
+   Jerusalem spellings with both vowels under lamed, read each occurrence and
+   encode the printed patah or qamatz, then U+05BD, U+034F and U+05B4.
 7. Author JLPTEI with source-page links and registered URNs. Preserve the printed
    forms of abbreviations in `tei:choice/tei:abbr`; put verified editorial
    expansions in `tei:expan`. Document expansion and transclusion decisions.
    When an expanded view supplies the requested text, omit the instructions that
    requested that expansion. Retain instructions whose requested text is absent.
-8. Validate and resolve references. Reverse-check the **printed** XML branch
-   against the readings in source-page order. Audit editorial additions separately.
-9. Compile each intended view and measure its actual PDF. Read
-   [PDF measurement methods](reference/measuring-the-pdf.md) at this stage.
-   Verify alignment, text presence, apparatus, and direction using glyph positions.
-   Confirm checks reject deliberately broken controls.
+8. Obtain independent encoding, alignment and order review. Validate and resolve
+   references. Reverse-check the **printed** XML branch against the readings in
+   source-page order. Audit editorial additions separately.
+9. Build the intended PDF and HTML views. Use
+   [PDF measurement methods](reference/measuring-the-pdf.md) to verify alignment,
+   text presence, apparatus and direction with glyph positions. Confirm checks
+   reject deliberately broken controls. In HTML, follow the Contents and source
+   links and exercise applicable reader settings. Obtain independent presentation
+   review and tie acceptance to the exact artifacts reviewed.
 
 ## Authoring and operation
 
