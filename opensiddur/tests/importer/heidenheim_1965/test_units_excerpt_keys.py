@@ -279,8 +279,8 @@ class ContainerUnitTests(unittest.TestCase):
 
 DOCUMENTARY = [
     {
-        "type": "opensiddur:paratext",
-        "features": {"performance-rubrics": True},
+        "type": "opensiddur:variant",
+        "features": {"urn:x-opensiddur:condition:prayer:invented/as_printed": True},
     }
 ]
 

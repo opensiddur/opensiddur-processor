@@ -245,6 +245,8 @@ def _compile_instruction(insertion, owner, original):
     if slot is None:
         return None
     alternatives, command = owner._annotate(original, root=owner.root_tree)
+    if command == _AnnotationCommand.OMIT:
+        return None
     if command == _AnnotationCommand.REPLACE:
         if len(alternatives) != 1 or alternatives[0].tag != T + "note":
             raise ValueError("An interior instruction wording must remain one note")

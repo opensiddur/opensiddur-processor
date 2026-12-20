@@ -151,8 +151,9 @@ class LinearData(BaseModel):
     transclusion_chain: list[tuple[str, str, str, str]] = Field(default_factory=list)
     # project priority for URN resolution of texts
     project_priority: list[str] = Field(default_factory=list)
-    # project priority for URN resolution of instructions
-    instruction_priority: list[str] = Field(default_factory=list)
+    # The sources whose rubrics the book prints, in order of preference (#501); None, when
+    # no settings chose them, prints every rubric as itself.
+    instruction_priority: list[str] | None = None
     # projects from which to include annotations (not a priority list)
     annotation_projects: list[str] = Field(default_factory=list)
     # Active call sites, outermost first. Interior instruction annotations apply

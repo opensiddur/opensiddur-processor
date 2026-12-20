@@ -17,7 +17,11 @@ def test_confirmed_variant_stays_a_documentary_reading():
     assert variant.text == " (נ״א וַעֲרִירוּת)"
     assert variant.get("type") == "variant"
     assert node[0].tag == J + "conditional"
-    assert node[0].find(".//" + T + "f").get("name") == "performance-rubrics"
+    feature = node[0].find(".//" + T + "f")
+    assert node[0].find(T + "fs").get("type") == "opensiddur:variant"
+    assert feature.get("name") == (
+        "urn:x-opensiddur:condition:siddur:yom_kippur/eve/minchah/as_printed"
+    )
     assert node[-1].tag == J + "endConditional"
     assert node[-1].tail == ":"
 

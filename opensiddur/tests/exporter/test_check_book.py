@@ -346,10 +346,13 @@ class CheckBookTest(_Projects):
     def test_paratext_is_offered_only_where_declaring_it_false_leaves_the_text_out(
         self,
     ):
+        # Undecided, so walked; declaring include false leaves it true, not false.
         gate = (
-            '<j:conditional xml:id="g"><j:none><tei:fs type="opensiddur:paratext">'
-            '<tei:f name="performance-rubrics"><tei:binary value="true"/></tei:f>'
-            "</tei:fs></j:none></j:conditional>"
+            '<j:conditional xml:id="g"><j:any><j:none><tei:fs type="opensiddur:paratext">'
+            '<tei:f name="include"><tei:binary value="true"/></tei:f>'
+            '</tei:fs></j:none><tei:fs type="opensiddur:recitation">'
+            '<tei:f name="silent"><tei:binary value="true"/></tei:f>'
+            "</tei:fs></j:any></j:conditional>"
             + _transclude("front")
             + '<j:endConditional target="#g"/>'
         )

@@ -799,24 +799,16 @@ class TestPerformanceCue(unittest.TestCase):
             attach_performance_labels([(path, root)], recipe, directory)
             [line] = root.findall(".//" + T + "l")[:1]
             self.assertEqual(line.text, "Reader opening. ")
-            condition, note, end = list(line)
-            self.assertEqual(condition.tag, J + "conditional")
+            # Ungated: a book prints the label if it selects the edition (#501).
+            (note,) = list(line)
             self.assertEqual(note.tag, T + "note")
             self.assertEqual(
                 note.get("corresp"), recipe["source_performance_labels"][0]["role"]
             )
             self.assertEqual(note.find(T + "choice/" + T + "abbr").text, "ק׳")
-            self.assertEqual(end.tag, J + "endConditional")
-            self.assertEqual(end.tail.strip(), "Response begins here.")
+            self.assertEqual(note.tail.strip(), "Response begins here.")
             self.assertEqual(
                 "".join(root.findall(".//" + T + "l")[1].itertext()), "Later stanza."
-            )
-            self.assertEqual(
-                condition.find(T + "fs/" + T + "f").get("name"), "performance-rubrics"
-            )
-            self.assertEqual(
-                end.get("target"),
-                "#" + condition.get("{http://www.w3.org/XML/1998/namespace}id"),
             )
 
     def test_ambiguous_midpoint_fails_instead_of_attaching_twice(self):
@@ -1386,12 +1378,6 @@ class TestPrintedRoleTravelsWithWords(unittest.TestCase):
                     "witnesses": ["he", "en"],
                     "prose_range": True,
                     "align_parts": True,
-                    "declarations": [
-                        {
-                            "type": "opensiddur:paratext",
-                            "features": {"performance-rubrics": True},
-                        }
-                    ],
                     "ranges": [
                         {
                             "target": part,
@@ -1454,16 +1440,10 @@ class TestPrintedRoleTravelsWithWords(unittest.TestCase):
                             load_default_settings(
                                 PROJECTS["he"], mapping.file_name, state, directory
                             )
-                            if enabled:
-                                state.conditional_settings.append(
-                                    ConditionalSettingEntry(
-                                        declare_id="test",
-                                        fs_type="opensiddur:paratext",
-                                        feature_name="performance-rubrics",
-                                        value=True,
-                                        source="init",
-                                    )
-                                )
+                            # The label prints in a book that selects its edition.
+                            state.instruction_priority = (
+                                [PROJECTS["he"]] if enabled else []
+                            )
                             result = ExternalCompilerProcessor(
                                 PROJECTS["he"],
                                 mapping.file_name,

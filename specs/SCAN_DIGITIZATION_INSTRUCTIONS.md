@@ -323,10 +323,13 @@ witnesses they describe.
 - Keep place-specific role directions, variants and settings in the service or
   structural occurrence, rather than embedding them in reusable prayer words.
   Review both an abbreviation and its expansion, including combined speakers.
-  If a witness-specific label cannot move outside a reusable stanza without
-  harming order or alignment, gate just the label with the locally declared
-  `opensiddur:paratext/performance-rubrics` feature. It defaults to false. Check
-  both the source performance and standalone reuse without the label.
+  A witness-specific label that cannot move outside a reusable stanza without
+  harming order or alignment stays in it, ungated: a book prints an edition's
+  rubrics only if its `priority.instructions` selects that edition (#501). Check
+  both the source performance and a book that does not select the edition.
+  Give a label a role URN (`corresp`) only when it names a speaker; a direction
+  tied to one place ("The Reader says half Kaddish.") has no `corresp`, or it
+  would stand in for every other edition's label for that role.
 - Use edition-qualified URNs for documentary transclusions. Project/file pointers
   used in bibliography are not transclusion targets. Check actual resolved ranges,
   including the path-depth fallback for units outside the containment table;
@@ -1025,10 +1028,9 @@ and preserve the occurrence-specific evidence for both decisions.
 - Test initial labels beside their words in the actual parallel output. A label
   outside a direct transclusion can become a separate row; wrapping that
   transclusion in an opaque inline element can instead disrupt later pairing.
-  Where this demonstrably prevents keeping the label outside the source, use
-  the documented local `performance-rubrics` exception for that literal label
-  alone. Default it off for standalone reuse, select it locally in the source
-  performance, and keep it outside any nested canonical Bible range.
+  Where this demonstrably prevents keeping the label outside the source, keep
+  that literal label alone inside it, outside any nested canonical Bible range;
+  books that do not select the edition leave it out.
 - In Heidenheim–Marmorstein acrostic captions, the user superseded earlier
   readings of ע״ם with ע״ס (על סדר). Check current authoring inputs and generated
   output across volumes, and record a superseding adjudication beside immutable

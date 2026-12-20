@@ -1605,6 +1605,9 @@ class ExternalCompilerProcessor(CompilerProcessor):
                 # Already compiled -- and its ids rewritten -- by its own processor.
                 self._update_processing_context_after(element)
                 return [annotations[0]]
+            if annotation_command == _AnnotationCommand.OMIT:
+                self._update_processing_context_after(element)
+                return []
         else:
             annotations, annotation_command = [], _AnnotationCommand.NONE
 

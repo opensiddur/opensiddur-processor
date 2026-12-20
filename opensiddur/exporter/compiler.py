@@ -85,7 +85,6 @@ from opensiddur.exporter.omitted_page_breaks import page_breaks_in, page_in_forc
 from opensiddur.exporter.refdb import (
     ReferenceDatabase,
     file_hash,
-    local_instruction_scope,
 )
 from opensiddur.exporter.urn import (
     ResolvedUrn,
@@ -122,6 +121,18 @@ class _ProcessingCommand(Enum):
     COPY_TEXT_AND_RECURSE = "text_and_recurse"
 
 
+_RUBRIC_PATH = re.compile(r"/tei:note(\[\d+\])?$")
+
+
+def rubric_versions(resolved: list) -> list:
+    """The resolutions of a rubric's URN that are notes, and so can print in its place.
+
+    A role URN also marks other elements (a speaker's words in a foreign-language
+    gloss, for example), which are not versions of the rubric.
+    """
+    return [r for r in resolved if _RUBRIC_PATH.search(r.element_path)]
+
+
 class _AnnotationCommand(Enum):
     """Possible ways the compiler can annotate an element"""
 
@@ -132,6 +143,8 @@ class _AnnotationCommand(Enum):
     # keep the element, despite instructions for inlining
     # outside of inline mode, equivalent to NONE
     KEEP = "keep"
+    # leave the element out: a rubric from a source the book did not select
+    OMIT = "omit"
     # no action needed
     NONE = "none"
 
@@ -759,88 +772,73 @@ class CompilerProcessor:
         is_instruction_note = is_note and element.get("type") in RUBRIC_NOTE_TYPES
 
         if is_instruction_note:
-            # Find all instructional notes for this instruction URN
-            # Find the highest priority instruction and select it
-            if corresp:
-                other_instruction_notes = self._urn_resolver.resolve(corresp)
-                # need to make sure they are notes!
-                prioritized_instruction = self._urn_resolver.prioritize_range(
-                    other_instruction_notes, self.linear_data.instruction_priority
+            # A rubric's source is the project being compiled, and the book selects the
+            # sources whose rubrics it prints in priority.instructions (#501). Where a
+            # selected source ranked above the rubric's own has a version of its URN,
+            # that version prints instead. A rubric from a source the book did not
+            # select prints only as such a version, and is left out when there is none.
+            priority = self.linear_data.instruction_priority
+            if priority is None:
+                return [], _AnnotationCommand.KEEP
+            prioritized_instruction = (
+                self._urn_resolver.prioritize_range(
+                    rubric_versions(self._urn_resolver.resolve(corresp)), priority
                 )
-                scope = local_instruction_scope(element)
-                is_local = (
-                    scope is not None
-                    and (self.project, self.file_name, scope)
-                    in self.linear_data.local_instruction_calls
+                if corresp
+                else None
+            )
+            if self.project in priority and (
+                prioritized_instruction is None
+                or priority.index(self.project)
+                <= priority.index(prioritized_instruction.project)
+            ):
+                # Its own edition won the selection. Repeated role/rubric URNs can have
+                # different local wording or languages in the same edition, so this
+                # occurrence is kept rather than the edition's first.
+                return [], _AnnotationCommand.KEEP
+            if not prioritized_instruction:
+                return [], _AnnotationCommand.OMIT
+            # Transclude the selected version in its place
+            replacement_instruction = prioritized_instruction
+            replacement_processor = CompilerProcessor(
+                replacement_instruction.project,
+                replacement_instruction.file_name,
+                linear_data=self.linear_data,
+                reference_database=self._refdb,
+            )
+            replacement_element = replacement_processor.root_tree.xpath(
+                replacement_instruction.element_path, namespaces=self.ns_map
+            )
+            if not replacement_element:
+                raise ValueError(
+                    f"Replacement instruction element {replacement_instruction.element_path=} not found"
                 )
-                priority = self.linear_data.instruction_priority
-                if (
-                    is_local
-                    and self.project in priority
-                    and (
-                        prioritized_instruction is None
-                        or priority.index(self.project)
-                        <= priority.index(prioritized_instruction.project)
-                    )
-                ):
-                    # This active label supplies its own wording candidate; other
-                    # inactive labels in its file never become global providers.
-                    return [], _AnnotationCommand.KEEP
-                if prioritized_instruction:
-                    # Project priority chooses an edition, not an arbitrary occurrence
-                    # within it. Repeated role/rubric URNs can have different local
-                    # wording or languages in the same edition. Keep this occurrence
-                    # when its own edition already won the selection.
-                    if prioritized_instruction.project == self.project:
-                        return [], _AnnotationCommand.KEEP
-                    # need to get the element, transclude it in place
-                    replacement_instruction = prioritized_instruction
-                    replacement_processor = CompilerProcessor(
-                        replacement_instruction.project,
-                        replacement_instruction.file_name,
-                        linear_data=self.linear_data,
-                        reference_database=self._refdb,
-                    )
-                    replacement_element = replacement_processor.root_tree.xpath(
-                        replacement_instruction.element_path, namespaces=self.ns_map
-                    )
-                    if not replacement_element:
-                        raise ValueError(
-                            f"Replacement instruction element {replacement_instruction.element_path=} not found"
-                        )
-                    replacement_element = replacement_element[0]
-                    processed_replacement_element = replacement_processor.process(
-                        replacement_element
-                    )
-                    if not (
-                        replacement_instruction.project == self.project
-                        and replacement_instruction.file_name == self.file_name
-                    ):
-                        self._mark_file_source(
-                            processed_replacement_element,
-                            project=replacement_instruction.project,
-                            file_name=replacement_instruction.file_name,
-                            enclosing=(self.project, self.file_name),
-                        )
+            replacement_element = replacement_element[0]
+            processed_replacement_element = replacement_processor.process(
+                replacement_element
+            )
+            if not (
+                replacement_instruction.project == self.project
+                and replacement_instruction.file_name == self.file_name
+            ):
+                self._mark_file_source(
+                    processed_replacement_element,
+                    project=replacement_instruction.project,
+                    file_name=replacement_instruction.file_name,
+                    enclosing=(self.project, self.file_name),
+                )
 
-                    # Check if language differs and add xml:lang if needed
-                    annotation_lang = replacement_processor.root_language
-                    insertion_context_lang = self._get_in_scope_language(element)
-                    if annotation_lang and annotation_lang != insertion_context_lang:
-                        processed_replacement_element.set(
-                            "{http://www.w3.org/XML/1998/namespace}lang",
-                            annotation_lang,
-                        )
+            # Check if language differs and add xml:lang if needed
+            annotation_lang = replacement_processor.root_language
+            insertion_context_lang = self._get_in_scope_language(element)
+            if annotation_lang and annotation_lang != insertion_context_lang:
+                processed_replacement_element.set(
+                    "{http://www.w3.org/XML/1998/namespace}lang",
+                    annotation_lang,
+                )
 
-                    result_elements = [processed_replacement_element]
-                    annotation_command = _AnnotationCommand.REPLACE
-                else:
-                    # No alternative found, keep as is
-                    result_elements = []
-                    annotation_command = _AnnotationCommand.KEEP
-            else:
-                result_elements = []
-                annotation_command = _AnnotationCommand.KEEP
+            result_elements = [processed_replacement_element]
+            annotation_command = _AnnotationCommand.REPLACE
         elif corresp or xml_id:
             # For commentary/editorial notes, select all annotations for corresp or xml_id
             # May be standoff annotation, or inline.
@@ -1939,6 +1937,9 @@ class CompilerProcessor:
         annotated, annotation_command = self._annotate(element, root)
         if annotation_command == _AnnotationCommand.REPLACE:
             return annotated[0]
+        if annotation_command == _AnnotationCommand.OMIT:
+            self._update_processing_context_after(element)
+            return None  # type: ignore[return-value]
 
         copied = etree.Element(element.tag, nsmap=self.ns_map)
 
@@ -2323,6 +2324,7 @@ def main(argv: list[str] | None = None):  # pragma: no cover
             args.settings,
             linear_data=linear_data,
             project_directory=project_directory,
+            project=args.project,
         )
         if not linear_data.project_priority:
             # README: with no transclusion priority, the project of the file compiled is used.

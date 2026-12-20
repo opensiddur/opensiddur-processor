@@ -26,8 +26,11 @@ BATCH_MINCHAH = "batches/minchah_s10_s31"
 MINCHAH = "siddur:yom_kippur/eve/minchah"
 PRELUDE = "siddur:yom_kippur/eve/reader_prayers"
 EDITOR = "urn:x-opensiddur:contributor:opensiddur.org/codex"
+AS_PRINTED = "urn:x-opensiddur:condition:siddur:yom_kippur/eve/minchah/as_printed"
 CONDITIONS = {
-    "documentary": ("paratext", "performance-rubrics", True),
+    # The page as printed (its variant readings, navigation directions and the
+    # Frankfurt band's place) against the order in which it is recited (#501).
+    "documentary": ("variant", AS_PRINTED, True),
 }
 J = "{http://jewishliturgy.org/ns/jlptei/2}"
 T = f"{{{TEI}}}"
