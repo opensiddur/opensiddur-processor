@@ -66,6 +66,7 @@ from opensiddur.importer.scan.authoring import (
     J,
     WouldChangeExisting,
     apply_corrections,
+    apply_editorial_notes,
     conditional,
     element,
     page_break,
@@ -1316,6 +1317,11 @@ def documents(source, project_directory, stage):
             readings.get("source_corrections", []),
             stage.projects,
         ),
+    )
+    # Notes on a printed place (a footnote at its callout): readings.json "notes",
+    # each as `apply_editorial_notes` takes it.
+    apply_editorial_notes(
+        {key: root for key, (_, root) in built.items()}, readings.get("notes", [])
     )
     translation_scopes(built, readings, project_directory, stage)
     witness_providers(built, readings, project_directory, stage.projects)
