@@ -1,6 +1,7 @@
 """Build the modules of readings.json: the evening excerpts of scans 5–24, the
 morning witnesses and Pesuqei deZimrah of scans 25–81 and the modules of scans
-82–312.
+82–312, and the first-day modules this volume reprints (``reprinted_modules``,
+built by :mod:`.reprints`).
 
 readings.json uses the first-day readings schema (units → segments →
 fragments). Each unit goes through the shared unit pipeline
@@ -75,6 +76,7 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, IDENTIFIER, PROJECTS
+from .reprints import reprinted_documents
 
 EDITION = (
     "JLPTEI source witness. Exact review scope and complete-scan acceptance "
@@ -127,6 +129,35 @@ _PB = f"{{{TEI}}}pb"
 _MILESTONE = f"{{{TEI}}}milestone"
 _NOTE = f"{{{TEI}}}note"
 _BLOCKS = {f"{{{TEI}}}p", f"{{{TEI}}}l"}
+
+
+#: The batch records that give printed pages pages.json leaves out.
+PAGE_RECORDS = (
+    "batches/minchah_and_shabbat_teshuvah_s313_s356/inventory_candidate.json",
+    "batches/appendices_s357_s385/scan_evidence.json",
+)
+
+
+def folios(book):
+    """Printed page of each scan, from ``pages.json`` and the batch page records."""
+    result = {}
+    if (book / "pages.json").exists():
+        pages = json.loads((book / "pages.json").read_text(encoding="utf-8"))["pages"]
+        result = {
+            page["scan_page"]: page["printed_page"]
+            for page in pages
+            if page["printed_page"] is not None
+        }
+    for name in PAGE_RECORDS:
+        path = book / name
+        if not path.exists():
+            continue
+        records = json.loads(path.read_text(encoding="utf-8"))
+        for record in records.values() if isinstance(records, dict) else records:
+            scan, page = record["scan_page"], record["printed_page"]
+            if result.setdefault(scan, page) != page:
+                raise ValueError(f"Scan {scan}: printed page {page} or {result[scan]}")
+    return result
 
 
 def header_factory():
@@ -1245,7 +1276,19 @@ def documents(source, project_directory):
             "deciding its options, and no stage of the shared pipeline builds them "
             "to declare its printed wording: " + ", ".join(stray)
         )
-    return generated
+    # The first-day modules this volume reprints are the first-day importer's
+    # output on this volume's pages, not units: none of the checks above applies.
+    reprints = reprinted_documents(
+        source,
+        project_directory,
+        readings.get("reprinted_modules", []),
+        folios(source),
+    )
+    paths = {path for path, _ in generated}
+    clashes = sorted(str(path) for path, _ in reprints if path in paths)
+    if clashes:
+        raise ValueError("A reprint and a unit both write " + ", ".join(clashes))
+    return generated + reprints
 
 
 def unbuilt_callers(readings, source, project_directory, generated):

@@ -25,9 +25,9 @@ documentary spine). A step is
   "end"?, "project"?}``, ``{"note": xml, "type", "language", "scan"?, ...}``,
   ``{"pb": scan}``, ``{"conditional": id, "condition": xml}``,
   ``{"end_conditional": id}`` and ``{"xml": fragment}`` for anything else;
-- ``{"remapped": stem}``: the content of a first-day text the rows stage reprints
-  in place (its remapped module with ``in_place``), set in the Hebrew spine with
-  no file of its own (#451).
+- ``{"remapped": stem}``: the content of a first-day text this volume reprints
+  in place (its ``reprinted_modules`` entry in readings.json, with ``in_place``),
+  set in the Hebrew spine with no file of its own (#451).
   Such a section is stored per language (``{"he": [groups], "en": [groups]}``).
 
 Heading modules (``headings`` in the manifest) hold a printed heading per
@@ -73,8 +73,14 @@ from opensiddur.importer.util.internet_archive import page_image_url
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, IDENTIFIER, PROJECTS
-from .modules import header_factory, load_readings, placed_printing, volume
-from .rows import folios
+from .modules import (
+    folios,
+    header_factory,
+    load_readings,
+    placed_printing,
+    volume,
+)
+from .reprints import reprinted_documents
 
 NOTE_TYPES = {"instruction": "instruction", "editorial_note": "description"}
 #: Rubric kinds the documentary spine leaves out (headings are their own modules).
@@ -530,11 +536,15 @@ def documents(source, project_directory):
 
     @functools.cache
     def placed():
-        from .rows import documents as row_documents
-
         return {
             path.stem: root
-            for _, path, root in row_documents(source, project_directory, placed=True)
+            for path, root in reprinted_documents(
+                source,
+                project_directory,
+                recipes["readings"].get("reprinted_modules", []),
+                pages,
+                placed=True,
+            )
         }
 
     built = []
