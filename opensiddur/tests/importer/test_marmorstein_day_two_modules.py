@@ -122,6 +122,10 @@ class PageConventionTests(unittest.TestCase):
             self.assertEqual(tags(paragraph), ["pb"])
             self.assertEqual(paragraph[0].get("n"), "5")
             self.assertIn("/page/n9", paragraph[0].get("facs"))
+        # The opening page starts the page; each repetition is a page indicator.
+        self.assertIsNone(div[0].get("type"))
+        for paragraph in div.findall("t:p", NS):
+            self.assertEqual(paragraph[0].get("type"), "context")
 
     def test_repeated_page_is_not_inside_a_word(self):
         first = part(1, "a", "אב")
@@ -131,8 +135,13 @@ class PageConventionTests(unittest.TestCase):
         root = module_document(unit(first, second), "he")
         pages = body(root).findall(".//t:pb", NS)
         self.assertEqual(
-            [(page.get("n"), page.get("break")) for page in pages],
-            [("5", None), ("5", None), ("6", "no"), ("6", None)],
+            [(page.get("n"), page.get("break"), page.get("type")) for page in pages],
+            [
+                ("5", None, None),
+                ("5", None, "context"),
+                ("6", "no", None),
+                ("6", None, "context"),
+            ],
         )
 
     def test_whole_chapter_leaves_its_page_to_its_first_verse(self):
