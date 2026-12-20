@@ -73,6 +73,28 @@ def _reprints(source, project_directory, readings):
     )
 
 
+def _index_document(lang, source):
+    import json
+
+    from .build import opening_document
+
+    front = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
+    layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
+    return opening_document(lang, front["pages"], layouts)
+
+
+def _placed(source, project_directory, readings, pages):
+    from .reprints import reprinted_documents
+
+    return reprinted_documents(
+        source,
+        project_directory,
+        readings.get("reprinted_modules", []),
+        pages,
+        placed=True,
+    )
+
+
 def _row_document(context, lang):
     from .row_witness import row_document
 
@@ -92,6 +114,9 @@ def stage():
         owned_paths=_owned_paths,
         extra_documents=_reprints,
         witnesses=(("row_witness", _row_document),),
+        page_records=PAGE_RECORDS,
+        index_document=_index_document,
+        placed_documents=_placed,
     )
 
 
