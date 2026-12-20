@@ -881,7 +881,8 @@
     </elementSpec>
 
     <!-- A page break marks a new page of its edition: the page's printed number, or, for
-         an unnumbered page, the facsimile of the new scan. -->
+         an unnumbered page, the facsimile of the new scan. A page break of type "context" is
+         a page indicator: it restates the page a text is on, where the page does not begin. -->
     <elementSpec ident="pb" module="core" mode="change">
         <constraintSpec ident="pb-constraints" scheme="schematron">
           <desc>
@@ -897,6 +898,10 @@
               <sch:assert test="normalize-space(@n) or normalize-space(@facs)">
                 A page break must indicate its new page: the printed page number in @n,
                 or, for an unnumbered page, the new scan in @facs.
+              </sch:assert>
+              <sch:assert test="not(@type) or @type = 'context'">
+                A page break's @type may only be "context": a page indicator that restates
+                the page a text is on where the page does not begin.
               </sch:assert>
             </sch:rule>
           </constraint>

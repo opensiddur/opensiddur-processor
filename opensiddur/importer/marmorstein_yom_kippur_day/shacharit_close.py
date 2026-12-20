@@ -339,7 +339,12 @@ def source_witness(unit, lang):
             raise ValueError(
                 "Each deferred source anchor must resolve to exactly one anchor"
             )
-    divisions = root.xpath("//tei:text/tei:body/tei:div/tei:div[@facs]", namespaces=NS)
+    # The unit's own division, inside its publication context's division.
+    divisions = root.xpath(
+        "//tei:text/tei:body/tei:div"
+        + ("/tei:div" if u.get("publication_context") else ""),
+        namespaces=NS,
+    )
     if len(divisions) != 1:
         raise ValueError("Expected one literal source division")
     division = divisions[0]

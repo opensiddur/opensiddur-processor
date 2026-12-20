@@ -975,7 +975,8 @@ class FirstDayUnchangedTests(unittest.TestCase):
         """A unit without the new keys builds exactly as day one built it before them.
 
         The expected serialization was made with day one's builder from before the
-        keys were added, from the same invented unit.
+        keys were added, from the same invented unit, less the division's ``@facs``
+        (a module's page is a page break).
         """
         recipe = json.loads((FIXTURE / "unit.json").read_text(encoding="utf-8"))
         root = unit_document(recipe, "he")

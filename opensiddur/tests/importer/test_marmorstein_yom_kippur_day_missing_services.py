@@ -27,13 +27,13 @@ J = "{http://jewishliturgy.org/ns/jlptei/2}"
 class TestAbsentServices(unittest.TestCase):
     def test_prune_only_empty_structure_preserves_events_and_tail_words(self):
         root = etree.fromstring(
-            f'<TEI xmlns="{T[1:-1]}" xmlns:j="{J[1:-1]}"><text><body><div corresp="root"><div corresp="empty"><div/></div>tail words<div><pb n="3"/></div><div><note>Rubric</note></div><div><head>Heading</head></div><div facs="page"/><div><j:conditional xml:id="c"/><j:endConditional target="#c"/></div></div></body></text></TEI>'
+            f'<TEI xmlns="{T[1:-1]}" xmlns:j="{J[1:-1]}"><text><body><div corresp="root"><div corresp="empty"><div/></div>tail words<div><pb n="3"/></div><div><note>Rubric</note></div><div><head>Heading</head></div><div><j:conditional xml:id="c"/><j:endConditional target="#c"/></div></div></body></text></TEI>'
         )
         words = "".join(root.itertext())
         continuation.prune_empty_service_divisions(root)
         self.assertEqual(words, "".join(root.itertext()))
         self.assertFalse(root.xpath('//*[@corresp="empty"]'))
-        self.assertEqual(5, len(root.find(".//" + T + "body/" + T + "div")))
+        self.assertEqual(4, len(root.find(".//" + T + "body/" + T + "div")))
         self.assertTrue(continuation.service_has_content(root))
         scopes = etree.fromstring(
             f'<TEI xmlns="{T[1:-1]}" xmlns:j="{J[1:-1]}"><text><body><div><j:declare><fs><f><string>setting</string></f></fs></j:declare><j:endDeclare target="#x"/></div></body></text></TEI>'

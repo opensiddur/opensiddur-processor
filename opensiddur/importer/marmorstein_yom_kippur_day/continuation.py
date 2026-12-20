@@ -727,7 +727,6 @@ def prune_empty_service_divisions(root):
             division.getparent() is body
             or len(division)
             or (division.text or "").strip()
-            or division.get("facs")
         ):
             continue
         parent, previous = division.getparent(), division.getprevious()
