@@ -11,9 +11,8 @@ checks them, and the hashes recorded in recipes and review records are not
 compared with anything. Scans 25–45 add the opening morning service, with
 canonical shared printings and documentary and expanded order.
 
-**The stages cover the whole volume.** The `modules` stage writes the evening
-excerpts of scans 5–24 and the modules of scans 82–312, the other stages for scans
-1–81 write theirs, the `rows` stage writes the modules of scans 313–385; the
+**The stages cover the whole volume.** The `modules` stage writes every module,
+from scan 5 to scan 385; the
 `assembly` stage writes every file shared between them: the service spines, both
 indexes, the heading modules, the expanded entries and the day-two settings.
 
@@ -38,7 +37,7 @@ A unit may carry wording overlays (`wording_variants`, as in day one's readings)
 caller must decide them. The `assembly` stage's spines declare the printed wording
 of every overlay host they transclude, through the same shared validation as day
 one's callers. A committed file that transcludes an overlay host but that neither
-stage writes (a `rows`-stage or scans 1–81 file, or one kept by hand) is refused,
+stage writes (one kept by hand) is refused,
 since nothing would declare the wording there.
 
 As on day one, a unit may keep its words in a canonical home (`canonical_home`): the
@@ -69,12 +68,13 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
   --check [--diff]
 ```
 
-The `rows` stage builds the modules of scans 313–356 (Minchah and Shabbat
-Shuvah) from `batches/minchah_and_shabbat_teshuvah_s313_s356/production_recipe.json`.
-Its staging scripts used their own builders rather than the first-day schema,
-so the recipe follows them: `row_modules` (rows of printed items per language),
-`lessons` (Torah readings and haftarot) and `block_modules` (the Shema). It writes
-modules only.
+The modules of scans 313–356 (Minchah and Shabbat Shuvah) were first written by
+staging scripts with builders of their own, which the retired `rows` stage kept:
+rows of printed items per language, Torah readings and haftarot, and the Shema.
+They are units of `readings.json` now, listed under the `row_witness` module
+convention, and `row_witness.py` presents them as those builders did, so their files
+keep their shape. Its docstring says how a row, a lesson and the Shema's blocks are
+encoded as segments. The batch's `production_recipe.json` is history.
 
 The first-day modules this volume reprints from the same typesetting are listed in
 `readings.json`'s `reprinted_modules` and built by the `modules` stage
@@ -101,16 +101,9 @@ keeps the printed text and pages, quoting the home's parts; it is published as
 `siddur:rosh_hashanah/minchah_maariv/amidah/hodaah`, which the Maariv spines and the
 expanded second night transclude.
 
-```bash
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.rows \
-  --source-root /path/to/sourcetexts/sources \
-  --project-directory /path/to/opensiddur-projects/project \
-  --check [--diff]
-```
-
-Its `--check` also lists modules that differ only in form: `unicode` (the
-committed file is not NFKD-normalized) and `whitespace` (indentation inside
-mixed content). Both still fail the check.
+The `modules` stage's `--check` also lists modules that differ only in form:
+`unicode` (the committed file is not NFKD-normalized) and `whitespace` (indentation
+inside mixed content). Both still fail the check.
 
 `--check` writes nothing: it compares every generated module with the committed
 file after canonicalization, prints those that differ, and exits non-zero if any

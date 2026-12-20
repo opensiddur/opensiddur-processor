@@ -77,6 +77,7 @@ from opensiddur.importer.util.validation import validate
 
 from . import BOOK, EXPANDED, IDENTIFIER, PROJECTS
 from .reprints import reprinted_documents
+from .row_witness import row_document
 
 EDITION = (
     "JLPTEI source witness. Exact review scope and complete-scan acceptance "
@@ -99,7 +100,9 @@ EDITION = (
 #: - ``source_witness``: present the module as the morning witnesses of scans 25–45
 #:   are presented (`witness_document`): an opening page, and the page a selectable
 #:   range begins on after its milestone, without this volume's repeated page
-#:   context or joined chapters.
+#:   context or joined chapters;
+#: - ``row_witness``: present the module as the retired ``rows`` stage presented the
+#:   modules of scans 313–356 (:mod:`.row_witness`).
 #: Unit-level module features that find their places in a unit's words, so that a
 #: unit with a canonical home (whose words are in the home) cannot use them.
 HOMELESS_FEATURES = (
@@ -117,6 +120,7 @@ MODULE_CONVENTIONS = (
     "subverse_quotation_scope",
     "excerpt_witness",
     "source_witness",
+    "row_witness",
 )
 
 #: The edition statement of an ``excerpt_witness`` module.
@@ -1169,25 +1173,34 @@ def documents(source, project_directory):
     for name, listed in conventions.items():
         if listed - stems:
             raise ValueError(f"{name} names no unit: {sorted(listed - stems)}")
-    # A source witness is presented by witness_document alone, which applies
-    # none of the other conventions.
-    for name, listed in conventions.items():
-        both = listed & conventions["source_witness"]
-        if name != "source_witness" and both:
-            raise ValueError(
-                f"source_witness and {name} cannot both name {sorted(both)}"
-            )
+    # A source or row witness is presented by its own renderer alone, which
+    # applies none of the other conventions.
+    for witness in ("source_witness", "row_witness"):
+        for name, listed in conventions.items():
+            both = listed & conventions[witness]
+            if name != witness and both:
+                raise ValueError(
+                    f"{witness} and {name} cannot both name {sorted(both)}"
+                )
     # ... nor any of module_document's post-processors, which would be ignored.
     annotated = {item["stem"] for item in readings.get("variant_annotations", [])}
     for unit in readings["units"]:
-        if unit["stem"] not in conventions["source_witness"]:
+        if (
+            unit["stem"]
+            not in conventions["source_witness"] | conventions["row_witness"]
+        ):
             continue
         features = [k for k in HOMELESS_FEATURES if unit.get(k)]
         if unit["stem"] in annotated:
             features.append("variant_annotations")
         if features:
+            kind = (
+                "source witness"
+                if unit["stem"] in conventions["source_witness"]
+                else "row witness"
+            )
             raise ValueError(
-                f"{unit['stem']}: a source witness cannot use " + ", ".join(features)
+                f"{unit['stem']}: a {kind} cannot use " + ", ".join(features)
             )
     # A stem is a file name in this volume's projects: a safe one, and never a
     # file another stage owns (the index, the spines, the expanded entries).
@@ -1217,6 +1230,8 @@ def documents(source, project_directory):
                 document = None
             elif unit["stem"] in conventions["source_witness"]:
                 document = witness_document(context, lang)
+            elif unit["stem"] in conventions["row_witness"]:
+                document = row_document(context, lang)
             else:
                 document = module_document(
                     context,
@@ -1297,7 +1312,7 @@ def unbuilt_callers(readings, source, project_directory, generated):
 
     The files built here are given their defaults by the shared pipeline; any
     other committed file of the volume's projects or the expanded mahzor (day
-    one's, a rows-stage or scans 1–81 file, or one kept by hand) must already
+    one's, or one kept by hand) must already
     declare them. A transclusion pinned to another volume's project is not a
     caller of these hosts.
     """
