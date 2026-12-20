@@ -729,20 +729,27 @@ def apply_editorial_notes(documents, notes):
 
     A note gives its `text` (English; Hebrew in it is marked as such) and is placed after the
     `before` text, located as `_locate` describes. Notes are found through the anchor, so they
-    print only where a book lists the project under its annotations.
+    print only where a book lists the project under its annotations. A note may give its
+    `type` (default ``editorial``), its `anchor` id (default ``editorial_<id>``) and its
+    `language` (default ``en``).
     """
     for note in notes:
         root, node, attribute, start = _locate(documents, note, "", "Editorial note")
         anchor = etree.Element(f"{{{TEI}}}anchor")
-        anchor.set(XML + "id", "editorial_" + note["id"].replace("-", "_"))
+        anchor.set(
+            XML + "id", note.get("anchor", "editorial_" + note["id"].replace("-", "_"))
+        )
         _insert_at(node, attribute, start, start, anchor)
         standoff = root.find(f'{{{TEI}}}standOff[@type="notes"]')
         if standoff is None:
             standoff = etree.SubElement(root, f"{{{TEI}}}standOff", type="notes")
         editorial = element(
-            standoff, "note", type="editorial", target="#" + anchor.get(XML + "id")
+            standoff,
+            "note",
+            type=note.get("type", "editorial"),
+            target="#" + anchor.get(XML + "id"),
         )
-        editorial.set(XML + "lang", "en")
+        editorial.set(XML + "lang", note.get("language", "en"))
         mixed_words(editorial, note["text"])
 
 

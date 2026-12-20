@@ -220,3 +220,58 @@ class MarkedVariantIdTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LanguageSpanTests(unittest.TestCase):
+    def test_a_fragment_marks_its_words_in_another_language(self):
+        root = render(
+            {
+                "paragraph": 1,
+                "fragments": [
+                    fragment(
+                        "אב גד הו גד",
+                        language_spans=[
+                            {"text": "גד", "language": "arc-Hebr"},
+                            {"text": "גד", "language": "arc-Hebr"},
+                        ],
+                    )
+                ],
+            }
+        )
+        foreign = paragraph(root).findall("t:foreign", NS)
+        self.assertEqual(["גד", "גד"], [node.text for node in foreign])
+        self.assertEqual({"arc-Hebr"}, {node.get(XML + "lang") for node in foreign})
+        self.assertEqual("אב גד הו גד", "".join(paragraph(root).itertext()).strip())
+
+
+class ContainerUnitTests(unittest.TestCase):
+    SERIES = "urn:x-opensiddur:text:prayer:invented/verses"
+
+    def test_a_container_can_be_a_prayer_part_that_ends_with_its_division(self):
+        verses = [
+            {
+                "paragraph": 1,
+                "container": self.SERIES,
+                "container_unit": "prayer-part",
+                "corresp": f"{self.SERIES}/{n}",
+                "reference_unit": "verse",
+                "fragments": [fragment(text)],
+            }
+            for n, text in (("a", "אב"), ("b", "גד"))
+        ]
+        after = {
+            "paragraph": 2,
+            "division": {"corresp": "urn:x-opensiddur:text:prayer:invented/after"},
+            "fragments": [fragment("הו")],
+        }
+        root = render(*verses, after)
+        first = paragraph(root)
+        parts = [
+            m.get("corresp")
+            for m in first.iter(f"{{{TEI}}}milestone")
+            if m.get("unit") == "prayer-part"
+        ]
+        # Opened before the verses and closed in the same paragraph.
+        self.assertEqual([self.SERIES, None], parts)
+        later = root.findall(".//t:div/t:div/t:p", NS)[-1]
+        self.assertIsNone(later.find("t:milestone", NS))

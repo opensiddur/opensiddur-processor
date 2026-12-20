@@ -586,6 +586,32 @@ class AuthoringTests(unittest.TestCase):
                 [{"id": "gone", "file": "x/y.xml", "before": "absent", "text": "x"}],
             )
 
+    def test_a_note_can_name_its_type_anchor_and_language(self):
+        root = etree.fromstring(
+            f'<TEI xmlns="{a.TEI}"><text><body><p>אב, גד</p></body></text></TEI>'
+        )
+        a.apply_editorial_notes(
+            {"x/y.xml": root},
+            [
+                {
+                    "id": "callout",
+                    "file": "x/y.xml",
+                    "before": "אב,",
+                    "anchor": "invented_note",
+                    "type": "commentary",
+                    "language": "he",
+                    "text": "הערה",
+                }
+            ],
+        )
+        anchor = root.find(f".//{{{a.TEI}}}anchor")
+        self.assertEqual("invented_note", anchor.get(a.XML + "id"))
+        note = root.find(f'{{{a.TEI}}}standOff[@type="notes"]/{{{a.TEI}}}note')
+        self.assertEqual(
+            ("commentary", "#invented_note", "he"),
+            (note.get("type"), note.get("target"), note.get(a.XML + "lang")),
+        )
+
     def test_language_wrapping_preserves_tree_and_is_idempotent(self):
         p = self.parent()
         p.text = "Start אב "
