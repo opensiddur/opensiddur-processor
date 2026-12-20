@@ -36,7 +36,7 @@ from .confession import resolved_data as confession_data
 from .crown import crown_documents
 from .crown import resolved_data as crown_data
 from .evening import BATCH_EVENING, evening_documents
-from .minchah import BATCH_MINCHAH, minchah_documents
+from .minchah import BATCH_MINCHAH, minchah_transclusions
 from .preparation import BATCH, preparation_transclusions
 from .selichot_following import resolved_data as following_data
 from .selichot_following import selichot_following_documents
@@ -219,16 +219,12 @@ def documents(source, project_directory):
         preparation_transclusions(indexes["he"], data)
     minchah = source / BATCH_MINCHAH / "resolved.json"
     if minchah.is_file():
-        data = json.loads(minchah.read_text(encoding="utf-8"))
         for lang, root in indexes.items():
             root.find(f".//{{{TEI}}}edition").text = (
                 "Documentary transcription. Per-scan review evidence is recorded in "
                 "sources/marmorstein_yom_kippur_eve/batches/."
             )
-            targets.extend(
-                (project_directory / PROJECTS[lang] / name, doc)
-                for name, doc in minchah_documents(root, lang, data).items()
-            )
+            minchah_transclusions(root, lang)
     evening = source / BATCH_EVENING / "resolved.json"
     if evening.is_file():
         data = json.loads(evening.read_text(encoding="utf-8"))

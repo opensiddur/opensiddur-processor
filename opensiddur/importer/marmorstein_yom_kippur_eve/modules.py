@@ -2,8 +2,9 @@
 (:mod:`opensiddur.importer.heidenheim_1965.modules`) over this volume's readings.json.
 
 It builds the modules of the batches ported to the unit format (so far the
-preparation rites of scans 5–9). The ``build`` stage writes the index, the
-services and the other batches' modules, which no unit may overwrite.
+preparation rites of scans 5–9 and Minchah, scans 10–31). The ``assembly``
+stage writes the ported sections' services; the ``build`` stage writes the
+index and the other batches' services and modules. No unit may overwrite them.
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ.
@@ -32,14 +33,27 @@ def volume():
 
 
 def _owned_paths(source, project_directory):
-    from .build import owned_paths
+    """What the ``build`` and ``assembly`` stages write."""
+    from . import assembly, build
 
-    return owned_paths(source, project_directory)
+    return build.owned_paths(source, project_directory) | assembly.owned_paths(
+        source, project_directory
+    )
+
+
+def _text_names(documents):
+    """The readings keep the old addresses they were reviewed under; what the stages
+    write names each passage by its text URN (``text_urns.tsv``), as ``build`` does."""
+    from .build import text_names
+
+    return text_names(list(documents))
 
 
 def stage():
     """Yom Kippur eve's ``modules`` stage."""
-    return Stage(book=BOOK, volume=volume(), owned_paths=_owned_paths)
+    return Stage(
+        book=BOOK, volume=volume(), owned_paths=_owned_paths, rename=_text_names
+    )
 
 
 def documents(source, project_directory):
