@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965 import modules as shared_modules
 from opensiddur.importer.heidenheim_1965 import units
 from opensiddur.importer.marmorstein_rosh_hashanah_1.build import VOLUME as DAY_ONE
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS, modules
@@ -503,12 +504,15 @@ class CorrectionTests(unittest.TestCase):
         units = [unit(segment(1, "a misprit here", lang="en"), lang="en")]
         built = {f"{PROJECTS['en']}/invented.xml": None}
         [spec] = source_corrections(
-            built, units, [{"scan": 10, "sic": "misprit", "corr": "misprint"}]
+            built,
+            units,
+            [{"scan": 10, "sic": "misprit", "corr": "misprint"}],
+            PROJECTS,
         )
         self.assertEqual(spec["file"], f"{PROJECTS['en']}/invented.xml")
         with self.assertRaisesRegex(ValueError, "must match one module"):
             source_corrections(
-                built, units, [{"scan": 11, "sic": "misprit", "corr": "x"}]
+                built, units, [{"scan": 11, "sic": "misprit", "corr": "x"}], PROJECTS
             )
 
 
@@ -637,7 +641,7 @@ class SharedPipelineTests(unittest.TestCase):
     def test_a_source_witness_is_presented_as_the_morning_witnesses(self):
         from unittest.mock import patch
 
-        from opensiddur.importer.marmorstein_rosh_hashanah_2 import modules
+        from opensiddur.importer.heidenheim_1965 import modules as shared
 
         readings = {
             "units": [unit(part(1, "a", "אב"))],
@@ -645,10 +649,10 @@ class SharedPipelineTests(unittest.TestCase):
         }
         with (
             patch.object(
-                modules, "witness_document", wraps=modules.witness_document
+                shared, "witness_document", wraps=shared.witness_document
             ) as witness,
             patch.object(
-                modules, "module_document", wraps=modules.module_document
+                shared, "module_document", wraps=shared.module_document
             ) as module,
         ):
             [(_, root)] = self.build(readings)
@@ -1094,7 +1098,7 @@ class WriteTests(CheckTests):
         changed = self.built.replace("גד", "דג")
         self.path.write_text(changed, encoding="utf-8")
         with (
-            patch.object(modules, "validate", return_value=(True, [])),
+            patch.object(shared_modules, "validate", return_value=(True, [])),
             redirect_stdout(io.StringIO()),
             patch("sys.stderr", new_callable=io.StringIO) as error,
         ):

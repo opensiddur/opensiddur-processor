@@ -21,12 +21,15 @@ uses the first-day readings schema, as day one's does: the evening excerpts of
 scans 5–24 and the modules of scans 82–312. It holds what were the production
 recipes of the scans 82–312 batches and of the retired `draft_prayers` stage: the
 units in book order, the corrections, and the `module_conventions` (each a list of
-the stems it applies to; see `modules.MODULE_CONVENTIONS`). The services the
+the stems it applies to; see `heidenheim_1965.modules.MODULE_CONVENTIONS`, plus this
+volume's `row_witness`). The services the
 `assembly` stage arranges are in `services`, with the rubrics they draw on in
 `service_rubrics`. Each batch's own review metadata (status, scans, registry,
 provenance and so on) is kept under `history`. The yotzer's units (scans 82–103)
 were merged from that batch's drafts and deltas; `history.yotzer_s82_s103.provenance`
-says how. Every unit goes through the shared unit pipeline
+says how. The stage itself is the shared one (`heidenheim_1965.modules`, which the
+Yom Kippur volumes are to use too); this volume's `modules.py` only gives it day
+two's `Stage`. Every unit goes through the shared unit pipeline
 (`opensiddur.importer.heidenheim_1965`, day two's `Volume`), then gets this volume's
 page conventions (a page break opening every module and repeated after every
 reference milestone) and its module conventions. It writes modules only, never a
@@ -174,7 +177,7 @@ of the scans 82–312 units in the evening sequence's order; each recipe of the
 retired `draft_prayers` stage (`batches/maariv_s5_s24/*_units.json`,
 `*_ranges.json`) keeps its review metadata under `history.<recipe>`. They are
 listed under the `excerpt_witness` module convention, which presents them as that
-stage did (`modules.excerpt_presentation`): the excerpt edition statement,
+stage did (`heidenheim_1965.modules.excerpt_presentation`): the excerpt edition statement,
 medium-sized page images, no facsimile on the module's division, the facsimile of
 its page on every source span, and none of this volume's repeated page context or
 joined chapters. Their encoding uses these opt-in keys of the shared renderer
@@ -210,7 +213,7 @@ The morning witnesses of scans 25–45 (55 units, 90 modules) are units of
 `morning_witnesses` stage (`batches/morning_s25_s45/morning_units.json`) keeps its
 review metadata under `history.morning_units`. They are listed under the
 `source_witness` module convention, which presents them as that stage did
-(`modules.witness_document`): an opening page, and the page a selectable range
+(`heidenheim_1965.modules.witness_document`): an opening page, and the page a selectable range
 begins on after its milestone, without this volume's repeated page context or
 joined chapters. `morning_witnesses` only re-exports these names for #366.
 
