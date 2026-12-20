@@ -287,6 +287,8 @@ def page_context_breaks(root, inner_parts=frozenset()):
         repeated = deepcopy(current)
         # The repeated page starts the unit; only the original falls inside a word.
         repeated.attrib.pop("break", None)
+        # It restates the current page: a page indicator, not a page start.
+        repeated.set("type", "context")
         repeated.tail = node.tail
         node.tail = None
         node.addnext(repeated)
