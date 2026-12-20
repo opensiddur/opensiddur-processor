@@ -1,8 +1,8 @@
 """Build the volume's opening documentary witnesses: its front matter.
 
 This builder writes a volume-specific index.xml. It never writes day-one
-projects. Later stages (evening, morning) rewrite the index with the services
-they add.
+projects. The ``assembly`` stage owns both index files, so this stage writes
+nothing while ``assembly.json`` names them.
 """
 
 import argparse
