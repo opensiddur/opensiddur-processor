@@ -643,9 +643,15 @@ def unit_document(unit, lang, volume):
                 # A container ends with its division.
                 element(paragraph, "milestone", unit=active_container_unit)
                 active_container = None
-            corresp = segment["division"].get("corresp")
+            # Its identity, and (optionally) the text it is a version of.
             div = element(
-                module_div, "div", **({"corresp": corresp} if corresp else {})
+                module_div,
+                "div",
+                **{
+                    key: segment["division"][key]
+                    for key in ("corresp", "source")
+                    if segment["division"].get(key)
+                },
             )
             paragraph = current_paragraph = None
             line_group = None
@@ -1051,6 +1057,10 @@ def unit_document(unit, lang, volume):
                         ):
                             attributes["corresp"] = chapter
                             seen_chapters.add(chapter)
+                        elif segment.get("chapter_context"):
+                            # Opt-in: the excerpt's own context (a run of verses
+                            # quoted in a prayer).
+                            attributes["corresp"] = segment["chapter_context"]
                         element(paragraph, "milestone", **attributes)
                         current_chapter = chapter
                     reference_unit = (
@@ -1243,6 +1253,9 @@ def unit_document(unit, lang, volume):
                 content = element(content, "seg", type=fragment["text_type"])
                 if fragment.get("text_subtype"):
                     content.set("subtype", fragment["text_subtype"])
+            if fragment.get("rend"):
+                # Opt-in: the words' printed face (italic).
+                content = element(content, "hi", rend=fragment["rend"])
             if fragment.get("optional_spans"):
                 optional_words(
                     content,

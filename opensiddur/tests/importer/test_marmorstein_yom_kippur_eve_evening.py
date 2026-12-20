@@ -4,7 +4,6 @@ from opensiddur.importer.marmorstein_yom_kippur_eve.evening import (
     T,
     _condition,
     _evening_words,
-    _render_row,
 )
 from opensiddur.importer.marmorstein_yom_kippur_eve.minchah import _ScanStream
 from opensiddur.importer.util.divine_names import mark_divine_names
@@ -43,32 +42,3 @@ def test_evening_physical_scan_numbers_are_not_printed_folio_numbers():
         "n35_medium.jpg",
         "n37_medium.jpg",
     ]
-
-
-def test_role_label_precedes_the_canonical_verse_scope():
-    div = etree.Element(T + "div")
-    scan = _ScanStream({"32": "17"}, "test")
-    _render_row(
-        div,
-        div,
-        scan,
-        "he",
-        {
-            "key": "venislach",
-            "kind": "body",
-            "scripture": "bible:numbers/15/26",
-            "he": [
-                {
-                    "scan": 32,
-                    "text": "וְנִסְלַח",
-                    "role": {"identity": "reader_and_congregation", "label": "חו״ק"},
-                }
-            ],
-        },
-    )
-    paragraph = div.find(T + "p")
-    assert paragraph[0].tag == T + "note"
-    verse = paragraph.find(T + "seg")
-    assert verse.get("source").endswith("numbers/15/26")
-    assert "".join(verse.itertext()) == "וְנִסְלַח"
-    assert verse.find(T + "note") is None

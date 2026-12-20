@@ -425,3 +425,46 @@ class PageIndicatorTests(unittest.TestCase):
         element(division, "p", "אב")
         units.opening_page_context(division, {"scan": "s2", "printed_page": "0"}, "x")
         self.assertEqual(len(division.findall(f"{{{TEI}}}pb")), 1)
+
+
+class EveningShapeTests(unittest.TestCase):
+    """What Yom Kippur eve's evening service needs of a unit (#416)."""
+
+    def test_a_division_may_name_the_text_it_is_a_version_of(self):
+        root = render(
+            {
+                "paragraph": 1,
+                "division": {
+                    "corresp": "urn:x-opensiddur:text:siddur:invented/kaddish",
+                    "source": "urn:x-opensiddur:text:prayer:kaddish/chatzi",
+                },
+                "fragments": [fragment("אב")],
+            }
+        )
+        (inner,) = root.xpath("//t:div/t:div", namespaces=NS)
+        self.assertEqual(
+            inner.get("source"), "urn:x-opensiddur:text:prayer:kaddish/chatzi"
+        )
+
+    def test_a_run_of_verses_names_its_excerpt_once(self):
+        verse = "urn:x-opensiddur:text:bible:deuteronomy/6/"
+        context = "urn:x-opensiddur:text:prayer:invented/quotation/deuteronomy/6"
+        root = render(
+            *(
+                {
+                    "paragraph": 1,
+                    "corresp": verse + n,
+                    "source": verse + n,
+                    "source_type": "quotation",
+                    "chapter_context": context,
+                    "fragments": [fragment(text)],
+                }
+                for n, text in (("5", "אב"), ("6", "גד"))
+            )
+        )
+        chapters = root.xpath("//t:milestone[@unit='chapter'][@n]", namespaces=NS)
+        self.assertEqual([c.get("corresp") for c in chapters], [context])
+
+    def test_a_fragment_may_keep_its_printed_face(self):
+        root = render({"paragraph": 1, "fragments": [fragment("אב", rend="italic")]})
+        self.assertEqual(paragraph(root).find("t:hi", NS).get("rend"), "italic")
