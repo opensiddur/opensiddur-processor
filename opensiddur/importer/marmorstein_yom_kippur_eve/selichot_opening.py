@@ -36,9 +36,7 @@ def _validate(data):
     assert len({row["key"] for row in data["rows"]}) == len(data["rows"])
 
 
-def _words_and_quotes(
-    parent, pieces, stream, context, lang, *, gate_roles=False, lead_note=None
-):
+def _words_and_quotes(parent, pieces, stream, context, lang, *, lead_note=None):
     """Scope original quotation spans separately from speaker labels and ritual prose."""
     active_ref = active_chapter = None
     dest = None
@@ -72,12 +70,7 @@ def _words_and_quotes(
             )
             active_ref = ref
         if piece.get("role"):
-            if gate_roles:
-                guard = "eve_selichot_role_" + context.rsplit("/", 1)[1] + f"_{i}"
-                _open(parent, "paratext/performance-rubrics", guard, None, lang)
             _role(parent, piece["role"], lang)
-            if gate_roles:
-                _end(parent, guard)
         if ref and (begin or piece.get("role")):
             dest = element(
                 parent,
@@ -167,7 +160,6 @@ def selichot_documents(index, lang, data, maariv):
             stream,
             identity,
             lang,
-            gate_roles=bool(canon),
             lead_note=lead_note,
         )
         if canon:

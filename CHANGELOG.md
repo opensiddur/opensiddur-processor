@@ -203,6 +203,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Changed
+- **A book's choice of sources decides which rubrics it prints** (#501).
+  `priority.instructions` now selects the sources of a book's rubrics as well as ranking their
+  versions. A rubric whose `corresp` a higher-ranked listed source also carries prints in that
+  source's version; otherwise a rubric from a listed source prints, and one from a source the
+  list leaves out does not. Left out, the list is the book's own project; an empty list prints
+  no rubrics. A replacement is always a note: a role URN on another element (a speaker's word
+  in a gloss) no longer stands in for a label. The `opensiddur:paratext/performance-rubrics`
+  feature is retired, with the gates the 1965 importers put around speaker labels; Yom Kippur
+  eve Minchah's documentary order is the
+  `urn:x-opensiddur:condition:siddur:yom_kippur/eve/minchah/as_printed` variant. Settings that
+  listed `instructions: []` now list their sources, and the second-day Kaddish directions
+  ("The Reader says half Kaddish.") no longer carry the reader's role URN, which made the
+  undated maḥzor print "The Reader says the whole Kaddish." for every reader label.
 - **Words under `siddur:` are an error.** `urn_registry --check` now fails a project that
   prints words inside a `siddur:` scope (it was a warning while the scan editions moved their
   words to text URNs). The last Yom Kippur day words move with it: the Pesuqei de-Zimrah verses

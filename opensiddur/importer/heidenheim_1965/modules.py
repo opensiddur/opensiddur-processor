@@ -63,7 +63,6 @@ from opensiddur.importer.scan.authoring import (
     ROLE,
     TEI,
     XML,
-    J,
     WouldChangeExisting,
     apply_corrections,
     apply_editorial_notes,
@@ -80,8 +79,6 @@ from opensiddur.importer.util.validation import validate
 #: The module conventions a unit can have, as lists of stems in readings.json's
 #: ``module_conventions``:
 #:
-#: - ``gate_role_notes``: put the source's speaker labels behind
-#:   opensiddur:paratext/performance-rubrics;
 #: - ``notes_after_reference``: open a segment with its reference milestone, then
 #:   its notes (day one puts the notes first);
 #: - ``subverse_quotation_scope``: wrap each sub-verse quotation segment in
@@ -108,7 +105,6 @@ HOMELESS_FEATURES = (
 )
 
 MODULE_CONVENTIONS = (
-    "gate_role_notes",
     "notes_after_reference",
     "subverse_quotation_scope",
     "excerpt_witness",
@@ -359,26 +355,6 @@ def instruction_paragraphs(root, lang):
         for child in list(paragraph):
             note.append(child)
         paragraph.append(note)
-
-
-def gate_role_notes(root, stem):
-    """Put each speaker label behind the performance-rubrics paratext setting."""
-    notes = [
-        note
-        for note in root.find(f"{{{TEI}}}text").iter(_NOTE)
-        if note.get("corresp", "").startswith(ROLE)
-    ]
-    for number, note in enumerate(notes, 1):
-        identifier = f"{stem}_source_role_{number}"
-        gate = etree.Element(f"{{{J}}}conditional")
-        gate.set(XML + "id", identifier)
-        structure = etree.SubElement(gate, f"{{{TEI}}}fs", type="opensiddur:paratext")
-        feature = etree.SubElement(structure, f"{{{TEI}}}f", name="performance-rubrics")
-        etree.SubElement(feature, f"{{{TEI}}}binary", value="true")
-        note.addprevious(gate)
-        end = etree.Element(f"{{{J}}}endConditional", target="#" + identifier)
-        end.tail, note.tail = note.tail, None
-        note.addnext(end)
 
 
 def excerpt_presentation(root, stage):
@@ -779,7 +755,6 @@ def module_document(
     lang,
     stage,
     *,
-    role_gates=False,
     reference_first=False,
     subverse_scope=False,
     excerpt=False,
@@ -830,8 +805,6 @@ def module_document(
     inline_speakers(root, unit, lang)
     day_labels(root, unit, lang)
     apparatus_note(root, unit, lang)
-    if role_gates:
-        gate_role_notes(root, unit["stem"])
     return root
 
 
@@ -1292,7 +1265,6 @@ def documents(source, project_directory, stage):
                     context,
                     lang,
                     stage,
-                    role_gates=unit["stem"] in conventions["gate_role_notes"],
                     reference_first=unit["stem"]
                     in conventions["notes_after_reference"],
                     subverse_scope=unit["stem"]

@@ -50,6 +50,7 @@ from opensiddur.exporter.compiler import (
     UnresolvedTarget,
     _ProcessingCommand,
     _ProcessingContext,
+    rubric_versions,
 )
 from opensiddur.exporter.condition_eval import (
     TriState,
@@ -161,6 +162,7 @@ class _Walk:
             settings_file,
             linear_data=self.linear_data,
             project_directory=project_directory,
+            project=settings.book.project,
         )
         if not self.linear_data.project_priority:
             # As the compiler does: with no priority, the book's own project.
@@ -277,22 +279,35 @@ class _Walk:
     ) -> bool:
         """Walk the instruction the compile puts in place of ``element``, if it replaces it.
 
-        A rubric whose URN a project earlier in ``priority.instructions`` also carries is
-        replaced by that project's (CompilerProcessor._annotate): its own content is never
-        compiled, and the replacement's is.
+        A rubric whose URN a project ranked above its own in ``priority.instructions``
+        also carries is replaced by that project's version (CompilerProcessor._annotate):
+        its own content is never compiled, and the replacement's is. A rubric from a
+        project the list leaves out, with no listed version, is left out, and nothing in
+        it is walked.
         """
-        corresp = element.get("corresp")
         if (
             element.tag != f"{{{TEI_NS}}}note"
             or element.get("type") not in RUBRIC_NOTE_TYPES
-            or not corresp
         ):
             return False
-        chosen = UrnResolver.prioritize_range(
-            self.resolver.resolve(corresp), self.linear_data.instruction_priority
-        )
-        if not chosen or chosen.project == processor.project:
+        priority = self.linear_data.instruction_priority
+        if priority is None:
             return False
+        corresp = element.get("corresp")
+        chosen = (
+            UrnResolver.prioritize_range(
+                rubric_versions(self.resolver.resolve(corresp)), priority
+            )
+            if corresp
+            else None
+        )
+        if processor.project in priority and (
+            chosen is None
+            or priority.index(processor.project) <= priority.index(chosen.project)
+        ):
+            return False
+        if not chosen:
+            return True
         self._walk_range(
             chosen.project,
             chosen.file_name,
