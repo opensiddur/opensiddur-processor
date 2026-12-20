@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from lxml import etree
 
+from opensiddur.importer.heidenheim_1965 import assembly as shared_assembly
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS, assembly
 from opensiddur.importer.marmorstein_rosh_hashanah_2.assembly import Spine
 from opensiddur.importer.scan.authoring import element
@@ -499,13 +500,13 @@ class ManifestTests(unittest.TestCase):
             str(self.projects),
         ]
         with (
-            patch.object(assembly, "write_documents", return_value=[]),
+            patch.object(shared_assembly, "write_documents", return_value=[]),
             redirect_stderr(io.StringIO()) as error,
         ):
             self.assertEqual(assembly.main(arguments), 1)
         self.assertIn("refusing to change existing settings", error.getvalue())
         with (
-            patch.object(assembly, "write_documents", return_value=[]),
+            patch.object(shared_assembly, "write_documents", return_value=[]),
             redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(assembly.main(arguments + ["--overwrite"]), 0)

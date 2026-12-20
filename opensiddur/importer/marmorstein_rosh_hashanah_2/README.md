@@ -27,8 +27,9 @@ volume's `row_witness`). The services the
 `service_rubrics`. Each batch's own review metadata (status, scans, registry,
 provenance and so on) is kept under `history`. The yotzer's units (scans 82–103)
 were merged from that batch's drafts and deltas; `history.yotzer_s82_s103.provenance`
-says how. The stage itself is the shared one (`heidenheim_1965.modules`, which the
-Yom Kippur volumes are to use too); this volume's `modules.py` only gives it day
+says how. The `modules` and `assembly` stages themselves are the shared ones
+(`heidenheim_1965.modules` and `heidenheim_1965.assembly`, which the Yom Kippur
+volumes use too); this volume's `modules.py` and `assembly.py` only give them day
 two's `Stage`. Every unit goes through the shared unit pipeline
 (`opensiddur.importer.heidenheim_1965`, day two's `Volume`), then gets this volume's
 page conventions (a page break opening every module and repeated after every

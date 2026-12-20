@@ -178,6 +178,15 @@ class Stage:
       stage writes besides its units (day two's reprinted first-day modules);
     - ``witnesses``: further witness conventions, each a name and a renderer
       ``(context, lang) -> root`` that presents a unit by itself alone.
+
+    The ``assembly`` stage (:mod:`.assembly`) also reads:
+
+    - ``page_records``: batch records (paths under the book) giving the printed
+      pages pages.json leaves out (`folios`);
+    - ``index_document(lang, source)``: the root of the volume's index with its
+      front matter, for a spine that is the index;
+    - ``placed_documents(source, project_directory, readings, folios)``: (path,
+      root) of the first-day texts the volume prints in place, without a module.
     """
 
     book: str
@@ -187,6 +196,9 @@ class Stage:
     owned_paths: Callable = _no_paths
     extra_documents: Callable | None = None
     witnesses: tuple = field(default_factory=tuple)
+    page_records: tuple = ()
+    index_document: Callable | None = None
+    placed_documents: Callable | None = None
 
     @property
     def identifier(self):
