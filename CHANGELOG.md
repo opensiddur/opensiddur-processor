@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Highlights.** Heidenheim–Marmorstein's Day of Atonement is digitized from all 703 of its scans,
+in Hebrew and English (#366). Every name of God is marked by one shared rule in every importer
+(#391). An electronic book can be built in parts, so that a low-memory tablet can open the
+expanded siddur, and published as a web app that works offline (#423). Typst is a second PDF
+engine, beside LuaLaTeX (#86). In the scanned editions each text has one home and a `prayer:` or
+`poem:` name of its own, and `siddur:` names only places; scan links follow each printing of a
+shared text to its page (#451, #453). A book's choice of sources decides which rubrics it prints
+(#501).
+
+Many URNs and six opensiddur.org projects are renamed, with no aliases, and the
+`opensiddur:paratext/performance-rubrics` feature is gone (see *Changed*). Settings and texts that
+use them must be updated.
+
 ### Added
+- **Heidenheim–Marmorstein's Day of Atonement**, the daytime volume, digitized from all 703 of its
+  scans, in Hebrew and English documentary projects
+  (`prayerbook_for_the_day_of_atonement-heidenheim-1965-he` and `-marmorstein-1965-en`). The
+  expanded maḥzor gains the closing service after the fast (#366).
 - **Expanded books take their pages from the texts they set.** The expanded siddur and
   maḥzor may set any edition's words, so their own files no longer carry any edition's page
   breaks (#453). Where a transcluded text begins inside another project's file, the compiler
@@ -40,6 +57,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   daytime volume prints is now a `prayer:` or `poem:` text (`text_identities.tsv`), and the
   documentary service rows transclude a `row` range of it instead of reprinting its words. The
   `row` milestone unit is not ended by the stanzas, prayer parts or verses inside it.
+- **Notes that belong to one transclusion.** `j:transclude` takes an `xml:id`, so that a note can
+  target one occurrence of a text, and may hold a `tei:standOff type="notes"` whose instructions
+  target anchors inside the text it includes. A speaker's label in the middle of a shared stanza
+  is then set only where that service calls for it (#471, #472).
+- **Page indicators.** `tei:pb type="context"` restates the page a text is on where the page does
+  not begin, so that a text transcluded elsewhere keeps its page. A page break must now name its
+  page in `n` or its scan in `facs` (#507, #510).
 - **Default wordings.** A wording condition in `specs/urn_registry/condition.jsonl` may carry
   `"default": true`; where nothing declares which of a text's alternate wordings to use, the
   compiler sets that one instead of keeping them all. Birnbaum's reprintings that differ from
@@ -100,8 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Projects PRs check names of God.** The projects validation runs the shared divine-name
   check on every changed project, and fails on a name left unmarked, a marked pronoun, a mark
   on part of a word or a ligature in Hebrew or Aramaic text, with an annotation on the line.
-  The Tanakh projects get the reviewed verse decisions (new `--scripture-projects` option);
-  the whole corpus passes as of this change.
+  The Tanakh projects get the reviewed verse decisions (new `--scripture-projects` option)
+  (#413).
 - **opensiddur.org titles and front matter are labelled by their words.** A title part in
   Latin letters was always English, and one with any Hebrew letter Hebrew. 135 German, 23
   French and a few Spanish, Italian, Dutch, Hungarian and Ladino parts were mislabelled, and
@@ -203,6 +227,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in Birnbaum and both Heidenheim volumes and on `כְּהַרְרֵי־אֵל` in Metsudah, now removed (#391).
 
 ### Changed
+- **Six opensiddur.org projects are renamed** for the language they are in (#400, #407): three
+  German translations (`amarer_b_vekhi-de`, `atanu_lkha_yotser-baer-de`, `sheeh_neesar-baer-de`),
+  two in Ladino in Latin letters (`kuando_el_rey_nimrod-1890-lad-latn`,
+  `ya_komimos-1700-lad-latn`), and the Judeo-Old Norse Ḥad Gadya, whose Hebrew-letter text is
+  `einn_kidlingr_an_old_norse_translation_of_had_gadya-1501-non-hebr`. The name ending in `-1501-non`,
+  which was that text's, is now its romanization's, which was `-script-non`.
+- **The Heidenheim–Marmorstein volumes share one importer** (#390, #416). The second day of Rosh
+  Hashanah and both Yom Kippur volumes are built from their readings by the shared modules and
+  assembly stages of `heidenheim_1965`, which replace each volume's own builders. `--check`
+  compares what a stage builds with the committed projects.
+- **The expanded siddur heads each Torah reading with its parasha or festival.** The contents list
+  the occasions, not runs of "Aliyah 1 … 7", and each maftir and haftarah names its occasion (#406).
+- **Birnbaum's words are under text URNs.** About 550 places that the siddur printed words in under
+  `siddur:` names now have `prayer:` or other text URNs, and passages it prints again word for word
+  are one text (#464).
 - **A book's choice of sources decides which rubrics it prints** (#501).
   `priority.instructions` now selects the sources of a book's rubrics as well as ranking their
   versions. A rubric whose `corresp` a higher-ranked listed source also carries prints in that
@@ -244,6 +283,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   takes a litany for a prayer, and never mints a path the other namespace holds.
 
 ### Fixed
+- **Paragraphs and stanzas keep their spacing when transcluded.** Importers put the milestones of a
+  unit that is exactly one paragraph or stanza outside it, so that Maoz Tzur's stanzas and Birkat
+  Hamazon's paragraphs no longer run together in the expanded siddur (#388).
+- **Electronic book layout.** An instruction in the other direction from the text around it is set
+  as a block of its own, in reading order (#439). An inline rubric is separated from the word
+  before it (#444). A contents link keeps both headings of a bilingual pair in view (#452). A
+  footnote marker no longer wraps onto a line by itself (#458).
+- **Rubrics kept in place.** A speaker's label in a PDF no longer erases the verse break before it
+  or stands alone at the foot of a page (#463). A printed direction that labels an otherwise empty
+  condition is kept (#431).
 - **Asher's expanded Selichoth links page 16 for the closing Zekhor rachamekha on the second
   and fourth days (#453).** Since every text got one home, the two homes that stand directly in
   those days' services (רַחֲמֶיךָ רַבִּים, מַה־בֶּצַע) named their page breaks after the whole
