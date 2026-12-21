@@ -72,13 +72,9 @@ def _reprints(source, project_directory, readings):
 
 
 def _index_document(lang, source):
-    import json
+    from .index import index_document
 
-    from .build import opening_document
-
-    front = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
-    layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
-    return opening_document(lang, front["pages"], layouts)
+    return index_document(lang, source)
 
 
 def _placed(source, project_directory, readings, pages):

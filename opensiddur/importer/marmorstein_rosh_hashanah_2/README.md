@@ -124,8 +124,7 @@ language described in `assembly.py`) or one read back once from the
 committed spine and kept in `assembly/<name>.json`; it opens the file or is
 appended to a group an earlier section made. Settings are kept verbatim in
 `assembly/settings/`. The scans 1–81 stages still compute the spines they used to
-write, but drop every file the manifest names before writing (so `build`, whose only
-files are the two indexes, writes nothing). Without `assembly.json` (a sourcetexts
+write, but drop every file the manifest names before writing. Without `assembly.json` (a sourcetexts
 checkout older than the manifest) nothing is owned and those stages write the
 spines again, as they did before.
 
@@ -157,7 +156,7 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.download \
   --output-root /path/to/output \
   --pages s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12
 
-uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.build \
+uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.assembly --overwrite \
   --source-root /path/to/sourcetexts/sources \
   --project-directory /path/to/opensiddur-projects/project
 ```
@@ -167,11 +166,12 @@ The downloader requires the configured reachable contact address and agent model
 It reuses the existing book-profile-based downloader and shared scan/client
 operations. OCR and machine labels never become accepted readings automatically.
 
-The builder reads the resolved front matter and explicit title layouts.
-It validates both documents before writing `index.xml` in the separate `prayerbook_for_the_new_year_second_day` Hebrew
-and English projects. Each entry point contains the volume-two bibliography. It never writes
-first-day projects or supplies absent English from the first volume. The
-`assembly` stage writes both index files.
+The `assembly` stage writes `index.xml` in the separate
+`prayerbook_for_the_new_year_second_day` Hebrew and English projects; `index.py`
+gives it each index's front matter, from the resolved front matter and explicit
+title layouts, and the stage fills the body. Each entry point contains the
+volume-two bibliography. It never writes first-day projects or supplies absent
+English from the first volume.
 
 The evening excerpts of scans 5–24 (47 units) are units of `readings.json`, ahead
 of the scans 82–312 units in the evening sequence's order; each recipe of the

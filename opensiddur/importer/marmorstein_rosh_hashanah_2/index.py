@@ -1,18 +1,12 @@
-"""Build the volume's opening documentary witnesses: its front matter.
-
-This builder writes a volume-specific index.xml. It never writes day-one
-projects. The ``assembly`` stage owns both index files, so this stage writes
-nothing while ``assembly.json`` names them.
+"""The volume's index: its title pages and front matter, from the resolved image
+readings (``front_resolved.json``, laid out by ``front_layout.json``). The
+``assembly`` stage writes both index files and fills their bodies
+(``index_document``).
 """
 
-import argparse
 import json
-from pathlib import Path
 
-from opensiddur.common.constants import PROJECT_DIRECTORY, SOURCETEXTS_ROOT
 from opensiddur.importer.heidenheim_1965.header import source_bibl
-from opensiddur.importer.heidenheim_1965.text_urns import renamed
-from opensiddur.importer.scan import roundtrip
 from opensiddur.importer.scan.authoring import (
     XML,
     append_words,
@@ -20,12 +14,9 @@ from opensiddur.importer.scan.authoring import (
     element,
     page_break,
     tei_document,
-    write_documents,
 )
-from opensiddur.importer.util.validation import validate
 
-from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
-from .assembly import without_owned
+from . import IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
 
 
 def source_lines(parent, lines, indices):
@@ -132,39 +123,8 @@ def opening_document(lang, pages, layouts):
     return root
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-root", type=Path, default=SOURCETEXTS_ROOT)
-    parser.add_argument("--project-directory", type=Path, default=PROJECT_DIRECTORY)
-    roundtrip.add_check_arguments(parser)
-    args = parser.parse_args(argv)
-    checking = roundtrip.check_requested(parser, args)
-    source = args.source_root / BOOK
-    reading = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
+def index_document(lang, source):
+    """The index of `lang` with its front matter and an empty body division."""
+    front = json.loads((source / "front_resolved.json").read_text(encoding="utf-8"))
     layouts = json.loads((source / "front_layout.json").read_text(encoding="utf-8"))
-    documents = {
-        lang: opening_document(lang, reading["pages"], layouts) for lang in PROJECTS
-    }
-    targets = [
-        (args.project_directory / PROJECTS[lang] / "index.xml", root)
-        for lang, root in documents.items()
-    ]
-    # The index is the assembly stage's once its manifest names it.
-    targets = without_owned(targets, source, args.project_directory)
-    if checking:
-        return roundtrip.exit_status(
-            roundtrip.check(
-                renamed(targets),
-                base=args.project_directory.parent,
-                show_diff=args.diff,
-            )
-        )
-    for path in write_documents(
-        renamed(targets), validator=validate, overwrite=args.overwrite
-    ):
-        print(path)
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+    return opening_document(lang, front["pages"], layouts)
