@@ -691,6 +691,11 @@ def unit_document(unit, lang, volume):
     seen_chapters = set()
     active_reference = None
     active_reference_urn = None
+    # Opt-in (segment ``row``): a documentary row around its prayer parts.
+    active_row = False
+    fresh_block = None
+    # Opt-in (segment ``verse_context``): a verse milestone around a verse's part.
+    verse_context_open = False
     # A part divided into parts of its own (``container``) is a "prayer" milestone
     # around its parts' "prayer-part" milestones (#451); ``container_unit`` names
     # another unit for it (a "prayer-part" around a series of verses).
@@ -702,10 +707,14 @@ def unit_document(unit, lang, volume):
 
     def close_references():
         nonlocal active_reference, active_reference_urn, current_chapter
+        nonlocal verse_context_open
         if active_reference:
             element(paragraph, "milestone", unit=active_reference)
             active_reference = None
             active_reference_urn = None
+        if verse_context_open:
+            element(paragraph, "milestone", unit="verse")
+            verse_context_open = False
         if current_chapter:
             element(paragraph, "milestone", unit="chapter")
             current_chapter = None
@@ -726,7 +735,8 @@ def unit_document(unit, lang, volume):
                 active_container = None
             # Its identity, and (optionally) the text it is a version of.
             div = element(
-                module_div,
+                # Opt-in (``within``): inside the subdivision before it.
+                div if segment["division"].get("within") else module_div,
                 "div",
                 **{
                     key: segment["division"][key]
@@ -734,6 +744,11 @@ def unit_document(unit, lang, volume):
                     if segment["division"].get(key)
                 },
             )
+            if segment["division"].get("inner"):
+                # Opt-in: a division with no words of its own around a text's.
+                div = element(
+                    div, "div", corresp=segment["division"]["inner"]["corresp"]
+                )
             paragraph = current_paragraph = None
             line_group = None
             if segment["division"].get("head"):
@@ -828,13 +843,23 @@ def unit_document(unit, lang, volume):
         if paragraph is None or identity != current_paragraph:
             if poetry and line_group is None:
                 line_group = element(div, "lg")
+            if poetry and segment.get("inner_line_group"):
+                # Opt-in: the rest of the line group is a text of its own (a poem
+                # inside a documentary witness's line group).
+                line_group = element(
+                    line_group, "lg", corresp=segment["inner_line_group"]
+                )
             paragraph = element(line_group if poetry else div, "l" if poetry else "p")
+            fresh_block = paragraph
             block = paragraph
             if segment.get("paragraph_source"):
                 # Opt-in: the text the paragraph is a version of.
                 paragraph.set("source", segment["paragraph_source"])
             if text_language != lang:
                 paragraph.set(XML + "lang", text_language)
+            if segment.get("block_id"):
+                # Opt-in: the block's id, which a flow transclusion names.
+                paragraph.set(XML + "id", segment["block_id"])
             if paragraph_type:
                 paragraph.set("type", paragraph_type)
             current_paragraph = identity
@@ -1164,6 +1189,13 @@ def unit_document(unit, lang, volume):
                         corresp=segment["container"],
                     )
                 active_container = segment.get("container")
+            if index == 0 and segment.get("row"):
+                # Opt-in: a printed row of a documentary witness, a level of its
+                # own around its prayer parts; the next row ends it.
+                if active_row:
+                    element(paragraph, "milestone", unit="row")
+                element(paragraph, "milestone", unit="row", corresp=segment["row"])
+                active_row = True
             reference_marker = None
             if (
                 index == 0
@@ -1197,6 +1229,17 @@ def unit_document(unit, lang, volume):
                             attributes["corresp"] = segment["chapter_context"]
                         element(paragraph, "milestone", **attributes)
                         current_chapter = chapter
+                    if segment.get("verse_context") and len(parts) == 4:
+                        # Opt-in: the verse's identity in this book, around the
+                        # part of it the segment is.
+                        element(
+                            paragraph,
+                            "milestone",
+                            unit="verse",
+                            n=parts[2],
+                            corresp=segment["verse_context"],
+                        )
+                        verse_context_open = True
                     reference_unit = (
                         "verse"
                         if len(parts) == 3
@@ -1241,6 +1284,28 @@ def unit_document(unit, lang, volume):
                 )
                 active_reference = reference_unit
                 active_reference_urn = urn
+            if (
+                index == 0
+                and segment.get("row_outside_block")
+                and paragraph is fresh_block
+                and not (paragraph.text or "").strip()
+            ):
+                # Opt-in: the row's milestones (and its part's) before its line,
+                # so that the row's range is the whole line.
+                for child in list(paragraph):
+                    if (child.tail or "").strip():
+                        break
+                    if etree.QName(child).localname == "milestone" and child.get(
+                        "unit"
+                    ) in (
+                        "row",
+                        "prayer-part",
+                    ):
+                        paragraph.remove(child)
+                        child.tail = None
+                        paragraph.addprevious(child)
+                    elif etree.QName(child).localname != "pb":
+                        break
             if index == 0 and segment.get("wrap_source"):
                 # Opt-in: the rest of the paragraph's words (this segment's and the
                 # ones after it) are a version of one text, inside one source span.
@@ -1348,6 +1413,9 @@ def unit_document(unit, lang, volume):
                 chapter_attributes = {"unit": "chapter", "n": chapter}
                 if segment.get("chapter_corresp"):
                     chapter_attributes["corresp"] = segment["chapter_corresp"]
+                if segment.get("chapter_source"):
+                    # Opt-in: the quoted chapter, on a context chapter of its own.
+                    chapter_attributes["source"] = segment["chapter_source"]
                 element(quoted_parent, "milestone", **chapter_attributes)
                 verse_attributes = {"unit": "verse", "n": verse}
                 if not segment.get("anonymous_reference"):
@@ -1658,6 +1726,13 @@ def unit_document(unit, lang, volume):
                 anchor.set(XML + "id", called["id"])
                 if called.get("n"):
                     anchor.set("n", called["n"])
+        if segment.get("end_row") and active_row:
+            closing = element(paragraph, "milestone", unit="row")
+            if segment.get("end_row_outside_block"):
+                # Opt-in: after its line, so that the row's range is whole lines.
+                paragraph.remove(closing)
+                block.addnext(closing)
+            active_row = False
         while (
             segment_condition_scopes
             and segment_condition_scopes[-1][0] == segment_index

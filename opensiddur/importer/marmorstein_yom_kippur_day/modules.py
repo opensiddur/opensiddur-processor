@@ -4,9 +4,11 @@
 The units of readings.json were extracted from the files the ``build`` stage's
 recipe chain wrote (its builders and the amendments after them: factoring,
 captions, scripture alignment, text identities and reprint folding), and are now
-the volume's readings of those passages. They hold the modules of the morning
-service (scans 5–261) so far; ``build`` writes the rest of the volume and leaves
-every file a unit names to this stage (:func:`module_files`).
+the volume's readings of those passages. They hold the modules of scans 5–485
+(the morning service, the Torah reading, Musaf and its selichot) so far, except
+the service spines and a few passages whose markup has no unit key yet;
+``build`` writes the rest of the volume and leaves every file a unit names to
+this stage (:func:`module_files`).
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ.

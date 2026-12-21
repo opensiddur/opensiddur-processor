@@ -11,9 +11,17 @@ New contexts require semantic review; bare offices never imply God automatically
 EDITION_CONTEXT_NAMES = {
     "prayerbook_for_the_day_of_atonement-heidenheim-1965-he": (
         # Reviewed acrostic Names (the letter is its own span, so the shared
-        # vocabulary does not see the word): Psalm 129:1 invocation, selichah 13.
+        # vocabulary does not see the word): Psalm 129:1 invocation, selichah 13,
+        # and the Musaf piyyutim and selichot.
         ("he", "יְיָ", "אֱלֹהַי", "רַבַּת צְרָרוּנִי מִנְּעוּרַי", None, False, False, False, False),
         ("he", "", "שַׁדַּי", "הַנִּקְרָא רַב חֶסֶד", None, False, False, False, False),
+        ("he", "בְּיִרְאָה.", "קְדוֹשׁ יִשְׂרָאֵל", "מְקַדֵּשׁ קְדוֹשִׁים", None, False, False, False, False),
+        ("he", "", "שַׁדַּי", "הִמָּצֵא לְדוֹרְשֶׁךָ", None, False, False, False, False),
+        ("he", "", "שַׁדַּי", "שׁוּר בְּמַעֲרִימִים", None, False, False, False, False),
+        ("he", "הָעֲשׁוּקִים.", "יָהּ", "שׁוּב שְׁבִיתֵנוּ", None, False, False, False, False),
+        ("he", "", "אֱלֹהִים", "אֲדֹנָי חֵילִי. אֱזוֹן", None, False, False, False, False),
+        ("he", "עַד עָפָר.", "יָהּ", "הֲקִימֵנוּ וְנַעֲרֵנוּ", None, False, False, False, False),
+        ("he", "יְיָ", "אֱלֹהַי", "מְאוֹד אֲעַלָּךְ", None, False, False, False, False),
         # Reviewed Neilah direct invocations, including whole epithet acronyms.
         # Exact points and petition context keep bare offices out of this rule.
         ("he", "", "אָבִֽינוּ מַלְכֵּֽנוּ", "בַּטֵּל מַחְשְׁבוֹת", None, True, False, False, False),
