@@ -5,8 +5,8 @@ The units of readings.json were extracted once from the files the volume's
 former build (its section builders and the amendment passes after them) had
 written, and are now the volume's readings of its passages: every module of the
 volume (scans 5–703). A passage printed more than once keeps each printing's page
-breaks (``printing_pages``). The service spines, the index and the passages read
-back as they were encoded are the ``assembly`` stage's (:mod:`.assembly`).
+breaks (``printing_pages``). The service spines and the index are the
+``assembly`` stage's (:mod:`.assembly`).
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ.

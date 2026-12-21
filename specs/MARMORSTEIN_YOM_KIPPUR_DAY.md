@@ -33,11 +33,14 @@ uv run python -m opensiddur.importer.marmorstein_yom_kippur_day.assembly --overw
 ```
 
 - `modules` writes every module from the units of `readings.json`, extracted once
-  from the committed files.
-- `assembly` writes the service spines, the passages read back as they were
-  encoded, the two indexes (front matter from `front_resolved.json` by `index.py`)
-  and the three settings files, from `assembly.json` and the sections read back
-  once from the committed files into `assembly/<service>.json`.
+  from the committed files. Every text that transcludes nothing is a unit, also the
+  passages with one-off shapes (a verse part across a half-verse, words under a
+  condition inside a quotation, quotations in a printing's wording, a navigation
+  cue that is all its reference holds).
+- `assembly` writes the service spines, the two indexes (front matter from
+  `front_resolved.json` by `index.py`) and the three settings files, from
+  `assembly.json` and the sections read back once from the committed files into
+  `assembly/<service>.json`.
 
 Each takes `--check` to compare its output with the committed files.
 
