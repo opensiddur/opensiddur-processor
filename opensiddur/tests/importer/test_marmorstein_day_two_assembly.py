@@ -528,7 +528,7 @@ class ManifestTests(unittest.TestCase):
             "sections": [{"recipe": "assembly/later"}],
         }
         with patch(
-            "opensiddur.importer.marmorstein_rosh_hashanah_2.build.opening_document",
+            "opensiddur.importer.marmorstein_rosh_hashanah_2.index.opening_document",
             opening,
         ):
             _, recipes, units = assembly.load(self.source)

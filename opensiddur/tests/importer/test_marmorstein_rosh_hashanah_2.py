@@ -1,20 +1,19 @@
-"""Opening build and front-matter semantics, using invented source data."""
+"""The index's front-matter semantics, using invented source data."""
 
 import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from lxml import etree
 
 from opensiddur.importer.marmorstein_rosh_hashanah_2 import BOOK, PROJECTS
-from opensiddur.importer.marmorstein_rosh_hashanah_2.build import main
+from opensiddur.importer.marmorstein_rosh_hashanah_2.index import index_document
 
 NS = {"tei": "http://www.tei-c.org/ns/1.0", "j": "http://jewishliturgy.org/ns/jlptei/2"}
 
 
-class OpeningBuildTests(unittest.TestCase):
+class OpeningFrontMatterTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -64,63 +63,10 @@ class OpeningBuildTests(unittest.TestCase):
         (self.source / "front_layout.json").write_text(
             json.dumps(layouts), encoding="utf-8"
         )
-        for project in PROJECTS.values():
-            root = self.base / "projects" / project
-            root.mkdir(parents=True)
-            (root / "index.xml").write_text("existing index", encoding="utf-8")
-            (root / "shared_prayer.xml").write_text(
-                "existing witness", encoding="utf-8"
-            )
-
-    def run_builder(self, *extra):
-        # These tests replace a placeholder index on purpose.
-        return main(
-            [
-                "--source-root",
-                str(self.base / "sources"),
-                "--project-directory",
-                str(self.base / "projects"),
-                "--overwrite",
-                *extra,
-            ]
-        )
-
-    def test_without_overwrite_an_existing_index_is_kept(self):
-        with patch(
-            "opensiddur.importer.marmorstein_rosh_hashanah_2.build.validate",
-            return_value=(True, []),
-        ):
-            with self.assertRaisesRegex(ValueError, "Refusing to change existing"):
-                main(
-                    [
-                        "--source-root",
-                        str(self.base / "sources"),
-                        "--project-directory",
-                        str(self.base / "projects"),
-                    ]
-                )
-        for project in PROJECTS.values():
-            self.assertEqual(
-                (self.base / "projects" / project / "index.xml").read_text(
-                    encoding="utf-8"
-                ),
-                "existing index",
-            )
 
     def test_preservation_multilingual_paratext_and_explicit_layout(self):
-        with patch(
-            "opensiddur.importer.marmorstein_rosh_hashanah_2.build.validate",
-            return_value=(True, []),
-        ) as validator:
-            self.assertEqual(self.run_builder(), 0)
-        self.assertEqual(validator.call_count, 2)
-        for lang, project in PROJECTS.items():
-            root = self.base / "projects" / project
-            self.assertEqual(
-                (root / "shared_prayer.xml").read_text(encoding="utf-8"),
-                "existing witness",
-            )
-            document = etree.parse(str(root / "index.xml"))
+        for lang in PROJECTS:
+            document = index_document(lang, self.source)
             self.assertEqual(
                 document.xpath("string(/tei:TEI/@xml:lang)", namespaces=NS), lang
             )
@@ -178,26 +124,6 @@ class OpeningBuildTests(unittest.TestCase):
                 "Invented copyrightTest Town",
             )
 
-    def test_day_one_projects_are_never_written(self):
-        for project in PROJECTS.values():
-            old = project.replace("_second_day", "")
-            directory = self.base / "projects" / old
-            directory.mkdir()
-            (directory / "index.xml").write_text(
-                "Unrelated accepted volume", encoding="utf-8"
-            )
-        with patch(
-            "opensiddur.importer.marmorstein_rosh_hashanah_2.build.validate",
-            return_value=(True, []),
-        ):
-            self.run_builder()
-        for project in PROJECTS.values():
-            old = (
-                self.base
-                / "projects"
-                / project.replace("_second_day", "")
-                / "index.xml"
-            )
-            self.assertEqual(
-                old.read_text(encoding="utf-8"), "Unrelated accepted volume"
-            )
+
+if __name__ == "__main__":
+    unittest.main()

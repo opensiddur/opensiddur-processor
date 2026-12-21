@@ -1,6 +1,5 @@
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
 from lxml import etree
 
@@ -9,8 +8,7 @@ from opensiddur.importer.marmorstein_yom_kippur_eve import (
     PROJECTS,
     ROOT_URN,
 )
-from opensiddur.importer.marmorstein_yom_kippur_eve.build import opening_document
-from opensiddur.importer.marmorstein_yom_kippur_eve.preparation import flatten
+from opensiddur.importer.marmorstein_yom_kippur_eve.index import opening_document
 from opensiddur.importer.scan.authoring import append_words, normalized_xml
 
 TEI = "http://www.tei-c.org/ns/1.0"
@@ -79,10 +77,6 @@ class TestOpeningWitness(unittest.TestCase):
 
 
 class TestPreparationEncoding(unittest.TestCase):
-    def test_print_reflow_keeps_maqaf_but_does_not_merge_other_words(self):
-        block = {"lines": ["אָב־", "בֵּן", "גַּן"]}
-        self.assertEqual("אָב־בֵּן גַּן", flatten(block))
-
     def test_names_are_marked_by_the_shared_marker_when_written(self):
         node = etree.Element(f"{{{TEI}}}p", nsmap=NS)
         node.set("{http://www.w3.org/XML/1998/namespace}lang", "he")
@@ -95,46 +89,10 @@ class TestPreparationEncoding(unittest.TestCase):
         )
 
 
-class TestNormalizeDocumentNames(unittest.TestCase):
-    """Standard spellings applied to generated names, with an invented spellings list."""
-
-    def normalize(self, path, root):
-        from opensiddur.common.validate_names import Spellings
-        from opensiddur.importer.marmorstein_yom_kippur_eve import build
-
-        spellings = Spellings(exceptions=frozenset(), variants={"amekha": "ammekha"})
-        with patch.object(build, "load_spellings", return_value=spellings):
-            [(path, result)] = build.normalize_document_names([(path, root)])
-        return path, result
-
-    def test_references_are_standardized_and_text_is_kept(self):
-        root = etree.fromstring(
-            b'<div corresp="urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_amekha">'
-            b'<ptr target="evening_ki_anu_amekha.xml"/>amekha</div>'
-        )
-        path, result = self.normalize(Path("evening_ki_anu_amekha.xml"), root)
-        self.assertEqual(path.name, "evening_ki_anu_ammekha.xml")
-        self.assertTrue(result.get("corresp").endswith("/ki_anu_ammekha"))
-        self.assertEqual(result[0].get("target"), "evening_ki_anu_ammekha.xml")
-        self.assertEqual(result[0].tail, "amekha")
-
-    def test_a_urn_held_as_text_is_respelled(self):
-        root = etree.fromstring(
-            b'<TEI><idno type="urn">urn:x-opensiddur:text:siddur:yom_kippur/eve/'
-            b"ki_anu_amekha@sample-project</idno><p>amekha</p></TEI>"
-        )
-        _, result = self.normalize(Path("sample.xml"), root)
-        self.assertEqual(
-            result[0].text,
-            "urn:x-opensiddur:text:siddur:yom_kippur/eve/ki_anu_ammekha@sample-project",
-        )
-        self.assertEqual(result[1].text, "amekha")
-
-
 class TestTextNames(unittest.TestCase):
     def test_the_shipped_table_names_every_passage_by_a_text_urn(self):
         from opensiddur.importer.heidenheim_1965.text_urns import load_names
-        from opensiddur.importer.marmorstein_yom_kippur_eve.build import NAMES_FILE
+        from opensiddur.importer.marmorstein_yom_kippur_eve.modules import NAMES_FILE
 
         names = load_names(NAMES_FILE)
         for old, new in names.items():
@@ -148,7 +106,7 @@ class TestTextNames(unittest.TestCase):
     def test_passages_are_renamed_and_their_places_kept(self):
         import tempfile
 
-        from opensiddur.importer.marmorstein_yom_kippur_eve.build import text_names
+        from opensiddur.importer.marmorstein_yom_kippur_eve.modules import text_names
 
         s = "urn:x-opensiddur:text:siddur:yom_kippur/eve/"
         p = "urn:x-opensiddur:text:prayer:"

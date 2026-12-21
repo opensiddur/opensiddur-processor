@@ -51,7 +51,7 @@ class StageTests(unittest.TestCase):
             )
             projects = Path(directory) / "project"
             with patch(
-                "opensiddur.importer.marmorstein_yom_kippur_eve.build.owned_paths",
+                "opensiddur.importer.marmorstein_yom_kippur_eve.assembly.owned_paths",
                 return_value={p.resolve() for p in owned(projects)} if owned else set(),
             ):
                 return projects, modules.documents(source, projects)
@@ -65,7 +65,7 @@ class StageTests(unittest.TestCase):
         )
         self.assertIn("marmorstein_yom_kippur_eve", root.find(".//t:edition", NS).text)
 
-    def test_a_unit_cannot_overwrite_a_file_the_build_stage_writes(self):
+    def test_a_unit_cannot_overwrite_a_file_the_assembly_stage_writes(self):
         with self.assertRaisesRegex(ValueError, "would overwrite"):
             self.build(
                 {"units": [unit()]},
