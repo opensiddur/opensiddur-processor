@@ -51,6 +51,13 @@ from pathlib import Path
 import yaml
 from lxml import etree
 
+from opensiddur.importer.util.divine_name_titles import (
+    MARK_END,
+    MARK_START,
+    describes,
+    is_title,
+)
+
 TEI_NS = "http://www.tei-c.org/ns/1.0"
 J_NS = "http://jewishliturgy.org/ns/jlptei/2"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
@@ -548,6 +555,8 @@ DEFAULT_EXCEPTIONS: tuple[str, ...] = (
     "*Lord* Protector",
     # An idol: "pray to a god who cannot save" (Aleinu).
     "a *God* who cannot save",
+    # A newspaper's "Long Involved in the Cause of Peace".
+    "the *Cause* of Peace",
     # A man of David's guard (1 Chronicles 11:34).
     "*Hashem* the Gizonite",
     # The name of a hymn, cited like a title.
@@ -1208,6 +1217,23 @@ def _right(slot: Slot) -> str:
     return _text_after(element)
 
 
+def _prefixed_by_acrostic(slot: Slot, string: str, span: Span) -> bool:
+    """Whether the acrostic's letter that the string's first word starts with is only a
+    prefix of the name in ``span``: ``<seg type="acrostic">הָ</seg>אֵל``, where the word
+    is ``הָאֵל``, but not ``<seg type="acrostic">גּ</seg>וֹאֵל``."""
+    element = slot.element
+    if (
+        slot.attribute != "tail"
+        or element.tag != f"{{{TEI_NS}}}seg"
+        or element.get("type") != "acrostic"
+    ):
+        return False
+    letters = "".join(element.itertext())
+    return any(
+        s.start == len(letters) + span.start for s in hebrew_spans(letters + string)
+    )
+
+
 def _ends_with_name(node) -> bool:
     """Whether an element's content ends with a ``j:divineName``."""
     if not isinstance(node.tag, str):
@@ -1441,6 +1467,76 @@ def _abbreviation_of_other_word(slot: Slot) -> bool:
     return False
 
 
+#: The elements a title and the name it describes are both in: a prayer's paragraph or its
+#: whole stanza, since a run of titles goes on from line to line.
+_TITLE_BLOCKS = frozenset(
+    f"{{{TEI_NS}}}{name}" for name in ("p", "ab", "head", "item", "note", "bibl")
+)
+_STANZA = f"{{{TEI_NS}}}lg"
+
+
+def _title_context(slot: Slot) -> tuple[str, str]:
+    """The running text of the paragraph or stanza before and after a string, with the
+    names marked in it between :data:`MARK_START` and :data:`MARK_END`."""
+    holder = slot.element if slot.attribute == "text" else slot.element.getparent()
+    block = holder
+    for element in [holder, *holder.iterancestors()]:
+        if element.tag in _TITLE_BLOCKS:
+            block = element
+            break
+        if element.tag == _STANZA:
+            block = element
+        elif block.tag == _STANZA:
+            break
+        elif element.tag == _LINE:
+            block = element
+    before: list[str] = []
+    after: list[str] = []
+    out = before
+
+    def walk(element) -> None:
+        nonlocal out
+        marked = element.tag == DIVINE_NAME
+        if element is slot.element and slot.attribute == "text":
+            out = after
+        else:
+            if element.tag in (_LINE, f"{{{TEI_NS}}}lb"):
+                out.append(" ")
+            out.append((MARK_START if marked else "") + (element.text or ""))
+        for child in element:
+            if _running(child):
+                walk(child)
+            if child is slot.element and slot.attribute == "tail":
+                out = after
+            else:
+                out.append(child.tail or "")
+        if marked:
+            out.append(MARK_END)
+
+    walk(block)
+    return "".join(before), "".join(after)
+
+
+def _without_descriptions(slot: Slot, string: str, spans: list[Span]) -> list[Span]:
+    """``spans`` without the titles that only describe a name (see divine_name_titles)."""
+    from .divine_name_contexts import _HISTORICAL_TITLES
+
+    if _HISTORICAL_TITLES.get() or not any(
+        is_title(string[s.start : s.end]) for s in spans
+    ):
+        return spans
+    before, after = _title_context(slot)
+    return [
+        span
+        for span in spans
+        if not describes(
+            before + string[: span.start],
+            string[span.start : span.end],
+            string[span.end :] + after,
+        )
+    ]
+
+
 def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
     spans: list[Span] = []
     lang = slot.lang.lower()
@@ -1463,7 +1559,12 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
             spans = [
                 span
                 for span in spans
-                if not (joined_left and first.start == 0 and span.start < first.end)
+                if not (
+                    joined_left
+                    and first.start == 0
+                    and span.start < first.end
+                    and not _prefixed_by_acrostic(slot, string, span)
+                )
                 and not (
                     joined_right and last.end == len(string) and span.end > last.start
                 )
@@ -1499,6 +1600,7 @@ def spans_for(slot: Slot, string: str, exceptions=()) -> list[Span]:
             )
         ]
     spans.sort(key=lambda s: s.start)
+    spans = _without_descriptions(slot, string, spans)
     kept: list[Span] = []
     for span in spans:
         if not kept or span.start >= kept[-1].end:
@@ -2203,6 +2305,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     by_verse = verse_exceptions() if args.scripture or args.scripture_projects else None
 
+    def project_for(path: Path) -> str | None:
+        """The project a file is in, as its importer names it when it marks the file, so
+        that the decisions reviewed for that project hold: its header may not say."""
+        folder = path.resolve().parent
+        return folder.name if (folder / "index.xml").is_file() else None
+
     def exceptions_for(path: Path) -> dict[str, list[Pattern]] | None:
         if args.scripture or by_verse is None:
             return by_verse
@@ -2226,14 +2334,18 @@ def main(argv: list[str] | None = None) -> int:
         changed = 0
         for path in _files(args.paths):
             changed += mark_divine_names_in_file(
-                path, verse_exceptions=exceptions_for(path)
+                path,
+                verse_exceptions=exceptions_for(path),
+                project=project_for(path),
             )
         print(f"{changed} files changed", file=sys.stderr)
         return 0
     total = 0
     for path in _files(args.paths):
         findings = check(
-            etree.parse(str(path)).getroot(), verse_exceptions=exceptions_for(path)
+            etree.parse(str(path)).getroot(),
+            verse_exceptions=exceptions_for(path),
+            project=project_for(path),
         )
         total += len(findings)
         if args.github_annotations:
