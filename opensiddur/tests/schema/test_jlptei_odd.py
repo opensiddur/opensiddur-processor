@@ -35,7 +35,7 @@ class TestJlpteiOddConstraints(unittest.TestCase):
             "//tei:elementSpec[@ident='transclude']//tei:attDef[@ident='type']//tei:valItem/@ident",
             namespaces=self.ns,
         )
-        self.assertEqual(set(vals), {"external", "inline"})
+        self.assertEqual(set(vals), {"external", "flow", "inline"})
 
     def test_transclude_forbids_ranged_target_end(self):
         asserts = self.tree.xpath(
