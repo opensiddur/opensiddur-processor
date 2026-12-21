@@ -21,8 +21,7 @@ uses the first-day readings schema, as day one's does: the evening excerpts of
 scans 5–24 and the modules of scans 82–312. It holds what were the production
 recipes of the scans 82–312 batches and of the retired `draft_prayers` stage: the
 units in book order, the corrections, and the `module_conventions` (each a list of
-the stems it applies to; see `heidenheim_1965.modules.MODULE_CONVENTIONS`, plus this
-volume's `row_witness`). The services the
+the stems it applies to; see `heidenheim_1965.modules.MODULE_CONVENTIONS`). The services the
 `assembly` stage arranges are in `services`, with the rubrics they draw on in
 `service_rubrics`. Each batch's own review metadata (status, scans, registry,
 provenance and so on) is kept under `history`. The yotzer's units (scans 82–103)
@@ -75,10 +74,11 @@ uv run python -m opensiddur.importer.marmorstein_rosh_hashanah_2.modules \
 The modules of scans 313–356 (Minchah and Shabbat Shuvah) were first written by
 staging scripts with builders of their own, which the retired `rows` stage kept:
 rows of printed items per language, Torah readings and haftarot, and the Shema.
-They are units of `readings.json` now, listed under the `row_witness` module
-convention, and `row_witness.py` presents them as those builders did, so their files
-keep their shape. Its docstring says how a row, a lesson and the Shema's blocks are
-encoded as segments. The batch's `production_recipe.json` is history.
+They are standard units of `readings.json` now: each printed row a paragraph, its
+rubric and speaker label on its first segment, a row's prayer part or stanza a
+reference milestone, and the Torah readings, haftarot and the Shema's verses as verse
+references (`history.row_witness_standard_modules`). The batch's
+`production_recipe.json` is history.
 
 The first-day modules this volume reprints from the same typesetting are listed in
 `readings.json`'s `reprinted_modules` and built by the `modules` stage

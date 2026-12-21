@@ -1627,6 +1627,11 @@ def unit_document(unit, lang, volume):
                 append_words(separator_parent, " ")
         if segment.get("end_reference"):
             close_references()
+        if segment.get("close_reference") and active_reference:
+            # Opt-in: end the segment's reference (a row's prayer part, a verse
+            # before an aliyah's rubric) and keep its chapter open.
+            element(paragraph, "milestone", unit=active_reference)
+            active_reference = active_reference_urn = None
         if segment.get("end_identity"):
             close_references()
             element(paragraph, "milestone", unit=segment["end_identity"])

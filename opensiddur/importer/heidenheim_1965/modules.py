@@ -94,8 +94,7 @@ from opensiddur.importer.util.validation import validate
 #:   range begins on after its milestone, without this volume's repeated page
 #:   context or joined chapters.
 #:
-#: A volume's `Stage` may add witness conventions of its own (day two's
-#: ``row_witness``).
+#: A volume's `Stage` may add witness conventions of its own.
 #: Unit-level module features that find their places in a unit's words, so that a
 #: unit with a canonical home (whose words are in the home) cannot use them.
 HOMELESS_FEATURES = (

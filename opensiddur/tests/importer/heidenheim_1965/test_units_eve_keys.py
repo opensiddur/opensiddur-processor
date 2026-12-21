@@ -201,6 +201,44 @@ class IdentityKeyTests(unittest.TestCase):
         self.assertIn("poem", units_)
 
 
+class CloseReferenceTests(unittest.TestCase):
+    def test_the_reference_ends_and_its_chapter_stays_open(self):
+        root = render(
+            {
+                "paragraph": 1,
+                "corresp": PRAYER + "/reading/psalms/7/1",
+                "reference_unit": "verse",
+                "source": "urn:x-opensiddur:text:bible:psalms/7/1",
+                "chapter_corresp": PRAYER + "/reading/psalms/7",
+                "close_reference": True,
+                "fragments": [fragment("אב")],
+            },
+            {
+                "paragraph": 2,
+                "instructions": [{"language": "he", "text": "שני."}],
+                "corresp": PRAYER + "/reading/psalms/7/2",
+                "reference_unit": "verse",
+                "source": "urn:x-opensiddur:text:bible:psalms/7/2",
+                "end_reference": True,
+                "fragments": [fragment("גד")],
+            },
+        )
+        first, second = root.findall(".//t:body//t:p", NS)
+        self.assertEqual(
+            [("verse", None)],
+            [
+                (m.get("unit"), m.get("corresp"))
+                for m in first.findall("t:milestone", NS)
+            ][-1:],
+        )
+        # One chapter, opened once: the rubric falls between the verses, inside it.
+        chapters = root.findall('.//t:milestone[@unit="chapter"]', NS)
+        self.assertEqual(
+            [PRAYER + "/reading/psalms/7", None], [m.get("corresp") for m in chapters]
+        )
+        self.assertEqual("note", local(second[0]))
+
+
 class NavigationKeyTests(unittest.TestCase):
     def test_a_printed_page_reference(self):
         p = paragraph(
