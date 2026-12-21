@@ -6,9 +6,12 @@ scans, its index's front matter and the first-day texts it prints in place.
 The book's ``assembly.json`` names each spine (one file per language), its URN,
 title and *sections*. A section is a service recipe named by its path:
 ``readings/services/<name>`` in ``readings.json``, or ``assembly/<name>`` (a
-section read back from a committed spine); it is either the spine's opening section, or is appended to the group (``into``,
+section read back from a committed spine; ``assembly/<name>/<key>`` where one file
+holds many spines' sections by key); it is either the spine's opening section, or is appended to the group (``into``,
 an ``xml:id``) that an earlier section made, optionally inside an unnamed
-``div`` (``wrap``).
+``div`` (``wrap``). A spine read back may also keep, per language, its ``front``
+matter and its ``standoff`` (after the text) or ``standoff_before_text`` elements
+as committed markup.
 
 A service recipe is a group: ``{"id", "steps": [...]}`` with optional ``corresp``,
 ``title`` (``[he, en]``, a printed heading set as ``head``), ``head`` (heading
@@ -417,7 +420,8 @@ def resolve(recipes, path, source=None):
     """The section at ``readings/key/key...`` of readings.json, or ``assembly/<name>``.
 
     ``assembly/<name>`` is a section read back from the committed spine, kept in
-    ``assembly/<name>.json`` beside the manifest.
+    ``assembly/<name>.json`` beside the manifest; ``assembly/<name>/<key>`` is the
+    section at `key` of that file (a file holding many spines' sections).
     """
     batch, *keys = path.split("/")
     if batch == "readings":
@@ -426,9 +430,13 @@ def resolve(recipes, path, source=None):
             value = value[key]
         return batch, value
     if batch == "assembly":
-        return batch, json.loads(
+        value = json.loads(
             (source / "assembly" / (keys[0] + ".json")).read_text(encoding="utf-8")
         )
+        # ``assembly/<file>/<key>``: one of the sections a file holds by key.
+        for key in keys[1:]:
+            value = value[key]
+        return batch, value
     raise ValueError(f"Unknown section recipe: {path}")
 
 
@@ -446,14 +454,24 @@ def spine_header(spec, lang, stage):
     transcription credit, ``sources`` the source pointers (``{lang}`` is the
     language's project), ``source_xml`` the whole source description where its
     records hold more than a pointer, and ``pages`` (per language) adds the printed
-    range.
+    range; ``title_attributes`` are set on the main title. Any but ``pages`` may be
+    given per language (``{lang: value}``).
     """
     project = spec.get("project", stage.projects[lang])
     root, body = stage.volume.document_factory(
         lang, project, spec["title"][lang], spec["urn"]
     )
-    header = spec.get("header", {})
+    header = {
+        # A value for every language, or one per language.
+        key: value.get(lang) if isinstance(value, dict) and key != "pages" else value
+        for key, value in spec.get("header", {}).items()
+    }
+    header = {key: value for key, value in header.items() if value is not None}
     desc = root.find(f"{{{TEI}}}teiHeader/{{{TEI}}}fileDesc")
+    for name, value in header.get("title_attributes", {}).items():
+        # Attributes of the main title, as committed (``xml:lang``, ``resp``).
+        title = desc.find(f"{{{TEI}}}titleStmt/{{{TEI}}}title")
+        title.set(XML + name[4:] if name.startswith("xml:") else name, value)
     if "edition" in header:
         desc.find(f".//{{{TEI}}}edition").text = header["edition"]
     if "transcription" in header:
@@ -497,6 +515,11 @@ def spine_document(
         root, body = index_root(spec, lang, source, stage)
     else:
         root, body = spine_header(spec, lang, stage)
+    if spec.get("front", {}).get(lang):
+        # Front matter before the body (an index's title pages), as committed.
+        holder = etree.fromstring(FRAGMENT.format(spec["front"][lang]))
+        for child in holder:
+            body.addprevious(child)
     if spec.get("outer", True) and not spec.get("index"):
         outer = element(body, "div", corresp=spec["urn"])
         outer.set(XML + "id", spec.get("id", spec["file"]))
@@ -527,6 +550,15 @@ def spine_document(
                 spine.group(parent, step)
             else:
                 spine.steps(parent, [step])
+    for standoff in spec.get("standoff", {}).get(lang, []):
+        # The spine's standoff notes and settings, after its text, as committed.
+        fragment(root, standoff)
+    text = root.find(f"{{{TEI}}}text")
+    for standoff in spec.get("standoff_before_text", {}).get(lang, []):
+        # ... or before it.
+        holder = etree.fromstring(FRAGMENT.format(standoff))
+        for child in holder:
+            text.addprevious(child)
     if stage.expanded and spec.get("project") == stage.expanded:
         # Its pages come from the texts it transcludes (util.expanded_pages).
         drop_page_breaks(root)

@@ -430,6 +430,61 @@ class ManifestTests(unittest.TestCase):
         heading = built[f"{PROJECTS['en']}/invented_heading.xml"]
         self.assertEqual(heading.findtext(".//t:body//t:head", namespaces=NS), "Head")
 
+    def test_a_spine_read_back_keeps_its_committed_markup(self):
+        (self.source / "assembly" / "many.json").write_text(
+            json.dumps(
+                {
+                    "first": {"he": [{"transclude": URN + "/first"}]},
+                    "read_back": {
+                        "he": [{"id": "kept", "steps": [{"transclude": URN + "/a"}]}]
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        manifest = {
+            "spines": [
+                {
+                    "file": "read_back",
+                    "urn": URN + "/read_back",
+                    "title": {"he": "Name"},
+                    "outer": False,
+                    "header": {
+                        "edition": {"he": "Its own edition."},
+                        "title_attributes": {"he": {"xml:lang": "en", "resp": "r"}},
+                    },
+                    "front": {"he": "<tei:front><tei:p>front</tei:p></tei:front>"},
+                    "standoff": {
+                        "he": ['<tei:standOff type="notes"><tei:note/></tei:standOff>']
+                    },
+                    "standoff_before_text": {"he": ['<tei:standOff type="settings"/>']},
+                    "sections": [{"recipe": "assembly/many/read_back"}],
+                }
+            ]
+        }
+        (self.source / "assembly.json").write_text(
+            json.dumps(manifest), encoding="utf-8"
+        )
+        root = self.built()[f"{PROJECTS['he']}/read_back.xml"]
+        self.assertEqual(
+            [local(child) for child in root],
+            ["teiHeader", "standOff", "text", "standOff"],
+        )
+        self.assertEqual(root[1].get("type"), "settings")
+        self.assertEqual(root[3].get("type"), "notes")
+        title = root.find(".//t:titleStmt/t:title", NS)
+        self.assertEqual(
+            (title.get("{%s}lang" % NS["xml"]), title.get("resp")), ("en", "r")
+        )
+        self.assertEqual(
+            root.findtext(".//t:edition", namespaces=NS), "Its own edition."
+        )
+        text = root.find("t:text", NS)
+        self.assertEqual([local(child) for child in text], ["front", "body"])
+        kept = text.find("t:body/t:div", NS)
+        self.assertEqual(kept.get("{%s}id" % NS["xml"]), "kept")
+        self.assertEqual(kept[0].get("target"), f"{URN}/a@{PROJECTS['he']}")
+
     def test_two_entries_may_not_write_one_file(self):
         manifest = json.loads(
             (self.source / "assembly.json").read_text(encoding="utf-8")

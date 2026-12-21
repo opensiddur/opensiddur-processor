@@ -1328,6 +1328,9 @@ def caller_declarations(
                 pinned = node.get("target", "").partition("@")[2]
                 if projects is not None and pinned and pinned not in projects:
                     continue
+                if not node.get("target", "").startswith("urn:"):
+                    # A pointer into a file (a flow of its blocks) names no host.
+                    continue
                 raw_target = node.get("target", "").partition("@")[0]
                 parsed_range = split_range(raw_target)
                 first = parsed_range[0] if parsed_range else raw_target
