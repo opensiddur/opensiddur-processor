@@ -1,22 +1,16 @@
 """Yom Kippur day's ``modules`` stage: the shared stage
 (:mod:`opensiddur.importer.heidenheim_1965.modules`) over this volume's readings.json.
 
-The units of readings.json were extracted from the files the ``build`` stage's
-recipe chain wrote (its builders and the amendments after them: factoring,
-captions, scripture alignment, text identities and reprint folding), and are now
-the volume's readings of those passages. They hold the modules of the whole
-volume (scans 5–703), except the service spines and the passages whose markup has
-no unit key yet (wordings that differ between printings, standoff notes and a
-few others). A passage printed more than once keeps each printing's page breaks
-(``printing_pages``), as reprint folding left them;
-``build`` writes the rest of the volume and leaves every file a unit names to
-this stage (:func:`module_files`).
+The units of readings.json were extracted once from the files the volume's
+former build (its section builders and the amendment passes after them) had
+written, and are now the volume's readings of its passages: every module of the
+volume (scans 5–703). A passage printed more than once keeps each printing's page
+breaks (``printing_pages``). The service spines, the index and the passages read
+back as they were encoded are the ``assembly`` stage's (:mod:`.assembly`).
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ.
 """
-
-import json
 
 from opensiddur.importer.heidenheim_1965 import modules as shared
 from opensiddur.importer.heidenheim_1965.modules import Stage
@@ -40,24 +34,11 @@ def volume():
     )
 
 
-def module_files(source):
-    """``(project, file name)`` of every module a unit of readings.json writes,
-    which the ``build`` stage leaves to this stage."""
-    path = source / "readings.json"
-    if not path.is_file():
-        return set()
-    readings = json.loads(path.read_text(encoding="utf-8"))
-    return {
-        (PROJECTS[lang], unit["stem"] + ".xml")
-        for unit in readings["units"]
-        for lang in unit.get("languages", {})
-        if unit["languages"][lang]
-    }
-
-
 def stage():
     """Yom Kippur day's ``modules`` stage."""
-    return Stage(book=BOOK, volume=volume())
+    from .index import index_document
+
+    return Stage(book=BOOK, volume=volume(), index_document=index_document)
 
 
 def documents(source, project_directory):

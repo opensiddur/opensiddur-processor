@@ -19,6 +19,28 @@ Credit Heidenheim (arranger), Marmorstein (translator), and Varady (digital
 imaging/document preparation) separately from digitization. The source record
 supplies a CC0 dedication; do not import its first-volume preface as source text.
 
+## Regenerating the volume
+
+The section builders, the amendment passes after them (factoring, captions,
+scripture alignment, text identities, reprint folding) and the guarded `build`
+replay are retired (#416). The sections below describe how the committed files
+were first made; their recipes and receipts in `sources/marmorstein_yom_kippur_day/`
+stay as evidence. Two shared stages now write the volume:
+
+```bash
+uv run python -m opensiddur.importer.marmorstein_yom_kippur_day.modules --overwrite   # readings.json units
+uv run python -m opensiddur.importer.marmorstein_yom_kippur_day.assembly --overwrite  # spines, index, settings
+```
+
+- `modules` writes every module from the units of `readings.json`, extracted once
+  from the committed files.
+- `assembly` writes the service spines, the passages read back as they were
+  encoded, the two indexes (front matter from `front_resolved.json` by `index.py`)
+  and the three settings files, from `assembly.json` and the sections read back
+  once from the committed files into `assembly/<service>.json`.
+
+Each takes `--check` to compare its output with the committed files.
+
 ## Batch checklist
 
 Current authoritative state: `sources/marmorstein_yom_kippur_day/progress.json`

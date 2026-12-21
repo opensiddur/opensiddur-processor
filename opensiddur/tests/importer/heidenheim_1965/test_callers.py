@@ -67,6 +67,12 @@ class CallerDeclarationTests(unittest.TestCase):
         caller_declarations([(self.path, root)], readings(), VOLUME)
         self.assertEqual(declared(root), [{FIRST: "true", SECOND: "false"}])
 
+    def test_a_pointer_into_a_file_names_no_host(self):
+        # A flow of a file's blocks: its hyphenated path is not a range.
+        root = caller(f"/{PROJECT}/invented#printed_block_1")
+        caller_declarations([(self.path, root)], readings(), VOLUME)
+        self.assertEqual(declared(root), [])
+
     def test_report_only_leaves_the_document_and_names_the_caller(self):
         root = caller(f"{URN}/b@{PROJECT}")
         before = etree.tostring(root)
