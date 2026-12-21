@@ -1,11 +1,10 @@
 """Yom Kippur eve's ``modules`` stage: the shared stage
 (:mod:`opensiddur.importer.heidenheim_1965.modules`) over this volume's readings.json.
 
-It builds the modules of the batches ported to the unit format (so far the
-preparation rites of scans 5–9, Minchah, scans 10–31, and Kol Nidrei with the
-evening blessings through Half Kaddish, scans 32–43). The ``assembly``
-stage writes the ported sections' services; the ``build`` stage writes the
-index and the other batches' services and modules. No unit may overwrite them.
+It builds every module of the volume's services from its units: the preparation
+rites (scans 5–9), Minchah (scans 10–31) and the evening service with its closing
+hymns and appendices (scans 32–216). The ``assembly`` stage writes the services'
+spines; the ``build`` stage writes the index. No unit may overwrite them.
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ.

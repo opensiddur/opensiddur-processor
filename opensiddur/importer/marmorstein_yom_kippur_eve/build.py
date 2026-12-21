@@ -1,8 +1,8 @@
-"""Build the documentary witnesses from the resolved image readings.
+"""Build the volume's index (title pages and front matter) from the resolved image
+readings, with its transclusions of the services.
 
-The modules of readings.json (the preparation rites of scans 5–9) are the
-``modules`` stage's; this stage writes the index, the services and the modules
-of the other batches.
+The services' modules are the ``modules`` stage's (readings.json units) and their
+spines the ``assembly`` stage's (assembly.json).
 """
 
 import argparse
@@ -27,25 +27,12 @@ from opensiddur.importer.scan.authoring import (
 from opensiddur.importer.util.validation import validate
 
 from . import BOOK, IDENTIFIER, PROJECTS, ROOT_URN, SOURCE_RECORD
-from .arvit_amidah import amidah_documents
-from .arvit_amidah import resolved_data as amidah_data
-from .closing import closing_documents
-from .closing import resolved_data as closing_data
-from .confession import confession_documents
-from .confession import resolved_data as confession_data
-from .crown import crown_documents
-from .crown import resolved_data as crown_data
-from .evening import BATCH_EVENING, evening_documents
-from .minchah import BATCH_MINCHAH, minchah_transclusions
+from .minchah import BATCH_MINCHAH, T, _cross_reference, minchah_transclusions
 from .preparation import BATCH, preparation_transclusions
-from .selichot_following import resolved_data as following_data
-from .selichot_following import selichot_following_documents
-from .selichot_opening import resolved_data as selichot_data
-from .selichot_opening import selichot_documents
-from .selichot_poems import resolved_data as selichot_poems_data
-from .selichot_poems import selichot_poem_documents
-from .supplications import resolved_data as supplications_data
-from .supplications import supplication_documents
+
+#: The evening service, whose first batch decides whether the index transcludes it.
+BATCH_EVENING = "batches/kol_nidrei_s32_s43"
+MAARIV = "siddur:yom_kippur/eve/arvit"
 
 
 def source_lines(parent, lines, indices):
@@ -225,53 +212,12 @@ def documents(source, project_directory):
                 "sources/marmorstein_yom_kippur_eve/batches/."
             )
             minchah_transclusions(root, lang)
-    evening = source / BATCH_EVENING / "resolved.json"
-    if evening.is_file():
-        data = json.loads(evening.read_text(encoding="utf-8"))
-        amidah = amidah_data(source)
-        supplications = supplications_data(source)
-        selichot = selichot_data(source)
-        poems = selichot_poems_data(source)
-        following = following_data(source)
-        confession = confession_data(source)
-        closing = closing_data(source)
-        crown = crown_data(source)
+    if (source / BATCH_EVENING / "resolved.json").is_file():
+        # The service's spine (maariv.xml) is built by the assembly stage from
+        # readings.json; the index only transcludes it.
         for lang, root in indexes.items():
-            docs = evening_documents(root, lang, data)
-            if amidah is not None:
-                docs.update(amidah_documents(root, lang, amidah, docs["maariv.xml"]))
-            if supplications is not None:
-                docs.update(
-                    supplication_documents(
-                        root, lang, supplications, docs["maariv.xml"]
-                    )
-                )
-            if selichot is not None:
-                docs.update(
-                    selichot_documents(root, lang, selichot, docs["maariv.xml"])
-                )
-            if poems is not None:
-                docs.update(
-                    selichot_poem_documents(root, lang, poems, docs["maariv.xml"])
-                )
-            if following is not None:
-                docs.update(
-                    selichot_following_documents(
-                        root, lang, following, docs["maariv.xml"]
-                    )
-                )
-            if confession is not None:
-                docs.update(
-                    confession_documents(root, lang, confession, docs["maariv.xml"])
-                )
-            if closing is not None:
-                docs.update(closing_documents(root, lang, closing, docs["maariv.xml"]))
-            if crown is not None:
-                docs.update(crown_documents(root, lang, crown, docs["maariv.xml"]))
-            targets.extend(
-                (project_directory / PROJECTS[lang] / name, doc)
-                for name, doc in docs.items()
-            )
+            body = root.find(T + "text/" + T + "body/" + T + "div")
+            _cross_reference(body, MAARIV, lang)
     return text_names(normalize_document_names(targets))
 
 

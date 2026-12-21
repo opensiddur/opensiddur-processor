@@ -51,12 +51,14 @@ from opensiddur.importer.heidenheim_1965.units import (
     ROLE_LABELS,
     SPEAKER_ROLES,
     in_place_unit,
+    note_parts,
     place_printing_breaks,
     placed_content,
     printed_wording,
     printing_pages,
     printing_turns,
     unit_document,
+    words,
 )
 from opensiddur.importer.heidenheim_1965.volume import Volume
 from opensiddur.importer.scan import roundtrip
@@ -1167,6 +1169,41 @@ def witness_providers(built, readings, project_directory, projects):
         )
 
 
+def anchored_notes(documents, notes):
+    """Notes (readings.json ``notes`` with ``existing_anchor``) called at an anchor
+    the unit already places (a segment's ``anchor`` or ``end_anchor``), whose words
+    are plain ``text`` or ``parts`` (`note_parts`)."""
+    for note in notes:
+        if not note.get("existing_anchor"):
+            continue
+        root = documents.get(note["file"])
+        if root is None:
+            raise ValueError(f"Note {note['id']}: no module {note['file']}")
+        anchors = [
+            a
+            for a in root.iter(f"{{{TEI}}}anchor")
+            if a.get(XML + "id") == note["anchor"]
+        ]
+        if len(anchors) != 1:
+            raise ValueError(f"Note {note['id']}: no anchor {note['anchor']}")
+        standoff = root.find(f'{{{TEI}}}standOff[@type="notes"]')
+        if standoff is None:
+            standoff = etree.Element(f"{{{TEI}}}standOff", type="notes")
+            root.insert(list(root).index(root.find(f"{{{TEI}}}text")), standoff)
+        language = note.get("language", "en")
+        target = etree.SubElement(
+            standoff,
+            f"{{{TEI}}}note",
+            type=note.get("type", "editorial"),
+            target="#" + note["anchor"],
+        )
+        target.set(XML + "lang", language)
+        if note.get("parts"):
+            note_parts(target, note["parts"], language)
+        else:
+            words(target, note["text"], language)
+
+
 def load_readings(source):
     """The volume's readings.json: its units, corrections and module conventions."""
     return json.loads((source / "readings.json").read_text(encoding="utf-8"))
@@ -1320,9 +1357,12 @@ def documents(source, project_directory, stage):
     )
     # Notes on a printed place (a footnote at its callout): readings.json "notes",
     # each as `apply_editorial_notes` takes it.
+    documents_ = {key: root for key, (_, root) in built.items()}
     apply_editorial_notes(
-        {key: root for key, (_, root) in built.items()}, readings.get("notes", [])
+        documents_,
+        [n for n in readings.get("notes", []) if not n.get("existing_anchor")],
     )
+    anchored_notes(documents_, readings.get("notes", []))
     translation_scopes(built, readings, project_directory, stage)
     witness_providers(built, readings, project_directory, stage.projects)
     generated = list(built.values())
