@@ -4,9 +4,11 @@
 The units of readings.json were extracted from the files the ``build`` stage's
 recipe chain wrote (its builders and the amendments after them: factoring,
 captions, scripture alignment, text identities and reprint folding), and are now
-the volume's readings of those passages. They hold the modules of scans 5–485
-(the morning service, the Torah reading, Musaf and its selichot) so far, except
-the service spines and a few passages whose markup has no unit key yet;
+the volume's readings of those passages. They hold the modules of the whole
+volume (scans 5–703), except the service spines and the passages whose markup has
+no unit key yet (wordings that differ between printings, standoff notes and a
+few others). A passage printed more than once keeps each printing's page breaks
+(``printing_pages``), as reprint folding left them;
 ``build`` writes the rest of the volume and leaves every file a unit names to
 this stage (:func:`module_files`).
 

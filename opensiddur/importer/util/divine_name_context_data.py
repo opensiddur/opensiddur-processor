@@ -22,6 +22,10 @@ EDITION_CONTEXT_NAMES = {
         ("he", "", "אֱלֹהִים", "אֲדֹנָי חֵילִי. אֱזוֹן", None, False, False, False, False),
         ("he", "עַד עָפָר.", "יָהּ", "הֲקִימֵנוּ וְנַעֲרֵנוּ", None, False, False, False, False),
         ("he", "יְיָ", "אֱלֹהַי", "מְאוֹד אֲעַלָּךְ", None, False, False, False, False),
+        # The Minchah repetition's piyyutim.
+        ("he", "", "אֱלֹהִים", "אַל דֳּמִי לְדָמִי", None, False, False, False, False),
+        ("he", "הָ", "אֵל", "זְכוֹר וְאַל תִּשְׁכַּח", None, False, False, True, False),
+        ("he", "", "שַׁדַּי", "לֹא מְצָאנוּךָ", None, False, False, False, False),
         # Reviewed Neilah direct invocations, including whole epithet acronyms.
         # Exact points and petition context keep bare offices out of this rule.
         ("he", "", "אָבִֽינוּ מַלְכֵּֽנוּ", "בַּטֵּל מַחְשְׁבוֹת", None, True, False, False, False),
