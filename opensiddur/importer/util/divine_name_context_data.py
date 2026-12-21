@@ -26,6 +26,11 @@ EDITION_CONTEXT_NAMES = {
         ("he", "", "אֱלֹהִים", "אַל דֳּמִי לְדָמִי", None, False, False, False, False),
         ("he", "הָ", "אֵל", "זְכוֹר וְאַל תִּשְׁכַּח", None, False, False, True, False),
         ("he", "", "שַׁדַּי", "לֹא מְצָאנוּךָ", None, False, False, False, False),
+        # Shacharit's Ahallelkha and Musaf's Anna ezon.
+        ("he", "", "יָהּ", "לְיִשְׂרָאֵל. מְקַבֵּץ", None, False, False, False, False),
+        ("he", "נַחֲלָתֵֽנוּ.", "יְיָ", "אֱלֽוֹהַּ תּוֹחַלְתֵּֽנוּ", None, False, False, False, False),
+        # Musaf's Haochez beyad middat mishpat.
+        ("he", "שֶׁהוּא", "אֵל", "אֱמוּנָה", None, False, False, False, False),
         # Reviewed Neilah direct invocations, including whole epithet acronyms.
         # Exact points and petition context keep bare offices out of this rule.
         ("he", "", "אָבִֽינוּ מַלְכֵּֽנוּ", "בַּטֵּל מַחְשְׁבוֹת", None, True, False, False, False),
