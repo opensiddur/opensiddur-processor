@@ -795,9 +795,17 @@ def module_document(
                 if segment.get("notes_before_reference")
             ),
         )
+    printings = any(
+        fragment.get("printing_pages")
+        for segment in unit["languages"][lang]
+        for fragment in segment["fragments"]
+    )
     if excerpt:
         excerpt_presentation(root, stage)
-    else:
+    elif not printings:
+        # A text printed more than once carries its printings' own page breaks
+        # (`printing_pages`), page indicators included: a repeated page would
+        # name one printing's page for all of them.
         page_context_breaks(
             root,
             frozenset(

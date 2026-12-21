@@ -1094,7 +1094,22 @@ def unit_document(unit, lang, volume):
                 element(paragraph, "milestone", unit=segment["end_identity_before"])
             marker = index == 0 and segment.get("page_marker", False)
             pending_marker = None
-            if marker or fragment["scan"] != current_page:
+            if fragment.get("printing_pages"):
+                # Opt-in: a text printed more than once carries every printing's
+                # page breaks before the same words, each naming its printing (the
+                # edition, then the place that prints it), in place of its own.
+                if marker:
+                    raise ValueError("A page marker cannot restate printing pages")
+                for page in fragment["printing_pages"]:
+                    mark = source_page_break(
+                        source_span if source_span is not None else paragraph,
+                        page,
+                        identifier,
+                        context=page.get("context", False),
+                    )
+                    mark.set("ed", "1965 " + page["printing"])
+                current_page = fragment["scan"]
+            elif marker or fragment["scan"] != current_page:
                 if marker:
                     # Whether or not its page begins here (a context break if not).
                     pending_marker = fragment
