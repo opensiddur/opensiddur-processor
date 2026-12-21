@@ -10,6 +10,10 @@ New contexts require semantic review; bare offices never imply God automatically
 # not become decisions for other translations or Scripture witnesses.
 EDITION_CONTEXT_NAMES = {
     "prayerbook_for_the_day_of_atonement-heidenheim-1965-he": (
+        # Reviewed acrostic Names (the letter is its own span, so the shared
+        # vocabulary does not see the word): Psalm 129:1 invocation, selichah 13.
+        ("he", "יְיָ", "אֱלֹהַי", "רַבַּת צְרָרוּנִי מִנְּעוּרַי", None, False, False, False, False),
+        ("he", "", "שַׁדַּי", "הַנִּקְרָא רַב חֶסֶד", None, False, False, False, False),
         # Reviewed Neilah direct invocations, including whole epithet acronyms.
         # Exact points and petition context keep bare offices out of this rule.
         ("he", "", "אָבִֽינוּ מַלְכֵּֽנוּ", "בַּטֵּל מַחְשְׁבוֹת", None, True, False, False, False),

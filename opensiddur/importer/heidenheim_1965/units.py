@@ -1024,10 +1024,10 @@ def unit_document(unit, lang, volume):
         )
         if segment.get("continuous_source"):
             # Opt-in: one source span across the segment's fragments (and the page
-            # breaks between them), whether or not it is a quotation.
+            # breaks between them), whether or not it is a quotation, also in a
+            # poem's line.
             if (
                 not segment.get("source")
-                or poetry
                 or len(fragments) < 2
                 or any(f.get("line") or f.get("instructions") for f in fragments)
             ):
@@ -1226,7 +1226,9 @@ def unit_document(unit, lang, volume):
                         # The occurrence marker is a verse even when its bounded
                         # source names a half-verse or named verse-part.
                         attributes = {"n": parts[2]}
-                    elif current_chapter:
+                    elif current_chapter and not segment.get("within_chapter"):
+                        # Opt-in (within_chapter): a verse with an identity of its
+                        # own (a prayer's quotation) that stays in the open chapter.
                         close_references()
                 if active_reference and active_reference != reference_unit:
                     element(paragraph, "milestone", unit=active_reference)
@@ -1262,7 +1264,7 @@ def unit_document(unit, lang, volume):
                 speaker = segment["speaker"]
                 if "label" in speaker or "role" in speaker:
                     role = speaker["role"]
-                    if role not in SPEAKER_ROLES:
+                    if role.split("/")[0] not in SPEAKER_ROLES:
                         raise ValueError(f"Unknown speaker role: {role}")
                 else:
                     expansion = speaker["expan"]
@@ -1317,7 +1319,13 @@ def unit_document(unit, lang, volume):
                 continue
             source_reference = segment.get("source_reference")
             if source_reference and index == 0:
-                if active_reference == "prayer-part" and active_reference_urn:
+                if (
+                    active_reference == "prayer-part"
+                    and active_reference_urn
+                    # Opt-in: quotation contexts named before this rule (Yom
+                    # Kippur day), kept as they were reviewed.
+                    and not unit.get("shallow_quote_contexts")
+                ):
                     enclosing_depth = active_reference_urn.rsplit(":", 1)[-1].count("/")
                     for key in ("chapter_corresp", "source_reference_corresp"):
                         context = segment.get(key)
@@ -1341,13 +1349,14 @@ def unit_document(unit, lang, volume):
                 if segment.get("chapter_corresp"):
                     chapter_attributes["corresp"] = segment["chapter_corresp"]
                 element(quoted_parent, "milestone", **chapter_attributes)
-                element(
-                    quoted_parent,
-                    "milestone",
-                    unit="verse",
-                    n=verse,
-                    corresp=segment.get("source_reference_corresp", source_reference),
-                )
+                verse_attributes = {"unit": "verse", "n": verse}
+                if not segment.get("anonymous_reference"):
+                    # Opt-in (anonymous_reference): a quotation whose verse has no
+                    # identity of its own in this edition.
+                    verse_attributes["corresp"] = segment.get(
+                        "source_reference_corresp", source_reference
+                    )
+                element(quoted_parent, "milestone", **verse_attributes)
                 if part := segment.get("source_reference_part"):
                     if part["unit"] not in ("half-verse", "verse-part") or (
                         part["unit"] == "half-verse" and part["n"] not in ("a", "b")
@@ -1399,6 +1408,10 @@ def unit_document(unit, lang, volume):
                 content = element(content, "seg", type=fragment["text_type"])
                 if fragment.get("text_subtype"):
                     content.set("subtype", fragment["text_subtype"])
+            if fragment.get("phrase_corresp"):
+                # Opt-in: words aligned with another edition's phrase (a metsudah:
+                # phrase identity), one span.
+                content = element(content, "seg", corresp=fragment["phrase_corresp"])
             if fragment.get("rend"):
                 # Opt-in: the words' printed face (italic).
                 content = element(content, "hi", rend=fragment["rend"])
