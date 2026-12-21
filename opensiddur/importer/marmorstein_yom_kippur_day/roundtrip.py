@@ -126,6 +126,15 @@ def check_pipeline(args, *, label):
             _owned.reset(token)
         if not owned:
             raise ValueError("Daytime replay produced no owned documents")
+        # Files the modules stage writes are its to check.
+        from .modules import module_files
+
+        modules = {
+            Path(project) / name
+            for project, name in module_files(args.source_root / BOOK)
+        }
+        owned -= modules
+        copied_xml -= modules
         documents = [
             (
                 args.project_directory / path,

@@ -316,16 +316,23 @@ def main(argv=None):
         # after the rich recipe and following-witness checks.
         # Promote only
         # after all stages succeed; preserve unrelated files in the destination.
+        # The modules stage writes the files its readings.json units name; the
+        # recipe chain still builds them (later amendments read them) but leaves
+        # the project's copies alone.
+        from .modules import module_files
+
+        modules = module_files(source)
         candidates = [
             candidate
             for project in OWNED_PROJECTS
             for candidate in (staged.project_directory / project).glob("*.xml")
+            if (project, candidate.name) not in modules
         ]
         surviving = {
             (candidate.parent.name, candidate.name) for candidate in candidates
         }
         deletions = []
-        for key in originals.keys() - surviving:
+        for key in originals.keys() - surviving - modules:
             if key[1] == "index.xml":
                 raise ValueError("Cannot remove a project index during staged build")
             target = args.project_directory / key[0] / key[1]
