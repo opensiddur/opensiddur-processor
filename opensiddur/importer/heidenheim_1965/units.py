@@ -689,7 +689,14 @@ def unit_document(unit, lang, volume):
             paragraph = (
                 note if citation.get("without_paragraph") else element(note, "p")
             )
-            if citation.get("reference"):
+            if citation.get("references"):
+                # Opt-in: several references, with the words printed between them.
+                for piece in citation["references"]:
+                    if piece.get("target"):
+                        element(paragraph, "ref", piece["text"], target=piece["target"])
+                    else:
+                        append_words(paragraph, piece["text"])
+            elif citation.get("reference"):
                 element(paragraph, "ref", citation_text, target=citation["reference"])
             elif citation.get("text_type"):
                 element(paragraph, "seg", citation_text, type=citation["text_type"])
@@ -723,6 +730,7 @@ def unit_document(unit, lang, volume):
     active_container_unit = None
     line_group = None
     default_poetry = unit.get("poetry", {}).get(lang, False)
+    bare_lines = unit.get("lines_in_division", {}).get(lang, False)
     poetry = default_poetry
 
     def close_references():
@@ -890,7 +898,8 @@ def unit_document(unit, lang, volume):
         poetry = segment_poetry
         if paragraph is None or identity != current_paragraph:
             if poetry and line_group is None:
-                line_group = element(div, "lg")
+                # Opt-in (lines_in_division): lines set in the division itself.
+                line_group = div if bare_lines else element(div, "lg")
                 if segment.get("line_group_corresp"):
                     # Opt-in: the line group is a text of its own (the poem).
                     line_group.set("corresp", segment["line_group_corresp"])
@@ -1172,7 +1181,13 @@ def unit_document(unit, lang, volume):
                         # milestones (moved there below).
                         deferred_pages.append(mark)
                 current_page = fragment["scan"]
-            elif marker or fragment["scan"] != current_page:
+            elif (
+                marker
+                or fragment["scan"] != current_page
+                or fragment.get("repeat_page")
+            ):
+                # Opt-in (repeat_page): a page break that restates the current
+                # page (a song's line, its verse milestone before the break).
                 if marker:
                     # Whether or not its page begins here (a context break if not).
                     pending_marker = fragment
@@ -1187,6 +1202,9 @@ def unit_document(unit, lang, volume):
                     )
                     if index and fragments[index - 1].get("join_next"):
                         mark.set("break", "no")
+                    if index == 0 and fragment.get("repeat_page"):
+                        # After the segment's reference milestones.
+                        deferred_pages.append(mark)
                 current_page = fragment["scan"]
             if index == 0 and segment.get("edition_label"):
                 close_references()
@@ -1207,12 +1225,24 @@ def unit_document(unit, lang, volume):
                     if active_reference:
                         element(paragraph, "milestone", unit=active_reference)
                         active_reference = active_reference_urn = None
+                segment_rubrics = []
                 for instruction in segment.get("instructions", []):
                     note = element(
                         paragraph, "note", type=instruction.get("type", "instruction")
                     )
                     note.set(XML + "lang", instruction.get("language", lang))
-                    rubric_words(note, instruction, instruction.get("language", lang))
+                    if instruction.get("reference"):
+                        # Opt-in: the whole rubric is a reference to the text it
+                        # cues ("ועל כלם וכו׳").
+                        cue = element(note, "ref", target=instruction["reference"])
+                        rubric_words(
+                            cue, instruction, instruction.get("language", lang)
+                        )
+                    else:
+                        rubric_words(
+                            note, instruction, instruction.get("language", lang)
+                        )
+                    segment_rubrics.append(note)
                 if navigation := segment.get("navigation"):
                     # Opt-in: a printed reference to another place's page ("page
                     # 51"), filled in by the output.
@@ -1305,6 +1335,9 @@ def unit_document(unit, lang, volume):
                             # Opt-in: the excerpt's own context (a run of verses
                             # quoted in a prayer).
                             attributes["corresp"] = segment["chapter_context"]
+                            if segment.get("chapter_context_source"):
+                                # Opt-in: the quoted chapter, on the context chapter.
+                                attributes["source"] = segment["chapter_context_source"]
                         element(paragraph, "milestone", **attributes)
                         current_chapter = chapter
                     if segment.get("verse_context") and len(parts) == 4:
@@ -1362,6 +1395,12 @@ def unit_document(unit, lang, volume):
                 )
                 active_reference = reference_unit
                 active_reference_urn = urn
+                if segment.get("instructions_in_reference"):
+                    # Opt-in: the segment's rubrics inside its reference (a
+                    # navigation cue that is all the reference holds).
+                    for note in segment_rubrics:
+                        reference_marker.addnext(note)
+                        reference_marker = note
             if index == 0 and deferred_pages:
                 # The printings' pages inside the row and part they print, so that
                 # a transclusion of either has them.
@@ -1511,7 +1550,10 @@ def unit_document(unit, lang, volume):
                 if segment.get("verse_source"):
                     # Opt-in: the quoted verse, on an occurrence verse of its own.
                     verse_attributes["source"] = source_reference
-                element(quoted_parent, "milestone", **verse_attributes)
+                if not segment.get("part_without_verse"):
+                    # Opt-out (part_without_verse): a quoted part of a verse whose
+                    # chapter has no verse milestone around it.
+                    element(quoted_parent, "milestone", **verse_attributes)
                 if part := segment.get("source_reference_part"):
                     if part["unit"] not in ("half-verse", "verse-part") or (
                         part["unit"] == "half-verse" and part["n"] not in ("a", "b")
@@ -1542,6 +1584,43 @@ def unit_document(unit, lang, volume):
                     # Opt-in: the printed call sign of the note on the anchor.
                     anchor.set("n", segment["anchor_n"])
             content = paragraph if quotation_scope is None else quotation_scope
+            if segment.get("source") and continuous_source and source_span is not None:
+                side_parent = source_span
+            else:
+                side_parent = content
+            if fragment.get("anchor"):
+                # Opt-in: a note called inside the segment's words (inside a verse,
+                # which a new segment would end), with its printed call sign.
+                anchor = element(side_parent, "anchor")
+                anchor.set(XML + "id", fragment["anchor"]["id"])
+                if fragment["anchor"].get("n"):
+                    anchor.set("n", fragment["anchor"]["n"])
+            if fragment.get("condition"):
+                # Opt-in: words said only under a condition, inside the segment's
+                # source span (a quotation a condition cannot begin before).
+                gate = fragment["condition"]
+                operator = gate.get("operator", "all")
+                if operator not in ("all", "any", "none"):
+                    raise ValueError(f"Unknown condition operator: {operator}")
+                fragment_condition_id = (
+                    f"{unit['stem']}_{lang}_fragment_{segment_index}_{index}"
+                )
+                feature_structures(
+                    element(
+                        conditional(
+                            side_parent,
+                            fragment_condition_id,
+                            **({"type": "marked"} if gate.get("marked") else {}),
+                        ),
+                        "j:" + operator,
+                    ),
+                    gate["conditions"],
+                )
+            for side in fragment.get("milestones", []):
+                # Opt-in: a part of another unit begins here: one that overlaps the
+                # segment's reference (a verse part across a half-verse boundary),
+                # or a part of the quoted verse.
+                element(side_parent, "milestone", **side)
             if segment.get("source"):
                 attributes = {"source": segment["source"]}
                 if segment.get("source_type"):
@@ -1641,6 +1720,46 @@ def unit_document(unit, lang, volume):
                                         mark.set(
                                             "ed", "1965 " + part["page"]["printing"]
                                         )
+                                if part.get("quotation"):
+                                    # Opt-in: a quotation in the printing's
+                                    # wording, its chapter and verse inside it.
+                                    quoted = part["quotation"]
+                                    span = element(
+                                        target,
+                                        "seg",
+                                        source=quoted["source"],
+                                        **(
+                                            {"type": quoted["type"]}
+                                            if quoted.get("type")
+                                            else {}
+                                        ),
+                                    )
+                                    element(
+                                        span,
+                                        "milestone",
+                                        unit="chapter",
+                                        corresp=quoted["chapter_corresp"],
+                                    )
+                                    element(
+                                        span,
+                                        "milestone",
+                                        unit="verse",
+                                        corresp=quoted["verse_corresp"],
+                                    )
+                                    for quoted_part in part["parts"]:
+                                        if quoted_part.get("divine_name"):
+                                            words(
+                                                element(span, "j:divineName"),
+                                                quoted_part["text"],
+                                                text_language,
+                                            )
+                                        else:
+                                            words(
+                                                span, quoted_part["text"], text_language
+                                            )
+                                    element(span, "milestone", unit="verse")
+                                    element(span, "milestone", unit="chapter")
+                                    continue
                                 if part.get("divine_name"):
                                     # Opt-in: a Name in the printing's wording.
                                     words(
@@ -1798,11 +1917,20 @@ def unit_document(unit, lang, volume):
                 )
             else:
                 words(content, fragment["text"], text_language)
+            if fragment.get("condition"):
+                if not fragment.get("end_condition"):
+                    raise ValueError("A fragment's condition ends with its words")
+                element(
+                    side_parent, "j:endConditional", target="#" + fragment_condition_id
+                )
             if source_reference and index == len(segment["fragments"]) - 1:
                 closing = paragraph if quotation_scope is None else quotation_scope
+                for side in segment.get("end_milestones", []):
+                    element(closing, "milestone", unit=side)
                 if part := segment.get("source_reference_part"):
                     element(closing, "milestone", unit=part["unit"])
-                element(closing, "milestone", unit="verse")
+                if not segment.get("part_without_verse"):
+                    element(closing, "milestone", unit="verse")
                 element(closing, "milestone", unit="chapter")
             next_fragment = None
             if unit.get("join_source_fragments"):
@@ -1841,6 +1969,12 @@ def unit_document(unit, lang, volume):
                 anchor.set(XML + "id", called["id"])
                 if called.get("n"):
                     anchor.set("n", called["n"])
+        for side in (
+            [] if segment.get("source_reference") else segment.get("end_milestones", [])
+        ):
+            # Opt-in: the end of a part that overlaps the reference (a fragment's
+            # "milestones"), before the reference's own end.
+            element(paragraph, "milestone", unit=side)
         if segment.get("end_reference"):
             close_references()
         if segment.get("close_reference") and active_reference:
