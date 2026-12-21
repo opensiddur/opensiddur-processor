@@ -535,30 +535,38 @@ def unit_document(unit, lang, volume):
         )
     if unit.get("publication_context"):
         body = element(body, "div", corresp=unit["publication_context"])
+    elif unit.get("bare_wrapper", {}).get(lang):
+        # Opt-in: the text's division inside a division of no identity of its own.
+        body = element(body, "div")
     biblical_root = ":bible:" in unit["urn"]
     reuse = unit.get("reuse", {}).get(lang)
+    map_root = unit.get("map_root", not biblical_root)
+    if isinstance(map_root, dict):
+        # Opt-in: a language whose text names itself elsewhere (its line group).
+        map_root = map_root.get(lang, not biblical_root)
     div = element(
         body,
         "div",
-        **(
-            {"corresp": unit["urn"]}
-            if not reuse and unit.get("map_root", not biblical_root)
-            else {}
-        ),
+        **({"corresp": unit["urn"]} if not reuse and map_root else {}),
     )
     if unit.get("source"):
         # Opt-in: the text the module is a version of.
         div.set("source", unit["source"])
     opening = unit["languages"][lang][0]["fragments"][0]
     last = unit["languages"][lang][-1]["fragments"][-1]
-    if opening.get("printed_page") is not None and last.get("printed_page") is not None:
+    page_range = (opening.get("printed_page"), last.get("printed_page"))
+    if unit.get("page_range", {}).get(lang):
+        # Opt-in: the pages of the text's own printing, where its words are set
+        # with other printings' (a choice of their wordings).
+        page_range = tuple(unit["page_range"][lang])
+    if page_range[0] is not None and page_range[1] is not None:
         element(
             root.find(f".//{{{TEI}}}sourceDesc/{{{TEI}}}bibl"),
             "biblScope",
             unit="pages",
-            **{"from": opening["printed_page"], "to": last["printed_page"]},
+            **{"from": page_range[0], "to": page_range[1]},
         )
-    pages = {(opening.get("printed_page"), last.get("printed_page"))}
+    pages = {page_range}
     for printing in unit.get("source_printings", {}).get(lang, []):
         pair = (printing["printed_page"], printing["printed_page"])
         if pair not in pages:
@@ -595,14 +603,18 @@ def unit_document(unit, lang, volume):
     conditions = unit.get("conditions", []) + unit.get("language_conditions", {}).get(
         lang, []
     )
-    if unit.get("marked") and not conditions:
+    marked = unit.get("marked")
+    if isinstance(marked, dict):
+        # Opt-in: marked in some languages only.
+        marked = marked.get(lang, False)
+    if marked and not conditions:
         raise ValueError("Marked source unit requires a condition")
     if conditions:
         scope = conditional(
             div,
             unit["stem"] + "_condition",
             [{"operator": "all", "conditions": conditions}],
-            **({"type": "marked"} if unit.get("marked") else {}),
+            **({"type": "marked"} if marked else {}),
         )
     current_page = None
     if unit.get("opening_page", {}).get(lang):
@@ -655,6 +667,9 @@ def unit_document(unit, lang, volume):
                 note.set(XML + "lang", citation["language"])
             if citation.get("resp"):
                 note.set("resp", citation["resp"])
+            if citation.get("n"):
+                # Opt-in: the note's printed call sign.
+                note.set("n", citation["n"])
             if citation.get("facs"):
                 # Opt-in: the scan the citation is printed on.
                 note.set(
@@ -670,7 +685,10 @@ def unit_document(unit, lang, volume):
             citation_text = citation["text"].strip()
             if citation_text.startswith("(") and citation_text.endswith(")"):
                 citation_text = citation_text[1:-1].strip()
-            paragraph = element(note, "p")
+            # Opt-in (without_paragraph): the note's words directly in the note.
+            paragraph = (
+                note if citation.get("without_paragraph") else element(note, "p")
+            )
             if citation.get("reference"):
                 element(paragraph, "ref", citation_text, target=citation["reference"])
             elif citation.get("text_type"):
@@ -687,7 +705,9 @@ def unit_document(unit, lang, volume):
     # The paragraph or line itself, where ``paragraph`` is a source span in it.
     block = None
     current_paragraph = None
-    current_chapter = None
+    # Opt-in (chapter_division): the module's division is the chapter its verses
+    # are in, so they open no chapter milestone of their own.
+    current_chapter = unit["urn"] if unit.get("chapter_division") else None
     seen_chapters = set()
     active_reference = None
     active_reference_urn = None
@@ -715,7 +735,9 @@ def unit_document(unit, lang, volume):
         if verse_context_open:
             element(paragraph, "milestone", unit="verse")
             verse_context_open = False
-        if current_chapter:
+        if current_chapter and not (
+            unit.get("chapter_division") and current_chapter == unit["urn"]
+        ):
             element(paragraph, "milestone", unit="chapter")
             current_chapter = None
 
@@ -734,9 +756,32 @@ def unit_document(unit, lang, volume):
                 element(paragraph, "milestone", unit=active_container_unit)
                 active_container = None
             # Its identity, and (optionally) the text it is a version of.
+            parent = div if segment["division"].get("within") else module_div
+            if segment["division"].get("depth"):
+                # Opt-in: a subdivision at this depth below the module (2 is inside
+                # a subdivision), inside the open subdivision one level up.
+                depth = segment["division"]["depth"]
+                ancestors = []
+                node = div
+                while node is not module_div:
+                    if node.tag == f"{{{TEI}}}div":
+                        ancestors.append(node)
+                    node = node.getparent()
+                if depth < 2 or depth - 1 > len(ancestors):
+                    raise ValueError("A subdivision's depth must be inside an open one")
+                parent = ancestors[-(depth - 1)]
+            if "outer" in segment["division"]:
+                # Opt-in: the first subdivision of a division with no words of its
+                # own before it (later subdivisions name its depth).
+                outer = segment["division"]["outer"]
+                parent = element(
+                    parent,
+                    "div",
+                    **({"corresp": outer["corresp"]} if outer.get("corresp") else {}),
+                )
             div = element(
                 # Opt-in (``within``): inside the subdivision before it.
-                div if segment["division"].get("within") else module_div,
+                parent,
                 "div",
                 **{
                     key: segment["division"][key]
@@ -744,10 +789,13 @@ def unit_document(unit, lang, volume):
                     if segment["division"].get(key)
                 },
             )
-            if segment["division"].get("inner"):
+            if "inner" in segment["division"]:
                 # Opt-in: a division with no words of its own around a text's.
+                inner = segment["division"]["inner"]
                 div = element(
-                    div, "div", corresp=segment["division"]["inner"]["corresp"]
+                    div,
+                    "div",
+                    **({"corresp": inner["corresp"]} if inner.get("corresp") else {}),
                 )
             paragraph = current_paragraph = None
             line_group = None
@@ -843,6 +891,16 @@ def unit_document(unit, lang, volume):
         if paragraph is None or identity != current_paragraph:
             if poetry and line_group is None:
                 line_group = element(div, "lg")
+                if segment.get("line_group_corresp"):
+                    # Opt-in: the line group is a text of its own (the poem).
+                    line_group.set("corresp", segment["line_group_corresp"])
+            elif segment.get("line_group_corresp"):
+                raise ValueError("A line group's text must open the line group")
+            if poetry and segment.get("after_inner_line_group"):
+                # Opt-in: the line group's lines after the text of its own in it.
+                if line_group is None or line_group.getparent().tag != f"{{{TEI}}}lg":
+                    raise ValueError("No inner line group to leave")
+                line_group = line_group.getparent()
             if poetry and segment.get("inner_line_group"):
                 # Opt-in: the rest of the line group is a text of its own (a poem
                 # inside a documentary witness's line group).
@@ -1025,6 +1083,7 @@ def unit_document(unit, lang, volume):
                 raise ValueError(f"Unknown condition operator: {operator}")
             feature_structures(element(condition, "j:" + operator), segment_conditions)
         fragments = segment["fragments"]
+        deferred_pages = []
         if segment.get("marked"):
             if (
                 not segment_conditions
@@ -1108,6 +1167,10 @@ def unit_document(unit, lang, volume):
                         context=page.get("context", False),
                     )
                     mark.set("ed", "1965 " + page["printing"])
+                    if index == 0 and page.get("after_reference"):
+                        # Opt-in: printed after the segment's row and reference
+                        # milestones (moved there below).
+                        deferred_pages.append(mark)
                 current_page = fragment["scan"]
             elif marker or fragment["scan"] != current_page:
                 if marker:
@@ -1299,6 +1362,12 @@ def unit_document(unit, lang, volume):
                 )
                 active_reference = reference_unit
                 active_reference_urn = urn
+            if index == 0 and deferred_pages:
+                # The printings' pages inside the row and part they print, so that
+                # a transclusion of either has them.
+                for mark in deferred_pages:
+                    paragraph.append(mark)
+                deferred_pages = []
             if (
                 index == 0
                 and segment.get("row_outside_block")
@@ -1439,6 +1508,9 @@ def unit_document(unit, lang, volume):
                     verse_attributes["corresp"] = segment.get(
                         "source_reference_corresp", source_reference
                     )
+                if segment.get("verse_source"):
+                    # Opt-in: the quoted verse, on an occurrence verse of its own.
+                    verse_attributes["source"] = source_reference
                 element(quoted_parent, "milestone", **verse_attributes)
                 if part := segment.get("source_reference_part"):
                     if part["unit"] not in ("half-verse", "verse-part") or (
@@ -1448,17 +1520,24 @@ def unit_document(unit, lang, volume):
                     parent_verse = segment.get(
                         "source_reference_corresp", source_reference
                     )
-                    if part["corresp"] != parent_verse + "/" + part["n"]:
+                    if part["corresp"] not in (
+                        parent_verse + "/" + part["n"],
+                        source_reference + "/" + part["n"],
+                    ):
                         raise ValueError(
                             "Quotation subverse must belong to its verse context"
                         )
                     element(quoted_parent, "milestone", **part)
             if index == 0 and segment.get("anchor"):
-                # Before the words, inside their quotation scope if they have one.
-                anchor = element(
-                    paragraph if quotation_scope is None else quotation_scope, "anchor"
-                )
-                anchor.set(XML + "id", segment["anchor"])
+                # Before the words, inside their quotation scope if they have one;
+                # opt-in: several anchors (a list), in order.
+                called = segment["anchor"]
+                for identity in called if isinstance(called, list) else [called]:
+                    anchor = element(
+                        paragraph if quotation_scope is None else quotation_scope,
+                        "anchor",
+                    )
+                    anchor.set(XML + "id", identity)
                 if segment.get("anchor_n"):
                     # Opt-in: the printed call sign of the note on the anchor.
                     anchor.set("n", segment["anchor_n"])
@@ -1498,8 +1577,13 @@ def unit_document(unit, lang, volume):
             if fragment.get("rend"):
                 # Opt-in: the words' printed face (italic).
                 content = element(content, "hi", rend=fragment["rend"])
-            if fragment.get("corr"):
-                # Opt-in: a misprint and its correction (the printed text is the sic).
+            if fragment.get("divine_name"):
+                # Opt-in: the words are a Name, as reviewed (where the printings'
+                # wordings beside them keep the marker from reading the words).
+                content = element(content, "j:divineName")
+            if fragment.get("corr") is not None:
+                # Opt-in: a misprint and its correction (the printed text is the sic);
+                # an empty correction deletes the printed words.
                 choice = element(content, "choice")
                 words(element(choice, "sic"), fragment["text"], text_language)
                 words(element(choice, "corr"), fragment["corr"], text_language)
@@ -1539,6 +1623,34 @@ def unit_document(unit, lang, volume):
                         choice.set(XML + "id", alternative["xml_id"])
                     for reading_index, reading in enumerate(readings):
                         option = element(choice, "j:option")
+                        if isinstance(reading, dict) and reading.get("parts"):
+                            # Opt-in: a printing's wording on its own pages (each
+                            # part after its page break), perhaps in a span (seg).
+                            option.set("corresp", reading["corresp"])
+                            target = option
+                            for part_index, part in enumerate(reading["parts"]):
+                                if reading.get("seg") and part_index == reading.get(
+                                    "seg_after"
+                                ):
+                                    target = element(option, "seg")
+                                if part.get("page"):
+                                    mark = source_page_break(
+                                        target, part["page"], identifier
+                                    )
+                                    if part["page"].get("printing"):
+                                        mark.set(
+                                            "ed", "1965 " + part["page"]["printing"]
+                                        )
+                                if part.get("divine_name"):
+                                    # Opt-in: a Name in the printing's wording.
+                                    words(
+                                        element(target, "j:divineName"),
+                                        part["text"],
+                                        text_language,
+                                    )
+                                    continue
+                                words(target, part["text"], text_language)
+                            continue
                         if isinstance(reading, dict):
                             for attribute in ("corresp", "facs"):
                                 if reading.get(attribute):
@@ -1721,6 +1833,14 @@ def unit_document(unit, lang, volume):
                     else quotation_scope
                 )
                 append_words(separator_parent, " ")
+        anchors = segment.get("end_anchor") or []
+        for called in anchors if isinstance(anchors, list) else []:
+            if called.get("inside_reference"):
+                # Opt-in: called before the segment's reference closes.
+                anchor = element(paragraph, "anchor")
+                anchor.set(XML + "id", called["id"])
+                if called.get("n"):
+                    anchor.set("n", called["n"])
         if segment.get("end_reference"):
             close_references()
         if segment.get("close_reference") and active_reference:
@@ -1737,6 +1857,8 @@ def unit_document(unit, lang, volume):
             # One, or a list (notes called at the same point).
             anchors = segment["end_anchor"]
             for called in anchors if isinstance(anchors, list) else [anchors]:
+                if called.get("inside_reference"):
+                    continue
                 anchor = element(paragraph, "anchor")
                 anchor.set(XML + "id", called["id"])
                 if called.get("n"):
