@@ -3,9 +3,7 @@ over this volume's readings.json.
 
 It builds the evening excerpts of scans 5–24, the morning witnesses and Pesuqei
 deZimrah of scans 25–81, the modules of scans 82–385, and the first-day modules
-this volume reprints (``reprinted_modules``, built by :mod:`.reprints`). Its
-units listed under ``module_conventions.row_witness`` are presented by
-:mod:`.row_witness`.
+this volume reprints (``reprinted_modules``, built by :mod:`.reprints`).
 
 ``--check`` writes nothing. It compares each generated module with the
 committed project file and reports the ones that differ.
@@ -95,12 +93,6 @@ def _placed(source, project_directory, readings, pages):
     )
 
 
-def _row_document(context, lang):
-    from .row_witness import row_document
-
-    return row_document(context, lang)
-
-
 def stage():
     """Day two's ``modules`` stage."""
     return Stage(
@@ -113,7 +105,6 @@ def stage():
         ),
         owned_paths=_owned_paths,
         extra_documents=_reprints,
-        witnesses=(("row_witness", _row_document),),
         page_records=PAGE_RECORDS,
         index_document=_index_document,
         placed_documents=_placed,
