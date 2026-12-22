@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
 **Highlights.** Heidenheim–Marmorstein's Day of Atonement is digitized from all 703 of its scans,
 in Hebrew and English (#366). Every name of God is marked by one shared rule in every importer
 (#391). An electronic book can be built in parts, so that a low-memory tablet can open the
@@ -460,6 +462,11 @@ use them must be updated.
   (Psalms 113:1, 147:1 and 148:1) lost their milestones and the conversion stopped at Psalm 148.
   A verse shorter than an incipit (Exodus 15:18) is also found where a prayer opens with the
   same words.
+
+### Pinned sources
+
+- `opensiddur-projects`: ef7f3a3c23f245d30b81feaf69f23dd2bf0103d0
+- `sourcetexts`: 97fa5f8a9129794767d711ad1a94d04b1370b213
 
 ## [0.9.0] - 2026-12-07
 
