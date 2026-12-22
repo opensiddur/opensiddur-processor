@@ -447,6 +447,14 @@ use them must be updated.
   reference database returned first, and that depends on the order projects were indexed. So a
   pull request that re-indexed Birnbaum and day two failed on `machzor_expanded`'s
   `shetargilenu`–`gomel_chasadim` transclusion, which main passed (#391).
+- **Titles of God are marked only where they are names, and in every project.** The shared
+  `j:divineName` marker had learned Creator, Rock, Maker, Holy One, the Cause and "Master of …"
+  without the existing projects being marked again, so the whole-corpus check found 744 unmarked
+  names. The marker now applies the guide's rule to these titles in English, for every importer
+  (`opensiddur/importer/util/divine_name_titles.py`): "endowed by their Creator" and "I bless You,
+  Holy One" are marked; "Lord, my Rock and my Redeemer" and "You are our Creator" are not. It also
+  marks a name whose prefix is an acrostic's letter (`הָ|אֵל`). The check now knows which project a
+  file is in, so decisions reviewed for one project hold there too.
 
 ## [0.9.0] - 2026-12-07
 
