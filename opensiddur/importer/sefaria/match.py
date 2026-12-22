@@ -2644,7 +2644,11 @@ def scripture_verses(
         # Six words, not the four or five left at the end of a text: the index has every verse
         # by its first four words, which a quotation of a verse's first half opens with too.
         candidates = (
-            set(index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ()))
+            {
+                urn
+                for urn in index.by_incipit.get(tuple(following[:INCIPIT_WORDS]), ())
+                if _namespace_and_path(urn)[0] == "bible"
+            }
             if len(following) >= INCIPIT_WORDS
             else set()
         )

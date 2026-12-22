@@ -773,6 +773,11 @@ class TestScriptureVerses(unittest.TestCase):
         self.assertEqual(
             scripture_verses(block, index)[(0, 1)], T + "bible:psalms/91/16"
         )
+        # ... though the index holds a prayer that opens with the verse said twice
+        index.add(T + "prayer:vihi_noam/orekh_yamim", words(f"{verse} {verse}"))
+        self.assertEqual(
+            scripture_verses(block, index)[(0, 1)], T + "bible:psalms/91/16"
+        )
 
     def test_a_verse_is_found_after_a_citation_formula(self):
         from opensiddur.importer.sefaria.match import scripture_verses

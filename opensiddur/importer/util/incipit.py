@@ -111,12 +111,17 @@ def _words(text: str) -> list[str]:
         _key_word(w) for w in (normalize_hebrew(word) for word in text.split()) if w
     ]
     joined: list[str] = []
-    for word in found:
-        if joined and (joined[-1], word) in JOINED_WORDS:
-            joined[-1] = JOINED_WORDS[(joined[-1], word)]
-        else:
-            joined.append(word)
+    _extend(joined, found)
     return joined
+
+
+def _extend(collected: list[str], words: list[str]) -> None:
+    """Add ``words`` to the words before them, a word some sources split in two made one."""
+    for word in words:
+        if collected and (collected[-1], word) in JOINED_WORDS:
+            collected[-1] = JOINED_WORDS[(collected[-1], word)]
+        else:
+            collected.append(word)
 
 
 #: The opening every blessing shares. A blessing is told apart by what follows it.
@@ -435,6 +440,7 @@ def index_document(
     # A word may run across elements (``לַ<j:divineName>יהוה</j:divineName>``): text that does
     # not end in a space is held until the next text, or a boundary, completes its last word.
     carry = [""]
+    last_word = [""]
 
     def feed(text: str | None) -> None:
         if not text:
@@ -459,15 +465,18 @@ def index_document(
         words = _words(text)
         if not words:
             return
+        # (``הַלְלוּ <j:divineName>יָהּ</j:divineName>``: one word, read in two pieces)
+        joins = (last_word[0], words[0]) in JOINED_WORDS
+        last_word[0] = words[-1]
         for entry in counting:
-            entry[1] += len(words)
+            entry[1] += len(words) - (joins and entry[1] > 0)
         for scope in open_scopes:
-            scope[1].extend(words)
+            _extend(scope[1], words)
             del scope[1][:-CLOSING_WORDS]
             scope[3] = None  # words of its own after a transclusion
         still: list[list] = []
         for entry in pending:
-            entry[1].extend(words)
+            _extend(entry[1], words)
             if len(entry[1]) >= COLLECTED_WORDS:
                 finish(
                     entry
@@ -673,7 +682,8 @@ def build_incipit_index(
 #: 12: a verse's own words and length are the Bible's, its length counted however long; a ketiv
 #:     is not indexed; a Bible's note anchors do not end words, and only the first of its
 #:     options is read.
-INDEX_VERSION = 12
+#: 13: הללו יה is one word where the name is marked, too.
+INDEX_VERSION = 13
 
 
 def index_signature(project_directory: Path, exclude: Collection[Path] = ()) -> str:

@@ -406,6 +406,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Holy One" are marked; "Lord, my Rock and my Redeemer" and "You are our Creator" are not. It also
   marks a name whose prefix is an acrostic's letter (`הָ|אֵל`). The check now knows which project a
   file is in, so decisions reviewed for one project hold there too.
+- Sefaria importer: the Metsudah books can be regenerated again. The incipit index read
+  הללו־יה as two words where the name in it is marked, so the verses that open with it
+  (Psalms 113:1, 147:1 and 148:1) lost their milestones and the conversion stopped at Psalm 148.
+  A verse shorter than an incipit (Exodus 15:18) is also found where a prayer opens with the
+  same words.
 
 ## [0.9.0] - 2026-12-07
 

@@ -234,6 +234,23 @@ class TestWords(unittest.TestCase):
     def test_halleluyah_is_one_word_however_it_is_printed(self):
         self.assertEqual(words("הַֽלְלוּ יָהּ"), words("הַלְלוּיָהּ"))
 
+    def test_halleluyah_is_one_word_where_the_name_in_it_is_marked(self):
+        first, second = f"{T}bible:ps/113/1", f"{T}bible:ps/113/2"
+        body = (
+            f'<tei:div corresp="{T}bible:ps/113"><tei:p>'
+            f'<tei:milestone unit="verse" corresp="{first}"/>'
+            "הַלְלוּ <j:divineName>יָהּ</j:divineName> הַלְלוּ עַבְדֵי יְהוָה הַלְלוּ אֶת שֵׁם יְהוָה "
+            f'<tei:milestone unit="verse" corresp="{second}"/>'
+            f"{LONG} הַלְלוּ <j:divineName>יָהּ</j:divineName></tei:p></tei:div>"
+        )
+        index = TestLengths().projects(tanakh_wlc=body)
+        verse = words("הַלְלוּיָהּ הַלְלוּ עַבְדֵי יְהוָה הַלְלוּ אֶת שֵׁם יְהוָה")
+        self.assertEqual(index.own_opening(first), tuple(verse))
+        self.assertEqual(index.verse_length_of[first], len(verse))
+        # ... and in a verse counted past its collected opening
+        self.assertEqual(index.verse_length_of[second], len(words(LONG)) + 1)
+        self.assertEqual(index.closing(second)[-1], words("הַלְלוּיָהּ")[0])
+
     def test_the_divine_name_behind_a_prefix_is_one_word_however_it_is_spelled(self):
         self.assertEqual(words("הָבוּ לַייָ בְּנֵי"), words("הָבוּ לַיהֹוָה בְּנֵי"))
         self.assertEqual(words("וַייָ")[0], words("וַיהוָה")[0])
