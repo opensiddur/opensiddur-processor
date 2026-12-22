@@ -490,7 +490,7 @@ wheels = [
 
 [[package]]
 name = "opensiddur-processor"
-version = "0.10.0.dev0"
+version = "0.11.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "fonttools" },
