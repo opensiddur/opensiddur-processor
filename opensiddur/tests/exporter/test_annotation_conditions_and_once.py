@@ -10,6 +10,7 @@ from lxml import etree
 from opensiddur.exporter.external_compiler import ExternalCompilerProcessor
 from opensiddur.exporter.linear import LinearData
 from opensiddur.exporter.refdb import ReferenceDatabase
+from opensiddur.tests.exporter.registry_helpers import unchecked_registry
 
 NS = {
     "tei": "http://www.tei-c.org/ns/1.0",
@@ -117,6 +118,41 @@ class AnnotationHarness(unittest.TestCase):
         return " ".join(
             "".join(root.xpath(".//tei:body", namespaces=NS)[0].itertext()).split()
         )
+
+
+class TestSettingOfATextNamedElsewhere(AnnotationHarness):
+    """`@sameAs` says an element sets a text that another names, so its notes are set too."""
+
+    def test_a_division_gets_the_notes_on_the_text_it_sets(self):
+        self.index(f'<tei:div sameAs="{URN}one"><tei:p>Arranged here</tei:p></tei:div>')
+        self.notes(("commentary", "one", "Comment"), ("commentary", "two", "Other"))
+        root = self.compile()
+        self.assertEqual(self.note_texts(root), ["Comment"])
+        self.assertEqual(self.body_text(root), "CommentArranged here")
+
+    def test_a_print_once_note_is_set_at_the_later_setting_when_the_first_is_out_of_context(
+        self,
+    ):
+        self.index(
+            f'{declare("off", "false")}<tei:div corresp="{URN}one"><tei:p>First</tei:p></tei:div>'
+            '<j:endDeclare target="#off"/>'
+            f'{declare("on", "true")}<tei:div sameAs="{URN}one"><tei:p>Later</tei:p></tei:div>'
+            '<j:endDeclare target="#on"/>'
+            f'<tei:div sameAs="{URN}one"><tei:p>Again</tei:p></tei:div>'
+        )
+        self.notes(("commentary", "one", "Comment", condition()))
+        with unchecked_registry():
+            text = self.body_text(self.compile(once={"commentary"}))
+        self.assertEqual(text.count("Comment"), 1)
+        self.assertIn("CommentLater", text)
+
+    def test_a_milestone_gets_the_notes_and_its_scope_ends_as_if_named(self):
+        self.index(
+            f'<tei:p><tei:milestone unit="section" sameAs="{URN}a/one"/>First. '
+            f'<tei:milestone unit="other" corresp="{URN}a/two"/>Second.</tei:p>'
+        )
+        self.notes(("commentary", "a/one", "Comment"))
+        self.assertEqual(self.body_text(self.compile()), "First.Comment Second.")
 
 
 class TestPrintOnce(AnnotationHarness):

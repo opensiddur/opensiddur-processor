@@ -13,10 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   those sections, as `[words](#sources)`.
 
 ### Changed
+- **The expanded siddur transcludes Birnbaum's texts whole**, with his headings, where it used to
+  write out the structure of those that hold only headings and transclusions. Psalms and other
+  Bible passages within them now have his own translation instead of JPS 1917's.
+- **Birnbaum's directions to continue on another page** after the prayer for rain and the Hakkafot
+  are given where he places those texts, not in the texts, so other services do not repeat them.
 - The sections at the end of a book are titled "Contributors", "Sources" and "Licenses" in every
   format. The PDF called two of them "Contributor credits" and "Legal".
 
 ### Fixed
+- **Birnbaum's notes on whole texts and sections appear in the expanded siddur**: his
+  introductions to Hallel and its psalms, Taḥanun, the Hoshanot, Tashlikh and others were lost.
+  The compiler now also sets a text's notes at an element that says with `sameAs` that it sets
+  that text again; JLPTEI-3 says when to use it and when `corresp`.
 - The distribution notice reads "Distributed by the Open Siddur Project", with a lowercase "the".
 
 ## [0.10.0] - 2026-12-22

@@ -751,7 +751,9 @@ class CompilerProcessor:
         """
         if root is element:  # avoid infinite recursion
             return [], _AnnotationCommand.NONE
-        corresp = element.get("corresp")
+        # `@sameAs` says an element is a setting of a text or section named elsewhere:
+        # it defines nothing, but the notes on that URN belong to it all the same.
+        corresp = element.get("corresp") or element.get("sameAs")
         xml_id = element.get("{http://www.w3.org/XML/1998/namespace}id")
 
         # Assume a utility function (maybe xml namespace ns_map) is present

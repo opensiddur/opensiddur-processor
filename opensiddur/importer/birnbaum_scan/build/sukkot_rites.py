@@ -455,8 +455,6 @@ def units(project):
         if k == "geshem_wind":
             gs += instruction("Reader:")
         gs += p(k)
-    # The actual Musaf caller continues at Mekhalkel Chayim without a second opening.
-    gs += rubric(702 if side else 701, "continue")
     add("geshem", GESHEM, "תְּפִלַּת גֶּשֶׁם", "PRAYER FOR RAIN", 697, 701, gs, True)
     hak = (
         rubric(703, "responsive")
@@ -500,7 +498,6 @@ def units(project):
         ("exalt", "reader"),
     ]:
         hak += rubric(707, label) + p("haqqafot_" + k)
-    hak += rubric(708 if side else 707, "continue")
     add(
         "haqqafot",
         HAKAFOT,
@@ -519,14 +516,19 @@ def units(project):
         transclude(LULAV),
     )
     body += c("hoshanot_occasion", "", SUKKOT, transclude(HOSHANOT))
+    # Where to go on from these is a direction for this place, not part of the text:
+    # the Musaf Amidah, which also has the prayer for rain, simply continues.
     body += c(
         "geshem_occasion",
         RUBRICS["697"]["occasion"],
         GESHEM_OCCASION,
-        transclude(GESHEM),
+        transclude(GESHEM) + rubric(702 if side else 701, "continue"),
     )
     body += c(
-        "haqqafot_occasion", "On Simḥath Torah:", SIMCHAT_TORAH, transclude(HAKAFOT)
+        "haqqafot_occasion",
+        "On Simḥath Torah:",
+        SIMCHAT_TORAH,
+        transclude(HAKAFOT) + rubric(708 if side else 707, "continue"),
     )
     add(
         "rites",
