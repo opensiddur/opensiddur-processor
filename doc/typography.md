@@ -75,8 +75,8 @@ own name may not contain any of `{ } \ % # & $ ^ _ ~`.
 typography:
   fonts:
     hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]# the default chain
-    latin: "Linux Libertine O"                         # the default
-    note-sans: ["DejaVu Sans"]                         # your own
+    latin: "Linux Libertine O"                            # the default
+    note-sans: ["DejaVu Sans"]                            # your own
 ```
 
 Each entry can instead specify `name` and `normal_size`, a positive finite number in
