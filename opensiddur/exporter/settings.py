@@ -296,8 +296,8 @@ class DistributionNotice(BaseModel):
             "https://github.com/opensiddur",
             (
                 "This is an open source book, derived from these free [sources](#sources). "
-                "It is made possible by its [contributors](#contributors), who freely "
-                "[license](#licenses) their work."
+                "It is made possible by its [contributors](#contributors), who "
+                "[license](#licenses) their work freely."
             ),
         ]
     )

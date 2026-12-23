@@ -109,8 +109,8 @@ class TestSettings(unittest.TestCase):
                 "https://github.com/opensiddur",
                 (
                     "This is an open source book, derived from these free [sources](#sources). "
-                    "It is made possible by its [contributors](#contributors), who freely "
-                    "[license](#licenses) their work."
+                    "It is made possible by its [contributors](#contributors), who "
+                    "[license](#licenses) their work freely."
                 ),
             ],
         )
@@ -310,7 +310,7 @@ class TestTex(unittest.TestCase):
             "{\\urlstyle{same}\\url{https://opensiddur.org}}\\\\{}\n"
             "{\\urlstyle{same}\\url{https://github.com/opensiddur}}\\\\{}\n"
             "This is an open source book, derived from these free sources. It is made "
-            "possible by its contributors, who freely license their work.}\n\n",
+            "possible by its contributors, who license their work freely.}\n\n",
         )
 
     def test_a_section_link_gives_its_page(self):

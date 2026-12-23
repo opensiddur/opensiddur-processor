@@ -161,8 +161,8 @@ distribution:
       # `[words](#sources)` links to that section of the colophon (#contributors, #sources or
       # #licenses), with its page number in the PDF.
       - This is an open source book, derived from these free [sources](#sources). It is made
-        possible by its [contributors](#contributors), who freely [license](#licenses) their
-        work.
+        possible by its [contributors](#contributors), who [license](#licenses) their
+        work freely.
   # A bulleted list on the book's last page, after the colophon: `print` in the PDF,
   # `electronic` in the electronic book. The PDF sets it in typography.styles.back_notice, as
   # it does the notice in styles.distribution_notice.
