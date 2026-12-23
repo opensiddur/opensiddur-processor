@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The distribution notice reads "Distributed by the Open Siddur Project", with a lowercase "the".
+
 ## [0.10.0] - 2026-12-22
 
 **Highlights.** Heidenheim–Marmorstein's Day of Atonement is digitized from all 703 of its scans,
