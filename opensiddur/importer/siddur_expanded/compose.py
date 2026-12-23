@@ -98,6 +98,7 @@ class Composer:
         A heading may not follow a division among its siblings. An expanded unit
         arrives as an anonymous division; where its parent goes on to a heading,
         its contents take its place, provided every scope inside it is closed.
+        What `@sameAs` said the division sets is lost with it.
         """
         for parent in list(root.iter()):
             children = list(parent)
@@ -107,7 +108,7 @@ class Composer:
             for div in children[: heads[-1]]:
                 if (
                     div.tag != f"{{{T}}}div"
-                    or div.attrib
+                    or set(div.attrib) - {"sameAs"}
                     or div.find("tei:head", NS) is not None
                 ):
                     continue
@@ -283,13 +284,16 @@ class Composer:
             # the edition: `scan_links` reads it to link the page of the printing the
             # edition makes there. Other wrapper identities are the edition's texts.
             # Reusing them here would compete with that edition and select its
-            # unexpanded parallel container.
+            # unexpanded parallel container. `@sameAs` says which text an element
+            # sets without naming it, so an edition's notes on that text find it.
             for element in root.iter():
                 corresp = element.get("corresp", "")
                 if corresp.startswith(SIDDUR) and element.tag == f"{{{T}}}div":
                     continue
                 if element.tag == f"{{{T}}}div" or corresp.startswith(TEXT):
                     element.attrib.pop("corresp", None)
+                    if corresp.startswith(TEXT):
+                        element.set("sameAs", corresp)
             # The book may set any edition's words, so it carries no edition's pages:
             # a page break comes only from the text a transclusion sets, as one break
             # per printing in that text's own file.

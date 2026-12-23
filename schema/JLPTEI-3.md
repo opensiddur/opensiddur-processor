@@ -1219,6 +1219,11 @@ A short section of quoted text may be used to label the note, enclosed in `tei:l
 
 Editorial and commentary notes may also have a `corresp` attribute in the `urn:x-opensiddur:notes:` namespace.
 
+A book that arranges a text or section itself, instead of transcluding the element that names it, may say so with
+`sameAs` on its own `tei:div` or `tei:milestone`: `<tei:div sameAs="urn:x-opensiddur:text:prayer:hallel">`. This
+does not name the text (a URN is never resolved to it), but notes whose target is that URN are set there as they
+are at the element that has it as `corresp`.
+
 #### Conditional notes
 
 A standoff note is found by its target alone, so it is set wherever its target's text is, including every place that

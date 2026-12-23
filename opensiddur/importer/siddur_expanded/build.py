@@ -74,6 +74,15 @@ def label_morning_blessings(root):
     return len(headings)
 
 
+def setting_of(name, body):
+    """`body` as this book's setting of an edition's section, so its notes are set here.
+
+    For a section whose texts the book arranges itself, instead of expanding the edition's
+    division, which would say so already (see `Composer.source`).
+    """
+    return f'<tei:div sameAs="{TEXT}{name}">{body}</tei:div>'
+
+
 #: Where a volume without its readings (opensiddur:volume/readings false) sends its reader.
 READINGS = feature("volume", "readings")
 ELSEWHERE = {
@@ -193,6 +202,7 @@ class Builder:
                 prefix + "vetiggaleh",
             ]
         )
+        weekday = setting_of("siddur:chol/shacharit/torah", weekday)
         return opening + self.gate(none_of(MAJOR), weekday)
 
     def torah(self, service_name, major=False):
@@ -453,8 +463,9 @@ class Builder:
             TEXT + "siddur:shalosh_regalim/amidah": festival,
             TEXT + "siddur:shabbat/minchah/torah": self.torah("afternoon"),
         }
-        replace[TEXT + "siddur:shabbat/minchah/uva_letziyyon"] = self.s(
-            "siddur:chol/shacharit/conclusion/uva_letziyyon"
+        uva_letziyyon = "siddur:shabbat/minchah/uva_letziyyon"
+        replace[TEXT + uva_letziyyon] = setting_of(
+            uva_letziyyon, self.s("siddur:chol/shacharit/conclusion/uva_letziyyon")
         )
         # The fast-day reading belongs between Ashrei and the Amidah.
         replace[TEXT + "siddur:chol/minchah/opening"] = self.s(

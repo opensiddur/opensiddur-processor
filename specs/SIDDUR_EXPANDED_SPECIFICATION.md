@@ -264,6 +264,13 @@ thousands of intentional prayer transclusions are not materialized as potential
 footnotes at every repeated blessing. Its general reference API remains available
 without the filter.
 
+The book holds no commentary of its own: Birnbaum's notes stay in his English project
+and are found by their targets. A container the book expands is marked with `@sameAs`
+the edition's URN, since naming it with `@corresp` would compete with the edition, and
+the compiler sets the notes on that URN there. Where the builder arranges a section
+itself (the weekday Torah service, Uva Letzion at Shabbat Minchah), it adds the
+marking with `setting_of`.
+
 Special haftarah precedence follows the [Hebcal leyning selection rules](https://github.com/hebcal/hebcal-leyning/blob/main/src/specialReadings.ts),
 using the local source dataset: Shuva selects its Vayeilech or Haazinu form,
 Kedoshim can restore a displaced Achrei Mot reading, and Ki Teitzei on 14 Elul

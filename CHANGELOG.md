@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Birnbaum's notes on whole sections appear in the expanded siddur**: his introductions to
+  Hallel and its psalms, Taḥanun, the Hoshanot, Tashlikh and others were lost where the book
+  expands his section instead of transcluding it. Such an element now says with `@sameAs` which
+  text it sets, and the compiler sets that text's notes there.
+
 ## [0.10.0] - 2026-12-22
 
 **Highlights.** Heidenheim–Marmorstein's Day of Atonement is digitized from all 703 of its scans,

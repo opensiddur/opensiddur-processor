@@ -46,12 +46,29 @@ class TestSections(unittest.TestCase):
             document(f'<tei:div corresp="{TEXT}shema"><tei:p>Shema</tei:p></tei:div>'),
             encoding="utf-8",
         )
+        self.root = root
         self.composer = Composer(root)
 
     def test_a_section_keeps_its_name(self):
         composed = self.composer.source(S + "chol/arvit")
         self.assertIn(f'corresp="{S}chol/arvit"', composed)
         self.assertIn(f'corresp="{S}chol/arvit/shema"', composed)
+
+    def test_a_text_the_book_expands_is_marked_and_not_named(self):
+        # The edition names the text; its notes find this setting by `@sameAs`.
+        (self.root / PROJECT_HE / "hallel.xml").write_text(
+            document(
+                f'<tei:div corresp="{TEXT}hallel">'
+                f'<tei:milestone unit="section" corresp="{S}hosafot/hallel/opening"/>'
+                f'<j:transclude target="{TEXT}hallel/blessing"/></tei:div>'
+            ),
+            encoding="utf-8",
+        )
+        root = etree.fromstring(document(Composer(self.root).source(TEXT + "hallel")))
+        self.assertEqual(root.xpath("//@corresp"), [])
+        self.assertEqual(
+            root.xpath("//@sameAs"), [TEXT + "hallel", S + "hosafot/hallel/opening"]
+        )
 
     def test_the_book_carries_no_page_breaks_of_its_own(self):
         # Its pages come only from the texts it transcludes (#453).
