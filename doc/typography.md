@@ -74,7 +74,7 @@ own name may not contain any of `{ } \ % # & $ ^ _ ~`.
 ```yaml
 typography:
   fonts:
-    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]# the default chain
+    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]  # the default chain
     latin: "Linux Libertine O"                            # the default
     note-sans: ["DejaVu Sans"]                            # your own
 ```
