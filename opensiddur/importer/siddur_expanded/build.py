@@ -74,6 +74,15 @@ def label_morning_blessings(root):
     return len(headings)
 
 
+def setting_of(name, body):
+    """`body` named as an edition's section, so that its notes are set here.
+
+    For a section whose texts the book arranges itself, instead of expanding the edition's
+    division, which keeps its name (see `Composer.source`).
+    """
+    return f'<tei:div corresp="{TEXT}{name}">{body}</tei:div>'
+
+
 #: Where a volume without its readings (opensiddur:volume/readings false) sends its reader.
 READINGS = feature("volume", "readings")
 ELSEWHERE = {
@@ -193,6 +202,7 @@ class Builder:
                 prefix + "vetiggaleh",
             ]
         )
+        weekday = setting_of("siddur:chol/shacharit/torah", weekday)
         return opening + self.gate(none_of(MAJOR), weekday)
 
     def torah(self, service_name, major=False):
@@ -453,8 +463,9 @@ class Builder:
             TEXT + "siddur:shalosh_regalim/amidah": festival,
             TEXT + "siddur:shabbat/minchah/torah": self.torah("afternoon"),
         }
-        replace[TEXT + "siddur:shabbat/minchah/uva_letziyyon"] = self.s(
-            "siddur:chol/shacharit/conclusion/uva_letziyyon"
+        uva_letziyyon = "siddur:shabbat/minchah/uva_letziyyon"
+        replace[TEXT + uva_letziyyon] = setting_of(
+            uva_letziyyon, self.s("siddur:chol/shacharit/conclusion/uva_letziyyon")
         )
         # The fast-day reading belongs between Ashrei and the Amidah.
         replace[TEXT + "siddur:chol/minchah/opening"] = self.s(
@@ -755,14 +766,14 @@ class Builder:
 
 
 def unique_sections(tree):
-    """Keep each section (`siddur:`) URN on the first division of `tree` that carries it.
+    """Keep each section (`siddur:`) URN on the first element of `tree` that carries it.
 
     The book may set one of the edition's sections more than once in a file (an Amidah
     container on several occasions), and a text URN names one element per document. A
     later setting says it is the same place with `@sameAs`, which `scan_links` reads too.
     """
     seen = set()
-    for div in tree.iter(f"{{{T}}}div"):
+    for div in tree.iter(f"{{{T}}}div", f"{{{T}}}milestone"):
         urn = div.get("corresp", "")
         if not urn.startswith(TEXT + "siddur:"):
             continue

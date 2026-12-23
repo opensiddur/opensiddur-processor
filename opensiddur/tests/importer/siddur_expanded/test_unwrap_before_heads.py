@@ -39,6 +39,17 @@ class TestUnwrapBeforeHeads(unittest.TestCase):
         Composer.unwrap_before_heads(root)
         self.assertEqual(len(root.xpath("tei:div", namespaces=NS)), 2)
 
+    def test_a_unit_marked_as_a_text_is_spliced_in_too(self):
+        root = tree(
+            '<tei:div sameAs="urn:x"><j:transclude target="x"/></tei:div>'
+            '<tei:div corresp="urn:y"><j:transclude target="y"/></tei:div>'
+            "<tei:head>B</tei:head>"
+        )
+        Composer.unwrap_before_heads(root)
+        self.assertEqual(
+            [E.QName(c).localname for c in root], ["transclude", "div", "head"]
+        )
+
     def test_unit_with_no_heading_after_it_stays_whole(self):
         root = tree(
             '<tei:head>A</tei:head><tei:div><j:transclude target="x"/></tei:div>'
