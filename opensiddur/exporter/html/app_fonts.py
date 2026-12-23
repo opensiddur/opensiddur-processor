@@ -10,7 +10,7 @@ but that.
 A font is packaged only if it came from a Debian or Ubuntu package that states its licence. That
 statement goes into the app too (`FONT_LICENCES`), with the full text of the licences it refers
 to. A font installed any other way is left to the reader's device: nothing here says whether it
-may be redistributed (SBL Hebrew's licence, for one, is for non-commercial use only).
+may be redistributed.
 """
 
 from __future__ import annotations

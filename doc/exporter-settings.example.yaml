@@ -196,7 +196,6 @@ typography:
     hebrew:
       - {name: "Frank Ruehl CLM", normal_size: 12}  # points; defines named size "normal"
       - {name: "Ezra SIL", normal_size: 12}
-      - {name: "SBL Hebrew", normal_size: 13}
       - {name: "FreeSerif", normal_size: 12}
     latin: ["Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"]
 

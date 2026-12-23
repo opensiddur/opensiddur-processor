@@ -513,7 +513,7 @@ its allowed values, its default and what it affects.
 ```yaml
 typography:
   fonts:
-    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"]  # tried in order
+    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]  # tried in order
     latin: "Linux Libertine O"
   page:
     paper: letterpaper          # a4paper | letterpaper | legalpaper | a5paper | b5paper
