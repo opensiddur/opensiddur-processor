@@ -170,13 +170,13 @@ class TestAppWithFonts(unittest.TestCase):
         self.assertIn('font-family: "Test Serif"; font-weight: 400', text)
         self.assertEqual(text.count("@font-face"), 1)
         worker = (self.site / "sw.js").read_text("utf-8")
-        self.assertIn('"font-test-serif-400.woff2", "font-licences.txt"]', worker)
+        self.assertIn('"font-test-serif-400.woff2", "font-licenses.txt"]', worker)
         self.assertIn(
-            "Free to share", (self.site / "font-licences.txt").read_text("utf-8")
+            "Free to share", (self.site / "font-licenses.txt").read_text("utf-8")
         )
         # The colophon says where the licences are.
         about = text[text.index('<footer class="os-about">') : text.index("</footer>")]
-        self.assertIn('href="font-licences.txt"', about)
+        self.assertIn('href="font-licenses.txt"', about)
 
     def test_the_font_is_whole(self):
         self.write()
@@ -193,7 +193,7 @@ class TestAppWithFonts(unittest.TestCase):
         self.book.write_text(page(""), encoding="utf-8")
         text = write_site(self.book, self.site, "v2").read_text("utf-8")
         self.assertEqual(list(self.site.glob("font-*")), [])
-        self.assertNotIn("font-licences.txt", text)
+        self.assertNotIn("font-licenses.txt", text)
         self.assertNotIn("@font-face", text)
 
     def test_a_font_name_cannot_close_the_style(self):

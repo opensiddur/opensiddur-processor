@@ -30,7 +30,7 @@ from opensiddur.exporter.typst.fonts import FcFace, fontconfig_faces
 logger = logging.getLogger(__name__)
 
 #: The licences of the packaged fonts, a file of the app.
-FONT_LICENCES = "font-licences.txt"
+FONT_LICENCES = "font-licenses.txt"
 DOCUMENTATION = Path("/usr/share/doc")
 COMMON_LICENCES = Path("/usr/share/common-licenses")
 
@@ -126,7 +126,7 @@ def licences_text(families: dict[str, list[str]], statements: dict[str, str]) ->
     """`FONT_LICENCES`: what each package says, then the licences they refer to."""
     rule = "=" * 72
     parts = [
-        "The fonts in this app, and their licences.\n\n"
+        "The fonts in this app, and their licenses.\n\n"
         "Each font is complete and unmodified, except that its file is compressed as WOFF2.\n"
         "The source of each is that of the Debian or Ubuntu package it came from, which\n"
         "https://packages.ubuntu.com and https://packages.debian.org offer for download.\n"

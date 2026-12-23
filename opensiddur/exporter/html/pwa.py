@@ -134,7 +134,7 @@ font:0.9rem/1.3 system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,0.3)}
 
 FONT_NOTICE = (
     f'<p>This app carries its own fonts, <a href="{FONT_LICENCES}" target="_blank" '
-    'rel="license">under these licences</a>.</p>\n'
+    'rel="license">under these licenses</a>.</p>\n'
 )
 
 
