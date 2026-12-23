@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The distribution notice says that the book is open source**, and links to the sources,
+  contributors and licenses at its end, with their page numbers in the PDF. Any notice can link to
+  those sections, as `[words](#sources)`.
+
+### Changed
+- The sections at the end of a book are titled "Contributors", "Sources" and "Licenses" in every
+  format. The PDF called two of them "Contributor credits" and "Legal".
+
 ### Fixed
 - The distribution notice reads "Distributed by the Open Siddur Project", with a lowercase "the".
 

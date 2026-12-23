@@ -1,5 +1,6 @@
 """Exporter settings management utilities."""
 
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -251,11 +252,23 @@ TEX_UNSAFE_PATH_CHARACTERS = set("%#{}~\\$^&")
 _LOGO_SUFFIXES = (".png", ".jpg", ".jpeg")
 
 
-def _no_blank_lines(lines: list[str]) -> list[str]:
+#: The sections of the colophon a notice can link to, as `[words](#sources)`.
+COLOPHON_SECTIONS = ("contributors", "sources", "licenses")
+_SECTION_LINK = re.compile(r"\[[^\[\]]+\]\(#([^()\s]*)\)")
+
+
+def _checked_lines(lines: list[str]) -> list[str]:
     if any(not line.strip() for line in lines):
         raise ValueError(
             "a notice's lines must not be blank: to leave the notice out, use `none`"
         )
+    for line in lines:
+        for section in _SECTION_LINK.findall(line):
+            if section not in COLOPHON_SECTIONS:
+                raise ValueError(
+                    f"a notice cannot link to #{section}: a colophon has the sections "
+                    + ", ".join(f"#{name}" for name in COLOPHON_SECTIONS)
+                )
     return lines
 
 
@@ -273,19 +286,24 @@ class DistributionNotice(BaseModel):
     logo_width: NonNegativeLength = "1.25in"
     #: Where on its page the notice stands.
     position: Literal["top", "center", "bottom"] = "bottom"
-    #: The notice, a line each. A line that is a URL is a link; `_words_` are emphasised.
+    #: The notice, a line each. A URL is a link; `_words_` are emphasised; `[words](#sources)`
+    #: is a link to that section of the colophon (`COLOPHON_SECTIONS`), or only the words in
+    #: a book whose colophon has no such section.
     text: list[str] = Field(
         default_factory=lambda: [
             "Distributed by the Open Siddur Project",
             "https://opensiddur.org",
             "https://github.com/opensiddur",
+            "This is an open source book, derived from these free [sources](#sources). "
+            "It is made possible by its [contributors](#contributors), who freely "
+            "[license](#licenses) their work.",
         ]
     )
 
     @field_validator("text")
     @classmethod
     def validate_text(cls, v: list[str]) -> list[str]:
-        return _no_blank_lines(v)
+        return _checked_lines(v)
 
     @field_validator("logo")
     @classmethod
@@ -307,7 +325,8 @@ class DistributionNotice(BaseModel):
 class BackNotice(BaseModel):
     """A statement on the book's last page, after the colophon, one for each kind of book.
 
-    Each is a list of statements, set as a bulleted list; `_words_` are emphasised.
+    Each is a list of statements, set as a bulleted list, marked up as the distribution
+    notice's lines are.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -333,7 +352,7 @@ class BackNotice(BaseModel):
     @field_validator("electronic", "print")
     @classmethod
     def validate_statements(cls, v: list[str]) -> list[str]:
-        return _no_blank_lines(v)
+        return _checked_lines(v)
 
 
 _GENIZAH_STATEMENT = (

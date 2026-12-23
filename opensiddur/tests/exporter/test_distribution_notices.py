@@ -14,11 +14,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from pydantic import ValidationError
+from pypdf import PdfReader
 
 from opensiddur.exporter import books, notices, typography
 from opensiddur.exporter.html.html import build_book, colophon_to_html, notice_line_html
 from opensiddur.exporter.metadata import Colophon
 from opensiddur.exporter.notices import RunKind
+from opensiddur.exporter.pdf.pdf import export_to_pdf
 from opensiddur.exporter.settings import (
     DistributionNotice,
     SettingsYaml,
@@ -30,6 +32,7 @@ from opensiddur.exporter.tex.latex import (
     notice_line_to_tex,
     transform_xml_to_tex,
 )
+from opensiddur.tests.exporter.engine_helpers import available_engines
 from opensiddur.tests.exporter.stylesheet_helpers import transform
 
 TEI = "http://www.tei-c.org/ns/1.0"
@@ -69,6 +72,31 @@ _NOTICE = "\\null\\vfill\n\\OSDistributionNotice{NOTICE}\n\n"
 _SET = "\\OSDistributionNotice{NOTICE}"
 
 
+# Who made a book is read from the compiled document; its licences and sources, from the
+# project it was compiled from.
+_CREDIT = """<tei:teiHeader><tei:fileDesc><tei:titleStmt><tei:title>T</tei:title><tei:respStmt>
+<tei:resp key="trl">Translated by</tei:resp>
+<tei:name ref="urn:x-opensiddur:contributor:opensiddur.org/a-person">A Person</tei:name>
+</tei:respStmt></tei:titleStmt></tei:fileDesc></tei:teiHeader>"""
+
+
+def _with_credit(document: str) -> str:
+    return document.replace("<tei:text>", _CREDIT + "<tei:text>", 1)
+
+
+def _write_project(directory: Path) -> None:
+    """A project with a licence and a source."""
+    directory.mkdir(exist_ok=True)
+    (directory / "index.xml").write_text(
+        f"""<tei:TEI xmlns:tei="{TEI}" xml:lang="en"><tei:teiHeader><tei:fileDesc>
+<tei:titleStmt><tei:title>T</tei:title></tei:titleStmt><tei:publicationStmt><tei:availability>
+<tei:licence target="https://creativecommons.org/publicdomain/zero/1.0/">CC0</tei:licence>
+</tei:availability></tei:publicationStmt><tei:sourceDesc><tei:bibl><tei:title>The Old
+Book</tei:title><tei:date>1900</tei:date></tei:bibl></tei:sourceDesc></tei:fileDesc>
+</tei:teiHeader><tei:text><tei:body/></tei:text></tei:TEI>"""
+    )
+
+
 class TestSettings(unittest.TestCase):
     def test_by_default_a_book_carries_the_open_siddur_notice(self):
         notice = SettingsYaml().distribution.notice
@@ -79,6 +107,9 @@ class TestSettings(unittest.TestCase):
                 "Distributed by the Open Siddur Project",
                 "https://opensiddur.org",
                 "https://github.com/opensiddur",
+                "This is an open source book, derived from these free [sources](#sources). "
+                "It is made possible by its [contributors](#contributors), who freely "
+                "[license](#licenses) their work.",
             ],
         )
         self.assertEqual(notice.position, "bottom")
@@ -125,6 +156,7 @@ class TestSettings(unittest.TestCase):
             ("logo name", {"notice": {"logo": "my#logo.png"}}),
             ("off is none", {"notice": "off"}),
             ("blank line", {"notice": {"text": ["One", " "]}}),
+            ("unknown section link", {"notice": {"text": ["See [this](#index)."]}}),
             ("blank statement", {"back_notice": {"print": [""]}}),
         ):
             with self.subTest(name), self.assertRaises(ValidationError):
@@ -154,6 +186,32 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(
             notices.notice_runs("snake_case at https://x.org/a_b"),
             [(RunKind.TEXT, "snake_case at "), (RunKind.URL, "https://x.org/a_b")],
+        )
+
+    def test_a_link_to_a_section_the_book_has(self):
+        line = "See _its_ [sources](#sources), [texts](#licenses). [Note] (x)"
+        self.assertEqual(
+            notices.notice_runs(line, {RunKind.SOURCES}),
+            [
+                (RunKind.TEXT, "See "),
+                (RunKind.EMPHASIS, "its"),
+                (RunKind.TEXT, " "),
+                (RunKind.SOURCES, "sources"),
+                # A section it has not is only its words.
+                (RunKind.TEXT, ", texts. [Note] (x)"),
+            ],
+        )
+
+    def test_the_sections_a_colophon_has(self):
+        self.assertEqual(
+            notices.colophon_sections(Colophon(licenses=[], credits=[], sources=[])),
+            frozenset(),
+        )
+        self.assertEqual(
+            notices.colophon_sections(
+                Colophon.model_construct(licenses=["x"], credits=["x"], sources=[])
+            ),
+            {RunKind.LICENSES, RunKind.CONTRIBUTORS},
         )
 
     def test_a_url_keeps_a_parenthesis_it_opened(self):
@@ -248,7 +306,15 @@ class TestTex(unittest.TestCase):
             + "}\\\\{}\n"
             "Distributed by the Open Siddur Project\\\\{}\n"
             "{\\urlstyle{same}\\url{https://opensiddur.org}}\\\\{}\n"
-            "{\\urlstyle{same}\\url{https://github.com/opensiddur}}}\n\n",
+            "{\\urlstyle{same}\\url{https://github.com/opensiddur}}\\\\{}\n"
+            "This is an open source book, derived from these free sources. It is made "
+            "possible by its contributors, who freely license their work.}\n\n",
+        )
+
+    def test_a_section_link_gives_its_page(self):
+        self.assertEqual(
+            notice_line_to_tex("these [sources](#sources).", {RunKind.SOURCES}),
+            r"these \hyperref[os-sources]{sources} (page~\pageref*{os-sources}).",
         )
 
     def test_the_notice_stands_where_it_is_asked_to(self):
@@ -406,9 +472,15 @@ class TestElectronicBook(unittest.TestCase):
         )
         self.compiled = self.base / "compiled.xml"
 
-    def _build(self, front: str = _TITLE_PAGE, settings: str | None = None) -> str:
+    def _build(
+        self,
+        front: str = _TITLE_PAGE,
+        settings: str | None = None,
+        credit: bool = False,
+    ) -> str:
+        document = _document(front)
         self.compiled.write_text(
-            _document(front).replace(
+            (_with_credit(document) if credit else document).replace(
                 'xml:lang="en"',
                 'xml:lang="en" p:destination="electronic" p:project="proj" p:file_name="index.xml"',
                 1,
@@ -490,6 +562,20 @@ class TestElectronicBook(unittest.TestCase):
             'A &lt;b&gt; <em>genizah</em> <a href="https://x.org">https://x.org</a>',
         )
 
+    def test_the_notice_links_to_the_colophons_sections(self):
+        _write_project(self.base / "proj")
+        page = self._build(credit=True)
+        aside = page.split('<aside class="os-distribution">', 1)[1].split("</aside>")[0]
+        about = page.split('<footer class="os-about">', 1)[1]
+        for section in ("contributors", "sources", "licenses"):
+            with self.subTest(section):
+                self.assertIn(f'<a href="#os-{section}">', aside)
+                self.assertIn(f'<h2 id="os-{section}">{section.title()}</h2>', about)
+
+    def test_a_section_the_book_has_not_is_not_linked(self):
+        aside = self._build().split('<aside class="os-distribution">', 1)[1]
+        self.assertIn("these free sources. It", aside.split("</aside>")[0])
+
 
 @unittest.skipUnless(
     shutil.which("lualatex") and shutil.which("pdftotext"),
@@ -533,6 +619,58 @@ class TestPrintedPages(unittest.TestCase):
         self.assertEqual(pages[2].split()[0], "iii")
         self.assertIn("genizah", re.sub(r"\s+", " ", pages[-1]))
         self.assertNotIn("Metadata", pages[-1])
+
+
+class TestSectionLinksInPrint(unittest.TestCase):
+    """In a real PDF from each engine: a link goes to the section, and its page is given."""
+
+    def test_the_links_and_their_pages(self):
+        engines = available_engines()
+        if not engines:
+            self.skipTest("requires a PDF engine and pdftotext")
+        for engine in engines:
+            with self.subTest(engine), tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp)
+                _write_project(work / "proj")
+                (work / "in.xml").write_text(
+                    _with_credit(_document(_TITLE_PAGE)).replace(
+                        'xml:lang="en"',
+                        'xml:lang="en" p:project="proj" p:file_name="index.xml"',
+                        1,
+                    )
+                )
+                (work / "settings.yaml").write_text(f"print:\n  engine: {engine}\n")
+                with patch("sys.stderr"):
+                    self.assertTrue(
+                        export_to_pdf(
+                            work / "in.xml",
+                            work / "out.pdf",
+                            settings_file=work / "settings.yaml",
+                            project_directory=work,
+                        )
+                    )
+                self._check(PdfReader(work / "out.pdf"))
+
+    def _check(self, reader: PdfReader) -> None:
+        texts = [" ".join(page.extract_text().split()) for page in reader.pages]
+        notice = next(i for i, text in enumerate(texts) if "open source book" in text)
+        numbers = re.findall(r"\(page\s*(\w+)\)", texts[notice])
+        targets = {}
+        for annotation in reader.pages[notice].get("/Annots", []):
+            action = annotation.get_object().get("/A", {})
+            if action.get("/S") == "/GoTo":
+                destination = reader.named_destinations[action["/D"]]
+                page = reader.get_destination_page_number(destination)
+                # The words, their page number, and either's second line are links.
+                if action["/D"] not in targets:
+                    targets[action["/D"]] = page
+        # In the order of the text. Each engine names its destinations its own way.
+        order = ("sources", "contributors", "licenses")
+        pages = list(targets.values())
+        self.assertEqual(len(pages), len(order))
+        self.assertEqual([reader.page_labels[page] for page in pages], numbers)
+        for page, name in zip(pages, order):
+            self.assertIn(name.title(), texts[page])
 
 
 if __name__ == "__main__":

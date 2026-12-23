@@ -17,6 +17,7 @@ import argparse
 import os
 import re
 import sys
+from collections.abc import Set
 from pathlib import Path
 
 from lxml import etree
@@ -103,6 +104,15 @@ def extract_licenses(
     )
 
 
+def _section_heading(kind: RunKind) -> str:
+    """A section of the colophon, where a link to it goes. The anchor is inside the heading,
+    so that no page can break between them."""
+    return (
+        f"\\section*{{\\phantomsection\\label{{{notices.section_anchor(kind)}}}"
+        f"{notices.SECTION_TITLES[kind]}}}\n"
+    )
+
+
 def licenses_to_tex(licenses: list[LicenseRecord]) -> str:
     """Convert a list of LicenseRecord objects into a LaTeX section."""
     if not licenses:
@@ -116,8 +126,8 @@ def licenses_to_tex(licenses: list[LicenseRecord]) -> str:
         for license in licenses
     )
     return (
-        "\\section*{Legal}\n"
-        "This document includes copyrighted texts licensed under the following licenses.\n"
+        _section_heading(RunKind.LICENSES)
+        + "This document includes copyrighted texts licensed under the following licenses.\n"
         "The full text of the licenses can be found at the given URLs:\n\n"
         "\\begin{itemize}\n"
         f"{items}\n"
@@ -125,10 +135,11 @@ def licenses_to_tex(licenses: list[LicenseRecord]) -> str:
     )
 
 
-def notice_line_to_tex(text: str) -> str:
-    """One line of a distribution or back notice: its text escaped, its URLs and emphasis set."""
+def notice_line_to_tex(text: str, sections: Set[RunKind] = frozenset()) -> str:
+    """One line of a distribution or back notice: its text escaped, its links and emphasis
+    set. A link to a section of the colophon gives its page, for a reader on paper."""
     tex = ""
-    for kind, run in notices.notice_runs(text):
+    for kind, run in notices.notice_runs(text, sections):
         if kind is RunKind.URL:
             # The URL is set inside a macro's argument, where \url reads it already tokenized:
             # % and # have to be escaped there to survive at all (url.sty documents this),
@@ -143,6 +154,12 @@ def notice_line_to_tex(text: str) -> str:
             )
         elif kind is RunKind.EMPHASIS:
             tex += "\\emph{" + escape_with_hebrew_runs(run) + "}"
+        elif kind in notices.SECTION_LINKS:
+            anchor = notices.section_anchor(kind)
+            tex += (
+                f"\\hyperref[{anchor}]{{{escape_with_hebrew_runs(run)}}} "
+                f"(page~\\pageref*{{{anchor}}})"
+            )
         else:
             tex += escape_with_hebrew_runs(run)
     return tex
@@ -160,7 +177,9 @@ _NOTICE_FILLS = {
 
 
 def distribution_notice_to_tex(
-    notice: DistributionNotice | None, logo: Path | None
+    notice: DistributionNotice | None,
+    logo: Path | None,
+    sections: Set[RunKind] = frozenset(),
 ) -> str:
     """The body of the distribution notice's page, or nothing if the book carries none.
 
@@ -183,7 +202,7 @@ def distribution_notice_to_tex(
         lines.append(
             f"\\includegraphics[width={notice.logo_width}]{{{logo.resolve().as_posix()}}}"
         )
-    lines += [notice_line_to_tex(line) for line in notice.text]
+    lines += [notice_line_to_tex(line, sections) for line in notice.text]
     above, below = _NOTICE_FILLS[notice.position]
     # A page that is all fills and no box would be dropped: \null holds the top of it.
     return (
@@ -199,12 +218,14 @@ def distribution_notice_to_tex(
     )
 
 
-def back_notice_to_tex(items: list[str]) -> str:
+def back_notice_to_tex(items: list[str], sections: Set[RunKind] = frozenset()) -> str:
     """The book's last page, after the colophon: the back notice, at the foot of the page."""
     if not items:
         return ""
     # `\\item{}`: a bare \\item would read a statement beginning with [ as its label.
-    entries = "\n".join(f"\\item{{}} {notice_line_to_tex(item)}" for item in items)
+    entries = "\n".join(
+        f"\\item{{}} {notice_line_to_tex(item, sections)}" for item in items
+    )
     return (
         "\\clearpage\n"
         "\\thispagestyle{empty}\n"
@@ -217,7 +238,7 @@ def credits_to_tex(credits: list[RoleCredits]) -> str:
     """Convert ordered credits into a LaTeX appendix section."""
     if not credits:
         return ""
-    tex = "\\section*{Contributor credits}\n"
+    tex = _section_heading(RunKind.CONTRIBUTORS)
     for role in credits:
         tex += f"\\subsection*{{{escape_with_hebrew_runs(role.heading)}}}\n"
         for group in role.namespaces:
@@ -325,8 +346,7 @@ def sources_to_tex(sources: list[SourceRecord]) -> tuple[str, str]:
         "\\addbibresource{\\jobname.bib}\n"
     )
     postamble_tex = (
-        "\n\\section*{Sources}\n"
-        "\\begingroup\n"
+        "\n" + _section_heading(RunKind.SOURCES) + "\\begingroup\n"
         "\\nocite{*}\n"
         "\\printbibliography[heading=none]\n"
         "\\endgroup\n"
@@ -412,19 +432,22 @@ def transform_xml_to_tex(
         settings = load_output_settings(settings_file, resolve_fonts=typography is None)
         typography = typography or settings.typography
         distribution = distribution or settings.distribution
-    notice = notices.distribution_notice(distribution)
-    notice_tex = distribution_notice_to_tex(
-        notice, notices.resolve_logo(notice, settings_file) if notice else None
-    )
-    # PDF is the printed book.
-    back_notice_tex = back_notice_to_tex(
-        notices.back_notice_items(distribution, "print")
-    )
-
     if project_directory is None:
         project_directory = projects_source_root
     project_directory = project_directory.resolve()
     colophon = build_colophon(Path(input_file), project_directory)
+    sections = notices.colophon_sections(colophon)
+    notice = notices.distribution_notice(distribution)
+    notice_tex = distribution_notice_to_tex(
+        notice,
+        notices.resolve_logo(notice, settings_file) if notice else None,
+        sections,
+    )
+    # PDF is the printed book.
+    back_notice_tex = back_notice_to_tex(
+        notices.back_notice_items(distribution, "print"), sections
+    )
+
     licenses_tex = licenses_to_tex(colophon.licenses)
     credits_tex = credits_to_tex(colophon.credits)
     sources_preamble_tex, sources_postamble_tex = sources_to_tex(colophon.sources)

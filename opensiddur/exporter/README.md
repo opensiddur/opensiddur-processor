@@ -411,7 +411,9 @@ own at the start of the front matter. The electronic book has it after its title
 statement is on the last page, after the colophon. `back_notice` has an `electronic` and a
 `print` version: the PDF takes `print`, the electronic book `electronic`. Either part can be
 replaced, or set to `none`. In the PDF, `typography.styles.distribution_notice` and `back_notice` set
-their type. `books --check` reports a logo that is not there. The example settings file
+their type. In a line of either, a URL is a link, `_words_` are emphasised, and `[words](#sources)`
+links to that section of the colophon (`#contributors`, `#sources` or `#licenses`), with its page
+number in the PDF; in a book without that section it is only the words. `books --check` reports a logo that is not there. The example settings file
 (`doc/exporter-settings.example.yaml`) gives the defaults in full.
 
 ### Transclusion priority

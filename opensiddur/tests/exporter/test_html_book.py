@@ -1374,7 +1374,9 @@ class TestBuildBook(unittest.TestCase):
             )
         )
         page = build_book(self.compiled, self.settings, self.base)
-        (href,) = re.findall(r'<a [^>]*href="#([^"]+)"', page)
+        (href,) = re.findall(
+            r'<a [^>]*href="#(?!os-(?:sources|contributors|licenses)")([^"]+)"', page
+        )
         self.assertIn(f'id="{href}"', page)
 
     def test_title_from_the_settings(self):
@@ -1477,7 +1479,7 @@ class TestBuildBook(unittest.TestCase):
 
     def test_colophon_cites_the_sources(self):
         about = self._between(self._build(), '<footer class="os-about">', "</footer>")
-        self.assertIn('<h2>Sources</h2><ul class="os-sources">', about)
+        self.assertIn('<h2 id="os-sources">Sources</h2><ul class="os-sources">', about)
         self.assertIn(
             "<li>A. Writer. <cite>Prayers &amp; Hymns</cite>. London, The Press, 1912. "
             '<a href="https://example.org/book">https://example.org/book</a>.</li>',
