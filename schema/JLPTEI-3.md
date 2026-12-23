@@ -179,6 +179,40 @@ of the `prayer`, `poem` or `bible` text whose path it carries. See
 
 To add URNs to reference parts of poems and prayers that don't have natural line divisions or have alternative numbers of lines, use the transliterated first word (or phrase, if the word is ambiguous) as the name of the division. For example `urn:x-opensiddur:text:poem:yonah_matzah/hayom` for the stanza in the song `יונה מצאה` that begins `היום אשר נא כצאן`.
 
+### Naming a text and setting it again
+
+`corresp` does two things: it says which text or section an element is, and it makes the element a place that URN
+can be transcluded from. A URN therefore names only one element in a file. `sameAs` does only the first: the element
+sets the text or section that has that URN, but the URN never resolves to it. Notes on the URN are set at either.
+
+To set a text again, choose the first of these that fits:
+
+1. **Transclude it.** The transclusion brings the text with its own `corresp`, headings, notes and translation. A
+   book that arranges texts from another project transcludes each one whole, even when the text's own file holds
+   only headings and further transclusions.
+2. **Name the section with `corresp`** when the book arranges a section (a `siddur:` URN, which names a place and
+   not words) for itself.
+3. **Mark it with `sameAs`** when `corresp` cannot be used:
+   - the same section is arranged more than once in one file: the first has `corresp`, the later ones `sameAs`;
+   - the book has to change something inside another project's text, and so writes out its structure. Naming that
+     with `corresp` would make it a rival of the edition's own text wherever the URN is transcluded.
+
+For example, a siddur that writes out the Rosh Hashanah Amidah twice, for the silent Amidah and for the repetition:
+
+```xml
+<tei:div>
+  <tei:head xml:lang="en">Silent Amidah</tei:head>
+  <tei:div corresp="urn:x-opensiddur:text:siddur:rosh_hashanah/minchah_maariv/amidah">…</tei:div>
+</tei:div>
+<tei:div>
+  <tei:head xml:lang="en">Reader’s repetition</tei:head>
+  <tei:div sameAs="urn:x-opensiddur:text:siddur:rosh_hashanah/minchah_maariv/amidah">…</tei:div>
+</tei:div>
+```
+
+A note on the Amidah that is out of context in the first (see [Conditional notes](#conditional-notes)) is set in the
+second. `sameAs` is read this way on `tei:div` and `tei:milestone`.
+
 ## URN scope
 
 All URIs reference the following scopes:
@@ -190,7 +224,7 @@ All URIs reference the following scopes:
    - otherwise, the end of its outermost `tei:div`, or of the section of the text it is in (`tei:body`, `tei:front` or `tei:back`) when it is in no division. This runs past the end of its own paragraph, so the last chapter of a book runs to the end of the book, not to the end of its first paragraph. It does not run past the division: material after the book's division, such as a colophon, is not in the scope, and a milestone after it does not end the scope.
 
    This is the one statement of a milestone's scope. The other specifications refer to it.
-3. A `milestone` that carries a `unit` but **no** `corresp` is a *terminator*: it ends the scope opened by the nearest preceding milestone of that same unit, and opens nothing itself.
+3. A `milestone` that carries a `unit` but **no** `corresp` (or `sameAs`) is a *terminator*: it ends the scope opened by the nearest preceding milestone of that same unit, and opens nothing itself.
 
 4. If the URI is on an empty anchor (`anchor`), it references that specific point in the document.
 
@@ -1218,6 +1252,9 @@ If it applies to a longer section of text, a `targetEnd` attribute pointing to a
 A short section of quoted text may be used to label the note, enclosed in `tei:label`.
 
 Editorial and commentary notes may also have a `corresp` attribute in the `urn:x-opensiddur:notes:` namespace.
+
+A note is set at the element that names its target with `corresp`, and at any element that says with `sameAs`
+that it sets the same text (see [Naming a text and setting it again](#naming-a-text-and-setting-it-again)).
 
 #### Conditional notes
 

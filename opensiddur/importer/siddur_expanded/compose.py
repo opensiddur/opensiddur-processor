@@ -1,7 +1,9 @@
 """Reuse source structure while retaining every word of prayer in its edition.
 
-Only structural containers are expanded. A unit that owns prayer words remains
-one transclusion, so no Hebrew or translation is copied into the new project.
+A text (`prayer:`, `poem:`) is one transclusion, with its edition's headings, notes and
+translation, so no Hebrew or translation is copied into the new project. Only the
+containers this book arranges itself are expanded: the edition's sections (`siddur:`),
+and a text of which this book changes a part.
 """
 
 import unicodedata
@@ -42,6 +44,49 @@ class Composer:
                 for div in root.xpath("//tei:body/tei:div[@corresp]", namespaces=NS):
                     target[div.get("corresp")] = div
 
+    def whole(self, urn, *, replace=None, omit=(), mode=None, conditions=None):
+        """Whether the text `urn` is transcluded as the edition has it.
+
+        It is unless it is a section, whose arrangement is this book's own, or unless
+        expanding it with these arguments would change something inside it.
+        """
+        if urn not in self.units or self.has_words(self.units[urn]):
+            return True
+        if urn.startswith(SIDDUR):
+            return False
+        changed = {*(replace or {}), *omit}
+        pending, seen = [urn], set()
+        while pending:
+            name = pending.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            unit = self.units[name]
+            if any(
+                e.get(XID) in (conditions or {})
+                for e in unit.iter(f"{{{J}}}conditional")
+            ) or any(
+                mode is not None and self.is_amidah_direction(e)
+                for e in unit.iter(f"{{{T}}}note")
+            ):
+                return False
+            for e in unit.iter(f"{{{J}}}transclude"):
+                target = unpinned(e.get("target"))
+                if target in changed or e.get("target") in changed:
+                    return False
+                if self.structural(target):
+                    pending.append(target)
+        return True
+
+    @staticmethod
+    def is_amidah_direction(note):
+        """Whether `note` says how the Amidah is repeated, which this book sets out."""
+        text = " ".join("".join(note.itertext()).split())
+        return (
+            "The Reader repeats the" in text
+            or "is recited in silent devotion while standing" in text
+        )
+
     def structural(self, urn):
         """Whether `urn` is one of the edition's containers, which this book expands."""
         return urn in self.units and not self.has_words(self.units[urn])
@@ -77,7 +122,7 @@ class Composer:
         titles = set()
         for units in (self.units, self.english):
             source = units.get(target)
-            if source is None or not self.has_words(source):
+            if source is None:
                 continue
             for child in source:
                 if child.tag == f"{{{T}}}head":
@@ -98,6 +143,7 @@ class Composer:
         A heading may not follow a division among its siblings. An expanded unit
         arrives as an anonymous division; where its parent goes on to a heading,
         its contents take its place, provided every scope inside it is closed.
+        What `@sameAs` said the division sets is lost with it.
         """
         for parent in list(root.iter()):
             children = list(parent)
@@ -107,7 +153,7 @@ class Composer:
             for div in children[: heads[-1]]:
                 if (
                     div.tag != f"{{{T}}}div"
-                    or div.attrib
+                    or set(div.attrib) - {"sameAs"}
                     or div.find("tei:head", NS) is not None
                 ):
                     continue
@@ -266,7 +312,13 @@ class Composer:
     ):
         urn = urn if urn.startswith("urn:") else TEXT + urn
         self.used.add(urn)
-        if urn not in self.units or self.has_words(self.units[urn]):
+        changes = {
+            "replace": replace,
+            "omit": omit,
+            "mode": mode,
+            "conditions": conditions,
+        }
+        if include_heading and self.whole(urn, **changes):
             return transclude(urn)
         if self.depth > 24:
             raise ValueError("Structural transclusion cycle: " + urn)
@@ -281,15 +333,18 @@ class Composer:
                     root.remove(heading)
             # A section (`siddur:`) names a place, which the expanded book shares with
             # the edition: `scan_links` reads it to link the page of the printing the
-            # edition makes there. Other wrapper identities are the edition's texts.
-            # Reusing them here would compete with that edition and select its
-            # unexpanded parallel container.
+            # edition makes there, and the edition's notes on it are set here. A text
+            # is the edition's: reusing its name here would compete with that edition
+            # and select its unexpanded parallel container. `@sameAs` says which text
+            # an element sets without naming it, and its notes find that too.
             for element in root.iter():
                 corresp = element.get("corresp", "")
-                if corresp.startswith(SIDDUR) and element.tag == f"{{{T}}}div":
+                if corresp.startswith(SIDDUR):
                     continue
                 if element.tag == f"{{{T}}}div" or corresp.startswith(TEXT):
                     element.attrib.pop("corresp", None)
+                    if corresp.startswith(TEXT):
+                        element.set("sameAs", corresp)
             # The book may set any edition's words, so it carries no edition's pages:
             # a page break comes only from the text a transclusion sets, as one break
             # per printing in that text's own file.
@@ -305,10 +360,7 @@ class Composer:
                     or "pages " in text
                 ):
                     e.getparent().remove(e)
-                elif mode is not None and (
-                    "The Reader repeats the" in text
-                    or "is recited in silent devotion while standing" in text
-                ):
+                elif mode is not None and self.is_amidah_direction(e):
                     e.getparent().remove(e)
             # The abridged Amidah is an alternative reference item, not another
             # prayer to say after the complete Amidah.
@@ -339,7 +391,8 @@ class Composer:
                     if e.get(attribute):
                         e.set(attribute, unpinned(e.get(attribute)))
                 target = e.get("target")
-                if target not in omit and target not in replace:
+                whole = self.whole(target, **changes)
+                if whole and target not in omit and target not in replace:
                     self.remove_redundant_heads(e, target)
                 self.used.add(target)
                 if target in omit:
@@ -348,16 +401,7 @@ class Composer:
                     replacement = replace[target]
                 else:
                     replacement = (
-                        self.source(
-                            target,
-                            replace=replace,
-                            omit=omit,
-                            mode=mode,
-                            conditions=conditions,
-                        )
-                        if target in self.units
-                        and not self.has_words(self.units[target])
-                        else serialize(e)
+                        serialize(e) if whole else self.source(target, **changes)
                     )
                 parent = e.getparent()
                 index = parent.index(e)
