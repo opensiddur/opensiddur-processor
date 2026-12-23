@@ -202,7 +202,9 @@ def milestone_terminates(element: ElementBase, following: ElementBase) -> bool:
     if containers is not None and containing_units(following_unit) is not None:
         return following_unit == unit or following_unit in containers
 
-    num_dividers = element.get("corresp", "").split(":")[-1].count("/")
+    # A milestone that marks another setting of a division named elsewhere has `@sameAs`.
+    opened = element.get("corresp") or element.get("sameAs") or ""
+    num_dividers = opened.split(":")[-1].count("/")
     following_dividers = following.get("corresp", "").split(":")[-1].count("/")
     return following_dividers <= num_dividers
 

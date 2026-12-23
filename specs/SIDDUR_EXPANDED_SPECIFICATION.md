@@ -264,6 +264,20 @@ thousands of intentional prayer transclusions are not materialized as potential
 footnotes at every repeated blessing. Its general reference API remains available
 without the filter.
 
+The book holds no commentary of its own: Birnbaum's notes stay in his English project
+and are found by their targets. A text (`prayer:`, `poem:`) is therefore transcluded
+whole, with his headings, notes and translation, even when his file for it holds only
+headings and transclusions. A psalm within it has the translation his edition gives it,
+not the one the volume lists first for Bible passages.
+
+Only sections (`siddur:`) are expanded, and a text of which the builder changes a part
+(`Composer.whole`): one with something replaced, omitted or given another condition, as
+the lighting of the Chanukah candles is. An expanded section keeps its `corresp`, and a
+later setting of it in the same file has `sameAs`; an expanded text has `sameAs` only
+(see "Naming a text and setting it again" in `schema/JLPTEI-3.md`). Where the builder
+arranges a section without expanding it (the weekday Torah service, Uva Letzion at
+Shabbat Minchah), it names it with `setting_of`.
+
 Special haftarah precedence follows the [Hebcal leyning selection rules](https://github.com/hebcal/hebcal-leyning/blob/main/src/specialReadings.ts),
 using the local source dataset: Shuva selects its Vayeilech or Haazinu form,
 Kedoshim can restore a displaced Achrei Mot reading, and Ki Teitzei on 14 Elul

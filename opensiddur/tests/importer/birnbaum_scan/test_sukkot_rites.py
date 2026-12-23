@@ -4,7 +4,7 @@ import unittest
 
 from opensiddur.exporter.condition_eval import TriState
 from opensiddur.importer.birnbaum_scan.build import sukkot_rites as r
-from opensiddur.importer.birnbaum_scan.build.common import PROJECT_EN
+from opensiddur.importer.birnbaum_scan.build.common import PROJECT_EN, PROJECT_HE
 
 from .test_tachanun_conditions import NS, evaluate, fragment
 
@@ -54,6 +54,20 @@ class TestSukkotRites(unittest.TestCase):
                     r.FIRST_USE, {("opensiddur:practice", "lulav-first-use"): selected}
                 ),
                 TriState.TRUE if selected else TriState.FALSE,
+            )
+
+    def test_where_the_service_continues_is_said_at_the_place(self):
+        # Not in the texts, which other services transclude.
+        for project in (PROJECT_HE, PROJECT_EN):
+            bodies = {u["name"]: u["body"] for u in r.units(project)}
+            for text in ("sukkot_geshem", "sukkot_haqqafot"):
+                self.assertNotRegex(bodies[text], r"continues on|page \d")
+            self.assertRegex(
+                bodies["sukkot_rites"], r"(?s)tefillat_geshem\"/>.*\(page \d+\)"
+            )
+            self.assertRegex(
+                bodies["sukkot_rites"],
+                r"(?s)haqqafot_simchat_torah\"/>.*The service continues on page \d+",
             )
 
     def test_simchat_torah_in_both_locations(self):
