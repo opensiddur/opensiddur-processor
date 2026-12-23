@@ -294,9 +294,11 @@ class DistributionNotice(BaseModel):
             "Distributed by the Open Siddur Project",
             "https://opensiddur.org",
             "https://github.com/opensiddur",
-            "This is an open source book, derived from these free [sources](#sources). "
-            "It is made possible by its [contributors](#contributors), who freely "
-            "[license](#licenses) their work.",
+            (
+                "This is an open source book, derived from these free [sources](#sources). "
+                "It is made possible by its [contributors](#contributors), who freely "
+                "[license](#licenses) their work."
+            ),
         ]
     )
 
