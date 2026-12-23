@@ -156,7 +156,9 @@ book on the project's GitHub Pages site, where a reader opens it from a link, in
 reads it offline. The folder holds the one-file book as `index.html`, with a manifest, icons and a
 service worker (`sw.js`) that keeps the files in a cache named for the release tag. A new edition
 waits for the reader: the page offers "A new edition is available: Reload" and never reloads by
-itself. `books` writes the folder to `site/<book>/<variant>/` beside the book.
+itself. `books` writes the folder to `site/<book>/<variant>/` beside the book. The site's landing
+page (`pwa --index`) is for readers, and describes each book by its settings file's `description`:
+write that for them too, and keep notes about the build in the file's comments.
 
 The place is the reader's: a city from `html/places.yaml`, the device's location, or
 coordinates with a time zone. The device reads the clock in that zone, and decides Israel by

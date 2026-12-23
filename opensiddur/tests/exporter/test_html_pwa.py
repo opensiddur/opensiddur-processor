@@ -83,7 +83,19 @@ class TestSite(unittest.TestCase):
         write_site(self.book, self.root / "site" / "a" / "one", "v1")
         page = write_index(self.root / "site").read_text("utf-8")
         self.assertLess(page.index('href="a/one/"'), page.index('href="b/two/"'))
-        self.assertIn("<span>B</span>", page)
+        self.assertIn("<p>B</p>", page)
+        self.assertIn('src="b/two/icon-192.png"', page)
+        with Image.open(self.root / "site" / "logo.png") as logo:
+            self.assertEqual(logo.size, (240, 240))
+
+    def test_index_is_written_for_readers(self):
+        write_site(self.book, self.root / "site" / "a" / "one", "v1")
+        page = write_index(self.root / "site").read_text("utf-8")
+        self.assertIn("<h3>Siddur &amp; more</h3>", page)
+        for device in ("iPhone or iPad", "Android", "Computer"):
+            self.assertIn(f"<dt>{device}</dt>", page)
+        # Nothing of how the books are made, such as an issue or the software's name.
+        self.assertNotRegex(page, r"opensiddur-processor|[Rr]elease|pull request")
 
     def test_main(self):
         site = self.root / "site"
