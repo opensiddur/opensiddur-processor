@@ -32,7 +32,7 @@ class TestComposition(unittest.TestCase):
             p.mkdir()
             p.joinpath("index.xml").write_text(
                 f'''<tei:TEI xmlns:tei="{T}" xmlns:j="{J}"><tei:text><tei:body>
-            <tei:div corresp="{TEXT}section"><tei:head xml:lang="{lang}">{title}</tei:head>
+            <tei:div corresp="{TEXT}siddur:section"><tei:head xml:lang="{lang}">{title}</tei:head>
             <j:conditional xml:id="local"><tei:fs type="opensiddur:recitation"><tei:f name="repetition"><tei:binary value="true"/></tei:f></tei:fs></j:conditional>
             <j:transclude target="{TEXT}prayer"/><j:endConditional target="#local"/>
             <j:transclude target="{TEXT}bible:genesis/1/1" targetEnd="{TEXT}bible:genesis/1/3"/>
@@ -45,8 +45,8 @@ class TestComposition(unittest.TestCase):
 
     def test_repeated_structure_has_distinct_scopes_and_preserves_range(self):
         tree = parse_fragment(
-            self.composer.source(TEXT + "section")
-            + self.composer.source(TEXT + "section")
+            self.composer.source(TEXT + "siddur:section")
+            + self.composer.source(TEXT + "siddur:section")
         )
         ids = tree.xpath("//@xml:id", namespaces=NS)
         self.assertEqual(len(ids), len(set(ids)))
@@ -70,12 +70,12 @@ class TestComposition(unittest.TestCase):
 
     def test_explicit_service_wrapper_can_own_the_container_heading(self):
         tree = parse_fragment(
-            self.composer.source(TEXT + "section", include_heading=False)
+            self.composer.source(TEXT + "siddur:section", include_heading=False)
         )
         self.assertFalse(tree.xpath("./tei:div/tei:head", namespaces=NS))
         self.assertTrue(tree.xpath(".//j:transclude", namespaces=NS))
         self.assertTrue(
-            parse_fragment(self.composer.source(TEXT + "section")).xpath(
+            parse_fragment(self.composer.source(TEXT + "siddur:section")).xpath(
                 "./tei:div/tei:head", namespaces=NS
             )
         )
@@ -183,7 +183,7 @@ class TestComposition(unittest.TestCase):
 
     def test_replacements_can_insert_reading_before_post_blessing(self):
         value = self.composer.source(
-            TEXT + "section",
+            TEXT + "siddur:section",
             replace={
                 TEXT + "prayer": "<tei:div><tei:p>Inserted structure</tei:p></tei:div>"
             },
@@ -240,7 +240,7 @@ class TestComposition(unittest.TestCase):
         # the ordinary occurrence still tests the current holiday day.
         tree = parse_fragment(
             self.composer.source(
-                TEXT + "section", conditions={"local": service("shaharit")}
+                TEXT + "siddur:section", conditions={"local": service("shaharit")}
             )
         )
         self.assertTrue(
@@ -254,7 +254,7 @@ class TestComposition(unittest.TestCase):
                 './/j:conditional/tei:fs[@type="opensiddur:recitation"]', namespaces=NS
             )
         )
-        original = parse_fragment(self.composer.source(TEXT + "section"))
+        original = parse_fragment(self.composer.source(TEXT + "siddur:section"))
         self.assertTrue(
             original.xpath(
                 './/j:conditional/tei:fs[@type="opensiddur:recitation"]', namespaces=NS
@@ -277,10 +277,10 @@ class TestBirnbaumPinsAreDropped(unittest.TestCase):
             p.mkdir()
             p.joinpath("index.xml").write_text(
                 f'''<tei:TEI xmlns:tei="{T}" xmlns:j="{J}"><tei:text><tei:body>
-            <tei:div corresp="{TEXT}service"><j:transclude target="{TEXT}prayer:kaddish/yitgaddal{pin}"/>
-            <j:transclude target="{TEXT}structure{pin}"/>
+            <tei:div corresp="{TEXT}siddur:service"><j:transclude target="{TEXT}prayer:kaddish/yitgaddal{pin}"/>
+            <j:transclude target="{TEXT}siddur:structure{pin}"/>
             <j:transclude target="{TEXT}bible:psalms/1/1{pin}" targetEnd="{TEXT}bible:psalms/1/3{pin}"/></tei:div>
-            <tei:div corresp="{TEXT}structure"><j:transclude target="{TEXT}prayer:kaddish/yehe_shemeh{pin}"/></tei:div>
+            <tei:div corresp="{TEXT}siddur:structure"><j:transclude target="{TEXT}prayer:kaddish/yehe_shemeh{pin}"/></tei:div>
             <tei:div corresp="{TEXT}prayer:kaddish/yitgaddal"><tei:p>Words</tei:p></tei:div>
             <tei:div corresp="{TEXT}prayer:kaddish/yehe_shemeh"><tei:p>Words</tei:p></tei:div>
             </tei:body></tei:text></tei:TEI>''',
@@ -289,7 +289,7 @@ class TestBirnbaumPinsAreDropped(unittest.TestCase):
         self.composer = Composer(root)
 
     def test_no_transclusion_keeps_a_pin(self):
-        tree = parse_fragment(self.composer.source(TEXT + "service"))
+        tree = parse_fragment(self.composer.source(TEXT + "siddur:service"))
         targets = tree.xpath(
             ".//j:transclude/@target|.//j:transclude/@targetEnd", namespaces=NS
         )
@@ -306,21 +306,23 @@ class TestBirnbaumPinsAreDropped(unittest.TestCase):
         )
 
     def test_a_pinned_structural_unit_is_expanded_like_an_unpinned_one(self):
-        targets = parse_fragment(self.composer.source(TEXT + "service")).xpath(
+        targets = parse_fragment(self.composer.source(TEXT + "siddur:service")).xpath(
             ".//j:transclude/@target", namespaces=NS
         )
-        self.assertFalse([t for t in targets if t.startswith(TEXT + "structure")])
+        self.assertFalse(
+            [t for t in targets if t.startswith(TEXT + "siddur:structure")]
+        )
         self.assertIn(TEXT + "prayer:kaddish/yehe_shemeh", targets)
 
     def test_omit_and_replace_match_a_pinned_transclusion(self):
         omitted = parse_fragment(
             self.composer.source(
-                TEXT + "service", omit={TEXT + "prayer:kaddish/yitgaddal"}
+                TEXT + "siddur:service", omit={TEXT + "prayer:kaddish/yitgaddal"}
             )
         ).xpath(".//j:transclude/@target", namespaces=NS)
         self.assertNotIn(TEXT + "prayer:kaddish/yitgaddal", omitted)
         replaced = self.composer.source(
-            TEXT + "service",
+            TEXT + "siddur:service",
             replace={TEXT + "prayer:kaddish/yitgaddal": "<tei:p>Replacement</tei:p>"},
         )
         self.assertIn("Replacement", replaced)

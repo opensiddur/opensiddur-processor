@@ -265,11 +265,18 @@ footnotes at every repeated blessing. Its general reference API remains availabl
 without the filter.
 
 The book holds no commentary of its own: Birnbaum's notes stay in his English project
-and are found by their targets. A container the book expands is marked with `@sameAs`
-the edition's URN, since naming it with `@corresp` would compete with the edition, and
-the compiler sets the notes on that URN there. Where the builder arranges a section
-itself (the weekday Torah service, Uva Letzion at Shabbat Minchah), it adds the
-marking with `setting_of`.
+and are found by their targets. A text (`prayer:`, `poem:`) is therefore transcluded
+whole, with his headings, notes and translation, even when his file for it holds only
+headings and transclusions. A psalm within it has the translation his edition gives it,
+not the one the volume lists first for Bible passages.
+
+Only sections (`siddur:`) are expanded, and a text of which the builder changes a part
+(`Composer.whole`): one with something replaced, omitted or given another condition, as
+the lighting of the Chanukah candles is. An expanded section keeps its `corresp`, and a
+later setting of it in the same file has `sameAs`; an expanded text has `sameAs` only
+(see "Naming a text and setting it again" in `schema/JLPTEI-3.md`). Where the builder
+arranges a section without expanding it (the weekday Torah service, Uva Letzion at
+Shabbat Minchah), it names it with `setting_of`.
 
 Special haftarah precedence follows the [Hebcal leyning selection rules](https://github.com/hebcal/hebcal-leyning/blob/main/src/specialReadings.ts),
 using the local source dataset: Shuva selects its Vayeilech or Haazinu form,

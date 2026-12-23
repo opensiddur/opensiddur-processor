@@ -54,21 +54,64 @@ class TestSections(unittest.TestCase):
         self.assertIn(f'corresp="{S}chol/arvit"', composed)
         self.assertIn(f'corresp="{S}chol/arvit/shema"', composed)
 
-    def test_a_text_the_book_expands_is_marked_and_not_named(self):
-        # The edition names the text; its notes find this setting by `@sameAs`.
+    def write_hallel(self):
         (self.root / PROJECT_HE / "hallel.xml").write_text(
             document(
-                f'<tei:div corresp="{TEXT}hallel">'
+                f'<tei:div corresp="{S}hosafot/hallel">'
                 f'<tei:milestone unit="section" corresp="{S}hosafot/hallel/opening"/>'
-                f'<j:transclude target="{TEXT}hallel/blessing"/></tei:div>'
+                f'<tei:head xml:lang="he">Hallel</tei:head>'
+                f'<j:transclude target="{TEXT}hallel"/></tei:div>'
+                f'<tei:div corresp="{TEXT}hallel"><tei:head xml:lang="he">Hallel</tei:head>'
+                f'<j:conditional xml:id="full"/><tei:note>Stand.</tei:note>'
+                f'<j:transclude target="{TEXT}hallel/blessing"/>'
+                f'<j:transclude target="{TEXT}hallel/psalm"/>'
+                '<j:endConditional target="#full"/></tei:div>'
+                f'<tei:div corresp="{TEXT}hallel/psalm">'
+                '<j:transclude target="urn:x-opensiddur:text:bible:psalms/113"/></tei:div>'
             ),
             encoding="utf-8",
         )
-        root = etree.fromstring(document(Composer(self.root).source(TEXT + "hallel")))
-        self.assertEqual(root.xpath("//@corresp"), [])
+        return Composer(self.root)
+
+    def compose(self, urn, **kwargs):
+        return etree.fromstring(document(self.write_hallel().source(urn, **kwargs)))
+
+    def targets(self, root):
+        return [e.get("target") for e in root.iter(f"{{{J}}}transclude")]
+
+    def test_a_text_is_transcluded_whole(self):
+        # With its edition's headings, notes and translation, though it holds no words.
+        root = self.compose(S + "hosafot/hallel")
+        self.assertEqual(self.targets(root), [TEXT + "hallel"])
+        self.assertEqual(self.targets(self.compose(TEXT + "hallel")), [TEXT + "hallel"])
+        # Its own title replaces the section's identical one.
+        self.assertEqual(list(root.iter(f"{{{T}}}head")), [])
+
+    def test_a_section_milestone_keeps_its_name(self):
+        root = self.compose(S + "hosafot/hallel")
         self.assertEqual(
-            root.xpath("//@sameAs"), [TEXT + "hallel", S + "hosafot/hallel/opening"]
+            [e.get("corresp") for e in root.iter(f"{{{T}}}milestone")],
+            [S + "hosafot/hallel/opening"],
         )
+
+    def test_a_text_the_book_changes_is_expanded_and_marked_not_named(self):
+        psalm = TEXT + "hallel/psalm"
+        blessing = TEXT + "hallel/blessing"
+        bible = "urn:x-opensiddur:text:bible:psalms/113"
+        for changes, expected in (
+            ({"omit": (blessing,)}, [psalm]),
+            ({"replace": {blessing: "<tei:p>x</tei:p>"}}, [psalm]),
+            ({"conditions": {"full": "<j:all/>"}}, [blessing, psalm]),
+            # A change deeper down expands every container on the way to it.
+            ({"omit": (bible,)}, [blessing]),
+        ):
+            with self.subTest(changes=changes):
+                root = self.compose(TEXT + "hallel", **changes)
+                self.assertEqual(self.targets(root), expected)
+                self.assertNotIn(TEXT + "hallel", root.xpath("//@corresp"))
+                self.assertIn(TEXT + "hallel", root.xpath("//@sameAs"))
+        root = self.compose(TEXT + "hallel", conditions={"elsewhere": "<j:all/>"})
+        self.assertEqual(self.targets(root), [TEXT + "hallel"])
 
     def test_the_book_carries_no_page_breaks_of_its_own(self):
         # Its pages come only from the texts it transcludes (#453).
@@ -85,9 +128,18 @@ class TestUniqueSections(unittest.TestCase):
                 f'<tei:div corresp="{S}chol/minchah/amidah"><tei:p>a</tei:p></tei:div>'
                 f'<tei:div corresp="{S}chol/minchah/amidah"><tei:p>b</tei:p></tei:div>'
                 f'<tei:div corresp="{S}chol/arvit"/>'
+                f'<tei:milestone unit="section" corresp="{S}a"/>'
+                f'<tei:milestone unit="section" corresp="{S}a"/>'
             )
         )
         unique_sections(tree)
+        self.assertEqual(
+            [dict(m.attrib) for m in tree.iter(f"{{{T}}}milestone")],
+            [
+                {"unit": "section", "corresp": S + "a"},
+                {"unit": "section", "sameAs": S + "a"},
+            ],
+        )
         self.assertEqual(
             [d.get("corresp") for d in tree.iter(f"{{{T}}}div")],
             [S + "chol/minchah/amidah", None, S + "chol/arvit"],

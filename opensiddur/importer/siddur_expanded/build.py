@@ -75,12 +75,12 @@ def label_morning_blessings(root):
 
 
 def setting_of(name, body):
-    """`body` as this book's setting of an edition's section, so its notes are set here.
+    """`body` named as an edition's section, so that its notes are set here.
 
     For a section whose texts the book arranges itself, instead of expanding the edition's
-    division, which would say so already (see `Composer.source`).
+    division, which keeps its name (see `Composer.source`).
     """
-    return f'<tei:div sameAs="{TEXT}{name}">{body}</tei:div>'
+    return f'<tei:div corresp="{TEXT}{name}">{body}</tei:div>'
 
 
 #: Where a volume without its readings (opensiddur:volume/readings false) sends its reader.
@@ -766,14 +766,14 @@ class Builder:
 
 
 def unique_sections(tree):
-    """Keep each section (`siddur:`) URN on the first division of `tree` that carries it.
+    """Keep each section (`siddur:`) URN on the first element of `tree` that carries it.
 
     The book may set one of the edition's sections more than once in a file (an Amidah
     container on several occasions), and a text URN names one element per document. A
     later setting says it is the same place with `@sameAs`, which `scan_links` reads too.
     """
     seen = set()
-    for div in tree.iter(f"{{{T}}}div"):
+    for div in tree.iter(f"{{{T}}}div", f"{{{T}}}milestone"):
         urn = div.get("corresp", "")
         if not urn.startswith(TEXT + "siddur:"):
             continue
