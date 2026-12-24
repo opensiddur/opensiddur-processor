@@ -2503,6 +2503,7 @@ def _linear_data_with_root(root: etree._Element):
         local_instruction_calls = []
         index_checked = set()
         credits = []
+        heading_depth = 0
 
     return _LD()
 

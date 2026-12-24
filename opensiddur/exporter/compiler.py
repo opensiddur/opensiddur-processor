@@ -621,6 +621,7 @@ class CompilerProcessor:
             if target_end:
                 processing_element.set("targetEnd", target_end)
             processing_element.set("type", transclusion_type)
+            self._set_inner_heading_level(processing_element)
 
             try:
                 transclude_range = self._get_start_and_end_from_ranges(
@@ -689,6 +690,18 @@ class CompilerProcessor:
             if projected:
                 flow.project(processing_element)
             return processing_element
+
+    def _set_inner_heading_level(self, processing_element: ElementBase) -> None:
+        """Record the level a title given to an external transclusion would have.
+
+        The compiled tree does not keep the sections around a transclusion, so an exporter
+        that gives a text a title of its own (html/psalms.py) cannot count them.
+        """
+        depth = self.linear_data.heading_depth
+        if depth and processing_element.get("type") == "external":
+            processing_element.set(
+                f"{{{PROCESSING_NAMESPACE}}}inner-heading-level", str(depth + 1)
+            )
 
     def _annotate_transclusion(self, source, compiled):
         """Attach a call's apparatus to this compiled occurrence's first words.

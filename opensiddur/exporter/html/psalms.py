@@ -109,6 +109,11 @@ def normalize(root):
         reference.tail = None
         reference.getparent().replace(reference, wrapper)
         wrapper.append(reference)
+        # The level of a heading here, below that of the section around it (compiler.py).
+        level = reference.get(P + "inner-heading-level")
+        if level:
+            for heading in wrapper.iterchildren(T + "head"):
+                heading.set(P + "heading-level", level)
         report["wrapped"] += 1
     pending = {}
     walker = etree.iterwalk(root, events=("start",))
@@ -123,6 +128,7 @@ def normalize(root):
                 a.tag == T + "div" and a.get("type") == "psalm"
                 for a in node.iterancestors()
             ):
+                node.set(P + "suppress-psalm-heading", "true")
                 continue
             key = heading_number(node)
             if key is None:
@@ -136,6 +142,9 @@ def normalize(root):
                 previous = pending[key]
                 if node.getparent().get("type") == "psalm":
                     previous.set(P + "suppress-psalm-heading", "true")
+                    # The wrapper's title replaces the edition's, at the level that had.
+                    if level := previous.get(P + "heading-level"):
+                        node.set(P + "heading-level", level)
                 else:
                     node.set(P + "suppress-psalm-heading", "true")
                     report["redundant"] += 1

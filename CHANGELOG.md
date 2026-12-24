@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The expanded siddur transcludes Birnbaum's texts whole**, with his headings, where it used to
   write out the structure of those that hold only headings and transclusions. Psalms and other
   Bible passages within them now have his own translation instead of JPS 1917's.
+- **An electronic book's contents open and close.** They list every heading, not only those down to
+  `table_of_contents.depth`, which now says how far the list is open at first. A heading and its
+  translation are one entry.
 - **Birnbaum's directions to continue on another page** after the prayer for rain and the Hakkafot
   are given where he places those texts, not in the texts, so other services do not repeat them.
 - **The web apps' landing page is written for readers**: it shows each book with its icon and a
@@ -31,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only, and the release builds never had it.
 
 ### Fixed
+- The titles that `electronic.psalm_titles: uniform` gives whole psalms stand at the level of their
+  place, not always at the second, so the contents list each psalm in its service, and no longer
+  leave out some sections that begin with one.
 - **Birnbaum's notes on whole texts and sections appear in the expanded siddur**: his
   introductions to Hallel and its psalms, Taḥanun, the Hoshanot, Tashlikh and others were lost.
   The compiler now also sets a text's notes at an element that says with `sameAs` that it sets

@@ -1106,18 +1106,95 @@
     return frame;
   }
 
+  // ── The contents: every heading, nested ────────────────────────────────
+
+  // The entries the reader opened or closed, by their heading's id, while the book is open.
+  var contentsOpened = {};
+
   function contentsDialog() {
     var frame = dialogFrame("os-contents", "Contents", "Close");
-    var list = el("ol", { class: "os-contents" });
-    if (window.OSParts) {
-      partsContents(frame, list);
-    } else {
-      pageContents(frame, list);
-    }
-    frame.body.appendChild(list);
+    var headings = window.OSParts ? partsHeadings(frame) : pageHeadings(frame);
+    frame.body.appendChild(contentsList(contentsTree(headings), "os-contents-list"));
     frame.footer.appendChild(el("span", { class: "os-spacer" }));
     frame.footer.appendChild(button("Close", "os-primary", function () { frame.dialog.close(); }));
     return frame;
+  }
+
+  function isHebrew(text) { return /[\u05d0-\u05ea]/.test(text); }
+
+  // Nest the headings by level. A heading and its translation, one after the other, are one
+  // entry. A heading that is not shown gives what it heads to the entry around it.
+  function contentsTree(headings) {
+    var root = { level: 0, children: [] };
+    var open = [root];
+    var last = null;
+    headings.forEach(function (heading) {
+      if (last && last.headings.length === 1 && heading.translation &&
+          heading.level === last.level && !last.children.length &&
+          isHebrew(heading.text) !== isHebrew(last.headings[0].text)) {
+        last.headings.push(heading);
+        return;
+      }
+      last = { level: heading.level, headings: [heading], children: [] };
+      while (open[open.length - 1].level >= heading.level) open.pop();
+      open[open.length - 1].children.push(last);
+      open.push(last);
+    });
+    function prune(entries) {
+      return entries.reduce(function (kept, entry) {
+        entry.children = prune(entry.children);
+        entry.headings = entry.headings.filter(function (heading) { return heading.shown; });
+        return kept.concat(entry.headings.length ? [entry] : entry.children);
+      }, []);
+    }
+    return prune(root.children);
+  }
+
+  // To start with, the list is open down to the level the settings give (contentsDepth). What
+  // an entry holds is built when it is first opened: a long book has thousands of headings.
+  function contentsList(entries, id) {
+    var list = el("ol", { id: id, class: "os-contents" });
+    entries.forEach(function (entry, index) {
+      var item = el("li", { class: "os-contents-h" + entry.level });
+      var links = el("div", { class: "os-contents-links" }, entry.headings.map(function (heading) {
+        var link = el("a", { href: "#" + heading.id, text: heading.text });
+        link.addEventListener("click", heading.go);
+        return link;
+      }));
+      var row = el("div", { class: "os-contents-row" });
+      if (entry.children.length) {
+        row.appendChild(contentsToggle(entry, item, id + "-" + index));
+      }
+      row.appendChild(links);
+      item.insertBefore(row, item.firstChild);
+      list.appendChild(item);
+    });
+    return list;
+  }
+
+  function contentsToggle(entry, item, id) {
+    var key = entry.headings[0].id;
+    var toggle = el("button", {
+      type: "button", class: "os-contents-toggle", "aria-controls": id,
+      "aria-label": "Sections of " + entry.headings[entry.headings.length - 1].text
+    });
+    var inner = null;
+    function set(open) {
+      if (open && !inner) {
+        inner = contentsList(entry.children, id);
+        item.appendChild(inner);
+      }
+      if (inner) inner.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    set(key in contentsOpened ? contentsOpened[key] : entry.children.some(function (child) {
+      return child.level <= book.contentsDepth;
+    }));
+    toggle.addEventListener("click", function () {
+      contentsOpened[key] = toggle.getAttribute("aria-expanded") !== "true";
+      set(contentsOpened[key]);
+    });
+    return toggle;
   }
 
   // The classes the condition rules hide outright: a heading in a part not yet built is
@@ -1137,47 +1214,58 @@
   }
 
   // A book in parts: the contents come from its outline, since most of it is not built.
-  function partsContents(frame, list) {
+  function partsHeadings(frame) {
     var hidden = hiddenClasses();
-    var shown = OSCond.sectionsShown(book, resolveAll().states);
+    var sections = OSCond.sectionsShown(book, resolveAll().states);
     var columns = shownColumns();
+    var found = [];
     OSParts.outline.forEach(function (part, number) {
       part.headings.forEach(function (heading) {
-        if (heading.level > book.contentsDepth) return;
         var classes = heading.classes;
         if (classes.indexOf("col-parallel") >= 0 && columns !== "parallel") return;
         if (classes.indexOf("col-primary") >= 0 && columns === "parallel") return;
-        if (classes.some(function (name) { return hidden.has(name); })) return;
-        if (heading.section !== null && !shown[heading.section]) return;
-        var link = el("a", { href: "#" + heading.id, text: heading.text });
-        link.addEventListener("click", function (event) {
-          event.preventDefault();
-          frame.dialog.close();
-          OSParts.goTo(number).then(function () {
-            history.replaceState(null, "", "#" + heading.id);
-            settleOn("#" + heading.id);
-          });
+        found.push({
+          level: heading.level,
+          text: heading.text,
+          id: heading.id,
+          translation: classes.indexOf("head-translation") >= 0,
+          shown: !classes.some(function (name) { return hidden.has(name); }) &&
+                 (heading.section === null || !!sections[heading.section]),
+          go: function (event) {
+            event.preventDefault();
+            frame.dialog.close();
+            OSParts.goTo(number).then(function () {
+              history.replaceState(null, "", "#" + heading.id);
+              settleOn("#" + heading.id);
+            });
+          }
         });
-        list.appendChild(el("li", { class: "os-contents-h" + heading.level }, [link]));
       });
     });
+    return found;
   }
 
-  function pageContents(frame, list) {
-    var headings = document.querySelectorAll(".os-book :is(h1, h2, h3, h4)");
-    var shown = OSCond.sectionsShown(book, resolveAll().states);
+  function pageHeadings(frame) {
+    var sections = OSCond.sectionsShown(book, resolveAll().states);
+    var found = [];
+    var headings = document.querySelectorAll(".os-book :is(h1, h2, h3, h4, h5, h6)");
     Array.prototype.forEach.call(headings, function (heading, index) {
-      if (Number(heading.tagName.slice(1)) > book.contentsDepth) return;
       // A translated heading repeats its row's, unless the translation is shown alone.
       if (heading.closest(".col-parallel") && shownColumns() !== "parallel") return;
-      if (!heading.getClientRects().length) return;  // in a passage the settings hide
-      // A section none of whose text will show, though its heading does.
-      if (heading.dataset.section !== undefined && !shown[Number(heading.dataset.section)]) return;
       if (!heading.id) heading.id = "os-heading-" + index;
-      var link = el("a", { href: "#" + heading.id, text: heading.textContent.trim() });
-      link.addEventListener("click", function () { frame.dialog.close(); });
-      list.appendChild(el("li", { class: "os-contents-" + heading.tagName.toLowerCase() }, [link]));
+      var section = heading.dataset.section;
+      found.push({
+        level: Number(heading.tagName.slice(1)),
+        text: heading.textContent.trim(),
+        id: heading.id,
+        translation: heading.classList.contains("head-translation"),
+        // Not in a passage the settings hide, and not a section none of whose text will show.
+        shown: heading.getClientRects().length > 0 &&
+               (section === undefined || !!sections[Number(section)]),
+        go: function () { frame.dialog.close(); }
+      });
     });
+    return found;
   }
 
   // ── Start ──────────────────────────────────────────────────────────────

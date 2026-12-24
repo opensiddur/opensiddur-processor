@@ -314,10 +314,35 @@ html { overflow-anchor: none; }
 }
 .os-toolbar .os-status[hidden] { display: none; }
 .os-day-summary { color: var(--ink); }
-.os-contents { padding-inline-start: 1.2rem; }
-.os-contents a { color: var(--ink); }
-.os-contents-h2 { margin-inline-start: 1rem; }
-.os-contents-h3 { margin-inline-start: 2rem; font-size: 0.9em; }
+/* The contents: nested lists. Each entry that holds others opens and closes them. */
+.os-contents { margin: 0; padding: 0; list-style: none; }
+.os-contents .os-contents { margin-inline-start: 0.9rem; }
+.os-contents[hidden] { display: none; }
+.os-contents a { display: block; padding: 0.15rem 0; color: var(--ink); }
+.os-contents-row { display: flex; align-items: flex-start; }
+.os-contents-links { min-width: 0; padding: 0.15rem 0; overflow-wrap: anywhere; }
+/* An entry with nothing to open lines up with those that have. */
+.os-contents-links:first-child { margin-inline-start: 2.1rem; }
+.os-dialog .os-contents-toggle {
+  flex: none;
+  width: 2.1rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.os-contents-toggle::before {
+  content: "";
+  display: block;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: auto;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.os-contents-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.os-contents-toggle:hover::before { border-color: var(--accent); }
 
 .os-about {
   max-width: 72rem;

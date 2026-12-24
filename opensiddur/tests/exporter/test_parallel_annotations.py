@@ -437,6 +437,16 @@ class TestParallelAnnotations(unittest.TestCase):
                     self.assertEqual(
                         head.get(f"{{{NS['p']}}}heading-level"), expected[head.text]
                     )
+                # A title given to a transcluded text would stand at the level of its own.
+                self.assertEqual(
+                    {
+                        t.get("target").removeprefix(URN): t.get(
+                            f"{{{NS['p']}}}inner-heading-level"
+                        )
+                        for t in root.iter(f"{{{NS['p']}}}transclude")
+                    },
+                    {"second": "2", "nested": "3"},
+                )
                 tex = transform(etree.tostring(root[0], encoding="unicode"))
                 for title, level in expected.items():
                     outline = next(

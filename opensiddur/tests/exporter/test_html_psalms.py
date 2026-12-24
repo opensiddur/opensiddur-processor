@@ -4,6 +4,7 @@ import unittest
 
 from lxml import etree as E
 
+from opensiddur.exporter.html.markers import prepare
 from opensiddur.exporter.html.psalms import (
     J,
     P,
@@ -12,6 +13,7 @@ from opensiddur.exporter.html.psalms import (
     normalize,
     psalm_number,
 )
+from opensiddur.tests.exporter.test_html_markers import _cond, _end
 
 
 def fixture(body):
@@ -55,6 +57,46 @@ class TestPsalmHeadings(unittest.TestCase):
             mark.attrib.pop(P + "chapter-label", None)
         self.assertEqual([E.tostring(p) for p in root.iter(T + "p")], paragraphs)
         self.assertEqual(normalize(root)["wrapped"], 0)
+
+    def test_titles_stand_at_the_level_of_their_place(self):
+        psalm = '<p:transclude target="urn:x-opensiddur:text:bible:psalms/23"{}/>'
+        root = fixture(
+            psalm.format(' p:inner-heading-level="4"')
+            + psalm.format("").replace("23", "24")
+        )
+        normalize(root)
+        self.assertEqual(
+            [h.get(P + "heading-level") for h in root.iter(T + "head")],
+            ["4", "4", None, None],
+        )
+
+    def test_the_text_is_the_section_of_the_title_that_is_set(self):
+        root = fixture(
+            """<p:transclude target="urn:x-opensiddur:text:bible:psalms/23"
+            p:inner-heading-level="2"><tei:div><tei:head p:heading-level="2">Psalm 23</tei:head>
+            <tei:p>Prayer text</tei:p></tei:div></p:transclude>"""
+            + _cond("a")
+            + "<tei:p>Said some days</tei:p>"
+            + _end("a")
+        )
+        normalize(root)
+        book = prepare(root)
+        english = [h for h in root.iter(T + "head") if h.get(P + "section")][-1]
+        self.assertEqual(english.getparent().get("type"), "psalm")
+        # Text under no condition: the section always shows.
+        self.assertIsNone(book.sections[int(english.get(P + "section"))])
+
+    def test_a_title_takes_the_level_of_the_one_it_replaces(self):
+        root = fixture("""<tei:head xml:lang="he" p:heading-level="3">תהלים כג</tei:head>
+            <tei:head xml:lang="en" p:heading-level="3">Psalm 23</tei:head>
+            <p:transclude target="urn:x-opensiddur:text:bible:psalms/23" p:inner-heading-level="4"/>""")
+        normalize(root)
+        kept = [
+            h.get(P + "heading-level")
+            for h in root.iter(T + "head")
+            if h.get(P + "suppress-psalm-heading") is None
+        ]
+        self.assertEqual(kept, ["3", "3"])
 
     def test_ranges_and_composites_are_preserved(self):
         body = """<tei:head xml:lang="en">Psalm 95:1–3</tei:head>
