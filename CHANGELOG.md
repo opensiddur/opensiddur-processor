@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A book's web app carries its fonts**, compressed, and keeps them offline, so that it looks the
+  same on every device. Before, it only named them, and most phones and tablets have none of them.
+  The colophon links to their licences.
+
 ### Changed
 - **The expanded siddur transcludes Birnbaum's texts whole**, with his headings, where it used to
   write out the structure of those that hold only headings and transclusions. Psalms and other
@@ -15,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are given where he places those texts, not in the texts, so other services do not repeat them.
 - **The web apps' landing page is written for readers**: it shows each book with its icon and a
   description, and says how to install one on a phone, a tablet or a computer.
+
+### Removed
+- SBL Hebrew is no longer in the default Hebrew font chain: its licence is for non-commercial use
+  only, and the release builds never had it.
 
 ### Fixed
 - **Birnbaum's notes on whole texts and sections appear in the expanded siddur**: his
