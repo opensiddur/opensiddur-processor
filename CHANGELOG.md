@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The titles that `electronic.psalm_titles: uniform` gives whole psalms stand at the level of their
-  place, not always at the second, so the contents list each psalm in its service.
+  place, not always at the second, so the contents list each psalm in its service, and no longer
+  leave out some sections that begin with one.
 - **Birnbaum's notes on whole texts and sections appear in the expanded siddur**: his
   introductions to Hallel and its psalms, Taḥanun, the Hoshanot, Tashlikh and others were lost.
   The compiler now also sets a text's notes at an element that says with `sameAs` that it sets

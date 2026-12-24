@@ -72,6 +72,7 @@ P_PARALLEL = f"{{{PROCESSING_NAMESPACE}}}parallel"
 P_ROW = f"{{{PROCESSING_NAMESPACE}}}row"
 P_MARKER_ROW = f"{{{PROCESSING_NAMESPACE}}}marker-row"
 P_OPTIONAL_REFERENCE = f"{{{PROCESSING_NAMESPACE}}}optional-reference"
+P_SUPPRESSED_HEADING = f"{{{PROCESSING_NAMESPACE}}}suppress-psalm-heading"
 P_HEADING_LEVEL = f"{{{PROCESSING_NAMESPACE}}}heading-level"
 TEI_HEAD = f"{{{TEI_NS}}}head"
 TEI_ANCHOR = f"{{{TEI_NS}}}anchor"
@@ -295,7 +296,8 @@ def _sections(root: etree.ElementBase, measured, book: BookConditions) -> None:
     section none of whose text will show (see BookConditions.sections).
 
     A heading in the translation column repeats its row's, and is no section of its own; its
-    text, like any heading's, is not the section's. Nor are a scope's markers -- the rubric says
+    text, like any heading's, is not the section's. Nor is a psalm's title that is not set, since
+    the book gives it its own (psalms.py): its text belongs to the title that is set. Nor are a scope's markers -- the rubric says
     when the text applies, and is not the text.
     """
     open_sections: list[tuple[int, int]] = []  # (level, index), innermost last
@@ -316,7 +318,7 @@ def _sections(root: etree.ElementBase, measured, book: BookConditions) -> None:
         if element.tag == P_PARALLEL_ITEM:
             stream = element.get("role")
         if element.tag == TEI_HEAD:
-            if stream != "parallel":
+            if stream != "parallel" and element.get(P_SUPPRESSED_HEADING) != "true":
                 level = int(element.get(P_HEADING_LEVEL) or 2)
                 while open_sections and open_sections[-1][0] >= level:
                     open_sections.pop()
