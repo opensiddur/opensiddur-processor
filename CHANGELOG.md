@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Bible passages within them now have his own translation instead of JPS 1917's.
 - **Birnbaum's directions to continue on another page** after the prayer for rain and the Hakkafot
   are given where he places those texts, not in the texts, so other services do not repeat them.
+- **The web apps' landing page is written for readers**: it shows each book with its icon and a
+  description, and says how to install one on a phone, a tablet or a computer.
 
 ### Removed
 - SBL Hebrew is no longer in the default Hebrew font chain: its licence is for non-commercial use

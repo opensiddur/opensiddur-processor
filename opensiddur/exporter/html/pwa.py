@@ -12,8 +12,8 @@ book, that a reader can open from a link, install on the home screen and read of
   named for the edition (the release tag) and answers from it first, offline or not.
 
 The page is the book unchanged, so a book in parts (`electronic.layout: parts`) builds its parts
-on the device as it does from a file. `write_index` writes the landing page that lists the
-books of a site.
+on the device as it does from a file. `write_index` writes the landing page, on which
+readers choose a book of the site and learn how to install it.
 
     python -m opensiddur.exporter.html.pwa book.html site/<project>/<variant> --tag v20270115
     python -m opensiddur.exporter.html.pwa --index site
@@ -33,6 +33,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from opensiddur.exporter.html.app_fonts import FONT_LICENCES, AppFont, write_fonts
+from opensiddur.exporter.notices import OPEN_SIDDUR_LOGO
 
 #: The files the service worker keeps, beside itself and the book's fonts.
 #: The book itself is kept once, as the folder ("./"), however it is asked for.
@@ -266,8 +267,74 @@ class Listed:
     description: str
 
 
+INDEX_STYLE = """
+:root{color-scheme:light dark;--paper:#fdfbf6;--ink:#1e1c18;--soft:#5d574c;--rule:#ddd5c5;
+--panel:#fff;--accent:#1f3a5f;--on-accent:#f4efe3}
+@media (prefers-color-scheme:dark){:root{--paper:#191815;--ink:#ece7dc;--soft:#b3ab9b;
+--rule:#3b382f;--panel:#23211c;--accent:#a9c4e6;--on-accent:#14202f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.0625rem/1.55 system-ui,sans-serif}
+main,footer{max-width:46rem;margin:0 auto;padding:0 1.25rem}
+header{max-width:46rem;margin:0 auto;padding:2.5rem 1.25rem 1.5rem}
+header img{display:block;width:5rem;height:5rem;margin:0 0 1.25rem}
+h1{margin:0 0 .5rem;font-size:2rem;line-height:1.2;text-wrap:balance}
+h2{margin:2.5rem 0 1rem;font-size:1.35rem;line-height:1.3}
+h3{margin:0 0 .35rem;font-size:1.2rem;line-height:1.3}
+p{margin:0 0 1rem}
+header p{margin:0 0 .5rem;font-size:1.15rem}
+a{color:var(--accent)}
+.books{list-style:none;margin:0;padding:0;display:grid;gap:1rem}
+.books li{display:flex;gap:1.1rem;padding:1.25rem;border:1px solid var(--rule);
+border-radius:.75rem;background:var(--panel)}
+.books img{flex:none;width:4rem;height:4rem;border-radius:.9rem}
+.open{display:inline-block;padding:.6rem 1.25rem;border-radius:.5rem;background:var(--accent);
+color:var(--on-accent);font-weight:600;text-decoration:none}
+.open:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+dl{margin:0}
+dt{font-weight:600}
+dd{margin:0 0 1rem;color:var(--soft)}
+dd b{color:var(--ink)}
+footer{margin-top:2.5rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--rule);
+color:var(--soft)}
+@media (max-width:30rem){header{padding-top:1.75rem}.books li{flex-direction:column}}
+"""
+
+#: How to install a book. The page is for people who want to read a book: it says nothing of
+#: how the books are made, and each book is described by its settings file's `description`.
+INSTALL = """<h2>Keep a book on your device</h2>
+<p>Install a book to open it from its own icon, even with no internet connection. Open the
+book first, then:</p>
+<dl>
+<dt>iPhone or iPad</dt>
+<dd>In Safari, tap <b>Share</b> (in some versions it is under the <b>⋯</b> button), then
+<b>Add to Home Screen</b>.</dd>
+<dt>Android</dt>
+<dd>In Chrome, tap the <b>⋮</b> menu, then <b>Add to Home screen</b> or
+<b>Install app</b>.</dd>
+<dt>Computer</dt>
+<dd>In Chrome or Edge, click the install icon at the right of the address bar. In Safari on a
+Mac, choose <b>File</b>, then <b>Add to Dock</b>.</dd>
+</dl>
+<p>Open the book once from its new icon while you are online. After that it works offline.</p>
+"""
+
+DOWNLOADS = "https://github.com/opensiddur/opensiddur-projects/blob/main/DOWNLOADS.md"
+
+
+def _card(book: Listed) -> str:
+    path, name = html.escape(book.path), html.escape(book.name)
+    description = (
+        f"<p>{html.escape(book.description)}</p>\n" if book.description else ""
+    )
+    return (
+        f'<li><img src="{path}icon-192.png" alt="" width="64" height="64">\n'
+        f"<div><h3>{name}</h3>\n{description}"
+        f'<a class="open" href="{path}" aria-label="Open {name}">Open the book</a></div></li>'
+    )
+
+
 def write_index(site: Path, title: str = "Open Siddur books") -> Path:
-    """The landing page of a site: every book folder under it, by its manifest."""
+    """The landing page of a site, for readers: every book folder under it, by its manifest."""
     books = []
     for found in sorted(site.glob("**/manifest.webmanifest")):
         data = json.loads(found.read_text(encoding="utf-8"))
@@ -278,11 +345,11 @@ def write_index(site: Path, title: str = "Open Siddur books") -> Path:
                 data.get("description", ""),
             )
         )
-    items = "\n".join(
-        f'<li><a href="{html.escape(b.path)}">{html.escape(b.name)}</a>'
-        + (f"<br><span>{html.escape(b.description)}</span>" if b.description else "")
-        + "</li>"
-        for b in books
+    with Image.open(OPEN_SIDDUR_LOGO) as logo:
+        logo.resize((240, 240)).save(site / "logo.png", optimize=True)
+    cards = "\n".join(_card(book) for book in books)
+    summary = (
+        "Free, adaptive Jewish prayer books to read on your phone, tablet or computer."
     )
     page = f"""<!DOCTYPE html>
 <html lang="en">
@@ -290,19 +357,29 @@ def write_index(site: Path, title: str = "Open Siddur books") -> Path:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
-<style>
-body{{font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:2rem auto;padding:0 1rem}}
-li{{margin:0 0 1rem}} span{{color:#555;font-size:0.9rem}}
-</style>
+<meta name="description" content="{summary}">
+<link rel="icon" href="logo.png" type="image/png">
+<style>{INDEX_STYLE}</style>
 </head>
 <body>
+<header>
+<img src="logo.png" alt="" width="80" height="80">
 <h1>{html.escape(title)}</h1>
-<p>Each book opens here and can be installed to read offline. Every book can also be
-downloaded as one file from the
-<a href="https://github.com/opensiddur/opensiddur-projects/releases">releases</a>.</p>
-<ul>
-{items}
+<p>{summary}</p>
+<p>Set your location, and a book shows the prayers for today, or for any day you choose. No
+account is needed.</p>
+</header>
+<main>
+<h2>Choose a book</h2>
+<ul class="books">
+{cards}
 </ul>
+{INSTALL}</main>
+<footer>
+<p>Would you rather print a book or save it as a file? See
+<a href="{DOWNLOADS}">all of the books to download</a> from the
+<a href="https://opensiddur.org">Open Siddur Project</a>.</p>
+</footer>
 </body>
 </html>
 """
