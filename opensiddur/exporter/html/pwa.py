@@ -258,7 +258,7 @@ h1{margin:0 0 .5rem;font-size:2rem;line-height:1.2;text-wrap:balance}
 h2{margin:2.5rem 0 1rem;font-size:1.35rem;line-height:1.3}
 h3{margin:0 0 .35rem;font-size:1.2rem;line-height:1.3}
 p{margin:0 0 1rem}
-header p{margin:0;font-size:1.15rem}
+header p{margin:0 0 .5rem;font-size:1.15rem}
 a{color:var(--accent)}
 .books{list-style:none;margin:0;padding:0;display:grid;gap:1rem}
 .books li{display:flex;gap:1.1rem;padding:1.25rem;border:1px solid var(--rule);
@@ -325,7 +325,9 @@ def write_index(site: Path, title: str = "Open Siddur books") -> Path:
     with Image.open(OPEN_SIDDUR_LOGO) as logo:
         logo.resize((240, 240)).save(site / "logo.png", optimize=True)
     cards = "\n".join(_card(book) for book in books)
-    summary = "Free Jewish prayer books to read on your phone, tablet or computer."
+    summary = (
+        "Free, adaptive Jewish prayer books to read on your phone, tablet or computer."
+    )
     page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -340,7 +342,9 @@ def write_index(site: Path, title: str = "Open Siddur books") -> Path:
 <header>
 <img src="logo.png" alt="" width="80" height="80">
 <h1>{html.escape(title)}</h1>
-<p>{summary} No account is needed.</p>
+<p>{summary}</p>
+<p>Set your location, and a book shows the prayers for today, or for any day you choose. No
+account is needed.</p>
 </header>
 <main>
 <h2>Choose a book</h2>
@@ -350,8 +354,8 @@ def write_index(site: Path, title: str = "Open Siddur books") -> Path:
 {INSTALL}</main>
 <footer>
 <p>Would you rather print a book or save it as a file? See
-<a href="{DOWNLOADS}">all our books to download</a>.</p>
-<p>From the <a href="https://opensiddur.org">Open Siddur Project</a>.</p>
+<a href="{DOWNLOADS}">all of the books to download</a> from the
+<a href="https://opensiddur.org">Open Siddur Project</a>.</p>
 </footer>
 </body>
 </html>
