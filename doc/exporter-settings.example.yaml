@@ -155,7 +155,7 @@ distribution:
     logo_width: 1.25in
     position: bottom      # top | center | bottom of its page
     text:
-      - Distributed by The Open Siddur Project
+      - Distributed by the Open Siddur Project
       - https://opensiddur.org
       - https://github.com/opensiddur
   # A bulleted list on the book's last page, after the colophon: `print` in the PDF,
