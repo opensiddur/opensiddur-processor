@@ -441,7 +441,7 @@ def colophon_to_html(
         ]
     if colophon.licenses:
         parts.append(
-            "<h2>Licences</h2><p>This book includes texts under these licenses:</p><ul>"
+            "<h2>Licences</h2><p>This book includes texts under these licences:</p><ul>"
         )
         parts += [
             f"<li>{_link(lic.url, escape(lic.name))}</li>" for lic in colophon.licenses
