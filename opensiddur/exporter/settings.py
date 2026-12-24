@@ -276,7 +276,7 @@ class DistributionNotice(BaseModel):
     #: The notice, a line each. A line that is a URL is a link; `_words_` are emphasised.
     text: list[str] = Field(
         default_factory=lambda: [
-            "Distributed by The Open Siddur Project",
+            "Distributed by the Open Siddur Project",
             "https://opensiddur.org",
             "https://github.com/opensiddur",
         ]
