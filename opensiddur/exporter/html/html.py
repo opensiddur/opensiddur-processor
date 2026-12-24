@@ -29,6 +29,7 @@ import logging
 import re
 import sys
 from collections import Counter
+from collections.abc import Set
 from pathlib import Path
 from typing import Any
 
@@ -327,8 +328,7 @@ def generator() -> str:
 
 def about_html(
     title: str,
-    compiled_file: Path,
-    project_directory: Path,
+    colophon: Colophon,
     distribution: DistributionSettings | None = None,
     editions: str = "",
 ) -> str:
@@ -340,7 +340,7 @@ def about_html(
     )
     return colophon_to_html(
         title,
-        build_colophon(compiled_file, project_directory),
+        colophon,
         back_notice=back,
         editions=editions,
     )
@@ -364,24 +364,29 @@ def split_colophons(main: str) -> tuple[str, str]:
     return main, "".join(editions)
 
 
-def notice_line_html(text: str) -> str:
-    """One line of a distribution or back notice: its text escaped, its URLs and emphasis set."""
+def notice_line_html(text: str, sections: Set[RunKind] = frozenset()) -> str:
+    """One line of a distribution or back notice: its text escaped, its links and emphasis
+    set."""
     pieces = []
-    for kind, run in notices.notice_runs(text):
+    for kind, run in notices.notice_runs(text, sections):
         if kind is RunKind.URL:
             pieces.append(_link(run, html.escape(run)))
         elif kind is RunKind.EMPHASIS:
             pieces.append(f"<em>{_value(run)}</em>")
+        elif kind in notices.SECTION_LINKS:
+            pieces.append(
+                f'<a href="#{notices.section_anchor(kind)}">{_value(run)}</a>'
+            )
         else:
             pieces.append(_value(run))
     return "".join(pieces)
 
 
-def back_notice_html(items: list[str]) -> str:
+def back_notice_html(items: list[str], sections: Set[RunKind] = frozenset()) -> str:
     """The statement after the colophon, or nothing."""
     if not items:
         return ""
-    entries = "".join(f"<li>{notice_line_html(item)}</li>" for item in items)
+    entries = "".join(f"<li>{notice_line_html(item, sections)}</li>" for item in items)
     return f'<ul class="os-back-notice">{entries}</ul>'
 
 
@@ -404,7 +409,9 @@ def logo_data_uri(logo: Path) -> str:
 
 
 def distribution_notice_html(
-    notice: DistributionNotice | None, logo: Path | None
+    notice: DistributionNotice | None,
+    logo: Path | None,
+    sections: Set[RunKind] = frozenset(),
 ) -> str:
     """The distribution notice, after the title page; nothing if the book carries none."""
     if notice is None:
@@ -415,7 +422,7 @@ def distribution_notice_html(
             f'<img src="{logo_data_uri(logo)}" alt="" '
             f'style="width: {css_length(notice.logo_width)}">'
         )
-    parts += [f"<p>{notice_line_html(line)}</p>" for line in notice.text]
+    parts += [f"<p>{notice_line_html(line, sections)}</p>" for line in notice.text]
     parts.append("</aside>")
     return "".join(parts)
 
@@ -423,6 +430,12 @@ def distribution_notice_html(
 #: Where html.xslt leaves room for the distribution notice: after the first title page, or at
 #: the head of a book without one.
 DISTRIBUTION_PLACEHOLDER = "<!--@@DISTRIBUTION@@-->"
+
+
+def _section_heading(kind: RunKind) -> str:
+    return (
+        f'<h2 id="{notices.section_anchor(kind)}">{notices.SECTION_TITLES[kind]}</h2>'
+    )
 
 
 def colophon_to_html(
@@ -434,27 +447,28 @@ def colophon_to_html(
         f"<p>An electronic edition from the Open Siddur Project, built by {escape(generator())}.</p>",
     ]
     if colophon.credits:
-        parts.append("<h2>Contributors</h2>")
+        parts.append(_section_heading(RunKind.CONTRIBUTORS))
         parts += [
             f"<p><strong>{escape(role.heading)}:</strong> {escape(', '.join(role.names))}</p>"
             for role in colophon.credits
         ]
     if colophon.licenses:
         parts.append(
-            "<h2>Licences</h2><p>This book includes texts under these licences:</p><ul>"
+            _section_heading(RunKind.LICENSES)
+            + "<p>This book includes texts under these licenses:</p><ul>"
         )
         parts += [
             f"<li>{_link(lic.url, escape(lic.name))}</li>" for lic in colophon.licenses
         ]
         parts.append("</ul>")
     if colophon.sources:
-        parts.append('<h2>Sources</h2><ul class="os-sources">')
+        parts.append(_section_heading(RunKind.SOURCES) + '<ul class="os-sources">')
         parts += [f"<li>{source_html(source)}</li>" for source in colophon.sources]
         parts.append("</ul>")
     parts.append(SOFTWARE_NOTICE)
     if editions.strip():
         parts.append(editions)
-    if back := back_notice_html(list(back_notice)):
+    if back := back_notice_html(list(back_notice), notices.colophon_sections(colophon)):
         parts.append(back)
     return "\n".join(parts)
 
@@ -546,7 +560,7 @@ SOFTWARE_NOTICE = (
     "itself, and in that repository.</p>"
     "<p>The Hebrew calendar and the weekly readings follow "
     '<a href="https://github.com/simlist/pyluach">pyluach</a>, copyright © 2014 Meir S. List, '
-    "under the MIT licence, which is given in full in the calendar's script. The times of day "
+    "under the MIT license, which is given in full in the calendar's script. The times of day "
     "use NOAA's solar equations.</p>"
 )
 
@@ -859,6 +873,7 @@ def build_book(
         mark_scan_views(root)
     book_columns = columns(root)
     book = prepare(root)
+    colophon = build_colophon(compiled_file, project_directory)
     notice = notices.distribution_notice(settings.distribution)
     main = xslt_transform_string(
         XSLT_FILE,
@@ -878,7 +893,9 @@ def build_book(
         main = main.replace(
             DISTRIBUTION_PLACEHOLDER,
             distribution_notice_html(
-                notice, notices.resolve_logo(notice, settings_file)
+                notice,
+                notices.resolve_logo(notice, settings_file),
+                notices.colophon_sections(colophon),
             ),
             1,
         )
@@ -909,9 +926,7 @@ def build_book(
         ),
         "@@DEFAULT_CONDITIONS@@": default_conditions,
         "@@MAIN@@": main,
-        "@@ABOUT@@": about_html(
-            title, compiled_file, project_directory, settings.distribution, editions
-        ),
+        "@@ABOUT@@": about_html(title, colophon, settings.distribution, editions),
         "@@BOOK@@": book_json(
             book,
             book_id(root, title),

@@ -8,15 +8,20 @@ statements, the electronic book its `electronic` ones.
 from __future__ import annotations
 
 import re
+from collections.abc import Set
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from opensiddur.exporter.settings import (
+    COLOPHON_SECTIONS,
     DEFAULT_LOGO,
     DistributionNotice,
     DistributionSettings,
 )
+
+if TYPE_CHECKING:
+    from opensiddur.exporter.metadata import Colophon
 
 #: The Open Siddur Project's logo, carried with the exporter.
 OPEN_SIDDUR_LOGO = Path(__file__).parent / "assets" / "open-siddur-logo.png"
@@ -28,8 +33,42 @@ class RunKind(StrEnum):
     TEXT = "text"
     EMPHASIS = "emphasis"
     URL = "url"
+    # A link to that section of the colophon.
+    CONTRIBUTORS = "contributors"
+    SOURCES = "sources"
+    LICENSES = "licenses"
 
 
+#: The runs that are links to a section of the colophon, whose name is the kind's value.
+SECTION_LINKS = frozenset(RunKind(name) for name in COLOPHON_SECTIONS)
+
+#: The titles of those sections, the same in every kind of book.
+SECTION_TITLES = {
+    RunKind.CONTRIBUTORS: "Contributors",
+    RunKind.SOURCES: "Sources",
+    RunKind.LICENSES: "Licenses",
+}
+
+
+def colophon_sections(colophon: Colophon) -> frozenset[RunKind]:
+    """The sections a book's colophon has: those with something in them."""
+    return frozenset(
+        kind
+        for kind, content in (
+            (RunKind.CONTRIBUTORS, colophon.credits),
+            (RunKind.SOURCES, colophon.sources),
+            (RunKind.LICENSES, colophon.licenses),
+        )
+        if content
+    )
+
+
+def section_anchor(kind: RunKind) -> str:
+    """The name of the place in the book that a link to the section goes to."""
+    return f"os-{kind.value}"
+
+
+_SECTION = re.compile(rf"\[([^\[\]]+)\]\(#({'|'.join(COLOPHON_SECTIONS)})\)")
 _URL = re.compile(r"https?://\S+")
 # Emphasis is marked at word boundaries, so that the underscores in snake_case are not marks.
 _EMPHASIS = re.compile(r"(?<!\w)_(?P<emphasis>[^_\s](?:[^_]*[^_\s])?)_(?!\w)")
@@ -60,9 +99,7 @@ def _emphasis_runs(text: str) -> list[tuple[RunKind, str]]:
     return runs
 
 
-def notice_runs(text: str) -> list[tuple[RunKind, str]]:
-    """A line of a notice as runs of plain text, `_emphasis_` and URLs. A URL is never
-    emphasised, nor read for emphasis marks."""
+def _url_runs(text: str) -> list[tuple[RunKind, str]]:
     runs: list[tuple[RunKind, str]] = []
     position = 0
     for match in _URL.finditer(text):
@@ -70,7 +107,23 @@ def notice_runs(text: str) -> list[tuple[RunKind, str]]:
         runs += _emphasis_runs(text[position : match.start()])
         runs.append((RunKind.URL, text[match.start() : end]))
         position = end
-    runs += _emphasis_runs(text[position:])
+    return runs + _emphasis_runs(text[position:])
+
+
+def notice_runs(
+    text: str, sections: Set[RunKind] = frozenset()
+) -> list[tuple[RunKind, str]]:
+    """A line of a notice as runs of plain text, `_emphasis_`, URLs and links to the
+    colophon. A URL is never emphasised, nor read for emphasis marks. A link to a section
+    that is not among the book's ``sections`` is only its words."""
+    runs: list[tuple[RunKind, str]] = []
+    position = 0
+    for match in _SECTION.finditer(text):
+        kind = RunKind(match.group(2))
+        runs += _url_runs(text[position : match.start()])
+        runs.append((kind if kind in sections else RunKind.TEXT, match.group(1)))
+        position = match.end()
+    runs += _url_runs(text[position:])
     # Adjacent text runs (around a URL that was all punctuation) are one run.
     merged: list[tuple[RunKind, str]] = []
     for kind, run in runs:

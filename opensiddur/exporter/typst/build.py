@@ -276,6 +276,25 @@ def save_marks(work: Path, root: list, inp: dict, doc: Path, key: str) -> None:
     )
 
 
+def add_destination(out: PdfWriter, name: str, index: int, y: float) -> None:
+    """A named destination on the page at ``index``, ``y`` points below its top."""
+    from pypdf.generic import ArrayObject, NameObject, NumberObject, TextStringObject
+
+    page = out.pages[index]
+    out.add_named_destination_array(
+        TextStringObject(name),
+        ArrayObject(
+            [
+                page.indirect_reference,
+                NameObject("/XYZ"),
+                NumberObject(0),
+                NumberObject(round(float(page.mediabox.height) - y)),
+                NumberObject(0),
+            ]
+        ),
+    )
+
+
 def finish(out: PdfWriter, page_src: list, work: Path) -> dict:
     """Make the merged windows one book: named destinations for the page labels, links that
     point at them, and the PDF outline. Returns the labels' printed page numbers."""
@@ -307,17 +326,7 @@ def finish(out: PdfWriter, page_src: list, work: Path) -> dict:
             if isinstance(m[0], str):
                 if m[0] not in labels:
                     labels[m[0]] = m[1]
-                    h = float(out.pages[idx].mediabox.height)
-                    dest = ArrayObject(
-                        [
-                            out.pages[idx].indirect_reference,
-                            NameObject("/XYZ"),
-                            NumberObject(0),
-                            NumberObject(round(h - m[3])),
-                            NumberObject(0),
-                        ]
-                    )
-                    out.add_named_destination_array(TextStringObject(m[0]), dest)
+                    add_destination(out, m[0], idx, m[3])
             else:
                 bms.append((idx, m[3], m[0], m[1], m[4]))
     link_labels(out)
@@ -424,7 +433,9 @@ def build_book(
         passes += 1
     r["passes"] = passes
     if matter["colophon"] or matter["back_notice"] or matter["endnotes"]:
-        add_back(matter, cfg, work, output)
+        # The notices, which are set after it, link to its sections.
+        labels = {**r["labels"], **add_back(matter, cfg, work, output)}
+        cfg = {**cfg, "labels": labels}
     if front or cfg.get("toc_enabled"):
         shown = {k: v for k, v in matter.items() if k != "endnotes"}
         add_front(front, r["toc"], {**cfg, **shown}, work, output)
@@ -432,9 +443,10 @@ def build_book(
     return r
 
 
-def add_back(matter: dict, cfg: dict, work: Path, output: str) -> None:
+def add_back(matter: dict, cfg: dict, work: Path, output: str) -> dict[str, int]:
     """The metadata appendix (licences, credits, sources) and the back notice, after the
-    text, numbered on from it, as reledmac.xslt sets them."""
+    text, numbered on from it, as reledmac.xslt sets them. Returns the printed page of each
+    label in them, which is made a named destination."""
     body = PdfReader(output)
     n = len(body.pages)
     doc = work / "back.typ"
@@ -470,10 +482,19 @@ def add_back(matter: dict, cfg: dict, work: Path, output: str) -> None:
     out = PdfWriter()
     out.append(body)
     # A window opening on an even page starts with a parity blank (see setup).
-    for pg in back.pages[1 if (n + 1) % 2 == 0 else 0 :]:
+    blank = 1 if (n + 1) % 2 == 0 else 0
+    for pg in back.pages[blank:]:
         out.add_page(pg)
+    save_marks(work, root, {"cfg": bcfg, "page": n + 1}, doc, "back")
+    labels = {}
+    for mark in json.loads((work / "back-marks.json").read_text(encoding="utf-8")):
+        if isinstance(mark[0], str) and mark[0] not in labels:
+            labels[mark[0]] = mark[1]
+            add_destination(out, mark[0], n + mark[2] - 1 - blank, mark[3])
+    link_labels(out)
     with open(output, "wb") as fh:
         out.write(fh)
+    return labels
 
 
 def add_front(front: list, toc: list, cfg: dict, work: Path, output: str) -> None:

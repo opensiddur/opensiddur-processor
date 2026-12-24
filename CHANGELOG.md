@@ -8,11 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The distribution notice says that the book is open source**, and links to the sources,
+  contributors and licenses at its end, with their page numbers in the PDF. Any notice can link to
+  those sections, as `[words](#sources)`.
 - **A book's web app carries its fonts**, compressed, and keeps them offline, so that it looks the
   same on every device. Before, it only named them, and most phones and tablets have none of them.
   The colophon links to their licences.
 
 ### Changed
+- The sections at the end of a book are titled "Contributors", "Sources" and "Licenses" in every
+  format. The PDF called two of them "Contributor credits" and "Legal".
 - **The expanded siddur transcludes Birnbaum's texts whole**, with his headings, where it used to
   write out the structure of those that hold only headings and transclusions. Psalms and other
   Bible passages within them now have his own translation instead of JPS 1917's.

@@ -129,7 +129,7 @@ class TestLicensesToTex(unittest.TestCase):
         out = licenses_to_tex(
             [LicenseRecord(url="http://creativecommons.org/cc", name="CC")]
         )
-        self.assertIn(r"\section*{Legal}", out)
+        self.assertIn(r"\section*{\phantomsection\label{os-licenses}Licenses}", out)
         self.assertIn("CC", out)
         self.assertIn(r"\url{http://creativecommons.org/cc}", out)
 
@@ -1051,7 +1051,7 @@ typography:
         with patch.object(latex_module, "projects_source_root", self.test_dir):
             out = transform_xml_to_tex(f)
         self.assertIn(r"\section*{Metadata}", out)
-        self.assertIn(r"\section*{Legal}", out)
+        self.assertIn(r"\section*{\phantomsection\label{os-licenses}Licenses}", out)
         self.assertIn("My License", out)
 
 

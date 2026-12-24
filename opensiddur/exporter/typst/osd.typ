@@ -597,10 +597,14 @@
 #let condopen() = strong(get("cond_open", "["))
 #let condclose() = strong(get("cond_close", "]"))
 
-// A notice line: a URL is a link; _words_ are emphasised.
-#let notice-line(l) = if l.starts-with("http") { link(l) } else {
-  l.split("_").enumerate().map(((i, x)) => if calc.odd(i) { emph(x) } else { x }).join()
-}
+// A notice line, as notices.py divides it: text, emphasis, URLs, and links to a section of
+// the metadata appendix (backmatter), with its page for a reader on paper.
+#let notice-line(runs) = runs.map(((kind, words)) => {
+  if kind == "text" { words }
+  else if kind == "emphasis" { emph(words) }
+  else if kind == "url" { link(words) }
+  else { ref-link("os-" + kind, words) + [ (page~#page-ref("os-" + kind))] }
+}).join()
 // The distribution notice (distribution.notice): a page of its own, no running head or
 // folio, on the verso of the title page.
 #let distnotice() = {
@@ -627,18 +631,18 @@
   set text(font: latin + hebrew, lang: "en", dir: ltr)
   set par(justify: false)
   let c = get("colophon", none)
-  let sect(t) = block(above: 1.4em, below: 0.7em, text(weight: "bold", size: 14.4em / 10.95, t))
+  let sect(name, t) = block(above: 1.4em, below: 0.7em, text(weight: "bold", size: 14.4em / 10.95, anchor-label("os-" + name) + t))
   let sub(t) = block(above: 1em, below: 0.5em, text(weight: "bold", size: 12em / 10.95, t))
   if c != none {
     line(length: 100%, stroke: 0.4pt)
     block(below: 1em, text(weight: "bold", size: 17.28em / 10.95, "Metadata"))
     if c.licenses.len() > 0 {
-      sect("Legal")
+      sect("licenses", "Licenses")
       [This document includes copyrighted texts licensed under the following licenses. The full text of the licenses can be found at the given URLs:]
       list(..c.licenses.map(((name, url)) => [#name (#link(url))]))
     }
     if c.credits.len() > 0 {
-      sect("Contributor credits")
+      sect("contributors", "Contributors")
       for (heading, groups) in c.credits {
         sub(heading)
         for (ns, names) in groups {
@@ -648,7 +652,7 @@
       }
     }
     if c.sources.len() > 0 {
-      sect("Sources")
+      sect("sources", "Sources")
       for x in c.sources { block(above: 0.5em, x) }
     }
   }

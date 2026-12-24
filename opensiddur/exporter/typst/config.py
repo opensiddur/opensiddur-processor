@@ -346,16 +346,25 @@ def book_matter(
     notice = notices.distribution_notice(distribution)
     logo = notices.resolve_logo(notice, settings_file) if notice else None
     colophon = build_colophon(compiled, project_directory)
+    sections = notices.colophon_sections(colophon)
+
+    def runs(lines: list[str]) -> list[list[list[str]]]:
+        """Each line as [kind, words] pairs, for osd.typ's notice-line."""
+        return [
+            [[kind.value, words] for kind, words in notices.notice_runs(line, sections)]
+            for line in lines
+        ]
+
     return {
         "dist_notice": None
         if notice is None
         else {
-            "text": list(notice.text),
+            "text": runs(notice.text),
             "logo": str(logo) if logo else None,
             "logo_width": notice.logo_width,
             "position": notice.position,
         },
-        "back_notice": notices.back_notice_items(distribution, "print"),
+        "back_notice": runs(notices.back_notice_items(distribution, "print")),
         "colophon": {
             "licenses": [[x.name, x.url] for x in colophon.licenses],
             "credits": [
