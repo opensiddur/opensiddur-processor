@@ -76,7 +76,7 @@ class TestSettings(unittest.TestCase):
         self.assertEqual(
             notice.text,
             [
-                "Distributed by The Open Siddur Project",
+                "Distributed by the Open Siddur Project",
                 "https://opensiddur.org",
                 "https://github.com/opensiddur",
             ],
@@ -246,7 +246,7 @@ class TestTex(unittest.TestCase):
             "\\OSDistributionNotice{\\includegraphics[width=1.25in]{"
             + logo.resolve().as_posix()
             + "}\\\\{}\n"
-            "Distributed by The Open Siddur Project\\\\{}\n"
+            "Distributed by the Open Siddur Project\\\\{}\n"
             "{\\urlstyle{same}\\url{https://opensiddur.org}}\\\\{}\n"
             "{\\urlstyle{same}\\url{https://github.com/opensiddur}}}\n\n",
         )
@@ -372,7 +372,7 @@ class TestTransform(unittest.TestCase):
             f"\\includegraphics[width=1.25in]{{{notices.OPEN_SIDDUR_LOGO.resolve().as_posix()}}}",
             tex,
         )
-        self.assertIn("Distributed by The Open Siddur Project", tex)
+        self.assertIn("Distributed by the Open Siddur Project", tex)
         self.assertIn("against making unnecessary printed copies", tex)
         self.assertNotIn("against printing sacred texts", tex)
 

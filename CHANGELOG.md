@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   introductions to Hallel and its psalms, Taḥanun, the Hoshanot, Tashlikh and others were lost.
   The compiler now also sets a text's notes at an element that says with `sameAs` that it sets
   that text again; JLPTEI-3 says when to use it and when `corresp`.
+- The distribution notice reads "Distributed by the Open Siddur Project", with a lowercase "the".
 
 ## [0.10.0] - 2026-12-22
 
