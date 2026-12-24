@@ -74,9 +74,9 @@ own name may not contain any of `{ } \ % # & $ ^ _ ~`.
 ```yaml
 typography:
   fonts:
-    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"]   # the default chain
-    latin: "Linux Libertine O"                                           # the default
-    note-sans: ["DejaVu Sans"]                                           # your own
+    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]  # the default chain
+    latin: "Linux Libertine O"                            # the default
+    note-sans: ["DejaVu Sans"]                            # your own
 ```
 
 Each entry can instead specify `name` and `normal_size`, a positive finite number in
@@ -89,7 +89,6 @@ typography:
     hebrew:
       - {name: "Frank Ruehl CLM", normal_size: 12}
       - {name: "Ezra SIL", normal_size: 12}
-      - {name: "SBL Hebrew", normal_size: 13}
       - {name: "FreeSerif", normal_size: 12}
     latin:
       - {name: "Linux Libertine O", normal_size: 11}

@@ -7,15 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A book's web app carries its fonts**, compressed, and keeps them offline, so that it looks the
+  same on every device. Before, it only named them, and most phones and tablets have none of them.
+  The colophon links to their licences.
+
 ### Changed
 - **The expanded siddur transcludes Birnbaum's texts whole**, with his headings, where it used to
   write out the structure of those that hold only headings and transclusions. Psalms and other
   Bible passages within them now have his own translation instead of JPS 1917's.
-- **Birnbaum's directions to continue on another page** after the prayer for rain and the Hakkafot
-  are given where he places those texts, not in the texts, so other services do not repeat them.
 - **An electronic book's contents open and close.** They list every heading, not only those down to
   `table_of_contents.depth`, which now says how far the list is open at first. A heading and its
   translation are one entry.
+- **Birnbaum's directions to continue on another page** after the prayer for rain and the Hakkafot
+  are given where he places those texts, not in the texts, so other services do not repeat them.
+
+### Removed
+- SBL Hebrew is no longer in the default Hebrew font chain: its licence is for non-commercial use
+  only, and the release builds never had it.
 
 ### Fixed
 - The titles that `electronic.psalm_titles: uniform` gives whole psalms stand at the level of their

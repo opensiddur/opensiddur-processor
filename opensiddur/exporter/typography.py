@@ -399,10 +399,10 @@ HEBREW_FAMILY = "hebrew"
 
 _DEFAULT_FONTS = {
     LATIN_FAMILY: ["Linux Libertine O"],
-    # Frank Ruehl CLM is the house face; Ezra SIL and SBL Hebrew are the usual
-    # scholarly substitutes; FreeSerif is the last resort that is present on
-    # essentially every Linux TeX installation.
-    HEBREW_FAMILY: ["Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"],
+    # Frank Ruehl CLM is the house face; Ezra SIL is the usual scholarly
+    # substitute; FreeSerif is the last resort that is present on essentially every
+    # Linux TeX installation.
+    HEBREW_FAMILY: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"],
 }
 
 

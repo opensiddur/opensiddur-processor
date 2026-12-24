@@ -42,6 +42,7 @@ dependencies = [
     "packaging>=24.0",
     "tzdata>=2026.6 ; sys_platform == 'win32'",
     "fonttools>=4.55",
+    "brotli>=1.1",
 ]
 
 [project.urls]

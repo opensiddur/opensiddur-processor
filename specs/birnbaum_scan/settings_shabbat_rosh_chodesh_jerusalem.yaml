@@ -29,7 +29,6 @@ typography:
     hebrew:
       - {name: "Frank Ruehl CLM", normal_size: 12}
       - {name: "Ezra SIL", normal_size: 12}
-      - {name: "SBL Hebrew", normal_size: 12}
       - {name: "FreeSerif", normal_size: 12}
   instructions:
     from: both

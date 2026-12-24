@@ -53,7 +53,7 @@ checks measure from it (rows 17.5-18.3pt apart; mutool splits its Hebrew lines b
 word, so group Hebrew by baseline). Verify both compiled and rendered outputs; derive row/column
 thresholds from their actual typography rather than copying Birnbaum’s numeric values.
 
-The edition uses SBL Hebrew at 12pt because the available CLM faces lack U+00B7.
+The edition uses Ezra SIL at 12pt because the available CLM faces lack U+00B7.
 Its measured gutter is x=288pt on odd PDF pages and x=324pt on even pages.
 All expanded stanza starts share a baseline. In documentary output, the first
 differs by 13.55pt after unequal rubric lengths; the other seven share a baseline. The poem check allows at most 16pt and requires the same page.

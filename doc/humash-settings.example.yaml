@@ -105,7 +105,7 @@ declarations:
 
 typography:
   fonts:
-    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"]
+    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]
     latin: ["Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"]
   page:
     paper: letterpaper
