@@ -8,8 +8,8 @@ Fonts, text roles, paragraphs, lists, markers, notes, parallel columns and conte
 are translated here or passed to the HTML renderer. Physical-page settings remain
 print-only. See doc/typography.md for the setting-by-setting mapping.
 
-The standalone exporter names fonts for the reader's device. The hosted Builder
-embeds installed fonts into its HTML output.
+The standalone exporter names fonts for the reader's device. The web app carries them
+(app_fonts.py), and the hosted Builder embeds installed fonts into its HTML output.
 """
 
 from __future__ import annotations

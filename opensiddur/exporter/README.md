@@ -153,8 +153,12 @@ written into the page, so a reader without scripts sees the beginning and a noti
 
 **A book as a web app** (`electronic.pwa: true`, `html/pwa.py`): the release also publishes the
 book on the project's GitHub Pages site, where a reader opens it from a link, installs it and
-reads it offline. The folder holds the one-file book as `index.html`, with a manifest, icons and a
-service worker (`sw.js`) that keeps the files in a cache named for the release tag. A new edition
+reads it offline. The folder holds the one-file book as `index.html`, with a manifest, icons, the
+fonts the book names and a service worker (`sw.js`) that keeps the files in a cache named for the
+release tag. The fonts (`html/app_fonts.py`) are whole and compressed as WOFF2, so the app looks the
+same on every device; `font-licenses.txt`, linked from the colophon, gives their licences. Only a
+font installed from a Debian or Ubuntu package that states its licence is carried, so a build on
+another system names the fonts without carrying them, as the one-file book does. A new edition
 waits for the reader: the page offers "A new edition is available: Reload" and never reloads by
 itself. `books` writes the folder to `site/<book>/<variant>/` beside the book.
 
@@ -511,7 +515,7 @@ its allowed values, its default and what it affects.
 ```yaml
 typography:
   fonts:
-    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"]  # tried in order
+    hebrew: ["Frank Ruehl CLM", "Ezra SIL", "FreeSerif"]  # tried in order
     latin: "Linux Libertine O"
   page:
     paper: letterpaper          # a4paper | letterpaper | legalpaper | a5paper | b5paper

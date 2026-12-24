@@ -7,6 +7,7 @@ book, that a reader can open from a link, install on the home screen and read of
 - `index.html`: the one-file book itself, with a manifest link, an icon, and a script that
   registers the service worker, asks the browser to keep its storage, and offers a new edition
   when one is published ("A new edition is available: reload"), never reloading by itself;
+- the fonts the book names, compressed, and their licences (app_fonts.py);
 - `manifest.webmanifest`, the icons, and `sw.js`, which keeps the folder's files in a cache
   named for the edition (the release tag) and answers from it first, offline or not.
 
@@ -25,12 +26,15 @@ import html
 import json
 import re
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-#: The files the service worker keeps, beside itself.
+from opensiddur.exporter.html.app_fonts import FONT_LICENCES, AppFont, write_fonts
+
+#: The files the service worker keeps, beside itself and the book's fonts.
 #: The book itself is kept once, as the folder ("./"), however it is asked for.
 FILES = ("./", "manifest.webmanifest", "icon-192.png", "icon-512.png")
 BACKGROUND = "#1f3a5f"
@@ -65,8 +69,10 @@ self.addEventListener("message", function (event) {
 self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
   event.respondWith(caches.open(CACHE).then(function (cache) {
-    var asked = event.request.mode === "navigate" ? "./" : event.request;
-    return cache.match(asked, { ignoreSearch: true }).then(function (hit) {
+    return cache.match(event.request, { ignoreSearch: true }).then(function (hit) {
+      // However the book itself is asked for (index.html, say), it is kept as the folder.
+      return hit || (event.request.mode === "navigate" ? cache.match("./") : undefined);
+    }).then(function (hit) {
       return hit || fetch(event.request);
     });
   }));
@@ -126,12 +132,18 @@ font:0.9rem/1.3 system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,0.3)}
 """
 
 
+FONT_NOTICE = (
+    f'<p>This app carries its own fonts, <a href="{FONT_LICENCES}" target="_blank" '
+    'rel="license">under these licenses</a>.</p>\n'
+)
+
+
 def book_title(page: str) -> str:
     match = _TITLE.search(page)
     return html.unescape(match.group(1)).strip() if match else "Open Siddur"
 
 
-def app_page(page: str, title: str) -> str:
+def app_page(page: str, title: str, fonts: Sequence[AppFont] = ()) -> str:
     """The one-file book, with what makes it an installable app."""
     head = (
         '<link rel="manifest" href="manifest.webmanifest">\n'
@@ -140,11 +152,19 @@ def app_page(page: str, title: str) -> str:
         f'<meta name="theme-color" content="{BACKGROUND}">\n'
         f'<meta name="apple-mobile-web-app-title" content="{html.escape(title)}">\n'
     )
+    if fonts:
+        rules = "\n".join(font.rule for font in fonts).replace("<", "\\3c ")
+        head += f"<style>\n{rules}\n</style>\n"
     at = page.find("</head>")
     end = page.rfind("</body>")
     if at < 0 or end < 0:
         raise ValueError("not an electronic book: no </head> or </body>")
-    return page[:at] + head + page[at:end] + REGISTER + page[end:]
+    body = page[at:end]
+    about = body.rfind("</footer>")
+    if fonts and about >= 0:
+        # The end of the book's colophon.
+        body = body[:about] + FONT_NOTICE + body[about:]
+    return page[:at] + head + body + REGISTER + page[end:]
 
 
 def manifest(title: str, short_name: str, description: str) -> dict:
@@ -213,8 +233,12 @@ def write_site(
     page = book.read_text(encoding="utf-8")
     title = book_title(page)
     directory.mkdir(parents=True, exist_ok=True)
+    fonts = write_fonts(page, directory)
+    files = [*FILES, *(font.filename for font in fonts)]
+    if fonts:
+        files.append(FONT_LICENCES)
     index = directory / "index.html"
-    index.write_text(app_page(page, title), encoding="utf-8")
+    index.write_text(app_page(page, title, fonts), encoding="utf-8")
     (directory / "manifest.webmanifest").write_text(
         json.dumps(
             manifest(title, short_name or title[:30], description),
@@ -228,7 +252,7 @@ def write_site(
         icon(size).save(directory / f"icon-{size}.png", optimize=True)
     (directory / "sw.js").write_text(
         SERVICE_WORKER.replace("@@EDITION@@", json.dumps(edition)).replace(
-            "@@FILES@@", json.dumps(list(FILES))
+            "@@FILES@@", json.dumps(files)
         ),
         encoding="utf-8",
     )

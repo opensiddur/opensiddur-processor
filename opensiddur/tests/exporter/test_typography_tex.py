@@ -198,7 +198,7 @@ class TestFonts(unittest.TestCase):
             "\\IfFontExistsTF{Linux Libertine O}{\n  \\setmainfont{Linux Libertine O}\n}{\n}",
             tex,
         )
-        self.assertIn(r"\IfFontExistsTF{SBL Hebrew}", tex)
+        self.assertIn(r"\IfFontExistsTF{Ezra SIL}", tex)
         self.assertIn(
             r"\newfontfamily\hebrewfont[Renderer=HarfBuzz,Script=Hebrew,BoldFont={*},AutoFakeBold=2]{FreeSerif}",
             tex,

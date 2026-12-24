@@ -28,7 +28,7 @@
 // for a whole fallback chain, so the fallbacks cannot each get their own.
 #let chain(key, d) = { let c = get(key + "_fonts", none); if c == none { d } else { c.map(e => e.at(0)) } }
 #let scale-of(key) = { let c = get(key + "_fonts", none); if c == none or c.at(0).at(1) == none { 1 } else { c.at(0).at(1) / (get("base_size", 10.91) * 72.27 / 72) } }
-#let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "SBL Hebrew", "FreeSerif"))
+#let hebrew = chain("hebrew", ("Frank Ruehl CLM", "Ezra SIL", "FreeSerif"))
 #let latin = chain("latin", ("Linux Libertine O", "TeX Gyre Pagella", "FreeSerif"))
 #let sans = ("FreeSans", "DejaVu Sans", "Liberation Sans")
 #let he-scale = scale-of("hebrew")
