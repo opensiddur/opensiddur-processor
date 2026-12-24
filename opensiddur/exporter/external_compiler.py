@@ -1147,6 +1147,7 @@ class ExternalCompilerProcessor(CompilerProcessor):
         if target_end:
             processing_element.set("targetEnd", target_end)
         processing_element.set("type", transclusion_type)
+        self._set_inner_heading_level(processing_element)
         processing_element.set(f"{{{PROCESSING_NAMESPACE}}}project", primary_project)
         processing_element.set(f"{{{PROCESSING_NAMESPACE}}}file_name", primary_file)
 

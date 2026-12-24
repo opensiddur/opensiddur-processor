@@ -109,6 +109,11 @@ def normalize(root):
         reference.tail = None
         reference.getparent().replace(reference, wrapper)
         wrapper.append(reference)
+        # The level of a heading here, below that of the section around it (compiler.py).
+        level = reference.get(P + "inner-heading-level")
+        if level:
+            for heading in wrapper.iterchildren(T + "head"):
+                heading.set(P + "heading-level", level)
         report["wrapped"] += 1
     pending = {}
     walker = etree.iterwalk(root, events=("start",))

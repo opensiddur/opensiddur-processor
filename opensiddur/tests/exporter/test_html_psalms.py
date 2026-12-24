@@ -56,6 +56,15 @@ class TestPsalmHeadings(unittest.TestCase):
         self.assertEqual([E.tostring(p) for p in root.iter(T + "p")], paragraphs)
         self.assertEqual(normalize(root)["wrapped"], 0)
 
+    def test_titles_stand_at_the_level_of_their_place(self):
+        psalm = '<p:transclude target="urn:x-opensiddur:text:bible:psalms/23"{}/>'
+        root = fixture(psalm.format(' p:inner-heading-level="4"') + psalm.format(""))
+        normalize(root)
+        self.assertEqual(
+            [h.get(P + "heading-level") for h in root.iter(T + "head")],
+            ["4", "4", None, None],
+        )
+
     def test_ranges_and_composites_are_preserved(self):
         body = """<tei:head xml:lang="en">Psalm 95:1–3</tei:head>
             <p:transclude target="urn:x-opensiddur:text:bible:psalms/95/1" targetEnd="urn:x-opensiddur:text:bible:psalms/95/3"><tei:p>Excerpt</tei:p></p:transclude>

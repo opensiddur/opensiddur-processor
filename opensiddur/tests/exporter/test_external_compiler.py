@@ -2333,6 +2333,7 @@ def _linear_data_with_root_parallel(root: etree._Element):
         transclusion_chain = []
         index_checked = set()
         credits = []
+        heading_depth = 0
         annotation_print_once_types = set()
         printed_annotations = set()
 
@@ -2376,6 +2377,7 @@ class TestPrimaryColumnAnnotations(unittest.TestCase):
             transclusion_chain = []
             index_checked = set()
             credits = []
+            heading_depth = 0
             annotation_print_once_types = set()
             printed_annotations = set()
 

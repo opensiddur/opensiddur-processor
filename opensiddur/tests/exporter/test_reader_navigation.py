@@ -240,3 +240,118 @@ window.addEventListener('load', async function () {
                             )
                             self.assertLess(proof[key], proof["toolbar"] + 100, proof)
                         self.assertLess(proof["outer"], 0, proof)
+
+    def test_contents_open_and_close(self):
+        """Every heading is in the contents, open at first down to the depth the settings give."""
+
+        def section(level, he, en, inside=""):
+            return (
+                f'<tei:div><tei:head xml:lang="he" p:heading-level="{level}">{he}</tei:head>'
+                f'<tei:head xml:lang="en" p:heading-level="{level}">{en}</tei:head>'
+                f"<tei:p>Words.</tei:p>{inside}</tei:div>"
+            )
+
+        # Deeper headings than the settings show, and a level missing between two others.
+        body = section(
+            1,
+            "ספר",
+            "Book",
+            section(2, "שחרית", "Morning", section(3, "שמע", "Shema"))
+            + section(2, "מנחה", "Afternoon", section(6, "פסוק", "Verse")),
+        )
+        script = """
+<script>
+window.addEventListener('load', function () {
+  const proof = [];
+  const toggle = name => document.querySelector(
+    '#os-contents .os-contents-toggle[aria-label="Sections of ' + name + '"]');
+  const shown = () => Array.from(document.querySelectorAll('#os-contents .os-contents-row'))
+    .filter(row => row.getClientRects().length)
+    .map(row => {
+      const button = row.querySelector('button');
+      return (button ? (button.getAttribute('aria-expanded') === 'true' ? '- ' : '+ ') : '') +
+        Array.from(row.querySelectorAll('a')).map(a => a.textContent).join(' / ');
+    });
+  const open = () => document.getElementById('os-open-contents').click();
+  open();
+  proof.push(shown());
+  toggle('Morning').click();
+  proof.push(shown());
+  // Kept when the contents are opened again.
+  document.querySelector('#os-contents .os-x').click();
+  open();
+  proof.push(shown());
+  toggle('Book').click();
+  proof.push(shown());
+  const pre = document.createElement('pre');
+  pre.id = 'navigation-proof';
+  pre.textContent = JSON.stringify(proof);
+  document.body.appendChild(pre);
+});
+</script>
+"""
+        for layout in ("whole", "parts"):
+            with (
+                self.subTest(layout=layout),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                base = Path(temporary)
+                (base / "proj").mkdir()
+                (base / "proj/index.xml").write_text(INDEX)
+                source = base / "compiled.xml"
+                source.write_bytes(_compiled(body, lang="he"))
+                settings = base / "settings.yaml"
+                settings.write_text(
+                    yaml.safe_dump(
+                        {
+                            "book": {"project": "proj", "file_name": "index.xml"},
+                            "distribution": {"notice": "none", "back_notice": "none"},
+                            "electronic": {"layout": layout},
+                            "typography": {"table_of_contents": {"depth": 2}},
+                        }
+                    )
+                )
+                page = build_book(source, settings, base)
+                output = base / "book.html"
+                output.write_text(page.replace("</body>", script + "</body>"))
+                result = subprocess.run(
+                    [
+                        CHROME,
+                        "--headless=new",
+                        "--no-sandbox",
+                        "--disable-gpu",
+                        "--disable-dev-shm-usage",
+                        f"--user-data-dir={base / 'chrome'}",
+                        "--virtual-time-budget=3000",
+                        "--dump-dom",
+                        output.as_uri(),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=45,
+                    check=True,
+                )
+                match = re.search(
+                    r'<pre id="navigation-proof">(.*?)</pre>', result.stdout
+                )
+                self.assertIsNotNone(match, result.stderr[-2000:])
+                first, opened, again, closed = json.loads(html.unescape(match[1]))
+                self.assertEqual(
+                    first,
+                    [
+                        "- ספר / Book",
+                        "+ שחרית / Morning",
+                        "+ מנחה / Afternoon",
+                    ],
+                )
+                self.assertEqual(
+                    opened,
+                    [
+                        "- ספר / Book",
+                        "- שחרית / Morning",
+                        "שמע / Shema",
+                        "+ מנחה / Afternoon",
+                    ],
+                )
+                self.assertEqual(again, opened)
+                self.assertEqual(closed, ["+ ספר / Book"])

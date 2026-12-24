@@ -602,7 +602,7 @@ HTML, CSS, and reader controls:
 | `markers` | Verse/chapter visibility, section separators, conditional brackets and rule dimensions apply. `scan_links` applies; its margin is the start side of each column, and narrow screens set the symbol in the line. `skip_link` applies, and is on unless it is turned off. |
 | `notes` | Numeric, alphabetic, Roman and symbol marks apply, as do inline, superscript and interlinear anchors. `placement: none` omits notes. Both physical-page placements use accessible popovers on screen. |
 | `parallel` | Wide-screen pairs use the configured column width and position. Interleaved output uses its translation size, indent and spacing. Narrow screens and the reader's one-column choice continue to reflow. Facing-page layout uses responsive columns on screen. |
-| `table_of_contents.depth` | Limits the reader's Contents dialog to the configured heading depth, including level four. |
+| `table_of_contents.depth` | The heading depth to which the reader's Contents dialog is open at first. Every heading is in it, down to level six: an entry that holds others opens and closes them. |
 
 English inside a Hebrew work resets to the Latin family. Hebrew transliteration
 tagged `he-Latn` also uses Latin. Repeated language tags do not multiply font
